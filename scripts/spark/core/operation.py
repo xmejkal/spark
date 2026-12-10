@@ -24,8 +24,10 @@ from spark.core.result import output_schema
 #: parsed value (`cli.load_payloads`), an MCP frontend hands it the object (P726 PR 3). A `Path` kind is a path with no
 #: field of its own. `path_token` marks a `str` kind that names a path (P1534): the index of the token that is one, as `payload`
 #: counts (0 for a one-value flag, 1 for `--needs-set PROJECT FILE`), or a tuple of indexes (`--move-hold FROM TO NEED=ID`).
-Argument = namedtuple("Argument", "flags dest kind help default group required choices nargs metavar repeats payload path_token",
-                      defaults=(None, None, False, None, None, None, False, None, None))
+#: `help_on_page` is the field's words on the `--web` page when its `help` names a script, a flag or a path (P1758): the web listing
+#: uses it for this Argument, and every other interface keeps `help`.
+Argument = namedtuple("Argument", "flags dest kind help default group required choices nargs metavar repeats payload path_token help_on_page",
+                      defaults=(None, None, False, None, None, None, False, None, None, None))
 
 #: What an Operation does outside spark: it reads the project's files, runs a program, touches the board, erases what is
 #: on it, writes to it, asks the person for a yes, fetches a URL. They are the words of a step's `effects` (`outcomes.step`); DELETES and

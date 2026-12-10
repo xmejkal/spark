@@ -296,7 +296,7 @@ class TheBoardOverMcpTest(ScratchHome):
     def test_both_are_listed_for_the_model_with_no_app(self):
         tools = {tool["name"]: tool for tool in calls.listed()}
         self.assertEqual(tools["deploy"]["annotations"], WRITE_HINTS)
-        self.assertEqual(tools["look"]["annotations"], {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False})
+        self.assertEqual(tools["look"]["annotations"], {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False})
         for op in ("look", "deploy"):
             with self.subTest(op=op):
                 self.assertEqual(tools[op]["_meta"], {"ui": {"visibility": ["model"]}})

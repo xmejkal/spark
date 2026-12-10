@@ -3,7 +3,9 @@
  "tool": "spark-mcp",
  "op": "look",
  "status": "could-not-run",
- "data": null,
+ "data": {
+  "written": true
+ },
  "problems": [],
  "unchecked": [
   {

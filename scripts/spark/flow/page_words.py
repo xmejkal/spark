@@ -15,6 +15,7 @@ that does the step name no op, no script and no slash command either. The tests 
 import re
 
 from spark.core.outcomes import PROBLEMS, RECORDED
+from spark.core.zone_time import day_and_time
 from spark.flow import checks_reading, flow_codes, wired_board
 from spark.flow.flow_codes import STALE_DEPLOY_NOW as STALE
 
@@ -76,11 +77,22 @@ NOW_ON_PAGE = {
 }
 #: The free path's next step, by the op of the first step (P1758): the simulate's two sentences name it, with what passed before it. Each claim is a
 #: fact that `phase_steps.firmware_free_steps` proves before it gives that op. The design checks have no row: a first step of Check the design keeps
-#: FREE_PATH_ON_PAGE, which tells the whole path. The look's row comes with the look record (P1758 PR 2).
+#: FREE_PATH_ON_PAGE, which tells the whole path.
 NEXT_FREE_STEP_ON_PAGE = {
     "check-firmware": ("Next, check the firmware with the button below: its imports, its own tests and its pin names. "
                        "It is free and touches no board."),
     "flash-image": "The free checks of the firmware passed. Next, make the image (the file you flash) with the button below. It is free and touches no board.",
+    "look": ("The free checks passed and the image is made. Next, plug the board into USB and look at it with the button below. "
+             "It reads the board and changes nothing on it."),
+}
+#: What the last look found, by the row of its current check record (P1758 PR 2), filled with its time (`day_and_time`).
+LOOK_AFTER_ON_PAGE = {
+    "no_board": "The last look, %s, found no board on USB. Plug the board in with a data cable, then look again with the button below.",
+    "asleep": ("The last look, %s, found no board on USB. The firmware may have put it to sleep: look again with the button below, "
+               "and it says what to try."),
+    "not_passed": "The last look, %s, did not pass. Look again with the button below: it says why.",
+    "passed": ("The last look, %s, read the board: it matches the project. Look again with the button below for the deploy line, "
+               "then run it in your own terminal."),
 }
 FREE_PATH_NOWS = (flow_codes.SIMULATE_NOW, flow_codes.SCENARIO_FIRST_NOW)
 
@@ -88,13 +100,26 @@ FREE_PATH_NOWS = (flow_codes.SIMULATE_NOW, flow_codes.SCENARIO_FIRST_NOW)
 def next_free_step_says(says, steps, project):
     """The page's sentence for the simulate's NOW `says` (one of FREE_PATH_NOWS) when the first of `steps` has a row in NEXT_FREE_STEP_ON_PAGE, else None.
     A current check-firmware record that found problems is no "next": the check ran, so the page keeps the whole path (R1)."""
+    if steps and steps[0].op == "look" and says == flow_codes.DEPLOY_NOW:  # R1: only a current look is a fact there; else the deploy's own words
+        return look_after_says(project, None)
     if says not in FREE_PATH_NOWS or not steps:
         return None
+    if steps[0].op == "look":  # P1758 PR 2: the free path is done; what the last look found, or the look as the next press
+        return look_after_says(project, NEXT_FREE_STEP_ON_PAGE["look"])
     if steps[0].op == "check-firmware":
         check = checks_reading.read_firmware_check(project)
         if check.state == RECORDED and check.current and check.status == PROBLEMS:
             return None
     return NEXT_FREE_STEP_ON_PAGE.get(steps[0].op)
+
+
+def look_after_says(project, otherwise):
+    """What the last look found (LOOK_AFTER_ON_PAGE) when its check record is current, else `otherwise`. An older or an unread record
+    says nothing of the board."""
+    check = checks_reading.read_look(project)
+    if check.state != RECORDED or not check.current:
+        return otherwise
+    return LOOK_AFTER_ON_PAGE[checks_reading.look_row(check)] % day_and_time(check.at)
 
 
 #: `flow_codes.NO_OPEN_PHASE_NOW` in the page's words: the guide's line when no phase is open (not a NOW sentence, so not in the table).

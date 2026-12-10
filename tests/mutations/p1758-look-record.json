@@ -1,0 +1,86 @@
+[
+ {
+  "file": "scripts/spark/bench/look_at_board.py",
+  "name": "P1758 B5: the look keeps no check record (test_look.TheCheckRecordTest.test_a_look_with_no_board_records_could_not_run)",
+  "find": "return self.save_answer(project, self._looked(project, port, outside, evidence), outside)",
+  "replace": "return self._looked(project, port, outside, evidence)"
+ },
+ {
+  "file": "scripts/spark/bench/look_at_board.py",
+  "name": "P1758 B5: an open question keeps a record too (test_known_board.TheLookAsksOnceTest.test_1)",
+  "find": "if any(found.code == codes.NEEDS_REPLY for found in result.findings):",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/bench/look_at_board.py",
+  "name": "P1758 B5: the record's inputs leave out the image (test_look.TheCheckRecordTest.test_a_new_image_makes_the_record_older)",
+  "find": "return [image or \"sim\", \"requirements.json\"]",
+  "replace": "return [\"requirements.json\"]"
+ },
+ {
+  "file": "scripts/spark/flow/page_words.py",
+  "name": "P1758 B5: an older look is still a fact on the page (test_flow.ThePageWordsTest.test_a_look_of_an_older_image_is_no_fact_on_the_page_P1758_B5)",
+  "find": "if check.state != RECORDED or not check.current:",
+  "replace": "if check.state != RECORDED:"
+ },
+ {
+  "file": "scripts/spark/flow/checks_reading.py",
+  "name": "P1758 B5: the no-board row is for every other code (test_flow.ThePageWordsTest.test_the_free_path_names_the_look_and_what_the_last_look_found_P1758_B5)",
+  "find": "board_codes.NO_PORT in codes",
+  "replace": "board_codes.NO_PORT not in codes"
+ },
+ {
+  "file": "scripts/spark/flow/checks_reading.py",
+  "name": "P1758 B5: a could-not-run look is said as passed (test_flow.ThePageWordsTest.test_the_free_path_names_the_look_and_what_the_last_look_found_P1758_B5)",
+  "find": "return \"passed\" if check.status == OK else \"not_passed\"",
+  "replace": "return \"passed\""
+ },
+ {
+  "file": "scripts/spark/flow/phase_readers.py",
+  "name": "P1758 B5: the Deploy phase drops the last look's line (test_flow.TheDeployReaderTest.test_a_look_record_puts_the_last_look_before_the_look_first_ask_P1758)",
+  "find": "([looked] if looked else [])",
+  "replace": "[]"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1758 B5: the web listing keeps the port's plain help (test_mcp_server.SparkSideTest.test_the_look_s_port_says_on_the_page_when_to_fill_it_and_nowhere_else_P1758)",
+  "find": "if argument.help_on_page and argument.dest in listed:",
+  "replace": "if False:"
+ },
+ {
+  "file": "screens/src/look_view.ts",
+  "name": "P1758 B5: the look page shows the raw written row (look_view.test.ts, a look that was kept says so in words)",
+  "find": "row.key !== \"written\"",
+  "replace": "true"
+ },
+ {
+  "file": "screens/src/look_view.ts",
+  "name": "P1758 B5: the look page says nothing of a kept look (look_view.test.ts, a look that was kept says so in words)",
+  "find": "if (valueOf(answer, \"written\") === true) {",
+  "replace": "if (false) {"
+ },
+ {
+  "file": "scripts/spark/flow/page_words.py",
+  "name": "P1758 B5: the deploy NOW takes the look row of an older look (test_flow.ThePageWordsTest.test_the_deploy_now_with_a_look_step_says_the_last_look_only_when_it_is_current_P1758_R1)",
+  "find": "return look_after_says(project, None)",
+  "replace": "return look_after_says(project, NEXT_FREE_STEP_ON_PAGE[\"look\"])"
+ },
+ {
+  "file": "scripts/spark/bench/look_at_board.py",
+  "name": "P1758 B5: a sleeping board's record has no asleep code (test_look.TheCheckRecordTest.test_a_look_of_a_board_that_may_sleep_records_the_asleep_code_too_P1758_R3)",
+  "find": "found_codes.append(board_codes.ASLEEP)",
+  "replace": "pass"
+ },
+ {
+  "file": "scripts/spark/flow/checks_reading.py",
+  "name": "P1758 B5: a sleeping board is said as no board (test_checks_reading.TheLookLineTest.test_the_status_word_is_never_raw_in_a_line_a_person_reads_P1758_L2)",
+  "find": "return \"asleep\" if board_codes.ASLEEP in codes else \"no_board\"",
+  "replace": "return \"no_board\""
+ },
+ {
+  "file": "scripts/spark/flow/checks_reading.py",
+  "name": "P1758 B5: the line prints the raw status word (test_checks_reading.TheLookLineTest.test_the_status_word_is_never_raw_in_a_line_a_person_reads_P1758_L2)",
+  "find": "return LOOK_SAID % (when, LOOK_HEADS[row], LINES_JOIN.join(check.lines))",
+  "replace": "return LOOK_SAID % (when, check.status, LINES_JOIN.join(check.lines))"
+ }
+]
