@@ -252,6 +252,22 @@ test("a click on the Wiring station's button opens show-layout with its values, 
   expect(opened).toEqual([["show-layout", true, {}], ["show-layout", true, { surface: "perfboard" }]]);
 });
 
+test("a click on the Parts station opens the needs screen at once (P1823)", async () => {
+  const PARTS = { phase: "parts", place: "done", note: null, name: "Parts", shown_mark: "✓", word: "ok", note_says: null, said: ": done, ok",
+    step: { op: "needs", argv: [], why: "w", effects: ["reads"], needs_yes: false, pressable: true, values: {} } };
+  expect(tools.map((t) => t.name)).toContain("needs"); // the listed tools hold the needs tool, with no required field
+  const p = home({ "show-flow": flow([BUILD_STEP], undefined, [...STATIONS, PARTS], NO_PERFBOARD) });
+  p.screen.open("show-flow");
+  await settle();
+  const opened: unknown[] = [];
+  const open = p.screen.open.bind(p.screen);
+  p.screen.open = (op: string, run?: boolean, values?: unknown) => { opened.push([op, run, values]); return open(op, run, values as never); };
+  const buttons = stationButtons(p.root);
+  expect(buttons.map((b) => b.children.map((c) => c.textContent))).toEqual([["✓", "Parts", ": done, ok"]]);
+  buttons[0].click();
+  expect(opened).toEqual([["needs", true, {}]]);
+});
+
 test("a station whose step is not pressable, or whose op is not listed, or that holds none, is no button (P1770)", async () => {
   for (const [step, perfboard] of [[{ ...LAYOUT_STEP, pressable: false }, { ...HELD, step: { ...LAYOUT_STEP, pressable: false } }],
                                     [{ ...LAYOUT_STEP, op: "not-a-tool" }, { ...HELD, step: { ...LAYOUT_STEP, op: "not-a-tool" } }], [null, NO_PERFBOARD]]) {
