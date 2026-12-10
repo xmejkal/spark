@@ -1612,6 +1612,13 @@ class HttpRoundTripTest(unittest.TestCase):
         self.assertEqual(said.returncode, 0)
         self.assertIn("--online-stop", said.stdout)
 
+    def test_web_help_names_the_dry_run_tools_P1819(self):
+        said = subprocess.run([str(VENV_PYTHON), "-m", "spark_mcp", "--help"], capture_output=True, text=True, timeout=30,
+                              env=dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp")), stdin=subprocess.DEVNULL)
+        words = " ".join(said.stdout.split())  # argparse wraps by COLUMNS
+        self.assertIn("deploy and run-scenario as their dry runs only", words)
+        self.assertNotIn("but deploy", words)
+
     def test_online_stop_with_nothing_online_exits_0(self):
         said = self.run_without_a_token("--online-stop")
         self.assertEqual((said.returncode, said.stdout), (0, ""))

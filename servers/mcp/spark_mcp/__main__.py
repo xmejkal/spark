@@ -167,8 +167,8 @@ def parser():
     one_job.add_argument("--http", action="store_true", help="serve Streamable HTTP on 127.0.0.1 instead of stdio, at a secret path that "
                         "changes on each start and is printed once to stderr, and only with the bearer token (make it with --make-token)")
     one_job.add_argument("--web", action="store_true", help="serve spark's journey to a browser on 127.0.0.1, for the one project of "
-                        "--project: every served tool but deploy, from where the project stands (show-flow) to the board and the firmware check; "
-                        "opens http://127.0.0.1:PORT/#TOKEN, with a token made for this start (no Keychain token)")
+                        "--project: every served tool (%s as their dry runs only), from where the project stands (show-flow) to the board and the "
+                        "firmware check; opens http://127.0.0.1:PORT/#TOKEN, with a token made for this start (no Keychain token)" % " and ".join(sorted(calls.WEB_DRY_ONLY)))
     one_job.add_argument("--online", action="store_true", help="start the tunnel (--tunnel) to the port and "
                         "serve --http behind it, in one process: needs a token (--make-token), puts the connector URL on the clipboard and in a "
                         "0600 file in the store, and shows it on stderr only in a terminal; stops at the time limit, on Ctrl-C, or with --online-stop")
