@@ -50,7 +50,7 @@
  {
   "file": "screens/src/check_view.ts",
   "name": "the firmware button stays first after a problem (P1790)",
-  "find": "anyway === \"\" ? [...next, again] : [again, ...next]",
+  "find": "nextFirst ? [...next, again] : [again, ...next]",
   "replace": "[...next, again]"
  },
  {
