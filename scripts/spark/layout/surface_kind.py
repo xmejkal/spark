@@ -151,6 +151,7 @@ _JOIN = {"type": "object", "required": ["kind", "holes", "ends", "step"], "prope
                                          "properties": {"hole": _STRING, "beside_hole": _STRING}}},
     "allowed_holes": {"type": "array", "items": {"type": "array", "items": _STRING}}}}
 _STEP = {"type": "object", "required": ["number", "words"], "properties": {"number": {"type": "integer"}, "words": _STRING,
+         "holes": {"type": ["string", "null"]},
          "spotlight": {"type": "object", "required": ["holes", "parts"], "properties": {
              "holes": {"type": "array", "items": _STRING}, "parts": {"type": "array", "items": _STRING}}}}}
 _EDIT = {"type": "object", "required": ["part", "pin", "hole", "turn", "kept"], "properties": {
@@ -162,7 +163,7 @@ _JOIN_EDIT = {"type": "object", "required": ["ends", "holes", "kept"], "properti
 
 #: The one list of the scene's keys, schema 1, as a JSON Schema: `data` of show-layout, and its `data_keys` in this
 #: order (docs/guide/agents/layout.md says what each holds). `view_box` and `svg` come only with `--svg`, `fingerprint` only on an answer with no findings. `edits` came
-#: with the layout record (P1237 L3), `join_edits` with its join edits (L4), and a join's optional `tight` with P1523, a breadboard join's optional `allowed_holes` with P1746, a part's optional `words` with P1483, a part's optional `picture` with P1450 L4 (only with `--svg`), a step's optional `spotlight` with P1549, a part's optional `moves_with` with P1646, a part's optional `links` with P1540, a part's optional `label` with P1537 (a perfboard's, only with `--svg`), `fingerprint` and `history` with P1579, so the schema stays 1.
+#: with the layout record (P1237 L3), `join_edits` with its join edits (L4), and a join's optional `tight` with P1523, a breadboard join's optional `allowed_holes` with P1746, a part's optional `words` with P1483, a part's optional `picture` with P1450 L4 (only with `--svg`), a step's optional `spotlight` with P1549, a breadboard step's optional `holes` with P1267 (its `words` end with them), a part's optional `moves_with` with P1646, a part's optional `links` with P1540, a part's optional `label` with P1537 (a perfboard's, only with `--svg`), `fingerprint` and `history` with P1579, so the schema stays 1.
 SCENE_SCHEMA = {
     "type": "object",
     "required": ["schema", "surface", "surfaces", "holes", "parts", "joins", "steps", "edits", "join_edits"],

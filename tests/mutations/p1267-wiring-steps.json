@@ -1,0 +1,68 @@
+[
+ {
+  "file": "scripts/spark/breadboard/wiring_steps.py",
+  "name": "P1267: a step never ends with its holes (test_wiring_holes.TheSentenceTest.test_a_step_with_holes_ends_with_them_and_one_with_none_is_as_it_was)",
+  "find": "return words + HOLES_MESSAGE % said if said else words",
+  "replace": "return words"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_json_scene.py",
+  "name": "P1267: the scene's step holds no holes (test_wiring_holes.TheSceneTest.test_the_button_light_scene_says_the_holes_of_the_sheet)",
+  "find": "step[\"holes\"] = holes.get(step[\"number\"])",
+  "replace": "step[\"holes\"] = None"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_json_scene.py",
+  "name": "P1267: the scene's words keep the plain step (test_wiring_holes.TheSceneTest.test_the_xiao_fixture_says_the_holes_of_a_xiao_sheet)",
+  "find": "step[\"words\"] = wiring_steps.with_holes(step[\"words\"], step[\"holes\"])",
+  "replace": "step[\"words\"] = step[\"words\"]"
+ },
+ {
+  "file": "scripts/spark/breadboard/sheet.py",
+  "name": "P1267: the parts to get leave out the breadboard and the wires (test_wiring_holes.ThePageTest.test_the_parts_to_get_are_the_breadboard_then_each_part_of_the_sheet_s_table)",
+  "find": "return [BREADBOARD_AND_WIRES] + [",
+  "replace": "return ["
+ },
+ {
+  "file": "scripts/spark/breadboard/sheet.py",
+  "name": "P1267: a blank cell of the parts table takes two spaces (test_breadboard.TheSheetTest.test_the_sheet_reads_as_recorded)",
+  "find": "cell = lambda text: \" |\" if text is None else \" %s |\" % text",
+  "replace": "cell = lambda text: \"  |\" if text is None else \" %s |\" % text"
+ },
+ {
+  "file": "scripts/spark/layout/surface_kind.py",
+  "name": "P1267: the scene's schema knows no step holes (test_screens_contract.TheContractIsPinnedTest.test_schema_1_is_the_one_python_holds)",
+  "find": "\"holes\": {\"type\": [\"string\", \"null\"]},",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/flow/write_flow_page.py",
+  "name": "P1267: the page's steps take no holes (test_wiring_holes.ThePageTest.test_right_after_a_build_the_page_says_the_holes_of_the_sheet)",
+  "find": "holes.get(step.number) if holes else None",
+  "replace": "None"
+ },
+ {
+  "file": "scripts/spark/breadboard/sheet.py",
+  "name": "P1267: the page plans fresh and loses a person's move (test_wiring_holes.ThePageTest.test_after_a_move_with_no_rebuild_the_page_says_the_holes_show_layout_says)",
+  "find": "planned_layout.plan_in(read, Path(requirements_path).resolve().parent).planned",
+  "replace": "planned_layout.plan_once(read)"
+ },
+ {
+  "file": "scripts/spark/breadboard/sheet.py",
+  "name": "P1267: the page lists a part with no name (test_wiring_holes.ThePageTest.test_a_part_with_no_name_is_printed_as_none_in_the_sheet_and_left_out_of_the_page_list)",
+  "find": "for row in rows if row.qty and row.part]",
+  "replace": "for row in rows if row.qty]"
+ },
+ {
+  "file": "scripts/spark/flow/write_flow_page.py",
+  "name": "P1267: the page never says that its picture is old (test_wiring_holes.ThePageTest.test_a_picture_older_than_a_kept_move_says_so_and_a_fresh_one_does_not)",
+  "find": "return flow_codes.PICTURE_IS_OLD if moved and max(moved) - drawn > PICTURE_GRACE_SECONDS else None",
+  "replace": "return None"
+ },
+ {
+  "file": "scripts/spark/flow/write_flow_page.py",
+  "name": "P1267: a picture from a build of this moment is called old (test_wiring_holes.ThePageTest.test_a_picture_older_than_a_kept_move_says_so_and_a_fresh_one_does_not)",
+  "find": "max(moved) - drawn > PICTURE_GRACE_SECONDS",
+  "replace": "max(moved) - drawn > -PICTURE_GRACE_SECONDS"
+ }
+]

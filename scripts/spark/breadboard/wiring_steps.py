@@ -273,16 +273,21 @@ class BreadboardSteps:
         return collections.OrderedDict((component, list(names)) for component, names in found.items())
 
 
+#: What a step's holes add to its line, filled with the holes' words.
+HOLES_MESSAGE = " Holes: %s."
+
+
+def with_holes(words, said):
+    """`words` of one step with its holes' words (`said`, from `drawing.StepHoles.get`, or None) appended: the one place that makes the sentence (P1267)."""
+    return words + HOLES_MESSAGE % said if said else words
+
+
 class NumberedList:
     """Renderer: the steps as numbered Markdown lines. Given `holes` (a `drawing.StepHoles` of the planned layout, P945),
     each step that the drawing places ends with the holes it uses."""
 
-    #: What a step's holes add to its line, filled with the holes' words.
-    HOLES_MESSAGE = " Holes: %s."
-
     def render(self, steps, holes=None):
-        return ["%d. %s%s" % (step.number, step.words, self.HOLES_MESSAGE % holes.get(step.number)
-                              if holes and holes.get(step.number) else "") for step in steps.numbered()]
+        return ["%d. %s" % (step.number, with_holes(step.words, holes.get(step.number) if holes else None)) for step in steps.numbered()]
 
 
 class MermaidDiagram:

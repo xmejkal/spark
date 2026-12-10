@@ -10,6 +10,7 @@ from spark.breadboard import drawing
 from spark.breadboard import part_pictures
 from spark.breadboard import planned_layout
 from spark.breadboard import svg_diagram
+from spark.breadboard import wiring_steps
 from spark.breadboard.kept_edits import BreadboardJoinEditRules
 from spark.breadboard.pixels import round_px
 from spark.layout.json_scene import JsonScene, SceneLayout
@@ -76,6 +77,10 @@ class BreadboardJsonScene:
         data = self.scene.render(surface, shape, steps, find_put_in_steps(steps) if layout else {}, all_holes)
         if layout:
             self._allowed(data["joins"], layout)
+            holes = drawing.StepHoles.of(layout, steps)  # P1267: each step says its holes, as the sheet's step does
+            for step in data["steps"]:
+                step["holes"] = holes.get(step["number"])
+                step["words"] = wiring_steps.with_holes(step["words"], step["holes"])
         if svg:
             scene = self.made(layout) if layout else None
             pictures = {one.part.id: one.picture for one in scene.parts} if scene else {}
