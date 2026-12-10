@@ -26,10 +26,11 @@ NO_FOOTPRINT_HINT = ("The schematic was not tried. The pin map needs no footprin
 
 
 class Stage:
-    """Value: one link, what became of it, and the `code` (build_codes, or the design's own) of one that did not end ok."""
+    """Value: one link, what became of it, and the `code` (build_codes, or the design's own) of one that did not end ok.
+    `part_id` is the part with no record that the stage stopped on, else None (P1743)."""
 
-    def __init__(self, name, status, detail="", code=None):
-        self.name, self.status, self.detail, self.code = name, status, detail, code
+    def __init__(self, name, status, detail="", code=None, part_id=None):
+        self.name, self.status, self.detail, self.code, self.part_id = name, status, detail, code, part_id
 
     def __repr__(self):
         return "Stage(%r, %r)" % (self.name, self.status)
@@ -65,7 +66,7 @@ class StageDefinition(namedtuple("StageDefinition", "name summary endings begins
         """The Stage of a design error `found`, which this stage could not run past: its sentence (`str`) and then `hint`,
         and its own `code`. ValueError when a design error cannot stop this stage."""
         self._require(DESIGN_ERROR)
-        return Stage(self.name, COULD_NOT_RUN, str(found) + hint, found.code)
+        return Stage(self.name, COULD_NOT_RUN, str(found) + hint, found.code, getattr(found, "part_id", None))
 
     def _require(self, ending):
         if ending not in self.endings:
