@@ -17,7 +17,7 @@ IN_CLAUDE_CODE = "In Claude Code, Claude"
 LOOK_THEN_DEPLOY = "run the deploy line in your own terminal."
 #: Every NOW sentence that the page words. The simulate's two name the free path (P1738): the button below, one step at a time.
 #: The build and the parts list say what NOW_BUTTON says.
-FREE_PATH_ON_PAGE = ("Test the firmware for free first: use the button below, one step at a time (the free checks, the image, the look). "
+FREE_PATH_ON_PAGE = ("Test the design and the firmware for free first: use the button below, one step at a time (the design checks, the firmware checks, the image, the look). "
                      "A simulation runs only in your own terminal and uses Wokwi CI minutes.")
 NOW_ON_PAGE = {
     **flow_codes.NOW_BUTTON,
@@ -55,24 +55,26 @@ NOW_ON_PAGE = {
                                            "board and " + LOOK_THEN_DEPLOY),
     STALE[flow_codes.IMAGE_DIFFERS][1]: flow_codes.OTHER_IMAGE_MESSAGE + " Look at the board, then " + LOOK_THEN_DEPLOY,
     flow_codes.RUN_FAILED_NOW: "A run failed on this image (%s). " + IN_CLAUDE_CODE + " goes through its log with you.",
-    flow_codes.IMAGE_OLDER_NOW: "Your firmware changed after the image. Use the button below, one step at a time: the free checks, then the image.",
+    flow_codes.IMAGE_OLDER_NOW: "Your firmware changed after the image. Use the button below, one step at a time: check the firmware, then make the image.",
     flow_codes.SIM_FILES_NOW: ("No simulation files yet (sim/wokwi.toml). Build the board again with the button below. It takes seconds "
                                "and costs nothing."),
-    checks_reading.PIN_NAMES_NOW: ("The pin names changed after the free checks last read them. Run the free checks again with the "
-                                   "button below: they check the firmware's pin names against the new pins.py, for free."),
+    checks_reading.PIN_NAMES_NOW: ("The pin names changed after the free checks last read them. Check the firmware again with the "
+                                   "button below: it checks the firmware's pin names against the new pins.py, for free."),
     flow_codes.PROBLEMS_NOW: "The %s phase has problems. " + IN_CLAUDE_CODE + " goes through them with you.",
     flow_codes.COULD_NOT_RUN_NOW: "The %s phase could not run. " + IN_CLAUDE_CODE + " reads you why.",
     wired_board.REWIRE_NOW: ("breadboard.md lists %s under Changes since, for a breadboard wired from the earlier sheet. If you have not "
-                             "made them yet, unplug the USB cable and make them. Then run the free checks with the button below: they "
-                             "check the firmware's pin names against pins.py. Spark cannot see your wiring."),
+                             "made them yet, unplug the USB cable and make them. Then check the firmware with the button below: it "
+                             "checks the firmware's pin names against pins.py. Spark cannot see your wiring."),
 }
 #: `flow_codes.NO_OPEN_PHASE_NOW` in the page's words: the guide's line when no phase is open (not a NOW sentence, so not in the table).
 NO_OPEN_PHASE_ON_PAGE = ("Nothing is waiting on you: the last deploy started the image this project holds now. Tell Claude in Claude Code "
                          "what to change next.")
+#: The sentence that asks for the design checks on the simulate's NOW (P1790): the home's first button runs them.
+DESIGN_PRESS_ON_PAGE = "Press Check the design below. It is free."
 #: The label of the button of a step, by its op, for each op that the page draws as a button (P1733): the step's own `why` is a sentence for
 #: Claude and is too long for a button. An op with no row keeps its `why`. The server adds the row as the step's `label`.
 STEP_LABEL = {"needs": "Show the needs", "build-board": flow_codes.BUILD_LABEL, "requirements": flow_codes.REQUIREMENTS_LABEL,
-              "check-firmware": "Run the free checks", "flash-image": "Make the image", "look": flow_codes.LOOK_AT_BOARD_LABEL,
+              "check-firmware": "Check the firmware", "check-design": "Check the design", "flash-image": "Make the image", "look": flow_codes.LOOK_AT_BOARD_LABEL,
               "deploy": "Dry run, no simulation"}
 #: The values a step's op must hold for its STEP_LABEL row to be its label (P1738): deploy's label names the dry run with no simulation, no other deploy step.
 LABEL_NEEDS = {"deploy": ("dry_run", "no_simulation")}

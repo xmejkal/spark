@@ -163,3 +163,12 @@ test("a real could-not-run check keeps its status line and the blocks whose data
   expect(p.root.find("refusal").length).toBe(0);
   expect(p.root.withData("checkAgain").filter((e) => e !== p.root).length).toBe(1);
 });
+
+test("P1790: Check again reaches the yes card, not the last answer again", async () => {
+  const p = page(() => ran(fixture("check-firmware.reaction-game.json")));
+  await check(p);
+  p.root.withData("checkAgain").filter((e) => e !== p.root)[0].click();
+  await settle();
+  expect(p.root.withData("checkRun").filter((e) => e !== p.root).length).toBe(1);
+  expect(p.root.find("yes-says").length).toBe(1);
+});

@@ -1,0 +1,86 @@
+{
+ "envelope": 1,
+ "tool": "spark-mcp",
+ "op": "check-design",
+ "status": "could-not-run",
+ "data": {
+  "tool": "check_all",
+  "status": "could-not-run",
+  "unmeasured": 0,
+  "resolved": [],
+  "results": [
+   {
+    "check": "vendor-truth",
+    "status": "ok",
+    "problems": [],
+    "unchecked": [],
+    "what": "The board definition matches the vendor's own pin header"
+   },
+   {
+    "check": "buildability",
+    "status": "ok",
+    "problems": [],
+    "unchecked": [],
+    "what": "Holes take their pins, packages hold their values"
+   },
+   {
+    "check": "the-order",
+    "status": "skipped",
+    "reason": "not given x",
+    "what": "The fab package orders the parts the schematic specifies",
+    "says": "Did not run: no fab package yet. It matters when you order a PCB."
+   },
+   {
+    "check": "physics",
+    "status": "could-not-run",
+    "problems": [],
+    "unchecked": [
+     "1 resistor(s): could not be assessed"
+    ],
+    "unmeasured": [
+     "GND: no maximum current stated, so nothing here can be verified"
+    ],
+    "what": "The board obeys physics"
+   },
+   {
+    "check": "rules-vs-netlist",
+    "status": "ok",
+    "problems": [],
+    "unchecked": [],
+    "what": "Your written rules hold in the design that was built"
+   }
+  ],
+  "verdict": "1 check could not look. 3 found no problem, and 1 did not run.",
+  "written": true
+ },
+ "problems": [],
+ "unchecked": [
+  {
+   "subject": "physics",
+   "code": "check_could_not_look",
+   "sentence": "\"The board obeys physics\" could not look.",
+   "fix": "Read what the page says under it, then press Run the checks again."
+  }
+ ],
+ "next": [
+  {
+   "op": "check-firmware",
+   "argv": [
+    "--project",
+    "/project"
+   ],
+   "why": "Claude can run the free checks of the firmware next: the imports, the own tests and the pin names.",
+   "effects": [
+    "reads",
+    "runs",
+    "writes"
+   ],
+   "needs_yes": false,
+   "needs_person": false,
+   "values": {},
+   "pressable": true,
+   "label": "Check the firmware"
+  }
+ ],
+ "truncated": null
+}

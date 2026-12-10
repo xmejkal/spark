@@ -1,0 +1,115 @@
+{
+ "envelope": 1,
+ "tool": "spark-mcp",
+ "op": "check-design",
+ "status": "problems",
+ "data": {
+  "tool": "check_all",
+  "status": "problems",
+  "unmeasured": 0,
+  "resolved": [],
+  "results": [
+   {
+    "check": "vendor-truth",
+    "status": "ok",
+    "problems": [],
+    "unchecked": [],
+    "what": "The board definition matches the vendor's own pin header"
+   },
+   {
+    "check": "buildability",
+    "status": "problems",
+    "problems": [
+     "H1: drills 0.80 mm",
+     "H2: drills 0.70 mm"
+    ],
+    "unchecked": [],
+    "fixes": [
+     "drill at least 1.0 mm",
+     null
+    ],
+    "what": "Holes take their pins, packages hold their values",
+    "problems_on_page": [
+     "H1: drills 0.80 mm",
+     "H2: drills 0.70 mm"
+    ],
+    "fixes_on_page": [
+     "drill at least 1.0 mm",
+     null
+    ]
+   },
+   {
+    "check": "the-order",
+    "status": "skipped",
+    "reason": "not given x",
+    "what": "The fab package orders the parts the schematic specifies",
+    "says": "Did not run: no fab package yet. It matters when you order a PCB."
+   },
+   {
+    "check": "physics",
+    "status": "ok",
+    "problems": [],
+    "unchecked": [],
+    "what": "The board obeys physics"
+   },
+   {
+    "check": "rules-vs-netlist",
+    "status": "problems",
+    "problems": [
+     "[floating-input] TactileButton.A: joined to Mcu.D3 and no resistor to a rail"
+    ],
+    "unchecked": [],
+    "fixes": [
+     "add a pull-up, then run init_project.py --force"
+    ],
+    "what": "Your written rules hold in the design that was built",
+    "problems_on_page": [
+     "TactileButton.A: joined to Mcu.D3 and no resistor to a rail"
+    ],
+    "fixes_on_page": [
+     "it has no defined level at reset or whenever its driver lets go; add a pull-up or pull-down, or remove the rule if the part pulls it itself."
+    ]
+   }
+  ],
+  "verdict": "2 checks found problems. 2 found none, and 1 did not run.",
+  "counts": "Read the problems below, fix them, and run the checks again.",
+  "firmware_button": "Check the firmware anyway",
+  "written": true
+ },
+ "problems": [
+  {
+   "subject": "buildability",
+   "code": "check_found_problems",
+   "sentence": "\"Holes take their pins, packages hold their values\" found 2 problems.",
+   "fix": "Read what the page says under it, then press Run the checks again."
+  },
+  {
+   "subject": "rules-vs-netlist",
+   "code": "check_found_problems",
+   "sentence": "\"Your written rules hold in the design that was built\" found 1 problem.",
+   "fix": "Read what the page says under it, then press Run the checks again."
+  }
+ ],
+ "unchecked": [],
+ "next": [
+  {
+   "op": "check-firmware",
+   "argv": [
+    "--project",
+    "/project"
+   ],
+   "why": "Claude can run the free checks of the firmware next: the imports, the own tests and the pin names.",
+   "effects": [
+    "reads",
+    "runs",
+    "writes"
+   ],
+   "needs_yes": false,
+   "needs_person": false,
+   "values": {},
+   "pressable": true,
+   "label": "Check the firmware"
+  }
+ ],
+ "truncated": null
+}

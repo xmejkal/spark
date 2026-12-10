@@ -1153,7 +1153,7 @@
      "writes"
     ],
     "spark/project": "button-light",
-    "spark/label": "Run the free checks",
+    "spark/label": "Check the firmware",
     "ui": {
      "visibility": [
       "model"
@@ -1181,6 +1181,8 @@
      "writes"
     ],
     "spark/project": "button-light",
+    "spark/label": "Check the design",
+    "spark/summary_on_page": "spark checks the built circuit against the facts of the board, its parts and your rules. It costs nothing.",
     "ui": {
      "visibility": [
       "model"

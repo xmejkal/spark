@@ -225,6 +225,8 @@ test("app.html holds every data-check, data-scenario and data-image label that t
   };
   for (const [file, prefix] of [["check_view.ts", "check"], ["scenario_view.ts", "scenario"], ["image_view.ts", "image"]] as const)
     for (const key of read(file, prefix)) if (key !== "checkState") expect(html).toContain(dataName(key) + '="');
+  const design = readFileSync(join(import.meta.dir, "..", "src", "design_check_view.ts"), "utf8"); // P1790: the design page's labels, the toolbar's (the view builds their keys from its prefix) and the body's
+  for (const key of ["designRun", "designAgain", "designWaiting", "designStopped", "designWritten", ...new Set([...design.matchAll(/words\.(design[A-Za-z]+)/g)].map((m) => m[1]))]) expect(html).toContain(dataName(key) + '="');
   for (const key of ["checkStateNoneRecorded", "checkStateNotChecked", "yesFills", "scenarioNoneFound", "scenarioStopped", "imageStopped", "checkStopped"]) expect(html).toContain(dataName(key) + '="');
 });
 
