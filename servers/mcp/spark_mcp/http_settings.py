@@ -19,11 +19,11 @@ LOOPBACK_PATTERNS = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
 #: The SDK's loopback origins. A tunnel host adds none: claude.ai sends no Origin (the spike P1449).
 LOOPBACK_ORIGINS = ["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"]
 #: A `--web` start with no `--project` (P1687).
-NO_WEB_PROJECT = "--web needs --project: the folder of a spark project, one that init_project.py set up"
+NO_WEB_PROJECT = "--web needs --project: the folder of a spark project, one that init_project.py set up, for example: --web --project <folder>"
 #: A `--web` start on a folder with neither the brief nor requirements.json (P1842): the line that sets it up.
 NO_SPARK_PROJECT = "--web: the --project folder is no spark project yet: it holds no .spark/project.json and no requirements.json. Set it up with: %s"
 #: A `--web` start on the home folder or one above it, the store, or spark's checkout (P1842): a place that is no one project.
-NOT_ONE_PROJECT = "--web: the --project folder is %s, which is no one project's folder: name the folder of a project"
+NOT_ONE_PROJECT = "--web: the --project folder is %s, which is no one project's folder: name the folder of a project, or make one with: %s"
 #: A `--web` start on a folder that is not on the store's list of projects (decision 15): the line that lists it.
 NOT_LISTED = "--web: the --project folder is not on the store's list of projects; list it with: %s"
 
@@ -110,7 +110,7 @@ class WebProject:
             return NO_WEB_PROJECT
         shared = self._shared_place()
         if shared:
-            return NOT_ONE_PROJECT % shared
+            return NOT_ONE_PROJECT % (shared, self._init_line("<new folder>"))
         if not (is_project(self.folder) or has_brief(self.folder)):
             return NO_SPARK_PROJECT % self._init_line()
         try:
@@ -121,8 +121,8 @@ class WebProject:
             return NOT_LISTED % self._init_line()
         return None
 
-    def _init_line(self):
-        return shlex.join([str(CHECKOUT / "scripts" / "init_project.py"), "--project", str(self.folder)])
+    def _init_line(self, folder=None):
+        return shlex.join([str(CHECKOUT / "scripts" / "init_project.py"), "--project", str(self.folder) if folder is None else folder])
 
     def _shared_place(self):
         """The name of the place that the folder is or lies above (the home folder, the store, spark's checkout), or None."""

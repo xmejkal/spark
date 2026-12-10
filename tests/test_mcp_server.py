@@ -2766,7 +2766,7 @@ class WebProjectTest(ScratchStore):
         shutil.copytree(GOLDEN, project)
         bare = Path(self.store.name) / "bare"
         bare.mkdir()
-        self.assertIn("--web needs --project", WebProject(None).refusal())
+        self.assertIn("for example: --web --project <folder>", WebProject(None).refusal())
         init_line = "%s --project %s" % (CHECKOUT / "scripts" / "init_project.py", bare.resolve())
         self.assertEqual(WebProject(str(bare)).refusal(), NO_SPARK_PROJECT % init_line)
         refusal = WebProject(str(project / "boards" / "..")).refusal()
@@ -2804,6 +2804,7 @@ class WebProjectTest(ScratchStore):
             for given in (home, home.parent, Path(self.store.name), CHECKOUT, CHECKOUT.parent):
                 with self.subTest(given=str(given)):
                     self.assertIn("no one project's folder", WebProject(str(given)).refusal())
+                    self.assertIn("or make one with: %s --project '<new folder>'" % (CHECKOUT / "scripts" / "init_project.py"), WebProject(str(given)).refusal())
             self.assertNotIn("no one project's folder", WebProject(str(home / "work")).refusal())
             upper = Path(str(home).upper())  # a path in another case: one folder on a case-insensitive file system
             if upper.exists():
@@ -2855,11 +2856,7 @@ class WebOnABriefOnlyProjectTest(ScratchStore):
                 changed = {key for key, value in self.snapshot(self.project).items() if before.get(key) != value}
                 for key in changed:
                     self.assertTrue((self.project / key).resolve().is_relative_to(root), key)
-                after = self.snapshot(self.store.name)
-                for key in {key for key in after if store_before.get(key) != after[key]} | (set(store_before) - set(after)):
-                    self.assertTrue(key.startswith("drawer") or key == "projects.json" or key.startswith("projects"), key)
-                for key in set(self.snapshot(self.project)) - set(before):
-                    self.assertTrue((self.project / key).resolve().is_relative_to(root), key)
+                self.assertEqual(self.snapshot(self.store.name), store_before)  # a call with {} writes no store file: the exact set of names is none
 
     def test_the_inside_project_writes_still_need_requirements_json(self):
         from spark_mcp.policy import NOT_A_PROJECT_SENTENCE
