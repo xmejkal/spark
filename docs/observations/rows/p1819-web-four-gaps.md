@@ -24,3 +24,4 @@ findings only.
 | 16 | the shown commands are joined by the page, so quoting may be doubled | refuter | rejected | only `deploy_view.ts` joins them, with spaces, and it quotes nothing |
 | 17 | the bundle diff holds more than the gaps | refuter | rejected | the bundle diff was gaps 15 and 16 (preview_marks) and, after row 13, the no-token words only |
 | 18 | the Chrome look of the page | Chrome look | acted | passed; spark-artifact starts `--web` with `--url-file` from now on |
+| 19 | the hook's story run failed `test_a_url_file_inside_a_git_work_tree_is_refused_naming_the_path_only_P1819` with an error | hook | acted | the hook runs the suite in a copy of the committed tree that holds no `.git`, so the path under `ROOT` was not in a work tree, the server started, and the run hit its timeout; the test now makes its own folder with a `.git` in it |

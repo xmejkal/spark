@@ -2924,8 +2924,10 @@ class WebRoundTripTest(unittest.TestCase):
         self.assertIn(str(self.url_file), log.splitlines()[0])
 
     def test_a_url_file_inside_a_git_work_tree_is_refused_naming_the_path_only_P1819(self):
-        inside = ROOT / "web-url-p1819.txt"
-        self.addCleanup(inside.unlink, missing_ok=True)  # a start that wrote it would leave a token in the work tree
+        work_tree = Path(tempfile.mkdtemp())  # a work tree of its own: the hook runs the suite in a copy that holds no .git
+        self.addCleanup(shutil.rmtree, work_tree, True)
+        (work_tree / ".git").mkdir()
+        inside = work_tree / "web-url-p1819.txt"
         said = self.run_web("--project", str(self.project), "--port", str(free_port()), "--url-file", str(inside))
         self.assertEqual(said.returncode, 2, said.stderr)
         self.assertIn("git work tree", said.stderr)
