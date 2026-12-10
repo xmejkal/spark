@@ -986,7 +986,7 @@ def free_checks_step_shown():
 def stations_said(*rows, said, note_says, step=None, firmware_step=None):
     """The `stations` of the shown guide with the words of P1732: `name`, `shown_mark` and `word` (`said` maps a phase to its
     (mark, word), else not checked) and `note_says` (a phase to its note's words, else None). `step` is the Wiring station's step
-    (P1770), the Parts station's is the needs step (P1823), and the Firmware station's is `firmware_step` (P1831), and every other station's step is None. A test with no step says its Wiring note in `note_says`."""
+    (P1770), the Needs and the Parts stations' is the needs step (P1823, P1257), and the Firmware station's is `firmware_step` (P1831), and every other station's step is None. A test with no step says its Wiring note in `note_says`."""
     return [dict(each, name=STATION_NAMES[each["phase"]], shown_mark=said.get(each["phase"], NOT_CHECKED)[0],
                  word=said.get(each["phase"], NOT_CHECKED)[1], note_says=note_says.get(each["phase"]),
                  step=step if each["phase"] == "breadboard" else (needs_step_shown() if each["phase"] in ("needs", "parts") else firmware_step if each["phase"] == "firmware" else None),

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Wgz7tCEukd1O3MfClaHiKNoRoGU1w+IYidKrf0Freh8='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-F7eUTvkckwBkVBPTQtnO2DLHwx2HBwxvu0m1fTgNMGg='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -302,6 +302,8 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .look-working, #journey .look-waiting { margin: 8px 0; font-weight: 600; }
 #journey .look-rows { margin: 10px 0; }
 #journey .findings { white-space: pre-wrap; }
+/* P1257: the needs screen's line to paste: the note above is a list (40px in), so the line stands in its column, with a gap before Copy */
+#journey .paste-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0 12px; padding-left: 40px; }
 #journey .line-card .erase-warning { margin: 6px 0; color: #B42318; font-weight: 600; }
 #journey .field.checkbox { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: flex-start; gap: 8px; }
 /* The home (P1732): the station line is the published page's own (scripts/spark/flow/stations.css, appended by build_app.ts), so it
@@ -4757,7 +4759,7 @@ class NeedsView {
   matchFindings = new Map;
   tally = null;
   notes = [];
-  tell = "";
+  pasteLine = "";
   findings = [];
   selected = null;
   chosen = null;
@@ -4786,8 +4788,8 @@ class NeedsView {
     const rows = answer.data.find((row) => row.key === "needs")?.value;
     this.needs = Array.isArray(rows) ? rows.filter(isObj8) : [];
     this.notes = answer.notes;
-    const tell = answer.data.find((row) => row.key === "tell")?.value;
-    this.tell = typeof tell === "string" ? tell : "";
+    const line = answer.data.find((row) => row.key === "paste_line")?.value;
+    this.pasteLine = typeof line === "string" ? line : "";
     this.findings = answer.findings === null ? [] : [answer.findings];
     this.candidates = new Map;
     this.matchFindings = new Map;
@@ -4929,10 +4931,10 @@ class NeedsView {
         list.append(el("li", note));
       root.append(list);
     }
-    if (rows && this.tell !== "") {
-      const tell = el("p", undefined, "tell");
-      tell.append(...copyLine(el, words, this.tell));
-      root.append(tell);
+    if (rows && this.pasteLine !== "") {
+      const line = el("p", undefined, "paste-line");
+      line.append(...copyLine(el, words, this.pasteLine));
+      root.append(line);
     }
     for (const found of findings)
       root.append(el("p", found, "findings"));

@@ -181,18 +181,18 @@ class TheNeedsFileTest(unittest.TestCase):
             parts.main(["--needs", str(self.project)])
         self.assertEqual(out.getvalue().splitlines(), ["  no needs yet — /spark:idea writes them"])
 
-    def test_no_needs_and_a_goal_give_the_tell_and_the_page_words_that_name_its_line_P1257(self):
-        """P1257: the tell is the line to paste, only with no needs and a goal; else null, and the note's page words stay the old ones."""
+    def test_no_needs_and_a_goal_give_the_paste_line_and_the_page_words_that_name_its_line_P1257(self):
+        """P1257: paste_line is the line to paste, only with no needs and a goal; else null, and the note's page words stay the old ones."""
         self.project.mkdir(parents=True)
-        self.assertIsNone(run(["--needs", str(self.project)])[0]["data"]["tell"])  # no brief
+        self.assertIsNone(run(["--needs", str(self.project)])[0]["data"]["paste_line"])  # no brief
         (self.project / ".spark").mkdir()
         (self.project / ".spark" / "project.json").write_text('{"goal": "a lamp that turns on with a button"}')
         said, _ = run(["--needs", str(self.project)])
-        self.assertEqual(said["data"]["tell"], "Write the needs of this project from my goal.")
+        self.assertEqual(said["data"]["paste_line"], "Write the needs of this project from my goal.")
         self.assertEqual(said["notes"][0]["sentence_on_page"], "No needs yet. Paste the line below in Claude Code, and Claude writes them from your goal.")
         run(["--needs-set", str(self.project), a_file([{"id": "soil", "does": "sense", "what": "soil-moisture"}])])
         said, _ = run(["--needs", str(self.project)])
-        self.assertIsNone(said["data"]["tell"])
+        self.assertIsNone(said["data"]["paste_line"])
 
     def test_the_needs_and_match_text_show_a_need_set_aside(self):
         """P977: list_needs and match_needs print `[aside]` on the line of a need set aside."""

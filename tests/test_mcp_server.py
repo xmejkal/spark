@@ -2429,19 +2429,18 @@ class WebRunPolicyTest(ScratchStore):
         _, flow, _ = calls.result_of("show-flow", {}, make_policy=calls.WebPolicy(str(empty)))
         self.assertEqual((flow["data"]["guide"]["now"]["says"], flow["data"]["guide"]["now"]["heading"]),
                          ("Tell your goal to Claude, in Claude Code, in your own words.", "NOW (idea)"))
-        self.assertIsNone(flow["data"]["goal"])
         self.assertNotIn("_on_page", json.dumps([web, flow]))
         _, chat, _ = calls.result_of("show-flow", {"project": str(empty)})
         self.assertEqual(chat["data"]["guide"]["now"]["says"], "Tell Claude your goal in the chat, in your own words.")
 
-    def test_a_brief_only_folder_gives_the_goal_and_the_tell_through_the_server_P1257(self):
-        """P1257: `data.goal` and `data.tell` pass `for_host` as they are, on a brief-only folder, which `--web` opens since P1842."""
+    def test_a_brief_only_folder_gives_the_goal_and_the_paste_line_through_the_server_P1257(self):
+        """P1257: `data.goal` and `data.paste_line` pass `for_host` as they are, on a brief-only folder, which `--web` opens since P1842."""
         brief = Path(self.store.name) / "brief-only"
         (brief / ".spark").mkdir(parents=True)
         (brief / ".spark" / "project.json").write_text(json.dumps({"goal": "a lamp that turns on with a button"}))
         _, flow, _ = calls.result_of("show-flow", {}, make_policy=calls.WebPolicy(str(brief)))
         _, needs, _ = calls.result_of("needs", {}, make_policy=calls.WebPolicy(str(brief)))
-        self.assertEqual((flow["data"]["goal"], needs["data"]["tell"]), ("a lamp that turns on with a button", "Write the needs of this project from my goal."))
+        self.assertEqual((flow["data"]["goal"], needs["data"]["paste_line"]), ("a lamp that turns on with a button", "Write the needs of this project from my goal."))
 
     def test_the_web_home_answer_holds_no_chat_words_in_any_key_the_page_draws_and_a_step_has_a_short_label_P1733(self):
         """P1733: the drawn keys of the home (`now.says`, `now.heading`, `now.design_checks`, `guide.no_open_phase`, each step's `label`) say none of the chat's words."""

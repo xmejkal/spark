@@ -172,7 +172,7 @@ How to read this page:
   - Effects: none, it only reads. Data keys: need, vendor_order, found, drafts, catalog, more, matcher.
   - Summary: what you own and what spark knows for a need, before researching: the words against what each record (parts and boards, every layer) or drawer entry does, its tags, names and text, owned first (word-overlap); --matcher name-contains for the names alone
 - `op:needs`
-  - Effects: none, it only reads. Data keys: needs, tell.
+  - Effects: none, it only reads. Data keys: needs, paste_line.
   - Summary: a project's needs: what each does, its condition, its mark, its picks
 - `op:match`
   - Effects: none, it only reads. Data keys: needs.

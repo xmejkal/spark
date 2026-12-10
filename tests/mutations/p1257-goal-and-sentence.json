@@ -19,21 +19,21 @@
  },
  {
   "file": "scripts/spark/design/list_needs.py",
-  "name": "P1257: no tell with no needs (test_needs)",
-  "find": "WRITE_NEEDS_TELL if not listed and Brief.read(project)[0].has_goal else None",
+  "name": "P1257: no paste_line with no needs (test_needs)",
+  "find": "WRITE_NEEDS_LINE if not listed and Brief.read(project)[0].has_goal else None",
   "replace": "None"
  },
  {
   "file": "scripts/spark/design/list_needs.py",
-  "name": "P1257: the tell stands beside written needs (test_needs)",
-  "find": "WRITE_NEEDS_TELL if not listed and Brief.read(project)[0].has_goal else None",
-  "replace": "WRITE_NEEDS_TELL if Brief.read(project)[0].has_goal else None"
+  "name": "P1257: the paste_line stands beside written needs (test_needs)",
+  "find": "WRITE_NEEDS_LINE if not listed and Brief.read(project)[0].has_goal else None",
+  "replace": "WRITE_NEEDS_LINE if Brief.read(project)[0].has_goal else None"
  },
  {
   "file": "scripts/spark/design/list_needs.py",
-  "name": "P1257: the tell stands where the brief holds no goal (test_needs)",
-  "find": "WRITE_NEEDS_TELL if not listed and Brief.read(project)[0].has_goal else None",
-  "replace": "WRITE_NEEDS_TELL if not listed else None"
+  "name": "P1257: the paste_line stands where the brief holds no goal (test_needs)",
+  "find": "WRITE_NEEDS_LINE if not listed and Brief.read(project)[0].has_goal else None",
+  "replace": "WRITE_NEEDS_LINE if not listed else None"
  },
  {
   "file": "scripts/spark/flow/guide.py",
@@ -43,8 +43,8 @@
  },
  {
   "file": "screens/src/needs_view.ts",
-  "name": "P1257: the needs screen draws no tell (needs_view.test.ts)",
-  "find": "if (rows && this.tell !== \"\") {",
+  "name": "P1257: the needs screen draws no paste line (needs_view.test.ts)",
+  "find": "if (rows && this.pasteLine !== \"\") {",
   "replace": "if (false) {"
  },
  {
@@ -52,5 +52,11 @@
   "name": "P1257: the home draws no goal (flow_view.test.ts)",
   "find": "if (typeof goal === \"string\" && goal !== \"\") root.append(el(\"p\", goal, \"home-goal\"));",
   "replace": "void 0;"
+ },
+ {
+  "file": "screens/src/needs_view.ts",
+  "name": "P1257: the needs view reads another key than paste_line (needs_view.test.ts)",
+  "find": "row.key === \"paste_line\")?.value",
+  "replace": "row.key === \"tell\")?.value"
  }
 ]
