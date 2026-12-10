@@ -2,7 +2,7 @@
 // part: `firmwareBody` draws `check-firmware` as three blocks (imports, own tests, pin map), and `designBody` (design_check_view.ts) draws `check-design`
 // as one row for each check. The yes card, the working state, the answer's buttons and the waiting state are one code path. The view holds no sentence and
 // no judgement: every number, name and state is Python's, a block is flagged only from the answer's `data.statuses`, and the labels are the shell's
-// `data-<prefix>-*` (`check` for the firmware, `design` for the design). The pin block's sentences are Python's (`heading_on_page`, `unused_on_page`) and its
+// `data-<prefix>-*` (`check` for the firmware, `design` for the design). The pin block's sentences are Python's (`heading`, `unused`: the host puts `heading_on_page` and `unused_on_page` there) and its
 // two marks the shell's: a name is drawn once, as a used chip marked from `in_map` alone, and the names the firmware does not use are Python's `unused_names`, folded (P1744). The press is the yes card's (the check runs the project's own tests and writes its record).
 import { HeldCall } from "./held_call";
 import { paintScreen, wordOf, yesWords, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
@@ -54,8 +54,8 @@ function firmwareBody(doc: Document, el: El, words: Words, answer: EnvelopeView,
       used.append(chip);
     }
     const unused = Array.isArray(pins.unused_names) && pins.unused_names.length > 0 ? el("details", undefined, "unused") : null;
-    if (unused !== null) unused.append(el("summary", text(pins.unused_on_page)), list((pins.unused_names as unknown[]).map(String), "chips"));
-    const heading = pins.state === "recorded" ? text(pins.heading_on_page) : wordOf(words, "checkState", text(pins.state)) ?? text(pins.state);
+    if (unused !== null) unused.append(el("summary", text(pins.unused)), list((pins.unused_names as unknown[]).map(String), "chips"));
+    const heading = pins.state === "recorded" ? text(pins.heading) : wordOf(words, "checkState", text(pins.state)) ?? text(pins.state);
     block("checkPinMap", "pin_map", [
       ...(heading !== "" ? [heading] : []),
       ...(rows.length > 0 ? [used] : []),

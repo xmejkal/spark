@@ -1,0 +1,74 @@
+{
+ "envelope": 1,
+ "tool": "spark-mcp",
+ "op": "check-firmware",
+ "status": "ok",
+ "data": {
+  "project": "<project>",
+  "imports": {
+   "imported": 2,
+   "total": 2
+  },
+  "modules": [
+   {
+    "module": "light",
+    "status": "imported",
+    "detail": ""
+   },
+   {
+    "module": "pins",
+    "status": "imported",
+    "detail": ""
+   }
+  ],
+  "tests": {
+   "state": "none-recorded"
+  },
+  "pin_map": {
+   "state": "recorded",
+   "used": 2,
+   "used_names": [
+    {
+     "name": "BUTTON",
+     "in_map": true
+    },
+    {
+     "name": "STATUS_LED",
+     "in_map": true
+    }
+   ],
+   "missing": [],
+   "not_compared": [],
+   "names": [
+    "BUTTON",
+    "BUTTON_PULL",
+    "ONBOARD_BUTTON",
+    "ONBOARD_BUTTON_ON",
+    "ONBOARD_LED",
+    "ONBOARD_LED_ON",
+    "STATUS_LED"
+   ],
+   "heading": "Firmware uses 2 pin names",
+   "unused_names": [
+    "BUTTON_PULL",
+    "ONBOARD_BUTTON",
+    "ONBOARD_BUTTON_ON",
+    "ONBOARD_LED",
+    "ONBOARD_LED_ON"
+   ],
+   "unused": "5 other names in pins.py"
+  },
+  "statuses": {
+   "imports": "ok",
+   "tests": "ok",
+   "pin_map": "ok"
+  },
+  "written": true
+ },
+ "problems": [],
+ "unchecked": [],
+ "next": [],
+ "truncated": null,
+ "notes": [],
+ "assumptions": []
+}

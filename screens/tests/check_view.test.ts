@@ -37,7 +37,7 @@ const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(
 const check = async (p: ReturnType<typeof page>) => { p.screen.open("check-firmware"); await p.screen.submit({}); await p.screen.yes(); };
 const flagged = (p: ReturnType<typeof page>) => p.root.find("flagged").map((b) => b.dataset.checkBlock);
 
-// reaction-game and p934-epaper are the PO's real runs from before P1744: their answers have no `used_names` and no `heading_on_page`, so the pin block draws
+// reaction-game and p934-epaper are the PO's real runs from before P1744: their answers have no `used_names` and no `heading`, so the pin block draws
 // no heading and no chip. The view never guesses one from `used` or `names`.
 test("reaction-game draws 3 of 3 and the word for no tests, and the pin block of an older answer holds nothing but its title, and no block is flagged", async () => {
   const p = page(() => ran(fixture("check-firmware.reaction-game.json")));
@@ -72,7 +72,7 @@ test("P1744: the pin block says the heading once, marks the 2 used names and fol
 test("P1744: a used name that the map lacks is a chip marked not in pins.py, the block is flagged, and no second list names it", async () => {
   const base = fixture("../p1744/check-firmware.button-light.json");
   const answer = { ...base, status: "problems", data: { ...base.data,
-    pin_map: { ...base.data.pin_map, heading_on_page: "Firmware uses 3 pin names",
+    pin_map: { ...base.data.pin_map, heading: "Firmware uses 3 pin names",
       used_names: [...base.data.pin_map.used_names, { name: "NOPE", in_map: false }], missing: [{ name: "NOPE", file: "firmware/light.py", line: 30 }] },
     statuses: { ...base.data.statuses, pin_map: "problems" } } };
   const p = page(() => ran(answer));
@@ -86,7 +86,7 @@ test("P1744: a used name that the map lacks is a chip marked not in pins.py, the
 
 test("P1744: a map with every name used has no fold", async () => {
   const base = fixture("../p1744/check-firmware.button-light.json");
-  const { unused_names, unused_on_page, ...pin_map } = base.data.pin_map;
+  const { unused_names, unused, ...pin_map } = base.data.pin_map;
   const p = page(() => ran({ ...base, data: { ...base.data, pin_map } }));
   await check(p);
   expect(p.root.find("unused").length).toBe(0);
