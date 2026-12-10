@@ -187,6 +187,20 @@ class EveryCheckActuallyRunsThroughTheRunnerTest(unittest.TestCase):
         self.assertEqual(sorted(self.cases), sorted(c.name for c in check.CHECKS))
 
 
+class FixesStayWithTheirProblemsTest(unittest.TestCase):
+    """P1790: a wrapper that flattens a problem to a sentence keeps its own fix, in the order of `problems`."""
+
+    def test_a_problem_keeps_its_own_fix_in_order(self):
+        result = check.CHECKS[1].run({"circuit": written("bad-drill.json", a_header_drilled_too_small())})
+        self.assertEqual(result["status"], check.PROBLEMS)
+        self.assertEqual(len(result["fixes"]), len(result["problems"]))
+        self.assertTrue(all(fix.startswith("drill at least") for fix in result["fixes"]))
+
+    def test_the_text_lines_do_not_change(self):
+        result = check.CHECKS[1].run({"circuit": written("bad-drill2.json", a_header_drilled_too_small())})
+        self.assertNotIn("drill at least", "\n".join(check.result_lines(result)))
+
+
 class OkIsUnreachableWhileAnythingWentUncheckedTest(unittest.TestCase):
     """
     Two checks folded "I could not look" into a notes field and returned `ok` anyway. Deciding the
@@ -1179,7 +1193,8 @@ class TheCheckListItselfTest(unittest.TestCase):
         #   physics_board — the netlist that `physics_check` reads (P708): a Value, not a check.
         #   check_design, checks_operations — check_all as an Operation on the core and its table (P804): the runner's frontend.
         # `check_spine` (it BUILDS a design) and `check_commit` (it measures a commit) are not in the area.
-        NOT_A_CHECK = {"__init__", "check", "check_codes", "checked_folder", "check_design", "checks_operations", "physics_board"}
+        #   design_page_words — the words of the design checks page (P1790): a table and its sentences, not a check.
+        NOT_A_CHECK = {"__init__", "check", "check_codes", "checked_folder", "check_design", "checks_operations", "physics_board", "design_page_words"}
         on_disk = {path.stem for path in (ROOT / "scripts" / "spark" / "checks").glob("*.py")} - NOT_A_CHECK
 
         wired = set()
