@@ -277,6 +277,43 @@ class TheGapsTest(unittest.TestCase):
         self.assertTrue(lines[1].startswith("  ! gaps, no passed walk: idea (never)"))
 
 
+class TheLaterTest(unittest.TestCase):
+    """P1847 (#2643): one line for each version slice after the release's, in version order."""
+    def lines(self, *cards):
+        return board.later_lines(list(cards))
+
+    def test_later_slices_come_in_version_order_as_numbers_and_each_names_its_open_cards(self):
+        lines = self.lines(card(1, "P1: a", "Idea", slice_="v0.100 Far"), card(2, "P2 — b", "Build", slice_="v0.13 B"),
+                           card(3, "P3 — c", "Idea", slice_="v0.12 A"), card(4, "P4 — d", "Idea", slice_="v0.12 A"))
+        self.assertEqual(lines, ["  later: v0.12 A — 2 open: P3 (#3), P4 (#4)", "  later: v0.13 B — 1 open: P2 (#2)",
+                                 "  later: v0.100 Far — 1 open: P1 (#1)"])
+
+    def test_the_release_s_own_slice_an_earlier_one_and_a_slice_with_no_version_are_not_later(self):
+        lines = self.lines(card(1, "P1 — a", "Idea"), card(2, "P2 — b", "Idea", slice_="v0.9 Old"),
+                           card(3, "P3 — c", "Idea", slice_="10 The store"), card(4, "P4 — d", "Idea", slice_=None),
+                           card(5, "P5 — e", "Idea", slice_="xv99.1 odd"))
+        self.assertEqual(lines, [])
+
+    def test_an_epic_a_riding_task_a_done_card_and_a_dropped_card_are_not_listed(self):
+        later = "v0.99 Z"
+        task = dict(card(9, "P9 — t", "Build", labels=("task",), slice_=later), parent=1)
+        lines = self.lines(card(1, "P1 — a", "Idea", slice_=later), card(2, "P2 — e", "Idea", labels=("epic",), slice_=later), task,
+                           card(3, "P3 — d", "Done", slice_=later), card(4, "P4 — x", "Done", closed=True, reason="NOT_PLANNED", slice_=later),
+                           done(5, "P5 — f"))
+        self.assertEqual(lines, ["  later: v0.99 Z — 1 open: P1 (#1)"])
+
+    def test_a_slice_of_only_done_cards_gives_no_line(self):
+        self.assertEqual(self.lines(dict(done(1, "P1 — a"), slice="v0.99 Z")), [])
+
+    def test_version_reads_the_head_of_a_slice_name_only(self):
+        self.assertEqual((board._version("v0.12 Architecture"), board._version("10 The store"), board._version("xv0.1 a")),
+                         ((0, 12), None, None))
+
+    def test_view_lines_shows_a_later_line_right_after_the_release_block(self):
+        lines = board.view_lines([card(1, "P1 — a", "Build"), card(2, "P2 — b", "Idea", slice_="v0.99 Z")], TODAY)
+        self.assertEqual(lines[3:], ["  later: v0.99 Z — 1 open: P2 (#2)"])
+
+
 class TheStatusLinesTest(unittest.TestCase):
     def lines(self, spark, worked=frozenset(), **view):
         return board.status_lines([("spark", spark), ("bin", [])], [], [], worked, TODAY, **view)

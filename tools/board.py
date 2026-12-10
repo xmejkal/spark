@@ -278,6 +278,32 @@ def release_lines(items, today):
             "  open: " + (", ".join(words) or "nothing")]
 
 
+#: The version at the head of a slice's name, "v0.12 Architecture" (P1847); `match`, never `search`.
+VERSION = re.compile(r"v(\d+)\.(\d+) ")
+
+
+def _version(name):
+    """A slice's version as numbers, (0, 12), or None for a name with no version at its head."""
+    found = VERSION.match(name or "")
+    return tuple(map(int, found.groups())) if found else None
+
+
+def later_lines(items):
+    """
+    One line for each version slice after the release's, in version order (P1847): its open cards, counted as the release
+    block counts them (no epic, no riding task, no Done or dropped card). shortcut: no cap on a line; a release is about
+    ten cards, and a long line is itself the signal.
+    """
+    now = _version(check_backlog.RELEASE_SLICE)
+    later = {}
+    for i in items:
+        version = _version(i.get("slice"))
+        if version and version > now and check_backlog.counts(i) and not _done(i) and not _dropped(i):
+            later.setdefault((version, i["slice"]), []).append(i)
+    return ["  later: %s — %d open: %s" % (name, len(cards), ", ".join(_short(i) for i in cards))
+            for (_, name), cards in sorted(later.items())]
+
+
 #: The most new cards the new line names by number (P1838).
 NEW_NAMED = 10
 
@@ -406,7 +432,8 @@ def _block(name, make):
 
 def view_lines(spark, today, since=None, walked=None):
     """The status view's blocks (P1838): the release, the new cards since `since` (a date), the last walks (last_walks())."""
-    lines = _block("release", lambda: release_lines(spark, today)) + _block("new", lambda: new_lines(spark, since))
+    lines = (_block("release", lambda: release_lines(spark, today)) + _block("later", lambda: later_lines(spark))
+             + _block("new", lambda: new_lines(spark, since)))
     return lines + (_block("last walked", lambda: _walk_and_gap_lines(walked)) if walked else [])
 
 
