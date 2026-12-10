@@ -358,10 +358,10 @@ class TheDesignNowLineTest(unittest.TestCase):
         self.assertEqual(checks_reading.design_now_line(self.problems({}), True), "The design checks found problems. " + self.ASK % "them")
 
     def test_the_press_form_of_the_ask_follows_the_count_P1795(self):
-        from spark.flow import page_words
+        press = ("Press Check the design to read it, fix it, and run the checks again.", "Press Check the design to read them, fix them, and run the checks again.")
         project = self.problems({"problems": 3, "first_part": "U1", "first_check": "x"})
-        self.assertEqual(checks_reading.design_now_line(project, True, fix_ask=page_words.DESIGN_FIX_PRESS_ON_PAGE),
-                         "The design checks found 3 problems, the first in U1. Press Check the design to read them, fix them, and run the checks again.")
+        self.assertEqual(checks_reading.design_now_line(project, True, fix_ask=press),
+                         "The design checks found 3 problems, the first in U1. " + press[1])
 
     def test_a_design_step_is_first_with_no_record_or_after_problems_while_the_firmware_is_not_ok_P1795(self):
         bare, hit = self.a_project(), self.problems({})

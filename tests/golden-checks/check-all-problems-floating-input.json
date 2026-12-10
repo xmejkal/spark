@@ -15,6 +15,7 @@
       "status": "ok",
       "problems": [],
       "unchecked": [],
+      "parts": [],
       "what_on_page": "The board definition matches the vendor's own pin header"
     },
     {
@@ -60,6 +61,9 @@
       "unchecked": [],
       "fixes": [
         "it has no defined level at reset or whenever its driver lets go; add a pull-up or pull-down, or remove the rule if the part pulls it itself. If pins.py pulls it up (P204), run init_project.py --force"
+      ],
+      "parts": [
+        "TactileButton"
       ],
       "what_on_page": "Your written rules hold in the design that was built",
       "problems_on_page": [

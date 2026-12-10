@@ -2,7 +2,7 @@
 
 Card: [P1795 #2563](https://github.com/xmejkal/spark/issues/2563). The PO approved the board
 ViewerWebHomeCheckProblemsP1795Proposed on 2026-12-09: the line names the part, and its next step is P1790's Check the design button. Rows 1 to 6 are
-the plan refuter's findings, row 7 is raised, rows 8 to 10 the test expectations that changed on purpose. This file holds the acted, raised and
+the plan refuter's findings, row 7 is raised, rows 8 to 11 the test expectations and the golden that changed on purpose. This file holds the acted, raised and
 rejected findings only.
 
 | # | claim | source | status | evidence / where it went |
@@ -17,5 +17,6 @@ rejected findings only.
 | 8 | `test_a_current_record_is_no_text_at_any_status` listed problems among the statuses that give no text | test change | acted | renamed `test_a_current_record_is_no_text_unless_it_found_problems`: ok and could-not-run stay None; the contract changes on purpose (P1341's rule), a problems record names its problem |
 | 9 | `test_a_current_record_of_problems_gives_null_and_the_build_row_still_says_it` expected `design_checks` null | test change | acted | renamed; it expects the unnamed line, because its record keeps no data; the build row's assertion is unchanged |
 | 10 | `test_a_simulate_with_no_sim_files_names_the_build_in_its_sentence_and_its_step` expected the page line to press Check the design | test change | acted | it expects the Claude ask (`DESIGN_NOW_PAGE`), because the build is that step, not Check the design (row 4); and `test_after_a_problem_the_firmware_step_comes_first_and_the_design_step_is_gone_P1790` is replaced by the P1795 tests, since after a problem Check the design stays first until the free checks pass (the PO's answer) |
+| 11 | the golden `tests/golden-checks/check-all-problems-floating-input.json` differs from today's output | golden change | acted | the diff is the new `parts` key only: `"parts": []` on the vendor-truth result and `"parts": ["TactileButton"]` on the rules result, the component of its floating input (row 1); no other line moved, and it was accepted with `SPARK_ACCEPT=check-all` |
 
-No golden changed.
+Seven mutation rows of earlier cards (P1034, P1341, P1733, P1790) were re-anchored to the moved lines (`gives_free_steps`, `design_step_first` and the `pressed` rule); each was run by hand and is killed.

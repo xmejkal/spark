@@ -216,8 +216,10 @@ class FixesStayWithTheirProblemsTest(unittest.TestCase):
         rules = {"must_not_float": [["U1", "D4"]]}
         result = next(c for c in check.CHECKS if c.name == "rules-vs-netlist").run({"circuit": written("f.json", circuit), "rules": written("fr.json", rules)})
         self.assertEqual((result["status"], result["parts"]), (check.PROBLEMS, ["U1"]))
-        with mock.patch("spark.checks.vendor_pins_check.check_board", return_value={"status": "problems", "board": "b1", "problems": ["x", "y"]}):
-            vendor = next(c for c in check.CHECKS if c.name == "vendor-truth").run({"boards": ["b.json"]})
+        from spark.checks import vendor_pins_check
+        self.addCleanup(setattr, vendor_pins_check, "check_board", vendor_pins_check.check_board)
+        vendor_pins_check.check_board = lambda *args, **kwargs: {"status": "problems", "board": "b1", "problems": ["x", "y"]}
+        vendor = next(c for c in check.CHECKS if c.name == "vendor-truth").run({"boards": ["b.json"]})
         self.assertEqual(vendor["parts"], ["b1", "b1"])
         self.assertNotIn("parts", check.CHECKS[1].run({"circuit": written("bad-drill3.json", a_header_drilled_too_small())}))
 

@@ -26,8 +26,8 @@
  {
   "file": "scripts/spark/flow/checks_reading.py",
   "name": "P1341: NOW's text reads check-firmware's record (test_checks_reading.TheDesignNowLineTest.test_a_current_record_is_no_text_at_any_status)",
-  "find": "    check = read_check(project, CheckDesign.name)\n    if not built or",
-  "replace": "    check = read_check(project, CheckFirmware.name)\n    if not built or"
+  "find": "    check = read_check(project, CheckDesign.name)\n    if built and check.state",
+  "replace": "    check = read_check(project, CheckFirmware.name)\n    if built and check.state"
  },
  {
   "file": "scripts/spark/flow/guide.py",
