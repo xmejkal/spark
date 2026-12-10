@@ -62,6 +62,9 @@
         "it has no defined level at reset or whenever its driver lets go; add a pull-up or pull-down, or remove the rule if the part pulls it itself. If pins.py pulls it up (P204), run init_project.py --force"
       ],
       "what_on_page": "Your written rules hold in the design that was built",
+      "problems_on_page": [
+        "TactileButton.A: joined to Mcu.D3 and no resistor to a rail"
+      ],
       "fixes_on_page": [
         "it has no defined level at reset or whenever its driver lets go; add a pull-up or pull-down, or remove the rule if the part pulls it itself."
       ]
