@@ -310,7 +310,6 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .now>p:first-child::before{content:"";display:inline-block;width:8px;height:8px;margin-right:var(--space-s);border:2px solid var(--now-halo);border-radius:50%;vertical-align:1px}
 #journey .now p{margin:var(--space-s) 0}
 #journey .next{font-size:var(--size-heading)}
-/* P1808: on a phone the button was wider than its cell (73 px in a 47 px cell), so the padding and border-box hold at every width. */
 /* P1831: the line that says where a pressable station leads. */
 #journey .stations .station-go { display: block; font-size: 13px; line-height: 1.3; text-decoration: underline; }
 #journey .stations .station-step:hover .station-go { text-decoration-thickness: 2px; }
@@ -336,8 +335,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 .stations>li:not(.unbuilt)+.unbuilt{border-left:1px solid var(--muted)}
 .stations .mark{position:relative;z-index:1;display:inline-block;vertical-align:top;box-sizing:border-box;width:28px;height:28px;line-height:24px;border:2px solid var(--ink);border-radius:50%;background:var(--bg)}
 .stations [data-place="later"] .mark{border:2px dashed var(--muted)}
-.stations [aria-current] .mark{border-color:var(--ink)}
-.stations [aria-current] .mark{background:var(--ink);color:var(--bg);outline:2px solid var(--ink);outline-offset:3px}
+.stations [aria-current] .mark{border-color:var(--ink);background:var(--ink);color:var(--bg);outline:2px solid var(--ink);outline-offset:3px}
 .stations .unbuilt .mark{border:2px dotted var(--muted)}
 .stations .station-step{all:unset;display:block;width:100%;cursor:pointer;font:inherit;color:inherit;text-align:inherit}
 .stations .station-step:focus-visible{outline:2px solid var(--ink);outline-offset:2px}

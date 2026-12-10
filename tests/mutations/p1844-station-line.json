@@ -46,5 +46,23 @@
   "name": "the home's phone line hides its names (P1844)",
   "find": "position: static; width: auto;",
   "replace": "width: auto;"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "the one-row line has a gap before station 7 (P1844)",
+  "find": "nth-child(6n+1):not(:first-child)::before { content: \"\"; }",
+  "replace": "nth-child(6n+1):not(:first-child)::before { content: none; }"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "a phone row starts with a stray segment (P1844)",
+  "find": "nth-child(4n+1)::before { content: none; }",
+  "replace": "nth-child(4n+1)::before { content: \"\"; }"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "the phone line runs under the marks (P1844)",
+  "find": "content: \"\"; top: 13px; }",
+  "replace": "content: \"\"; top: 6px; }"
  }
 ]

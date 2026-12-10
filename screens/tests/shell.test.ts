@@ -326,11 +326,17 @@ test("P1807 re-look: the tool's description is muted 13 px and a field's label i
 test("P1844: the home's general button box skips a station's button, so no box covers the line", () => {
   expect(css).toContain("#journey button:where(:not(.station-step)) {");
   expect(css).not.toMatch(/#journey button \{/);
+  // P1808: a station's button must fit its cell: `all:unset` leaves it no padding or border, and no viewer rule adds one
+  expect(css).not.toMatch(/\.station-step \{[^}]*(padding|border)/);
 });
 test("P1844: the home's line takes one row on a wide screen and shows the names on a phone", () => {
   expect(css).toMatch(/@media \(width > 1100px\) \{\s*#journey \.stations \{ display: flex; \}/);
   expect(css).toMatch(/#journey \.stations \{ display: grid; grid-template-columns: repeat\(4,minmax\(0,1fr\)\);/);
   expect(css).toMatch(/#journey \.stations \.name, #journey \.stations \.note, #journey \.stations \.station-go \{ position: static;/);
+  // the segments: back before station 7 on one row, none at the start of a phone row, level with the 28 px marks
+  expect(css).toMatch(/#journey \.stations>li:nth-child\(6n\+1\):not\(:first-child\)::before \{ content: ""; \}/);
+  expect(css).toMatch(/#journey \.stations>li:nth-child\(4n\+1\)::before \{ content: none; \}/);
+  expect(css).toMatch(/#journey \.stations>li::before \{ content: ""; top: 13px; \}/);
 });
 test("P1831: the label line of a pressable station is a block, 13 px and underlined, thicker on hover", () => {
   expect(css).toMatch(/#journey \.stations \.station-go \{ display: block; font-size: 13px; line-height: 1\.3; text-decoration: underline; \}/);
