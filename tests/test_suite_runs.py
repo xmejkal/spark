@@ -117,6 +117,7 @@ class TheSlowMarkTest(unittest.TestCase):
                               for mark in node.decorator_list
                               if isinstance(mark, ast.Call) and getattr(mark.func, "id", "") == "slow"]
         self.assertEqual(sorted((file, name) for file, name, _ in marks), [
+            ("test_browser_walk.py", "test_a_renamed_pin_name_fails_the_firmware_step_with_the_pages_words"),
             ("test_check_spine.py", "AnSpiOrI2cPartBuildsOnEveryShippedBoardTest"),
             ("test_check_spine.py", "TheWalksC6BoardBuildsForRealTest"),
             ("test_journey_basic.py", "TheBasicJourneyTest"),

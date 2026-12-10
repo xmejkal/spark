@@ -211,7 +211,7 @@ class StopServerTest(unittest.TestCase):
 
 
 class TheWalkCatchesAFaultTest(unittest.TestCase):
-    @slow("starts the MCP server and a WebKit through bun on a scratch store: about 12 s")
+    @slow("starts the MCP server and a WebKit through bun on a scratch store, 38 s on 2026-12-10")
     def test_a_renamed_pin_name_fails_the_firmware_step_with_the_pages_words(self):
         refused = browser_walk.refusal(ROOT)
         if refused:

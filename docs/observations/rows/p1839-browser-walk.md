@@ -30,3 +30,4 @@ and closed rows.
 | 22 | the `walker=` seam is forbidden because `which=` and `run=` exist on main | refuter | rejected | `which` and `run` swap node and tsc, not the walk; T2 (no new `mock.patch` in a test file) forbids patching `browser_walk.walk`, so the seam is the one way to test the gate's steps |
 | 23 | killing bun on a timeout may not end WebKit's own processes | refuter | raised | a comment on #2630 (the lane posts it) |
 | 24 | the "on USB" check reads only the card's text, so a card that words it otherwise would be answered yes | refuter | raised | a comment on #2630 (the lane posts it) |
+| 25 | the slow walk test carried no seconds and date, and the list of slow marks did not name it | the hook (story run, ffea4f19e) | acted | its mark says "38 s on 2026-12-10" (the builder's measure), and `test_suite_runs` names it |
