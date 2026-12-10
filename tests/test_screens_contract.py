@@ -291,6 +291,21 @@ class TheCheckStatesHaveWordsTest(unittest.TestCase):
         self.assertEqual(sorted(set(__import__("re").findall(r"\b(NONE_RECORDED|NOT_CHECKED|RECORDED)\b", source))), ["NONE_RECORDED", "NOT_CHECKED", "RECORDED"])  # a new state is a new word here
 
 
+class TheOneStylesheetIsReadableTest(unittest.TestCase):
+    """P1807: the journey's named values are measured: text needs 4.5:1, a ring or a field's edge 3:1 (WCAG 2, the page's own helpers)."""
+
+    def test_the_named_values_have_the_contrast_they_need(self):
+        from test_flow_page import contrast, token_block
+        values = token_block(r"(?m)^#journey \{( --[^}]*)\}", (SCREENS / "shells" / "viewer.css").read_text().replace(": ", ":"))
+        card = "#FBFAF7"
+        for text, ground, need in (("--ink", "--bg", 4.5), ("--muted", "--bg", 4.5), ("--focus", "--bg", 3), ("--edge", "--bg", 3), ("--red-ink", "--bg", 4.5)):
+            with self.subTest(pair=(text, ground)):
+                self.assertGreaterEqual(contrast(values[text].strip(), values[ground].strip()), need)
+        for text, need in (("--muted", 4.5), ("--focus", 3), ("--edge", 3)):
+            with self.subTest(pair=(text, "card")):
+                self.assertGreaterEqual(contrast(values[text].strip(), card), need)
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["--write"]:
         write_all()

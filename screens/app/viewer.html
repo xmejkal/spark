@@ -7,6 +7,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 12px; }
+/* The journey's named values (P1807): the home and every tool screen, with the published page's names. P1808 and P1810 add theirs here. */
+#journey { --bg: #FFFFFF; --ink: #15181D; --muted: #5B6270; --edge: #8A8F99; --focus: #0F766E; --red-ink: #B00020; --radius-button: 8px; --now-bg: #15181D; --now-ink: #F6F5F1; --now-halo: #5EEAD4; --space-s: 8px; --space-l: 16px; --radius-frame: 12px; --size-heading: 20px; }
+#journey a { color: var(--ink); text-decoration-color: var(--muted); text-underline-offset: 3px; font: 600 14px system-ui, sans-serif; }
+#journey .home-dev { margin-left: var(--space-l); }
+#journey input:not([type="checkbox"]), #journey select, #journey textarea { min-height: 36px; padding: 6px 10px; border: 1px solid var(--edge); border-radius: var(--radius-button); background: var(--bg); color: var(--ink); font: 14px system-ui, sans-serif; }
+#journey :is(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+#journey form > button[type="submit"], #journey .keep, #journey .yes-card button:first-of-type:not(:last-of-type), #journey .removal button:first-of-type { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
+#journey form > button[type="submit"]:hover, #journey .keep:hover, #journey .yes-card button:first-of-type:not(:last-of-type):hover, #journey .removal button:first-of-type:hover { background: #2B3038; }
 #step { font: 600 13px system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #5B6270; margin: 0 0 0.25rem; }
 /* the box's height is set by screen.ts to the tallest step's at the current width: nothing is cut */
 .words { font-size: 17px; font-weight: bold; line-height: 24px; margin: 0 0 1rem; white-space: pre-line; }
@@ -78,17 +86,13 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey[hidden] { display: none; }
 #journey { margin: 0 0 16px; min-width: 0; overflow-wrap: anywhere; }
 #journey input[type="text"], #journey input[type="number"], #journey textarea, #journey select:not(#tool) { width: 100%; box-sizing: border-box; }
-#journey .outcome { font: 600 15px system-ui, sans-serif; color: #0F766E; padding: 8px 12px; border: 1px solid #0F766E; border-radius: 8px; }
-#journey .outcome.problems, #journey .outcome.could-not-run { color: #B00020; border-color: #B00020; }
+#journey .outcome, #journey .refusal { font: 600 15px system-ui, sans-serif; color: #0F766E; padding: 8px 12px; border: 1px solid #0F766E; border-radius: 8px; }
+#journey .outcome.problems, #journey .outcome.could-not-run, #journey .refusal { color: var(--red-ink); border-color: var(--red-ink); }
 #journey .toolbar { display: flex; gap: 8px; align-items: center; }
 #journey h2 { font-size: 17px; margin: 12px 0 4px; }
 #journey .description { color: #5B6270; margin: 0 0 10px; }
 #journey .field { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; }
-#journey textarea { font: 13px ui-monospace, monospace; }
 #journey button { min-height: 36px; padding: 0 12px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
-#journey button:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
-#journey .keep, #journey .yes-card button:first-of-type { border-color: #0F766E; color: #0F766E; }
-#journey .refusal { color: #B00020; }
 #journey .yes-card { padding: 10px 12px; border: 1px solid #E4E1D8; border-radius: 10px; background: #FBFAF7; }
 #journey .steps li { display: flex; gap: 8px; align-items: center; margin: 4px 0; }
 #journey .data dd { margin: 0 0 8px; white-space: pre-wrap; font: 12px ui-monospace, monospace; max-height: 16em; overflow: auto; }
@@ -234,7 +238,9 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .check-cancel, #journey .image-cancel { background: transparent; color: #18794E; border: 1px solid #18794E; }
 /* The design checks page (P1790): a verdict, a counts line and a row for each check. A tick is green, a dash and a question mark are grey (never a pass), a problem is red. */
 #journey .check-blocks.design { display: block; min-height: 7em; padding: 8px 12px; }
-#journey .verdict-line { margin: 0 0 2px; font-weight: 600; }
+#journey .verdict-line { margin: 0 0 8px; padding: 8px 12px; border-radius: var(--radius-button); background: var(--ink); color: #FFFFFF; font-weight: 600; } /* the dark verdict box (P1790 board) */
+#journey .removal { margin: 10px 0; padding: 10px 12px; border: 1px solid #E4E1D8; border-radius: 10px; background: #FBFAF7; } /* the removal question (P1821) */
+#journey .removal p { margin: 0 0 8px; }
 #journey .counts-line { margin: 0 0 8px; }
 #journey .design-rows { list-style: none; padding: 0; margin: 0; }
 #journey .design-row { border-top: 1px solid #E5E2D8; padding: 6px 0; }
@@ -287,7 +293,6 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .field.checkbox { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: flex-start; gap: 8px; }
 /* The home (P1732): the station line is the published page's own (scripts/spark/flow/stations.css, appended by build_app.ts), so it
    takes the page's tokens, light, on the journey. The NOW box repeats the page's two rules, which tests/test_flow.py keeps in step. */
-#journey { --bg: #FFFFFF; --ink: #15181D; --muted: #5B6270; --now-bg: #15181D; --now-ink: #F6F5F1; --now-halo: #5EEAD4; --space-s: 8px; --space-l: 16px; --radius-frame: 12px; --size-heading: 20px; }
 #journey .now{background:var(--now-bg);color:var(--now-ink);border-radius:var(--radius-frame);padding:var(--space-s) var(--space-l);margin:var(--space-s) 0}
 #journey .now>p:first-child::before{content:"";display:inline-block;width:8px;height:8px;margin-right:var(--space-s);border:2px solid var(--now-halo);border-radius:50%;vertical-align:1px}
 #journey .now p{margin:var(--space-s) 0}

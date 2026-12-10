@@ -246,3 +246,42 @@ test("app.html holds every data-deploy and data-look label that the two views re
   expect(css).toMatch(/#journey \.field\.checkbox \{[^}]*display: flex[^}]*row-reverse/); // a checkbox stands beside its label
   expect(css).toMatch(/#journey \.findings \{ white-space: pre-wrap; \}/);
 });
+
+// P1807: one stylesheet for the home and the tool screens. Its named values head the file; one set of rules styles links, fields, ring, main action, refusal.
+test("P1807: the journey's named values head the file and hold the five names", () => {
+  const blocks = css.match(/^#journey \{ --[^}]*\}/gm) ?? [];
+  expect(blocks.length).toBe(1);
+  for (const name of ["--ink", "--muted", "--edge", "--focus", "--red-ink", "--radius-button", "--bg"]) expect(blocks[0]).toContain(name + ":");
+  expect(css.indexOf(blocks[0])).toBeLessThan(css.indexOf("#journey .drawer-find input"));
+});
+test("P1807: the For developers link is the quiet ink link with a gap, never the browser's blue", () => {
+  expect(css).toMatch(/#journey a \{ color: var\(--ink\);/);
+  expect(css).not.toMatch(/#0000EE|\bblue\b/i);
+  expect(css).toMatch(/#journey \.home-dev \{ margin-left: var\(--space-l\); \}/);
+});
+test("P1807: a field is bordered, rounded and 14 px system font", () => {
+  const rule = css.match(/#journey input:not\(\[type="checkbox"\]\), #journey select, #journey textarea \{([^}]*)\}/)?.[1] ?? "";
+  expect(rule).toContain("border: 1px solid var(--edge);");
+  expect(rule).toContain("border-radius: var(--radius-button);");
+  expect(rule).toContain("font: 14px system-ui");
+  expect(css).not.toMatch(/#journey textarea \{ font: 13px ui-monospace/);
+});
+test("P1807: the focus ring is teal on links, fields and buttons", () => {
+  const list = css.match(/#journey :is\(([^)]*)\):focus-visible \{([^}]*)\}/);
+  expect(list?.[1]).toMatch(/input, select, textarea/);
+  expect(list?.[1]).toMatch(/\ba\b/);
+  expect(list?.[2]).toContain("var(--focus)");
+});
+test("P1807: the main action is filled dark: a submit, a Keep, a yes card's first of two, the removal's Remove", () => {
+  const rule = css.match(/(#journey form > button\[type="submit"\][^{]*)\{([^}]*)\}/);
+  expect(rule?.[1]).toContain("#journey .keep");
+  expect(rule?.[1]).toContain("#journey .yes-card button:first-of-type:not(:last-of-type)");
+  expect(rule?.[1]).toContain("#journey .removal button:first-of-type");
+  expect(rule?.[2]).toContain("background: var(--ink);");
+});
+test("P1807: a refusal is P1809's red strip, the design verdict is a dark box and the removal question has a box", () => {
+  expect(css).toMatch(/#journey \.outcome, #journey \.refusal \{[^}]*border: 1px solid/);
+  expect(css).toMatch(/#journey \.outcome\.problems, #journey \.outcome\.could-not-run, #journey \.refusal \{[^}]*var\(--red-ink\)/);
+  expect(css).toMatch(/#journey \.verdict-line \{[^}]*background: var\(--ink\)/);
+  expect(css).toMatch(/#journey \.removal \{[^}]*border: 1px solid/);
+});
