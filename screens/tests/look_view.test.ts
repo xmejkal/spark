@@ -270,8 +270,7 @@ test("P1852: a press that opens the look while it runs shows no yes card", async
   const out = p.screen.yes();
   await settle();
   p.screen.open("show-flow");
-  p.screen.open("look", true);
-  form(p).listeners.submit[0]();
+  p.screen.open("look", true); // `go` submits the form by itself
   await settle();
   const yes = () => p.root.all().filter((e) => e.name === "button" && e.textContent === "Yes, run it");
   expect(yes().length).toBe(0);
