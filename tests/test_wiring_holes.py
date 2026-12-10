@@ -116,7 +116,7 @@ class ThePageTest(unittest.TestCase):
         project = self.moved_project()
         said = self.sheet_of(project)
         wiring = kept_wiring(project)
-        html_text = page_sections.WIRING.text(wiring, False)
+        html_text = page_sections.WiringHtmlSection().text(wiring, False)
         jumpers = 0
         for step in wiring.steps:
             held = JUMPER.search(said[step.number][1] or "")
@@ -175,7 +175,7 @@ class ThePageTest(unittest.TestCase):
         """P1267 PR 2: the steps and the lines before power name the parts as a person does; a code name is for the developer fold."""
         project = keep.new_project(keep.FULL)
         keep.build(project)
-        section = page_sections.WIRING.text(kept_wiring(project), False)
+        section = page_sections.WiringHtmlSection().text(kept_wiring(project), False)
         self.assertNotIn("TactileButton", section)
         self.assertNotIn("LedRed5mm", section)
         self.assertIn("6x6 mm tactile push button", section)

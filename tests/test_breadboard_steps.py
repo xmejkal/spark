@@ -212,6 +212,14 @@ class TheRealNamesInTheWordsTest(unittest.TestCase):
         self.assertEqual([step.edge for step in steps.numbered()][-2:],
                          [("LedRed5mm K", "GND rail"), ("TactileButton B", "GND rail")])
 
+    def test_the_points_are_ordered_by_the_names_of_their_ends_never_by_their_words(self):
+        """A point that starts at the board comes first; the others go by their end names, though their words sort the other way."""
+        late = StepPoint([pin("Zed", "A")._replace(words="1 first in words")], None, False)
+        early = StepPoint([pin("Amp", "A")._replace(words="z last in words")], None, False)
+        board_first = StepPoint([board("D3"), pin("Zed", "B")], None, True)
+        said = [(False, "1 first in words", late), (False, "z last in words", early), (True, "board D3", board_first)]
+        self.assertEqual([one[2] for one in sorted(said, key=wiring_steps.point_order)], [board_first, early, late])
+
     def test_an_end_with_no_display_name_says_its_name_in_a_row_of_a_step(self):
         step = wiring_steps.RowAnchor(End(PART, "X", "X A", "X A", "A", "")).destination(True)
         self.assertEqual(step, "the row of X A")

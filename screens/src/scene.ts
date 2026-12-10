@@ -113,8 +113,8 @@ const okJoinEdit = (x: unknown): boolean =>
   (x.kept === null || typeof x.kept === "boolean");
 const okSpotlight = (x: unknown): boolean =>
   isObj(x) && Array.isArray(x.holes) && x.holes.every(isStr) && Array.isArray(x.parts) && x.parts.every(isStr);
-const okHole = (x: unknown): boolean => x === undefined || x === null || isStr(x);
-const okStep = (x: unknown): boolean => isObj(x) && isInt(x.number) && isStr(x.words) && okHole(x.holes) && okHole(x.from) && okHole(x.to) && (x.spotlight === undefined || okSpotlight(x.spotlight));
+const okMaybe = (x: unknown): boolean => x === undefined || x === null || isStr(x);
+const okStep = (x: unknown): boolean => isObj(x) && isInt(x.number) && isStr(x.words) && okMaybe(x.holes) && okMaybe(x.from) && okMaybe(x.to) && (x.spotlight === undefined || okSpotlight(x.spotlight));
 
 // Read a scene of schema 1, or throw a SceneError that says what does not fit.
 export function readScene(value: unknown): Scene {

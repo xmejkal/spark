@@ -343,12 +343,18 @@ class JumperColors:
 ROW_HOLES = 5
 
 
+def point_order(said):
+    """The sort key of one `_said` result: the points that start at the board first, then by the names of their ends (the keys), so the order never
+    follows the real names that the words say (P1267)."""
+    return not said[0], natural_key(" · ".join(end.name for end in said[2].ends))
+
+
 def wiring(board, circuit, design_parts, resistors, board_component):
     """The wiring: one numbered line per connection point, board labels first, and the same points as steps.
     `board_component` is the circuit's name for the board (`built_circuit.BOARD_COMPONENT`); `circuit_ends` names each end."""
     ends = CircuitEnds(board, design_parts, resistors, board_component)
     said = [one for one in (_said(point, ends.end, design_parts, ends.joined) for point in points(circuit)) if one]
-    said.sort(key=lambda one: (not one[0], natural_key(" · ".join(end.name for end in one[2].ends))))
+    said.sort(key=point_order)
     placed = {one.component for _, _, step_point in said for one in step_point.ends}
     steps = BreadboardSteps(
         [THE_BOARD] + [name for name in ends.records if name in placed], [step_point for _, _, step_point in said],

@@ -63,6 +63,11 @@ def _word(status, word):
     return "<span%s>%s</span>" % (plane, _text(word))
 
 
+#: Value: one step of the wiring on a page: its number, its words, and the two holes of its jumper (None for a step with no jumper), P1267 PR 2.
+#: The mask returns a step as a plain tuple, so a reader unpacks by position (`PageStep(*step)`), and `masked_page` rebuilds it.
+PageStep = namedtuple("PageStep", "number words from_hole to_hole", defaults=(None, None))
+
+
 class WiringHtmlSection:
     """
     Renderer: the wiring of a page (P828) as one `<section id="wiring">`: the lines before power in a list of their own, then
@@ -107,7 +112,7 @@ class WiringHtmlSection:
         return [start, '<ol id="steps">'] + [self._step(each, steps, with_picture) for each in steps] + ["</ol>"]
 
     def _step(self, step, steps, with_picture):
-        number, words, from_hole, to_hole = step
+        number, words, from_hole, to_hole = PageStep(*step)
         return '<li id="step-%d" value="%d" tabindex="-1">%s%s%s</li>' % (
             number, number, _text(words), self._from_to(from_hole, to_hole), self._nav(step, steps, with_picture))
 

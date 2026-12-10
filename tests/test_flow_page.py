@@ -712,7 +712,7 @@ def an_item(kind="conflict", **fields):
     return dict({"kind": kind, "subject": "PartA", "pin": "P1", "record": "rec", "said": "keep it low", "users": ()}, **fields)
 
 
-THREE = [(1, "Put the board in."), (2, "Run a jumper from A to B."), (3, "Run a jumper from C to D.")]
+THREE = [(1, "Put the board in.", None, None), (2, "Run a jumper from A to B.", "j14", "f47"), (3, "Run a jumper from C to D.", None, None)]
 THREE_PICTURES = [Picture(title, "<svg/>", None) for title in ("Breadboard", "Schematic", "PCB")]
 
 
@@ -751,11 +751,17 @@ class TheWiringTest(unittest.TestCase):
             cls.data = sheet.wiring_data(cls.project / "requirements.json")
             cls.holes = sheet.step_holes(cls.project / "requirements.json", sheet._read_build(cls.project / "requirements.json"))
 
+    def from_to(self, number):
+        """P1267 PR 2: the text of a jumper step's From/To box, which the parser reads inside the step: "From", the hole, "To", the hole."""
+        start, end = self.holes.jumper(number)
+        return "" if start is None else "From%sTo%s" % (start, end)
+
     def test_the_page_shows_exactly_the_steps_the_data_holds_in_order(self):
         self.assertTrue(self.data.steps)
         # P1267: a step the drawing places ends with its holes, which the data's own words do not hold
         self.assertEqual([(int(step["attrs"]["value"]), "".join(step["words"])) for step in self.parsed.steps],
-                         [(step.number, wiring_steps.with_holes(step.words, self.holes.get(step.number))) for step in self.data.steps])
+                         [(step.number, wiring_steps.with_holes(step.words, self.holes.get(step.number)) + self.from_to(step.number))
+                          for step in self.data.steps])
         self.assertTrue(any("Holes: " in "".join(step["words"]) for step in self.parsed.steps))
 
     def test_the_parts_to_get_stand_first_as_the_lines_the_data_holds(self):

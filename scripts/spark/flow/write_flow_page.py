@@ -12,7 +12,8 @@ from spark.layout import layout_edits
 from spark.breadboard import planned_layout, sheet, tabbed_page, wiring_steps
 from spark.breadboard.svg_diagram import SvgBreadboardDiagram
 from spark.flow import deploy_reading, flow_codes
-from spark.flow.flow_page import FlowHtmlPage, FlowPage, PageStep, PageWiring, Picture
+from spark.flow.flow_page import FlowHtmlPage, FlowPage, PageWiring, Picture
+from spark.flow.page_sections import PageStep
 from spark.flow.phase_readers import REQUIREMENTS_FILE
 from spark.flow.published_page import ARTIFACT_PATTERN, PublishedPageStore
 from spark.flow.show_flow import privacy_for, reading_of

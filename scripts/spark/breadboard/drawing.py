@@ -213,8 +213,7 @@ class BreadboardSurface(Surface):
 
     def hole_at(self, x, y, tolerance):
         """The terminal hole whose center lies within the tolerance of (x, y), else None."""
-        return next((hole for hole in self.terminal if abs(hole.x - x) <= tolerance and abs(hole.y - y) <= tolerance),
-                    None)
+        return next((hole for hole in self.terminal if abs(hole.x - x) <= tolerance and abs(hole.y - y) <= tolerance), None)
 
 
 class WokwiGeometry:
@@ -246,8 +245,7 @@ class WokwiGeometry:
         """{center, covers_holes, pins} of one Wokwi type, or NotDrawnError naming it."""
         found = self.data["parts"].get(wokwi_type)
         if found is None:
-            raise NotDrawnError("no Wokwi pin positions for %s in data/wokwi-geometry.json" % wokwi_type, NO_PIN_POSITION,
-                           wokwi_type)
+            raise NotDrawnError("no Wokwi pin positions for %s in data/wokwi-geometry.json" % wokwi_type, NO_PIN_POSITION, wokwi_type)
         return found
 
     def hole_at(self, x, y):
@@ -299,8 +297,7 @@ def refuse_unknown_pins(drawn, part_px):
     every other surface's planner stop on it, so no part is placed by a pin the geometry does not know."""
     wanted = [pin for pin in drawn.pins.values() if pin not in part_px["pins"]]
     if wanted:
-        raise NotDrawnError("data/wokwi-geometry.json has no pin %s on %s" % (wanted[0], drawn.type), NO_PIN_POSITION,
-                            drawn.type)
+        raise NotDrawnError("data/wokwi-geometry.json has no pin %s on %s" % (wanted[0], drawn.type), NO_PIN_POSITION, drawn.type)
 
 
 def placed_part(part_id, drawn, part_px, holes):
@@ -401,8 +398,7 @@ class BreadboardPlanner:
                 anchor = step.anchor.seat().end
                 other = (ledger.claim_free_hole(seated_rails[step.anchor], end.name, one.x) if anchor is None
                          else ledger.claim_free_hole(self._group_of(anchor, placed, groups), anchor.name))
-                jumpers.append(Jumper(one, other, number, role=step.role, pill_words=wiring_steps.pill_words(step),
-                                      ends=end_names))
+                jumpers.append(Jumper(one, other, number, role=step.role, pill_words=wiring_steps.pill_words(step), ends=end_names))
         if spacing.gap:  # spark's own board; Wokwi's half board keeps the holes Wokwi was shown
             jumpers = ends_toward_their_runs(jumpers)
         return BreadboardLayout(self.geometry.surface.type, list(placed.values()),
@@ -560,21 +556,20 @@ def find_pin_put_in(seated):
 class StepHoles:
     """
     Value: the holes each numbered step uses in one planned layout (P945), {step number: words}, which the step list
-    appends: a placing step names its part's holes, a jumper its two holes in the order the step runs it, and a
-    resistor leg its own hole, at the step that puts it in, then its jumper's when it goes to a rail (P960). A step the
-    layout does not draw has none. Built by `of`; it decides nothing again.
+    appends: a placing step names its part's holes, a jumper its two holes in the order the step runs it, and a resistor
+    leg its own hole, then its jumper's when it goes to a rail (P960); a step the layout does not draw has none. `jumpers`
+    is {step number: (from, to)}, the pair that the words say (P1267). Built by `of`; it decides nothing again.
     """
 
     def __init__(self, words, jumpers=()):
-        self.words = dict(words)
-        self.jumpers = dict(jumpers)
+        self.words, self.jumpers = dict(words), dict(jumpers)
 
     def get(self, number):
         """The words of one step's holes, or None."""
         return self.words.get(number)
 
     def jumper(self, number):
-        """(from, to): the two holes of the jumper that one step runs, as `get` says them (P1267), or (None, None)."""
+        """(from, to) of the jumper one step runs, or (None, None)."""
         return self.jumpers.get(number, (None, None))
 
     @staticmethod
