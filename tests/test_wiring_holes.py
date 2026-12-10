@@ -6,6 +6,7 @@ screen) and the page's step all say it.
     python3 -m unittest tests.test_wiring_holes
 """
 
+import html
 import json
 import os
 import re
@@ -24,7 +25,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import sheet, wiring_steps  # noqa: E402
 from spark.breadboard.breadboard_json_scene import BreadboardJsonScene  # noqa: E402
-from spark.flow import page_sections  # noqa: E402
+from spark.flow import page_sections, write_flow_page  # noqa: E402
+from spark.core import privacy  # noqa: E402
+from spark.flow.flow_page import FlowPage  # noqa: E402
 from spark.flow.write_flow_page import kept_pictures, kept_wiring, write_kept_page, write_page  # noqa: E402
 import test_breadboard_keep as keep  # noqa: E402
 
@@ -32,6 +35,8 @@ DATA = ROOT / "tests" / "data" / "breadboard"
 FIXTURES = ROOT / "screens" / "tests" / "fixtures"
 SHEET_FILE = "breadboard.md"
 HOLES = re.compile(r"^(\d+)\. (.*?)(?: Holes: (.*)\.)?$")
+#: The jumper of a step's holes: "from j14 to f47", alone or after "e30, then ".
+JUMPER = re.compile(r"(?:^|, then )from (.+?) to (.+)$")
 
 
 def sheet_steps(text):
@@ -61,9 +66,14 @@ class TheSceneTest(unittest.TestCase):
                          {number: (words + (" Holes: %s." % holes if holes else ""), holes) for number, (words, holes) in said.items()})
         self.assertTrue(any(step["holes"] for step in scene["steps"]))
         self.assertIsNotNone(scene["steps"][0]["holes"], "step 1, the board, gets its holes too")
+        # P1267 PR 2: `from` and `to` are the two holes of the step's "from X to Y", null for a step with no jumper
+        held = {number: JUMPER.search(holes or "") for number, (_, holes) in said.items()}
+        self.assertEqual({step["number"]: (step["from"], step["to"]) for step in scene["steps"]},
+                         {number: found.groups() if found else (None, None) for number, found in held.items()})
+        self.assertTrue(any(held.values()))
         pinned = json.loads((FIXTURES / fixture).read_text())["data"]["steps"]
-        self.assertEqual([(step["number"], step["words"], step["holes"]) for step in pinned],
-                         [(step["number"], step["words"], step["holes"]) for step in scene["steps"]],
+        self.assertEqual([(step["number"], step["words"], step["holes"], step["from"], step["to"]) for step in pinned],
+                         [(step["number"], step["words"], step["holes"], step["from"], step["to"]) for step in scene["steps"]],
                          "the screens' fixture is the scene of this sheet")
 
     def test_the_button_light_scene_says_the_holes_of_the_sheet(self):
@@ -76,7 +86,7 @@ class TheSceneTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
             read = sheet._read_build(DATA / "button-light" / "requirements.json")
         scene = BreadboardJsonScene().render(None, read.steps)
-        self.assertTrue(all("holes" not in step for step in scene["steps"]))
+        self.assertTrue(all("holes" not in step and "from" not in step and "to" not in step for step in scene["steps"]))
 
 
 class ThePageTest(unittest.TestCase):
@@ -98,9 +108,34 @@ class ThePageTest(unittest.TestCase):
         said = self.sheet_of(project)
         fresh = sheet_steps(self.fresh_sheet())
         steps = kept_wiring(project).steps
-        self.assertEqual(dict(steps), {number: words + (" Holes: %s." % holes if holes else "") for number, (words, holes) in said.items()})
+        self.assertEqual({step.number: step.words for step in steps}, {number: words + (" Holes: %s." % holes if holes else "") for number, (words, holes) in said.items()})
         self.assertTrue(any(holes for _, holes in said.values()))
         self.assertNotEqual({n: h for n, (_, h) in said.items()}, {n: h for n, (_, h) in fresh.items()}, "the move changes a step's holes")
+
+    def test_a_jumper_step_of_the_page_holds_the_from_and_to_of_the_sheet_s_holes(self):
+        project = self.moved_project()
+        said = self.sheet_of(project)
+        wiring = kept_wiring(project)
+        html_text = page_sections.WIRING.text(wiring, False)
+        jumpers = 0
+        for step in wiring.steps:
+            held = JUMPER.search(said[step.number][1] or "")
+            self.assertEqual((step.from_hole, step.to_hole), held.groups() if held else (None, None))
+            item = html_text.split('<li id="step-%d"' % step.number)[1].split("</li>")[0]
+            if held:
+                self.assertIn('<dl class="from-to"><dt>From</dt><dd>%s</dd><dt>To</dt><dd>%s</dd></dl>' % tuple(map(html.escape, held.groups())), item)
+            else:
+                self.assertNotIn("from-to", item)
+            jumpers += bool(held)
+        self.assertGreater(jumpers, 0)
+
+    def test_a_masked_page_keeps_its_steps_as_page_steps(self):
+        wiring = kept_wiring(self.moved_project())
+        page = FlowPage("t", [], None, [], (), wiring)
+        mask = privacy.Privacy.of(Path("/nowhere/project"), Path("/nowhere/store"), Path("/nowhere/home"), ("a-secret",))
+        masked = write_flow_page.masked_page(page, mask, mask)
+        self.assertEqual(masked.wiring.steps, wiring.steps)
+        self.assertEqual(masked.wiring.steps[0].number, 1)
 
     def fresh_sheet(self):
         project = keep.new_project(keep.FULL)
@@ -111,7 +146,7 @@ class ThePageTest(unittest.TestCase):
         project = keep.new_project(keep.FULL)
         keep.build(project)
         said = self.sheet_of(project)
-        self.assertEqual(dict(kept_wiring(project).steps), {n: words + (" Holes: %s." % holes if holes else "") for n, (words, holes) in said.items()})
+        self.assertEqual({step.number: step.words for step in kept_wiring(project).steps}, {n: words + (" Holes: %s." % holes if holes else "") for n, (words, holes) in said.items()})
 
     def test_after_a_move_with_no_rebuild_the_page_says_the_holes_show_layout_says(self):
         """The sheet is stale then, and the page follows the plan the interfaces use, not the sheet's file."""
@@ -123,18 +158,28 @@ class ThePageTest(unittest.TestCase):
                                   capture_output=True, text=True, timeout=120, env=dict(os.environ, SPARK_HOME=store))
         shown = {step["number"]: step["words"] for step in json.loads(done.stdout)["data"]["steps"]}
         self.assertTrue(any("Holes:" in words for words in shown.values()), done.stderr[-500:])
-        self.assertEqual(dict(kept_wiring(project).steps), shown)
+        self.assertEqual({step.number: step.words for step in kept_wiring(project).steps}, shown)
         self.assertNotEqual(shown, {n: words + (" Holes: %s." % holes if holes else "") for n, (words, holes) in self.sheet_of(project).items()})
 
     def test_with_no_sheet_the_page_still_says_the_holes(self):
         project = self.moved_project()
         (project / SHEET_FILE).unlink()
-        self.assertTrue(any("Holes:" in words for _, words in kept_wiring(project).steps))
+        self.assertTrue(any("Holes:" in words for words in (step.words for step in kept_wiring(project).steps)))
 
     def test_a_part_with_no_name_is_printed_as_none_in_the_sheet_and_left_out_of_the_page_list(self):
         rows = sheet.parts_rows({"id": "b"}, [], {}, {}, None)
         self.assertEqual(sheet._parts_table({"id": "b"}, [], {}, {}, None)[2], "| 1 | None | the board |  |")
         self.assertEqual(sheet.page_parts(rows), ["a breadboard and jumper wires"])
+
+    def test_the_page_says_a_part_by_its_real_name_and_no_component_name_stands_in_the_wiring_section(self):
+        """P1267 PR 2: the steps and the lines before power name the parts as a person does; a code name is for the developer fold."""
+        project = keep.new_project(keep.FULL)
+        keep.build(project)
+        section = page_sections.WIRING.text(kept_wiring(project), False)
+        self.assertNotIn("TactileButton", section)
+        self.assertNotIn("LedRed5mm", section)
+        self.assertIn("6x6 mm tactile push button", section)
+        self.assertIn("Kingbright L-7113ID 5 mm red LED", section)
 
     def test_the_page_a_build_writes_is_the_page_flow_py_page_writes(self):
         """A: `write_kept_page` (the build's) and `write_page` (flow.py page) go through `kept_wiring`: the same parts list, the same holes."""

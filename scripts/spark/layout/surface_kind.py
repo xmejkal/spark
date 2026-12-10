@@ -152,6 +152,7 @@ _JOIN = {"type": "object", "required": ["kind", "holes", "ends", "step"], "prope
     "allowed_holes": {"type": "array", "items": {"type": "array", "items": _STRING}}}}
 _STEP = {"type": "object", "required": ["number", "words"], "properties": {"number": {"type": "integer"}, "words": _STRING,
          "holes": {"type": ["string", "null"]},
+         "from": {"type": ["string", "null"]}, "to": {"type": ["string", "null"]},  # P1267 PR 2: a step's jumper holes, as its words say them
          "spotlight": {"type": "object", "required": ["holes", "parts"], "properties": {
              "holes": {"type": "array", "items": _STRING}, "parts": {"type": "array", "items": _STRING}}}}}
 _EDIT = {"type": "object", "required": ["part", "pin", "hole", "turn", "kept"], "properties": {

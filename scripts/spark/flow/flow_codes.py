@@ -410,6 +410,8 @@ PICTURE_IS_OLD = "The Breadboard picture below is from the last build and does n
 WIRING_UNREADABLE = "The wiring could not be read from the build's files. Run the build again with --keep."
 BREADBOARD_TITLE = "Breadboard"
 ONE_AT_A_TIME = "One at a time: start at step %d"
+#: The two holes of a step's jumper, in the one-at-a-time view (P1267 PR 2).
+FROM, TO = "From", "To"
 STEP_OF = "Step %d of %d"
 BACK, NEXT, ALL_STEPS, PICTURE = "Back", "Next", "All steps", "Picture"
 BACK_LABEL, NEXT_LABEL = "Back to step %d", "Next: step %d"

@@ -36,6 +36,9 @@ export interface Step {
   number: number;
   words: string;
   holes?: string | null;
+  // The two holes of the step's jumper, as its words say them (P1267 PR 2); null for a step with no jumper. The viewer draws nothing from them.
+  from?: string | null;
+  to?: string | null;
   spotlight?: Spotlight;
 }
 export interface Edit {
@@ -110,7 +113,8 @@ const okJoinEdit = (x: unknown): boolean =>
   (x.kept === null || typeof x.kept === "boolean");
 const okSpotlight = (x: unknown): boolean =>
   isObj(x) && Array.isArray(x.holes) && x.holes.every(isStr) && Array.isArray(x.parts) && x.parts.every(isStr);
-const okStep = (x: unknown): boolean => isObj(x) && isInt(x.number) && isStr(x.words) && (x.holes === undefined || x.holes === null || isStr(x.holes)) && (x.spotlight === undefined || okSpotlight(x.spotlight));
+const okHole = (x: unknown): boolean => x === undefined || x === null || isStr(x);
+const okStep = (x: unknown): boolean => isObj(x) && isInt(x.number) && isStr(x.words) && okHole(x.holes) && okHole(x.from) && okHole(x.to) && (x.spotlight === undefined || okSpotlight(x.spotlight));
 
 // Read a scene of schema 1, or throw a SceneError that says what does not fit.
 export function readScene(value: unknown): Scene {

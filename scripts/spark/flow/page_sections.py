@@ -70,7 +70,7 @@ class WiringHtmlSection:
     browser without `:has()` shows them all. It decides nothing: the steps and the lines are given.
     """
 
-    STYLE = ("#steps>li .nav{display:none}#steps>li:target .nav{display:block}"
+    STYLE = ("#steps>li .nav,#steps>li .from-to{display:none}#steps>li:target .nav{display:block}#steps>li:target .from-to{display:block}"
              "#steps:has(>li:target)>li:not(:target){display:none}"
              "@media print{#steps>li{display:list-item!important}#steps .nav{display:none!important}}")
 
@@ -107,13 +107,22 @@ class WiringHtmlSection:
         return [start, '<ol id="steps">'] + [self._step(each, steps, with_picture) for each in steps] + ["</ol>"]
 
     def _step(self, step, steps, with_picture):
-        number, words = step
-        return '<li id="step-%d" value="%d" tabindex="-1">%s%s</li>' % (number, number, _text(words), self._nav(step, steps, with_picture))
+        number, words, from_hole, to_hole = step
+        return '<li id="step-%d" value="%d" tabindex="-1">%s%s%s</li>' % (
+            number, number, _text(words), self._from_to(from_hole, to_hole), self._nav(step, steps, with_picture))
+
+    @staticmethod
+    def _from_to(from_hole, to_hole):
+        """The two holes of a step's jumper (P1267 PR 2), shown in the one-at-a-time view only; "" for a step with no jumper."""
+        if from_hole is None or to_hole is None:
+            return ""
+        return '<dl class="from-to"><dt>%s</dt><dd>%s</dd><dt>%s</dt><dd>%s</dd></dl>' % (
+            _text(flow_codes.FROM), _text(from_hole), _text(flow_codes.TO), _text(to_hole))
 
     @staticmethod
     def _nav(step, steps, with_picture):
         """The nav line of one step: where it stands, Back and Next (not on the first and the last), the list and the pictures."""
-        numbers = [number for number, _words in steps]
+        numbers = [each[0] for each in steps]
         at = numbers.index(step[0])
         links = []
         if at > 0:

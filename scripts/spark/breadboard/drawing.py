@@ -565,12 +565,17 @@ class StepHoles:
     layout does not draw has none. Built by `of`; it decides nothing again.
     """
 
-    def __init__(self, words):
+    def __init__(self, words, jumpers=()):
         self.words = dict(words)
+        self.jumpers = dict(jumpers)
 
     def get(self, number):
         """The words of one step's holes, or None."""
         return self.words.get(number)
+
+    def jumper(self, number):
+        """(from, to): the two holes of the jumper that one step runs, as `get` says them (P1267), or (None, None)."""
+        return self.jumpers.get(number, (None, None))
 
     @staticmethod
     def _span(holes):
@@ -585,7 +590,7 @@ class StepHoles:
         """The holes of `steps` (a BreadboardSteps) as `layout` draws them, numbered as `steps.numbered()` numbers them; a resistor's two legs are one step (P1503)."""
         placed = {part.id: part for part in layout.parts}
         jumpers = {jumper.step: jumper for jumper in layout.jumpers}
-        words = {}
+        words, pairs = {}, {}
         for number, seated in steps.numbered_seats():
             part = find_part_put_in(seated)
             if part in placed and seated.act == wiring_steps.PLACE:
@@ -594,7 +599,7 @@ class StepHoles:
                 hole = placed[part].holes.get(find_pin_put_in(seated))
                 words[number] = " and ".join(filter(None, [words.get(number), hole_label(hole) if hole else None])) or None
             if number in jumpers:
-                words[number] = ", then ".join(filter(None, [words.get(number),
-                    "from %s to %s" % (hole_label(jumpers[number].one), hole_label(jumpers[number].other))]))
-        return cls({number: said for number, said in words.items() if said})
+                pairs[number] = (hole_label(jumpers[number].one), hole_label(jumpers[number].other))
+                words[number] = ", then ".join(filter(None, [words.get(number), "from %s to %s" % pairs[number]]))
+        return cls({number: said for number, said in words.items() if said}, pairs)
 
