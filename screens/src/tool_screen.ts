@@ -8,7 +8,7 @@ import { fingerprintOf, keepValues, STALE_CODES, withRefusal, writeOutcome } fro
 import type { ToolResult } from "./mcp_app_bridge";
 import { fieldsOf, FormError, valuesOf, type Field, type InputSchema } from "./operation_form";
 import type { OperationRunner, RunResult } from "./operation_runner";
-import { fillsList, PROJECT_META, yesCardOf, type YesCard } from "./yes_card";
+import { fillsList, LABEL_META, PROJECT_META, SUMMARY_ON_PAGE_META, yesCardOf, type YesCard } from "./yes_card";
 import { elFor, lineCard } from "./view_parts";
 
 // The suffix of a preview tool's name: `PREVIEW_SUFFIX` of servers/mcp/spark_mcp/calls.py, which a test keeps in step.
@@ -368,6 +368,12 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
   const bar = screen.toolbar(doc, words, state, tools);
   root.append(bar);
   if (screen.mode.opName) root.append(el("h2", state.tool.name), el("p", state.tool.description ?? "", "description"));
+  else {
+    // P1798: the maker's heading and sentence, for a tool that sends both
+    const label = state.tool._meta?.[LABEL_META];
+    const sentence = state.tool._meta?.[SUMMARY_ON_PAGE_META];
+    if (typeof label === "string" && label && typeof sentence === "string" && sentence) root.append(el("h2", label), el("p", sentence, "page-sentence"));
+  }
   const outcome = outcomeLine(words, state);
   if (outcome !== null) {
     const line = el("p", outcome, "outcome " + (state.answer?.status ?? ""));
@@ -430,6 +436,12 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
     for (const row of answer.data) data.append(el("dt", row.key), el("dd", row.text));
     if (answer.data.length > 0) root.append(data);
   }
+}
+
+export function developerLink(doc: Document, label: string): HTMLAnchorElement {
+  const link = elFor(doc)("a", label, "home-dev");
+  link.setAttribute("href", "?dev");
+  return link;
 }
 
 export const GENERIC: ToolView = { paint: paintScreen };

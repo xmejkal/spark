@@ -592,7 +592,8 @@
     "spark/effects": [
      "reads"
     ],
-    "spark/project": "button-light"
+    "spark/project": "button-light",
+    "spark/label": "Show the needs"
    }
   },
   {
@@ -706,6 +707,8 @@
      "writes"
     ],
     "spark/project": "button-light",
+    "spark/label": "Write the parts list",
+    "spark/summary_on_page": "spark writes requirements.json from the parts you picked, with the board. Press Preview to see what it would write. Nothing is written until you press Keep.",
     "ui": {
      "visibility": [
       "model"
@@ -736,7 +739,9 @@
     "spark/effects": [
      "reads"
     ],
-    "spark/project": "button-light"
+    "spark/project": "button-light",
+    "spark/label": "Write the parts list",
+    "spark/summary_on_page": "spark writes requirements.json from the parts you picked, with the board. Press Preview to see what it would write. Nothing is written until you press Keep."
    }
   },
   {
@@ -1109,6 +1114,7 @@
       "status": "not tried"
      }
     ],
+    "spark/label": "Build the board",
     "ui": {
      "visibility": [
       "model"
@@ -1137,6 +1143,7 @@
      "writes"
     ],
     "spark/project": "button-light",
+    "spark/label": "Run the free checks",
     "ui": {
      "visibility": [
       "model"
@@ -1304,6 +1311,7 @@
      "writes"
     ],
     "spark/project": "button-light",
+    "spark/label": "Make the image",
     "spark/fills": {
      "files": "firmware",
      "output": "sim/flash-with-firmware.bin"
@@ -1352,6 +1360,7 @@
      "asks"
     ],
     "spark/project": "button-light",
+    "spark/label": "Look at the board",
     "ui": {
      "visibility": [
       "model"

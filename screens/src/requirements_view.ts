@@ -3,10 +3,12 @@
 // ToolScreen (tool_screen.ts `ToolView`); the toolbar, the outcome line, the findings and the notes come from `paintScreen`, and Keep runs
 // the write with the values of the preview shown (`screen.keep`). It holds no sentence: every id, `why` and finding is Python's, and the
 // labels are the shell's `data-requirements-*`. The pictures are `PartPictures`, which the needs page uses too.
+// The maker's page (P1798, `mode.opName` false) has no form, outcome strip or steps: a heading and a sentence (the tool's `_meta`), Preview
+// and the "For developers" link stand after the bar.
 import type { EnvelopeView } from "./envelope_view";
 import type { OperationRunner } from "./operation_runner";
 import { PartPictures } from "./part_pictures";
-import { paintScreen, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
+import { developerLink, paintScreen, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -75,7 +77,19 @@ export class RequirementsView implements ToolView {
     };
     const keeping = state.stage === "preview";
     // Keep is drawn below the rows, so the generic part is drawn as an answer, and its raw `data` is left to the rows
-    paintScreen(doc, root, { ...keeping ? { ...state, stage: "answer" as const } : state, answer: state.answer && { ...state.answer, data: [] } }, screen, tools);
+    const generic = { ...keeping ? { ...state, stage: "answer" as const } : state, answer: state.answer && { ...state.answer, data: [] } };
+    if (screen.mode.opName) paintScreen(doc, root, generic, screen, tools);
+    else {
+      // no outcome strip and no steps (the removal question's `--replies`) are a maker's (P1821)
+      screen.mode.fallback.paint(doc, root, { ...generic, outcome: null, answer: generic.answer && { ...generic.answer, steps: [] } }, screen, tools);
+      const preview = el("button", words.preview ?? "Preview", "preview");
+      preview.type = "button";
+      preview.disabled = state.stage === "busy";
+      preview.addEventListener("click", () => void screen.submit({}));
+      // under the sentence, or under the bar for a tool that sends none
+      const above = Array.from(root.children).find((child) => child.className === "page-sentence") ?? root.children[0];
+      above.after(preview, developerLink(doc, label("homeDev")));
+    }
     const shown = state.refusal === null ? previewOf(state.answer) : null;
     if (shown === null) return;
     const section = el("section", undefined, "requirements-preview");

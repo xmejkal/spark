@@ -5,7 +5,7 @@
 // and sends it at once (a station that holds a pressed step is a button too, P1770); any other step is a line card.
 import { elFor, isObj, lineCard, objOf, text, valueOf } from "./view_parts";
 import { stepOf } from "./envelope_view";
-import type { ListedTool, ScreenState, ToolScreen, ToolView } from "./tool_screen";
+import { developerLink, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
 
 export class FlowView implements ToolView {
   paint(doc: Document, root: HTMLElement, state: ScreenState, screen: ToolScreen, tools: readonly ListedTool[]): void {
@@ -92,8 +92,6 @@ export class FlowView implements ToolView {
     drawer.type = "button";
     drawer.addEventListener("click", () => screen.open("drawer", true));
     root.append(drawer);
-    const dev = el("a", words.homeDev ?? "", "home-dev");
-    dev.setAttribute("href", "?dev");
-    root.append(dev);
+    root.append(developerLink(doc, words.homeDev ?? ""));
   }
 }

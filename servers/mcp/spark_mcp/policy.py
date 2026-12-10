@@ -85,6 +85,8 @@ NOT_A_PROJECT_FIX = "call again with `project` as the folder that holds requirem
 EFFECTS_META, PROJECT_META, FILLS_META = "spark/effects", "spark/project", "spark/fills"
 #: The `_meta` key of an Operation's stage rows before it begins (P1700): every stage `not tried`, the page's first frame of a live build.
 STAGES_META = "spark/stages"
+#: The `_meta` keys of the page's words for a tool (P1798): the button label of its op (`page_words.label_of`) and `Operation.summary_on_page`.
+LABEL_META, SUMMARY_ON_PAGE_META = "spark/label", "spark/summary_on_page"
 #: A `--web` call whose project place (P1688: the project, `keep`, a list's token 0, `requirements`) is not the start's project: the op and the dest.
 OTHER_PROJECT_SENTENCE = "%s: this page serves the one project its server was started with, and `%s` names another folder"
 OTHER_PROJECT_FIX = "call again without `%s`: the server fills in its own project"
@@ -253,6 +255,11 @@ class WebRunPolicy(McpRunPolicy):
         meta = {EFFECTS_META: list(effects), PROJECT_META: self.project.name}
         if operation.stages:
             meta[STAGES_META] = progress_rows(operation.stages, ())
+        label = label_of(operation.name, {})
+        if label:
+            meta[LABEL_META] = label
+        if operation.summary_on_page:
+            meta[SUMMARY_ON_PAGE_META] = operation.summary_on_page
         extra = {dest: Path(fill).relative_to(self.project).as_posix() for dest, fill in self._fills(operation).items() if dest not in operation.project_places}
         return dict(meta, **{FILLS_META: extra}) if extra else meta
 

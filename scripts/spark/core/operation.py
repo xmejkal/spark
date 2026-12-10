@@ -109,6 +109,8 @@ class Operation:
     #: The one sentence a catalogue or an MCP tool description prints (P726 PR 3); None takes the help of the Argument whose
     #: flag is `--<name>`, which every parts.py Operation has.
     summary = None
+    #: `summary` in the words of the `--web` page (P1798, `host_words.PAGE_SUFFIX`), or None: only `--web` sends it.
+    summary_on_page = None
     #: The long text of what the Operation does, the paragraphs after the arguments in `--help` (P481), or None. The
     #: frontend's own text (its `--json`, a bad flag, its exit codes) is not in it.
     details = None
