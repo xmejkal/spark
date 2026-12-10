@@ -24,9 +24,8 @@ export class LookView implements ToolView {
   paint(doc: Document, root: HTMLElement, state: ScreenState, screen: ToolScreen, tools: readonly ListedTool[]): void {
     const words = root.dataset;
     const el = elFor(doc);
-    const { busy, back, answer: given, refusal, code, partial } = this.held.shown(state, words, "lookStopped");
+    const { busy, back, asking, answer: given, refusal, code, partial } = this.held.shown(state, words, "lookStopped");
     const answer = given ?? partial; // a could-not-run envelope came as an error: it still holds the findings and the data that was read
-    const asking = state.stage === "yes" && !busy;
     paintScreen(doc, root, { ...state, stage: asking ? "yes" : "answer", fields: [], answer: answer && { ...answer, data: [], steps: [] }, refusal: partial !== null && given === null ? null : refusal, outcome: answer !== null ? "ran" : state.outcome }, screen, tools);
     const waiting = refusal !== null && partial === null && code === "write_running"; // another run that is not read-only holds the project
     if (busy) {

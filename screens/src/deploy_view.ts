@@ -21,9 +21,9 @@ export class DeployView implements ToolView {
   paint(doc: Document, root: HTMLElement, state: ScreenState, screen: ToolScreen, tools: readonly ListedTool[]): void {
     const words = root.dataset;
     const el = elFor(doc);
-    const { busy, answer: given, refusal, partial } = this.held.shown(state, words, "deployStopped");
+    const { busy, asking, answer: given, refusal, partial } = this.held.shown(state, words, "deployStopped");
     const answer = given ?? partial; // a could-not-run envelope came as an error: it still holds the stages and the findings
-    const asking = state.stage === "yes" && !busy; // P1738: the tool list asks first (deploy's widest dry run runs the compile check): the generic yes card, as the look's
+    // P1738: the tool list asks first (deploy's widest dry run runs the compile check): the generic yes card, as the look's
     paintScreen(doc, root, { ...state, stage: asking ? "yes" : "answer", fields: [], card: asking ? state.card : null, answer: answer && { ...answer, data: [], steps: [] }, refusal: partial !== null && given === null ? null : refusal, outcome: answer !== null ? "ran" : state.outcome }, screen, tools);
 
     const note = el("p", words.deployDryRun ?? "", "deploy-dry-run");
