@@ -233,6 +233,23 @@ class RepliesStoreTest(unittest.TestCase):
                                                                  "read off the side view", {"document": "SEN0526 dimension drawing", "at": "page 1"}))
         self.assertEqual(replies["revision"], Reply("revision", "V2.0", "replies file research-replies.json"))
 
+    def test_unanswered_keys_are_the_dumped_keys_with_no_value_in_the_file_s_order_P1118(self):
+        self.store.dump([HOLES, THICK, SOLDERED])
+        self.assertEqual(self.store.unanswered_keys(), [HOLES.key, THICK.key, SOLDERED.key])
+
+    def test_a_filled_key_is_not_unanswered_and_a_bare_null_is_P1118(self):
+        self.store.path.parent.mkdir()
+        self.store.path.write_text(json.dumps({"replies": {"a": None, "b": "x", "c": {"value": None}, "d": {"value": 2}, "e": {"pitch_mm": 2.54}}}))
+        self.assertEqual(self.store.unanswered_keys(), ["a", "c"])
+
+    def test_a_missing_file_has_no_unanswered_key_and_a_file_that_is_no_JSON_is_a_bad_argument_P1118(self):
+        self.assertEqual(self.store.unanswered_keys(), [])
+        self.store.path.parent.mkdir()
+        self.store.path.write_text("{not json")
+        with self.assertRaises(SparkError) as refused:
+            self.store.unanswered_keys()
+        self.assertEqual(refused.exception.code, "bad_argument")
+
     def test_a_missing_file_a_bad_json_and_a_wrong_shape_are_each_a_bad_argument(self):
         for text in (None, "{not json", '{"replies": [1]}', '["a"]'):
             if text is not None:
