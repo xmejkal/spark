@@ -8,13 +8,14 @@ CLI, and its `--json` is the document `check.every_check` gives, indented (`Json
 from pathlib import Path
 
 from spark.checks import check
-from spark.checks import check_codes
+from spark.checks import check_codes, design_page_words
 from spark.checks.checked_folder import CheckedFolder
 from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation
 from spark.core.outcomes import COULD_NOT_RUN, SKIPPED
 from spark.core.renderers import JsonDocument
-from spark.core.result import Finding, OperationResult
+from spark.core.result import Finding, NextStep, OperationResult
 from spark.core.zone_time import stamp
+from spark.firmware.firmware_check import check_step
 from spark.design import loader
 from spark.records.board_records import PROJECT_BOARDS_DIR, REQUIREMENTS_GLOB, REQUIREMENTS_NAME
 from spark.records.check_record import (NOT_KEPT_SENTENCE, CheckRecordStore, answer_not_saved, answer_saved, input_name,
@@ -39,7 +40,9 @@ package, the requirements files, boards/ and each board file checked, each named
 spark:<path> or store:<path> for a board of spark's library or of the store's shelf. No gate reads it. It is written only
 for a project folder: a run with no --project, or on a folder in no project, writes none, and a sub-folder of a project
 or an input outside the project, spark and the store writes none and says why. When the project has a page.html, it
-writes that page again."""
+writes that page again. A result with problems also holds `fixes`, each problem's own fix in the order of `problems` (null for one with none),
+and every answer holds the `--web` page's words beside the chat's, as `*_on_page` keys (P1790: `verdict_on_page`, `counts_on_page` when there is something to count, `firmware_button_on_page` after a problem, and in each result
+`what_on_page`, `says_on_page`, `fixes_on_page`); the answer's next step is check-firmware."""
 
 
 def record_project(checked):
@@ -95,6 +98,12 @@ def record_lines(findings, results, unmeasured):
     return lines + ([", ".join(count)] if count else []) + ([NOT_ASKED_LINE % ", ".join(skipped)] if skipped else [])
 
 
+def design_step(project, why):
+    """The step that runs the design checks on the whole project (P1790): op check-design, the project made absolute, reads and writes the check
+    record. Claude runs it, so it needs no person and no yes. `why` is the flow's reason."""
+    return NextStep(CheckDesign.name, ["--project", str(Path(project).absolute())], why, (READS, WRITES), False, False)
+
+
 class CheckDesign(Operation):
     """
     Operation: every deterministic check, over the inputs given or found in the folder `project` (`check.every_check`).
@@ -117,11 +126,13 @@ class CheckDesign(Operation):
                  COMMON_ARGUMENTS["json"]._replace(help="for a caller that is not a person: one JSON document with the status, "
                                                    "`unmeasured` (how many ? lines the answer rests on) and each check's result"))
     effects = (READS, WRITES)
+    summary_on_page = "spark checks the built circuit against the facts of the board, its parts and your rules. It costs nothing."
     #: The dests that a frontend serving one project neither lists nor takes (P1721): the inputs are found from the project by convention, and a path of one's own reads any file.
     unset_in_step = ("boards", "circuit", "rules", "package")
     json_renderer = JsonDocument
     #: The keys of a normal answer; a refusal holds `tool`, `status` and `reason` only.
-    data_keys = ("tool", "status", "unmeasured", "resolved", "results", "project", "written", "not_written")
+    #: `counts_on_page` (a run with nothing to count has none) and `firmware_button_on_page` (only after a problem) are keys of some answers, as DETAILS says.
+    data_keys = ("tool", "status", "unmeasured", "resolved", "results", "project", "verdict_on_page", "written", "not_written")
 
     def effects_of(self, values):
         """With no `--project` a run writes no record, so it only reads."""
@@ -140,8 +151,10 @@ class CheckDesign(Operation):
         if "reason" in said:
             findings = [Finding.of(COULD_NOT_RUN, None, check_codes.PROJECT_UNUSABLE, str(said["reason"]))]
         else:
-            findings = check.findings_of(said["results"])
-        result = OperationResult(said, findings, lines=check.render_every_check(said, project).split("\n"))
+            findings = design_page_words.page_findings(check.findings_of(said["results"]), said["results"])  # P1790: the page's words beside the chat's
+            said = design_page_words.with_page_words(said, inputs)
+        steps = (check_step(project, design_page_words.FIRMWARE_STEP_WHY),) if project else ()  # P1790: the screen's next button
+        result = OperationResult(said, findings, steps, lines=check.render_every_check(said, project).split("\n"))
         return result if "reason" in said else self.save_answer(result, checked, inputs, outside)
 
     def save_answer(self, result, checked, inputs, outside):

@@ -2342,7 +2342,7 @@ class WebRunPolicyTest(ScratchStore):
                     self.assertNotIn(chat, words or "")
         steps = calls.policy(make_policy=calls.WebPolicy(str(self.project))).for_host(
             {"next": [{"op": "check-firmware", "argv": [], "why": "a long why for Claude"}, {"op": "run-scenario", "argv": [], "why": "w"}]})["next"]
-        self.assertEqual([step.get("label") for step in steps], ["Run the free checks", None])
+        self.assertEqual([step.get("label") for step in steps], ["Check the firmware", None])
         self.assertNotIn("label", steps[1])  # an op with no row keeps its why alone
 
     def test_the_commands_of_a_dry_run_show_the_home_folder_as_HOME_and_the_agent_s_step_is_not_sent_P1692(self):

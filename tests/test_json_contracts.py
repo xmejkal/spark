@@ -155,7 +155,7 @@ class EveryJsonPayloadKeepsItsShapeTest(unittest.TestCase):
     def test_check_all(self):
         self._check("check_all", lambda: check_all.main(
             ["--project", str(self.project), "--circuit", self.circuit, "--json"]),
-            ["not_written", "project", "resolved", "results", "status", "tool", "unmeasured", "written"])  # P1255: the check record
+            ["not_written", "project", "resolved", "results", "status", "tool", "unmeasured", "verdict_on_page", "written"])  # P1255: the check record; P1790: the page's verdict line
 
     def test_check_firmware(self):
         # P59, P1208: this project holds no firmware/ folder, so the shape is the could-not-run one, with its `modules` empty.

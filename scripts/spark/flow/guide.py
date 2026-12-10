@@ -67,9 +67,9 @@ def design_checks_of(project, now, ask=checks_reading.DESIGN_ASK_NOW):
 
 
 def with_design_page(project, now, said):
-    """`said`, the guide's now, with `design_checks_on_page` beside its `design_checks` when it has one: the same line in the page's words (P1733)."""
+    """`said`, the guide's now, with `design_checks_on_page` beside its `design_checks` when it has one: the same line in the page's words (P1733); the simulate's asks for the button below (P1790), the others for Claude."""
     if said["design_checks"]:
-        said["design_checks_on_page"] = design_checks_of(project, now, checks_reading.DESIGN_ASK_ON_PAGE)
+        said["design_checks_on_page"] = design_checks_of(project, now, page_words.DESIGN_PRESS_ON_PAGE if now.phase == flow_codes.SIMULATE else checks_reading.DESIGN_ASK_ON_PAGE)
     return said
 
 

@@ -1,0 +1,82 @@
+{
+ "envelope": 1,
+ "tool": "spark-mcp",
+ "op": "check-design",
+ "status": "ok",
+ "data": {
+  "tool": "check_all",
+  "status": "ok",
+  "unmeasured": 1,
+  "resolved": [],
+  "results": [
+   {
+    "check": "vendor-truth",
+    "status": "ok",
+    "problems": [],
+    "unchecked": [],
+    "what": "The board definition matches the vendor's own pin header"
+   },
+   {
+    "check": "buildability",
+    "status": "ok",
+    "problems": [],
+    "unchecked": [],
+    "what": "Holes take their pins, packages hold their values"
+   },
+   {
+    "check": "the-order",
+    "status": "skipped",
+    "reason": "not given x",
+    "what": "The fab package orders the parts the schematic specifies",
+    "says": "Did not run: no fab package yet. It matters when you order a PCB."
+   },
+   {
+    "check": "physics",
+    "status": "ok",
+    "problems": [],
+    "unchecked": [],
+    "unmeasured": [
+     "GND: no maximum current stated, so nothing here can be verified"
+    ],
+    "what": "The board obeys physics",
+    "unmeasured_on_page": [
+     "GND: no maximum current stated, so nothing here can be verified"
+    ]
+   },
+   {
+    "check": "rules-vs-netlist",
+    "status": "ok",
+    "problems": [],
+    "unchecked": [],
+    "what": "Your written rules hold in the design that was built"
+   }
+  ],
+  "verdict": "The 4 checks that ran found no problem.",
+  "counts": "1 check did not run, and 1 thing could not be measured. They are listed below.",
+  "written": true
+ },
+ "problems": [],
+ "unchecked": [],
+ "next": [
+  {
+   "op": "check-firmware",
+   "argv": [
+    "--project",
+    "/project"
+   ],
+   "why": "The design checks are done. Claude can run the free checks of the firmware next: the imports, the own tests and the pin names.",
+   "effects": [
+    "reads",
+    "runs",
+    "writes"
+   ],
+   "needs_yes": false,
+   "needs_person": false,
+   "line": "\"$HOME\"/Development/spark/.claude/worktrees/p1790/scripts/check_firmware.py --project /project",
+   "values": {},
+   "pressable": true,
+   "label": "Check the firmware"
+  }
+ ],
+ "truncated": null
+}
