@@ -43,11 +43,15 @@
   },
   "footprint": "jst_ph_2",
   "body_mm": {
-    "width": 7.9,
-    "height": 5.8,
+    "width": 5.9,
+    "height": 4.5,
     "verified": false,
-    "source": "The JST PH 2-pin housing B2B-PH-K-S as spark's jst-ph-2-power-inlet records it from JST's PH series drawing: 7.9 mm across, 5.8 mm deep with the latch — not read again for this record",
-    "why_it_matters": "Only where a generated layout leaves room for the plug; no connection depends on it."
+    "source": "The JST PH 2-pin header B2B-PH-K-S as spark's jst-ph-2-power-inlet records it from JST's PH series drawing, page 3 of 5: 5.9 mm across, 4.5 mm deep — the record's claim that this terminal is that header is not read",
+    "why_it_matters": "Only where a generated layout leaves room for the plug; no connection depends on it.",
+    "cites": {
+      "document": "jst-ph-series-drawing",
+      "at": "page 3 of 5, the header table and the top-entry B2B-PH-K-S drawing"
+    }
   },
   "facts": {
     "contact_rating_a": {
@@ -64,5 +68,15 @@
   ],
   "simulation": {
     "skip": "a terminal is wiring, not a part to simulate; the amplifier it hangs off has no Wokwi part either, and no sound reaches the simulation"
+  },
+  "documents": {
+    "jst-ph-series-drawing": {
+      "url": "https://www.jst-mfg.com/product/pdf/eng/ePH.pdf",
+      "sha256": "447624f4f2f7d37c58c1eaa7ee314ad757fe7aff48f6186491ef6f69fbc00b96",
+      "file": "ePH.pdf",
+      "retrieved": "2026-11-27",
+      "title": "PH CONNECTOR",
+      "version": null
+    }
   }
 }
