@@ -180,7 +180,7 @@ Spark never names a jumper it drew itself. `layout.py show --project . --json` g
 After a rebuild, the sheet and the screen list what to change on the bench
 ([P300](https://github.com/xmejkal/spark/issues/366)): one line for each part to put in or take out, each jumper to run,
 move or take out (by its two ends and its color), and each resistor to swap. With `--json`, each line is a `kept` entry with
-`did` `changed`, and the sheet's `wrote` entry may have `since`. The lines stay until another design is built: say the time in `since`, and read them only if the person wired that sheet.
+`did` `changed`, and the sheet's `wrote` entry may have `since`. The lines stay until the board is deployed after them (P1745) and grow with every change meanwhile: say the time in `since`, and read them only if the person wired that sheet. If not, they take the jumpers out and wire from the sheet's steps.
 Then `flow.py show --project . --json` says them as NOW, with their count in `data.guide.now.changes` ("breadboard.md lists N changes"), while firmware is written and no board log or check record is later than the list's first sheet ([P1363](https://github.com/xmejkal/spark/issues/1956)); its next step is `check_firmware.py` ([P1270](https://github.com/xmejkal/spark/issues/1829)). Relay the sentence, ask the person to make the listed changes on the bench, and run the free check.
 A build that did not finish (a failed build, or requirements the build refuses) leaves a `breadboard.json` that holds
 parts, with a `left alone` entry, so a typo does not wipe your moves. Only the XIAO ESP32-C6 is drawn yet, and only when no point needs a rail or a supply from off the board. Otherwise

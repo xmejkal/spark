@@ -5,7 +5,7 @@ compares it with the new steps, and says each difference as one bench action. It
 free rows. `sheet` calls it; nothing here knows a circuit.
 
     describe(seated, colors)                       [RecordedStep], one per step of a sheet
-    WiringLog.from_build(seated, colors, earlier, drawn, at, bench_at)   the log of a sheet; kept connections keep their color
+    WiringLog.from_build(seated, colors, earlier, drawn, at)   the log of a sheet; kept connections keep their color
     WiringLog.read(path)                           the log on disk, None when there is none
     WiringLogStore(folder).stage(log) / .commit(staged)   the log put in place whole, after the sheet is written
     changes_between(record, seated, colors)        [WiringChange], in the order a person acts
@@ -155,13 +155,14 @@ class WiringLog:
         self.why_unread, self.at, self.base = why_unread, at, base
 
     @classmethod
-    def from_build(cls, seated, colors, earlier, drawn, at=None, bench_at=None):
-        """The record of a sheet built from `seated` at the time `at`. A connection the earlier record also had keeps the
+    def from_build(cls, seated, colors, earlier, drawn, at=None):
+        """The record of a sheet built from `seated` at the time `at`, or at the pair (`at`, `bench_at`). A connection the earlier record also had keeps the
         color the person wired, so a later line names a color the bench shows. The base is the earlier sheet when its
         wiring differs from this one and there is no base yet, or the board was on the bench (`bench_at`, the time of its newest
         board log) after the list's first sheet; else the earlier sheet's own base: the list grows with every change until a
         deploy (P1745), and its `listed_at` is the time of the sheet that last changed it (P1363). A base from before P1363
         takes the earlier sheet's time, a sheet that already listed the same changes."""
+        at, bench_at = at if isinstance(at, tuple) else (at, None)  # shortcut: a pair, as R3 allows 5 parameters; when a sixth is needed, a value class
         usable = earlier if earlier and not earlier.why_unread else None
         before = {one.key: one for one in usable.steps} if usable else {}
         steps = []

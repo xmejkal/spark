@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from spark.breadboard import bench_changes as changes  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
 import golden_breadboard  # noqa: E402
+from spark.bench import board_log  # noqa: E402
 from spark.build import kept_files  # noqa: E402
 from spark.build.stages import Stage  # noqa: E402
 from spark.build import build_record  # noqa: E402
@@ -425,7 +426,7 @@ class BaseKeptTest(unittest.TestCase):
         """ONE_LED at t1, TWO_LEDS at t2, then the swap of R2's pin at t3, the board on the bench at `bench_at` (P1745)."""
         first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), T1)
         second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), T2)
-        third = changes.WiringLog.from_build(THREE, colors_of(THREE), second, (), T3, bench_at)
+        third = changes.WiringLog.from_build(THREE, colors_of(THREE), second, (), (T3, bench_at))
         return first, second, third
 
     def test_a_third_wiring_with_no_bench_keeps_the_first_base(self):
@@ -450,8 +451,8 @@ class BaseKeptTest(unittest.TestCase):
         first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), T1)
         second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), T2)
         deployed = "2026-03-04T11:30:00+01:00"  # between the list's first sheet and the next build
-        third = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), second, (), T3, deployed)
-        fourth = changes.WiringLog.from_build(THREE, colors_of(THREE), third, (), "2026-03-04T13:00:00+01:00", deployed)
+        third = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), second, (), (T3, deployed))
+        fourth = changes.WiringLog.from_build(THREE, colors_of(THREE), third, (), ("2026-03-04T13:00:00+01:00", deployed))
         self.assertEqual(fourth.base.steps, third.steps)
 
     def test_a_fourth_build_of_the_same_wiring_keeps_the_list_s_first_sheet(self):
@@ -648,9 +649,18 @@ class TheBuildReadsTheBoardLogTest(unittest.TestCase):
             golden_breadboard.rebuild_as(project, "button-light-xiao")
             return kept_files.keep_breadboard(project / "requirements.json", project, stages)
 
+    def test_a_board_log_that_cannot_be_read_gives_no_time(self):
+        project = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, project, True)
+        logs = project / "sim" / "runs" / "board"
+        logs.mkdir(parents=True)
+        (logs / "a.log").write_text("not a board log\n")
+        self.assertIsNone(board_log.newest_logged_at(project))
+        self.assertIsNone(board_log.newest_logged_at(project / "nowhere"))
+
     def test_a_board_log_after_the_second_sheet_lists_the_change_back(self):
         later = (datetime.datetime.now().astimezone() + datetime.timedelta(hours=1)).isoformat(timespec="seconds")
-        self.assertTrue([one for one in self.third_build(later) if one["did"] == kept_files.CHANGED])
+        self.assertTrue([one for one in self.third_build(later) if one["did"] == "changed"])
 
     def test_no_board_log_keeps_the_first_base_so_the_wiring_that_came_back_lists_nothing(self):
-        self.assertFalse([one for one in self.third_build(None) if one["did"] == kept_files.CHANGED])
+        self.assertFalse([one for one in self.third_build(None) if one["did"] == "changed"])

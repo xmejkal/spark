@@ -54,9 +54,9 @@ ROLE_NOT_KNOWN = " (role not known)"
 CROWDED_MESSAGE = "The parts are closer than %d columns because the breadboard is full."
 #: What the sheet says before power is applied, from `wiring_data`'s before_power.
 BEFORE_POWER_LIST = before_power.BeforePowerList()
-#: What the sheet says of the bench: one line per change since the last sheet for another design, in these words.
+#: What the sheet says of the bench: one line per change since the sheet the board last had on the bench, in these words.
 CHANGE_LIST = bench_changes.ChangeList()
-#: The heading of the section when there is no base: a design with no earlier sheet for another design, or a record that cannot be read (P300).
+#: The heading of the section when there is no base: a design with no earlier sheet, or a record that cannot be read (P300).
 LAST_BUILD_HEADING = "Changes since the last build"
 # The same objects, until their callers read planned_layout (P1237): the read and the plan of a build moved there, so
 # that the sheet and show-layout plan in one way.
@@ -232,7 +232,7 @@ def sheet(requirements_path, circuit_path=None, read=None, planned=None, change_
 
 #: Result: what write() wrote: the sheet's path, [(path, renderer)] for each drawing written, a NotWritten for each one not
 #: written (with its code and subject), the [NotKeptResult] of the
-#: earlier parts not kept, the [WiringChange] since the last sheet for another design (none on a first design), `since`, its time (None when unknown), each end the drawing joins
+#: earlier parts not kept, the [WiringChange] since the sheet the board last had on the bench (none on a first design), `since`, its time (None when unknown), each end the drawing joins
 #: differently from the points ([DrawingDiffersResult], P279), and what a board's drawing was made from (`record`, or
 #: None for Wokwi's own geometry).
 WriteResult = collections.namedtuple("WriteResult", "sheet drawings not_written not_kept changes differs drawn_from since",
@@ -336,7 +336,7 @@ def write(requirements_path, out, circuit_path=None, bench_at=None):
     scene, texts = _texts(drawn, paths, planned, SCENE_MAKER)
     planned, seated, colors = planned._replace(scene=scene), read.steps.anchored(), scene.colors() if scene else {}
     new_record = bench_changes.WiringLog.from_build(seated, colors, record, _spark_jumpers(
-        planned, earlier_path, record), log_store.now(), bench_at)
+        planned, earlier_path, record), (log_store.now(), bench_at))
     changes = bench_changes.changes_between(new_record.base, seated, colors) if new_record.base else []
     if not Path(out).parent.is_dir():
         raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), str(out))

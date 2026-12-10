@@ -15,13 +15,11 @@ from spark.build.build_service import verdict
 from spark.build.stages import BUILD, REQUIREMENTS, SIMULATION, skipped_the_build
 from spark.bench import board_log
 from spark.breadboard import drawing, sheet, svg_diagram, tabbed_page
-from spark.design import board_sections, loader
-from spark.design import pin_assigner
+from spark.design import board_sections, loader, pin_assigner
 from spark.firmware import sim_project
 from spark.records import board_records, store
 
 from spark.core import codes
-from spark.core.errors import CodedMessageError
 from spark.core.outcomes import OK, STATUS_FOR
 from spark.core.result import envelope_item
 
@@ -248,16 +246,6 @@ def drop_an_older_build(destination, stages, kept=()):
     return [{"file": str(old), "did": "removed", "why": why, "line": "removed %s: %s" % (old, why)}]
 
 
-def _bench_at(requirements):
-    """The time of the newest board log in the folder of the requirements file (P1745), None with no log or one that cannot
-    be read: the base of the list of changes then stays, and the list says more, never less."""
-    try:
-        logged = board_log.newest_logged_deploy(Path(requirements).parent)[1]
-    except (CodedMessageError, OSError):
-        return None
-    return logged.at if logged else None
-
-
 def keep_breadboard(requirements, destination, stages=(), kept=None):
     """
     The breadboard sheet beside the kept board (P191, #143), and its drawn breadboard (P267), as kept entries {file, did,
@@ -276,7 +264,7 @@ def keep_breadboard(requirements, destination, stages=(), kept=None):
         return [entry for entry in named if requirements or entry["did"] == LEFT_ALONE]  # P1114: only what an earlier build left
     try:
         sheet.record_built_from(requirements, Path(destination) / sheet.BUILT_FROM)
-        written = sheet.write(requirements, sheet_path, Path(destination) / sheet.CIRCUIT, _bench_at(requirements))
+        written = sheet.write(requirements, sheet_path, Path(destination) / sheet.CIRCUIT, board_log.newest_logged_at(Path(requirements).parent))
     except sheet.REFUSALS + (ValueError,) as stopped:
         return [{"file": str(sheet_path), "did": "not written", "why": str(stopped), "code": sheet.refusal_code(stopped) if isinstance(stopped, sheet.REFUSALS) else build_codes.STAGE_CRASHED,
                  "line": "no breadboard sheet: %s" % stopped}] + [

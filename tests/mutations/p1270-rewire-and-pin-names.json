@@ -108,7 +108,7 @@
   "replace": "    if False:"
  },
  {
-  "file": "scripts/spark/flow/wired_board.py",
+  "file": "scripts/spark/core/zone_time.py",
   "name": "the same second is a follow-up (TheRewireCountTest.test_the_same_second_is_no_follow_up)",
   "find": "> datetime.datetime.fromisoformat(since)",
   "replace": ">= datetime.datetime.fromisoformat(since)"
