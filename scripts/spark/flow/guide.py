@@ -34,7 +34,7 @@ NO_IMAGE_FACT = ImageFact(None, None)
 UNREADABLE_FACT = ImageFact(None, firmware_codes.LOG_UNREADABLE)
 #: What the image's runs say that leaves the simulate open: a run failed on it, firmware changed after it, or none ran.
 OPEN_IMAGE_FACTS = (flow_codes.RUN_FAILED, flow_codes.IMAGE_OLDER, flow_codes.IMAGE_UNTESTED)
-#: The now phases after the wiring sheet, where NOW says the design checks' text while no check-design record is current (P1341).
+#: The now phases after the wiring sheet, where NOW says the design checks' text while no check-design record is current (P1341), or the current one found problems (P1795).
 NOWS_WITH_DESIGN_CHECKS = (flow_codes.FIRMWARE, flow_codes.SIMULATE, flow_codes.DEPLOY)
 
 
