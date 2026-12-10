@@ -15,7 +15,7 @@ namedtuple is a small record whose fields have names, so a caller writes `result
 | Strategy | a base class that a caller can swap for another | ends in `Strategy` when the noun alone does not say it does something | `ConsentStrategy` (a `ReplyStrategy` that answers a yes or no); `PartPictureMaker` (one way to make a part's picture: `uses()` says what it needs to run, `make()` gives a picture or a decline, P946); `BoardReader`, `Flasher`, `Reporter` and `Retriever` stay plain, and their docstrings say Strategy |
 | Adapter | wraps an outside program or stream behind spark's own interface | a plain noun; the docstring says Adapter | `BoardConnection` wraps mpremote, the tool that talks to MicroPython on a board; `Terminal` wraps the person's tty, the one class that reads it (P737); `ToolFinder(project).find` wraps the tools lists as `OutsideWorld.find_tool` (P725), `FlowPageStore` writes the project's `page.html` (P827) |
 | Result | what a method returns, as a namedtuple | ends in `Result` | `ReadyResult`, `DeployResult`, `KnownBoardResult` (P892), `MadePictureResult` (the first picture a maker gave and the declines before it, P946) |
-| Error | an exception | ends in `Error` (rule C1, under `scripts/`) | `GateClosedError`, `DeployError`, `PackageError`, `ToolMissingError` (a `ToolError`, P725), `BoardQuestionError` holds a stop of the board question (P892) |
+| Error | an exception | ends in `Error` (rule C1, under `scripts/`) and sits on `CodedMessageError` (rule C5) | `GateClosedError`, `DeployError`, `PackageError`, `ToolMissingError` (a `ToolError`, P725), `BoardQuestionError` holds a stop of the board question (P892) |
 | Check | one check of `check.py`, a subclass of `Check` (`image_evidence.CompileCheck` is another thing: it compiles firmware; so is `picture_check.PictureCheck`, a Service that gives a part picture's problems, P946) | ends in `Check` | `RulesCheck`, `PhysicsCheck`, `OrderCheck` |
 | Value | facts with no actions. A method can calculate from the facts (`token()`, `to_dict()`; `token()` reads the image file), and a `why_` or `find_` method can answer a question about them, reading the project's files if it must. None changes anything | a plain noun; the docstring says Value | `Port`, `BoardReading`, `LookReport`, `RestrictedPins`, `ProjectImage`, `FlowPage`, `Picture` and `ShownPhase` (P827), `PageWiring`, `PageParts` and `KeptPicture` (P828), `KnownBoard` (P865), `Touch`, `Code` (P853), `StageDefinition` and `StageEnding` (P852), `MeasuredFeatures`, `PinMapUses` |
 | Store | reads and writes one place, in the person's store or in the project, as JSON files, or one derived SQLite file | the noun of what it keeps, then `Store` | `GrantStore` keeps one grant file per board in `grants/`; `RepliesStore` keeps the project's replies file (P737); `KnownBoardStore` keeps the board each project's looks read (P865); `EntryOriginStore` keeps the rows of the entries spark wrote in `requirements.json` (P877) |
@@ -178,7 +178,7 @@ classDiagram
 
 ### The rules test
 
-`tests/test_architecture.py` reads `scripts/` and `tests/` with `ast` and holds each breach against `tests/architecture_baseline.json`. One test method checks one rule (R1, R2, R3, R6, T1, T2, T4, X2, U1, C1, C3, V1). Each rule is one sentence in `measure.RULES` in `tools/measure.py`, which the test's docstrings and its failure messages read; `python3 tools/measure.py --rules` lists every breach with its rule.
+`tests/test_architecture.py` reads `scripts/` and `tests/` with `ast` and holds each breach against `tests/architecture_baseline.json`. One test method checks one rule (R1, R2, R3, R6, T1, T2, T4, X2, U1, U4, C1, C3, C5, V1). U4: a library module of `scripts/spark/` imports no module that defines an Operation; the tables, an area's `__init__`, the catalogue and the `CatalogueRunner` are above them, and code that an Operation and a library both need sits in a library module. C5: an exception class sits on `CodedMessageError`, so a new error never starts a second tree (P1849 #2646); each rule's old breaches are in the baseline and each leaves it with its card. Each rule is one sentence in `measure.RULES` in `tools/measure.py`, which the test's docstrings and its failure messages read; `python3 tools/measure.py --rules` lists every breach with its rule.
 
 The baseline lists the breaches that exist today, one `"rule:file:name": value` per line and sorted, so two branches merge line by line. The value is the measured size, not only the name. The baseline only shrinks: a new breach fails, a value above its entry fails, and so does an entry the code no longer has. A value below its entry passes; write it
 back with `python3 tools/measure.py --rules --accept`, which takes only values that fell and entries that are gone and
@@ -254,7 +254,7 @@ These rules name a class, a function or a constant:
   `_MESSAGE` suffix. `tests/test_no_magic_strings.py` fails on a literal with a space in a comparison, a `match`
   case or a search such as `startswith` or `re.search`. It does not see a one-word literal, a sentence built at run
   time, a dictionary key or a split, so a reviewer checks those.
-- An exception's name under `scripts/` ends in `Error`; rule C1 fails one that does not ([P709](https://github.com/xmejkal/spark/issues/956)).
+- An exception's name under `scripts/` ends in `Error`; rule C1 fails one that does not ([P709](https://github.com/xmejkal/spark/issues/956)), and rule C5 fails one that is not on `CodedMessageError` (`core/errors.py`; P1850).
 
 Each docstring says these things:
 
@@ -264,7 +264,7 @@ Each docstring says these things:
   erase or write.
 - A module: what it is a library for, and who calls it. A constant: its unit or its source.
 
-A tiny value or a calculation with no state stays a plain function or a namedtuple. Make a class when something holds
+A new type whose values cross a boundary (a file, an envelope, a tool call) is a plain dataclass until pydantic comes (P1849 #2646); no test can see a boundary, so the plan and the review check it. A tiny value or a calculation with no state stays a plain function or a namedtuple. Make a class when something holds
 state and offers several actions on it, or when a test or a caller must swap it.
 
 A fake of a tool's output, such as mpremote's, stays in its test file, not in `tests/fakes.py` (the role table's `Fake`).
