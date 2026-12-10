@@ -2,7 +2,7 @@
  {
   "file": "scripts/spark/design/list_needs.py",
   "name": "P1689: an empty needs gives no note (test_needs, the empty note test)",
-  "find": "notes=[] if listed else [dict(_note(NO_NEEDS_LINE.strip()), sentence_on_page=NO_NEEDS_ON_PAGE)])",
+  "find": "notes=[] if listed else [dict(_note(NO_NEEDS_LINE.strip()), sentence_on_page=NO_NEEDS_TELL_ON_PAGE if tell else NO_NEEDS_ON_PAGE)])",
   "replace": "notes=[])"
  },
  {
