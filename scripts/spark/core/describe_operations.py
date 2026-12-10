@@ -9,7 +9,7 @@ because it imports the areas. `flag` is the Operation's own `--<op>` argument, o
 """
 
 from spark.core import outcomes
-from spark.core.operation import COMMON_ARGUMENTS, DELETES, FETCHES, JSON_DEST, READS, WRITES, Argument, Operation
+from spark.core.operation import COMMON_ARGUMENTS, DELETES, FETCHES, JSON_DEST, READS, WRITES, Argument, Operation, own_argument
 from spark.core.renderers import FullEnvelope
 from spark.core.result import OperationResult
 
