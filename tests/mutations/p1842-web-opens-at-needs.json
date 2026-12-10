@@ -1,0 +1,44 @@
+[
+ {
+  "file": "servers/mcp/spark_mcp/http_settings.py",
+  "name": "P1842: a listed folder with only its brief is refused (test_mcp_server.WebProjectTest.test_a_folder_with_only_its_brief_starts_when_listed_and_is_otherwise_the_unlisted_sentence_P1842)",
+  "find": " or has_brief(self.folder)",
+  "replace": ""
+ },
+ {
+  "file": "servers/mcp/spark_mcp/http_settings.py",
+  "name": "P1842: a folder with requirements.json and no brief is refused (test_mcp_server.WebProjectTest.test_no_folder_a_bare_folder_a_shared_place_and_an_unlisted_project_are_refused_and_a_listed_one_starts)",
+  "find": "is_project(self.folder) or ",
+  "replace": ""
+ },
+ {
+  "file": "servers/mcp/spark_mcp/http_settings.py",
+  "name": "P1842: a bare folder starts (test_mcp_server.WebProjectTest.test_no_folder_a_bare_folder_a_shared_place_and_an_unlisted_project_are_refused_and_a_listed_one_starts)",
+  "find": "        if not (is_project(self.folder) or has_brief(self.folder)):\n",
+  "replace": "        if False:\n"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/http_settings.py",
+  "name": "P1842: the home folder or above it is not refused (test_mcp_server.WebProjectTest.test_the_home_folder_a_folder_above_it_the_store_and_the_checkout_are_refused_P1842)",
+  "find": "            if self.folder == place or self.folder in place.parents:",
+  "replace": "            if False:"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/http_settings.py",
+  "name": "P1842: the store is not among the shared places (test_mcp_server.WebProjectTest.test_the_home_folder_a_folder_above_it_the_store_and_the_checkout_are_refused_P1842)",
+  "find": "(\"the store or above it\", store.home()), ",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/records/brief.py",
+  "name": "P1842: a directory named project.json is a brief (test_brief.HasBriefTest.test_a_file_is_a_brief_and_nothing_else_is)",
+  "find": "return not (folder / \".spark\").is_symlink() and (folder / BRIEF_FILE).is_file()",
+  "replace": "return not (folder / \".spark\").is_symlink() and (folder / BRIEF_FILE).exists()"
+ },
+ {
+  "file": "scripts/spark/records/brief.py",
+  "name": "P1842: a linked .spark holds a brief (test_brief.HasBriefTest.test_a_spark_folder_that_is_a_link_holds_no_brief)",
+  "find": "return not (folder / \".spark\").is_symlink() and ",
+  "replace": "return "
+ }
+]

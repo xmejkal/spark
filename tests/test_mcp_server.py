@@ -2796,9 +2796,11 @@ class WebProjectTest(ScratchStore):
 
     def test_the_home_folder_a_folder_above_it_the_store_and_the_checkout_are_refused_P1842(self):
         from spark_mcp.http_settings import WebProject
-        home = Path(self.store.name) / "home"
+        elsewhere = tempfile.TemporaryDirectory()  # a home that is not the store's folder or inside it
+        self.addCleanup(elsewhere.cleanup)
+        home = Path(elsewhere.name).resolve() / "home"
         (home / "work").mkdir(parents=True)
-        with mock.patch.object(Path, "home", return_value=home):
+        with mock.patch.dict(os.environ, {"HOME": str(home)}):
             for given in (home, home.parent, Path(self.store.name), CHECKOUT, CHECKOUT.parent):
                 with self.subTest(given=str(given)):
                     self.assertIn("no one project's folder", WebProject(str(given)).refusal())
@@ -3091,9 +3093,12 @@ class WebRoundTripTest(unittest.TestCase):
         unlisted = Path(self.store.name) / "unlisted"
         if not unlisted.exists():
             shutil.copytree(GOLDEN, unlisted)
+        bare = Path(self.store.name) / "bare"
+        bare.mkdir(exist_ok=True)
         for flags, words in ((("--project", str(self.project), "--port", port, "--allow-host", "a.example"), "--allow-host"),
                              (("--port", port), "--project"),
-                             (("--project", self.store.name, "--port", port), "requirements.json"),
+                             (("--project", str(bare), "--port", port), "no spark project yet"),
+                             (("--project", self.store.name, "--port", port), "no one project's folder"),
                              (("--project", str(unlisted), "--port", port), "init_project.py --project")):
             with self.subTest(flags=flags):
                 said = self.run_web(*flags)
