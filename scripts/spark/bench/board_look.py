@@ -115,7 +115,9 @@ TTY_PREFIX, CU_PREFIX = "/dev/tty.", "/dev/cu."
 
 
 def node_name(device):
-    """`device` as the list names it: a macOS /dev/tty.<name> becomes /dev/cu.<name>, the same port (P865, the alias)."""
+    """`device` as the list names it: a macOS /dev/tty.<name> becomes /dev/cu.<name>, the same port (P865, the alias), and
+    a link, as Linux's /dev/serial/by-id/<name>, is the port it points to (P1087)."""
+    device = os.path.realpath(device) if os.path.islink(device) else device
     return CU_PREFIX + device[len(TTY_PREFIX):] if device.startswith(TTY_PREFIX) else device
 
 

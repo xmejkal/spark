@@ -114,6 +114,16 @@ class PortFinderTest(LookCase):
         self.assertEqual([p.device for p in ports], [C6_PORT])
         self.assertEqual(ports[0].usb, "303a:1001")
 
+    def test_a_linux_by_id_link_is_the_port_it_points_to(self):
+        """P1087: mpremote lists /dev/ttyACM0; the person names /dev/serial/by-id/<name>, a link to it."""
+        listing = "/dev/ttyACM0 8c:bf:ea:xx:xx:xx 303a:1001 Espressif USB JTAG/serial debug unit\n"
+        finder = board_look.PortFinder(FOUND["board-shell"], lambda argv, **kw: done(listing))
+        with tempfile.TemporaryDirectory() as folder:
+            link = os.path.join(folder, "usb-Espressif_USB_JTAG_serial_debug_unit_8C:BF:EA-if00")
+            os.symlink("/dev/ttyACM0", link)  # an absolute target: udev's ../../ttyACM0 would resolve inside this folder
+            self.assertEqual(finder.require_one_board("reach.py", link).device, "/dev/ttyACM0")
+            self.assertEqual(finder.find_listed("look.py", link).device, "/dev/ttyACM0")
+
     def test_a_ch340_board_is_kept_and_its_product_has_spaces(self):
         ports = board_look.PortFinder(FOUND["board-shell"], lambda argv, **kw: done(data("mpremote-devs-two.txt"))).nodes()
         self.assertEqual([(p.device, p.serial, p.product) for p in ports],
