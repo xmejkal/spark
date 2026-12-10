@@ -1,9 +1,9 @@
 [
  {
   "file": "scripts/spark/checks/check.py",
-  "name": "PhysicsCheck keeps no fix (P1790)",
-  "find": "unmeasured=of(NEEDS_MEASUREMENT)), fixes=[f.fix for f in findings if f.severity == PROBLEM])",
-  "replace": "unmeasured=of(NEEDS_MEASUREMENT)), fixes=[])"
+  "name": "BuildCheck keeps no fix (P1790)",
+  "find": "unmeasured=of(ADVISORY)),\n                    fixes=[f.fix for f in findings if f.severity == PROBLEM])",
+  "replace": "unmeasured=of(ADVISORY)),\n                    fixes=[])"
  },
  {
   "file": "scripts/spark/checks/check_design.py",

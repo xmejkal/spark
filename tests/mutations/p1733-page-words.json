@@ -62,7 +62,7 @@
  {
   "file": "scripts/spark/flow/guide.py",
   "name": "P1733 fix pass: the design checks line has no page sibling (test_flow exact now dicts)",
-  "find": "said[\"design_checks_on_page\"] = design_checks_of(project, now, checks_reading.DESIGN_ASK_ON_PAGE)",
+  "find": "said[\"design_checks_on_page\"] = design_checks_of(project, now, page_words.DESIGN_PRESS_ON_PAGE if now.phase == flow_codes.SIMULATE else checks_reading.DESIGN_ASK_ON_PAGE)",
   "replace": "pass"
  },
  {
