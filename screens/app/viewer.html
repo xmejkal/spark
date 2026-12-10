@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 12px; }
-/* The journey's named values (P1807): the home and every tool screen, with the published page's names. P1808 and P1810 add theirs here. */
+/* The journey's named values (P1807): the home and every tool screen, with the published page's names. P1810 adds its own here. */
 #journey { --bg: #FFFFFF; --ink: #15181D; --muted: #5B6270; --edge: #8A8F99; --focus: #0F766E; --red-ink: #B00020; --radius-button: 8px; --border-button: #C9C3B6; --now-bg: #15181D; --now-ink: #F6F5F1; --now-halo: #5EEAD4; --space-s: 8px; --space-l: 16px; --radius-frame: 12px; --size-heading: 20px; }
 #journey a { color: var(--ink); text-decoration-color: var(--muted); text-underline-offset: 3px; font: 600 14px system-ui, sans-serif; }
 #journey .home-dev { margin-left: var(--space-l); }
@@ -302,6 +302,8 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .now>p:first-child::before{content:"";display:inline-block;width:8px;height:8px;margin-right:var(--space-s);border:2px solid var(--now-halo);border-radius:50%;vertical-align:1px}
 #journey .now p{margin:var(--space-s) 0}
 #journey .next{font-size:var(--size-heading)}
+/* P1808: on a phone the button was wider than its cell (73 px in a 47 px cell), so the padding and border-box hold at every width. */
+#journey .stations .station-step { padding: 0 4px; box-sizing: border-box; }
 .stations{display:flex;list-style:none;padding:0;margin:var(--space-l) 0 var(--space-s)}
 .stations>li{flex:1 1 0;min-width:0;position:relative;text-align:center;overflow-wrap:normal}
 .stations>li::before{content:"";position:absolute;top:13px;left:-50%;width:100%;border-top:2px solid var(--ink)}
@@ -319,6 +321,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 .unbuilt{color:var(--muted)}
 .clip{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .stations-now{max-height:0;overflow:hidden;white-space:nowrap;margin:0}
+@media (width > 600px){.stations{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));row-gap:var(--space-l)}.stations>li{padding:0 4px}.stations>li:nth-child(6n+1)::before{content:none}}
 @media (max-width: 600px){.stations .name,.stations .note{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.stations .mark{width:14px;height:14px;line-height:10px;font-size:10px}.stations>li::before{top:6px}.stations-now{max-height:none;margin:0 0 var(--space-s)}}
 </style>
 </head>

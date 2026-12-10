@@ -1,5 +1,5 @@
 body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background: #FFFFFF; border: 1px solid #E4E1D8; border-radius: 12px; }
-/* The journey's named values (P1807): the home and every tool screen, with the published page's names. P1808 and P1810 add theirs here. */
+/* The journey's named values (P1807): the home and every tool screen, with the published page's names. P1810 adds its own here. */
 #journey { --bg: #FFFFFF; --ink: #15181D; --muted: #5B6270; --edge: #8A8F99; --focus: #0F766E; --red-ink: #B00020; --radius-button: 8px; --border-button: #C9C3B6; --now-bg: #15181D; --now-ink: #F6F5F1; --now-halo: #5EEAD4; --space-s: 8px; --space-l: 16px; --radius-frame: 12px; --size-heading: 20px; }
 #journey a { color: var(--ink); text-decoration-color: var(--muted); text-underline-offset: 3px; font: 600 14px system-ui, sans-serif; }
 #journey .home-dev { margin-left: var(--space-l); }
@@ -294,3 +294,5 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .now>p:first-child::before{content:"";display:inline-block;width:8px;height:8px;margin-right:var(--space-s);border:2px solid var(--now-halo);border-radius:50%;vertical-align:1px}
 #journey .now p{margin:var(--space-s) 0}
 #journey .next{font-size:var(--size-heading)}
+/* P1808: on a phone the button was wider than its cell (73 px in a 47 px cell), so the padding and border-box hold at every width. */
+#journey .stations .station-step { padding: 0 4px; box-sizing: border-box; }

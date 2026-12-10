@@ -323,3 +323,6 @@ test("P1807 re-look: the tool's description is muted 13 px and a field's label i
   expect(css).toMatch(/#journey \.description, #journey \.refusal-fix \{ color: #5B6270; margin: 0 0 10px; font-size: 13px; \}/);
   expect(css).toMatch(/#journey \.field label \{ color: var\(--ink\); font-size: 14px; \}/);
 });
+test("P1808: the home's station button keeps 4 px of side padding and its box inside its cell", () => {
+  expect(css).toMatch(/#journey \.stations \.station-step \{ padding: 0 4px; box-sizing: border-box; \}/);
+});
