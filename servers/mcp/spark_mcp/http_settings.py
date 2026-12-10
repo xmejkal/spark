@@ -3,21 +3,27 @@ call, this holds the rules of the address. It serves loopback only: a tunnel is 
 stand against a tunnel: the secret path (new on each start unless the caller gives one: `--online` keeps its own), and the bearer token (`authenticator`, P1581). The SDK's Host check
 is a DNS-rebinding guard, not a tunnel guard."""
 
+import os
 import secrets
 import shlex
 from pathlib import Path
 
 from spark.records import store
+from spark.records.brief import has_brief
 
 from spark_mcp import CHECKOUT
-from spark_mcp.policy import NOT_A_PROJECT_SENTENCE, is_project
+from spark_mcp.policy import is_project
 
 #: The SDK's own loopback list (mcp/server/lowlevel/server.py), which `allowed_hosts` extends.
 LOOPBACK_PATTERNS = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
 #: The SDK's loopback origins. A tunnel host adds none: claude.ai sends no Origin (the spike P1449).
 LOOPBACK_ORIGINS = ["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"]
 #: A `--web` start with no `--project` (P1687).
-NO_WEB_PROJECT = "--web needs --project: the folder of a built project, the one that holds requirements.json"
+NO_WEB_PROJECT = "--web needs --project: the folder of a spark project, one that init_project.py set up, for example: --web --project <folder>"
+#: A `--web` start on a folder with neither the brief nor requirements.json (P1842): the line that sets it up.
+NO_SPARK_PROJECT = "--web: the --project folder is no spark project yet: it holds no .spark/project.json and no requirements.json. Set it up with: %s"
+#: A `--web` start on the home folder or one above it, the store, or spark's checkout (P1842): a place that is no one project.
+NOT_ONE_PROJECT = "--web: the --project folder is %s, which is no one project's folder: name the folder of a project, or make one with: %s"
 #: A `--web` start on a folder that is not on the store's list of projects (decision 15): the line that lists it.
 NOT_LISTED = "--web: the --project folder is not on the store's list of projects; list it with: %s"
 
@@ -92,8 +98,9 @@ class HttpTransportSettings:
 
 class WebProject:
     """The one project of a `--web` start (P1687): `folder`, resolved once (None with no `--project`), and `refusal()`, the one sentence
-    that stops the start, or None. The project holds requirements.json (`is_project`, the policy's own check) and is on the store's list
-    of projects (decision 15), else the refusal names the `init_project.py` line that lists it."""
+    that stops the start, or None. The project holds its brief (`has_brief`) or requirements.json (`is_project`, the policy's own check) and is on the
+    store's list of projects (decision 15), else the refusal names the `init_project.py` line. It is never the home folder or one above it, the store or
+    spark's checkout (P1842)."""
 
     def __init__(self, given):
         self.folder = None if given is None else Path(given).expanduser().resolve()
@@ -101,12 +108,33 @@ class WebProject:
     def refusal(self):
         if self.folder is None:
             return NO_WEB_PROJECT
-        if not is_project(self.folder):
-            return NOT_A_PROJECT_SENTENCE % "--web"
+        shared = self._shared_place()
+        if shared:
+            return NOT_ONE_PROJECT % (shared, self._init_line("<new folder>"))
+        if not (is_project(self.folder) or has_brief(self.folder)):
+            return NO_SPARK_PROJECT % self._init_line()
         try:
             listed = store.find_listed_name(self.folder)
         except store.StoreError as broken:
             return "--web: %s" % broken
         if listed is None:
-            return NOT_LISTED % shlex.join([str(CHECKOUT / "scripts" / "init_project.py"), "--project", str(self.folder)])
+            return NOT_LISTED % self._init_line()
         return None
+
+    def _init_line(self, folder=None):
+        return shlex.join([str(CHECKOUT / "scripts" / "init_project.py"), "--project", str(self.folder) if folder is None else folder])
+
+    def _shared_place(self):
+        """The name of the place that the folder is or lies above (the home folder, the store, spark's checkout), or None."""
+        for name, place in (("the home folder or above it", Path.home()), ("the store or above it", store.home()), ("spark's checkout or above it", CHECKOUT)):
+            if any(self._same(self.folder, each) for each in (place.resolve(), *place.resolve().parents)):
+                return name
+        return None
+
+    @staticmethod
+    def _same(folder, other):
+        """Whether both are one folder by file identity, so a path in another case on a case-insensitive file system is the same; False when one is missing."""
+        try:
+            return os.path.samefile(folder, other)
+        except OSError:
+            return False

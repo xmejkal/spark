@@ -191,7 +191,7 @@ def parser():
     one_job.add_argument("--make-token", action="store_true", help="make a new bearer token, keep it in the macOS Keychain, show it once and "
                         "copy it; only in a terminal (the environment variable SPARK_MCP_TOKEN, a token of 32 or more characters, wins over the Keychain)")
     one_job.add_argument("--revoke-token", action="store_true", help="remove the token from the Keychain; --http then refuses to start, and a running --http server refuses within about 5 seconds")
-    built.add_argument("--project", help="with --web: the folder of a built project (it holds requirements.json); the page runs on it alone")
+    built.add_argument("--project", help="with --web: the folder of a spark project (init_project.py set it up, or it holds requirements.json); the page runs on it alone")
     built.add_argument("--url-file", metavar="PATH", help="with --web: write the address with this start's token to PATH (mode 0600) and never to stderr; no "
                        "browser opens, and the caller opens the address. Without it the token is shown on stderr only in a terminal, else the browser "
                        "opens with it, or the start stops with 2")

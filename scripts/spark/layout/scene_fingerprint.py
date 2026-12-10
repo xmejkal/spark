@@ -15,9 +15,8 @@ import json
 
 from spark.layout import layout_edits
 from spark.records import check_record
+from spark.records.brief import BRIEF_FILE  # the brief holds the project's name that the scene's title carries (P1616)
 
-#: The brief, which holds the project's name that the scene's title carries (P1616).
-BRIEF_FILE = ".spark/project.json"
 
 
 class SceneFingerprint:

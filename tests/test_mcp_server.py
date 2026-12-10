@@ -23,6 +23,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest import mock
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -54,7 +55,7 @@ from suite_runs import needs_littlefs  # noqa: E402
 from spark.records import store  # noqa: E402
 from spark.core.operation import ASKS, DELETES, FETCHES, READS, RUNS, WRITES  # noqa: E402
 from spark_mcp.http_settings import HttpTransportSettings  # noqa: E402
-from spark_mcp import policy  # noqa: E402
+from spark_mcp import CHECKOUT, policy  # noqa: E402
 from spark_mcp.policy import KNOWN_NAMES_FIX, NO_PROJECT_FIX, NO_PROJECT_SENTENCE, OTHER_PROJECT_SENTENCE  # noqa: E402
 from spark_mcp.tools import hints_of, visibility_of  # noqa: E402
 from spark.layout.add_surface import AddSurface  # noqa: E402
@@ -2768,19 +2769,117 @@ class TheFirmwareOnTheWebTest(ScratchStore):
 
 
 class WebProjectTest(ScratchStore):
-    """P1687 fix pass: the one project of a `--web` start, with no SDK: resolved once, a project, and on the store's list (decision 15)."""
+    """P1687 fix pass, P1842: the one project of a `--web` start, with no SDK: resolved once, a spark project (its brief or requirements.json), no shared place, and on the store's list (decision 15)."""
 
-    def test_no_folder_a_folder_with_no_requirements_and_an_unlisted_project_are_refused_and_a_listed_one_starts(self):
-        from spark_mcp.http_settings import WebProject
+    def test_no_folder_a_bare_folder_a_shared_place_and_an_unlisted_project_are_refused_and_a_listed_one_starts(self):
+        from spark_mcp.http_settings import NO_SPARK_PROJECT, WebProject
         project = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, project)
-        self.assertIn("--web needs --project", WebProject(None).refusal())
-        self.assertIn("requirements.json", WebProject(self.store.name).refusal())
+        bare = Path(self.store.name) / "bare"
+        bare.mkdir()
+        self.assertIn("for example: --web --project <folder>", WebProject(None).refusal())
+        init_line = "%s --project %s" % (CHECKOUT / "scripts" / "init_project.py", bare.resolve())
+        self.assertEqual(WebProject(str(bare)).refusal(), NO_SPARK_PROJECT % init_line)
         refusal = WebProject(str(project / "boards" / "..")).refusal()
         self.assertIn("init_project.py --project " + str(project.resolve()), refusal)
         (Path(self.store.name) / "projects.json").write_text(json.dumps({"p": str(project.resolve())}))
         listed = WebProject(str(project / "boards" / ".."))
         self.assertEqual((listed.refusal(), listed.folder), (None, project.resolve()))
+
+    def test_a_folder_with_only_its_brief_starts_when_listed_and_is_otherwise_the_unlisted_sentence_P1842(self):
+        from spark_mcp.http_settings import NOT_LISTED, WebProject
+        project = Path(self.store.name) / "brief-only"
+        (project / ".spark").mkdir(parents=True)
+        (project / ".spark" / "project.json").write_text(json.dumps({"goal": "a light"}))
+        self.assertEqual(WebProject(str(project)).refusal().split(";")[0], NOT_LISTED.split(";")[0])
+        (Path(self.store.name) / "projects.json").write_text(json.dumps({"brief-only": str(project.resolve())}))
+        self.assertIsNone(WebProject(str(project)).refusal())
+
+    def test_a_linked_spark_folder_holds_no_brief_and_the_start_is_refused_P1842(self):
+        from spark_mcp.http_settings import WebProject
+        real, project = Path(self.store.name) / "real", Path(self.store.name) / "linked"
+        real.mkdir()
+        project.mkdir()
+        (real / "project.json").write_text("{}")
+        (project / ".spark").symlink_to(real)
+        (Path(self.store.name) / "projects.json").write_text(json.dumps({"linked": str(project.resolve())}))
+        self.assertIn("no spark project yet", WebProject(str(project)).refusal())
+
+    def test_the_home_folder_a_folder_above_it_the_store_and_the_checkout_are_refused_P1842(self):
+        from spark_mcp.http_settings import WebProject
+        elsewhere = tempfile.TemporaryDirectory()  # a home that is not the store's folder or inside it
+        self.addCleanup(elsewhere.cleanup)
+        home = Path(elsewhere.name).resolve() / "home"
+        (home / "work").mkdir(parents=True)
+        with mock.patch.dict(os.environ, {"HOME": str(home)}):
+            for given in (home, home.parent, Path(self.store.name), CHECKOUT, CHECKOUT.parent):
+                with self.subTest(given=str(given)):
+                    self.assertIn("no one project's folder", WebProject(str(given)).refusal())
+                    self.assertIn("or make one with: %s --project '<new folder>'" % (CHECKOUT / "scripts" / "init_project.py"), WebProject(str(given)).refusal())
+            self.assertNotIn("no one project's folder", WebProject(str(home / "work")).refusal())
+            upper = Path(str(home).upper())  # a path in another case: one folder on a case-insensitive file system
+            if upper.exists():
+                with self.subTest(given=str(upper)):
+                    self.assertIn("no one project's folder", WebProject(str(upper)).refusal())
+
+
+class WebOnABriefOnlyProjectTest(ScratchStore):
+    """P1842: a listed project that holds only its brief opens the page at its needs, and every write route keeps its guards."""
+
+    def setUp(self):
+        super().setUp()
+        places = tempfile.TemporaryDirectory()  # the projects lie outside the store, so a write to the store shows alone
+        self.addCleanup(places.cleanup)
+        self.project, self.other = Path(places.name) / "p", Path(places.name) / "other"
+        for folder in (self.project, self.other):
+            (folder / ".spark").mkdir(parents=True)
+            (folder / ".spark" / "project.json").write_text(json.dumps({"goal": "a light that follows a button"}))
+        (Path(self.store.name) / "projects.json").write_text(json.dumps({"p": str(self.project.resolve()), "other": str(self.other.resolve())}))
+        self.web = calls.WebPolicy(str(self.project))
+
+    @staticmethod
+    def snapshot(folder):
+        return {path.relative_to(folder).as_posix(): path.read_bytes() for path in sorted(Path(folder).rglob("*")) if path.is_file()}
+
+    def test_the_home_stands_at_needs_and_offers_no_write(self):
+        _, flow, is_error = calls.result_of("show-flow", {}, make_policy=self.web)
+        self.assertFalse(is_error, flow)
+        guide = flow["data"]["guide"]
+        self.assertEqual((flow["data"]["stands_at"], guide["now"]["phase"]), ("needs", "needs"))
+        for station in guide["stations"]:
+            step = station.get("step")
+            self.assertTrue(step is None or set(step.get("effects", [])) <= {"reads"}, station)
+
+    def test_every_write_route_writes_only_inside_the_project_and_refuses_another_folder(self):
+        tools = [tool for tool in calls.listed(self.web) if set(tool["_meta"]["spark/effects"]) & {"writes", "deletes", "board"}]
+        self.assertGreaterEqual(len(tools), 10)  # the table comes from the catalogue: a write route added later is in it
+        root = self.project.resolve()
+        for tool in tools:
+            name = tool["name"]
+            with self.subTest(route=name):
+                other_before = self.snapshot(self.other)
+                _, _, is_error = calls.result_of(name, {"project": str(self.other)}, make_policy=self.web)
+                self.assertTrue(is_error)
+                self.assertEqual(self.snapshot(self.other), other_before)
+                before, store_before = self.snapshot(self.project), self.snapshot(self.store.name)
+                calls.result_of(name, {}, make_policy=self.web)
+                self.assertEqual(self.snapshot(self.other), other_before)
+                changed = {key for key, value in self.snapshot(self.project).items() if before.get(key) != value}
+                for key in changed:
+                    self.assertTrue((self.project / key).resolve().is_relative_to(root), key)
+                self.assertEqual(self.snapshot(self.store.name), store_before)  # a call with {} writes no store file: the exact set of names is none
+
+    def test_the_inside_project_writes_still_need_requirements_json(self):
+        from spark_mcp.policy import NOT_A_PROJECT_SENTENCE
+        (self.project / "firmware").mkdir()
+        (self.project / "firmware" / "main.py").write_text("print('hi')\n")
+        before = self.snapshot(self.project)
+        for name, given in (("flash-image", {}), ("run-scenario", {"scenario": "sim/scenarios/a.scenario.yaml", "dry_run": True})):
+            with self.subTest(route=name):
+                _, structured, is_error = calls.result_of(name, given, make_policy=self.web)
+                self.assertTrue(is_error)
+                self.assertIn(NOT_A_PROJECT_SENTENCE % name, json.dumps(structured))
+        self.assertEqual(self.snapshot(self.project), before)
 
 
 class WebClient:
@@ -3006,9 +3105,12 @@ class WebRoundTripTest(unittest.TestCase):
         unlisted = Path(self.store.name) / "unlisted"
         if not unlisted.exists():
             shutil.copytree(GOLDEN, unlisted)
+        bare = Path(self.store.name) / "bare"
+        bare.mkdir(exist_ok=True)
         for flags, words in ((("--project", str(self.project), "--port", port, "--allow-host", "a.example"), "--allow-host"),
                              (("--port", port), "--project"),
-                             (("--project", self.store.name, "--port", port), "requirements.json"),
+                             (("--project", str(bare), "--port", port), "no spark project yet"),
+                             (("--project", self.store.name, "--port", port), "no one project's folder"),
                              (("--project", str(unlisted), "--port", port), "init_project.py --project")):
             with self.subTest(flags=flags):
                 said = self.run_web(*flags)
