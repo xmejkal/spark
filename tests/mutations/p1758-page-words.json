@@ -12,6 +12,12 @@
   "replace": "if not steps"
  },
  {
+  "file": "scripts/spark/flow/page_words.py",
+  "name": "P1758: a current firmware check with problems still gets the next-step words (test_flow.ThePageWordsTest.test_a_current_firmware_check_with_problems_keeps_the_free_path_words_P1758_R1)",
+  "find": "if check.state == RECORDED and check.current and check.status == PROBLEMS:",
+  "replace": "if False:"
+ },
+ {
   "file": "scripts/spark/flow/guide.py",
   "name": "P1758: the Wiring station's caption has no page words (test_flow.ThePageWordsTest.test_the_wiring_and_perfboard_stations_of_an_unbuilt_project_say_build_the_board_first_on_the_page_P1758)",
   "find": "**({} if wiring or station[\"note_says\"] else {\"note_says_on_page\": page_words.BUILD_FIRST_ON_PAGE}))",

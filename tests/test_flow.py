@@ -1629,12 +1629,12 @@ class ThePageWordsTest(unittest.TestCase):
 
     def test_the_needs_note_with_no_goal_starts_with_the_homes_words_P1758(self):
         from spark.design import list_needs
-        idea = page_words.page_says("Tell Claude your goal in the chat, in your own words.")  # the home's words for no goal
+        idea = page_words.page_says(flow_codes.IDEA_NOW)  # the home's words for no goal
         self.assertTrue(list_needs.NO_NEEDS_ON_PAGE.startswith("No needs yet. " + idea))
 
     def test_a_line_that_asks_nothing_names_no_claude_P1758(self):
         self.assertNotIn("Claude", page_words.NO_OPEN_PHASE_ON_PAGE)
-        self.assertEqual(page_words.NO_OPEN_PHASE_ON_PAGE, "Nothing is waiting on you. The board started the firmware you last deployed.")
+        self.assertEqual(page_words.NO_OPEN_PHASE_ON_PAGE, "Nothing is waiting on you. The board started the firmware you last put on the board.")
 
     def test_the_wiring_and_perfboard_stations_of_an_unbuilt_project_say_build_the_board_first_on_the_page_P1758(self):
         bare = with_steps([{"phase": "breadboard", "place": "later", "note": None, "note_says": None}], None)
@@ -1654,14 +1654,25 @@ class ThePageWordsTest(unittest.TestCase):
 
     def test_the_free_path_names_the_next_step_after_each_passed_one_P1758(self):
         words = {"check-firmware": "Next, check the firmware with the button below: its imports, its own tests and its pin names. It is free and touches no board.",
-                 "flash-image": "The free checks of the firmware passed. Next, make the image with the button below. It is free and touches no board."}
-        self.assertEqual(page_words.NEXT_FREE_STEP_ON_PAGE, words)
+                 "flash-image": "The free checks of the firmware passed. Next, make the image (the file you flash) with the button below. It is free and touches no board."}
         for says in self.FREE_STEP_NOWS:
             for op, said in words.items():
                 with self.subTest(says=says[:30], op=op):
                     now = self.now_of(says, op)
                     self.assertEqual(now["says_on_page"], said)
                     self.assertEqual(now["says"], says)  # the chat's sentence does not change
+
+    def test_a_current_firmware_check_with_problems_keeps_the_free_path_words_P1758_R1(self):
+        """R1: the own tests failed, so "Next, check the firmware" would send a person to a check that already ran: the page keeps the whole path."""
+        from spark.firmware.firmware_check import INPUTS
+        from spark.firmware.project_secrets import is_secret_path
+        project = Path(tempfile.mkdtemp()) / "clock"
+        project.mkdir()
+        CheckRecordStore(project, "check-firmware", leave_out=is_secret_path).save(
+            INPUTS, "2026-11-27T02:10:00+01:00", {"status": "problems", "data": {}, "lines": ["tests: 1 of 2 passed"]})
+        steps = [NextStep("check-firmware", ["--project", "p"], "why", ("reads",), False)]
+        guide = with_command({"now": {"phase": "simulate", "by": ["terminal"], "says": flow_codes.SIMULATE_NOW}}, steps, project)
+        self.assertEqual(guide["now"]["says_on_page"], page_words.NOW_ON_PAGE[flow_codes.SIMULATE_NOW])
 
     def test_a_design_first_simulate_a_look_and_no_step_keep_the_free_path_words_P1758(self):
         for ops in (("check-design", "check-firmware"), ("look", "deploy"), ()):
@@ -4027,7 +4038,7 @@ class TheDeployNowTest(FlowTest):
         said, _ = show(project)
         self.assertEqual((self.now(said), said["data"]["guide"]["no_open_phase"]), (None, NOTHING_WAITS))
         self.assertEqual(said["data"]["guide"]["no_open_phase_on_page"],
-                         "Nothing is waiting on you. The board started the firmware you last deployed.")  # P1733: the page's words, beside
+                         "Nothing is waiting on you. The board started the firmware you last put on the board.")  # P1733: the page's words, beside
         self.assertEqual(lines_of(project)[0], "  " + NOTHING_WAITS)
 
     def test_each_open_deploy_has_its_own_now(self):

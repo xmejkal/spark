@@ -227,7 +227,7 @@ def with_command(guide, steps, project, scripts=SCRIPTS):
     deploy = now["phase"] == flow_codes.DEPLOY
     command = copy_line(without_default_store(steps[0]), Path.home(), privacy_for(project), scripts) if deploy and steps else None
     no_command = flow_codes.NO_LINE_TO_TYPE_SAYS if deploy and command is None else None
-    page_sentence = page_words.next_free_step_says(now["says"], steps) or page_says(now["says"])
+    page_sentence = page_words.next_free_step_says(now["says"], steps, project) or page_says(now["says"])
     page = {"says_on_page": page_sentence} if page_sentence else {}  # no row: the page keeps `says`
     return dict(guide, now=dict(now, command=command, no_command=no_command, button_says=flow_codes.NOW_BUTTON.get(now["says"]), heading=flow_codes.NOW_BY % (now["phase"], flow_codes.NOW_BY_JOIN.join(now["by"])),
                                 heading_on_page=flow_codes.GUIDE_NOW % now["phase"], **page))

@@ -7,13 +7,14 @@ The flow area keeps three tables of the NOW sentence's words, by who reads them:
 `next_words.NOW_WITH_TELL` (NEXT over a tell, in Claude Code) and `NOW_ON_PAGE` (the `--web` page). `STEP_LABEL` is the label of a step's button there.
 
 The rule for "Claude Code" on the page (P1758, P1827 follows it): the page names Claude Code only for a next act in Claude Code that no button on the
-page does, and only in a sentence of its own, in one of two forms: "In Claude Code, Claude ..." or "Paste the line below in Claude Code." A sentence that
+page does, and only in a sentence of its own, in one of three forms: "In Claude Code, Claude ...", "Tell your goal to Claude, in Claude Code, ..." or "Paste the line below in Claude Code." A sentence that
 asks for a press (it says "button" or "Press ...") names no Claude, and a line that asks for nothing, a station's caption and the sentence over a button
 that does the step name no op, no script and no slash command either. The tests in `test_flow.ThePageWordsTest` hold it sentence by sentence.
 """
 
 import re
 
+from spark.core.outcomes import PROBLEMS, RECORDED
 from spark.flow import checks_reading, flow_codes, wired_board
 from spark.flow.flow_codes import STALE_DEPLOY_NOW as STALE
 
@@ -79,20 +80,25 @@ NOW_ON_PAGE = {
 NEXT_FREE_STEP_ON_PAGE = {
     "check-firmware": ("Next, check the firmware with the button below: its imports, its own tests and its pin names. "
                        "It is free and touches no board."),
-    "flash-image": "The free checks of the firmware passed. Next, make the image with the button below. It is free and touches no board.",
+    "flash-image": "The free checks of the firmware passed. Next, make the image (the file you flash) with the button below. It is free and touches no board.",
 }
 FREE_PATH_NOWS = (flow_codes.SIMULATE_NOW, flow_codes.SCENARIO_FIRST_NOW)
 
 
-def next_free_step_says(says, steps):
-    """The page's sentence for the simulate's NOW `says` (one of FREE_PATH_NOWS) when the first of `steps` has a row in NEXT_FREE_STEP_ON_PAGE, else None."""
+def next_free_step_says(says, steps, project):
+    """The page's sentence for the simulate's NOW `says` (one of FREE_PATH_NOWS) when the first of `steps` has a row in NEXT_FREE_STEP_ON_PAGE, else None.
+    A current check-firmware record that found problems is no "next": the check ran, so the page keeps the whole path (R1)."""
     if says not in FREE_PATH_NOWS or not steps:
         return None
+    if steps[0].op == "check-firmware":
+        check = checks_reading.read_firmware_check(project)
+        if check.state == RECORDED and check.current and check.status == PROBLEMS:
+            return None
     return NEXT_FREE_STEP_ON_PAGE.get(steps[0].op)
 
 
 #: `flow_codes.NO_OPEN_PHASE_NOW` in the page's words: the guide's line when no phase is open (not a NOW sentence, so not in the table).
-NO_OPEN_PHASE_ON_PAGE = "Nothing is waiting on you. The board started the firmware you last deployed."
+NO_OPEN_PHASE_ON_PAGE = "Nothing is waiting on you. The board started the firmware you last put on the board."
 #: The sentence that asks for the design checks on the simulate's NOW (P1790): the home's first button runs them.
 DESIGN_PRESS_ON_PAGE = "Press Check the design below. It is free."
 #: The same after the design checks found problems (P1795, the board's words): (one problem, several), by the count.
