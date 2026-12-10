@@ -91,12 +91,16 @@ test("all fine: the firmware button comes first, then Run the checks again; it o
   await check(p);
   expect(buttons(p).filter((t) => t === "Check the firmware" || t === "Run the checks again")).toEqual(["Check the firmware", "Run the checks again"]);
   expect(withData(p, "designNext").length).toBe(1);
+  expect(withData(p, "designNext")[0].has("check-run")).toBe(true); // the board: the firmware button is the green one
+  expect(withData(p, "designAgain")[0].has("check-run")).toBe(false);
 });
 
 test("after a problem: Run the checks again, then the firmware button with Python's word 'anyway'", async () => {
   const p = page(() => ran(fixture("check-design.problems.json")));
   await check(p);
   expect(buttons(p).filter((t) => t === "Check the firmware anyway" || t === "Run the checks again")).toEqual(["Run the checks again", "Check the firmware anyway"]);
+  expect(withData(p, "designAgain")[0].has("check-run")).toBe(true); // the board: after a problem, "again" is the green one
+  expect(withData(p, "designNext")[0].has("check-run")).toBe(false);
 });
 
 test("Run the checks again opens check-design again, with its yes card", async () => {

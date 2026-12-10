@@ -112,8 +112,10 @@ export class CheckView implements ToolView {
       });
       again.disabled = waiting;
       const anyway = text(valueOf(answer, "firmware_button")); // Python's word after a problem: the next step stays, and comes after "again"
-      const next = this.ownSteps ? (answer?.steps ?? []).filter((step) => step.button).map((step) => button(anyway || step.label, this.prefix + "Next", () => screen.open(step.op, true, step.values), "check-next")) : [];
-      root.append(...(anyway === "" ? [...next, again] : [again, ...next]));
+      const nextFirst = anyway === ""; // the board: with no problem the next step is the green one, after a problem "again" is
+      const next = this.ownSteps ? (answer?.steps ?? []).filter((step) => step.button).map((step) => button(anyway || step.label, this.prefix + "Next", () => screen.open(step.op, true, step.values), nextFirst ? "check-run" : "check-next")) : [];
+      if (nextFirst && next.length > 0) again.className = "check-next";
+      root.append(...(nextFirst ? [...next, again] : [again, ...next]));
     }
     this.held.focusOnce(blocks as unknown as { focus?: () => void }, busy ? null : answer);
   }

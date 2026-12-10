@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9fxpbp1CFEH4BsspRoI4ddqRoWWgD2wGUXCh1Opigos='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BpjKSj/O3Mm28tPsB7HVCmu8A1gd8k71bYUELo1gFkQ='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -4256,8 +4256,11 @@ class CheckView {
       });
       again.disabled = waiting;
       const anyway = text(valueOf(answer, "firmware_button"));
-      const next = this.ownSteps ? (answer?.steps ?? []).filter((step) => step.button).map((step) => button(anyway || step.label, this.prefix + "Next", () => screen.open(step.op, true, step.values), "check-next")) : [];
-      root.append(...anyway === "" ? [...next, again] : [again, ...next]);
+      const nextFirst = anyway === "";
+      const next = this.ownSteps ? (answer?.steps ?? []).filter((step) => step.button).map((step) => button(anyway || step.label, this.prefix + "Next", () => screen.open(step.op, true, step.values), nextFirst ? "check-run" : "check-next")) : [];
+      if (nextFirst && next.length > 0)
+        again.className = "check-next";
+      root.append(...nextFirst ? [...next, again] : [again, ...next]);
     }
     this.held.focusOnce(blocks, busy ? null : answer);
   }

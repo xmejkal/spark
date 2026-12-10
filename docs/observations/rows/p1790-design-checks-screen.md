@@ -34,6 +34,7 @@ raised and rejected findings only, then each changed test expectation and each g
 | 26 | the dark verdict box | Chrome look L3 | raised | a comment on P1807 [#2578](https://github.com/xmejkal/spark/issues/2578) |
 | 27 | a problem line showed the rule id "[floating-input]" | Chrome look L4 | acted | `problems_on_page` leaves the id out, the view draws it. Mutation row 12 |
 | 28 | the golden `check-all-problems-floating-input.json` holds `problems_on_page` | build | acted | written again with SPARK_ACCEPT=check-all, read in git diff: three lines |
+| 29 | after a good run "Run the checks again" was the green button, and the board makes "Check the firmware" green | Chrome look L1 and re-look | acted | `CheckView`: with no "anyway" word the next step gets `check-run` and "again" gets `check-next`; after a problem it stays the other way round. Two class assertions in `design_check_view.test.ts`, failing first |
 
 ## Changed test expectations
 
