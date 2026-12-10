@@ -2,14 +2,14 @@
  {
   "file": "scripts/spark/flow/guide.py",
   "name": "P1823: no station holds the parts step (test_flow.TheGuideTest: the Parts station holds the needs step)",
-  "find": "step=parts_step if station[\"phase\"]",
-  "replace": "step=None if station[\"phase\"]"
+  "find": "flow_codes.PARTS: parts_step,",
+  "replace": "flow_codes.PARTS: None,"
  },
  {
   "file": "scripts/spark/flow/guide.py",
   "name": "P1823: the Idea station holds the parts step instead of Parts (test_flow.TheGuideTest: every other station has null)",
-  "find": "parts_step if station[\"phase\"] == flow_codes.PARTS else None",
-  "replace": "parts_step if station[\"phase\"] == flow_codes.IDEA else None"
+  "find": "flow_codes.PARTS: parts_step,",
+  "replace": "flow_codes.IDEA: parts_step,"
  },
  {
   "file": "scripts/spark/flow/offer_steps.py",

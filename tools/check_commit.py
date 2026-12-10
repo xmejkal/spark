@@ -34,6 +34,13 @@ gate compiles the archive's `.ts` into a temporary folder and compares the bytes
 could-not-run; a tsc error or other bytes is a problem, with the fix `tsc -p scripts/spark/flow`. Either stops the gate
 before the suite runs. A tree with no page_script.ts, from before P1061, has nothing to compile.
 
+The browser walk (P1839, tools/browser_walk.py): after the rows and before the suite, a push that changes what the walk
+walks (browser_walk.WALKED), at `--full` and on a doubt, walks the free path of the --web page in WebKit on a scratch store,
+about 12 s. A push that changes none of it says `walk: not run`. A walk that found a fault exits 1; one that could not run
+(no bun, MCP venv or MicroPython file, or a server that did not start) exits 2, before the suite, and keeps no record. A
+walk that ran appends one line per phase to <store>/walks.jsonl, which `tools/board.py status` reads, and its seconds are
+the step `walk`.
+
 The mutation rows' check (P897, which puts back what P208 took out): every row of every tests/mutations/*.json must have
 its `find` once in its file, whatever the branch changed, so that a merge which moves an anchored line says so at once.
 The .py and .json rows of a changed file or a changed table also get their mutants compiled in memory; at `--full`, or
@@ -63,6 +70,8 @@ sys.path.append(str(ROOT / "servers" / "mcp"))  # spark_mcp.venv, the one owner 
 from spark_mcp import venv  # noqa: E402
 from spark.records import store  # noqa: E402  (P1568) venv imported it above, before suite_runs loads unittest: under unittest store.py swaps SPARK_HOME for a scratch store
 import gate_times  # noqa: E402  (beside this file, P1568)
+import browser_walk  # noqa: E402  (beside this file, P1839)
+import board  # noqa: E402  (beside this file) it owns the walks file's name
 from spark.core.outcomes import EXIT_FOR, EXIT_OK as EXIT_OK, EXIT_PROBLEMS as EXIT_PROBLEMS, EXIT_COULD_NOT_RUN, status_of  # noqa: E402
 from suite_runs import GATE_ARCHIVE, GATE_TREE, SLOW_PREFIX  # noqa: E402
 import story_tests  # noqa: E402  (beside this file)
@@ -421,7 +430,7 @@ def measure(tree, full=False, story=None):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="The mutation rows' anchors, then the suite on the tree as committed: the story run by default.")
+    parser = argparse.ArgumentParser(description="The mutation rows' anchors, the browser walk of the --web page when the push changes what it walks (tools/browser_walk.py), then the suite on the tree as committed: the story run by default.")
     parser.add_argument("commit", nargs="?", default="HEAD", help="the commit to measure (default HEAD)")
     parser.add_argument("--full", action="store_true",
                         help="the full run: every test, the slow ones too; a sweep at the end of a wave or an epic, or when the PO asks")
@@ -433,11 +442,12 @@ def main(argv=None):
         shutil.rmtree(scratch, ignore_errors=True)  # the archive, 6.2 MB a push (P172); a link in it is unlinked, never followed
 
 
-def gate(root, commit, scratch, full=False, which=shutil.which, run=subprocess.run):
+def gate(root, commit, scratch, full=False, which=shutil.which, run=subprocess.run, walker=browser_walk):
     """Archive `commit` into `scratch`, check the page script, measure it, say the lines; the exit code. `which` and
-    `run` find and run node and tsc (a test's swaps)."""
+    `run` find and run node and tsc, and `walker` (a module with `walk` and `refusal`) walks the page (a test's swaps)."""
     began = time.monotonic()
     times = gate_times.GateTimes()
+    walked = None
     short = subprocess.run(["git", "-C", str(root), "rev-parse", "--short", commit],
                            capture_output=True, text=True).stdout.strip()
     run_word = RUN_FULL if full else story_tests.RUN_QUICK
@@ -454,7 +464,8 @@ def gate(root, commit, scratch, full=False, which=shutil.which, run=subprocess.r
                 story = None if full else story_tests_in(scratch, changed)
                 times.run = RUN_FULL if full else story.run_word()
                 compiles = needs_tsc(scratch, changed, full)
-                refused = node_refusal(story, which) or shell_refusal(story, which) or screens_refusal(story, which) or (compiles and tsc_refusal(which, run)) or mcp_refusal(story)
+                walking = browser_walk.needs_walk(scratch, changed, full)
+                refused = node_refusal(story, which) or shell_refusal(story, which) or screens_refusal(story, which) or (compiles and tsc_refusal(which, run)) or mcp_refusal(story) or (walking and walker.refusal(scratch, which))
                 if refused:
                     print(refused)
                     return EXIT_COULD_NOT_RUN
@@ -472,6 +483,19 @@ def gate(root, commit, scratch, full=False, which=shutil.which, run=subprocess.r
                         print("  [refused] " + line)
                     print(ROWS_FIX)
                     return EXIT_PROBLEMS
+            if walking:
+                with times.step("walk"):
+                    walked = walker.walk(scratch)
+                if walked.result == browser_walk.FAILED:
+                    print("walk: failed — %s" % walked.why)
+                    print("walk: picture at <store>/walk-fail.png; repeat it with: python3 tools/browser_walk.py")
+                    return EXIT_PROBLEMS
+                if walked.result != browser_walk.PASSED:  # could-not-run, or any word not known: never a pass
+                    print("could not run: the browser walk — %s; no walk line is kept" % (walked.why or walked.result))
+                    return EXIT_COULD_NOT_RUN
+                print("walk: %d steps passed in %.1f s (%s; WebKit)" % (len(walked.lines), walked.seconds, ", ".join(sorted(walked.phases))))
+            elif (scratch / browser_walk.SCRIPT).is_file():  # a tree from before P1839 prints nothing, as the drift check does
+                print("walk: not run — this push changes no file the page, the build or the walk reads")
             with times.step("suite"):
                 suite, ok, left, red = measure(scratch, full=full, story=story)
             print("%s as committed, %s" % (short, suite))
@@ -501,6 +525,9 @@ def gate(root, commit, scratch, full=False, which=shutil.which, run=subprocess.r
         reason = times.append(store.home() / gate_times.FILE, short, times.run or run_word)
         if reason:
             print("  times: not kept (%s)" % reason)
+        reason = walked and browser_walk.record_walk(store.home() / board.WALKS, walked, short)
+        if reason:
+            print("  walks: not kept (%s)" % reason)
 
 
 if __name__ == "__main__":

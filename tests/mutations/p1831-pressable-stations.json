@@ -1,0 +1,38 @@
+[
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1831: the Firmware station holds no step (test_flow.TheGuideTest: the Firmware station holds the free check)",
+  "find": "flow_codes.FIRMWARE: firmware_step}",
+  "replace": "flow_codes.FIRMWARE: None}"
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1831: the Firmware step is given with no firmware/ folder (test_flow: a built project with no firmware/ has none)",
+  "find": "(Path(project) / FIRMWARE_FOLDER).is_dir()",
+  "replace": "True"
+ },
+ {
+  "file": "scripts/spark/flow/page_words.py",
+  "name": "P1831: the Wiring button's line is the long why (test_mcp_server.TheFirmwareOnTheWebTest: the short label of its op)",
+  "find": "\"show-layout\": \"Show the layout\", ",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/flow/page_words.py",
+  "name": "P1831: the add button's line is the long why (test_mcp_server.TheFirmwareOnTheWebTest: the short label of its op)",
+  "find": "\"add-surface\": \"Add a perfboard\"",
+  "replace": "\"add-surfaces\": \"Add a perfboard\""
+ },
+ {
+  "file": "screens/src/flow_view.ts",
+  "name": "P1831: a station button says nothing of where it leads (flow_view.test.ts: the .station-go line)",
+  "find": "parts.push(el(\"span\", press.label, \"station-go\"))",
+  "replace": "void 0"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "P1831: the label line is not underlined (shell.test.ts: the label line is a block, 13 px and underlined)",
+  "find": "line-height: 1.3; text-decoration: underline;",
+  "replace": "line-height: 1.3; text-decoration: none;"
+ }
+]

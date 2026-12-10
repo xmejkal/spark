@@ -78,7 +78,8 @@ def item(number, status="Ready", slice_="10 The store", needed="the PO's walking
          repository="xmejkal/spark", waiting=None, since=None):
     return {"status": status, "slice": slice_, "labels": list(labels), "parent": parent,
             "waiting on": waiting, "waiting since": since,
-            "content": {"number": number, "title": "P%d — x" % number, "body": BODY % needed, "repository": repository}}
+            "content": {"number": number, "title": "P%d — x" % number, "body": BODY % needed, "repository": repository,
+                        "repo": repository.split("/")[-1]}}
 
 
 def eight():
@@ -1068,6 +1069,48 @@ class TheStageTest(unittest.TestCase):
         self.assertEqual((code, printed), (0, "  backlog: 2 open, the limits hold; the bin: 1 open\n"))
 
 
+class TheReleaseTest(unittest.TestCase):
+    """P1837 (#2628): the release's slice holds only the cards the PO picked. The slice is a literal here, never the constant."""
+
+    SLICE = "v0.10 The basic journey"
+    PICKED = {2477, 2480, 2497, 2616, 2482, 2609, 1816, 1826, 2628, 2629, 2630, 2634, 2638}
+
+    def on_slice(self, number, status="Idea", **kwargs):
+        return item(number, status, slice_=self.SLICE, **kwargs)
+
+    def test_a_card_he_did_not_pick_is_named(self):
+        said = check_backlog.problems([self.on_slice(3001)])
+        self.assertEqual(len(said), 1)
+        for words in (self.SLICE, "holds 1 card(s)", "#3001", "the PO did not pick"):
+            self.assertIn(words, said[0])
+
+    def test_every_card_he_picked_passes(self):
+        self.assertEqual(check_backlog.problems([self.on_slice(n) for n in sorted(self.PICKED)]), [])
+
+    def test_his_pick_is_pinned(self):
+        # The PO, 2026-12-10 on #2628: the frozen ten and the tooling cards; #1647 out, #2634 in, #2448 left (another project).
+        self.assertEqual(check_backlog.RELEASE_CARDS, self.PICKED)
+        self.assertEqual(check_backlog.RELEASE_SLICE, self.SLICE)
+
+    def test_done_an_epic_a_riding_task_and_a_closed_card_pass(self):
+        closed = self.on_slice(3004, "Build")
+        closed["content"].update(closed=True, state_reason="NOT_PLANNED")
+        cards = [self.on_slice(3001, "Done"), self.on_slice(3002, labels=("epic",)),
+                 self.on_slice(3003, labels=("task",), parent=2477), closed]
+        self.assertEqual(check_backlog.problems(cards), [])
+
+    def test_another_slice_another_repository_and_the_bins_cards_pass(self):
+        self.assertEqual(check_backlog.problems([item(3001, "Idea")]), [])
+        self.assertEqual(check_backlog.problems([self.on_slice(3001, repository="xmejkal/other")]), [])
+        self.assertEqual(check_backlog.problems([], bin_items=[self.on_slice(3001)]), [])
+
+    def test_two_unpicked_cards_are_one_sentence(self):
+        said = check_backlog.problems([self.on_slice(3001), self.on_slice(3002)])
+        self.assertEqual(len(said), 1)
+        for words in ("holds 2 card(s)", "#3001", "#3002"):
+            self.assertIn(words, said[0])
+
+
 class TheGateSaysWhatItIsTest(unittest.TestCase):
     """P146 council (C1): `--help` explains the gate and its exit codes instead of running it."""
 
@@ -1096,6 +1139,7 @@ class TheGateSaysWhatItIsTest(unittest.TestCase):
                       "a lane with too many cards that wait on the PO in a working stage: spark 2, sound 2",
                       "in neither its stage nor its lane's flight", "expedite",
                       "Waiting since", "Needed by", "a task with no parent story", "bench",
+                      "v0.10 The basic journey", "the PO did not pick",
                       "The stages it knows: Idea, Discovery, Design, Ready, Build, Review, Done",
                       "exit codes:", "0 the limits hold — or could-not-run", "1 a problem",
                       'no project titled "spark"'):

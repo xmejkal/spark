@@ -326,3 +326,7 @@ test("P1807 re-look: the tool's description is muted 13 px and a field's label i
 test("P1808: the home's station button keeps 4 px of side padding and its box inside its cell", () => {
   expect(css).toMatch(/#journey \.stations \.station-step \{ padding: 0 4px; box-sizing: border-box; \}/);
 });
+test("P1831: the label line of a pressable station is a block, 13 px and underlined, thicker on hover", () => {
+  expect(css).toMatch(/#journey \.stations \.station-go \{ display: block; font-size: 13px; line-height: 1\.3; text-decoration: underline; \}/);
+  expect(css).toMatch(/#journey \.stations \.station-step:hover \.station-go \{ text-decoration-thickness: 2px; \}/);
+});

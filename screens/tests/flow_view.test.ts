@@ -21,9 +21,9 @@ const STATIONS = [
 const UNBUILT = [{ key: "pcb", name: "PCB", said: "not built" }];
 // P1770: the Perfboard station with no perfboard in the layout record (a note, no step), and the steps the server pressed for the Wiring and the Perfboard stations
 const NO_PERFBOARD = { key: "perfboard", name: "Perfboard", place: "later", said: ": none yet", note_says: "No perfboard yet: ask Claude to add one to the layout record.", step: null }; // P1791: with no fresh build its note is the Wiring station's
-const ADD_STEP = { op: "add-surface", argv: [], why: "keep this surface", effects: ["reads", "writes"], needs_yes: false, pressable: true, values: {} };
-const ADD_PERFBOARD = { ...NO_PERFBOARD, note_says: "No perfboard yet. Press here to add one.", step: ADD_STEP };
-const LAYOUT_STEP = { op: "show-layout", argv: [], why: "draw the board", effects: ["reads"], needs_yes: false, pressable: true, values: {} };
+const ADD_STEP = { op: "add-surface", label: "Add a perfboard", argv: [], why: "keep this surface", effects: ["reads", "writes"], needs_yes: false, pressable: true, values: {} };
+const ADD_PERFBOARD = { ...NO_PERFBOARD, note_says: "No perfboard yet.", step: ADD_STEP };
+const LAYOUT_STEP = { op: "show-layout", label: "Show the layout", argv: [], why: "draw the board", effects: ["reads"], needs_yes: false, pressable: true, values: {} };
 const WIRING = { phase: "breadboard", place: "later", note: null, name: "Wiring", shown_mark: "○", word: "not started", note_says: null, said: ": later, not started" };
 const HELD = { key: "perfboard", name: "Perfboard", place: "later", said: ": in the layout record", note_says: null, step: { ...LAYOUT_STEP, values: { surface: "perfboard" } } };
 // the page's own words, as the --web server sends them: `says_on_page` and `heading_on_page` are already in the place of `says` and `heading` (P1733)
@@ -243,7 +243,7 @@ test("a click on the Wiring station's button opens show-layout with its values, 
   await settle();
   const buttons = stationButtons(p.root);
   expect(buttons.map((b) => [b.name, b.children.map((c) => c.textContent)])).toEqual([
-    ["button", ["○", "Wiring", ": later, not started"]], ["button", ["", "Perfboard", ": in the layout record"]]]);
+    ["button", ["○", "Wiring", ": later, not started", "Show the layout"]], ["button", ["", "Perfboard", ": in the layout record", "Show the layout"]]]);
   const opened: unknown[] = [];
   const open = p.screen.open.bind(p.screen);
   p.screen.open = (op: string, run?: boolean, values?: unknown) => { opened.push([op, run, values]); return open(op, run, values as never); };
@@ -254,7 +254,7 @@ test("a click on the Wiring station's button opens show-layout with its values, 
 
 test("a click on the Parts station opens the needs screen at once (P1823)", async () => {
   const PARTS = { phase: "parts", place: "done", note: null, name: "Parts", shown_mark: "✓", word: "ok", note_says: null, said: ": done, ok",
-    step: { op: "needs", argv: [], why: "w", effects: ["reads"], needs_yes: false, pressable: true, values: {} } };
+    step: { op: "needs", label: "Show the needs", argv: [], why: "w", effects: ["reads"], needs_yes: false, pressable: true, values: {} } };
   expect(tools.map((t) => t.name)).toContain("needs"); // the listed tools hold the needs tool, with no required field
   const p = home({ "show-flow": flow([BUILD_STEP], undefined, [...STATIONS, PARTS], NO_PERFBOARD) });
   p.screen.open("show-flow");
@@ -263,9 +263,21 @@ test("a click on the Parts station opens the needs screen at once (P1823)", asyn
   const open = p.screen.open.bind(p.screen);
   p.screen.open = (op: string, run?: boolean, values?: unknown) => { opened.push([op, run, values]); return open(op, run, values as never); };
   const buttons = stationButtons(p.root);
-  expect(buttons.map((b) => b.children.map((c) => c.textContent))).toEqual([["✓", "Parts", ": done, ok"]]);
+  expect(buttons.map((b) => b.children.map((c) => c.textContent))).toEqual([["✓", "Parts", ": done, ok", "Show the needs"]]);
   buttons[0].click();
   expect(opened).toEqual([["needs", true, {}]]);
+});
+
+test("a pressable station's button ends in the step's label as a .station-go line, and a station with none has no such line (P1831)", async () => {
+  const FIRMWARE = { phase: "firmware", place: "later", note: null, name: "Firmware", shown_mark: "?", word: "not checked", note_says: null, said: ": later, not checked",
+    step: { op: "check-firmware", label: "Check the firmware", argv: [], why: "w", effects: ["reads", "runs", "writes"], needs_yes: false, pressable: true, values: {} } };
+  const p = home({ "show-flow": flow([BUILD_STEP], undefined, [...STATIONS, FIRMWARE, { ...WIRING, step: null }], NO_PERFBOARD) });
+  p.screen.open("show-flow");
+  await settle();
+  const lines = p.root.find("station-go");
+  expect(lines.map((e) => e.textContent)).toEqual(["Check the firmware"]);
+  expect(lines[0].name).toBe("span");
+  expect(stationButtons(p.root).map((b) => b.find("station-go").length)).toEqual([1]);
 });
 
 test("a station whose step is not pressable, or whose op is not listed, or that holds none, is no button (P1770)", async () => {
@@ -286,7 +298,7 @@ test("with no perfboard after a fresh build the station's add step is a button t
   const open = p.screen.open.bind(p.screen);
   p.screen.open = (op: string, run?: boolean, values?: unknown) => { opened.push([op, run, values]); return open(op, run, values as never); };
   const buttons = stationButtons(p.root);
-  expect(buttons.map((b) => b.children.map((c) => c.textContent))).toEqual([["○", "Wiring", ": later, not started"], ["", "Perfboard", ": none yet", "No perfboard yet. Press here to add one."]]);
+  expect(buttons.map((b) => b.children.map((c) => c.textContent))).toEqual([["○", "Wiring", ": later, not started", "Show the layout"], ["", "Perfboard", ": none yet", "No perfboard yet.", "Add a perfboard"]]);
   buttons[1].click();
   expect(opened).toEqual([["add-surface", true, {}]]);
 });

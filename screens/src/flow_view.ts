@@ -2,7 +2,7 @@
 // for each station (its mark, name, status word and note), the NOW sentence and the one step as a button. It holds no sentence and computes
 // nothing: the station's `name`, `shown_mark`, `word` and `note_says` and the now's `says` and `heading` are Python's, in the page's own words (`says_on_page` and `heading_on_page` put in their place by the server, P1733) (`guide.with_words`,
 // `show_flow.with_command`), and the labels are the shell's `data-home-*`. A step whose op has a view of its own is a button that opens that view
-// and sends it at once (a station that holds a pressed step is a button too, P1770); any other step is a line card.
+// and sends it at once (a station that holds a pressed step is a button too, P1770, and its last line is the step's label, P1831); any other step is a line card.
 import { elFor, isObj, lineCard, objOf, text, valueOf } from "./view_parts";
 import { stepOf } from "./envelope_view";
 import { developerLink, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
@@ -36,6 +36,7 @@ export class FlowView implements ToolView {
       if (note !== "") parts.push(el("span", note, "note"));
       const press = isObj(held) ? stepOf(held, listed) : null;
       if (press !== null && press.button) {
+        parts.push(el("span", press.label, "station-go")); // P1831: where the press leads, in Python's words
         const go = el("button", undefined, "station-step");
         go.type = "button";
         go.append(...parts);
