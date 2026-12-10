@@ -19,17 +19,17 @@ Use this list only if you wired the sheet from <time>. If you did not, follow th
 - Take out LedRed5mm.
 - Take out R1, 330Ω in series with LedRed5mm A.
 - Take out the green jumper from board D8 to the row of R1 end 1 (in series with LedRed5mm A).
-- Take out the black jumper from the row of LedRed5mm K to the GND rail.
+- Take out the black jumper from the row of Kingbright L-7113ID 5 mm red LED K to the GND rail.
 
 ### Steps
 
 One connection per step (a resistor's two legs go in together). The board's pins take the rows beside them, so a board pin always gets a jumper.
 
 1. Put the board in the breadboard, each pin in its own row. Holes: e3 to e9, i3 to i9.
-2. Put TactileButton in the breadboard, each pin in its own row. Holes: e12, e14, f12, f14.
-3. Run a jumper from board D10 to the row of TactileButton A. Holes: from j6 to a14.
+2. Put 6x6 mm tactile push button in the breadboard, each pin in its own row. Holes: e12, e14, f12, f14.
+3. Run a jumper from board D10 to the row of 6x6 mm tactile push button A. Holes: from j6 to a14.
 4. Run a jumper from board GND to a free - rail. Mark it GND. Holes: from j8 to bottom - rail, hole 6.
-5. Run a jumper from the row of TactileButton B (either leg of the other pair) to the GND rail. Holes: from a12 to bottom - rail, hole 10.
+5. Run a jumper from the row of 6x6 mm tactile push button B (either leg of the other pair) to the GND rail. Holes: from a12 to bottom - rail, hole 10.
 
 ### Diagram
 
@@ -41,7 +41,7 @@ flowchart LR
     n1["board D10"]
     n2["board GND"]
   end
-  subgraph g2["TactileButton"]
+  subgraph g2["6x6 mm tactile push button"]
     n3["TactileButton A"]
     n4["TactileButton B"]
   end
@@ -59,12 +59,12 @@ An example layout is in breadboard.json: paste it into the diagram.json of a new
 
 After the steps, each line is one point: its ends must be joined, and nothing else.
 
-1. board D10 · TactileButton A (either leg of one joined pair; a meter on continuity shows which legs are joined)
-2. board GND · TactileButton B (either leg of the other pair) — ground: join board GND to a - rail and the other ends to that rail
+1. board D10 · 6x6 mm tactile push button A (either leg of one joined pair; a meter on continuity shows which legs are joined)
+2. board GND · 6x6 mm tactile push button B (either leg of the other pair) — ground: join board GND to a - rail and the other ends to that rail
 
 ## Before you power it
 
-- TactileButton A has no resistor: the firmware must pull it up with Pin.PULL_UP, as `pins.py` says (P204)
+- 6x6 mm tactile push button A has no resistor: the firmware must pull it up with Pin.PULL_UP, as `pins.py` says (P204)
 - 6x6 mm tactile push button: Decide the polarity against deep sleep, not convenience. MicroPython's esp32.wake_on_ext1(pins, level) takes ONE level for every pin in the mask, on every chip (ports/esp32/modesp32.c, v1.29.0), so a board with two wake sources must have them assert in the same direction. Both directions are an OR on the S3 and C6: WAKEUP_ALL_LOW is a true AND only on the original ESP32, and ESP-IDF aliases it to ANY_LOW on every later chip (components/esp_hw_support/include/esp_sleep.h, v5.5.2). Prefer wiring a wake button to 3V3 behind a pull-down and arming WAKEUP_ANY_HIGH: low-level wake has an open MicroPython bug, micropython#17334 ('stuck pin', reported on a C6, v1.25.0). Corrected 2026-10-01 (spark P63): this line used to say ALL_LOW is an AND here, which is false on these chips.
 - 6x6 mm tactile push button: Debounce in firmware, not hardware, unless the button is also a wake source — a wake pin's first edge is the one that matters and it is not debounced by anything.
 
@@ -76,7 +76,7 @@ wrote <project-dir>/breadboard.svg — a picture of the same layout, which bread
 change: Take out LedRed5mm.
 change: Take out R1, 330Ω in series with LedRed5mm A.
 change: Take out the green jumper from board D8 to the row of R1 end 1 (in series with LedRed5mm A).
-change: Take out the black jumper from the row of LedRed5mm K to the GND rail.
+change: Take out the black jumper from the row of Kingbright L-7113ID 5 mm red LED K to the GND rail.
 not kept: LedRed5mm: it is not in the new circuit
 not kept: R1: it is not in the new circuit
 --- breadboard.json ---
@@ -195,7 +195,7 @@ not kept: R1: it is not in the new circuit
    ],
    "kind": "jumper",
    "source": "board D10",
-   "to": "the row of TactileButton A",
+   "to": "the row of 6x6 mm tactile push button A",
    "tag": "",
    "value": "",
    "job": "",
@@ -232,7 +232,7 @@ not kept: R1: it is not in the new circuit
     "GND"
    ],
    "kind": "jumper",
-   "source": "the row of TactileButton B",
+   "source": "the row of 6x6 mm tactile push button B",
    "to": "the GND rail",
    "tag": "",
    "value": "",
@@ -362,7 +362,7 @@ not kept: R1: it is not in the new circuit
     ],
     "kind": "jumper",
     "source": "board D10",
-    "to": "the row of TactileButton A",
+    "to": "the row of 6x6 mm tactile push button A",
     "tag": "",
     "value": "",
     "job": "",
@@ -399,7 +399,7 @@ not kept: R1: it is not in the new circuit
      "GND"
     ],
     "kind": "jumper",
-    "source": "the row of LedRed5mm K",
+    "source": "the row of Kingbright L-7113ID 5 mm red LED K",
     "to": "the GND rail",
     "tag": "",
     "value": "",
@@ -418,7 +418,7 @@ not kept: R1: it is not in the new circuit
      "GND"
     ],
     "kind": "jumper",
-    "source": "the row of TactileButton B",
+    "source": "the row of 6x6 mm tactile push button B",
     "to": "the GND rail",
     "tag": "",
     "value": "",
@@ -440,7 +440,7 @@ not kept: R1: it is not in the new circuit
     ],
     "kind": "leg",
     "source": "R1 end 2 (in series with LedRed5mm A)",
-    "to": "the row of LedRed5mm A",
+    "to": "the row of Kingbright L-7113ID 5 mm red LED A",
     "tag": "R1",
     "value": "330\u03a9",
     "job": "in series with LedRed5mm A",

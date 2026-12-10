@@ -96,7 +96,7 @@ class RowAnchor(Anchor):
     def destination(self, first):
         if self.end.kind == BOARD:
             return "the row of the jumper from %s" % self.name
-        return "the row of %s" % self.name
+        return "the row of %s" % (self.end.display_name or self.name)
 
     def others(self, ends):
         return [end for end in ends if end is not self.end]
@@ -210,18 +210,18 @@ def _legs_together(first, seated):
 
 
 class BreadboardSteps:
-    """Value: the steps of one build, from what to place (the board, then each part) and the points to join. `shorts`
-    is {component: the name a person calls it by} (`board_components.short_names`, P945); a component not in it is
-    called by its component name."""
+    """Value: the steps of one build, from what to place (the board, then each part) and the points to join. `display_names`
+    is {component: the name a person calls it by} (`board_components.display_names`, P945, P1267); a component not in it is
+    called by its component name. Every key (an end's name, an edge, a box's end names) stays the code name."""
 
-    def __init__(self, placed, points, shorts=None):
+    def __init__(self, placed, points, display_names=None):
         self.placed = list(placed)
         self.points = list(points)
-        self.shorts = dict(shorts or {})
+        self.display_names = dict(display_names or {})
 
-    def short_name(self, component):
+    def display_name(self, component):
         """The name a step calls a component by."""
-        return self.shorts.get(component, component)
+        return self.display_names.get(component, component)
 
     def numbered(self):
         """[NumberedStep], numbered from 1 as `numbered_seats()` numbers them: each thing placed, then each point's anchor
@@ -245,7 +245,7 @@ class BreadboardSteps:
         """[Seated], in order, each step with what it does, its subject and its anchor. numbered() numbers them for the
         step list, the diagram and a page; a drawing numbers them itself."""
         walked = [Seated(WiringStep("Put %s in the breadboard, each pin in its own row."
-                              % ("the board" if placed == THE_BOARD else self.short_name(placed)), None), PLACE, placed, None,
+                              % ("the board" if placed == THE_BOARD else self.display_name(placed)), None), PLACE, placed, None,
                                   False, None)
                   for placed in self.placed]
         for point in self.points:
@@ -303,7 +303,7 @@ class MermaidDiagram:
 
         lines = ["```mermaid", "flowchart LR"]
         for number, (component, names) in enumerate(steps.boxes().items(), 1):
-            lines += ['  subgraph g%d["%s"]' % (number, _quote(steps.short_name(component)))]
+            lines += ['  subgraph g%d["%s"]' % (number, _quote(steps.display_name(component)))]
             lines += [node(name, "    ") for name in names] + ["  end"]
         edges = [(step.number, step.edge) for step in steps.numbered() if step.edge]
         lines += [node(name, "  ") for name in dict.fromkeys(name for _, edge in edges for name in edge)
@@ -348,11 +348,11 @@ def wiring(board, circuit, design_parts, resistors, board_component):
     `board_component` is the circuit's name for the board (`built_circuit.BOARD_COMPONENT`); `circuit_ends` names each end."""
     ends = CircuitEnds(board, design_parts, resistors, board_component)
     said = [one for one in (_said(point, ends.end, design_parts, ends.joined) for point in points(circuit)) if one]
-    said.sort(key=lambda one: (not one[0], natural_key(one[1])))
+    said.sort(key=lambda one: (not one[0], natural_key(" · ".join(end.name for end in one[2].ends))))
     placed = {one.component for _, _, step_point in said for one in step_point.ends}
     steps = BreadboardSteps(
         [THE_BOARD] + [name for name in ends.records if name in placed], [step_point for _, _, step_point in said],
-        ends.shorts)
+        ends.display_names)
     return ["%d. %s" % (number, line) for number, (_, line, _) in enumerate(said, 1)], steps
 
 

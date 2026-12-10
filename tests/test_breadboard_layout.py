@@ -597,11 +597,11 @@ class TheRecordBoardLayoutTest(unittest.TestCase):
         # row of the board's own D3 pin, so that pin keeps its one free hole for the jumper
         points = list(self.read.steps.points)
         d3 = next(i for i, point in enumerate(points) if any(end.name == "board D3" for end in point.ends))
-        first = wiring_steps.End(wiring_steps.RESISTOR, "R2", "R2 end 1", "R2, end 1", "1", "pull-up on", "10kΩ")
-        second = wiring_steps.End(wiring_steps.RESISTOR, "R2", "R2 end 2", "R2, end 2", "2", "pull-up on", "10kΩ")
+        first = wiring_steps.End(wiring_steps.RESISTOR, "R2", "R2 end 1", "R2, end 1", "1", "R2 end 1", "pull-up on", "10kΩ")
+        second = wiring_steps.End(wiring_steps.RESISTOR, "R2", "R2 end 2", "R2, end 2", "2", "R2 end 2", "pull-up on", "10kΩ")
         points[d3] = wiring_steps.StepPoint(points[d3].ends + [first], None, False)
         points.append(wiring_steps.StepPoint(
-            [wiring_steps.End("board", wiring_steps.THE_BOARD, "board 3V3", "board 3V3", "3V3"), second],
+            [wiring_steps.End("board", wiring_steps.THE_BOARD, "board 3V3", "board 3V3", "3V3", "board 3V3"), second],
             None, False))
         steps = wiring_steps.BreadboardSteps(self.read.steps.placed, points)
         catalog = dict(self.catalog, R2=drawing.DrawnPart("wokwi-resistor", {"value": "10000"}, {"1": "1", "2": "2"}))
@@ -702,7 +702,7 @@ WAKE = ROOT / "tests" / "data" / "breadboard" / "wake-button"
 
 def resistor_end(tag, number):
     name = "%s end %d" % (tag, number)
-    return wiring_steps.End(wiring_steps.RESISTOR, tag, name, "%s, end %d" % (tag, number), str(number), label=name)
+    return wiring_steps.End(wiring_steps.RESISTOR, tag, name, "%s, end %d" % (tag, number), str(number), name, label=name)
 
 
 def pulled_down(read, also=None, bleeder=False):
@@ -993,7 +993,7 @@ class TheRailSeatingTest(unittest.TestCase):
         self.assertEqual(jumper.ends, ("R1 end 2", "3V3 rail"))
         with in_store():
             read = sheet._read_build(WAKE / "requirements.json")
-        self.assertEqual(read.steps.numbered()[3].words, "Put R1 (10kΩ pull-up on WakeButton A), end 2, in a free row "
+        self.assertEqual(read.steps.numbered()[3].words, "Put R1 (10kΩ pull-up on 6x6 mm tactile push button A), end 2, in a free row "
                          "close to the row of its other end, and run a jumper from that row to the 3V3 rail.")
         holes = drawing.StepHoles.of(layout, read.steps)
         self.assertEqual((holes.get(4), holes.get(6)), ("d39, then from a39 to bottom + rail, hole 32", "d33"))
@@ -1275,7 +1275,7 @@ class WhatIsNotDrawnTest(unittest.TestCase):
 
         def leg(tag, number):
             return wiring_steps.End(wiring_steps.RESISTOR, tag, "%s end %d" % (tag, number),
-                                        "%s, end %d" % (tag, number), str(number))
+                                        "%s, end %d" % (tag, number), str(number), "%s end %d" % (tag, number))
 
         points = [wiring_steps.StepPoint([board_d8, leg("R2", 1)], None, False),
                   wiring_steps.StepPoint([leg("R1", 1), leg("R2", 2)], None, False),
@@ -1288,7 +1288,7 @@ class WhatIsNotDrawnTest(unittest.TestCase):
 
     def leg(self, tag, number):
         return wiring_steps.End(wiring_steps.RESISTOR, tag, "%s end %d" % (tag, number),
-                                    "%s, end %d" % (tag, number), str(number))
+                                    "%s, end %d" % (tag, number), str(number), "%s end %d" % (tag, number))
 
     def end_named(self, read, name):
         return next(end for point in read.steps.points for end in point.ends if end.name == name)
@@ -1324,7 +1324,7 @@ class WhatIsNotDrawnTest(unittest.TestCase):
     def test_a_pin_with_no_position_an_end_with_no_pin_and_an_unplaced_part_are_coded(self):
         """P691: each refusal carries its code and subject, so an agent never reads the sentence."""
         geometry = GEOMETRY.with_part("board-x", {"size": [1, 1], "center": [0, 0], "covers_holes": False, "pins": {}})
-        end = wiring_steps.End("part", "X", "X 9", "X, pin 9", "9")
+        end = wiring_steps.End("part", "X", "X 9", "X, pin 9", "9", "X 9")
         catalog = {"X": drawing.DrawnPart("board-x", {}, {"9": "P9"})}
         for refuse, expected in (
                 (lambda: drawing.FirstFitPartPlacement(geometry).place("X", catalog["X"], BreadboardHoleLedger(geometry.surface)),

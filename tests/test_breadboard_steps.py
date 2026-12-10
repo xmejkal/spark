@@ -30,16 +30,17 @@ def epaper_ends():
 
 
 def board(label):
-    return End(BOARD, "board", "board " + label, "board " + label, label)
+    return End(BOARD, "board", "board " + label, "board " + label, label, "board " + label)
 
 
 def pin(part, name, leg=""):
-    return End(PART, part, "%s %s" % (part, name), "%s %s%s" % (part, name, " (%s)" % leg if leg else ""), name)
+    return End(PART, part, "%s %s" % (part, name), "%s %s%s" % (part, name, " (%s)" % leg if leg else ""), name,
+               "%s %s" % (part, name), leg=" (%s)" % leg if leg else "")
 
 
 def resistor(tag, number):
     return End(RESISTOR, tag, "%s end %d" % (tag, number), "%s (330Ω in series with Led A), end %d" % (tag, number),
-               str(number))
+               str(number), "%s end %d" % (tag, number))
 
 
 def numbered(placed, points):
@@ -165,6 +166,57 @@ class TheDisplayNamesTest(unittest.TestCase):
                          {"Epaper2in9": "Epaper2in9", "Oled1in3": "Oled1in3", "LedRed": "led"})
 
 
+BUTTON_LIGHT_FIXTURE = Path(__file__).resolve().parent / "data" / "breadboard" / "button-light"
+BUTTON, LED = "6x6 mm tactile push button", "Kingbright L-7113ID 5 mm red LED"
+
+
+def button_light_steps():
+    with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
+        return sheet._read_build(BUTTON_LIGHT_FIXTURE / "requirements.json").steps
+
+
+class TheRealNamesInTheWordsTest(unittest.TestCase):
+    """P1267 PR 2: the words of a step say a part by its real name; every key (End.name, the edges, the box names, the
+    order of the ends and the points) stays the code name."""
+
+    def test_the_words_say_the_real_name_and_the_keys_stay_the_code_names(self):
+        steps = button_light_steps()
+        ends = {end.name: end for point in steps.points for end in point.ends}
+        self.assertEqual(ends["TactileButton A"].display_name, BUTTON + " A")
+        self.assertTrue(ends["TactileButton A"].words.startswith(BUTTON + " A ("), ends["TactileButton A"].words)
+        self.assertEqual(ends["board D3"].display_name, "board D3")
+        said = [step.words for step in steps.numbered()]
+        self.assertEqual(said[1], "Put %s in the breadboard, each pin in its own row." % BUTTON)
+        self.assertIn("end 2, in the row of %s A." % LED, said[3])
+        self.assertIn("in series with %s A" % LED, said[3])
+        self.assertIn("Run a jumper from board D3 to the row of %s A." % BUTTON, said[5])
+        self.assertEqual([step.edge for step in steps.numbered() if step.edge][:2],
+                         [("R1 end 2", "LedRed5mm A"), ("board A5", "R1 end 1")])
+        self.assertIn("LedRed5mm A", [name for names in steps.boxes().values() for name in names])
+        self.assertIn('subgraph g4["%s"]' % LED, "\n".join(MermaidDiagram().render(steps)))
+
+    def test_a_resistor_s_words_say_the_real_name_and_its_job_stays_the_key(self):
+        ends = {end.name: end for point in button_light_steps().points for end in point.ends}
+        self.assertEqual(ends["R1 end 2"].job, "in series with LedRed5mm A")
+        self.assertEqual(ends["R1 end 2"].words, "R1 (330Ω in series with %s A), end 2" % LED)
+
+    def test_the_ends_and_the_points_keep_the_order_of_their_names_not_of_their_words(self):
+        """The button's real name sorts before the LED's, the code names the other way: the order is the code names'."""
+        steps = button_light_steps()
+        third = [end.name for end in steps.points[2].ends]
+        self.assertEqual(third, ["board GND", "LedRed5mm K", "TactileButton B"])
+        self.assertLess(BUTTON, LED)
+        keys = [(point.ends[0].kind != BOARD, wiring_steps.natural_key(" · ".join(end.name for end in point.ends)))
+                for point in steps.points]
+        self.assertEqual(keys, sorted(keys))
+        self.assertEqual([step.edge for step in steps.numbered()][-2:],
+                         [("LedRed5mm K", "GND rail"), ("TactileButton B", "GND rail")])
+
+    def test_an_end_with_no_display_name_says_its_name_in_a_row_of_a_step(self):
+        step = wiring_steps.RowAnchor(End(PART, "X", "X A", "X A", "A", "")).destination(True)
+        self.assertEqual(step, "the row of X A")
+
+
 class TheShortNamesTest(unittest.TestCase):
     """P945: a step and a line before power call a part by a short name: the instance name the requirements give, else
     the record's short_name when no other part is called the same, else the component name."""
@@ -196,7 +248,7 @@ class TheShortNamesTest(unittest.TestCase):
                                 {"Epaper2in9": "e-paper"})
         self.assertEqual(NumberedList().render(steps)[1], "2. Put e-paper in the breadboard, each pin in its own row.")
         self.assertIn('  subgraph g2["e-paper"]', MermaidDiagram().render(BreadboardSteps(
-            ["board"], [StepPoint([board("D3"), End(PART, "Epaper2in9", "e-paper CS", "e-paper CS", "CS")], None, False)],
+            ["board"], [StepPoint([board("D3"), End(PART, "Epaper2in9", "e-paper CS", "e-paper CS", "CS", "e-paper CS")], None, False)],
             {"Epaper2in9": "e-paper"})))
 
 
@@ -341,8 +393,8 @@ class TheRailByRoleTest(unittest.TestCase):
 
         def end(component, port):
             if component == "board":
-                return End(BOARD, "board", "board " + port, "board " + port, port, power_rail="")
-            return End(PART, component, "%s %s" % (component, port), "%s %s" % (component, port), port, power_rail="")
+                return End(BOARD, "board", "board " + port, "board " + port, port, "board " + port, power_rail="")
+            return End(PART, component, "%s %s" % (component, port), "%s %s" % (component, port), port, "%s %s" % (component, port), power_rail="")
 
         _, line, point = wiring_steps._said(wiring_steps.Point(members, []), end, [])
         self.assertTrue(point.rail)
@@ -384,16 +436,16 @@ class TheJoinedPadsTest(unittest.TestCase):
             "4. Run a jumper from the row of e-paper VCC (back up, header at the top: the left end pin, above the label VCC) to the 3V3 rail."])
 
     def test_a_group_of_three_is_one_end_and_two_parts_pins_of_one_name_stay_two(self):
-        ends = [board("3V3"), board("3V3_2"), board("3V3_3"), End(PART, "A", "A VCC", "A VCC", "VCC"),
-                End(PART, "B", "B VCC", "B VCC", "VCC")]
+        ends = [board("3V3"), board("3V3_2"), board("3V3_3"), End(PART, "A", "A VCC", "A VCC", "VCC", "A VCC"),
+                End(PART, "B", "B VCC", "B VCC", "VCC", "B VCC")]
         joined = board_pads.JoinedPads((("3V3", "3V3_2", "3V3_3"),))
         self.assertEqual([one.words for one in wiring_steps.joined_as_one(ends, joined)],
                          ["board 3V3 (joined to 3V3_2 and 3V3_3 inside the board)", "A VCC", "B VCC"])
         self.assertEqual(wiring_steps.joined_as_one(ends, board_pads.JoinedPads(())), ends)
 
     def test_two_ends_of_one_pad_word_on_two_rails_stay_two_with_no_group(self):
-        ends = [End(BOARD, "board", "board GND", "board GND", "GND", power_rail="a"),
-                End(BOARD, "board", "board GND", "board GND", "GND", power_rail="b")]
+        ends = [End(BOARD, "board", "board GND", "board GND", "GND", "board GND", power_rail="a"),
+                End(BOARD, "board", "board GND", "board GND", "GND", "board GND", power_rail="b")]
         self.assertEqual(wiring_steps.joined_as_one(ends, board_pads.JoinedPads((("GND1", "GND2"),))), ends)
 
     def test_the_picture_draws_one_jumper_for_the_group_and_the_bench_key_keeps_its_name(self):

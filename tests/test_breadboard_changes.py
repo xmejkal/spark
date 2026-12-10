@@ -35,16 +35,17 @@ COLORS = ("red", "orange", "gold", "green", "cyan", "blue", "purple", "magenta")
 
 
 def board(label):
-    return End(BOARD, "board", "board " + label, "board " + label, label)
+    return End(BOARD, "board", "board " + label, "board " + label, label, "board " + label)
 
 
 def pin(part, name, leg=""):
-    return End(PART, part, "%s %s" % (part, name), "%s %s%s" % (part, name, " (%s)" % leg if leg else ""), name)
+    return End(PART, part, "%s %s" % (part, name), "%s %s%s" % (part, name, " (%s)" % leg if leg else ""), name,
+               "%s %s" % (part, name), leg=" (%s)" % leg if leg else "")
 
 
 def resistor(tag, number, job, value="330Ω"):
     return End(RESISTOR, tag, "%s end %d" % (tag, number), "%s (%s %s), end %d" % (tag, value, job, number),
-               str(number), job, value)
+               str(number), "%s end %d" % (tag, number), job, value)
 
 
 def seated(placed, points):
@@ -241,15 +242,15 @@ class SignedRailTest(unittest.TestCase):
                                      / "requirements.json")
         now = read.steps.anchored()
         before = wiring_steps.BreadboardSteps(read.steps.placed, [point._replace(rail=False) for point in read.steps.points],
-                                              read.steps.shorts).anchored()
+                                              read.steps.display_names).anchored()
         earlier = record_of(before)
         lines = changes.ChangeList().render(changes.changes_between(earlier, now, colors_of(now)))
         self.assertEqual([line for line in lines if "rail" in line], [
             "Move the purple jumper from board GND: it now goes to a free - rail, which you mark GND (it went to the row of "
-            "LedRed5mm K).",
-            "Run a jumper from the row of LedRed5mm K to the GND rail.",
-            "Move the magenta jumper from the row of TactileButton B: it now goes to the GND rail (it went to the row of "
-            "LedRed5mm K)."])
+            "Kingbright L-7113ID 5 mm red LED K).",
+            "Run a jumper from the row of Kingbright L-7113ID 5 mm red LED K to the GND rail.",
+            "Move the magenta jumper from the row of 6x6 mm tactile push button B: it now goes to the GND rail (it went to the row of "
+            "Kingbright L-7113ID 5 mm red LED K)."])
         again = changes.WiringLog.from_build(now, colors_of(now), earlier, ())
         self.assertEqual(changes.changes_between(again, now, colors_of(now)), [])
 
