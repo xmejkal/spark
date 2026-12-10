@@ -79,8 +79,15 @@ def age(iso, today):
     return (today - dt.date.fromisoformat(iso[:10])).days
 
 
+#: A P-number and the colon or dash after it (P1847): "P1610: three checks" is cut to "P1610"; a title with no P-number
+#: ("Later: a stranger's first install") is cut only at the dash.
+_P_TITLE = re.compile(r"(P\d+\w*)(?:: | — )")
+
+
 def _short(item):
-    return "%s (#%s)" % (item["content"]["title"].split(" — ")[0], item["content"]["number"])
+    title = item["content"]["title"]
+    found = _P_TITLE.match(title)
+    return "%s (#%s)" % (found.group(1) if found else title.split(" — ")[0], item["content"]["number"])
 
 
 def _flight_marks(item):

@@ -115,6 +115,14 @@ class TheReleaseTest(unittest.TestCase):
         self.assertEqual(lines[1:], ["release %s: 1 of 2 done" % SLICE, "  open: Build P2 (#2) 1 d"])
 
 
+class TheShortNameTest(unittest.TestCase):
+    def test_a_title_is_cut_after_its_p_number_at_a_dash_or_a_colon_and_a_title_with_no_p_number_keeps_its_colon(self):
+        # P1847: the board's titles use a colon; "Later: ..." is an epic with no P-number and keeps its whole title.
+        for title, said in (("P1610: three checks", "P1610"), ("P141 — buses", "P141"), ("P7a: x — y", "P7a"),
+                            ("Later: a stranger's first install", "Later: a stranger's first install"), ("A — x", "A")):
+            self.assertEqual(board._short(card(7, title, "Idea")), said + " (#7)")
+
+
 SINCE = dt.date(2026, 12, 9)
 
 
