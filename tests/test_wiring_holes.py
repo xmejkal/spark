@@ -141,7 +141,7 @@ class ThePageTest(unittest.TestCase):
         project = self.moved_project()
         tabs = [(picture.title, picture.svg, None) for picture in kept_pictures(project)]
         built = write_kept_page(project, tabs)[0].read_text()
-        self.assertIn("Get these before the first step", built)
+        self.assertIn("Parts for the steps below", built)
         self.assertIn(" Holes: ", built)
         wiring = lambda text: text[text.index('<section id="wiring">'):text.index("</section>", text.index('<section id="wiring">'))]  # noqa: E731  the pictures differ (the tabs here have no tsci drawing)
         self.assertEqual(wiring(write_page(project).path.read_text()), wiring(built))
@@ -169,12 +169,12 @@ class ThePageTest(unittest.TestCase):
         table = [[cell.strip() for cell in line.strip("|").split("|")] for line in (project / SHEET_FILE).read_text().partition("| --- |")[2].splitlines()[1:]
                  if line.startswith("|")]
         expected = ["a breadboard and jumper wires"] + ["%s × %s" % (row[0], row[1]) for row in table if row[0]]
-        parts = kept_wiring(project).parts
+        parts = kept_wiring(project).parts_lines
         self.assertEqual(list(parts), expected)
         self.assertGreater(len(parts), 3)
         self.assertFalse(any("supply" in part for part in parts), "no supply row")
         text = page_sections.WiringHtmlSection().text(kept_wiring(project), False)
-        self.assertLess(text.index("Get these before the first step"), text.index('<ol id="steps">'))
+        self.assertLess(text.index("Parts for the steps below"), text.index('<ol id="steps">'))
         for part in parts:
             self.assertIn("<li>%s</li>" % page_sections._text(part), text)
 

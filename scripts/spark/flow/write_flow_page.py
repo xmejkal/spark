@@ -90,20 +90,21 @@ def kept_pictures(project):
     return pictures
 
 
-#: How many seconds a kept layout may be newer than the picture before the picture is called old: a build writes both within a moment.
-PICTURE_GRACE = 2
+#: How many seconds a kept layout may be newer than the picture before the picture is called old: a build writes the layout and the picture within a moment of each other.
+PICTURE_GRACE_SECONDS = 2
 
 
 def picture_note(project):
     """`flow_codes.PICTURE_IS_OLD` when a kept layout (the editor's breadboard.json, the layout record of edit-layout) is newer than the kept
     breadboard.svg, so that the steps show a move the picture does not (P1267); else None. The page cannot draw a picture: only a build does."""
     project = Path(project)
+    # shortcut: mtimes, a copy of the project can fool it, and an Undo with no build leaves the note on a picture that matches again; a fingerprint when the picture is kept with one
     try:
         drawn = (project / SvgBreadboardDiagram.FILE_NAME).stat().st_mtime
     except OSError:
         return None
     moved = [path.stat().st_mtime for path in (project / sheet.EDITABLE_DRAWING.FILE_NAME, project / layout_edits.RECORD_FILE) if path.is_file()]
-    return flow_codes.PICTURE_IS_OLD if moved and max(moved) - drawn > PICTURE_GRACE else None
+    return flow_codes.PICTURE_IS_OLD if moved and max(moved) - drawn > PICTURE_GRACE_SECONDS else None
 
 
 def kept_wiring(project):
@@ -119,7 +120,7 @@ def kept_wiring(project):
         return PageWiring([], [], [], str(stopped) if isinstance(stopped, sheet.REFUSALS) else flow_codes.WIRING_UNREADABLE)
     holes = sheet.step_holes(requirements, read)  # P1267: the plan the sheet and show-layout use
     return PageWiring([(step.number, wiring_steps.with_holes(step.words, holes.get(step.number) if holes else None)) for step in data.steps], [item._asdict() for item in data.before_power.items],
-                      list(data.before_power.records), None, data.parts, picture_note(project))
+                      list(data.before_power.records), None, data.parts_lines, picture_note(project))
 
 
 def kept_parts(project):

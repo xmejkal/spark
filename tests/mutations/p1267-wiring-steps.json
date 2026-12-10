@@ -56,13 +56,13 @@
  {
   "file": "scripts/spark/flow/write_flow_page.py",
   "name": "P1267: the page never says that its picture is old (test_wiring_holes.ThePageTest.test_a_picture_older_than_a_kept_move_says_so_and_a_fresh_one_does_not)",
-  "find": "return flow_codes.PICTURE_IS_OLD if moved and max(moved) - drawn > PICTURE_GRACE else None",
+  "find": "return flow_codes.PICTURE_IS_OLD if moved and max(moved) - drawn > PICTURE_GRACE_SECONDS else None",
   "replace": "return None"
  },
  {
   "file": "scripts/spark/flow/write_flow_page.py",
   "name": "P1267: a picture from a build of this moment is called old (test_wiring_holes.ThePageTest.test_a_picture_older_than_a_kept_move_says_so_and_a_fresh_one_does_not)",
-  "find": "max(moved) - drawn > PICTURE_GRACE",
-  "replace": "max(moved) - drawn > -PICTURE_GRACE"
+  "find": "max(moved) - drawn > PICTURE_GRACE_SECONDS",
+  "replace": "max(moved) - drawn > -PICTURE_GRACE_SECONDS"
  }
 ]

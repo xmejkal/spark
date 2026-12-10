@@ -41,7 +41,7 @@ wrote page.html: where the project stands, phase by phase, with its pictures: op
 <details class="fold" data-fold="wiring"><summary><h2>Wiring: 9 steps</h2></summary>
 <section id="wiring">
 <p>Read the lines before power first.</p>
-<h3>Get these before the first step</h3>
+<h3>Parts for the steps below</h3>
 <ul>
 <li>a breadboard and jumper wires</li>
 <li>1 × DFRobot FireBeetle 2 ESP32-S3</li>

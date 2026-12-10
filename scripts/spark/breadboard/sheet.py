@@ -167,8 +167,8 @@ def _unwired(board, design):
 
 
 #: The wiring of one build as data, for a page (P826): its steps ([wiring_steps.NumberedStep]) and what must be true before
-#: power is applied (before_power.BeforePower), and the parts to get (`page_parts`, P1267). The sheet prints the same values.
-WiringData = collections.namedtuple("WiringData", "steps before_power parts")
+#: power is applied (before_power.BeforePower), and the parts to get as display lines (`page_parts`, P1267). The sheet prints the same values.
+WiringData = collections.namedtuple("WiringData", "steps before_power parts_lines")
 
 
 def wiring_data(requirements_path, circuit_path=None, read=None):
