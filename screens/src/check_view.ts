@@ -84,7 +84,7 @@ export class CheckView implements ToolView {
     const words = root.dataset;
     const el = elFor(doc);
     const word = (name: string): string | undefined => words[this.prefix + name]; // the shell's `data-<prefix>-<name>`
-    const { busy, back, answer: given, refusal, code, partial } = this.held.shown(state, words, this.prefix + "Stopped", true);
+    const { busy, back, asking, answer: given, refusal, code, partial } = this.held.shown(state, words, this.prefix + "Stopped", true);
     const answer = given ?? partial; // a could-not-run envelope came as an error: it still holds the data that was read
     // The design screen draws the verdict, the counts and the rows itself: the core's Finding sentences stay for the chat (P1790). A refusal has no rows, so it keeps them.
     const hideFindings = this.prefix === "design" && rowsOf(answer, "results").length > 0;
@@ -106,7 +106,7 @@ export class CheckView implements ToolView {
       return made;
     };
     const done = state.stage === "answer" || back;
-    if (state.stage === "yes" && !back && state.card !== null) {
+    if (asking && state.card !== null) {
       root.append(el("p", yesWords(words, state.card), "yes-says"));
       const fills = fillsList(doc, words, state.card);
       if (fills !== null) root.append(fills);

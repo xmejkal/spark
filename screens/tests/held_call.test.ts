@@ -75,3 +75,12 @@ test("P1828: a yes card that a press opened is no come-back, and its Cancel is",
   expect(held.shown(state({ stage: "yes" }), WORDS, "x", true).back).toBe(true);
   expect(held.shown(state({ stage: "form", go: true }), WORDS, "x", true).back).toBe(true);
 });
+
+test("P1852: the yes card asks only with no call out and no come-back", () => {
+  const held = new HeldCall();
+  held.began();
+  expect(held.shown(state({ stage: "yes", go: true }), WORDS, "x", true).asking).toBe(false);
+  held.ended(view(), null, null);
+  expect(held.shown(state({ stage: "yes", go: true }), WORDS, "x", true).asking).toBe(true);
+  expect(held.shown(state({ stage: "yes" }), WORDS, "x", true).asking).toBe(false); // a come-back
+});

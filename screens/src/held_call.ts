@@ -16,6 +16,7 @@ export interface Landed {
 export interface Held {
   busy: boolean;
   back: boolean;
+  asking: boolean; // the yes card stands: a yes stage with no call of this tool out and no come-back (P1852)
   answer: EnvelopeView | null;
   refusal: string | null;
   code: string | null;
@@ -43,13 +44,14 @@ export class HeldCall {
   shown(state: ScreenState, words: Record<string, string | undefined>, stopped: string, yesToo = false): Held {
     const busy = state.stage === "busy" || this.running;
     const back = !busy && state.answer === null && state.refusal === null && (state.stage === "form" || (yesToo && state.stage === "yes" && state.go !== true)) && this.landed !== null;
+    const asking = state.stage === "yes" && !busy && !back;
     const answer = back ? this.landed!.answer : state.answer;
     const refusal = back ? this.landed!.refusal : state.refusal;
     const code = back || state.refusal !== null ? this.landed?.code ?? null : null;
     const partial = back ? this.landed!.partial : state.partial ?? null;
     const wasStopped = (this.wasBusy || back) && refusal !== null && refusal === words.refused && words[stopped] !== undefined;
     this.wasBusy = busy;
-    return { busy, back, answer, refusal: wasStopped ? words[stopped]! : refusal, code, partial };
+    return { busy, back, asking, answer, refusal: wasStopped ? words[stopped]! : refusal, code, partial };
   }
 
   // The keyboard focus and the view to an answer's block, once for each answer.

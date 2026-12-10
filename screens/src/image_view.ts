@@ -21,7 +21,7 @@ export class ImageView implements ToolView {
   paint(doc: Document, root: HTMLElement, state: ScreenState, screen: ToolScreen, tools: readonly ListedTool[]): void {
     const words = root.dataset;
     const el = elFor(doc);
-    const { busy, back, answer, refusal, code } = this.held.shown(state, words, "imageStopped", true);
+    const { busy, back, asking, answer, refusal, code } = this.held.shown(state, words, "imageStopped", true);
     paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [] }, refusal, outcome: back && answer !== null ? "written" : state.outcome }, screen, tools);
 
     const made = !busy && answer !== null && answer.status === "ok" && typeof valueOf(answer, "image") === "string";
@@ -73,7 +73,7 @@ export class ImageView implements ToolView {
       one.addEventListener("click", onClick);
       return one;
     };
-    if (state.stage === "yes" && !back && state.card !== null) {
+    if (asking && state.card !== null) {
       root.append(el("p", yesWords(words, state.card), "yes-says"));
       const fills = fillsList(doc, words, state.card);
       if (fills !== null) root.append(fills);
