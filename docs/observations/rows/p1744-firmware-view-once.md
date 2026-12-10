@@ -12,7 +12,7 @@ points override the plan's text. This file holds the acted, raised and rejected 
 | 5 | `reaction-game.json` and `p934-epaper.json` are a pre-P1744 answer shape | refuter | acted | not captured again; the test says so and asserts that the pin block then holds only its title |
 | 6 | the CLI's double (Note section plus the line) | refuter | rejected | the CLI prints the no-tests line once and no Note section; with the note gone nothing is left to say twice |
 | 7 | the p1208 row "no tests/ folder is a problem" named the removed `NO_TESTS_NOTE` in its replace | builder | acted | the replace now holds the literal `"no tests"`; its find is unchanged |
-| 8 | `check_view.ts` gained about 25 lines | builder | acted | `check_view.ts` is 6 lines past its old length; no module crosses a limit (see the architecture test run in the hook) |
+| 8 | `check_view.ts` grew from 122 to 136 lines and `pin_map_uses.py` from 311 to 325 | builder | acted | `tests.test_architecture` passes with no `--accept-new`; no module became a new breach |
 
 ## Changed test expectations
 
