@@ -1622,7 +1622,7 @@ class ThePageWordsTest(unittest.TestCase):
 
     def test_no_page_word_names_an_op_or_a_script_P1758(self):
         """P1758: the closing line, the build-first caption and the perfboard's note on the page name no op, no script, no flag and no slash command."""
-        for said in [*page_words.NEXT_FREE_STEP_ON_PAGE.values(), page_words.NO_OPEN_PHASE_ON_PAGE, page_words.BUILD_FIRST_ON_PAGE, page_words.NO_PERFBOARD_SAYS_ON_PAGE]:
+        for said in [*page_words.NEXT_FREE_STEP_ON_PAGE.values(), *page_words.LOOK_AFTER_ON_PAGE.values(), page_words.NO_OPEN_PHASE_ON_PAGE, page_words.BUILD_FIRST_ON_PAGE, page_words.NO_PERFBOARD_SAYS_ON_PAGE]:
             with self.subTest(says=said[:40]):
                 for word in ("show-layout", ".py", "--", "/spark:"):
                     self.assertNotIn(word, said)
@@ -1675,7 +1675,7 @@ class ThePageWordsTest(unittest.TestCase):
         self.assertEqual(guide["now"]["says_on_page"], page_words.NOW_ON_PAGE[flow_codes.SIMULATE_NOW])
 
     def test_a_design_first_simulate_a_look_and_no_step_keep_the_free_path_words_P1758(self):
-        for ops in (("check-design", "check-firmware"), ("look", "deploy"), ()):
+        for ops in (("check-design", "check-firmware"), ("deploy",), ()):
             with self.subTest(ops=ops):
                 self.assertEqual(self.now_of(flow_codes.SIMULATE_NOW, *ops)["says_on_page"], page_words.NOW_ON_PAGE[flow_codes.SIMULATE_NOW])
 
@@ -1685,9 +1685,42 @@ class ThePageWordsTest(unittest.TestCase):
         now = self.now_of("Your firmware changed after the image. Ask Claude to make the image again, then run the scenario.", "flash-image")
         self.assertEqual(now["says_on_page"], "Your firmware changed after the image. Use the button below, one step at a time, until the image is made again.")
 
+    AT_LOOK = "2026-12-10T14:02:00+01:00"
+
+    def looked(self, status, codes, image=b"an image"):
+        """A project whose last look is recorded with `status` and `codes`, over its image and requirements.json."""
+        project = Path(tempfile.mkdtemp()) / "clock"
+        (project / "sim").mkdir(parents=True)
+        (project / "requirements.json").write_text("{}")
+        (project / "sim" / "flash-with-firmware.bin").write_bytes(image)
+        CheckRecordStore(project, "look").save(["sim/flash-with-firmware.bin", "requirements.json"], self.AT_LOOK,
+                                               {"status": status, "data": {"codes": codes}, "lines": ["x"]})
+        return project
+
+    def says_after(self, project, says=flow_codes.SIMULATE_NOW):
+        steps = [NextStep("look", ["--project", "p"], "why", ("reads",), False)]
+        return with_command({"now": {"phase": "simulate", "by": ["terminal"], "says": says}}, steps, project)["now"]["says_on_page"]
+
+    def test_the_free_path_names_the_look_and_what_the_last_look_found_P1758_B5(self):
+        when = "10 Dec 2026, 14:02"
+        words = page_words.LOOK_AFTER_ON_PAGE
+        no_record = with_command({"now": {"phase": "simulate", "by": ["terminal"], "says": flow_codes.SIMULATE_NOW}},
+                                 [NextStep("look", ["--project", "p"], "why", ("reads",), False)], Path(tempfile.mkdtemp()))["now"]["says_on_page"]
+        self.assertEqual(no_record, page_words.NEXT_FREE_STEP_ON_PAGE["look"])
+        for status, codes, row in (("could-not-run", ["no_port"], "no_board"), ("could-not-run", ["port_not_listed"], "not_passed"),
+                                   ("problems", ["other_chip"], "not_passed"), ("ok", [], "passed")):
+            with self.subTest(status=status, codes=codes):
+                self.assertEqual(self.says_after(self.looked(status, codes)), words[row] % when)
+
+    def test_a_look_of_an_older_image_is_no_fact_on_the_page_P1758_B5(self):
+        project = self.looked("could-not-run", ["no_port"])
+        (project / "sim" / "flash-with-firmware.bin").write_bytes(b"another image")
+        self.assertEqual(self.says_after(project), page_words.NEXT_FREE_STEP_ON_PAGE["look"])
+        self.assertNotIn("found no board", self.says_after(project))
+
     def test_a_sentence_that_asks_for_a_press_names_no_claude_P1758(self):
         """The rule of the page's "In Claude Code", sentence by sentence: a press and Claude never share a sentence."""
-        every = [*page_words.NOW_ON_PAGE.values(), *page_words.NEXT_FREE_STEP_ON_PAGE.values(), page_words.NO_OPEN_PHASE_ON_PAGE, DESIGN_NOW_PAGE]
+        every = [*page_words.NOW_ON_PAGE.values(), *page_words.NEXT_FREE_STEP_ON_PAGE.values(), *page_words.LOOK_AFTER_ON_PAGE.values(), page_words.NO_OPEN_PHASE_ON_PAGE, DESIGN_NOW_PAGE]
         for said in every:
             for sentence in re.split(r"(?<=[.:]) ", said):
                 with self.subTest(sentence=sentence[:50]):
