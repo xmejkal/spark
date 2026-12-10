@@ -104,7 +104,7 @@ def page_words(phases):
             "marks": dict(marks, **{"not-run": flow_codes.NOT_RUN_MARK})}
 
 
-#: The station line's style (P1119): twelve equal cells in a row. Each cell's `::before` is the 2px segment that leads to it,
+#: The station line's style (P1119): two rows of six above a phone's width (P1808). Each cell's `::before` is the 2px segment that leads to it,
 #: solid ink up to now and dashed muted after it, dotted for an unbuilt step after a thin divider; the first has none. A
 #: note's words stand small and muted under the name (the PO's "Visible note"). A mark
 #: stands on the ground over its segment, and each now station's mark has a 2px ink ring. Only ink and muted: no teal. On a
