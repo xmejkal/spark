@@ -31,10 +31,10 @@ RATE = "rateLimit{cost remaining limit}"
 PROJECTS = "query($login:String!){%s user(login:$login){projectsV2(first:100){nodes{number title}}}}" % RATE
 #: One page of a board (P168, P811): the project's id and status updates (board.py's close posts to the id and reads its
 #: day-closes from the updates), and 100 items, each with its board item's id (board.py's move writes through it, P1021)
-#: and an issue's number, title, body, repository, labels and parent story, and the four fields the limits and the status read, each asked by its name — a renamed field answers null, which is
+#: and an issue's number, title, body, when it was filed, whether it closed and why (createdAt closed stateReason, P1838; P1837 reads them too), repository, labels and parent story, and the four fields the limits and the status read, each asked by its name — a renamed field answers null, which is
 #: a card with no Status (check_backlog.no_status_on). A draft or a pull request answers an empty content.
 QUERY = """query($login:String!,$number:Int!,$after:String){%s user(login:$login){projectV2(number:$number){id
- items(first:100,after:$after){totalCount pageInfo{hasNextPage endCursor} nodes{id content{... on Issue{number title body repository{name} labels(first:10){nodes{name}} parent{number closed}}}
+ items(first:100,after:$after){totalCount pageInfo{hasNextPage endCursor} nodes{id content{... on Issue{number title body createdAt closed stateReason repository{name} labels(first:10){nodes{name}} parent{number closed}}}
   status:fieldValueByName(name:"Status"){... on ProjectV2ItemFieldSingleSelectValue{name updatedAt}}
   slice:fieldValueByName(name:"Slice"){... on ProjectV2ItemFieldSingleSelectValue{name}}
   waitingOn:fieldValueByName(name:"Waiting on"){... on ProjectV2ItemFieldSingleSelectValue{name}}
@@ -147,7 +147,9 @@ def to_items(project):
             item = {"labels": [label["name"] for label in content["labels"]["nodes"]],
                     "parent": open_parent(content.get("parent")),
                     "content": {"number": content["number"], "title": content["title"], "body": content.get("body") or "",
-                                "repo": content["repository"]["name"]}}
+                                "repo": content["repository"]["name"],
+                                "created": content.get("createdAt"), "closed": content.get("closed"),
+                                "state_reason": content.get("stateReason")}}
             for field, key, value in FIELDS:
                 item[key] = (node.get(field) or {}).get(value)
             item["status_changed"] = (node.get("status") or {}).get("updatedAt")

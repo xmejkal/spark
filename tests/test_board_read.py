@@ -17,7 +17,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import board_read  # noqa: E402
 
 NODE = {"content": {"number": 7, "title": "P7 — x", "body": "b", "repository": {"name": "spark"},
-                    "labels": {"nodes": [{"name": "task"}]}, "parent": {"number": 3, "closed": False}},
+                    "labels": {"nodes": [{"name": "task"}]}, "parent": {"number": 3, "closed": False},
+                    "createdAt": "2026-12-09T08:00:00Z", "closed": False, "stateReason": None},
         "status": {"name": "Build", "updatedAt": "2026-11-13T10:00:00Z"}, "slice": {"name": "10 The store"},
         "waitingOn": {"name": "the PO"}, "waitingSince": {"date": "2026-11-12"}}
 
@@ -41,7 +42,20 @@ class TheReaderTest(unittest.TestCase):
         self.assertEqual(board_read.to_items(project(NODE)), [
             {"labels": ["task"], "parent": 3, "status": "Build", "slice": "10 The store", "waiting on": "the PO",
              "waiting since": "2026-11-12", "status_changed": "2026-11-13T10:00:00Z", "item_id": None,
-             "content": {"number": 7, "title": "P7 — x", "body": "b", "repo": "spark"}}])
+             "content": {"number": 7, "title": "P7 — x", "body": "b", "repo": "spark", "created": "2026-12-09T08:00:00Z",
+                         "closed": False, "state_reason": None}}])
+
+    def test_a_closed_card_says_how_it_closed_and_a_node_without_the_scalars_gives_none(self):
+        # P1838: the status reads createdAt, closed and stateReason from the one board read; P1837 reuses them.
+        done = dict(NODE, content=dict(NODE["content"], closed=True, stateReason="NOT_PLANNED"))
+        content = board_read.to_items(project(done))[0]["content"]
+        self.assertEqual((content["closed"], content["state_reason"]), (True, "NOT_PLANNED"))
+        bare = {k: v for k, v in NODE["content"].items() if k not in ("createdAt", "closed", "stateReason")}
+        content = board_read.to_items(project(dict(NODE, content=bare)))[0]["content"]
+        self.assertEqual((content["created"], content["closed"], content["state_reason"]), (None, None, None))
+
+    def test_the_query_asks_the_three_scalars_and_adds_no_connection(self):
+        self.assertIn("createdAt closed stateReason", board_read.QUERY)
 
     def test_each_card_keeps_its_board_item_s_id_and_the_query_asks_it_at_the_item_s_level(self):
         # P1021: board.py move writes a card's fields through the board item's id, never the issue's.
