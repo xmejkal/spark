@@ -54,9 +54,9 @@ def change_requirements(project, variant):
     shutil.copytree(variant / "dist", project / "dist")
 
 
-def build(project):
+def build(project, acted_at=None):
     with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
-        return sheet.write(project / "requirements.json", project / "breadboard.md")
+        return sheet.write(project / "requirements.json", project / "breadboard.md", acted_at=acted_at)
 
 
 def diagram(project):

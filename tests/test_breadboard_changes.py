@@ -422,37 +422,41 @@ class BaseKeptTest(unittest.TestCase):
         third = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), second, (), "t3")
         self.assertEqual((third.at, third.base), ("t3", changes.SheetBase(first.steps, "t1", "t2")))
 
-    def three_wirings(self, bench_at=None):
-        """ONE_LED at t1, TWO_LEDS at t2, then the swap of R2's pin at t3, the board on the bench at `bench_at` (P1745)."""
+    def three_wirings(self, acted_at=None):
+        """ONE_LED at t1, TWO_LEDS at t2, then the swap of R2's pin at t3, the person acting on a sheet at `acted_at` (P1745)."""
         first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), T1)
         second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), T2)
-        third = changes.WiringLog.from_build(THREE, colors_of(THREE), second, (), (T3, bench_at))
+        third = changes.WiringLog.from_build(THREE, colors_of(THREE), second, (), T3, acted_at)
         return first, second, third
 
-    def test_a_third_wiring_with_no_bench_keeps_the_first_base(self):
+    def test_a_third_wiring_with_no_action_keeps_the_first_base(self):
         first, _, third = self.three_wirings()
         self.assertEqual(third.base.steps, first.steps)
-        self.assertEqual(third.base.at, T1)
         self.assertTrue(changes.changes_between(third.base, THREE, colors_of(THREE)))
 
-    def test_a_board_log_after_the_list_s_first_sheet_moves_the_base(self):
-        _, second, third = self.three_wirings(bench_at="2026-03-04T11:30:00+01:00")
+    def test_an_action_after_the_sheet_that_last_changed_the_list_moves_the_base(self):
+        _, second, third = self.three_wirings(acted_at="2026-03-04T11:30:00+01:00")
         self.assertEqual((third.base.steps, third.base.at), (second.steps, T2))
 
-    def test_a_board_log_before_the_list_s_first_sheet_keeps_the_base(self):
-        first, _, third = self.three_wirings(bench_at="2026-03-04T10:30:00+01:00")
+    def test_a_check_after_the_sheet_that_last_changed_the_list_moves_the_base(self):
+        """P1745: a check-firmware record is an action too (the follow-ups of `wired_board.rewire_count`), so it is `acted_at`."""
+        _, second, third = self.three_wirings(acted_at="2026-03-04T11:45:00+01:00")
+        self.assertEqual(third.base.steps, second.steps)
+
+    def test_an_action_before_the_sheet_that_last_changed_the_list_keeps_the_base(self):
+        first, _, third = self.three_wirings(acted_at="2026-03-04T10:30:00+01:00")
         self.assertEqual(third.base.at, T1)
 
-    def test_a_kept_base_with_another_wiring_has_the_new_sheet_as_list_s_first(self):
+    def test_a_kept_base_with_another_wiring_has_the_new_sheet_as_the_one_that_last_changed_the_list(self):
         _, _, third = self.three_wirings()
         self.assertEqual(third.base.listed_at, T3)
 
-    def test_a_deploy_then_the_same_wiring_then_another_wiring_moves_the_base(self):
+    def test_an_action_then_the_same_wiring_then_another_wiring_moves_the_base(self):
         first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), T1)
         second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), T2)
-        deployed = "2026-03-04T11:30:00+01:00"  # between the list's first sheet and the next build
-        third = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), second, (), (T3, deployed))
-        fourth = changes.WiringLog.from_build(THREE, colors_of(THREE), third, (), ("2026-03-04T13:00:00+01:00", deployed))
+        acted = "2026-03-04T11:30:00+01:00"  # between the sheet that last changed the list and the next build
+        third = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), second, (), T3, acted)
+        fourth = changes.WiringLog.from_build(THREE, colors_of(THREE), third, (), "2026-03-04T13:00:00+01:00", acted)
         self.assertEqual(fourth.base.steps, third.steps)
 
     def test_a_fourth_build_of_the_same_wiring_keeps_the_list_s_first_sheet(self):

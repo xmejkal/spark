@@ -13,9 +13,9 @@ from spark.build import build_codes
 from spark.build.build_record import DIST_WRITTEN, OWN_FILES, STAGE_IN_THE_WAY, STAGE_SUFFIX, WRITTEN_SHA256, BuildRecordStore, PreviousVersionFiles, StagedFile, StageTakenError, replace_whole, sha256_of
 from spark.build.build_service import verdict
 from spark.build.stages import BUILD, REQUIREMENTS, SIMULATION, skipped_the_build
-from spark.bench import board_log
 from spark.breadboard import drawing, sheet, svg_diagram, tabbed_page
 from spark.design import board_sections, loader, pin_assigner
+from spark.flow import wired_board
 from spark.firmware import sim_project
 from spark.records import board_records, store
 
@@ -264,7 +264,7 @@ def keep_breadboard(requirements, destination, stages=(), kept=None):
         return [entry for entry in named if requirements or entry["did"] == LEFT_ALONE]  # P1114: only what an earlier build left
     try:
         sheet.record_built_from(requirements, Path(destination) / sheet.BUILT_FROM)
-        written = sheet.write(requirements, sheet_path, Path(destination) / sheet.CIRCUIT, board_log.newest_logged_at(Path(requirements).parent))
+        written = sheet.write(requirements, sheet_path, Path(destination) / sheet.CIRCUIT, wired_board.acted_at(Path(requirements).parent))
     except sheet.REFUSALS + (ValueError,) as stopped:
         return [{"file": str(sheet_path), "did": "not written", "why": str(stopped), "code": sheet.refusal_code(stopped) if isinstance(stopped, sheet.REFUSALS) else build_codes.STAGE_CRASHED,
                  "line": "no breadboard sheet: %s" % stopped}] + [

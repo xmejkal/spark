@@ -37,6 +37,7 @@ from test_breadboard_keep import BUTTON_ONLY, FULL, LED_ONLY, build, change_requ
 SECTION = "### Changes since"
 #: The times the tests give the sheets: a test sets `at` of a record, so the heading names a time the test knows.
 TIME_A, TIME_B = "2026-03-04T10:32:00+01:00", "2026-03-05T11:47:00+01:00"
+ACTED = "2099-01-01T00:00:00+01:00"  # P1745: the person deployed or checked after every sheet
 HEADING = "### Changes since the sheet spark wrote on "
 OLD_HEADING = "### Changes since the last build"
 NO_TIME_HEADING = "### Changes since an earlier sheet spark wrote (spark did not note when)"
@@ -277,10 +278,17 @@ class BaseTest(unittest.TestCase):
         self.assertEqual(again.changes, first.changes)
         self.assertEqual(heading(project), HEADING + said(TIME_A))
 
-    def test_a_third_design_lists_the_changes_from_the_second_design_s_sheet_only(self):
+    def test_a_third_design_with_no_action_lists_the_changes_from_the_first_design_s_sheet_too(self):
+        """P1745: no deploy and no check came after the list, so its base stays."""
         project = self.built(BUTTON_ONLY, FULL)
         change_requirements(project, LED_ONLY)
         build(project)
+        self.assertEqual(heading(project), HEADING + said(TIME_A))
+
+    def test_a_third_design_lists_the_changes_from_the_second_design_s_sheet_only(self):
+        project = self.built(BUTTON_ONLY, FULL)
+        change_requirements(project, LED_ONLY)
+        build(project, acted_at=ACTED)
         self.assertEqual(heading(project), HEADING + said(TIME_B))
         self.assertTrue(section(project))
         self.assertNotIn("- Put LedRed5mm in the breadboard.", section(project))
@@ -288,7 +296,7 @@ class BaseTest(unittest.TestCase):
     def test_going_back_to_the_first_design_counts_from_the_second_design_s_sheet(self):
         project = self.built(BUTTON_ONLY, FULL)
         change_requirements(project, BUTTON_ONLY)
-        written = build(project)
+        written = build(project, acted_at=ACTED)
         self.assertEqual(heading(project), HEADING + said(TIME_B))
         self.assertIn("Take out LedRed5mm.", bench_changes.ChangeList().render(written.changes))
 

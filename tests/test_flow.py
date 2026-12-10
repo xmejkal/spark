@@ -4213,7 +4213,7 @@ class TheRewireTest(FlowTest):
     def rebuilt_as(self, project, fixture):
         """`project` rebuilt as `fixture`: the sheet written again, pins.py and the build record too, as a `--keep` build does."""
         golden_breadboard.rebuild_as(project, fixture)
-        sheet_module.write(project / "requirements.json", project / "breadboard.md")
+        sheet_module.write(project / "requirements.json", project / "breadboard.md", None, wired_board.acted_at(project))
         (project / "firmware" / "pins.py").write_text(pin_assigner.pin_module_for(str(project / "requirements.json")).module)
         record = BuildRecordStore(project).read()  # the helper writes the record again after the last rebuild: else the sheet reads stale
         BuildRecordStore(project, clock=FakeClock()).write({key: value for key, value in dict(
@@ -4326,7 +4326,7 @@ class TheRewireTest(FlowTest):
         self.listed_at(project, "2026-11-20T09:00:00+01:00")
         check_firmware_main(project)
         checked_at = json.loads((project / ".spark" / "check-firmware.json").read_text())["at"]
-        self.rebuilt_as(project, "led-only-xiao")  # P1745: not button-only, the base's own design: with no deploy the list counts from the base
+        self.rebuilt_as(project, "button-only-xiao")
         count = bench_changes.listed_count((project / "breadboard.md").read_text())
         now = self.guide(project)["now"]
         self.assertEqual((now["phase"], now["changes"]), ("breadboard", count))

@@ -1,11 +1,11 @@
 """
 What a rebuild asks a person to change on the bench (P300, #366). The sheet that the board last had on the bench (P1745) told
-the person to wire some steps. This library keeps what that sheet said, with its time, as the base of `wiring-record.json` (P875) with `listed_at`, the time of the list's first sheet (P1363),
+the person to wire some steps. This library keeps what that sheet said, with its time, as the base of `wiring-record.json` (P875) with `listed_at`, the time of the sheet that last changed the list (P1363),
 compares it with the new steps, and says each difference as one bench action. It names jumpers by their ends and colors, never by holes: the person picks their own
 free rows. `sheet` calls it; nothing here knows a circuit.
 
     describe(seated, colors)                       [RecordedStep], one per step of a sheet
-    WiringLog.from_build(seated, colors, earlier, drawn, at)   the log of a sheet; kept connections keep their color
+    WiringLog.from_build(seated, colors, earlier, drawn, at, acted_at)   the log of a sheet; kept connections keep their color
     WiringLog.read(path)                           the log on disk, None when there is none
     WiringLogStore(folder).stage(log) / .commit(staged)   the log put in place whole, after the sheet is written
     changes_between(record, seated, colors)        [WiringChange], in the order a person acts
@@ -112,8 +112,8 @@ def describe(seated, colors=None):
 
 
 #: The steps of the last sheet whose wiring differed from the one after it, and the time spark wrote that sheet (None when
-#: an old record did not say): what a list of changes counts from. `listed_at` is the time of the list's first sheet, the
-#: first one that listed these changes (P1363); None in an old record that did not say it.
+#: an old record did not say): what a list of changes counts from. `listed_at` is the time of the sheet that last
+#: changed the list (P1363); None in an old record that did not say it.
 SheetBase = collections.namedtuple("SheetBase", "steps at listed_at", defaults=(None,))
 
 
@@ -144,7 +144,7 @@ class WiringLog:
     Value: what the last sheet told the person to wire, `steps` as [RecordedStep], and `drawn_jumpers`, the pairs of
     holes (frozensets of two hole names) that spark drew itself in breadboard.json, not a jumper the person kept. `at` is
     the time of that sheet and `base` the SheetBase the list on it counts from, None for a first wiring built again
-    (P875), with `listed_at`, the time of the list's first sheet (P1363). `why_unread` says why the file cannot be used, else None.
+    (P875), with `listed_at`, the time of the sheet that last changed the list (P1363). `why_unread` says why the file cannot be used, else None.
     """
 
     FILE_NAME = "wiring-record.json"
@@ -155,14 +155,14 @@ class WiringLog:
         self.why_unread, self.at, self.base = why_unread, at, base
 
     @classmethod
-    def from_build(cls, seated, colors, earlier, drawn, at=None):
-        """The record of a sheet built from `seated` at the time `at`, or at the pair (`at`, `bench_at`). A connection the earlier record also had keeps the
-        color the person wired, so a later line names a color the bench shows. The base is the earlier sheet when its
-        wiring differs from this one and there is no base yet, or the board was on the bench (`bench_at`, the time of its newest
-        board log) after the list's first sheet; else the earlier sheet's own base: the list grows with every change until a
-        deploy (P1745), and its `listed_at` is the time of the sheet that last changed it (P1363). A base from before P1363
+    def from_build(cls, seated, colors, earlier, drawn, at=None, acted_at=None):
+        """The record of a sheet built from `seated` at the time `at`. A connection the earlier record also had keeps the
+        color the person wired, so a later line names a color the bench shows. `acted_at` is the time the person last acted on
+        a sheet (P1745): the newest board log or the check-firmware record, whichever is later, else None. The base is the
+        earlier sheet when its wiring differs from this one and there is no base yet, or the person acted after the sheet
+        that last changed the list; else the earlier sheet's own base: the list grows with every change until then, and
+        its `listed_at` is the time of the sheet that last changed it (P1363). A base from before P1363
         takes the earlier sheet's time, a sheet that already listed the same changes."""
-        at, bench_at = at if isinstance(at, tuple) else (at, None)  # shortcut: a pair, as R3 allows 5 parameters; when a sixth is needed, a value class
         usable = earlier if earlier and not earlier.why_unread else None
         before = {one.key: one for one in usable.steps} if usable else {}
         steps = []
@@ -173,7 +173,7 @@ class WiringLog:
         if base and base.listed_at is None:
             base = base._replace(listed_at=usable.at)
         changed = usable and changes_between(usable, seated, colors)
-        if changed and (base is None or zone_time.is_after(bench_at, base.listed_at)):
+        if changed and (base is None or zone_time.is_after(acted_at, base.listed_at)):
             base = SheetBase(usable.steps, usable.at, at)
         elif changed:
             base = base._replace(listed_at=at)
@@ -326,7 +326,8 @@ class ChangeList:
     def note(self, since):
         """The line under the heading: spark cannot know that the person wired that sheet."""
         which = "that earlier sheet" if since is None else "the sheet from " + _said(since)
-        return "Use this list only if you wired %s. If you did not, follow the steps below: they are the whole wiring." % which
+        return ("Use this list only if you wired %s. If you did not, follow the steps below: they are the whole wiring. "
+                "The list counts from the last sheet you deployed or checked." % which)
 
     def line(self, change):
         jumper = "%s jumper" % change.color if change.color else "jumper"

@@ -272,7 +272,7 @@ pick's part, in the breadboard sheet's words: yours, in your drawer or to get; e
 plain sentences, [] for none (P1180), and own_part, the board's own part that serves the need, such as onboard button,
 else null: a board's pick for a need that does not compute names it in its label, and its first note says when a
 compute need picked that board (P1136). The text says a pick's notes on a line of its own under its need's line.
-With listed changes in breadboard.md and no follow-up after the list's first sheet (no board log, no check record of the free checks
+With listed changes in breadboard.md and no follow-up after the sheet that last changed the list (no board log, no check record of the free checks
 later than it), the breadboard is now, by you and Claude: data.guide.now.changes holds the count of the sheet's own
 "Changes since" lines, and the next step is check-firmware (P1270). A simulate that no run tested names the free step first in next (P1738):
 check-design while no current check-design record exists, or a current one found problems while the free checks have not passed (P1795),
@@ -280,7 +280,7 @@ then check-firmware while no current record says ok, then flash-image while the 
 it, then the look with --no-simulation, then deploy --no-simulation --dry-run, which reads, runs the compile check and flashes nothing (it writes no record, so the look comes first). The paid run-scenario step
 comes after it. A deploy ok on the image the project holds now closes the simulate. After the pin names changed since the free checks last
 read them, the firmware is stale, and the next step is check-firmware. A pin that moved keeps its name, so it does not make
-the firmware stale, and spark still says to rewire. A rebuild of the same design keeps the time of the list's first sheet. A check or a board log after it keeps the rewire closed (P1363).
+the firmware stale, and spark still says to rewire. A rebuild of the same design keeps the time of the sheet that last changed the list. A check or a board log after it keeps the rewire closed (P1363).
 Each station of data.guide.stations also says its words (P1732): name (its plain name), shown_mark (its mark, never a tick
 for a status that is not ok), word (its status word) and note_says (its note's words, or null) and said (its place and word, for a screen reader). A station after a stale one (note after-stale) shows the stale mark and word, while its phase in data.phases keeps its own status (P1741). data.guide.unbuilt lists the steps spark has not built (PCB and Case: key, name, said). Each station also holds `step` (P1770): the show-layout step on the Wiring station after a fresh, good build, else null, and the needs step on the Parts station on every project (P1823). data.guide.perfboard is the Perfboard station (key, name, place, said, note_says, step): its step is show-layout on the perfboard surface of the layout record, after a fresh, good build. data.guide.now.heading is the NOW box's head, as the page writes it, and data.guide.now.button_says
 is the now sentence for a screen that draws the step's button, or null when the sentence has none. The core speaks to a chat and a terminal, and the

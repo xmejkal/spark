@@ -393,5 +393,29 @@ class TheValueTest(WiredTest):
         self.assertEqual(wired_board.with_wired(Path("nowhere"), phases, board)[0].says, [" ".join((log_text(), WIRED_STEP_MESSAGE))])
 
 
+class TheActedAtTest(WiredTest):
+    """P1745: `acted_at` is the later of the newest board log and the check-firmware record, the follow-ups `rewire_count` counts."""
+
+    def test_a_project_with_neither_gives_none(self):
+        self.assertIsNone(wired_board.acted_at(a_sheet_at(a_built_project(), SHEET_AT)))
+
+    def test_a_check_alone_gives_its_time(self):
+        project = a_sheet_at(a_built_project(), SHEET_AT)
+        TheRewireCountTest.checked(project, LATER_ISO)
+        self.assertEqual(wired_board.acted_at(project), LATER_ISO)
+
+    def test_a_board_log_alone_gives_its_time(self):
+        project = a_sheet_at(a_built_project(), SHEET_AT)
+        a_board_log(project, "ready seen", SEEN_SENTENCE)
+        self.assertEqual(wired_board.acted_at(project), zone_time.stamp(LOGGED_AT))
+
+    def test_the_later_of_the_two_is_given(self):
+        project = a_sheet_at(a_built_project(), SHEET_AT)
+        a_board_log(project, "ready seen", SEEN_SENTENCE)
+        newer = "2099-01-01T00:00:00+01:00"
+        TheRewireCountTest.checked(project, newer)
+        self.assertEqual(wired_board.acted_at(project), newer)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -320,11 +320,11 @@ def _written_or_not(drawn, texts):
     return written, refused
 
 
-def write(requirements_path, out, circuit_path=None, bench_at=None):
+def write(requirements_path, out, circuit_path=None, acted_at=None):
     """Write the sheet to `out`, and each drawing beside it when the layout can be planned; what `check_spine --keep`
     calls beside the kept board. The layout is planned once, and its scene made once, which both drawings, the sheet's
     color line and the record's colors read (P969). A drawing left from an earlier build is removed, since it
-    describes another one. `bench_at` is the time of the project's newest board log (P1745), None with none: what moves the base of the list of changes. The record beside the sheet is staged, the sheet is written, then the record is put in place."""
+    describes another one. `acted_at` is the time the person last acted on a sheet (P1745): the later of the newest board log and the check-firmware record, None with neither. It moves the base of the list of changes. The record beside the sheet is staged, the sheet is written, then the record is put in place."""
     read = _read_build(requirements_path, circuit_path)
     paths = [(Path(out).parent / renderer.FILE_NAME, renderer) for renderer in DRAWING_RENDERERS]
     log_store = bench_changes.WiringLogStore(Path(out).parent)
@@ -336,7 +336,7 @@ def write(requirements_path, out, circuit_path=None, bench_at=None):
     scene, texts = _texts(drawn, paths, planned, SCENE_MAKER)
     planned, seated, colors = planned._replace(scene=scene), read.steps.anchored(), scene.colors() if scene else {}
     new_record = bench_changes.WiringLog.from_build(seated, colors, record, _spark_jumpers(
-        planned, earlier_path, record), (log_store.now(), bench_at))
+        planned, earlier_path, record), log_store.now(), acted_at)
     changes = bench_changes.changes_between(new_record.base, seated, colors) if new_record.base else []
     if not Path(out).parent.is_dir():
         raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), str(out))

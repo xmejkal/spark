@@ -50,8 +50,8 @@
  {
   "file": "scripts/spark/flow/wired_board.py",
   "name": "a board log is no follow-up (TheRewireCountTest.test_a_board_log_after_the_sheet_is_a_follow_up)",
-  "find": "follow_ups = [board.deploy_at, ",
-  "replace": "follow_ups = [None, "
+  "find": "return [deploy_at, check.at",
+  "replace": "return [None, check.at"
  },
  {
   "file": "scripts/spark/flow/guide.py",
