@@ -73,6 +73,19 @@ TWO_LEDS = seated(["board", "TactileButton", "LedRed5mm", "LedGreen5mm"], [
 ])
 
 
+#: TWO_LEDS with R2's jumper on D7 instead of D9: a third wiring (P1745).
+THREE = seated(["board", "TactileButton", "LedRed5mm", "LedGreen5mm"], [
+    StepPoint([board("D8"), resistor("R1", 1, "in series with LedRed5mm A")], None, False),
+    StepPoint([board("D7"), resistor("R2", 1, "in series with LedGreen5mm A")], None, False),
+    StepPoint([board("D10"), pin("TactileButton", "A")], None, False),
+    StepPoint([board("GND"), pin("LedGreen5mm", "K", LED_K), pin("LedRed5mm", "K", LED_K),
+               pin("TactileButton", "B")], None, False),
+    StepPoint([pin("LedGreen5mm", "A"), resistor("R2", 2, "in series with LedGreen5mm A")], None, False),
+    StepPoint([pin("LedRed5mm", "A"), resistor("R1", 2, "in series with LedRed5mm A")], None, False),
+])
+T1, T2, T3 = ("2026-03-04T%s:00:00+01:00" % hour for hour in ("10", "11", "12"))
+
+
 def record_of(steps, earlier=None, drawn=()):
     return changes.WiringLog.from_build(steps, colors_of(steps), earlier, drawn)
 
@@ -405,6 +418,39 @@ class BaseKeptTest(unittest.TestCase):
         second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), "t2")
         third = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), second, (), "t3")
         self.assertEqual((third.at, third.base), ("t3", changes.SheetBase(first.steps, "t1", "t2")))
+
+    def three_wirings(self, bench_at=None):
+        """ONE_LED at t1, TWO_LEDS at t2, then the swap of R2's pin at t3, the board on the bench at `bench_at` (P1745)."""
+        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), T1)
+        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), T2)
+        third = changes.WiringLog.from_build(THREE, colors_of(THREE), second, (), T3, bench_at)
+        return first, second, third
+
+    def test_a_third_wiring_with_no_bench_keeps_the_first_base(self):
+        first, _, third = self.three_wirings()
+        self.assertEqual(third.base.steps, first.steps)
+        self.assertEqual(third.base.at, T1)
+        self.assertTrue(changes.changes_between(third.base, THREE, colors_of(THREE)))
+
+    def test_a_board_log_after_the_list_s_first_sheet_moves_the_base(self):
+        _, second, third = self.three_wirings(bench_at="2026-03-04T11:30:00+01:00")
+        self.assertEqual((third.base.steps, third.base.at), (second.steps, T2))
+
+    def test_a_board_log_before_the_list_s_first_sheet_keeps_the_base(self):
+        first, _, third = self.three_wirings(bench_at="2026-03-04T10:30:00+01:00")
+        self.assertEqual(third.base.at, T1)
+
+    def test_a_kept_base_with_another_wiring_has_the_new_sheet_as_list_s_first(self):
+        _, _, third = self.three_wirings()
+        self.assertEqual(third.base.listed_at, T3)
+
+    def test_a_deploy_then_the_same_wiring_then_another_wiring_moves_the_base(self):
+        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), T1)
+        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), T2)
+        deployed = "2026-03-04T11:30:00+01:00"  # between the list's first sheet and the next build
+        third = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), second, (), T3, deployed)
+        fourth = changes.WiringLog.from_build(THREE, colors_of(THREE), third, (), "2026-03-04T13:00:00+01:00", deployed)
+        self.assertEqual(fourth.base.steps, third.steps)
 
     def test_a_fourth_build_of_the_same_wiring_keeps_the_list_s_first_sheet(self):
         first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), "t1")

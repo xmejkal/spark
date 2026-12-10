@@ -1,11 +1,11 @@
 """
-What a rebuild asks a person to change on the bench (P300, #366). The last sheet for another design told the person to
-wire some steps. This library keeps what that sheet said, with its time, as the base of `wiring-record.json` (P875) with `listed_at`, the time of the list's first sheet (P1363),
+What a rebuild asks a person to change on the bench (P300, #366). The sheet that the board last had on the bench (P1745) told
+the person to wire some steps. This library keeps what that sheet said, with its time, as the base of `wiring-record.json` (P875) with `listed_at`, the time of the list's first sheet (P1363),
 compares it with the new steps, and says each difference as one bench action. It names jumpers by their ends and colors, never by holes: the person picks their own
 free rows. `sheet` calls it; nothing here knows a circuit.
 
     describe(seated, colors)                       [RecordedStep], one per step of a sheet
-    WiringLog.from_build(seated, colors, earlier, drawn, at)   the log of a sheet; kept connections keep their color
+    WiringLog.from_build(seated, colors, earlier, drawn, at, bench_at)   the log of a sheet; kept connections keep their color
     WiringLog.read(path)                           the log on disk, None when there is none
     WiringLogStore(folder).stage(log) / .commit(staged)   the log put in place whole, after the sheet is written
     changes_between(record, seated, colors)        [WiringChange], in the order a person acts
@@ -155,12 +155,13 @@ class WiringLog:
         self.why_unread, self.at, self.base = why_unread, at, base
 
     @classmethod
-    def from_build(cls, seated, colors, earlier, drawn, at=None):
+    def from_build(cls, seated, colors, earlier, drawn, at=None, bench_at=None):
         """The record of a sheet built from `seated` at the time `at`. A connection the earlier record also had keeps the
         color the person wired, so a later line names a color the bench shows. The base is the earlier sheet when its
-        wiring differs from this one, else the earlier sheet's own base: the list stays until another design is built, and
-        its `listed_at` stays with it, the time of the list's first sheet (P1363). A base from before P1363 takes the
-        earlier sheet's time, a sheet that already listed the same changes."""
+        wiring differs from this one and there is no base yet, or the board was on the bench (`bench_at`, the time of its newest
+        board log) after the list's first sheet; else the earlier sheet's own base: the list grows with every change until a
+        deploy (P1745), and its `listed_at` is the time of the sheet that last changed it (P1363). A base from before P1363
+        takes the earlier sheet's time, a sheet that already listed the same changes."""
         usable = earlier if earlier and not earlier.why_unread else None
         before = {one.key: one for one in usable.steps} if usable else {}
         steps = []
@@ -170,8 +171,11 @@ class WiringLog:
         base = usable.base if usable else None
         if base and base.listed_at is None:
             base = base._replace(listed_at=usable.at)
-        if usable and changes_between(usable, seated, colors):
+        changed = usable and changes_between(usable, seated, colors)
+        if changed and (base is None or zone_time.is_after(bench_at, base.listed_at)):
             base = SheetBase(usable.steps, usable.at, at)
+        elif changed:
+            base = base._replace(listed_at=at)
         return cls(steps, drawn, None, at, base)
 
     @classmethod

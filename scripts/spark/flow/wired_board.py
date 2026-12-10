@@ -17,6 +17,7 @@ from pathlib import Path
 
 from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS, RECORDED
 from spark.breadboard import bench_changes
+from spark.core import zone_time
 from spark.core.zone_time import MONTHS, stamp
 from spark.flow import flow_codes, phase_readers
 
@@ -52,15 +53,6 @@ def rewire_sentence(count):
     return REWIRE_NOW % ((ONE_CHANGE if count == 1 else MANY_CHANGES) % count)
 
 
-def is_after(moment, since):
-    """True when the time `moment` is later than `since`, both ISO with their zones; a time that does not parse, or that
-    carries no zone against one that does, is not after."""
-    try:
-        return datetime.datetime.fromisoformat(moment) > datetime.datetime.fromisoformat(since)
-    except (TypeError, ValueError):
-        return False
-
-
 def follow_up_cutoff(project, board):
     """The time a follow-up must come after (P1363): `base.listed_at` of wiring-record.json, the time of the list's first
     sheet, else the sheet's last change (`board.sheet_at`): with no record, one from before P1363 or one that cannot be
@@ -86,7 +78,7 @@ def rewire_count(project, board, check):
         return None
     cutoff = follow_up_cutoff(project, board)
     follow_ups = [board.deploy_at, check.at if check.state == RECORDED else None]
-    return None if any(is_after(each, cutoff) for each in follow_ups) else count
+    return None if any(zone_time.is_after(each, cutoff) for each in follow_ups) else count
 
 
 def day_of(iso):
