@@ -26,7 +26,7 @@ from spark.core.host_words import on_page
 from spark.flow.list_projects import existing_projects, named_values
 from spark.flow.page_words import label_of
 from spark.core.privacy import PROJECT_PLACEHOLDER, STORE_PLACEHOLDER, forms_of
-from spark.core.renderers import SCRIPTS, copy_line, script_of
+from spark.core.renderers import SCRIPTS, copy_line, script_of, shell_word
 from spark.core.result import Finding, NextStep
 from spark.records import board_records, store
 
@@ -297,7 +297,7 @@ class WebRunPolicy(McpRunPolicy):
         """`envelope` with each next step's `line` and its button `label` (`page_words.STEP_LABEL`; none for an op with no row): `renderers.copy_line`'s text, the one line a person pastes (the script's path, the
         quoting, the home folder as "$HOME", the mask), or None where there is none. The page shows it and builds none."""
         home = Path.home() if home is None else Path(home)
-        envelope = self._homed(envelope, home)
+        envelope = self._quoted_commands(envelope, home)
         privacy = None if self.privacy_for is None else self.privacy_for(str(self.project))
         envelope = self._pressed_guide(envelope, home, scripts, privacy)  # before the return below: a guide needs no `next`
         if not isinstance(envelope.get("next"), list):
@@ -362,21 +362,16 @@ class WebRunPolicy(McpRunPolicy):
         return any(found not in (PROJECT_PLACEHOLDER, STORE_PLACEHOLDER) for found in PLACEHOLDER.findall(word))
 
     @staticmethod
-    def _homed(envelope, home):
-        """`envelope` with each token of `data.commands` (deploy's dry run: the commands a real run would run) that starts with the home folder
-        in its `"$HOME"` form, as `copy_line` writes it, so the page shows no home path (P1692)."""
+    def _quoted_commands(envelope, home):
+        """`envelope` with each word of `data.commands` (deploy's dry run: the commands a real run would run) shell-quoted by the core's
+        `shell_word`, the home folder written `"$HOME"` as `copy_line` writes it, so the page shows no home path and a pasted line runs as
+        shown (P1692, P1819). The page only joins the words."""
         data = envelope.get("data")
         if not isinstance(data, dict) or not isinstance(data.get("commands"), list):
             return envelope
         homes = forms_of(home)
-
-        def homed(token):
-            for form in homes:
-                if isinstance(token, str) and (token == form or token.startswith(form + "/")):
-                    return '"$HOME"' + token[len(form):]
-            return token
-        return dict(envelope, data=dict(data, commands=[[homed(token) for token in command] if isinstance(command, list) else command
-                                                        for command in data["commands"]]))
+        return dict(envelope, data=dict(data, commands=[[shell_word(token, homes) if isinstance(token, str) else token for token in command]
+                                                        if isinstance(command, list) else command for command in data["commands"]]))
 
     @staticmethod
     def _is_masked(words):

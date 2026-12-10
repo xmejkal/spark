@@ -13,6 +13,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import shutil
 import signal
 import socket
@@ -124,6 +125,29 @@ class HttpTransportSettingsTest(unittest.TestCase):
         self.assertEqual(settings.web_origins(), ["http://127.0.0.1:4000", "http://localhost:4000", "http://[::1]:4000"])
         self.assertEqual(settings.web_url("t" * 43), "http://127.0.0.1:4000/#" + "t" * 43)
         self.assertEqual(HttpTransportSettings(host="::1", port=4000).web_url("t"), "http://[::1]:4000/#t")
+
+    def test_the_web_start_line_shows_the_token_only_to_a_terminal_and_stops_when_nothing_can_open_P1819(self):
+        settings, token = HttpTransportSettings(port=4000), "tok" + "e" * 40
+        line, stops = settings.web_start_line(token, shown=True, opened=False)
+        self.assertIn("http://127.0.0.1:4000/#" + token, line)
+        self.assertFalse(stops)
+        line, stops = settings.web_start_line(token, shown=False, opened=True)
+        self.assertIn("opened in your browser", line)
+        self.assertFalse(stops)
+        line, stops = settings.web_start_line(token, shown=False, opened=False)
+        self.assertIn("your own terminal", line)
+        self.assertTrue(stops)
+        for shown, opened in ((False, True), (False, False)):
+            self.assertNotIn(token, settings.web_start_line(token, shown, opened)[0])
+            self.assertNotIn("#", settings.web_start_line(token, shown, opened)[0])
+
+    def test_a_url_file_start_names_the_file_and_never_shows_the_token_even_in_a_terminal_P1819(self):
+        settings, token = HttpTransportSettings(port=4000), "tok" + "e" * 40
+        for shown in (True, False):
+            line, stops = settings.web_start_line(token, shown, opened=False, url_file="/scratch/url.txt")
+            self.assertIn("/scratch/url.txt", line)
+            self.assertNotIn(token, line)
+            self.assertFalse(stops)
 
     def test_the_urls(self):
         settings = HttpTransportSettings(port=4000, secret="abc")
@@ -1612,6 +1636,13 @@ class HttpRoundTripTest(unittest.TestCase):
         self.assertEqual(said.returncode, 0)
         self.assertIn("--online-stop", said.stdout)
 
+    def test_web_help_names_the_dry_run_tools_P1819(self):
+        said = subprocess.run([str(VENV_PYTHON), "-m", "spark_mcp", "--help"], capture_output=True, text=True, timeout=30,
+                              env=dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp")), stdin=subprocess.DEVNULL)
+        words = " ".join(said.stdout.split())  # argparse wraps by COLUMNS
+        self.assertIn("deploy and run-scenario as their dry runs only", words)
+        self.assertNotIn("but deploy", words)
+
     def test_online_stop_with_nothing_online_exits_0(self):
         said = self.run_without_a_token("--online-stop")
         self.assertEqual((said.returncode, said.stdout), (0, ""))
@@ -1685,6 +1716,31 @@ class TheQuitTest(unittest.TestCase):
     def test_between_calls_it_is_the_default_end(self):
         said = self.quit_with("idle")
         self.assertEqual((said.returncode, said.stdout), (-signal.SIGTERM, ""), said.stderr)
+
+
+#: A run of the venv's Python (P1819): `serve_web` with a browser that does not open and a stubbed uvicorn, stderr a pipe.
+WEB_PROBE = """import sys, webbrowser
+from spark_mcp import __main__ as server
+from spark_mcp.http_settings import HttpTransportSettings
+webbrowser.open = lambda url: False
+class Stub:
+    def __init__(self, *a, **k): pass
+    def run(self, **k): print("served")
+server.uvicorn.Config = Stub
+server.uvicorn.Server = Stub
+server.serve_web(HttpTransportSettings(port=int(sys.argv[1])), "/x")
+"""
+
+
+@unittest.skipUnless(VENV_PYTHON.is_file(), "the store's mcp venv is not there; check_commit.mcp_refusal stops the gate")
+class TheWebStartTest(unittest.TestCase):
+    def test_a_start_from_a_pipe_with_no_browser_stops_with_2_and_shows_no_token_P1819(self):
+        said = subprocess.run([str(VENV_PYTHON), "-c", WEB_PROBE, str(free_port())], capture_output=True, text=True, timeout=60,
+                              env=dict(os.environ, PYTHONPATH=str(ROOT / "servers" / "mcp")), cwd=str(ROOT), stdin=subprocess.DEVNULL)
+        self.assertEqual(said.returncode, 2, said.stderr)
+        self.assertNotIn("served", said.stdout)
+        self.assertIn("your own terminal", said.stderr)
+        self.assertNotIn("#", said.stderr)
 
 
 #: A run of the venv's Python: `call_tool` with a stubbed `result_of` (plain assignment, rule T2) that says whether `calling` is set
@@ -2371,9 +2427,21 @@ class WebRunPolicyTest(ScratchStore):
         python = str(home / ".pyenv" / "bin" / "python3")
         agent = {"op": "requirements", "argv": ["--requirements", str(project), "--replies", "<your replies file>"], "why": "for the agent", "effects": [], "needs_yes": False}
         envelope = rules.for_host({"data": {"commands": [[python, "-m", "esptool", "write-flash", "<project>/sim/x.bin", str(home)]]}, "next": [agent]}, home, scripts)
-        self.assertEqual(envelope["data"]["commands"], [['"$HOME"/.pyenv/bin/python3', "-m", "esptool", "write-flash", "<project>/sim/x.bin", '"$HOME"']])
+        self.assertEqual(envelope["data"]["commands"], [['"$HOME"/.pyenv/bin/python3', "-m", "esptool", "write-flash", "'<project>/sim/x.bin'", '"$HOME"']])  # P1819: shell_word quotes the `<`
         self.assertEqual(envelope["next"], [])
         self.assertNotIn(str(home), json.dumps(envelope))
+
+    def test_each_shown_deploy_word_is_shell_quoted_so_a_pasted_line_runs_as_shown_P1819(self):
+        home = Path(self.store.name) / "home"
+        (home / "scripts").mkdir(parents=True)
+        project = home / "p"
+        shutil.copytree(GOLDEN, project)
+        rules = calls.policy(make_policy=calls.WebPolicy(str(project)))
+        words = [str(home / "My $(touch x) 'Board'" / "sim" / "x.bin"), "=x", str(Path(self.store.name) / "out side" / "y.bin")]
+        shown = rules.for_host({"data": {"commands": [words]}, "next": []}, home, home / "scripts")["data"]["commands"][0]
+        line = " ".join(shown)
+        self.assertEqual(shlex.split(line), [words[0].replace(str(home), "$HOME", 1), "=x", words[2]])  # shlex does not expand $HOME
+        self.assertNotIn(str(home), line)
 
     def test_a_passing_dry_run_s_paid_step_carries_the_line_to_paste_from_a_checkout_in_the_home_folder(self):
         """P1691 fix 16: the paid run is a line to copy. It comes from `renderers.copy_line`, so it is None where the checkout lies outside the home folder (a worktree under /tmp)."""
@@ -2714,14 +2782,19 @@ class WebRoundTripTest(unittest.TestCase):
         cls.variable_token = secrets.token_urlsafe(32)  # a Keychain or variable token is never the page's
         env = dict(os.environ, SPARK_HOME=cls.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"), BROWSER="true", SPARK_MCP_TOKEN=cls.variable_token)
         cls.log = Path(cls.store.name) / "server.stderr"
+        cls.url_file = Path(cls.store.name) / "web-url.txt"  # P1819: the start's address with its token, the only place it is written; no browser opens
         with open(cls.log, "w") as stderr:
             cls.process = subprocess.Popen([str(VENV_PYTHON), "-m", "spark_mcp", "--web", "--project", str(cls.project), "--port", str(cls.port),
-                                            "--log-level", "info"], stdout=stderr, stderr=stderr, text=True, env=env, cwd=str(ROOT))
+                                            "--url-file", str(cls.url_file), "--log-level", "info"], stdout=stderr, stderr=stderr, text=True, env=env, cwd=str(ROOT))
         HttpRoundTripTest.wait_until_up.__func__(cls)
-        match = re.search(r"(http://127\.0\.0\.1:\d+)/#(\S+)", cls.log.read_text())
+        for _ in range(100):
+            if cls.url_file.exists() and cls.url_file.read_text().endswith("\n"):
+                break
+            time.sleep(0.1)
+        match = re.search(r"(http://127\.0\.0\.1:\d+)/#(\S+)", cls.url_file.read_text() if cls.url_file.exists() else "")
         if not match:
             cls.tearDownClass()
-            raise AssertionError("no start line: %s" % cls.log.read_text())
+            raise AssertionError("no url file: %s" % cls.log.read_text())
         cls.base, cls.token = match.group(1), match.group(2)
 
     @classmethod
@@ -2843,9 +2916,29 @@ class WebRoundTripTest(unittest.TestCase):
         self.assertEqual((kept["status"], kept["data"]["written"]), ("ok", True), kept)
         self.assertEqual(entries()["resistor-220r"], 7)
 
-    def test_the_log_holds_no_token_after_the_start_line(self):
-        self.client().call("show-layout", {"project": ""})
-        self.assertNotIn(self.token, "\n".join(self.log.read_text().splitlines()[1:]))
+    def test_the_url_file_is_private_and_holds_the_token_and_no_output_does_P1819(self):
+        self.assertEqual(self.url_file.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(self.url_file.read_text(), "%s/#%s\n" % (self.base, self.token))
+        log = self.log.read_text()
+        self.assertNotIn(self.token, log)  # the whole log, the start line too
+        self.assertIn(str(self.url_file), log.splitlines()[0])
+
+    def test_a_url_file_inside_a_git_work_tree_is_refused_naming_the_path_only_P1819(self):
+        work_tree = Path(tempfile.mkdtemp())  # a work tree of its own: the hook runs the suite in a copy that holds no .git
+        self.addCleanup(shutil.rmtree, work_tree, True)
+        (work_tree / ".git").mkdir()
+        inside = work_tree / "web-url-p1819.txt"
+        said = self.run_web("--project", str(self.project), "--port", str(free_port()), "--url-file", str(inside))
+        self.assertEqual(said.returncode, 2, said.stderr)
+        self.assertIn("git work tree", said.stderr)
+        self.assertIn(str(inside), said.stderr)
+        self.assertFalse(inside.exists())
+
+    def test_url_file_is_for_web_only_P1819(self):
+        said = subprocess.run([str(VENV_PYTHON), "-m", "spark_mcp", "--url-file", str(self.url_file)], capture_output=True, text=True, timeout=20,
+                              env=dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp")), cwd=str(ROOT), stdin=subprocess.DEVNULL)
+        self.assertEqual(said.returncode, 2, said.stderr)
+        self.assertIn("--url-file is for --web only", said.stderr)
 
     def run_web(self, *flags):
         env = dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"), BROWSER="true")

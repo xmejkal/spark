@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-16GfEAF+8ReZabNlhcMjJkRXko7l/BcpqAUY3wYaSJI='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-hXKeeEygGyIFmrGTS7XSTWnASAjwCXxIa7jaAeKfyKw='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -1097,7 +1097,7 @@ class WebBridge {
     }
     this.token = this.win.sessionStorage.getItem(TOKEN_KEY);
     if (!this.token)
-      throw new Error("no token: open the address that python -m spark_mcp --web printed");
+      throw new Error("no token. Open the full address with its #token: the one a start in your own terminal prints, or the one in the file of --url-file");
     const surface = new URLSearchParams(this.win.location.search).get("surface");
     if (!surface)
       return { board: false };
@@ -2055,10 +2055,10 @@ function build(doc, mark, unsafeWords) {
   if (mark.text !== undefined)
     el.textContent = mark.text;
   if (mark.markup !== undefined) {
-    const parsed = new DOMParser().parseFromString(`<svg xmlns="${SVG_NAMESPACE}">${mark.markup}</svg>`, "image/svg+xml");
-    if (parsed.getElementsByTagName("parsererror").length > 0)
+    const parsed = parseSvg(`<svg xmlns="${SVG_NAMESPACE}">${mark.markup}</svg>`);
+    if (typeof parsed === "string")
       throw new SceneError(unsafeWords);
-    for (const child of Array.from(parsed.documentElement.children))
+    for (const child of Array.from(parsed.children))
       el.appendChild(doc.importNode(child, true));
   }
   for (const child of mark.children ?? [])
