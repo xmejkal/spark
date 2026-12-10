@@ -319,3 +319,7 @@ test("P1807: the verdict box holds both lines, the counts in light grey; a field
   expect(css).toMatch(/#journey \.verdict-box \.counts-line \{[^}]*color: #C9CDD3;/);
   expect(css).toMatch(/#journey \.field \.hint \{ color: var\(--muted\); font-size: 13px; font-weight: 400; \}/);
 });
+test("P1807 re-look: the tool's description is muted 13 px and a field's label is ink 14 px, as on the board", () => {
+  expect(css).toMatch(/#journey \.description, #journey \.refusal-fix \{ color: #5B6270; margin: 0 0 10px; font-size: 13px; \}/);
+  expect(css).toMatch(/#journey \.field label \{ color: var\(--ink\); font-size: 14px; \}/);
+});

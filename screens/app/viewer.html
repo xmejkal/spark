@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-t/p6VumxvL18VKJOHLXvwnsAB1DQzVxdbyBfTxlvTKg='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-16GfEAF+8ReZabNlhcMjJkRXko7l/BcpqAUY3wYaSJI='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -92,7 +92,8 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .refusal-strip { margin-bottom: 8px; }
 #journey .toolbar { display: flex; gap: 8px; align-items: center; }
 #journey h2 { font-size: 17px; margin: 12px 0 4px; }
-#journey .description, #journey .refusal-fix { color: #5B6270; margin: 0 0 10px; }
+#journey .description, #journey .refusal-fix { color: #5B6270; margin: 0 0 10px; font-size: 13px; }
+#journey .field label { color: var(--ink); font-size: 14px; }
 #journey .field .hint { color: var(--muted); font-size: 13px; font-weight: 400; }
 #journey .field { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; }
 #journey button { min-height: 36px; padding: 0 12px; border: 1px solid var(--border-button); border-radius: var(--radius-button); background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
@@ -3771,7 +3772,7 @@ function formOf(doc, words, fields, goText, send, initial = {}, disabled = false
     const hint = field.kind === "lines" ? [field.item, words.lines].filter(Boolean).join(", ") : field.kind === "json" ? field.item ?? words.json ?? "" : "";
     const label = el("label", field.label);
     if (hint)
-      label.append(el("span", " — " + hint, "hint"));
+      label.append(el("span", (field.label ? " — " : "") + hint, "hint"));
     if (field.required)
       label.append(" *");
     label.htmlFor = id;

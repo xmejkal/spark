@@ -367,3 +367,12 @@ test("P1696: a refusal of another code, or a Keep with no fingerprint (an empty 
   await bare.screen.keep();
   expect(bare.runner.calls[1].values).toEqual({ project_and_items: [[]], seen: "" }); // nothing proves the preview: an empty seen, which Python refuses
 });
+
+test("P1807 re-look: a field whose label is empty shows its help with no leading dash; a label keeps the dash", async () => {
+  const { formOf } = await import("../src/tool_screen");
+  const { doc, El } = await import("./fake_dom");
+  const field = (label: string) => ({ name: "data", label, kind: "json" as const, options: [], required: true, wrap: false, item: null });
+  const hintOf = (label: string) => (formOf(doc, { json: "JSON" }, [field(label)], "Go", () => {}) as unknown as InstanceType<typeof El>).find("hint")[0].textContent;
+  expect(hintOf("")).toBe("JSON");
+  expect(hintOf("Needs")).toBe(" — JSON");
+});

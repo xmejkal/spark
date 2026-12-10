@@ -84,7 +84,8 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .refusal-strip { margin-bottom: 8px; }
 #journey .toolbar { display: flex; gap: 8px; align-items: center; }
 #journey h2 { font-size: 17px; margin: 12px 0 4px; }
-#journey .description, #journey .refusal-fix { color: #5B6270; margin: 0 0 10px; }
+#journey .description, #journey .refusal-fix { color: #5B6270; margin: 0 0 10px; font-size: 13px; }
+#journey .field label { color: var(--ink); font-size: 14px; }
 #journey .field .hint { color: var(--muted); font-size: 13px; font-weight: 400; }
 #journey .field { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; }
 #journey button { min-height: 36px; padding: 0 12px; border: 1px solid var(--border-button); border-radius: var(--radius-button); background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }

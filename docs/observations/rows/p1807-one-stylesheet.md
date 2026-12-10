@@ -32,7 +32,9 @@ then each changed test expectation.
 | 24 | a field's help (the label's hint) was black and 16 px | Chrome look L2 | acted | `tool_screen.ts` puts the hint in `span.hint`: muted, 13 px. Mutation row 12 |
 | 25 | the check screens' run and yes buttons stay green while Preview, Keep and Remove are dark | Chrome look L3 | rejected | the P1790 board draws green there |
 | 26 | the removal screen shows two dark buttons at once (Remove, and Keep requirements.json) | Chrome look L4 | rejected | each is the main action of its own box (the removal question and the page's Keep); the look gives it as a note only |
-| 27 | merge main after P1809 merges | refuter R4 | raised | the lane does it before the push (row 11) |
+| 27 | merge main after P1809 merges | refuter R4 | acted | the lane merged main (P1809, #2614): `viewer.css` keeps both sides' lines (`.outcome p`, `.refusal-strip`, `.refusal-fix` beside `.description`), and the bundle is rebuilt |
+| 28 | on needs-set the field label read "— JSON *": the label is empty there and the help added " — " anyway | Chrome re-look | acted | `formOf` writes the dash only when the field has a label. A `tool_screen.test.ts` test, failing first |
+| 29 | the board draws the tool's description muted 13 px and a field's label in ink 14 px. The build drew both 16 px | Chrome re-look | acted | `#journey .description` gets 13 px, and `#journey .field label` gets ink 14 px. A `shell.test.ts` test, failing first |
 
 ## Changed test expectations
 
