@@ -19,6 +19,10 @@ The status and the close also print two lines (P1020): the inflow, "filed in 7 d
 GraphQL query of two searches, and the retro's age, "last retro: R11, D days ago", from scrum/RETROSPECTIVES.md. Either
 one slipping puts the close at risk. The close ends with the time it was written (P1749). The status names each Discovery or Design card more than
 7 days in its stage in one line marked `!` (P1750, R12.3); the close is not at risk over it.
+
+The status also shows a view of the release (P1838), from the same board read, with no new query: `next:`, the
+release's done count and open cards, the cards new since the last close with the bugs found, and the last walk of each
+phase from `walks.jsonl` in the store (P1839 writes it). Each block that cannot run says so alone.
 """
 
 import argparse
@@ -325,8 +329,8 @@ def _block(name, make):
     """make()'s lines, or one '!' line that says this block could not run and why: one block failing hides no other (P1838)."""
     try:
         return make()
-    except Exception as broken:  # W1: a look not made is could-not-run
-        return ["  ! %s: %s — %s" % (name, COULD_NOT_RUN, broken or type(broken).__name__)]
+    except Exception as failed:  # W1: a look not made is could-not-run
+        return ["  ! %s: %s — %s" % (name, COULD_NOT_RUN, failed or type(failed).__name__)]
 
 
 def view_lines(spark, today, since=None, walked=None):
@@ -725,6 +729,9 @@ STATUS_HELP = ("print the state of both boards: the gate's verdict, the cards in
                "closed: M' counts the issues of spark's repository filed and closed in the last 7 days in UTC, and "
                "'last retro: R11, D days ago' names the newest retro in scrum/RETROSPECTIVES.md. Each is marked '!' "
                "when it puts the close at risk or could not be read (could-not-run). "
+               "Above 'in flight', one view of the release from the same board read (P1838): 'next:' the open card nearest Done that "
+               "waits on nobody, 'release …: D of N done' with its open cards, 'new since <last close>' the cards filed "
+               "since and the bugs found among them, and 'last walked' each phase's last walk, read from walks.jsonl in the store. "
                "With under 10 GB free in the temp folder's disk, a last line "
                "'disk: low — …' says so. It always exits 0, since a session start must never fail")
 CLOSE_HELP = ("post the day's one status update to spark's board: the line, then what is in flight and what waits on the "

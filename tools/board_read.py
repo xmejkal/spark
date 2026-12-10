@@ -34,7 +34,7 @@ PROJECTS = "query($login:String!){%s user(login:$login){projectsV2(first:100){no
 #: and an issue's number, title, body, when it was filed, whether it closed and why (createdAt closed stateReason, P1838; P1837 reads them too), repository, labels and parent story, and the four fields the limits and the status read, each asked by its name — a renamed field answers null, which is
 #: a card with no Status (check_backlog.no_status_on). A draft or a pull request answers an empty content.
 QUERY = """query($login:String!,$number:Int!,$after:String){%s user(login:$login){projectV2(number:$number){id
- items(first:100,after:$after){totalCount pageInfo{hasNextPage endCursor} nodes{id content{... on Issue{number title body createdAt closed stateReason repository{name} labels(first:10){nodes{name}} parent{number closed}}}
+ items(first:100,after:$after){totalCount pageInfo{hasNextPage endCursor} nodes{id content{... on Issue{number title createdAt closed stateReason body repository{name} labels(first:10){nodes{name}} parent{number closed}}}
   status:fieldValueByName(name:"Status"){... on ProjectV2ItemFieldSingleSelectValue{name updatedAt}}
   slice:fieldValueByName(name:"Slice"){... on ProjectV2ItemFieldSingleSelectValue{name}}
   waitingOn:fieldValueByName(name:"Waiting on"){... on ProjectV2ItemFieldSingleSelectValue{name}}
