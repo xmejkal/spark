@@ -15,6 +15,7 @@ from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Oper
 from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS, SKIPPED
 from spark.core.renderers import JsonDocument
 from spark.core.result import Finding, NextStep, OperationResult
+from spark.core.text_guards import plural
 from spark.core.zone_time import stamp
 from spark.firmware.firmware_check import check_step
 from spark.design import loader
@@ -83,12 +84,6 @@ BLIND_FINDING = '"%s" could not look.'
 RUN_AGAIN_FIX = "Read what the page says under it, then press Run the checks again."
 NOTHING_ASKED_FINDING = ("No check had anything to look at, so nothing is known about the design.",
                          "Build the board first, then press Run the checks again.")
-
-
-def plural(count, forms):
-    """`forms` (singular, plural) for `count`, filled in with it when the form holds a `%d`."""
-    form = forms[0] if count == 1 else forms[1]
-    return form % count if "%d" in form else form
 
 
 def kind_of(result):

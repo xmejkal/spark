@@ -22,8 +22,7 @@ from spark.firmware.project_secrets import FIRMWARE_FOLDER, is_secret_path
 from spark.records.check_record import CheckRecordStore, answer_saved
 
 # --- MVP ---
-#: The notes and lines of the answer, one sentence each.
-NO_TESTS_NOTE = "no tests/ folder: this project has no own tests"
+#: The lines of the answer, one sentence each. No tests/ folder is `data.tests.state` and one line, never a note too (P1744).
 #: The folders the free checks read, which the check record hashes and its older line names, and the keys of `data` it keeps.
 INPUTS, KEPT_KEYS = (FIRMWARE_FOLDER + "/", TESTS_FOLDER + "/"), ("imports", "tests", "pin_map")
 IMPORTS_LINE, IMPORTS_NOT_CHECKED_LINE = "imports: %d of %d imported", "imports: not checked (no firmware/ folder)"
@@ -71,13 +70,13 @@ after `import pins [as p]`, and each name of `from pins import X`. A name the ma
 with its file and line), and a file or a map that does not parse is could-not-run (`pin_map_not_read`). A use it cannot compare
 (`from pins import *`, the module used as a value, a module name that the file binds another way too) is an assumption,
 counted in the result line, never a pass. It compares names only. It never sees whether the pin is wired, right or used right.
-`data.pin_map` holds `used`, `missing`, `not_compared` and `names` (the names that firmware/pins.py binds, which `flow.py show` compares to say that they changed), and `has_map`: false, only when firmware/pins.py is not there.
+`data.pin_map` holds `used` (places), `used_names` (each name once, with `in_map`), `missing`, `not_compared` and `names` (the names that firmware/pins.py binds, which `flow.py show` compares to say that they changed), and `has_map`: false, only when firmware/pins.py is not there. The answer alone (never the record) adds the page's words: `heading_on_page`, and `unused_names` with `unused_on_page` when the map holds names the firmware does not use.
 
 The own tests are PROJECT/tests, run with unittest in a process of their own (`own_tests_child.py`), %g s at most.
 The tests' code runs on this machine too, in the project folder, and can write files there: spark writes only its record. The
 answer's `data.tests` holds `passed` of `total` and the ids of the tests that failed. A failed or raising test is a problem
 (`own_test_failed`). A run that timed out, gave no count or ran no test is could-not-run (`own_tests_not_run`), never ok. No
-tests/ folder is a note and `data.tests.state` `none-recorded`. A test that passes proves what it asserts, on this machine,
+tests/ folder is `data.tests.state` `none-recorded`, said once (no note). A test that passes proves what it asserts, on this machine,
 and never the wiring.""" % (IMPORT_TIMEOUT_S, OWN_TESTS_TIMEOUT_S)
 
 
@@ -95,7 +94,7 @@ class CheckFirmware(Operation):
     `total`, `failed` and `skipped` only when recorded), `pin_map` (the PinMapUses' `to_data`) and `statuses` (the outcome of the findings of each of
     `imports`, `tests` and `pin_map`: an envelope outcome, never a module's status). A module not imported, a failed
     own test and a pin name that the map lacks are problems; a firmware/
-    that is not there and a run of tests that gave no count are could-not-run, never ok; a project with no tests/ is a note.
+    that is not there and a run of tests that gave no count are could-not-run, never ok; a project with no tests/ is `none-recorded`, no note.
     It reads files, runs children on this machine and writes one file, the check record (P1209): `data.written` says
     whether this run wrote it, and a write that failed is a note and a line, never a finding.
     """
@@ -130,11 +129,11 @@ class CheckFirmware(Operation):
         imports = self.imports_of(modules, unchecked)
         data = {"project": str(project), "imports": imports, "modules": modules, "tests": self.tests_data(tests), "pin_map": pins.to_data(),
                 "statuses": {block: OperationResult(None, found).status() for block, found in groups.items()}}
-        notes = [{"subject": TESTS_FOLDER, "sentence": NO_TESTS_NOTE}] if tests.state == NONE_RECORDED else None
         kept_lines = self.result_lines(imports, tests, data["pin_map"])
-        result = OperationResult(data, findings, lines=self.module_lines(modules) + kept_lines, notes=notes,
+        result = OperationResult(data, findings, lines=self.module_lines(modules) + kept_lines,
                                  assumptions=pins.assumptions() or None)
-        return self.keep(project, result, kept_lines, outside)
+        saved = self.keep(project, result, kept_lines, outside)  # the record first: it keeps facts, never the page's words
+        return saved._replace(data=dict(saved.data, pin_map=dict(saved.data["pin_map"], **pins.page_words())))
 
     def keep(self, project, result, kept_lines, outside):
         """`result` with `data.written`, after its check record is saved (P1209): its status, the data of KEPT_KEYS and

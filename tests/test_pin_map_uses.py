@@ -213,11 +213,50 @@ class TheFilesTest(unittest.TestCase):
 class TheDataAndTheLineTest(unittest.TestCase):
     def test_the_data_holds_the_uses_and_the_places(self):
         uses = read({"main.py": "import pins\nx = pins.JOY\nf(pins)\n"})
-        self.assertEqual(uses.to_data(), {"state": "recorded", "used": 1,
+        self.assertEqual(uses.to_data(), {"state": "recorded", "used": 1, "used_names": [{"name": "JOY", "in_map": False}],
                                           "missing": [{"name": "JOY", "file": "firmware/main.py", "line": 2}],
                                           "not_compared": [{"file": "firmware/main.py", "line": 3,
                                                             "form": "uses the pin map as a value, so the names it reaches are not compared"}],
                                           "names": ["LED"]})
+
+    def test_used_names_holds_each_name_once_sorted_and_says_whether_the_map_has_it(self):
+        uses = read({"main.py": "import pins\nx = pins.LED\ny = pins.LED\nz = pins.A\n", "ui.py": "from pins import JOY_SW\n"},
+                    pins="LED = 2\nA = 3\n")
+        self.assertEqual(uses.used, 4)  # places, not names
+        self.assertEqual(uses.to_data()["used_names"],
+                         [{"name": "A", "in_map": True}, {"name": "JOY_SW", "in_map": False}, {"name": "LED", "in_map": True}])
+
+    def test_with_no_pins_py_no_used_name_is_in_the_map(self):
+        uses = read({"main.py": MAIN}, pins=None)
+        self.assertEqual(uses.to_data()["used_names"], [{"name": "JOY_SW", "in_map": False}])
+
+    def test_not_checked_data_has_no_used_names(self):
+        self.assertNotIn("used_names", read(None).to_data())
+
+
+class ThePageWordsTest(unittest.TestCase):
+    """The page's words and the names it folds (P1744): Python's, so the page writes no sentence."""
+
+    def test_one_name_is_said_in_the_singular_and_two_in_the_plural(self):
+        self.assertEqual(read({"main.py": MAIN}).page_words()["heading_on_page"], "Firmware uses 1 pin name")
+        two = read({"main.py": MAIN + "Pin(pins.LED)\n"})
+        self.assertEqual(two.page_words()["heading_on_page"], "Firmware uses 2 pin names")
+
+    def test_the_names_the_firmware_does_not_use_are_listed_and_counted(self):
+        pins = "".join("N%d = %d\n" % (each, each) for each in range(8))
+        words = read({"main.py": "import pins\nx = pins.N0\ny = pins.N1\n"}, pins=pins).page_words()
+        self.assertEqual(words["unused_names"], ["N%d" % each for each in range(2, 8)])
+        self.assertEqual(words["unused_on_page"], "6 other pin names in pins.py")
+
+    def test_one_unused_name_is_singular(self):
+        self.assertEqual(read({"main.py": "import pins\nx = pins.LED\n"}, pins="LED = 1\nB = 2\n").page_words()["unused_on_page"],
+                         "1 other pin name in pins.py")
+
+    def test_with_every_name_used_there_is_no_unused_word(self):
+        self.assertEqual(set(read({"main.py": "import pins\nx = pins.LED\n"}).page_words()), {"heading_on_page"})
+
+    def test_a_map_not_read_has_no_page_words(self):
+        self.assertEqual(read(None).page_words(), {})
 
     def test_the_data_of_a_map_that_was_not_read_holds_only_why(self):
         uses = read(None)
