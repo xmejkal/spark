@@ -25,6 +25,20 @@ TODAY = dt.date(2026, 10, 7)
 BODY = "### Needed by\n\nthe PO\n\n### Value proven by\n\nx\n"
 
 
+def setUpModule():
+    """P1838: main(["status"]) reads walks.jsonl from the store and asks git about a walk's commit; no test touches the PO's store or git."""
+    global _env, _kept
+    _env = mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()})
+    _env.start()
+    _kept = board.on_origin_main
+    board.on_origin_main = lambda commit: True
+
+
+def tearDownModule():
+    board.on_origin_main = _kept
+    _env.stop()
+
+
 def without_disk(text):
     """`text` without the disk line (P435): it follows the real free space, which these tests do not set."""
     return "".join(line for line in text.splitlines(keepends=True) if not line.startswith("disk:"))
@@ -556,10 +570,11 @@ class TheWholeBoardTest(unittest.TestCase):
         with mock.patch.object(board, "_gh", gh), mock.patch.object(board, "work_days", return_value=set()), \
                 contextlib.redirect_stdout(out):
             self.assertEqual(board.main(["status"]), 0)
-        self.assertEqual(without_disk(out.getvalue()).splitlines()[:3], [
+        lines = without_disk(out.getvalue()).splitlines()
+        self.assertEqual(lines[:2], [
             "spark — 101 open, the limits hold · trial check 2026-11-02",
-            "  ! the bin's board could not be read (it holds 25 items, 2 were read) — its cards were not counted or checked",
-            "  in flight: nothing"])
+            "  ! the bin's board could not be read (it holds 25 items, 2 were read) — its cards were not counted or checked"])
+        self.assertIn("  in flight: nothing", lines)  # P1838: the status view's lines (new, last walked) come before it
 
     def test_the_query_pages_the_items(self):
         self.assertIn("items(first:100,after:$after){totalCount pageInfo{hasNextPage endCursor}", board_read.QUERY)
