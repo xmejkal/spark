@@ -1,0 +1,50 @@
+[
+ {
+  "file": "tools/measure.py",
+  "name": "P1850 U4: a library imports an Operation module and passes (test_architecture test_u4_a_library_module_imports_no_module_that_defines_an_operation)",
+  "find": "imports_of(source.tree) & known.operation_modules",
+  "replace": "set() & known.operation_modules"
+ },
+ {
+  "file": "tools/measure.py",
+  "name": "P1850 U4: an Operation module counts as a library (same test, the planted other_op)",
+  "find": "stem in known.operation_modules or ",
+  "replace": ""
+ },
+ {
+  "file": "tools/measure.py",
+  "name": "P1850 U4: the tables count as libraries (same test, the planted a_operations and __init__)",
+  "find": "file.endswith((\"/__init__.py\", \"_operations.py\"))",
+  "replace": "False"
+ },
+ {
+  "file": "tools/measure.py",
+  "name": "P1850 U4: the runner counts as a library (same test, the planted catalogue_runner)",
+  "find": "(\"scripts/spark/operation_catalogue.py\", \"scripts/spark/core/catalogue_runner.py\")",
+  "replace": "(\"scripts/spark/operation_catalogue.py\",)"
+ },
+ {
+  "file": "tools/measure.py",
+  "name": "P1850 C5: an error on CodedMessageError counts as a breach (test_architecture test_c5_an_exception_off_coded_message_error_is_a_breach_and_a_new_one_fails)",
+  "find": " and node.name not in known.coded",
+  "replace": ""
+ },
+ {
+  "file": "tools/measure.py",
+  "name": "P1850 C5: ValueMessageError, the base, counts as a breach (same test)",
+  "find": " and node.name != VALUE_MESSAGE",
+  "replace": ""
+ },
+ {
+  "file": "tools/measure.py",
+  "name": "P1850 C5: only the base itself is coded, not what sits below it (same test, the planted DeepError)",
+  "find": "subclasses_of(scripts, {CODED})",
+  "replace": "{CODED}"
+ },
+ {
+  "file": "tools/measure.py",
+  "name": "P1850 C5: the rule does not run (same test)",
+  "find": "raw_value_message, error_off_coded,",
+  "replace": "raw_value_message,"
+ }
+]

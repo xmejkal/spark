@@ -29,6 +29,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tools"))
 
 import doc_blocks  # noqa: E402
+import measure  # noqa: E402
 import parts  # noqa: E402
 from fakes import FakeOutsideWorld  # noqa: E402
 from planted_tree import planted  # noqa: E402
@@ -58,17 +59,9 @@ OFF_THE_CORE = ("--install", "--on", "check_vendor_pins.py")
 
 def operation_classes(root):
     """The names of the classes under `root`/scripts/spark (stand_in/ aside) whose bases reach `Operation`, read by base
-    name and transitively, Operation itself left out."""
-    classes = [(node.name, {base.id if isinstance(base, ast.Name) else base.attr for base in node.bases
-                            if isinstance(base, (ast.Name, ast.Attribute))})
-               for path in sorted((root / "scripts" / "spark").rglob("*.py")) if "stand_in" not in path.parts
-               for node in ast.walk(ast.parse(path.read_text())) if isinstance(node, ast.ClassDef)]
-    found = {"Operation"}
-    while True:
-        more = {name for name, bases in classes if bases & found} - found
-        if not more:
-            return found - {"Operation"}
-        found |= more
+    name and transitively, Operation itself left out (P1850: `measure.subclasses_of`, one copy of the walk)."""
+    paths = [path for path in sorted((root / "scripts" / "spark").rglob("*.py")) if "stand_in" not in path.parts]
+    return measure.subclasses_of(measure.sources_of(root, paths), {"Operation"}) - {"Operation"}
 
 
 def imported_modules(tree):
