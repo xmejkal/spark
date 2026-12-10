@@ -1,0 +1,56 @@
+[
+ {
+  "file": "scripts/spark/checks/check.py",
+  "name": "PhysicsCheck keeps no fix (P1790)",
+  "find": "unmeasured=of(NEEDS_MEASUREMENT)), fixes=[f.fix for f in findings if f.severity == PROBLEM])",
+  "replace": "unmeasured=of(NEEDS_MEASUREMENT)), fixes=[])"
+ },
+ {
+  "file": "scripts/spark/checks/check_design.py",
+  "name": "a skipped row gives the chat's reason (P1790)",
+  "find": "return DID_NOT_RUN % SKIPPED_ON_PAGE[missing[0]]",
+  "replace": "return DID_NOT_RUN % result[\"reason\"]"
+ },
+ {
+  "file": "scripts/spark/checks/check_design.py",
+  "name": "the counts are always singular (P1790)",
+  "find": "form = forms[0] if count == 1 else forms[1]",
+  "replace": "form = forms[0]"
+ },
+ {
+  "file": "scripts/spark/checks/check_design.py",
+  "name": "a run with problems says all fine (P1790)",
+  "find": "    if counts[PROBLEMS]:\n        return plural(counts[PROBLEMS], FOUND_PROBLEM)",
+  "replace": "    if False:\n        return plural(counts[PROBLEMS], FOUND_PROBLEM)"
+ },
+ {
+  "file": "scripts/spark/checks/check_design.py",
+  "name": "a fix that names a script is shown on the page (P1790)",
+  "find": "if \".py\" not in fix and \" --\" not in fix:",
+  "replace": "if True:"
+ },
+ {
+  "file": "scripts/spark/flow/phase_steps.py",
+  "name": "an older design record keeps the design step off the home (P1790)",
+  "find": "design.state == RECORDED and design.current",
+  "replace": "design.state == RECORDED"
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "the simulate's NOW asks Claude, not the button (P1790)",
+  "find": "if now.phase == flow_codes.SIMULATE else",
+  "replace": "if now.phase != flow_codes.SIMULATE else"
+ },
+ {
+  "file": "screens/src/design_check_view.ts",
+  "name": "a problem shows no fix line (P1790)",
+  "find": "if (typeof fixes[i] === \"string\" && fixes[i] !== \"\") lines.append(",
+  "replace": "if (false) lines.append("
+ },
+ {
+  "file": "screens/src/check_view.ts",
+  "name": "the firmware button stays first after a problem (P1790)",
+  "find": "anyway === \"\" ? [...next, again] : [again, ...next]",
+  "replace": "[...next, again]"
+ }
+]

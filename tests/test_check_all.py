@@ -1193,8 +1193,7 @@ class TheCheckListItselfTest(unittest.TestCase):
         #   physics_board — the netlist that `physics_check` reads (P708): a Value, not a check.
         #   check_design, checks_operations — check_all as an Operation on the core and its table (P804): the runner's frontend.
         # `check_spine` (it BUILDS a design) and `check_commit` (it measures a commit) are not in the area.
-        #   design_page_words — the words of the design checks page (P1790): a table and its sentences, not a check.
-        NOT_A_CHECK = {"__init__", "check", "check_codes", "checked_folder", "check_design", "checks_operations", "physics_board", "design_page_words"}
+        NOT_A_CHECK = {"__init__", "check", "check_codes", "checked_folder", "check_design", "checks_operations", "physics_board"}
         on_disk = {path.stem for path in (ROOT / "scripts" / "spark" / "checks").glob("*.py")} - NOT_A_CHECK
 
         wired = set()

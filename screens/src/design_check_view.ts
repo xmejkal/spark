@@ -1,6 +1,6 @@
 // The body of the design checks page (P1790): `check-design` drawn as a verdict line, a counts line and one row for each check, inside `CheckView`
 // (check_view.ts). The view holds no sentence, no count and no verdict: the verdict, the counts and every row's name and second line are Python's
-// (`design_page_words`, which the server puts in place of the chat's), a row's mark comes from its `status` alone, and the labels ("Problem:", "Fix:",
+// (`check_design.py`'s page words, which the server puts in place of the chat's), a row's mark comes from its `status` alone, and the labels ("Problem:", "Fix:",
 // the screen reader's marks) are the shell's `data-design-*`. A fix shows only where Python gave its page form (`fixes_on_page`).
 import type { CheckBody } from "./check_view";
 import { rowsOf, text, valueOf } from "./view_parts";

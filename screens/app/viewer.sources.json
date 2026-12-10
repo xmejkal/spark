@@ -11,7 +11,7 @@
     "src/check_view.ts": "3bf9930a71b362502a6b46d50314931ada230023ae64a8336c7cf8d92c6c567d",
     "src/context_sink.ts": "3f12f3098d0dba87af6660203788b8e2f0bd2849b23d8f6843ee3317823ab45e",
     "src/deploy_view.ts": "de27d3534a16d6ce7c5d737d68e400d41b00c19f19c5d98efbacaba572ec5f67",
-    "src/design_check_view.ts": "1d07ecdd393519dddb45cabdcae08ca5daad2bcf67aa900fb3087d07b398eec1",
+    "src/design_check_view.ts": "8d12adaa7119f638dbc1c02b274c0ea87847b51347e3bf1dc75584b9c4a44ff0",
     "src/drag.ts": "3f48001514127fbfd22b8758b8f7e6437a2afe49720e11694e7b5c27394725e7",
     "src/drag_view.ts": "7f460809e2df8904f67a628c6f13419682714a1adb5555b722543da12da200d6",
     "src/drawer_view.ts": "215916955b1031bd068808332a91782dc0be1bf6b4e7f8230fcc4f7faa9fa88b",

@@ -12,9 +12,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 
-from spark.checks import check, check_codes, design_page_words as words  # noqa: E402
+from spark.checks import check, check_design as words  # noqa: E402
 from spark.firmware.firmware_check import check_step  # noqa: E402
-from spark.core.result import Finding, OperationResult  # noqa: E402
+from spark.core.result import OperationResult  # noqa: E402
 from spark_mcp import calls  # noqa: E402
 
 #: The screens' fixtures (P1790): check-design's answer as the `--web` page gets it, from the words above (screens/tests/design_check_view.test.ts reads them).
@@ -147,17 +147,20 @@ class VerdictTest(unittest.TestCase):
 
 class FindingsTest(unittest.TestCase):
     def test_each_finding_gets_its_page_pair_and_none_names_a_script(self):
-        results = [result("physics", "problems", problems=["a", "b"], unchecked=[]), result("buildability", "could-not-run")]
-        found = [Finding.of("problems", "physics", check_codes.CHECK_FOUND_PROBLEMS, "2 problem(s)"),
-                 Finding.of("could-not-run", "buildability", check_codes.CHECK_COULD_NOT_LOOK, "x"),
-                 Finding.of("could-not-run", None, check_codes.NOTHING_ASKED, "y")]
-        made = words.page_findings(found, results)
+        results = [result("physics", "problems", problems=["a", "b"], unchecked=[]), result("buildability", "could-not-run"), ok("vendor-truth")]
+        made = words.page_findings(check.findings_of(results), results)
         self.assertEqual(made[0].on_page[0], '"The board obeys physics" found 2 problems.')
         self.assertEqual(made[1].on_page[0], '"Holes take their pins, packages hold their values" could not look.')
-        self.assertTrue(made[2].on_page[0].startswith("No check had anything"))
         for one in made:
             self.assertNotIn("check_all", one.on_page[1])
             self.assertIn("Run the checks again", one.on_page[1])
+
+    def test_a_run_that_was_asked_nothing_has_its_own_pair(self):
+        results = [skipped(each.name) for each in check.CHECKS]
+        made = words.page_findings(check.findings_of(results), results)
+        self.assertEqual(len(made), 1)
+        self.assertTrue(made[0].on_page[0].startswith("No check had anything"))
+        self.assertNotIn("check_all", made[0].on_page[1])
 
 
 def fixture_cases():
