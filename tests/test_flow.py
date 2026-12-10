@@ -3817,6 +3817,16 @@ class TheDeployReaderTest(FlowTest):
         self.assertIsNone(said["data"]["deploy"])
         self.assertEqual(said["data"]["guide"]["now"]["phase"], "deploy")
 
+    def test_a_look_record_puts_the_last_look_before_the_look_first_ask_P1758(self):
+        project = a_deploy_project()
+        CheckRecordStore(project, "look").save(
+            ["sim/flash-with-firmware.bin", "requirements.json"], "2026-12-10T14:02:00+01:00",
+            {"status": "could-not-run", "data": {"codes": ["no_port"]}, "lines": ["no board is on USB"]})
+        said, _ = show(project)
+        self.assertEqual(deploy_of(said)["says"][0], "The last look, 10 Dec 2026, 14:02, could-not-run: no board is on USB.")
+        self.assertEqual(deploy_of(said)["says"][1:], ["Ask Claude to look at the board first (/spark:deploy).", "Claude then gives you the deploy line. Run it in your "
+                         "terminal and type yes, unless you gave Claude a standing yes for this board."])
+
     def test_ready_seen_on_the_image_now_is_ok_with_a_tick_and_nothing_is_now(self):
         said, code = show(a_board_log(a_deploy_project(), "ready seen", SEEN_SENTENCE))
         self.assertEqual((code, deploy_of(said)["status"], deploy_of(said)["mark"]), (0, "ok", "✓"))

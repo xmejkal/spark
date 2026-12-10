@@ -32,6 +32,10 @@ CURRENT = "%s, %s: %s."
 CURRENT_NOT_OK = "%s, %s, %s: %s. Ask Claude to go through them with you."
 #: How the result lines of a current record, and the inputs of an older one, are joined.
 LINES_JOIN, INPUTS_JOIN = "; ", " or "
+#: The chat's line of the last look (P1758): a current record, one of another image, one that cannot be read.
+LOOK_SAID = "The last look, %s, %s: %s."
+LOOK_OLDER = "The last look, %s, was of another image."
+LOOK_NOT_READ = "The last look's record cannot be read: %s."
 #: NOW's text of the design checks (P1341), while no check-design record is current: a head by the record's state (none,
 #: older, or unread with its why, in the shape of NOT_READ), the gloss and one ask. "The design checks" in full, never
 #: "them" or "free": on the firmware's NOW the free checks are named just before it (THIN_MAIN_RULE).
@@ -62,6 +66,23 @@ def read_check(project, name):
     with. `check-design` saves with none (P1255): harmless only because none of its inputs is under firmware/, which a
     test pins."""
     return CheckRecordStore(project, name, leave_out=is_secret_path).read()
+
+
+def read_look(project):
+    """The CheckRecord of the look in `project` (P1758): the literal name, so the flow imports no bench Operation."""
+    return read_check(project, "look")
+
+
+def look_line(check):
+    """The last look's sentence of the CheckRecord `check`, or None with no record: its time, status and lines when current, only its
+    time when it is of another image (it says nothing of the board), or why it cannot be read."""
+    if check.state == NONE_RECORDED:
+        return None
+    if check.state == NOT_CHECKED:
+        return LOOK_NOT_READ % check.why
+    if not check.current:
+        return LOOK_OLDER % day_and_time(check.at)
+    return LOOK_SAID % (day_and_time(check.at), check.status, LINES_JOIN.join(check.lines))
 
 
 def said_of(check, label):

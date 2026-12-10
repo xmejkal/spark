@@ -264,6 +264,42 @@ class TheFirmwareTickTest(unittest.TestCase):
                 self.assertIsNone(self.status_of(with_record(a_project(), status)))
 
 
+class TheLookLineTest(unittest.TestCase):
+    """P1758 #2497 PR 2: the last look's line (`look_line`) says the look's check record in one sentence, from the record alone."""
+
+    def a_project(self, image=b"an image"):
+        project = Path(tempfile.mkdtemp()) / "lamp"
+        (project / "sim").mkdir(parents=True)
+        (project / "requirements.json").write_text('{"board": "xiao-esp32-c6"}\n')
+        (project / "sim" / "flash-with-firmware.bin").write_bytes(image)
+        return project
+
+    def kept(self, project, status="could-not-run", lines=("no board is on USB",)):
+        inputs = ["sim/flash-with-firmware.bin", "requirements.json"]
+        CheckRecordStore(project, "look").save(inputs, AT, {"status": status, "data": {"codes": ["no_port"]}, "lines": list(lines)})
+        return project
+
+    def line(self, project):
+        return checks_reading.look_line(checks_reading.read_look(project))
+
+    def test_no_record_is_no_line(self):
+        self.assertIsNone(self.line(self.a_project()))
+
+    def test_a_current_record_says_its_time_its_status_and_its_lines(self):
+        self.assertEqual(self.line(self.kept(self.a_project())), "The last look, %s, could-not-run: no board is on USB." % day_and_time(AT))
+
+    def test_a_record_of_another_image_says_so_and_nothing_about_the_board(self):
+        project = self.kept(self.a_project())
+        (project / "sim" / "flash-with-firmware.bin").write_bytes(b"another image")
+        self.assertEqual(self.line(project), "The last look, %s, was of another image." % day_and_time(AT))
+
+    def test_an_unreadable_record_says_why(self):
+        project = self.a_project()
+        (project / ".spark").mkdir()
+        (project / ".spark" / "look.json").write_text("{")
+        self.assertEqual(self.line(project), "The last look's record cannot be read: the check record is no JSON.")
+
+
 class TheDesignLineTest(unittest.TestCase):
     """P1255: the Design checks' line, `design_line`, says the check-design record in one sentence from the record alone
     (`said_of`), and runs nothing (`test_the_reader_runs_nothing` reads this module)."""
