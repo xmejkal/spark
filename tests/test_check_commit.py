@@ -518,8 +518,8 @@ class TheGateWalksTheJourneyTest(unittest.TestCase):
         code, said, steps, walks = self.run_gate({"scripts/a.py": "A = 2\n"}, walked=failed)
         self.assertEqual(code, check_commit.EXIT_PROBLEMS, said)
         self.assertEqual(steps, ["archive", "checks", "rows", "walk", "gate"])
-        self.assertIn('walk: FAIL at "check the firmware" (firmware)', said)
-        self.assertIn("walk: picture at <store>/walk-fail.png", said)
+        self.assertIn('walk: failed — at "check the firmware" (firmware)', said)
+        self.assertIn("walk: picture at <store>/walk-fail.png; repeat it with: python3 tools/browser_walk.py", said)
         self.assertNotIn("as committed", said)
         self.assertEqual({line["step"]: line["result"] for line in walks}, {"build": "passed", "firmware": "failed"})
 
@@ -528,6 +528,12 @@ class TheGateWalksTheJourneyTest(unittest.TestCase):
         code, said, steps, walks = self.run_gate({"scripts/a.py": "A = 2\n"}, walked=cannot)
         self.assertEqual(code, check_commit.EXIT_COULD_NOT_RUN, said)
         self.assertIn("could not run: the browser walk — the server did not start: port taken; no walk line is kept", said)
+        self.assertEqual((steps, walks), (["archive", "checks", "rows", "walk", "gate"], []))
+
+    def test_a_result_that_is_not_passed_is_never_a_pass(self):
+        odd = browser_walk.WalkResult("maybe", {}, [], "", 1.0)
+        code, said, steps, walks = self.run_gate({"scripts/a.py": "A = 2\n"}, walked=odd)
+        self.assertEqual(code, check_commit.EXIT_COULD_NOT_RUN, said)
         self.assertEqual((steps, walks), (["archive", "checks", "rows", "walk", "gate"], []))
 
     def test_a_missing_bun_exits_2_before_the_walk_and_the_suite(self):
@@ -539,7 +545,7 @@ class TheGateWalksTheJourneyTest(unittest.TestCase):
     def test_a_docs_only_change_says_walk_not_run_and_has_no_walk_step(self):
         code, said, steps, walks = self.run_gate({"docs/n.md": "y\n"})
         self.assertEqual(code, check_commit.EXIT_OK, said)
-        self.assertIn("walk: not run — this push changes nothing it walks", said)
+        self.assertIn("walk: not run — this push changes no file the page, the build or the walk reads", said)
         self.assertNotIn("walk", steps)
         self.assertEqual(walks, [])
 

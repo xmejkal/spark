@@ -80,8 +80,8 @@
  {
   "file": "tools/check_commit.py",
   "name": "P1839: a failed walk does not stop the push (TheGateWalksTheJourneyTest)",
-  "find": "walk-fail.png\")\n                    return EXIT_PROBLEMS",
-  "replace": "walk-fail.png\")\n                    pass"
+  "find": "browser_walk.py\")\n                    return EXIT_PROBLEMS",
+  "replace": "browser_walk.py\")\n                    pass"
  },
  {
   "file": "tools/check_commit.py",
@@ -100,5 +100,23 @@
   "name": "P1839: a skipped walk is silent (TheGateWalksTheJourneyTest)",
   "find": "elif (scratch / browser_walk.SCRIPT).is_file():",
   "replace": "elif False:"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1839: a result that is not passed is read as a pass (TheGateWalksTheJourneyTest, review R1)",
+  "find": "if walked.result != browser_walk.PASSED:",
+  "replace": "if walked.result == \"could-not-run\":"
+ },
+ {
+  "file": "tools/browser_walk.py",
+  "name": "P1839: a green exit that missed a recorded phase is a pass (ParseTest, review R2)",
+  "find": "if code == 0 and missing:",
+  "replace": "if False:"
+ },
+ {
+  "file": "tools/browser_walk.py",
+  "name": "P1839: a server that ignores SIGTERM is not killed (StopServerTest, review R3)",
+  "find": "os.killpg(server.pid, signal.SIGKILL)",
+  "replace": "os.killpg(server.pid, 0)"
  }
 ]

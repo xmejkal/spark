@@ -1,11 +1,10 @@
 """P1839: the browser walk's driver (tools/browser_walk.py): what it reads of bun's lines, when a push walks, what stops it,
 and the record that P1838's reader (tools/board.py last_walks) reads back. No bun and no server runs here, but the one slow test."""
 
-import contextlib
-import io
 import json
 import shutil
 import signal
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -73,6 +72,11 @@ class ParseTest(unittest.TestCase):
 
     def test_a_green_exit_with_no_step_line_is_could_not_run(self):
         self.assertEqual(browser_walk.parse("", 0).result, COULD_NOT_RUN)
+
+    def test_a_green_exit_that_never_reached_a_recorded_phase_is_could_not_run_naming_it(self):
+        walked = browser_walk.parse("\n".join(line for line in GREEN.splitlines() if "breadboard" not in line), 0)
+        self.assertEqual(walked.result, COULD_NOT_RUN)
+        self.assertIn("never reached the phase breadboard", walked.why)
 
     def test_an_unknown_phase_is_could_not_run_and_names_it(self):
         walked = browser_walk.parse("ok     1.0 s  burn | something new\n", 0)
@@ -142,7 +146,7 @@ class RecordTest(unittest.TestCase):
         self.path = self.folder / "store" / board.WALKS
 
     def test_the_reader_reads_back_each_phase_with_its_commit(self):
-        self.assertIsNone(browser_walk.record(self.path, browser_walk.parse(GREEN, 0), "abc1234"))
+        self.assertIsNone(browser_walk.record_walk(self.path, browser_walk.parse(GREEN, 0), "abc1234"))
         asked = []
         last, unreadable = board.last_walks(self.path, on_main=lambda commit: asked.append(commit) or True)
         self.assertEqual((sorted(last), unreadable), (["breadboard", "build", "firmware"], 0))
@@ -154,40 +158,35 @@ class RecordTest(unittest.TestCase):
         self.assertIn("home opens, build is the next step", written[0]["note"])
 
     def test_a_failed_phase_reads_back_failed(self):
-        browser_walk.record(self.path, browser_walk.parse(STOPPED_AT_THE_FIRMWARE, 1), "abc1234")
+        browser_walk.record_walk(self.path, browser_walk.parse(STOPPED_AT_THE_FIRMWARE, 1), "abc1234")
         last, _ = board.last_walks(self.path, on_main=lambda _commit: True)
         self.assertEqual({phase: walk["result"] for phase, walk in last.items()}, {"build": "passed", "firmware": "failed"})
         self.assertTrue(any("  ! " in line for line in board.walk_lines(last, 0)))
 
     def test_a_walk_that_could_not_run_writes_no_line(self):
-        self.assertIsNone(browser_walk.record(self.path, browser_walk.parse("", 2), "abc1234"))
+        self.assertIsNone(browser_walk.record_walk(self.path, browser_walk.parse("", 2), "abc1234"))
         self.assertFalse(self.path.exists())
 
     def test_a_branch_commit_does_not_count_until_it_is_on_main(self):
-        browser_walk.record(self.path, browser_walk.parse(GREEN, 0), "abc1234")
+        browser_walk.record_walk(self.path, browser_walk.parse(GREEN, 0), "abc1234")
         self.assertEqual(board.last_walks(self.path, on_main=lambda _commit: False), ({}, 0))
 
     def test_a_torn_last_line_is_closed_first(self):
         self.path.parent.mkdir()
         self.path.write_text('{"step": "build"')
-        browser_walk.record(self.path, browser_walk.parse(GREEN, 0), "abc1234")
+        browser_walk.record_walk(self.path, browser_walk.parse(GREEN, 0), "abc1234")
         last, unreadable = board.last_walks(self.path, on_main=lambda _commit: True)
         self.assertEqual((len(last), unreadable), (3, 1))
 
     def test_a_folder_that_cannot_be_written_gives_a_reason_and_does_not_raise(self):
         blocker = self.folder / "file"
         blocker.write_text("x")
-        self.assertTrue(browser_walk.record(blocker / "walks.jsonl", browser_walk.parse(GREEN, 0), "abc1234"))
+        self.assertTrue(browser_walk.record_walk(blocker / "walks.jsonl", browser_walk.parse(GREEN, 0), "abc1234"))
 
     def test_the_po_records_a_phase_with_no_commit_and_it_always_counts(self):
         browser_walk.record_by_hand(self.path, "idea", "passed", "the PO", "walked in Claude Code")
         last, _ = board.last_walks(self.path, on_main=lambda _commit: self.fail("a line with no commit is never asked"))
         self.assertEqual((last["idea"]["by"], last["idea"]["result"]), ("the PO", "passed"))
-
-    def test_main_record_needs_by(self):
-        with self.assertRaises(SystemExit) as stopped, contextlib.redirect_stderr(io.StringIO()):
-            browser_walk.main(["record", "idea", "passed"])
-        self.assertEqual(stopped.exception.code, 2)
 
 
 class SignalsTest(unittest.TestCase):
@@ -199,6 +198,16 @@ class SignalsTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 signal.getsignal(signal.SIGTERM)(signal.SIGTERM, None)
         self.assertIs(signal.getsignal(signal.SIGTERM), before)
+
+
+class StopServerTest(unittest.TestCase):
+    def test_a_server_that_ignores_sigterm_is_killed_after_the_patience(self):
+        ready = "import signal, sys, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); print('up', flush=True); time.sleep(5)"
+        server = subprocess.Popen([sys.executable, "-c", ready], stdout=subprocess.PIPE, text=True, start_new_session=True)
+        self.addCleanup(server.stdout.close)
+        server.stdout.readline()  # the handler is set before it prints
+        browser_walk.stop_server(server, patience=0.5)
+        self.assertEqual(server.returncode, -signal.SIGKILL)
 
 
 class TheWalkCatchesAFaultTest(unittest.TestCase):

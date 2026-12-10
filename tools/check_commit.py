@@ -72,7 +72,7 @@ from spark.records import store  # noqa: E402  (P1568) venv imported it above, b
 import gate_times  # noqa: E402  (beside this file, P1568)
 import browser_walk  # noqa: E402  (beside this file, P1839)
 import board  # noqa: E402  (beside this file) it owns the walks file's name
-from spark.core.outcomes import COULD_NOT_RUN, EXIT_FOR, EXIT_OK as EXIT_OK, EXIT_PROBLEMS as EXIT_PROBLEMS, EXIT_COULD_NOT_RUN, status_of  # noqa: E402
+from spark.core.outcomes import EXIT_FOR, EXIT_OK as EXIT_OK, EXIT_PROBLEMS as EXIT_PROBLEMS, EXIT_COULD_NOT_RUN, status_of  # noqa: E402
 from suite_runs import GATE_ARCHIVE, GATE_TREE, SLOW_PREFIX  # noqa: E402
 import story_tests  # noqa: E402  (beside this file)
 import mutate  # noqa: E402  (beside this file, P897) the rows' own anchor and compile checks
@@ -430,7 +430,7 @@ def measure(tree, full=False, story=None):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="The mutation rows' anchors, then the suite on the tree as committed: the story run by default.")
+    parser = argparse.ArgumentParser(description="The mutation rows' anchors, the browser walk of the --web page when the push changes what it walks (tools/browser_walk.py), then the suite on the tree as committed: the story run by default.")
     parser.add_argument("commit", nargs="?", default="HEAD", help="the commit to measure (default HEAD)")
     parser.add_argument("--full", action="store_true",
                         help="the full run: every test, the slow ones too; a sweep at the end of a wave or an epic, or when the PO asks")
@@ -487,15 +487,15 @@ def gate(root, commit, scratch, full=False, which=shutil.which, run=subprocess.r
                 with times.step("walk"):
                     walked = walker.walk(scratch)
                 if walked.result == browser_walk.FAILED:
-                    print("walk: FAIL %s" % walked.why)
-                    print("walk: picture at <store>/walk-fail.png")
+                    print("walk: failed — %s" % walked.why)
+                    print("walk: picture at <store>/walk-fail.png; repeat it with: python3 tools/browser_walk.py")
                     return EXIT_PROBLEMS
-                if walked.result == COULD_NOT_RUN:
-                    print("could not run: the browser walk — %s; no walk line is kept" % walked.why)
+                if walked.result != browser_walk.PASSED:  # could-not-run, or any word not known: never a pass
+                    print("could not run: the browser walk — %s; no walk line is kept" % (walked.why or walked.result))
                     return EXIT_COULD_NOT_RUN
                 print("walk: %d steps passed in %.1f s (%s; WebKit)" % (len(walked.lines), walked.seconds, ", ".join(sorted(walked.phases))))
             elif (scratch / browser_walk.SCRIPT).is_file():  # a tree from before P1839 prints nothing, as the drift check does
-                print("walk: not run — this push changes nothing it walks (%s)" % ", ".join(browser_walk.WALKED[:4]))
+                print("walk: not run — this push changes no file the page, the build or the walk reads")
             with times.step("suite"):
                 suite, ok, left, red = measure(scratch, full=full, story=story)
             print("%s as committed, %s" % (short, suite))
@@ -525,7 +525,7 @@ def gate(root, commit, scratch, full=False, which=shutil.which, run=subprocess.r
         reason = times.append(store.home() / gate_times.FILE, short, times.run or run_word)
         if reason:
             print("  times: not kept (%s)" % reason)
-        reason = walked and browser_walk.record(store.home() / board.WALKS, walked, short)
+        reason = walked and browser_walk.record_walk(store.home() / board.WALKS, walked, short)
         if reason:
             print("  walks: not kept (%s)" % reason)
 

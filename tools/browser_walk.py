@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-The browser walk (P1839): the free path of spark's --web page, walked in a real WebKit by bun (tools/browser_walk.ts).
+The automatic walk (P1839), the browser walk: the free path of spark's --web page, walked in a real WebKit by bun (tools/browser_walk.ts).
 
     python3 tools/browser_walk.py                                # walk this checkout, print the step lines (about 12 s)
-    python3 tools/browser_walk.py record PHASE passed --by NAME  # the PO's own walk of a phase, into <store>/walks.jsonl
+    python3 tools/browser_walk.py record PHASE passed --by NAME  # a walk by a person of a phase, into <store>/walks.jsonl
 
 The walk starts a server on a new empty scratch store and a scratch copy of a button-and-LED project, so it never reads
 the person's store: only the MCP venv's Python and the one MicroPython file are taken from it. Both scratch folders and
@@ -50,7 +50,9 @@ INTERPRETER_ENTRY = "micropython-xiao-esp32c6"
 PASSED, FAILED = "passed", "failed"
 BY = "the automatic walk"
 NOT_A_PHASE = "-"  # a step the walk does not record
-START_WAIT, WALK_TIMEOUT = 20, 180
+START_WAIT, WALK_TIMEOUT, TERM_WAIT = 20, 180, 10
+RECORDED = ("build", "firmware", "breadboard")  # the phases a green walk records, and nothing else
+REPEAT = "; repeat with: python3 tools/browser_walk.py"
 STEP = re.compile(r"(ok  |FAIL) +([\d.]+) s  (\S+) \| ([^:\n]*)(?:: (.*))?$")
 
 #: result: PASSED, FAILED or COULD_NOT_RUN. phases: {phase: (result, [step names])} in the walk's order. lines: the step
@@ -108,6 +110,9 @@ def parse(stdout, code):
         phases[phase] = (PASSED if mark == "ok  " else FAILED, names)
     if cause:
         return WalkResult(COULD_NOT_RUN, {}, [line for _f, line in steps], cause, None)
+    missing = [phase for phase in RECORDED if phase not in phases]
+    if code == 0 and missing:
+        return WalkResult(COULD_NOT_RUN, {}, [line for _f, line in steps], "the walk passed but never reached the phase %s" % ", ".join(missing), None)
     failed = any(result == FAILED for result, _names in phases.values()) or code == 1
     return WalkResult(FAILED if failed else PASSED, phases, [line for _f, line in steps], why if failed else "", None)
 
@@ -135,6 +140,18 @@ def _could_not(why, began):
     return WalkResult(COULD_NOT_RUN, {}, [], why, round(time.monotonic() - began, 1))
 
 
+def stop_server(server, patience=TERM_WAIT):
+    """End the server's process group: SIGTERM, and SIGKILL when it is still there after `patience` seconds."""
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.killpg(server.pid, signal.SIGTERM)
+    try:
+        server.wait(timeout=patience)
+    except subprocess.TimeoutExpired:
+        with contextlib.suppress(ProcessLookupError, PermissionError):
+            os.killpg(server.pid, signal.SIGKILL)
+        server.wait()
+
+
 def walk(tree, run=subprocess.run, firmware=FIRMWARE):
     """Walk `tree`, with the firmware fixture at `firmware` (from the tree's root, or absolute): a WalkResult. The scratch folder and the server's process group go at the end, whatever happened."""
     began = time.monotonic()
@@ -142,7 +159,8 @@ def walk(tree, run=subprocess.run, firmware=FIRMWARE):
     server = None
     try:
         with exits_on_signals():
-            shutil.copyfile(interpreter_file(tree), _made(scratch / "store" / "downloads") / interpreter_file(tree).name)
+            (scratch / "store" / "downloads").mkdir(parents=True)
+            shutil.copyfile(interpreter_file(tree), scratch / "store" / "downloads" / interpreter_file(tree).name)
             project = scratch / "proj"
             shutil.copytree(tree / firmware, project / "firmware")
             (project / "requirements.json").write_text(json.dumps(REQUIREMENTS))
@@ -150,7 +168,7 @@ def walk(tree, run=subprocess.run, firmware=FIRMWARE):
             made = run([sys.executable, str(tree / "scripts" / "init_project.py"), "--project", str(project), "--force", "--json"],
                        capture_output=True, text=True, env=env)
             if made.returncode != 0:
-                return _could_not("init_project said " + (made.stdout + made.stderr).strip()[-200:], began)
+                return _could_not("init_project said " + (made.stdout + made.stderr).strip()[-200:] + REPEAT, began)
             (project / ".spark" / "build.json").unlink(missing_ok=True)  # so the walk starts at "Build the board"
             import check_commit  # lazily: it imports this module
             check_commit.lend_node_modules(tree)
@@ -165,25 +183,17 @@ def walk(tree, run=subprocess.run, firmware=FIRMWARE):
                     break
                 time.sleep(0.2)
             if not (url_file.is_file() and url_file.read_text().endswith("\n")):  # the url file holds the token: never printed
-                return _could_not("the server did not start: " + (log.read_text().strip().splitlines() or ["no output"])[-1], began)
+                return _could_not("the server did not start: " + (log.read_text().strip().splitlines() or ["no output"])[-1] + REPEAT, began)
             try:
                 walked = run([shutil.which("bun"), str(tree / SCRIPT), str(url_file)], capture_output=True, text=True, timeout=WALK_TIMEOUT,
                              env=dict(os.environ, SHOTS=str(store.home())))
             except subprocess.TimeoutExpired:
-                return _could_not("the walk did not end in %d s" % WALK_TIMEOUT, began)
+                return _could_not("the walk did not end in %d s" % WALK_TIMEOUT + REPEAT, began)
             return parse(walked.stdout, walked.returncode)._replace(seconds=round(time.monotonic() - began, 1))
     finally:
         if server is not None:
-            with contextlib.suppress(ProcessLookupError, PermissionError):
-                os.killpg(server.pid, signal.SIGTERM)
-            with contextlib.suppress(subprocess.TimeoutExpired):
-                server.wait(timeout=10)
+            stop_server(server)
         shutil.rmtree(scratch, ignore_errors=True)
-
-
-def _made(folder):
-    folder.mkdir(parents=True)
-    return folder
 
 
 def append(path, lines):
@@ -199,7 +209,7 @@ def append(path, lines):
     return None
 
 
-def record(path, result, commit, by=BY):
+def record_walk(path, result, commit, by=BY):
     """One line per phase `result` walked, to `path` (board.WALKS in the store): P1838's shape plus the commit, so the
     reader never guesses. A walk that could not run has no phase and writes nothing (refuter, fix 5). None or the reason."""
     at = stamp_now()
@@ -216,7 +226,7 @@ def record_by_hand(path, phase, result, by, note=""):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     verbs = parser.add_subparsers(dest="verb")
-    by_hand = verbs.add_parser("record", help="write the PO's own walk of one phase to <store>/walks.jsonl")
+    by_hand = verbs.add_parser("record", help="record a walk by a person (not the automatic walk) of one phase in <store>/walks.jsonl")
     by_hand.add_argument("phase", choices=PHASES)
     by_hand.add_argument("result", choices=(PASSED, FAILED))
     by_hand.add_argument("--by", required=True, help="who walked it")
