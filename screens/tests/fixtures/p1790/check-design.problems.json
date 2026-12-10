@@ -29,6 +29,10 @@
      null
     ],
     "what": "Holes take their pins, packages hold their values",
+    "problems_on_page": [
+     "H1: drills 0.80 mm",
+     "H2: drills 0.70 mm"
+    ],
     "fixes_on_page": [
      "drill at least 1.0 mm",
      null
@@ -59,6 +63,9 @@
      "add a pull-up, then run init_project.py --force"
     ],
     "what": "Your written rules hold in the design that was built",
+    "problems_on_page": [
+     "TactileButton.A: joined to Mcu.D3 and no resistor to a rail"
+    ],
     "fixes_on_page": [
      "it has no defined level at reset or whenever its driver lets go; add a pull-up or pull-down, or remove the rule if the part pulls it itself."
     ]
@@ -91,7 +98,7 @@
     "--project",
     "/project"
    ],
-   "why": "The design checks are done. Claude can run the free checks of the firmware next: the imports, the own tests and the pin names.",
+   "why": "Claude can run the free checks of the firmware next: the imports, the own tests and the pin names.",
    "effects": [
     "reads",
     "runs",
@@ -99,7 +106,6 @@
    ],
    "needs_yes": false,
    "needs_person": false,
-   "line": "\"$HOME\"/Development/spark/.claude/worktrees/p1790/scripts/check_firmware.py --project /project",
    "values": {},
    "pressable": true,
    "label": "Check the firmware"

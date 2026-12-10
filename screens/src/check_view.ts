@@ -53,6 +53,7 @@ function firmwareBody(doc: Document, el: El, words: Words, answer: EnvelopeView,
 
 export class CheckView implements ToolView {
   private held = new HeldCall();
+  private before: HeldCall["landed"] = null; // the answer that "again" set aside, which Cancel brings back
 
   // `op` is the tool the view runs again, `prefix` the start of the shell's word keys (`checkRun`, `designRun`), `body` draws the answer. `ownSteps`: the view
   // draws the answer's button steps itself, beside "again": after it when Python sends a `firmware_button` word (a problem was found), else before it.
@@ -72,7 +73,9 @@ export class CheckView implements ToolView {
     const word = (name: string): string | undefined => words[this.prefix + name]; // the shell's `data-<prefix>-<name>`
     const { busy, back, answer: given, refusal, code, partial } = this.held.shown(state, words, this.prefix + "Stopped", true);
     const answer = given ?? partial; // a could-not-run envelope came as an error: it still holds the data that was read
-    const shown = answer && { ...answer, data: [], steps: this.ownSteps ? [] : answer.steps };
+    // The design screen draws the verdict, the counts and the rows itself: the core's Finding sentences stay for the chat (P1790). A refusal has no rows, so it keeps them.
+    const hideFindings = this.prefix === "design" && rowsOf(answer, "results").length > 0;
+    const shown = answer && { ...answer, data: [], findings: hideFindings ? null : answer.findings, steps: this.ownSteps ? [] : answer.steps };
     paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: shown, refusal: partial !== null && given === null ? null : refusal, outcome: given === null && partial !== null ? "ran" : back && answer !== null ? "written" : state.outcome }, screen, tools);
 
     const blocks = el("div", undefined, "check-blocks" + (this.prefix === "check" ? "" : " " + this.prefix)); // one reserved row in the working and the answer states
@@ -94,7 +97,7 @@ export class CheckView implements ToolView {
       root.append(el("p", yesWords(words, state.card), "yes-says"));
       const fills = fillsList(doc, words, state.card);
       if (fills !== null) root.append(fills);
-      root.append(button(word("Run") ?? "Check", this.prefix + "Run", () => void screen.yes()), button(words.cancel ?? "Cancel", this.prefix + "Cancel", () => screen.cancel(), "check-cancel"));
+      root.append(button(word("Run") ?? "Check", this.prefix + "Run", () => void screen.yes()), button(words.cancel ?? "Cancel", this.prefix + "Cancel", () => { this.held.landed ??= this.before; this.before = null; screen.cancel(); }, "check-cancel"));
     } else if (busy) {
       const wait = button(word("Run") ?? "Check", this.prefix + "Working", () => {});
       wait.disabled = true;
@@ -103,6 +106,7 @@ export class CheckView implements ToolView {
     else {
       const waiting = refusal !== null && code === "write_running"; // another write is running: the same press would repeat the refusal
       const again = button(waiting ? word("Waiting") ?? "Wait" : word("Again") ?? "Check again", this.prefix + (waiting ? "Waiting" : "Again"), () => {
+        this.before = this.held.landed;
         this.held.landed = null; // the last answer was seen: without this the screen would come back to it and the press would show no yes card (P1790)
         screen.open(this.op, true);
       });

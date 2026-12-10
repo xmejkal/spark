@@ -157,6 +157,16 @@ class EveryJsonPayloadKeepsItsShapeTest(unittest.TestCase):
             ["--project", str(self.project), "--circuit", self.circuit, "--json"]),
             ["not_written", "project", "resolved", "results", "status", "tool", "unmeasured", "verdict_on_page", "written"])  # P1255: the check record; P1790: the page's verdict line
 
+    def test_check_all_holds_its_optional_page_keys_exactly_when_they_apply(self):
+        """P1790: `counts_on_page` when there is something to count, `firmware_button_on_page` after a problem only."""
+        _, payload = payload_of(lambda: check_all.main(["--project", str(self.project), "--circuit", self.circuit, "--json"]))
+        statuses = [result["status"] for result in payload["results"]]
+        unmeasured = sum(len(result.get("unmeasured_on_page", [])) for result in payload["results"])
+        # the skipped checks are counted on the line only while no check could not look (the verdict says them then)
+        counted = unmeasured or (outcomes.SKIPPED in statuses and outcomes.COULD_NOT_RUN not in statuses) or any(result.get("problems") for result in payload["results"])
+        self.assertEqual("counts_on_page" in payload, bool(counted))
+        self.assertEqual("firmware_button_on_page" in payload, any(result.get("problems") for result in payload["results"]))
+
     def test_check_firmware(self):
         # P59, P1208: this project holds no firmware/ folder, so the shape is the could-not-run one, with its `modules` empty.
         self._check("check_firmware", lambda: check_firmware.main(["--project", str(self.project), "--json"]),

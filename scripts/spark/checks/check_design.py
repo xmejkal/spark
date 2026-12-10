@@ -5,6 +5,7 @@ CLI, and its `--json` is the document `check.every_check` gives, indented (`Json
 `flow.py show` and the page read. An MCP tool or an agent calls it with plain values.
 """
 
+import re
 from pathlib import Path
 
 from spark.checks import check
@@ -31,6 +32,8 @@ FOUND_LINE, BLIND_LINE = "%s found %s", "%s could not look"
 CLEAN_LINE, RESTING_PART, NOT_ASKED_LINE = "%d check(s) found nothing", "resting on %d unmeasured value(s)", "not asked for: %s"
 #: The characters that make a CONVENTIONS pattern a glob, which names no default input.
 GLOB = frozenset("*?[")
+#: The rule id that starts a problem, "[floating-input] ".
+RULE_ID = re.compile(r"^\[[^\]]*\] ")
 
 # The design checks page's words (P1790, #2555), in the words of the `--web` page: the board ViewerWebCheckDesignP1790Proposed that the PO approved on
 # 2026-12-09. `with_page_words` gives a copy of the answer with each sentence of the screen as an `_on_page` sibling (`core/host_words`):
@@ -53,6 +56,8 @@ SKIPPED_ON_PAGE = {
     "boards": "no board definition found.",
 }
 DID_NOT_RUN, COULD_NOT_LOOK = "Did not run: %s", "Could not look: %s"
+#: The reason for an input that SKIPPED_ON_PAGE has no row for, so a new input never breaks the page.
+GIVEN_NOT_YET = "%s is not given yet."
 #: A fix that names a script or a flag is the chat's: the page has none of them. Its page form is here, by the rule of the problem.
 FIX_ON_PAGE = {"floating-input": "it has no defined level at reset or whenever its driver lets go; add a pull-up or pull-down, or remove "
                                  "the rule if the part pulls it itself."}
@@ -70,7 +75,7 @@ UNMEASURED_COUNT = ("%d thing could not be measured", "%d things could not be me
 LISTED = ("It is listed below.", "They are listed below.")
 #: The words of the screen's firmware button (P1790): the step's `why` for Claude, and the button's label after a problem, which `with_page_words`
 #: gives as `firmware_button_on_page`. With no problem the label is the flow's (`STEP_LABEL`).
-FIRMWARE_STEP_WHY = "The design checks are done. Claude can run the free checks of the firmware next: the imports, the own tests and the pin names."
+FIRMWARE_STEP_WHY = "Claude can run the free checks of the firmware next: the imports, the own tests and the pin names."
 FIRMWARE_ANYWAY = "Check the firmware anyway"
 #: The Findings' page words (`page_findings`): the check's name and its count, and the one fix there is on the page.
 FOUND_FINDING = ('"%s" found %d problem.', '"%s" found %d problems.')
@@ -87,12 +92,13 @@ def plural(count, forms):
 
 
 def kind_of(result):
-    """What a result is, for the counts: `skipped`, `problems`, `blind` (it could not look, or left an item unchecked) or `clean`."""
+    """What a result is, for the counts: `skipped`, `problems`, `blind` (it could not look) or `clean`. An `ok` check that left an item unchecked keeps
+    its tick, and its `unmeasured` lines are listed under it (P1790, the board's words)."""
     if result["status"] == SKIPPED:
         return SKIPPED
     if result.get("problems"):
         return PROBLEMS
-    return "blind" if result["status"] == COULD_NOT_RUN or result.get("unchecked") else "clean"
+    return "blind" if result["status"] == COULD_NOT_RUN else "clean"
 
 
 def joined(parts):
@@ -137,19 +143,20 @@ def fix_on_page(problem, fix):
 def says_of(result, missing):
     """The second line of a row, or None for a row that needs none: why a check did not run (its first `missing` input), or why one could not look."""
     if result["status"] == SKIPPED:
-        return DID_NOT_RUN % SKIPPED_ON_PAGE[missing[0]]
+        return DID_NOT_RUN % SKIPPED_ON_PAGE.get(missing[0], GIVEN_NOT_YET % missing[0])
     return COULD_NOT_LOOK % result["reason"] if result["status"] == COULD_NOT_RUN and result.get("reason") else None
 
 
 def row_with_words(result, inputs):
-    """A copy of one check's `result` with its page words: `what_on_page`, `says_on_page` when it has one, `fixes_on_page` for each
-    problem and `unmeasured_on_page`: the lines the counts rest on (`check.unmeasured_in`'s rule: none for a check that could not look)."""
+    """A copy of one check's `result` with its page words: `what_on_page`, `says_on_page` when it has one, `problems_on_page` and
+    `fixes_on_page` for each problem and `unmeasured_on_page`: the lines the page counts and lists (none for a check that did not run or could not look)."""
     needs = next(each.needs for each in check.CHECKS if each.name == result["check"])
     said = says_of(result, [need for need in needs if not inputs.get(need)])
     row = dict(result, what_on_page=WHAT_ON_PAGE[result["check"]], **({"says_on_page": said} if said else {}))
     if result.get("problems"):
+        row["problems_on_page"] = [RULE_ID.sub("", problem) for problem in result["problems"]]  # the page form leaves the rule's id out
         row["fixes_on_page"] = [fix_on_page(problem, fix) for problem, fix in zip(result["problems"], result.get("fixes") or [])]
-    if result["status"] in (OK, PROBLEMS) and not result.get("unchecked") and result.get("unmeasured"):
+    if result["status"] in (OK, PROBLEMS) and result.get("unmeasured"):
         row["unmeasured_on_page"] = list(result["unmeasured"])
     return row
 
@@ -160,7 +167,7 @@ def with_page_words(said, inputs):
     results = [row_with_words(result, inputs) for result in said["results"]]
     counts = {kind: sum(kind_of(result) == kind for result in results) for kind in ("clean", "blind", "skipped", PROBLEMS)}
     problems = sum(len(result.get("problems", [])) for result in results)
-    line = counts_of(counts, problems, said["unmeasured"])
+    line = counts_of(counts, problems, sum(len(result.get("unmeasured_on_page", [])) for result in results))  # the count is the lines listed
     return dict(said, results=results, verdict_on_page=verdict_of(counts), **({"counts_on_page": line} if line else {}),
                 **({"firmware_button_on_page": FIRMWARE_ANYWAY} if counts[PROBLEMS] else {}))
 
@@ -191,7 +198,7 @@ for a project folder: a run with no --project, or on a folder in no project, wri
 or an input outside the project, spark and the store writes none and says why. When the project has a page.html, it
 writes that page again. A result with problems also holds `fixes`, each problem's own fix in the order of `problems` (null for one with none),
 and every answer holds the `--web` page's words beside the chat's, as `*_on_page` keys (P1790: `verdict_on_page`, `counts_on_page` when there is something to count, `firmware_button_on_page` after a problem, and in each result
-`what_on_page`, `says_on_page`, `fixes_on_page`); the answer's next step is check-firmware."""
+`what_on_page`, `says_on_page`, `fixes_on_page`); the MCP and page answer's next step is check-firmware (check_all's own `--json` and text show none)."""
 
 
 def record_project(checked):

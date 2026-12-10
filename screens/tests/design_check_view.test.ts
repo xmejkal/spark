@@ -108,3 +108,24 @@ test("Run the checks again opens check-design again, with its yes card", async (
   expect(p.screen.state?.tool.name).toBe("check-design");
   expect(withData(p, "designRun").length).toBe(1);
 });
+
+test("Run the checks again then Cancel brings the last answer back (P1790)", async () => {
+  const p = page(() => ran(fixture("check-design.problems.json")));
+  await check(p);
+  withData(p, "designAgain")[0].click();
+  await settle();
+  expect(withData(p, "designRun").length).toBe(1);
+  withData(p, "designCancel")[0].click();
+  await settle();
+  expect(p.root.find("verdict-line").length).toBe(1);
+  expect(withData(p, "designAgain").length).toBe(1);
+});
+
+test("the core's Finding sentences are not drawn on this screen, and a problem shows no rule id (P1790)", async () => {
+  const p = page(() => ran(fixture("check-design.problems.json")));
+  await check(p);
+  expect(p.root.find("findings").length).toBe(0);
+  const line = said(rowOf(p, "rules-vs-netlist").find("problem-line")[0]);
+  expect(line).toContain("TactileButton.A: joined to Mcu.D3");
+  expect(line).not.toContain("[floating-input]");
+});

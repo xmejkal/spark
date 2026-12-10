@@ -64,7 +64,7 @@
     "--project",
     "/project"
    ],
-   "why": "The design checks are done. Claude can run the free checks of the firmware next: the imports, the own tests and the pin names.",
+   "why": "Claude can run the free checks of the firmware next: the imports, the own tests and the pin names.",
    "effects": [
     "reads",
     "runs",
@@ -72,7 +72,6 @@
    ],
    "needs_yes": false,
    "needs_person": false,
-   "line": "\"$HOME\"/Development/spark/.claude/worktrees/p1790/scripts/check_firmware.py --project /project",
    "values": {},
    "pressable": true,
    "label": "Check the firmware"

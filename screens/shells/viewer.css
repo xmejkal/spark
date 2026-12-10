@@ -225,7 +225,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .check-run, #journey .image-run, #journey .scenario-run { background: #18794E; color: #FFFFFF; }
 #journey .check-cancel, #journey .image-cancel { background: transparent; color: #18794E; border: 1px solid #18794E; }
 /* The design checks page (P1790): a verdict, a counts line and a row for each check. A tick is green, a dash and a question mark are grey (never a pass), a problem is red. */
-#journey .check-blocks.design { display: block; min-height: 7em; }
+#journey .check-blocks.design { display: block; min-height: 7em; padding: 8px 12px; }
 #journey .verdict-line { margin: 0 0 2px; font-weight: 600; }
 #journey .counts-line { margin: 0 0 8px; }
 #journey .design-rows { list-style: none; padding: 0; margin: 0; }

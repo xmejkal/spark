@@ -31,7 +31,7 @@ export const designBody: CheckBody = (doc, el, words, answer, blocks) => {
     if (text(result.says) !== "") row.append(el("p", text(result.says), "says"));
     const lines = el("ul", undefined, "design-lines");
     const fixes = Array.isArray(result.fixes_on_page) ? result.fixes_on_page : [];
-    strings(result.problems).forEach((problem, i) => {
+    strings(result.problems_on_page ?? result.problems).forEach((problem, i) => {
       lines.append(line(words.designProblem, problem, "problem-line"));
       if (typeof fixes[i] === "string" && fixes[i] !== "") lines.append(line(words.designFix, fixes[i] as string, "fix-line"));
     });

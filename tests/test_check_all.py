@@ -196,6 +196,14 @@ class FixesStayWithTheirProblemsTest(unittest.TestCase):
         self.assertEqual(len(result["fixes"]), len(result["problems"]))
         self.assertTrue(all(fix.startswith("drill at least") for fix in result["fixes"]))
 
+    def test_the_physics_check_keeps_its_fix_too(self):
+        from unittest import mock
+        from spark.checks import physics_check
+        found = [physics_check.Finding("wide-enough", "VBUS", "too thin", fix="widen it")]
+        with mock.patch.object(physics_check, "run", return_value=found):
+            result = next(c for c in check.CHECKS if c.name == "physics").run({"circuit": written("c.json", []), "rules": written("r.json", {})})
+        self.assertEqual((result["problems"], result["fixes"]), (["VBUS: too thin"], ["widen it"]))
+
     def test_the_text_lines_do_not_change(self):
         result = check.CHECKS[1].run({"circuit": written("bad-drill2.json", a_header_drilled_too_small())})
         self.assertNotIn("drill at least", "\n".join(check.result_lines(result)))
