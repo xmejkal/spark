@@ -8,7 +8,7 @@
  {
   "file": "scripts/spark/checks/check_design.py",
   "name": "a skipped row gives the chat's reason (P1790)",
-  "find": "return DID_NOT_RUN % SKIPPED_ON_PAGE[missing[0]]",
+  "find": "return DID_NOT_RUN % SKIPPED_ON_PAGE.get(missing[0], GIVEN_NOT_YET % missing[0])",
   "replace": "return DID_NOT_RUN % result[\"reason\"]"
  },
  {
@@ -52,5 +52,35 @@
   "name": "the firmware button stays first after a problem (P1790)",
   "find": "anyway === \"\" ? [...next, again] : [again, ...next]",
   "replace": "[...next, again]"
+ },
+ {
+  "file": "scripts/spark/checks/check.py",
+  "name": "PhysicsCheck keeps no fix (P1790)",
+  "find": "unmeasured=of(NEEDS_MEASUREMENT)), fixes=[f.fix for f in findings if f.severity == PROBLEM])",
+  "replace": "unmeasured=of(NEEDS_MEASUREMENT)), fixes=[])"
+ },
+ {
+  "file": "scripts/spark/checks/check_design.py",
+  "name": "an ok check that left an item unchecked counts as blind (P1790)",
+  "find": "return \"blind\" if result[\"status\"] == COULD_NOT_RUN else \"clean\"",
+  "replace": "return \"blind\" if result[\"status\"] == COULD_NOT_RUN or result.get(\"unchecked\") else \"clean\""
+ },
+ {
+  "file": "scripts/spark/checks/check_design.py",
+  "name": "the page problem keeps the rule id (P1790)",
+  "find": "[RULE_ID.sub(\"\", problem) for problem in result[\"problems\"]]",
+  "replace": "[problem for problem in result[\"problems\"]]"
+ },
+ {
+  "file": "screens/src/check_view.ts",
+  "name": "Cancel does not bring the last answer back (P1790)",
+  "find": "this.held.landed ??= this.before; ",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/check_view.ts",
+  "name": "the design screen draws the core's Finding sentences (P1790)",
+  "find": "findings: hideFindings ? null : answer.findings",
+  "replace": "findings: answer.findings"
  }
 ]
