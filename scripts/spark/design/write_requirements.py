@@ -38,7 +38,7 @@ WOULD_KEEP_LINE = "would keep as yours: %s (you said no)"
 REMOVE_QUESTION_ON_PAGE = ("spark added this for a part you no longer pick. Remove it, or keep it as yours? "
                            "One answer covers every entry listed here.")
 #: The help of `--reply`.
-REPLY_HELP = ("the person's one answer to the removal, given in the call: data.remove_key, then =true to remove the entries or =false to keep them "
+REPLY_HELP = ("the person's one answer to the removal, given in the call (on the CLI and spark's page): data.remove_key, then =true to remove the entries or =false to keep them "
               "as yours. A dry run says the outcome and changes nothing. Where --replies comes too (the CLI refuses both), this one is read")
 #: The help of `--replies`, and the `why` of the step that removes the entries: the agent's own file, after the person's yes.
 REPLIES_HELP = ('a file of your own with the person\'s yes to the removal of the entries data.unexplained names, {"replies": {"<remove_key>": true}}. '
@@ -75,7 +75,7 @@ class WriteRequirements(AnswerOperation):
                           "the picks as the project's requirements.json: the board, and every part pick with a record — one that owes only its outline "
                           "or its simulation is written with a warning, one that owes more is refused; a catalog one goes onto the shelf; what the file already holds stays; "
                           "board_only when the board itself serves every need; it names each entry that spark wrote for a pick that is gone "
-                          "(data.unexplained), and removes them on the person's yes in --replies or --reply", metavar="PROJECT", path_token=0),
+                          "(data.unexplained), and removes them on the person's yes in --replies (or --reply on the CLI and the page)", metavar="PROJECT", path_token=0),
                  ANSWER_ARGUMENTS["dry_run"],
                  ANSWER_ARGUMENTS["seen"],
                  COMMON_ARGUMENTS["replies"]._replace(help=REPLIES_HELP, group="replies"),

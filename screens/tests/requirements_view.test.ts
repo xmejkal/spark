@@ -292,10 +292,13 @@ test("P1821: Keep after an answer sends the reply and the second preview's seen"
 
 test("P1821: a stale Keep shows the new preview with the same reply, and Preview drops it", async () => {
   const stale = { ok: true, structured: { op: "requirements", status: "problems", data: null, problems: [{ code: "changed_since_preview", sentence: "Not kept." }], unchecked: [] }, text: "" } as RunResult;
-  const p = await shown(page(answering(stale)));
+  // the stale preview still holds a key, so the removal block is drawn again under the refusal
+  const p = await shown(page((op, v) => (op === "requirements-preview" && v.reply ? asked({ fingerprint: "b".repeat(64) }) : answering(stale)(op, v))));
   await press(p, "Remove");
   await press(p, "Keep requirements.json");
   expect(previews(p)[2]).toEqual({ reply: KEY + "=true" });
+  expect(texts(p.root)).toContain("Not kept.");
+  expect(p.root.find("removal").length).toBe(1);
   await p.screen.submit({});
   await settle();
   expect(previews(p)[3]).toEqual({});
