@@ -51,6 +51,15 @@ export const elFor = (doc: Document) => <K extends keyof HTMLElementTagNameMap>(
   return made;
 };
 
+// The parts of a Keep refused as changed since the preview (P1809): a red strip, like any outcome that is not ok, that holds Python's sentence, and under it
+// the fix as a plain muted line when there is one (a preview with no Keep has none).
+export const refusalParts = (el: ReturnType<typeof elFor>, lines: readonly string[]): HTMLElement[] => {
+  const strip = el("div", undefined, "outcome problems refusal-strip");
+  strip.setAttribute("role", "status");
+  strip.append(el("p", lines[0]));
+  return lines.length > 1 ? [strip, el("p", lines[1], "refusal-fix")] : [strip];
+};
+
 // ok is done; skipped is amber and is no pass; running is the working chip's look and not tried is quiet (the live build, P1700); anything else
 // (could-not-run, problems) is failed.
 const STAGE_CLASS: Record<string, string> = { ok: "done", skipped: "skipped", running: "working", "not tried": "nt" };

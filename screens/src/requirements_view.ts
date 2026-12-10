@@ -86,8 +86,8 @@ export class RequirementsView implements ToolView {
       preview.type = "button";
       preview.disabled = state.stage === "busy";
       preview.addEventListener("click", () => void screen.submit({}));
-      // under the sentence, or under the bar for a tool that sends none
-      const above = Array.from(root.children).find((child) => child.className === "page-sentence") ?? root.children[0];
+      // under the sentence, or under the bar for a tool that sends none; a refused Keep's strip (P1809) comes before the button
+      const above = Array.from(root.children).find((child) => child.className === "refusal-fix") ?? Array.from(root.children).find((child) => child.className.split(" ").includes("refusal-strip")) ?? Array.from(root.children).find((child) => child.className === "page-sentence") ?? root.children[0];
       above.after(preview, developerLink(doc, label("homeDev")));
     }
     const shown = state.refusal === null ? previewOf(state.answer) : null;

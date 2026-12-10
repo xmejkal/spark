@@ -86,7 +86,7 @@
  {
   "file": "screens/src/envelope.ts",
   "name": "P1656: a finding's sentence and fix run together again (envelope.test.ts)",
-  "find": "${/[.!?]$/.test(item.sentence) ? \"\" : \".\"} ",
+  "find": "${/[.!?]$/.test(sentence) ? \"\" : \".\"} ",
   "replace": " "
  },
  {
@@ -110,8 +110,8 @@
  {
   "file": "screens/src/envelope.ts",
   "name": "P1656: the fix starts in lower case after the full stop (envelope.test.ts)",
-  "find": "${item.fix.charAt(0).toUpperCase()}${item.fix.slice(1)}",
-  "replace": "${item.fix}"
+  "find": "${fix.charAt(0).toUpperCase()}${fix.slice(1)}",
+  "replace": "${fix}"
  },
  {
   "file": "screens/src/picker.ts",

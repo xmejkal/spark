@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { AppDrawer } from "../src/app_draw";
-import { fingerprintOf, writeOutcome, keepValues, STALE_CODES, withRefusal } from "../src/keep";
+import { fingerprintOf, writeOutcome, keepValues, refusalLines, STALE_CODES, withRefusal } from "../src/keep";
 import { FakeOperationRunner, McpHostRunner } from "../src/operation_runner";
 
 const fixture = (name: string): any => JSON.parse(readFileSync(join(import.meta.dir, "fixtures", name), "utf8"));
@@ -201,10 +201,21 @@ test("Keep does nothing before the host's tool input has a project, and sends th
   expect(runner.calls.length).toBe(1);
 });
 
-test("P1696: withRefusal puts the refusal's words before the new preview's findings, and a null refusal leaves the preview as it is", () => {
+test("P1696: withRefusal puts the refusal's lines before the new preview's findings, and a null refusal leaves the preview as it is", () => {
   const view = { op: "pick", status: "ok", findings: "Held by x.", notes: [], truncated: null, data: [], steps: [] };
-  expect(withRefusal(view, "Not kept.")).toEqual({ ...view, refused: "Not kept." }); // the preview's own findings stay as they were
-  expect(withRefusal({ ...view, findings: null }, "Not kept.").findings).toBeNull();
+  expect(withRefusal(view, ["Not kept.", "Press Keep."])).toEqual({ ...view, refused: ["Not kept.", "Press Keep."] }); // the preview's own findings stay as they were
+  expect(withRefusal({ ...view, findings: null }, ["Not kept."]).findings).toBeNull();
+  expect(withRefusal({ ...view, status: "problems" }, ["Not kept.", "Press Keep."]).refused).toEqual(["Not kept."]); // R1: a preview with no Keep keeps the sentence only
   expect(withRefusal(view, null)).toBe(view);
   expect(STALE_CODES).toEqual(["changed_since_preview"]);
+});
+
+test("P1809: refusalLines is the first problem's sentence and fix, as Python wrote them, and null when there is none", () => {
+  const found = (item: object) => ({ status: "problems", problems: [item], unchecked: [] });
+  expect(refusalLines(found({ code: "changed_since_preview", sentence: "Not kept.", fix: "Press Keep." }))).toEqual(["Not kept.", "Press Keep."]);
+  expect(refusalLines(found({ sentence: "Not kept." }))).toEqual(["Not kept."]);
+  expect(refusalLines(found({ sentence: "Not kept.", fix: "" }))).toEqual(["Not kept."]);
+  expect(refusalLines({ status: "problems", problems: [], unchecked: [{ sentence: "Not tried." }] })).toBeNull();
+  expect(refusalLines(null)).toBeNull();
+  expect(refusalLines("x")).toBeNull();
 });

@@ -372,9 +372,28 @@ test("P1696: a Keep refused as changed since the preview shows the refusal's wor
   expect(p.runner.of("pick").map((c) => c.values)).toEqual([{ ...PICKS, seen: "b".repeat(64) }]);
   expect(p.runner.of("pick-preview").length).toBe(2);
   expect(p.view.pickFlow?.state?.stage).toBe("preview");
-  expect(p.view.pickFlow?.state?.answer?.refused).toBe(words + " The new preview is below. Press Keep to write it.");
+  expect(p.view.pickFlow?.state?.answer?.refused).toEqual([words, "The new preview is below. Press Keep to write it."]);
   expect(p.view.selected).toBe("stick");
   expect(p.runner.of("needs").length).toBe(1);
+});
+
+test("P1809: the refused pick's strip is first in the pick card, red, with Python's two lines, and the page draws no other refusal", async () => {
+  const words = "Not kept. The needs or your drawer changed since this preview, so nothing was written.";
+  const fix = "The new preview is below. Press Keep to write it.";
+  const withFp = { ...preview, data: { ...(preview as { data?: object }).data, fingerprint: "b".repeat(64) } };
+  const stale = { op: "pick", status: "problems", data: null, problems: [{ code: "changed_since_preview", sentence: words, fix }], unchecked: [] };
+  const p = painted((op, v, n) => (op === "pick-preview" ? done(withFp) : op === "pick" ? done(stale) : realScript(op, v, n)));
+  p.screen.open("needs");
+  await settle();
+  p.view.select("stick");
+  await p.view.choose("joystick-module-mh");
+  await p.view.pickThis();
+  await p.view.keep(p.screen);
+  await settle();
+  const card = p.root.find("yes-card")[0];
+  expect([card.children[0].has("refusal-strip"), card.children[0].has("problems"), card.children[0].children.map((c) => c.textContent)]).toEqual([true, true, [words]]);
+  expect([card.children[1].className, card.children[1].textContent]).toEqual(["refusal-fix", fix]);
+  expect(p.root.find("refusal-strip").length).toBe(1);
 });
 
 // P1731: the tally from a could-not-run answer, and the paint of its box and its closed fold.

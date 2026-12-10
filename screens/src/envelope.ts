@@ -18,6 +18,12 @@ export function findingCode(envelope: unknown): string | null {
   return null;
 }
 
+// One finding as its lines: the sentence, and the fix when it has one that the sentence does not already end with (P1656, P1809). Null with no sentence.
+export function findingLines(item: unknown): [string] | [string, string] | null {
+  if (!isObj(item) || typeof item.sentence !== "string") return null;
+  return typeof item.fix === "string" && !item.sentence.toLowerCase().endsWith(": " + item.fix.toLowerCase()) ? [item.sentence, item.fix] : [item.sentence];
+}
+
 export function findingWords(envelope: unknown): string | null {
   if (!isObj(envelope)) return null;
   const lines: string[] = [];
@@ -25,9 +31,8 @@ export function findingWords(envelope: unknown): string | null {
     const found = envelope[key];
     if (!Array.isArray(found)) continue;
     for (const item of found) {
-      if (isObj(item) && typeof item.sentence === "string") {
-        lines.push(typeof item.fix === "string" && !item.sentence.toLowerCase().endsWith(": " + item.fix.toLowerCase()) ? `${item.sentence}${/[.!?]$/.test(item.sentence) ? "" : "."} ${item.fix.charAt(0).toUpperCase()}${item.fix.slice(1)}` : item.sentence); // two sentences (P1656)
-      }
+      const [sentence, fix] = findingLines(item) ?? [];
+      if (sentence !== undefined) lines.push(fix === undefined ? sentence : `${sentence}${/[.!?]$/.test(sentence) ? "" : "."} ${fix.charAt(0).toUpperCase()}${fix.slice(1)}`); // two sentences (P1656)
     }
   }
   return lines.length === 0 ? null : lines.join("\n");

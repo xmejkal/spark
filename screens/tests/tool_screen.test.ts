@@ -321,10 +321,37 @@ test("P1696: a Keep refused as changed since the preview runs the preview again,
   expect(s.runner.calls[2].values).toEqual({ project_and_items: [ITEMS] }); // the stale seen never goes into the preview
   expect(s.last().stage).toBe("preview");
   expect(s.last().outcome).toBe("previewed");
-  expect(s.last().answer?.refused).toBe("Not kept. The needs changed since this preview, so nothing was written. The new preview is below. Press Keep to write it.");
+  expect(s.last().answer?.refused).toEqual(["Not kept. The needs changed since this preview, so nothing was written.", "The new preview is below. Press Keep to write it."]); // P1809: two lines, not one joined string
   expect(s.last().answer?.findings).toBeNull();
   await s.screen.keep();
   expect(s.runner.calls[3]).toEqual({ op: "needs-set", values: { project_and_items: [ITEMS], seen: FP2 } });
+});
+
+test("P1809: a stale refusal whose new preview has problems keeps both: the strip's lines and the problems, with no Keep", async () => {
+  const s = scripted((op, _v, n) => (op === "needs-set-preview" ? (n === 1 ? ok("needs-set", { data: { fingerprint: FP1 } }) : ok("needs-set", { status: "problems", problems: [{ sentence: "Held by x." }] })) : STALE("changed_since_preview")));
+  s.screen.open("needs-set");
+  await s.screen.submit({ project_and_items: "[]" });
+  await s.screen.keep();
+  expect([s.last().stage, s.last().answer?.refused?.length, s.last().answer?.findings]).toEqual(["answer", 1, "Held by x."]); // R1: no Keep, so only the sentence, never "Press Keep"
+});
+
+test("P1809: a drawn ?dev preview that the place check refuses has its words once, on the board, and not again in the journey's findings", async () => {
+  const refused = { ok: true, structured: { op: "edit-layout", status: "problems", data: null, problems: [{ code: "occupied", sentence: "That hole is taken." }], unchecked: [] }, text: "" } as RunResult;
+  const s = screenOf({ "edit-layout-preview": refused });
+  s.screen.open("edit-layout");
+  await s.screen.submit({ part: "K", pin: "A", hole: "a1" });
+  expect(s.drawn.length).toBe(1);
+  expect(s.last().answer?.findings).toBeNull();
+});
+
+test("P1809: an App-drawn preview (edit-layout) has no form Keep, the App's is the one, and a preview that is not drawn still has Keep", async () => {
+  const s = screenOf({ "edit-layout-preview": ok("edit-layout", { data: { fingerprint: FP1 } }) });
+  s.screen.open("edit-layout");
+  await s.screen.submit({ part: "K", pin: "A", hole: "a1" });
+  expect(s.drawn.length).toBe(1);
+  expect(s.last().stage).toBe("answer");
+  await s.screen.keep();
+  expect(s.runner.calls.map((c) => c.op)).toEqual(["edit-layout-preview"]);
 });
 
 test("P1696: a refusal of another code, or a Keep with no fingerprint (an empty seen), shows the refusal and runs no preview", async () => {
