@@ -2651,7 +2651,12 @@ class TheFirmwareOnTheWebTest(ScratchStore):
         for (item, found), pressable in ((asking, False), (agents, True), ((None, None), True)):
             held = [item] if item else []
             with self.subTest(open=held):
-                made = rules.for_host({"data": {"open": held}, "unchecked": [found] if found else [], "next": [dict(step)]})["next"][0]
+                steps = rules.for_host({"data": {"open": held}, "unchecked": [found] if found else [], "next": [dict(step)]})["next"]
+                if not pressable:  # P1758: this scratch project has no line to paste, so the step is left out; the rule itself is checked on the step with a line
+                    self.assertEqual(steps, [])
+                    made = rules._with_press(dict(step), "look.py --project p", True)
+                else:
+                    made = steps[0]
                 self.assertEqual((made["pressable"], made["needs_person"]), (pressable, True))
 
     def test_only_the_dry_run_with_no_simulation_is_labelled_so_and_any_other_deploy_step_has_no_label(self):
