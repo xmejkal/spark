@@ -579,11 +579,11 @@ class SparkSideTest(ScratchStore):
         self.assertLess(len(texts[0]), len(json.dumps(structured)) // 2)
 
     def test_the_steps_spotlight_goes_to_the_app_and_not_to_claude(self):
-        """P1549: the veil's key is the App's; Claude's text keeps each step's number and words only."""
+        """P1549: the veil's key is the App's; Claude's text keeps each step's number, words and, on a breadboard, holes (P1267)."""
         texts, structured, _ = calls.result_of("edit-layout-preview", self._move())
         self.assertTrue(any("spotlight" in step for step in structured["data"]["scene"]["steps"]))
         said = json.loads(texts[-1])["data"]["scene"]["steps"]
-        self.assertTrue(said and all(sorted(step) == ["number", "words"] for step in said))
+        self.assertTrue(said and all(sorted(step) == ["holes", "number", "words"] for step in said))
 
     def test_a_refused_preview_still_draws_the_plan_as_it_stands(self):
         given = self._move(part="TactileButton", pin="1.l", hole="no-such-hole.x", turn=90)

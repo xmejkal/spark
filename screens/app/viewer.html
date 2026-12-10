@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-F7eUTvkckwBkVBPTQtnO2DLHwx2HBwxvu0m1fTgNMGg='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-NUVQR5yYAYEfMbU0T799bpb+OEt8Kr70tKTSC5aRQHE='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -452,7 +452,7 @@ var okJoin = (x) => isObj(x) && isStr(x.kind) && Array.isArray(x.holes) && Array
 var okEdit = (x) => isObj(x) && isStr(x.part) && isStr(x.pin) && isStr(x.hole) && isInt(x.turn) && (x.kept === null || typeof x.kept === "boolean");
 var okJoinEdit = (x) => isObj(x) && Array.isArray(x.ends) && (x.ends.length === 1 || x.ends.length === 2) && x.ends.every(isStr) && Array.isArray(x.holes) && x.holes.every(isStr) && (x.kept === null || typeof x.kept === "boolean");
 var okSpotlight = (x) => isObj(x) && Array.isArray(x.holes) && x.holes.every(isStr) && Array.isArray(x.parts) && x.parts.every(isStr);
-var okStep = (x) => isObj(x) && isInt(x.number) && isStr(x.words) && (x.spotlight === undefined || okSpotlight(x.spotlight));
+var okStep = (x) => isObj(x) && isInt(x.number) && isStr(x.words) && (x.holes === undefined || x.holes === null || isStr(x.holes)) && (x.spotlight === undefined || okSpotlight(x.spotlight));
 function readScene(value) {
   if (!isObj(value))
     throw new SceneError("The scene is not an object.");

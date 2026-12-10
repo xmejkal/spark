@@ -14,7 +14,7 @@ describe("the walk of button-light-xiao's scene", () => {
     expect(firstStep(scene)).toBe(1);
     expect(partsAt(scene, 1)).toEqual(["board"]);
     expect(joinsAt(scene, 1)).toEqual([]);
-    expect(wordsAt(scene, 1)).toBe("Put the board in the breadboard, each pin in its own row.");
+    expect(wordsAt(scene, 1)).toBe("Put the board in the breadboard, each pin in its own row. Holes: e3 to e9, i3 to i9.");
   });
   test("step 4 shows R1 whole and no wire: a resistor's legs go in together (P1503)", () => {
     expect(partsAt(scene, 4)).toEqual(["board", "TactileButton", "LedRed5mm", "R1"]);

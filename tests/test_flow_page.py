@@ -37,7 +37,7 @@ from spark.build.build_record import BuildRecordStore, sha256_of  # noqa: E402
 from spark.breadboard.tabbed_page import SvgExportResult  # noqa: E402
 from spark.build.stages import Stage  # noqa: E402
 from spark.core.outcomes import COULD_NOT_RUN, OK, SKIPPED  # noqa: E402
-from spark.breadboard import before_power, sheet  # noqa: E402
+from spark.breadboard import before_power, sheet, wiring_steps  # noqa: E402
 from spark.flow.flow_page import FlowHtmlPage, FlowPage, PageWiring, Picture, page_words  # noqa: E402
 from spark.flow.page_sections import TICK, shown_phase, word_of  # noqa: E402
 from spark.flow.offer_steps import build_step  # noqa: E402
@@ -749,18 +749,28 @@ class TheWiringTest(unittest.TestCase):
         cls.parsed = ParsedWiring(cls.text)
         with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
             cls.data = sheet.wiring_data(cls.project / "requirements.json")
+            cls.holes = sheet.step_holes(cls.project / "requirements.json", sheet._read_build(cls.project / "requirements.json"))
 
     def test_the_page_shows_exactly_the_steps_the_data_holds_in_order(self):
         self.assertTrue(self.data.steps)
+        # P1267: a step the drawing places ends with its holes, which the data's own words do not hold
         self.assertEqual([(int(step["attrs"]["value"]), "".join(step["words"])) for step in self.parsed.steps],
-                         [(step.number, step.words) for step in self.data.steps])
+                         [(step.number, wiring_steps.with_holes(step.words, self.holes.get(step.number))) for step in self.data.steps])
+        self.assertTrue(any("Holes: " in "".join(step["words"]) for step in self.parsed.steps))
+
+    def test_the_parts_to_get_stand_first_as_the_lines_the_data_holds(self):
+        lines = self.data.parts_lines
+        self.assertGreater(len(lines), 1)
+        self.assertEqual(self.parsed.before[:len(lines)], list(lines))
+        self.assertIn(("h3", "Parts for the steps below"), self.parsed.headings)
 
     def test_the_before_power_heading_and_lines_come_before_the_first_step(self):
         self.assertIn(("h3", "Before you power it"), self.parsed.headings)
         items = self.data.before_power.items
         # P828 step 2: a part's host requirements stand under its name, given once as a line of its own.
-        heads = [line for line in self.parsed.before if line in {item.subject for item in items}]
-        self.assertEqual(len(self.parsed.before) - len(heads), len(items))
+        before = self.parsed.before[len(self.data.parts_lines):]  # the parts to get stand ahead of them (P1267), and have their own test
+        heads = [line for line in before if line in {item.subject for item in items}]
+        self.assertEqual(len(before) - len(heads), len(items))
         runs = [len(list(run)) for _key, run in itertools.groupby(
             items, key=lambda item: (item.record, item.subject) if item.kind == "host-requirement" else id(item))]
         self.assertEqual(len(heads), sum(1 for size in runs if size > 1), "one name line for each run of two or more")

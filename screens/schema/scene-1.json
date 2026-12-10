@@ -350,6 +350,12 @@
           "words": {
             "type": "string"
           },
+          "holes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "spotlight": {
             "type": "object",
             "required": [
