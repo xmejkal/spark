@@ -2588,7 +2588,8 @@ class TheFirmwareOnTheWebTest(ScratchStore):
         """A show-flow answer whose guide holds the Wiring station's step and the Perfboard station's (P1770), plus `more` of the envelope."""
         where = ["--project", str(self.project)]
         step = {"op": "show-layout", "argv": where, "why": "w", "effects": ["reads"], "needs_yes": False}
-        return dict({"data": {"guide": {"stations": [{"phase": "idea", "step": None}, {"phase": "breadboard", "step": step}],
+        parts = {"op": "needs", "argv": ["--needs", str(self.project)], "why": "w", "effects": ["reads"], "needs_yes": False}  # P1823
+        return dict({"data": {"guide": {"stations": [{"phase": "idea", "step": None}, {"phase": "breadboard", "step": step}, {"phase": "parts", "step": parts}],
                                         "perfboard": {"key": "perfboard", "step": dict(step, argv=where + ["--surface", "perfboard"]),
                                                       "note_says": "chat", "note_says_on_page": "page"}}}}, **more)
 
@@ -2600,6 +2601,8 @@ class TheFirmwareOnTheWebTest(ScratchStore):
                 guide = rules.for_host(self.guide_of(**more))["data"]["guide"]
                 wiring, perfboard = guide["stations"][1]["step"], guide["perfboard"]["step"]
                 self.assertEqual((wiring["pressable"], wiring["values"], guide["stations"][0]["step"]), (True, {}, None))
+                parts = guide["stations"][2]["step"]  # P1823: the Parts station's needs step is pressed with no values
+                self.assertEqual((parts["pressable"], parts["values"]), (True, {}))
                 self.assertEqual((perfboard["pressable"], perfboard["values"]), (True, {"surface": "perfboard"}))
                 self.assertEqual(guide["perfboard"]["note_says"], "page")  # the page's words, not the chat's
 
