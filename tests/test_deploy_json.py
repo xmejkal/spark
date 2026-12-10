@@ -144,10 +144,11 @@ class LookJsonTest(JsonCase, LookScriptCase):
         self.assertEqual(said["unchecked"][-1]["code"], "no_image")
         self.assertEqual(said["next"], [])
 
-    def test_a_look_that_stopped_has_no_data_and_says_why(self):
+    def test_a_look_that_stopped_has_only_written_in_its_data_and_says_why(self):
         code, said, err = self.go("--json", devs="mpremote-devs-none.txt")
         said = self.one(code, said, "look", "look")
-        self.assertEqual((code, said["status"], said["data"]), (2, "could-not-run", None))
+        # P1758: the stop keeps its check record, so its data holds the one key `written` (it was null before)
+        self.assertEqual((code, said["status"], said["data"]), (2, "could-not-run", {"written": True}))
         self.assertIn("no board found", said["unchecked"][0]["sentence"])
         self.assertEqual(said["unchecked"][0]["code"], "no_port")
         self.assertIn("no board found", err)  # the text still goes to stderr

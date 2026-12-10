@@ -244,8 +244,8 @@ How to read this page:
 ### bench
 
 - `op:look`
-  - Effects: none, it only reads. Data keys: none.
-  - Summary: Read the board on USB, compare it with the project's board record, and print a token for the deploy. The board restarts while it is read: a running program stops and starts again. Nothing is erased or written.
+  - Effects: writes. Data keys: none.
+  - Summary: Read the board on USB, compare it with the project's board record, and print a token for the deploy. The board restarts while it is read: a running program stops and starts again. Nothing is erased or written. It keeps its check record in the project (.spark/look.json) and writes nothing on the board.
 - `op:deploy`
   - Effects: writes, deletes. Data keys: none.
   - Summary: Put the flash image onto the board: the image that a passed simulation run names, or the one built from firmware/ when no simulation tested it.

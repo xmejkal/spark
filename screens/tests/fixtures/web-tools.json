@@ -1340,13 +1340,13 @@
   },
   {
    "name": "look",
-   "description": "Read the board on USB, compare it with the project's board record, and print a token for the deploy. The board restarts while it is read: a running program stops and starts again. Nothing is erased or written.",
+   "description": "Read the board on USB, compare it with the project's board record, and print a token for the deploy. The board restarts while it is read: a running program stops and starts again. Nothing is erased or written. It keeps its check record in the project (.spark/look.json) and writes nothing on the board.",
    "inputSchema": {
     "type": "object",
     "properties": {
      "port": {
       "type": "string",
-      "description": "the board's serial port, e.g. /dev/cu.usbmodem1101. Needed with two or more boards on USB (one board on two nodes named by its serial counts once)"
+      "description": "Leave it empty: spark finds the board on USB. With two boards plugged in, write the port of the one to read, as the look lists it."
      },
      "ignore_older_runs": {
       "type": "boolean",
@@ -1364,7 +1364,7 @@
    },
    "annotations": {
     "readOnlyHint": false,
-    "destructiveHint": false,
+    "destructiveHint": true,
     "openWorldHint": false
    },
    "_meta": {
@@ -1372,7 +1372,8 @@
      "reads",
      "runs",
      "board",
-     "asks"
+     "asks",
+     "writes"
     ],
     "spark/project": "button-light",
     "spark/label": "Look at the board",

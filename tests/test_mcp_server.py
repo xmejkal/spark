@@ -423,6 +423,17 @@ class SparkSideTest(ScratchStore):
         self.assertNotIn("spark/stages", {one["name"]: one for one in calls.listed()}["build-board"].get("_meta", {}))
         self.assertNotIn("spark/stages", {one["name"]: one for one in calls.listed(calls.WebPolicy("/x"))}["show-flow"]["_meta"])
 
+    def test_the_look_s_port_says_on_the_page_when_to_fill_it_and_nowhere_else_P1758(self):
+        """P1758 PR 2: `Argument.help_on_page` is the web listing's words for a field, set on the look's port alone."""
+        port = lambda tools, op: {one["name"]: one for one in tools}[op]["inputSchema"]["properties"]["port"]["description"]  # noqa: E731
+        web, stdio = calls.listed(calls.WebPolicy("/x")), calls.listed()
+        said = port(web, "look")
+        self.assertTrue(said.startswith("Leave it empty"))
+        for word in ("--", ".py", "/dev/"):
+            self.assertNotIn(word, said)
+        self.assertIn("/dev/cu.usbmodem1101", port(stdio, "look"))  # Claude reads the plain help
+        self.assertIn("/dev/cu.usbmodem1101", port(web, "deploy"))  # the deploy keeps its own words
+
     def test_the_journey_s_preview_suffix_is_the_server_s(self):
         """P1688: screens/src/tool_screen.ts finds a write's preview by PREVIEW_SUFFIX, the one constant it repeats."""
         source = (ROOT / "screens" / "src" / "tool_screen.ts").read_text()

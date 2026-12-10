@@ -24,6 +24,8 @@ from spark.core.codes import Code
 #: A LookStopError's reason: the look could not go on.
 LIST_FAILED, LIST_TIMEOUT = "list_failed", "list_timeout"
 NO_PORT, PORT_NOT_LISTED, TWO_BOARDS = "no_port", "port_not_listed", "two_boards"
+#: Not a finding's code: the look's check record adds it beside `no_port` when the stop's fix says the board may be asleep (P1758).
+ASLEEP = "asleep"
 FLASHER_NOT_ESPTOOL, BOARD_NOT_READ, READ_TIMEOUT = "flasher_not_esptool", "board_not_read", "read_timeout"
 NO_BOARD_NAMED, NO_BOARD_RECORD, TOOL_MISSING = "no_board_named", "no_board_record", "tool_missing"
 #: A Stop's code: the look found something deploy.py will refuse.
@@ -115,6 +117,7 @@ CODES = {
     LIST_FAILED: "mpremote could not list the boards on USB",
     LIST_TIMEOUT: "mpremote took too long to list the boards on USB",
     NO_PORT: "no board is on USB",
+    ASLEEP: "the project's firmware calls deepsleep, so the board may be asleep",
     PORT_NOT_LISTED: "the port that --port names, or that spark found, is not in the list of boards on USB",
     TWO_BOARDS: "two or more boards are on USB and no --port says which",
     FLASHER_NOT_ESPTOOL: "the look reads a board with esptool only, and the project's flasher is another tool",

@@ -18,7 +18,7 @@ const WORDS = { refused: "Not passed on.", lookRun: "Look at the board", lookAga
   lookStopped: "The server stopped.", lookEraseWarning: "This erases ALL of the board's flash. It runs in your terminal, not here.", copy: "Copy",
   lookYes: "Yes, read this board", lookYesSays: "It restarts while it is read: a running program stops, then starts again. Nothing is erased or written.",
   lookYesNote: "Your press is your yes. spark keeps it as given through the spark page. Or run the line below in your own terminal window.",
-  yes: "Yes, run it", outcomeRan: "spark answers: {status}", yesSays: "Yes runs it on {project}. It {effects}.", noLine: "No line" };
+  lookKept: "spark saved what this look found in your project, so it can tell you again later.", yes: "Yes, run it", outcomeRan: "spark answers: {status}", yesSays: "Yes runs it on {project}. It {effects}.", noLine: "No line" };
 
 class Recorder implements OperationRunner {
   calls: Array<{ op: string; values: Record<string, unknown> }> = [];
@@ -72,6 +72,14 @@ test("no_port shows its sentence and fix, in the page's findings", async () => {
   const said = p.root.find("findings")[0].textContent;
   expect(said).toContain("no board found. Plug it straight into the computer with a data cable");
   expect(said).toContain("USB-A to USB-C cable");
+});
+
+test("a look that was kept says so in words, and the page shows no raw written row (P1758)", async () => {
+  const p = page(fixture("look.no_port.json"));
+  open(p);
+  await look(p);
+  expect(p.root.find("look-kept")[0].textContent).toBe("spark saved what this look found in your project, so it can tell you again later.");
+  expect(p.root.find("look-rows").length).toBe(0);
 });
 
 test("two boards keep the port field and the button reads Look again", async () => {

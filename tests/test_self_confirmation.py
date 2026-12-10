@@ -46,6 +46,7 @@ MAY_READ = {
     "page_words.BUILD_FIRST_ON_PAGE": PROPERTY,
     "page_words.NO_PERFBOARD_SAYS_ON_PAGE": PROPERTY,
     "page_words.NEXT_FREE_STEP_ON_PAGE": PROPERTY + "; and " + PINNED,
+    "page_words.LOOK_AFTER_ON_PAGE": PROPERTY + "; and " + PINNED + " (P1758 PR 2: each row is read once, filled with the time)",
     "list_needs.NO_NEEDS_ON_PAGE": AGREEMENT + " (P1758: it starts with the home's page words for no goal)",
     "surface_kind.SCENE_SCHEMA": AGREEMENT + " (P1237: a real show-layout answer is walked against it, and data_keys and the kind's keys are compared with its keys)",
     "renderers.OP_VERBS": AGREEMENT + " (P1237 L3: each op with a verb has its script in OP_SCRIPTS, and layout.VERBS runs that op)",

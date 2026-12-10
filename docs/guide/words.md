@@ -17,6 +17,7 @@ Words for the page's own words ([P1733](https://github.com/xmejkal/spark/issues/
 |---|---|---|
 | `<key>_on_page` | the sibling key of a sentence that names a chat or a terminal: the same sentence in the words of the `--web` page | `says_on_page`, `heading_on_page`, `sentence_on_page`, `fix_on_page` |
 | `summary_on_page` | `Operation.summary_on_page`: an Operation's `summary` in the words of the `--web` page (P1798), or None. `--web` sends it in the tool's `_meta` `spark/summary_on_page`, with the op's step button label (`page_words.label_of`) as `spark/label`: the heading and sentence of the maker's requirements page | `WriteRequirements`, `spark_mcp.policy` |
+| `help_on_page` | `Argument.help_on_page`: an argument's `help` in the words of the `--web` page, or None (P1758). Only the web listing uses it (`WebRunPolicy.listed_schema`); the CLI and stdio MCP keep `help` | the look's `--port` |
 | `remove_question_on_page` | the data key of `requirements` that holds the page's question of the removal (P1821), set when there is a `remove_key`. `--web` sends it as `remove_question`, and the view draws it with Remove and It is mine | `WriteRequirements`, `requirements_view.ts` |
 | `data-<key>-on-page` | the shell's form of the same: an attribute of `screens/shells/app.html` that takes the place of `data-<key>` on the `--web` page (a bare `data-on-page` takes the place of the element's text, P1730) | `data-scenario-none-found-on-page` (P1791), `applyPageWords` |
 | allowed holes | the holes of its row that a jumper's end may take: the scene's `joins[].allowed_holes`, lit while the end is held. Never "room", which is the space of a plan | `kept_edits.py` (`allowed_holes`), `breadboard_json_scene.py` |
@@ -52,7 +53,7 @@ Words for a check's kept answer ([P1209](https://github.com/xmejkal/spark/issues
 
 | Word | Means | It is not | Where |
 |---|---|---|---|
-| check record | the file `.spark/<op>.json` that a check Operation keeps of its last answer (`check-firmware` and `check-design`), written and read through `CheckRecordStore` | "kept check": *kept* is `--keep`'s, the kept step's and the kept document's | `scripts/spark/records/check_record.py` |
+| check record | the file `.spark/<op>.json` that a check Operation keeps of its last answer (`check-firmware`, `check-design` and `look`), written and read through `CheckRecordStore` | "kept check": *kept* is `--keep`'s, the kept step's and the kept document's | `scripts/spark/records/check_record.py` |
 | free checks | the import check and the own tests together, the line's label "Free checks" | the paid scenario run | `flow/checks_reading.FREE_CHECKS_LABEL` |
 | Design checks | the line of check-design's record (P1255), which the build phase says, and NOW, in full as "the design checks", while no record is current (P1341) and, after a problem, the problem's part (P1795); the journey step is "Checks", and the page names the build phase "Board files" | "Free checks", check-firmware's | `flow/checks_reading.DESIGN_CHECKS_LABEL` |
 | root input | an input that a check record names as `spark:<path>` (in spark's folder) or `store:<path>` (in the store), never a whole path | an input in the project | `check_record.ROOTS`, `input_name` |

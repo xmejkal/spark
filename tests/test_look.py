@@ -42,6 +42,7 @@ from spark.core.operation_help_table import OperationHelpTable  # noqa: E402
 from suite_runs import needs_littlefs, needs_rich  # noqa: E402
 from test_board_look import FOUND, LookCase, data, done, found  # noqa: E402
 from test_deploy import real_littlefs  # noqa: E402
+from spark.bench.board_codes import CODES  # noqa: E402
 
 RESTART = "    the board restarts while it is read: a running program stops and starts again. Nothing is erased or written."
 MAC = "8c:bf:ea:xx:xx:xx"
@@ -1031,6 +1032,50 @@ class ACrashTest(LookScriptCase):
         imported = {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)} \
             | {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
         self.assertEqual(imported, {"sys", "pathlib", "spark.bench", "spark.bench.look_at_board", "spark.core.cli"})
+
+
+class TheCheckRecordTest(LookScriptCase):
+    """P1758 #2497 PR 2: every look but the open question keeps its check record, `.spark/look.json`."""
+
+    def record(self):
+        from spark.flow.checks_reading import read_check
+        return read_check(self.project, "look")
+
+    def test_a_look_with_no_board_records_could_not_run(self):
+        self.go(devs="mpremote-devs-none.txt")
+        check = self.record()
+        self.assertEqual((check.state, check.status, check.data, check.lines), ("recorded", "could-not-run", {"codes": ["no_port"]}, [CODES["no_port"]]))
+        self.assertIn("requirements.json", check.inputs)
+        self.assertEqual(len(check.inputs), 2)
+        self.assertNotIn(".spark/look.json", check.inputs)
+
+    @needs_littlefs
+    def test_an_ok_look_records_ok_with_no_mac_and_no_port(self):
+        self.run_the_scenario()
+        self.go("--port", "/dev/cu.usbmodem101")
+        raw = (self.project / ".spark" / "look.json").read_text()
+        self.assertEqual(self.record().status, outcomes.OK)
+        for private in (MAC, "usbmodem101", "8c:bf:ea"):
+            self.assertNotIn(private, raw)
+
+    def test_a_new_image_makes_the_record_older(self):
+        self.go(devs="mpremote-devs-none.txt")
+        self.assertTrue(self.record().current)
+        self.image.write_bytes(b"another image")
+        self.assertFalse(self.record().current)
+
+    def test_a_look_of_a_board_that_may_sleep_records_the_asleep_code_too_P1758_R3(self):
+        (self.project / "firmware").mkdir(exist_ok=True)
+        (self.project / "firmware" / "main.py").write_text("import machine\nmachine.deepsleep(60000)\n")
+        self.go(devs="mpremote-devs-none.txt")
+        self.assertEqual(self.record().data, {"codes": ["no_port", "asleep"]})
+
+    def test_the_answer_says_it_was_written(self):
+        code, said, _ = self.go("--json", devs="mpremote-devs-none.txt", fail=True)
+        self.assertTrue(json.loads("\n".join(said))["data"]["written"])
+
+    def test_help_names_the_record(self):
+        self.assertIn(".spark/look.json", " ".join(HelpCase().help_of().split()))
 
 
 class Retold(look_at_board.LookAtBoard):

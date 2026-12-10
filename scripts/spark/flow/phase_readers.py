@@ -588,7 +588,8 @@ class DeployReader(PhaseReader):
         if state.error:
             raise state.error
         if state.logged is None:
-            return self.phase(flow_codes.NOT_STARTED, [flow_codes.LOOK_FIRST_MESSAGE, flow_codes.DEPLOY_HINT])
+            looked = checks_reading.look_line(checks_reading.read_look(project))  # P1758: a fact first, the asks after it
+            return self.phase(flow_codes.NOT_STARTED, ([looked] if looked else []) + [flow_codes.LOOK_FIRST_MESSAGE, flow_codes.DEPLOY_HINT])
         return self.phase(state.status, deploy_reading.deployed_says(state.count, state.logged, state.fact))
 
 
