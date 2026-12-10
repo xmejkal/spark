@@ -35,6 +35,7 @@ then each changed test expectation.
 | 27 | merge main after P1809 merges | refuter R4 | acted | the lane merged main (P1809, #2614): `viewer.css` keeps both sides' lines (`.outcome p`, `.refusal-strip`, `.refusal-fix` beside `.description`), and the bundle is rebuilt |
 | 28 | on needs-set the field label read "— JSON *": the label is empty there and the help added " — " anyway | Chrome re-look | acted | `formOf` writes the dash only when the field has a label. A `tool_screen.test.ts` test, failing first |
 | 29 | the board draws the tool's description muted 13 px and a field's label in ink 14 px. The build drew both 16 px | Chrome re-look | acted | `#journey .description` gets 13 px, and `#journey .field label` gets ink 14 px. A `shell.test.ts` test, failing first |
+| 30 | in `?dev` needs-set, Preview and Keep are both dark and stacked with no gap, so they read as one block | Chrome re-look 2 | raised | a comment on P1810 [#2581](https://github.com/xmejkal/spark/issues/2581) |
 
 ## Changed test expectations
 
