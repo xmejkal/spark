@@ -2642,7 +2642,13 @@ class TheFirmwareOnTheWebTest(ScratchStore):
 
     def test_the_person_s_step_beside_an_open_question_is_no_button_P1727(self):
         """A button for the look's own step would ask the same question again, so the server marks no step pressable while the answer holds an open question."""
-        rules, where = calls.policy(make_policy=self.web), ["--project", str(self.project)]
+        home = Path(self.store.name) / "home"  # P1758: a project and a checkout under the home folder, so the step keeps its line
+        scripts = home / "scripts"
+        scripts.mkdir(parents=True)
+        (scripts / script_of("look")).write_text("")
+        project = home / "p"
+        shutil.copytree(GOLDEN, project)
+        rules, where = calls.policy(make_policy=calls.WebPolicy(str(project))), ["--project", str(project)]
         step = {"op": "look", "argv": where, "why": "w", "effects": [], "needs_yes": False, "needs_person": True}
         page = {"subject": "look.read_board.a", "code": "needs_reply", "sentence": "s", "fix": "f", "fix_on_page": "press Yes below"}  # the finding that the core gives the page's words
         agent = {"subject": "k.agent", "code": "needs_reply", "sentence": "s", "fix": "f"}
@@ -2651,8 +2657,8 @@ class TheFirmwareOnTheWebTest(ScratchStore):
         for (item, found), pressable in ((asking, False), (agents, True), ((None, None), True)):
             held = [item] if item else []
             with self.subTest(open=held):
-                made = rules.for_host({"data": {"open": held}, "unchecked": [found] if found else [], "next": [dict(step)]})["next"][0]
-                self.assertEqual((made["pressable"], made["needs_person"]), (pressable, True))
+                made = rules.for_host({"data": {"open": held}, "unchecked": [found] if found else [], "next": [dict(step)]}, home, scripts)["next"][0]
+                self.assertEqual((made["pressable"], made["needs_person"], bool(made["line"])), (pressable, True, True))
 
     def test_only_the_dry_run_with_no_simulation_is_labelled_so_and_any_other_deploy_step_has_no_label(self):
         rules, where = calls.policy(make_policy=self.web), ["--project", str(self.project)]

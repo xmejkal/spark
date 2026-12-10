@@ -24,7 +24,8 @@
   "known_board": {
    "state": "none",
    "mac_ends": null
-  }
+  },
+  "board_says": "The board on USB: Espressif USB JTAG/serial debug unit on /dev/cu.usbmodem101. spark has kept no board for this project yet."
  },
  "problems": [],
  "unchecked": [
@@ -32,30 +33,10 @@
    "subject": "look.read_board.a000",
    "code": "needs_reply",
    "sentence": "Read the board on /dev/cu.usbmodem101 (Espressif USB JTAG/serial debug unit, MAC ends xx:xx)? It will restart: a running program stops, then starts again. Nothing on the board is erased or written.",
-   "fix": "press Yes below, or run the line below in your own terminal window"
+   "fix": "press Yes below"
   }
  ],
- "next": [
-  {
-   "op": "look",
-   "argv": [
-    "--project",
-    "/projects/pixel-pad"
-   ],
-   "why": "the same look in the person's terminal, which asks the board question itself",
-   "effects": [
-    "reads",
-    "runs",
-    "board"
-   ],
-   "needs_yes": false,
-   "needs_person": true,
-   "line": null,
-   "values": {},
-   "pressable": false,
-   "label": "Look at the board"
-  }
- ],
+ "next": [],
  "truncated": null,
  "notes": [],
  "assumptions": []

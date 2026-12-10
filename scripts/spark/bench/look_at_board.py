@@ -219,7 +219,7 @@ class LookAtBoard(Operation):
         # P1692: a step's argv holds no script name (its line adds the script), so the line is not "look.py look.py ..."
         argv = ["--project", str(look.project)] + (["--port", look.port] if look.port else []) + flags
         steps = [NextStep("look", argv, ASK_IN_TERMINAL_WHY, [READS, RUNS, BOARD], needs_person=True)]
-        return self._said(judged.findings(known_board.LOOK), judged.data(judged.row.device), steps, [judged.question.why])
+        return self._said(judged.findings(known_board.LOOK), dict(judged.data(judged.row.device), board_says_on_page=judged.says_on_page(judged.row.device)), steps, [judged.question.why])
 
     @staticmethod
     def _said(findings, data=None, following=(), more=()):

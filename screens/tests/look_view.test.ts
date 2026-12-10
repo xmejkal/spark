@@ -18,6 +18,7 @@ const WORDS = { refused: "Not passed on.", lookRun: "Look at the board", lookAga
   lookStopped: "The server stopped.", lookEraseWarning: "This erases ALL of the board's flash. It runs in your terminal, not here.", copy: "Copy",
   lookYes: "Yes, read this board", lookYesSays: "It restarts while it is read: a running program stops, then starts again. Nothing is erased or written.",
   lookYesNote: "Your press is your yes. spark keeps it as given through the spark page. Or run the line below in your own terminal window.",
+  lookYesNoteAlone: "Your press is your yes. spark keeps it as given through the spark page.",
   lookKept: "spark saved what this look found in your project, so it can tell you again later.", yes: "Yes, run it", outcomeRan: "spark answers: {status}", yesSays: "Yes runs it on {project}. It {effects}.", noLine: "No line" };
 
 class Recorder implements OperationRunner {
@@ -150,7 +151,7 @@ test("the focus goes once for each answer, to the first finding", async () => {
 });
 
 test("the page draws the step as the server gives it: beside an open question (the real answer marks it not pressable) a line to copy, never a button that asks again", async () => {
-  const answer = web("look.needs_reply.web.json");
+  const answer = askedWithLine();
   expect(answer.next[0].pressable).toBe(false);
   answer.next[0].line = "look.py --project p";
   const p = page(answer);
@@ -177,9 +178,11 @@ const pressYes = async (p: ReturnType<typeof page>) => {
   await settle();
 };
 const asked = () => web("look.needs_reply.web.json");
+// The answer of a project under the home folder: the one step has its line (the scratch project of the fixture has none, so Python leaves the step out).
+const askedWithLine = () => ({ ...asked(), next: [{ op: "look", argv: ["--project", "p"], why: "the same look in the person's terminal", effects: ["reads", "runs", "board"], needs_yes: false, needs_person: true, line: "look.py --project p", values: {}, pressable: false, label: "Look at the board" }] });
 
 test("an open question the server marks answerable shows its why, one Yes button, the lead line and the small line, as one labelled group, and no open row", async () => {
-  const p = page(asked());
+  const p = page(askedWithLine());
   open(p);
   await look(p);
   const buttons = yes(p);
@@ -197,9 +200,7 @@ test("an open question the server marks answerable shows its why, one Yes button
 });
 
 test("the order with an open question is the findings, the Yes block, the line, then the form with Look again last", async () => {
-  const answer = asked();
-  answer.next[0].line = "look.py --project p";
-  const p = page(answer);
+  const p = page(askedWithLine());
   open(p);
   await look(p);
   const at = (match: (e: any) => boolean) => p.root.children.findIndex(match);
@@ -299,4 +300,30 @@ test("P1758: the look's yes is one green Look at the board and Cancel, with no v
   buttons[0].click();
   await settle();
   expect(p.runner.calls.length).toBe(1);
+});
+
+// P1758: the board question in words: the board in one sentence, no raw row, no header that says could-not-run, and no "line below" where there is no line.
+test("P1758: the board question shows the board sentence and no port, product or known_board row", async () => {
+  const p = page(asked());
+  open(p);
+  await look(p);
+  expect(p.root.find("board-says")[0].textContent).toBe(asked().data.board_says);
+  expect(p.root.all().filter((e) => e.name === "dt").map((e) => e.textContent)).toEqual([]);
+});
+
+test("P1758: a question that waits for the Yes has no could-not-run header", async () => {
+  const p = page(asked());
+  open(p);
+  await look(p);
+  expect(p.root.find("outcome").length).toBe(0);
+});
+
+test("P1758: with no step to run the page has no no-line box and no small line that points to a line", async () => {
+  const answer = asked();
+  expect(answer.next).toEqual([]);
+  const p = page(answer);
+  open(p);
+  await look(p);
+  expect(p.root.find("line-card").length).toBe(0);
+  expect(p.root.find("look-yes")[0].withData("lookYesNote").map((e) => e.textContent)).toEqual([WORDS.lookYesNoteAlone]); // the first half stays, the pointer to a line goes
 });

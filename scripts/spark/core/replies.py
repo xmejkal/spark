@@ -361,6 +361,8 @@ def order_open(questions):
 
 #: The page's fix of a person's yes or no question (P1727): the page shows a Yes below the question, and the line is the other way.
 PAGE_YES_FIX = "press Yes below, or run the line below in your own terminal window"
+#: The same fix on a page that has no line to paste (P1758): the Yes is the only way. Like PAGE_YES_FIX it ends with no full stop.
+PAGE_YES_ONLY_FIX = "press Yes below"
 
 
 def page_yes_answers(question):

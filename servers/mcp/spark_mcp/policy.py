@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Optional
 
 from spark.bench.deploy_gate import RelayedConsentStrategy
-from spark.core.replies import REPLIES_PLACEHOLDER, OneQuestionReplyStrategy
+from spark.core.replies import PAGE_YES_ONLY_FIX, REPLIES_PLACEHOLDER, OneQuestionReplyStrategy
 from spark import operation_catalogue
 from spark.core import cli, codes, outcomes
 from spark.core.catalogue_runner import RunPolicy
@@ -295,7 +295,7 @@ class WebRunPolicy(McpRunPolicy):
 
     def _with_step_lines(self, envelope, home, scripts):
         """`envelope` with each next step's `line` and its button `label` (`page_words.STEP_LABEL`; none for an op with no row): `renderers.copy_line`'s text, the one line a person pastes (the script's path, the
-        quoting, the home folder as "$HOME", the mask), or None where there is none. The page shows it and builds none."""
+        quoting, the home folder as "$HOME", the mask), or None where there is none. The page shows it and builds none. Beside a question that the page's Yes answers (P1758), a step with no line is dropped, and when none is left each such finding's `fix_on_page` becomes `PAGE_YES_ONLY_FIX`: the words must not send the person to a line that is not there."""
         home = Path.home() if home is None else Path(home)
         envelope = self._quoted_commands(envelope, home)
         privacy = None if self.privacy_for is None else self.privacy_for(str(self.project))
@@ -305,7 +305,12 @@ class WebRunPolicy(McpRunPolicy):
         # a step with the agent's replies-file placeholder is the agent's, never the person's: the page shows only the steps that it can act on
         steps = [step for step in envelope["next"] if not (isinstance(step, dict) and REPLIES_PLACEHOLDER in (step.get("argv") or []))]
         asked = bool(self._answerable(envelope))  # a question the page's Yes answers is open: a button for the look's own step would ask it again (P1727)
-        return dict(envelope, next=[self._with_press(step, self._line_of(step, home, scripts, privacy), asked) if isinstance(step, dict) else step for step in steps])
+        pressed = [self._with_press(step, self._line_of(step, home, scripts, privacy), asked) if isinstance(step, dict) else step for step in steps]
+        if asked:  # P1758: beside the question a step with no line to paste is no help, and the words must not send the person to a line that is not there
+            pressed = [step for step in pressed if not isinstance(step, dict) or step.get("line")]
+            if not pressed:
+                envelope = dict(envelope, unchecked=[dict(found, fix_on_page=PAGE_YES_ONLY_FIX) if isinstance(found, dict) and "fix_on_page" in found else found for found in envelope["unchecked"]])
+        return dict(envelope, next=pressed)
 
     def _pressed_guide(self, envelope, home, scripts, privacy):
         """`envelope` with the step of each station of `data.guide.stations` and of `data.guide.perfboard` pressed the way `next`'s are (P1770): a copy,
