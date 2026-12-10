@@ -69,6 +69,8 @@ FILE_NAME_REFUSED = Code("file_name_refused", "a document's file name could leav
                          "keep the document under a short plain name")
 DOCUMENT_NOT_KEPT = Code("document_not_kept", "what was written into the store is not what was fetched, so it was deleted",
                          "check the disk of spark's store, then fetch again")
+DOCUMENT_TOO_LARGE = Code("document_too_large", "a URL answered with a file larger than spark downloads, so it was not downloaded",
+                          "download it in a browser and keep it with parts.py --keep FILE --url URL --part ID")
 #: answer_operation (P726), store, storage, keep_file, keep_picture, validate_parts and tool_finder (P1041): a file an
 #: Operation reads or writes, a project's or the store's, that the disk refused or that is not JSON.
 FILE_REFUSED = Code("file_refused", "a file the operation reads or writes could not be read or written, or is not JSON: the sentence names it",
@@ -99,5 +101,5 @@ CODES = {code: code.meaning for code in (
     TOOLS_LIST_BROKEN, TOOL_ENTRY_BROKEN, UNKNOWN_TOOL, CONTRACT_NOT_MET, TOOL_OFF, NEEDS_LOOP, TOOL_MISSING, TOOL_TOO_OLD,
     NO_BUILD_FOR_PLATFORM, INSTALL_FAILED, PIN_REFUSED, KEY_NOT_PLAIN, STORE_IN_REPOSITORY, STORE_NOT_WRITABLE,
     RECORD_FILE_BROKEN, NOT_A_BOARD_RECORD, URL_REFUSED, URL_UNREACHABLE, FILE_NAME_REFUSED, DOCUMENT_NOT_KEPT,
-    FILE_REFUSED, MISSING_FACT, NAME_TAKEN, NOT_REGISTERED, BLANK_VALUE, LAUNCHER_STALE, CHANGED_SINCE_PREVIEW)}
+    DOCUMENT_TOO_LARGE, FILE_REFUSED, MISSING_FACT, NAME_TAKEN, NOT_REGISTERED, BLANK_VALUE, LAUNCHER_STALE, CHANGED_SINCE_PREVIEW)}
 # --- end MVP ---

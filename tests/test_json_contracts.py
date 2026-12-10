@@ -432,7 +432,8 @@ NAMED_CODES = {"checks": {records_codes: (records_codes.BOARD_FILE_MISSING, reco
 INJECTED_FIXES = {"text.bad_argument_fix"}
 #: P935: each fix given with the code of a refusal its site caught, by the site (the file in its area and the function)
 #: and the fix: the code is the refusal's, so no variant can hold the fix (research's sources, after the store's refusal).
-CAUGHT_FIXES = {("research/research_source.py", "DfrobotWikiSource._problem", "cls.RETRY_FIX")}
+CAUGHT_FIXES = {("research/research_source.py", "DfrobotWikiSource._problem",
+                 "records_codes.DOCUMENT_TOO_LARGE.fix if error.code == records_codes.DOCUMENT_TOO_LARGE else cls.RETRY_FIX")}  # P1817: a file over the cap keeps its code's fix
 #: P853: the errors that take a code, by class name; a subclass the area defines, at any depth, takes one too.
 #: P935 PR 4b: DesignError is design's error, which checks raises too (check.py), as StoreError is the records'.
 CODED_ERRORS = {"SparkError", "CodedMessageError", "StoreError", "DesignError"}
@@ -1002,7 +1003,7 @@ class EveryCodeHoldsItsFixTest(unittest.TestCase):
                   "SparkError('x', code=error.code)\nSparkError('x', code=error.code, fix=cls.RETRY_FIX)\n"
                   "StoreError('x', code=records_codes.URL_UNREACHABLE)\nSparkError('x', code=sourcing_codes.LIBRARY_RECORD)\n"
                   "SparkError('x', code=codes.CRASH)\nSparkError('x', code=records_codes.CODES)\n\n\n"
-                  "class DfrobotWikiSource:\n    def _problem(cls, error):\n        return SparkError('x', code=error.code, fix=cls.RETRY_FIX)\n\n"
+                  "class DfrobotWikiSource:\n    def _problem(cls, error):\n        return SparkError('x', code=error.code, fix=" + next(iter(CAUGHT_FIXES))[2] + ")\n\n"
                   "    def _other(cls, error):\n        return SparkError('x', code=error.code, fix=cls.RETRY_FIX)\n")
         item = ("Finding(1, None, item.get('code'), 's', item.get('fix'))\nFinding(1, None, item.get('code'), 's', other.get('fix'))\n"
                 "Finding(1, None, item.get('word'), 's', item.get('help'))\n")

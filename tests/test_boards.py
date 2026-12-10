@@ -436,6 +436,16 @@ class ResolvingTest(unittest.TestCase):
         # And it must not have clobbered the definition's own comment.
         self.assertIn("//", resolved)
 
+    def test_a_reader_of_the_board_file_sees_the_old_board_whole_while_it_is_written_again(self):
+        # P1817: a rename leaves the open file whole; an in-place write would rewrite it under the reader
+        root = project(active="b", own={"b": definition("b")})
+        written = board_records.resolve(root)
+        with written.open() as held:
+            (root / "boards" / "b.json").write_text(json.dumps(definition("b", name="Another Board")))
+            board_records.resolve(root)
+            self.assertEqual(json.load(held)["name"], "Test Board")
+        self.assertEqual(json.loads(written.read_text())["name"], "Another Board")
+
     def test_resolving_an_invalid_board_writes_nothing(self):
         root = project(active="broken", own={"broken": {"schema": 1, "id": "broken"}})
         with self.assertRaises(board_records.BoardError):

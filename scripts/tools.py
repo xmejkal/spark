@@ -19,10 +19,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from spark.core.errors import CodedMessageError  # noqa: E402
 from spark.core.outcomes import EXIT_OK, EXIT_COULD_NOT_RUN  # noqa: E402
 from spark.core.text_guards import flat_line  # noqa: E402
 from spark.records.tool_choices import choice_file, is_mcp_server, turn_off, turn_on, write_new_tool  # noqa: E402
-from spark.records.tool_finder import (DOWNLOADS, PERSONAL, PROJECT_FILE, ToolError, install, pin, plan,  # noqa: E402
+from spark.records.tool_finder import (DOWNLOADS, PERSONAL, PROJECT_FILE, install, pin, plan,  # noqa: E402
                                        status, to_install, use)
 
 
@@ -98,7 +99,7 @@ def main(argv=None, run=None):
             name, field, written = pin(target, value, project, where)
             print(flat_line("  %s %s pinned to %s (%s); to install it: tools.py --install %s%s",
                             name, field, value, written, name, " --project %s" % project if project else ""))
-    except ToolError as problem:
+    except CodedMessageError as problem:  # a ToolError, or the store's refusal under choose's lock (P1817)
         print("tools.py: %s" % problem, file=sys.stderr)
         return EXIT_COULD_NOT_RUN
     if (args.on or args.off) and is_mcp_server(args.on or args.off, project):
