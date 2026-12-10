@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2NJWALcFSTb0HFbJ4b4mfPm3ttABvfcSibvXTcZx1r0='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sdLKofiMGtqB6fcmrz669uW+ajZVGnUnm94wrCAXmgQ='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -3349,7 +3349,7 @@ class HeldCall {
   }
   shown(state, words, stopped, yesToo = false) {
     const busy = state.stage === "busy" || this.running;
-    const back = !busy && state.answer === null && state.refusal === null && (state.stage === "form" || yesToo && state.stage === "yes") && this.landed !== null;
+    const back = !busy && state.answer === null && state.refusal === null && (state.stage === "form" || yesToo && state.stage === "yes" && state.go !== true) && this.landed !== null;
     const answer = back ? this.landed.answer : state.answer;
     const refusal = back ? this.landed.refusal : state.refusal;
     const code = back || state.refusal !== null ? this.landed?.code ?? null : null;
@@ -3630,7 +3630,7 @@ class ToolScreen {
       return;
     }
     const press = pressOf(name, this.d.tools);
-    this.state = { tool, press, fields: [], stage: "form", answer: null, refusal: null, card: null, outcome: null };
+    this.state = { tool, press, fields: [], stage: "form", answer: null, refusal: null, card: null, outcome: null, go };
     const fields = fieldsOf(this.schema()).map((field) => field.label === tool.description ? { ...field, label: "" } : field);
     this.set({ fields });
     if (fields.length === 0 || go && !fields.some((field) => field.required))
@@ -3699,8 +3699,10 @@ class ToolScreen {
     }
     const told = (answer, refusal, code, partial = null) => {
       this.viewFor(home.name).ended?.(answer, refusal, code, partial);
-      if (stale && this.state?.tool.name === home.name)
+      if (stale && this.state?.tool.name === home.name) {
+        this.state = { ...this.state, go: false };
         this.d.render(this.state);
+      }
     };
     if (!ran.ok) {
       const refusal = ran.finding ?? this.d.refused;
@@ -4268,7 +4270,6 @@ class CheckView {
   body;
   ownSteps;
   held = new HeldCall;
-  before = null;
   constructor(op = "check-firmware", prefix = "check", body = firmwareBody, ownSteps = false) {
     this.op = op;
     this.prefix = prefix;
@@ -4313,11 +4314,7 @@ class CheckView {
       const fills = fillsList(doc, words, state.card);
       if (fills !== null)
         root.append(fills);
-      root.append(button(word("Run") ?? "Check", this.prefix + "Run", () => void screen.yes()), button(words.cancel ?? "Cancel", this.prefix + "Cancel", () => {
-        this.held.landed ??= this.before;
-        this.before = null;
-        screen.cancel();
-      }, "check-cancel"));
+      root.append(button(word("Run") ?? "Check", this.prefix + "Run", () => void screen.yes()), button(words.cancel ?? "Cancel", this.prefix + "Cancel", () => screen.cancel(), "check-cancel"));
     } else if (busy) {
       const wait = button(word("Run") ?? "Check", this.prefix + "Working", () => {});
       wait.disabled = true;
@@ -4326,11 +4323,7 @@ class CheckView {
       root.append(button(word("Run") ?? "Check", this.prefix + "Run", () => void screen.submit({})));
     else {
       const waiting = refusal !== null && code === "write_running";
-      const again = button(waiting ? word("Waiting") ?? "Wait" : word("Again") ?? "Check again", this.prefix + (waiting ? "Waiting" : "Again"), () => {
-        this.before = this.held.landed;
-        this.held.landed = null;
-        screen.open(this.op, true);
-      });
+      const again = button(waiting ? word("Waiting") ?? "Wait" : word("Again") ?? "Check again", this.prefix + (waiting ? "Waiting" : "Again"), () => screen.open(this.op, true));
       again.disabled = waiting;
       const anyway = text(valueOf(answer, "firmware_button"));
       const nextFirst = anyway === "";
