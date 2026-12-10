@@ -1346,7 +1346,7 @@
     "properties": {
      "port": {
       "type": "string",
-      "description": "the board's serial port, e.g. /dev/cu.usbmodem1101. Needed with two or more boards on USB (one board on two nodes named by its serial counts once)"
+      "description": "Leave it empty: spark finds the board on USB. With two boards plugged in, write the port of the one to read, as the look lists it."
      },
      "ignore_older_runs": {
       "type": "boolean",

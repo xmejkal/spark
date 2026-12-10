@@ -68,6 +68,8 @@ MATCH_HEADLINE = "The chip and the flash match the board record %s."
 OTHER_BOARD_HEADLINE = "Another board than the one this project keeps: no token, and the kept board stays."
 #: The line of an ok look in its check record, which keeps the board's sentences by code and none of the board's facts (P1758).
 OK_LINE = "the chip and the flash match the board record"
+#: The port field's words on the `--web` page: when to fill it (P1758).
+PORT_ON_PAGE = "Leave it empty: spark finds the board on USB. With two boards plugged in, write the port of the one to read, as the look lists it."
 #: The label column of a fact line, so `micropython  ` (board_look.say_image_banner) lines up.
 FACT = "%-12s %s"
 #: A compared field's fact line: the field, the value read, and same, differs or unknown.
@@ -144,7 +146,7 @@ class LookAtBoard(Operation):
                + board_look.RESTART_NOTICE[0].upper() + board_look.RESTART_NOTICE[1:]
                + " It keeps its check record in the project (.spark/look.json) and writes nothing on the board.")
     details = DETAILS
-    arguments = (COMMON_ARGUMENTS["project"], COMMON_ARGUMENTS["port"],
+    arguments = (COMMON_ARGUMENTS["project"], COMMON_ARGUMENTS["port"]._replace(help_on_page=PORT_ON_PAGE),
                  Argument((IGNORE_OLDER_RUNS_FLAG,), "ignore_older_runs", bool,
                           "give a token even when a log in sim/runs/ tested another image (default: no token)", group=EVIDENCE_GROUP),
                  Argument((NO_SIMULATION_FLAG,), "no_simulation", bool,

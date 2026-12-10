@@ -412,6 +412,9 @@ class WebRunPolicy(McpRunPolicy):
         """McpRunPolicy's, with a list place's token 0 left out (its first `prefixItems` and `metavar`, one fewer of an integer `nargs`),
         and no words that ask for an absolute path: the page sends the items only."""
         listed = super().listed_schema(operation, arguments)
+        for argument in operation.arguments:  # P1758: the field's words for the page, where the Operation has them
+            if argument.help_on_page and argument.dest in listed:
+                listed[argument.dest] = dict(listed[argument.dest], description=argument.help_on_page)
         for dest, values in operation.choices_in(self.project).items():  # the project's own files as choices; none, no `enum`
             if values and dest in listed:
                 listed[dest] = dict(listed[dest], enum=list(values))
