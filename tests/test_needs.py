@@ -3008,8 +3008,8 @@ class TheRequirementsFileTest(unittest.TestCase):
         other = "requirements.remove_entries.%s" % ("0" * 8 if not key.endswith("0" * 8) else "1" * 8)
         said, code = run(["--requirements", str(project), "--reply", other + "=true"])
         self.assertEqual((code, self.written(project)["parts"], said["data"]["remove_key"] is None), (0, ["led-red-5mm", "x-led"], False))
-        self.assertEqual([note["sentence_on_page"] for note in said["notes"] if note["subject"] == "reply"],
-                         ["The parts list changed since your answer, so nothing is removed. Answer again below."])
+        self.assertEqual([(note["subject"], note["sentence_on_page"]) for note in said["notes"] if "sentence_on_page" in note],
+                         [(None, "The parts list changed since your answer, so nothing is removed. Answer again below.")])
         for given in (key + "=yes", key, "research.x=true"):
             with self.subTest(given=given):
                 before = self.digest(project)
@@ -3037,6 +3037,18 @@ class TheRequirementsFileTest(unittest.TestCase):
         self.replying(project, {key: False})
         before = self.digest(project)
         said, code = run(argv + ["--seen", seen])
+        self.assertEqual((code, said["problems"][0]["code"], self.digest(project)), (1, "changed_since_preview", before))
+
+    def test_a_yes_in_the_call_removes_only_with_the_fingerprint_of_a_preview_that_held_it(self):
+        project, key = self.asked()
+        argv = ["--requirements", str(project), "--reply", key + "=true"]
+        seen = run(argv + ["--dry-run"])[0]["data"]["fingerprint"]
+        said, code = run(argv + ["--seen", seen])
+        self.assertEqual((code, self.written(project)["parts"]), (0, ["x-led"]))
+        project, key = self.asked()
+        seen = run(["--requirements", str(project), "--dry-run"])[0]["data"]["fingerprint"]
+        before = self.digest(project)
+        said, code = run(["--requirements", str(project), "--reply", key + "=true", "--seen", seen])
         self.assertEqual((code, said["problems"][0]["code"], self.digest(project)), (1, "changed_since_preview", before))
 
     def test_a_dry_run_after_a_re_pick_writes_neither_the_file_nor_the_record(self):
@@ -3142,6 +3154,9 @@ class TheRequirementsFileTest(unittest.TestCase):
                       "your yes is used up, write it again to try again)\n", said)
         self.assertEqual((self.written(project)["parts"], (previous / "requirements.json.txt.new").read_text(), (previous / "requirements.json.txt").exists()),
                          (["led-red-5mm", "x-led"], "not spark's", False))
+        again = run(["--requirements", str(project), "--replies", str(self.replying(project, {key: True}))])[0]
+        self.assertEqual([note["sentence_on_page"] for note in again["notes"] if "sentence_on_page" in note],
+                         ["left alone: led-red-5mm (the previous version could not be kept). Press Remove again to try again."])
         self.assertEqual(run(["--requirements", str(project), "--dry-run"])[0]["data"]["unexplained"], [self.GONE])
 
     def test_a_previous_folder_that_is_a_file_is_said_with_paths_from_the_project(self):

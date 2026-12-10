@@ -30,6 +30,7 @@ BY_HAND_LINE = "  to remove one, delete it from requirements.json by hand, or an
 #: The line of a no, and of a yes whose previous version could not be kept (so nothing was removed and the yes is spent).
 NO_LINE = "kept as yours: %s (you said no)"
 LEFT_ALONE_LINE = "left alone: %s (%s; your yes is used up, write it again to try again)"
+LEFT_ALONE_ON_PAGE = "left alone: %s (the previous version could not be kept). Press Remove again to try again."
 #: The two outcomes a dry run says of an answer (P1821), worded like the real ones.
 WOULD_REMOVE_LINE = "would remove: %s (you said yes)"
 WOULD_KEEP_LINE = "would keep as yours: %s (you said no)"
@@ -196,16 +197,18 @@ def _with_origin(answer, found, removal, path, reply=None):
     count = len(removal.unexplained.removable)
     labels = ", ".join(need_requirements.entry_label(each.shown) for each in removal.unexplained.removable)
     outcome = ["removed %d %s (the previous version is %s)" % (count, "entry" if count == 1 else "entries", removal.previous)] if removal.previous else []
-    outcome += [LEFT_ALONE_LINE % (labels, removal.left)] if removal.left else []
+    left = LEFT_ALONE_LINE % (labels, removal.left) if removal.left else None
+    outcome += [left] if left else []
     outcome += [(WOULD_KEEP_LINE if removal.dry_run else NO_LINE) % labels] if removal.verdict is False else []
     outcome += [WOULD_REMOVE_LINE % labels] if removal.dry_run and removal.verdict else []
     other = None
     if removal.stale and key:
         other = ({"subject": "replies", "sentence": entry_origin.NOTE_OTHER_KEY % key} if reply is None else
-                 {"subject": "reply", "sentence": entry_origin.NOTE_OTHER_REPLY % key, "sentence_on_page": entry_origin.NOTE_OTHER_REPLY_ON_PAGE})
+                 {"subject": None, "sentence": entry_origin.NOTE_OTHER_REPLY % key, "sentence_on_page": entry_origin.NOTE_OTHER_REPLY_ON_PAGE})
     unwritten = entry_origin.NOTE_UNWRITTEN if removal.unwritten else None
     record = lambda sentence: [{"subject": entry_origin.ORIGIN_FILE.name, "sentence": sentence}] if sentence else []
-    notes = [{"subject": None, "sentence": sentence} for sentence in outcome]  # P1821: the page draws notes, never lines
+    notes = [{"subject": None, "sentence": sentence, **({"sentence_on_page": LEFT_ALONE_ON_PAGE % labels} if sentence == left else {})}
+             for sentence in outcome]  # P1821: the page draws notes, never lines
     notes += record(gone.note) + ([other] if other else []) + record(unwritten)
     follow = [step("requirements", ["--requirements", str(path.parent), "--replies", REPLIES_PLACEHOLDER],
                    REMOVE_WHY % key, [WRITES], needs_person=True)] if key else []
