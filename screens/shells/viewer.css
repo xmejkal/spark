@@ -218,6 +218,8 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .build-board { background: #18794E; color: #FFFFFF; }
 #journey .build-again:disabled { background: #8A8F99; color: #FFFFFF; }
 #journey .build-run:disabled { background: #8A8F99; }
+#journey .stage-fixes { margin: 8px 0; } /* P1743: each stopped stage's fix under the strip, a line card or a paragraph */
+#journey .stage-fix, #journey .build-then { margin: 6px 0; font-size: 13px; color: #3D434D; }
 #journey .kept { list-style: none; padding: 0; margin: 10px 0; }
 #journey .kept-row { display: grid; grid-template-columns: 8em 14em 1fr; gap: 8px; padding: 3px 0; font-size: 13px; }
 #journey .kept-row.not-written { color: #B42318; }

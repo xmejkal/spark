@@ -22,9 +22,10 @@ from spark.core.outcomes import EXIT_OK, EXIT_PROBLEMS, EXIT_COULD_NOT_RUN, OK, 
 from spark.core.renderers import FlatJsonLine
 from spark.core.result import NextStep, OperationResult
 from spark.core.text_guards import guard_lines
-from spark.design import loader
+from spark.design import design_codes, loader
 from spark.records import store
 from spark.flow.offer_steps import kept_requirements
+from spark.flow.page_words import STOPPED_FIX_ON_PAGE
 from spark.flow.write_flow_page import write_kept_page
 
 #: What a frontend that serves only the flow's build step says of a call that is not that step (P1534): the Operation, then the
@@ -99,18 +100,40 @@ def project_of(requirements):
 
 
 # --- MVP ---
+#: What the `--web` page says of a part with no record (P1743): the reason once, then the line to paste into Claude Code.
+NO_RECORD_ON_PAGE = "spark has no record of the part %s."
+RESEARCH_FIX_ON_PAGE = ("Open Claude Code in this project, paste this line and press Enter. "
+                        "Claude names the token cost before it starts.")
+RESEARCH_LINE = '/spark:research "%s"'
+
+
+def stage_words(stage):
+    """
+    The page's words for one stage row (P1743), `{}` for a stage that did not stop: `fix_on_page` for any that stopped, and for
+    a part with no record also `detail_on_page` and `line_on_page`, the line that researches it. The id is quoted in the line, so
+    an id with a quote (never a valid one) gets the fallback. The `--web` server puts these in place of `detail` and `fix`.
+    """
+    if stage.status not in (PROBLEMS, COULD_NOT_RUN):
+        return {}
+    if stage.code == design_codes.PART_UNUSABLE and stage.part_id and '"' not in stage.part_id:
+        return {"detail_on_page": NO_RECORD_ON_PAGE % stage.part_id, "fix_on_page": RESEARCH_FIX_ON_PAGE,
+                "line_on_page": RESEARCH_LINE % stage.part_id}
+    return {"fix_on_page": STOPPED_FIX_ON_PAGE}
+
+
 def said_of(stages, code, requirements, kept):
     """
     The dict `check_spine.py --json` prints: check, status and stages, with the needs the requirements file leaves off the
     board (`unserved`, and `left_off`, the CLI's sentence for each, with its picks, P1732) and the facts the board record lacks (`missing_facts`, P464) when there are any, and
     with --keep or --sim-dir what was kept (`kept`, P124), each entry without its `line`,
     which the person reads on stderr. A stage that has a code has its `code` too, after its detail; an ok stage has none
-    (P936, the PO 2026-11-20: "Every stage with a code"). The next steps, the research steps (P945) and with --keep after
+    (P936, the PO 2026-11-20: "Every stage with a code"). A stage with the status `problems` or `could-not-run` has `fix_on_page` after its code, and a part with no
+    record also `detail_on_page` and `line_on_page` (P1743, `stage_words`): the `--web` page's words, which its server puts in place. The next steps, the research steps (P945) and with --keep after
     an ok build the steps of `flow.py show` (P1035, P1292), are the result's `next`, which `FlatJsonLine` writes as the
     last key.
     """
     said = {"check": "spine", "status": STATUS_FOR[code],
-            "stages": [{"name": s.name, "status": s.status, "detail": s.detail, **({"code": s.code} if s.code else {})} for s in stages],
+            "stages": [{"name": s.name, "status": s.status, "detail": s.detail, **({"code": s.code} if s.code else {}), **stage_words(s)} for s in stages],
             **({"unserved": requirements["unserved"], "left_off": left_off(requirements)} if left_off(requirements) else {}),
             **({"missing_facts": held} if (held := [item for entry in kept or [] for item in entry.get("missing_facts", [])]) else {})}
     if kept is not None:

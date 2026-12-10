@@ -591,3 +591,63 @@ test("a build resumed and then pressed again shows neither line", async () => {
   await settle();
   expect(p.root.find("last-ended").length).toBe(0);
 });
+
+// P1743: a stage that stopped says its reason once, in Python's page words, and its fix; a part with no record has the line to paste.
+const NO_RECORD = [
+  { name: "requirements", status: "ok", detail: "the file holds a board" },
+  { name: "parts", status: "could-not-run", detail: "spark has no record of the part x.", code: "part_unusable",
+    fix: "Open Claude Code in this project, paste this line and press Enter. Claude names the token cost before it starts.", line: '/spark:research "x"' },
+];
+const STOPPED = [{ name: "simulation", status: "could-not-run", detail: "no tool", code: "tool_missing", fix: "In Claude Code, Claude reads you what stopped it and what to do." }];
+const FAILED = (stages: unknown[], code: string, sentence: string): RunResult => ({ ok: false, refused: false, finding: sentence, code, structured: { op: "build-board", status: "could-not-run", data: { stages }, next: [], unchecked: [{ code, sentence, fix: "chat fix" }] } });
+const stopped = async (stages: unknown[], result: RunResult, maker = true) => {
+  const p = page(() => result, maker, () => Promise.resolve({ state: "ended", stages }));
+  p.root.dataset.buildThen = "Then press Build again.";
+  await ready(p);
+  await p.screen.yes();
+  await settle();
+  return p;
+};
+const drawn = (p: ReturnType<typeof page>) => p.root.children.map((c) => c.className);
+
+test("a part with no record: the reason once, then the fix with its line and Copy, then the then-line, then Build again (maker mode)", async () => {
+  const p = await stopped(NO_RECORD, FAILED(NO_RECORD, "part_unusable", "no part called 'x'.\n  available: a, b"));
+  expect(chipsOf(p)[1]).toEqual(["parts", "could-not-run", "chip failed"]);
+  expect(p.root.find("detail").map((d) => d.textContent)).toContain("spark has no record of the part x.");
+  const [card] = p.root.find("line-card");
+  expect(card.children[0].textContent).toBe(NO_RECORD[1].fix);
+  expect(card.all().filter((e) => e.name === "code").map((e) => e.textContent)).toEqual(['/spark:research "x"']);
+  expect(card.all().some((e) => e.name === "button")).toBe(true);
+  expect(p.root.find("build-then")[0].textContent).toBe("Then press Build again.");
+  expect(drawn(p).indexOf("stage-fixes")).toBeLessThan(drawn(p).indexOf("build-again"));
+  expect(p.root.find("refusal").length + p.root.find("findings").length).toBe(0);
+  const outside = p.root.all().filter((e) => e.name !== "code").map((e) => e.textContent).join(" ");
+  expect(outside.includes("/spark:") || outside.includes(".py")).toBe(false);
+});
+
+test("a stopped row with a fix and no line draws the fix as a paragraph, with no no-line word", async () => {
+  const p = await stopped(STOPPED, FAILED(STOPPED, "tool_missing", "no tool"));
+  expect(p.root.find("stage-fix")[0].textContent).toBe(STOPPED[0].fix);
+  expect(p.root.find("line-card").length + p.root.find("no-line").length).toBe(0);
+  expect(p.root.find("build-then").length).toBe(1);
+});
+
+test("the developer mode still draws the refusal paragraph", async () => {
+  const p = await stopped(NO_RECORD, FAILED(NO_RECORD, "part_unusable", "no part called 'x'."), false);
+  expect(p.root.find("refusal")[0].textContent).toBe("no part called 'x'.");
+});
+
+test("a write_running refusal still shows over an earlier build's fix rows", async () => {
+  const p = await stopped(NO_RECORD, FAILED(NO_RECORD, "write_running", "build-board: another run is still running"));
+  expect(p.root.find("refusal")[0].textContent).toBe("build-board: another run is still running");
+});
+
+test("the missing facts are followed by the then-line", async () => {
+  const p = page(() => ok({ check: "spine", status: "ok", stages: STAGES, missing_facts: FACTS }), true);
+  p.root.dataset.buildThen = "Then press Build again.";
+  await ready(p);
+  await p.screen.yes();
+  const names = p.root.children.map((c) => c.className);
+  expect(names.indexOf("missing-facts")).toBeGreaterThan(-1);
+  expect(names[names.indexOf("missing-facts") + 1]).toBe("build-then");
+});

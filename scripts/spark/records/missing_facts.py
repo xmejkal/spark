@@ -18,6 +18,8 @@ ACTIVE_LEVEL_MEANING = {
     board_records.ONBOARD_BUTTON: "the level it reads when pressed",
 }
 LEVEL_FACT = "active_level"
+#: What the `--web` page says to do (P1743): the chat's fix names a script and a command.
+FIX_ON_PAGE = "In Claude Code, Claude finds it with you and names the token cost first. Or measure it on the bench."
 SENTENCE = "%s has no %s in the board record (%s), so the firmware would guess it"
 
 
@@ -26,11 +28,13 @@ def list_missing_facts(board):
     One Finding per onboard part of the board whose level a stage needs and whose record names no level, in table order.
     A part with no names for its pins gets none (pins.py writes no line for it), and a null level is missing.
     """
-    return [Finding.of(outcomes.COULD_NOT_RUN, "pin_roles.%s.%s" % (role, LEVEL_FACT), records_codes.MISSING_FACT,
-                       SENTENCE % (spec.what, LEVEL_FACT.replace("_", " "), ACTIVE_LEVEL_MEANING[role]),
-                       records_codes.MISSING_FACT.fix % board.get("id", "<board>"))
-            for role, spec, entry in board_records.onboard_entries(board) if role in ACTIVE_LEVEL_MEANING
-            and board_records.names_pins(entry) and provenance.read_value(entry, LEVEL_FACT) is None]
+    found = []
+    for role, spec, entry in board_records.onboard_entries(board):
+        if role in ACTIVE_LEVEL_MEANING and board_records.names_pins(entry) and provenance.read_value(entry, LEVEL_FACT) is None:
+            sentence = SENTENCE % (spec.what, LEVEL_FACT.replace("_", " "), ACTIVE_LEVEL_MEANING[role])
+            found.append(Finding.of(outcomes.COULD_NOT_RUN, "pin_roles.%s.%s" % (role, LEVEL_FACT), records_codes.MISSING_FACT, sentence,
+                                    records_codes.MISSING_FACT.fix % board.get("id", "<board>"))._replace(on_page=(sentence, FIX_ON_PAGE)))
+    return found
 
 
 #: The keys a write to a board record may hold: the onboard levels (P464) and the pads the board joins (P962).

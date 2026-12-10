@@ -1,0 +1,68 @@
+[
+ {
+  "file": "scripts/spark/build/build_board.py",
+  "name": "a part with no record gets the fallback (P1743, test_build_page_words)",
+  "find": "stage.code == design_codes.PART_UNUSABLE and stage.part_id and",
+  "replace": "False and stage.part_id and"
+ },
+ {
+  "file": "scripts/spark/build/build_board.py",
+  "name": "a part_unusable stage with no id asks for research (P1743, test_build_page_words)",
+  "find": "stage.code == design_codes.PART_UNUSABLE and stage.part_id and",
+  "replace": "stage.code == design_codes.PART_UNUSABLE or stage.part_id and"
+ },
+ {
+  "file": "scripts/spark/build/build_board.py",
+  "name": "an id with a quote gets a research line (P1743, test_build_page_words)",
+  "find": " and '\"' not in stage.part_id:",
+  "replace": ":"
+ },
+ {
+  "file": "scripts/spark/build/build_board.py",
+  "name": "a skipped stage gets a fix (P1743, test_build_page_words)",
+  "find": "        return {}\n    if stage.code",
+  "replace": "        pass\n    if stage.code"
+ },
+ {
+  "file": "scripts/spark/build/build_board.py",
+  "name": "the rows carry no page words (P1743, test_mcp_server)",
+  "find": ", **stage_words(s)} for s in stages]",
+  "replace": "} for s in stages]"
+ },
+ {
+  "file": "scripts/spark/design/loader.py",
+  "name": "every part error names an id (P1743, test_build_service)",
+  "find": "if broken.code == sourcing_codes.NO_SUCH_PART else None",
+  "replace": "if True else None"
+ },
+ {
+  "file": "scripts/spark/build/stages.py",
+  "name": "stopped_by drops the part id (P1743, test_build_service)",
+  "find": "found.code, getattr(found, \"part_id\", None))",
+  "replace": "found.code)"
+ },
+ {
+  "file": "scripts/spark/records/missing_facts.py",
+  "name": "the missing fact keeps the chat's fix on the page (P1743, test_missing_facts)",
+  "find": "._replace(on_page=(sentence, FIX_ON_PAGE))",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "the reason shows twice (P1743, build_view.test.ts: no refusal paragraph)",
+  "find": "said && fixed.some((row) => row.code === code) ? null : refusal",
+  "replace": "refusal"
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "a write_running refusal is hidden by a fix row (P1743, build_view.test.ts: write_running)",
+  "find": "said && fixed.some((row) => row.code === code) ? null : refusal",
+  "replace": "said ? null : refusal"
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "a fix line has no Copy (P1743, build_view.test.ts: line card)",
+  "find": "typeof row.line === \"string\" ? lineCard(el, words, { why: text(row.fix), line: row.line }) : el(\"p\", text(row.fix), \"stage-fix\")",
+  "replace": "el(\"p\", text(row.fix), \"stage-fix\")"
+ }
+]

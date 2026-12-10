@@ -66,6 +66,7 @@ from spark.sourcing.make_picture import MakePicture  # noqa: E402
 GOLDEN = ROOT / "tests" / "data" / "breadboard" / "button-light-xiao"
 #: The venv is in the default store: a test process runs with a scratch SPARK_HOME (store.py), never the person's.
 VENV_PYTHON = venv_python()
+FIXTURES_P1743 = ROOT / "screens" / "tests" / "fixtures" / "p1743"
 
 
 def cli_envelope(project):
@@ -2210,6 +2211,37 @@ class WebRunPolicyTest(ScratchStore):
 
     def page_policy(self):
         return calls.policy(make_policy=self.web)
+
+    def test_the_web_build_of_a_part_with_no_record_says_each_fix_in_page_words_P1743(self):
+        """P1743: the build stops at the parts stage before any tool runs. On `--web` each failed row says its reason and its fix in the page's
+        words and has the line to paste; stdio keeps the chat's detail and the siblings. The unchecked items are the chat's on `--web` (the
+        maker page draws none of them), so only the rows and the missing facts are checked for chat words.
+        Rewrite the fixture on purpose with: SPARK_WRITE_FIXTURES=1 python3 -m unittest tests.test_mcp_server (the folder is `FIXTURES_P1743`)."""
+        requirements = self.project / "requirements.json"
+        requirements.write_text(json.dumps({"board": "xiao-esp32-c6-fresh", "parts": ["tactile-button", "no-such-part"]}))
+        _, page, _ = calls.result_of("build-board", {}, make_policy=self.web)
+        failed = [row for row in page["data"]["stages"] if row["status"] != "ok"]
+        self.assertEqual([row["name"] for row in failed], ["parts"], page["data"]["stages"])
+        row = failed[0]
+        self.assertEqual((row["detail"], row["line"]), ("spark has no record of the part no-such-part.", '/spark:research "no-such-part"'))
+        for key in ("detail", "fix", "line"):
+            self.assertIn(key, row)
+        shown = " ".join(str(row[key]) for key in ("detail", "fix"))
+        self.assertFalse([word for word in ("/spark:", ".py", " --", "Ask Claude", "in the chat", "available:") if word in shown], shown)
+        self.assertNotIn("_on_page", json.dumps(page))
+        _, chat, _ = calls.result_of("build-board", {"requirements": str(requirements)})
+        chat_row = [one for one in chat["data"]["stages"] if one["status"] != "ok"][0]
+        self.assertIn("available:", chat_row["detail"])
+        self.assertEqual(chat_row["line_on_page"], '/spark:research "no-such-part"')
+        text = json.dumps(page, indent=1, ensure_ascii=False) + "\n"
+        for here in sorted({str(self.project), str(self.project.resolve())}, key=len, reverse=True):
+            text = text.replace(here, "/projects/button-light")  # the scratch folder's name changes with each run
+        self.assertNotIn("/Users/", text)
+        fixture = FIXTURES_P1743 / "build.no-record.web.json"
+        if os.environ.get("SPARK_WRITE_FIXTURES"):
+            fixture.parent.mkdir(parents=True, exist_ok=True)
+            fixture.write_text(text)
+        self.assertEqual(fixture.read_text(), text)
 
     def test_yes_to_gives_the_page_s_yes_to_that_question_alone_P1727(self):
         """P1727: only `--web`'s policy takes the key of the question the person pressed Yes to, as a relayed yes in this process."""

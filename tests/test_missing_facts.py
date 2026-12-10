@@ -18,7 +18,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.records import missing_facts  # noqa: E402
-from spark.core import outcomes  # noqa: E402
+from spark.core import host_words, outcomes  # noqa: E402
+from spark.core.result import envelope_item  # noqa: E402
 
 BENCH = {"value": 0, "verified": True, "source": "the bench"}
 
@@ -46,6 +47,13 @@ class ListMissingFactsTest(unittest.TestCase):
         self.assertEqual(missing_facts.list_missing_facts(levelless())[0].fix,
                          "Tell it: write it with `parts.py --fact-set xiao-esp32-c6 FILE --project .` from the project's folder, as "
                          "{value, verified, source}. Find it: run /spark:research. Or measure it on the bench.")
+
+    def test_each_one_has_the_page_s_words_and_none_names_a_command_P1743(self):
+        for item in missing_facts.list_missing_facts(levelless()):
+            self.assertEqual(item.on_page[1], missing_facts.FIX_ON_PAGE)
+            shown = host_words.on_page(envelope_item(item))
+            self.assertEqual((shown["sentence"], shown["fix"]), item.on_page)
+            self.assertFalse([mark for mark in ("parts.py", "/spark:", " --") if mark in shown["sentence"] + shown["fix"]])
 
     def test_one_is_missing(self):
         board = levelless()

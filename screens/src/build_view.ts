@@ -151,8 +151,16 @@ export class BuildView implements ToolView {
     const { busy, back, answer, refusal, code, partial } = this.held.shown(state, words, "buildStopped");
     if (!busy) this.stop();
     const rest = answer === null ? [] : answer.data.filter((row) => !BY_VIEW.includes(row.key));
+    // P1743: the rows that stopped with a fix (the server's rows, else the answer's or the error envelope's). In the maker mode the fix says the reason once: the
+    // refusal goes when its code is a fixed row's (a write_running one stays), and the answer's findings go with it.
+    const verdict = answer ?? partial; // a could-not-run envelope came as an error: it still says Build failed
+    const stages = (answer !== null || refusal !== null || back ? this.rows : null) ?? rowsOf(answer, "stages");
+    const hasFix = (rows: Obj[]) => rows.filter((one) => typeof one.fix === "string");
+    const fixed = busy ? [] : hasFix(stages).length > 0 ? hasFix(stages) : hasFix(rowsOf(verdict, "stages"));
+    const said = !screen.mode.rawRows && fixed.length > 0;
     // the generic part: no form, no yes card, no working line and no raw data (this view draws them; the other data rows go last)
-    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [] }, refusal, outcome: back && answer !== null ? "written" : state.outcome }, screen, tools);
+    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [], ...(said ? { findings: null } : {}) },
+      refusal: said && fixed.some((row) => row.code === code) ? null : refusal, outcome: back && answer !== null ? "written" : state.outcome }, screen, tools);
 
     const strip = el("div", undefined, "build-strip"); // the same box in the working and the answer states, so nothing jumps
     const button = (content: string, name: string, onClick: () => void, cls: string): HTMLButtonElement => {
@@ -162,7 +170,6 @@ export class BuildView implements ToolView {
       made.addEventListener("click", onClick);
       return made;
     };
-    const verdict = answer ?? partial; // a could-not-run envelope came as an error: it still says Build failed
     let chips: HTMLElement = el("ul", undefined, "stages");
     if (busy) {
       const [before, after] = (words.buildWorking ?? "{seconds}").split("{seconds}");
@@ -189,7 +196,7 @@ export class BuildView implements ToolView {
         header.append(el("li", ok ? words.buildBuilt ?? "Built" : words.buildFailed ?? "Build failed", "verdict " + (ok ? "done" : "failed")));
         strip.append(header);
       }
-      chips = this.draw(el("ul", undefined, "stages"), (answer !== null || refusal !== null || back ? this.rows : null) ?? rowsOf(answer, "stages"), el);
+      chips = this.draw(el("ul", undefined, "stages"), stages, el);
       this.live = chips;
       this.strip = strip;
       strip.append(chips);
@@ -204,6 +211,11 @@ export class BuildView implements ToolView {
     } else if (this.resumed && !busy && verdict !== null && this.endedAt !== null && words.buildLastEnded !== undefined)
       root.append(el("p", this.when(this.endedAt, words.buildLastEnded), "last-ended"));
 
+    if (fixed.length > 0) { // P1743: each stopped stage's fix under the strip, with its line when it has one, then the shell's then-line
+      const box = el("div", undefined, "stage-fixes");
+      for (const row of fixed) box.append(typeof row.line === "string" ? lineCard(el, words, { why: text(row.fix), line: row.line }) : el("p", text(row.fix), "stage-fix"));
+      root.append(box, el("p", words.buildThen ?? "", "build-then"));
+    }
     if (state.stage === "yes" && state.card !== null) root.append(el("p", yesWords(words, state.card), "yes-says"));
     // ready: the first press goes to the yes card, the second runs the build; working: disabled; after: Build again
     const after = state.stage === "answer" || back;
@@ -231,7 +243,7 @@ export class BuildView implements ToolView {
       const list = el("ul", undefined, "missing-facts");
       list.setAttribute("aria-label", words.buildMissing ?? "");
       for (const item of missing) list.append(el("li", [screen.mode.rawRows ? text(item.subject) : "", text(item.sentence), text(item.fix)].filter(Boolean).join(" ")));
-      root.append(list);
+      root.append(list, el("p", words.buildThen ?? "", "build-then"));
     }
     const leftOff = valueOf(answer, "left_off"); // the CLI's own sentence for each need, with its picks
     if (!busy && Array.isArray(leftOff) && leftOff.length > 0) {
