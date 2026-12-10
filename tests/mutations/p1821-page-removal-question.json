@@ -32,7 +32,7 @@
  {
   "file": "scripts/spark/design/write_requirements.py",
   "name": "an outcome is no note (P1821)",
-  "find": "notes = [{\"subject\": None, \"sentence\": sentence} for sentence in outcome]",
+  "find": "notes = [{\"subject\": None, \"sentence\": sentence, **({\"sentence_on_page\": LEFT_ALONE_ON_PAGE % labels} if sentence == left else {})}\n             for sentence in outcome]",
   "replace": "notes = []"
  },
  {
