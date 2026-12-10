@@ -51,6 +51,14 @@ export const elFor = (doc: Document) => <K extends keyof HTMLElementTagNameMap>(
   return made;
 };
 
+// The strip of a Keep refused as changed since the preview (P1809): one line for each of Python's lines, red like any outcome that is not ok.
+export const refusalStrip = (el: ReturnType<typeof elFor>, lines: readonly string[]): HTMLElement => {
+  const strip = el("div", undefined, "outcome problems refusal");
+  strip.setAttribute("role", "status");
+  strip.append(...lines.map((line) => el("p", line)));
+  return strip;
+};
+
 // ok is done; skipped is amber and is no pass; running is the working chip's look and not tried is quiet (the live build, P1700); anything else
 // (could-not-run, problems) is failed.
 const STAGE_CLASS: Record<string, string> = { ok: "done", skipped: "skipped", running: "working", "not tried": "nt" };

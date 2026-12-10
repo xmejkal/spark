@@ -72,6 +72,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey input[type="text"], #journey input[type="number"], #journey textarea, #journey select:not(#tool) { width: 100%; box-sizing: border-box; }
 #journey .outcome { font: 600 15px system-ui, sans-serif; color: #0F766E; padding: 8px 12px; border: 1px solid #0F766E; border-radius: 8px; }
 #journey .outcome.problems, #journey .outcome.could-not-run { color: #B00020; border-color: #B00020; }
+#journey .outcome p { margin: 0; }
 #journey .toolbar { display: flex; gap: 8px; align-items: center; }
 #journey h2 { font-size: 17px; margin: 12px 0 4px; }
 #journey .description { color: #5B6270; margin: 0 0 10px; }
