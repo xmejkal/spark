@@ -25,7 +25,7 @@ from spark.core.privacy import PastedLine
 from spark.core.result import Finding, NextStep, OperationResult, Refusal
 from spark.design import footprint_emitter
 from spark.records import store
-from spark.records.brief import Brief
+from spark.records.brief import NAME_KEY, Brief
 from spark.records.paths_privacy import paths_privacy
 from spark.sourcing import record_home
 
@@ -43,8 +43,7 @@ ANSWERS_HELP = ("a JSON object with the brief's answers in the person's words â€
                 "statement), what it leaves out or states as null is kept; when project.json already says it, exit 0. When git "
                 "holds project.json with no other change, on a branch, the write is one commit, and git revert --no-edit <sha> "
                 "takes it back (newest first)")
-#: The project's name is asked once, never guessed (P1616): its key in the replies file, its question and its replies' help.
-NAME_KEY = "project.name"
+#: The project's name is asked once, never guessed (P1616): its question and its replies' help (the key is `brief.NAME_KEY`).
 NAME_QUESTION = Question(NAME_KEY, "What do you call this project? Its name is the page's title, after Breadboard.", VALUE, EITHER,
                          answer_form="a short name in your words", example="<the project's name>")
 ASK_NAME_HELP = ("ask for the project's name when the brief and --answers hold none: needs_reply, exit 2, and the question is in "

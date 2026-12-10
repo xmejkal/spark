@@ -3051,6 +3051,53 @@ class TheNextOnlyStepTest(FlowTest):
                 self.assertNotIn("check-design", [step["op"] for step in said["next"]])
                 self.assertEqual(said["data"]["guide"]["now"]["design_checks_on_page"], self.BLIND_CHAT)
 
+    OPEN_CHAT = ("1 question that spark asked may still wait on a reply: project.name (in .spark/research-replies.json). "
+                 "Ask Claude to run the step that asked it again: its answer says who answers it and where.")
+    OPEN_PAGE = "A question that spark asked may still wait on your reply. In Claude Code, Claude runs the step that asked it again and answers it with you."
+
+    def with_replies(self, project, replies):
+        """`project` with a replies file: `replies` is the `replies` object, or the text of a file that is no JSON."""
+        (project / ".spark").mkdir(exist_ok=True)
+        (project / ".spark" / "research-replies.json").write_text(replies if isinstance(replies, str) else json.dumps({"replies": replies}))
+        return project
+
+    def test_a_null_in_the_replies_file_names_its_key_in_the_chat_and_none_on_the_page_P1118(self):
+        now = self.now_of(self.with_replies(a_built_project(), {"project.name": {"value": None, "note": "", "cites": None}}))
+        self.assertEqual((now["open_questions"], now["open_questions_on_page"]), (self.OPEN_CHAT, self.OPEN_PAGE))
+        self.assertNotIn("project.name", now["open_questions_on_page"])
+
+    def test_two_nulls_give_the_plural_and_name_both_P1118(self):
+        now = self.now_of(self.with_replies(a_built_project(), {"project.name": None, "header.soldered": {"value": None}}))
+        self.assertEqual(now["open_questions"], "2 questions that spark asked may still wait on a reply: project.name, header.soldered (in .spark/research-replies.json). "
+                                                "Ask Claude to run the steps that asked them again: each answer says who answers it and where.")
+        self.assertTrue(now["open_questions_on_page"].startswith("Questions that spark asked may still wait on your reply."), now["open_questions_on_page"])
+
+    def test_a_filled_key_and_no_file_give_no_open_question_P1118(self):
+        self.assertNotIn("open_questions", self.now_of(self.with_replies(a_built_project(), {"project.name": "Lamp"})))
+        self.assertNotIn("open_questions", self.now_of(a_built_project()))
+
+    def test_a_replies_file_that_cannot_be_read_says_so_and_is_never_silent_P1118(self):
+        now = self.now_of(self.with_replies(a_built_project(), "{not json"))
+        self.assertEqual(now["open_questions"], "spark's replies file .spark/research-replies.json cannot be read, so a question it asked may wait unseen. Ask Claude to read why.")
+        self.assertNotIn(".spark", now["open_questions_on_page"])
+
+    def test_a_used_removal_answer_and_a_null_name_of_a_named_project_are_no_open_question_P1118(self):
+        # `clear` sets each `requirements.` key back to null after use; init's null `project.name` stays when the name came through --answers
+        used = self.with_replies(a_built_project(), {"requirements.remove_entries.abc": {"value": None}})
+        self.assertNotIn("open_questions", self.now_of(used))
+        named = self.with_replies(a_built_project(), {"project.name": {"value": None}})
+        (named / ".spark" / "project.json").write_text(json.dumps({"name": "Lamp"}))
+        self.assertNotIn("open_questions", self.now_of(named))
+
+    def test_init_with_ask_name_leaves_a_question_that_show_names_P1118(self):
+        import init_project
+        root = Path(tempfile.mkdtemp())
+        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            code = init_project.main(["--project", str(root), "--ask-name", "--json"])
+        self.assertEqual(code, 2)
+        envelope = show(root)[0]
+        self.assertEqual(envelope["data"]["guide"]["now"]["open_questions"], self.OPEN_CHAT)
+
     def test_the_simulate_now_asks_for_the_button_and_the_other_phases_ask_claude_P1790(self):
         from spark.flow.page_words import DESIGN_PRESS_ON_PAGE
         said = show(a_simulate_now(a_built_project(), "a.scenario.yaml"))[0]["data"]["guide"]["now"]
