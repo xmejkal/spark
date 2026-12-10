@@ -13,7 +13,6 @@ import sys
 import tempfile
 import threading
 import unittest
-from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
@@ -26,6 +25,7 @@ sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 from spark.core.cli import run_operation  # noqa: E402
 from spark.core.codes import WRITE_RUNNING  # noqa: E402
 from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Operation  # noqa: E402
+from spark.core import project_lock  # noqa: E402
 from spark.core.project_lock import ProjectWriteLock  # noqa: E402
 from spark.core.result import OperationResult  # noqa: E402
 
@@ -195,8 +195,12 @@ class PermissionDeniedTest(Held):
 
     def test_an_eperm_from_taking_the_lock_is_a_crash_in_the_envelope_with_its_traceback_on_stderr_is_P1829(self):
         error = PermissionError(errno.EPERM, "Operation not permitted", str(self.project))
-        with mock.patch("spark.core.project_lock.locked_file", side_effect=error):
-            result = self.run_of(Writer())
+        def refuse(*_, **__):
+            raise error
+
+        self.addCleanup(setattr, project_lock, "locked_file", project_lock.locked_file)
+        project_lock.locked_file = refuse
+        result = self.run_of(Writer())
         self.assertEqual(([finding.code for finding in result.findings], Writer.ran), (["crash"], []))
         self.assertTrue(any("Traceback (most recent call last)" in line for line in result.diagnostics), result.diagnostics)
 
