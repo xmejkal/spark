@@ -1,6 +1,6 @@
 {
   "bun": "1.4.2",
-  "bundle": "caea621e83be46ad90fd05789cb0ed19214eec71d46c4032eb81faae9ddd7fad",
+  "bundle": "40573698f8e08368a7d2e6abd429e2dc560b0c51d7d4c5c533b6a6287a436abc",
   "sources": {
     "src/add_surface_view.ts": "ee7373c1e6808ad5a06f558de4a3e74dcf6721509ffe319d41b8337f2fc2cddf",
     "src/app.ts": "520a3372d5562d01e8e1e907a521ff3ff9582e7e148d6ce560c6fccdcf626534",
@@ -8,10 +8,10 @@
     "src/breadboard_mover.ts": "80b6c8e36077c2d2c726070e9a4637544cabc5512fa765273107dc8cab4382ed",
     "src/build_view.ts": "18becc6236d65b303853dc39bd0b7ee737424d1ebf9366751198f0364f53b978",
     "src/change_list.ts": "b81dc8e2eda46fc6c4ad4b41c9d21d2685b9c6d73aee4e1d5e9d9cd96524c078",
-    "src/check_view.ts": "3bf9930a71b362502a6b46d50314931ada230023ae64a8336c7cf8d92c6c567d",
+    "src/check_view.ts": "6500eff25d34ac16fac881b2b5b21105bfc06d6e6a1139872ea191c8b314f94d",
     "src/context_sink.ts": "3f12f3098d0dba87af6660203788b8e2f0bd2849b23d8f6843ee3317823ab45e",
     "src/deploy_view.ts": "de27d3534a16d6ce7c5d737d68e400d41b00c19f19c5d98efbacaba572ec5f67",
-    "src/design_check_view.ts": "8d12adaa7119f638dbc1c02b274c0ea87847b51347e3bf1dc75584b9c4a44ff0",
+    "src/design_check_view.ts": "4b8c61403c6fb79d7f195c7b8519419575a1587ef9939de8f8d7be91c3dfbe9e",
     "src/drag.ts": "3f48001514127fbfd22b8758b8f7e6437a2afe49720e11694e7b5c27394725e7",
     "src/drag_view.ts": "7f460809e2df8904f67a628c6f13419682714a1adb5555b722543da12da200d6",
     "src/drawer_view.ts": "215916955b1031bd068808332a91782dc0be1bf6b4e7f8230fcc4f7faa9fa88b",
@@ -52,7 +52,7 @@
     "src/words_box.ts": "47528e991008fa10d9159e0949ac9b3b17ca71e050f9913fac48fc8fef1fc41d",
     "src/yes_card.ts": "94aec4b4c0e97ec755e9d5268d5f55f8bcf75af9ec2d337f0696ce7a94b476d4",
     "shells/app.html": "fa57ba0c1c855161d37daa138bf88e23d114cb451430e1b513adece71d930b87",
-    "shells/viewer.css": "bb43c3f323b4a88d4ee308c41461259fe94cb99afc28ab48d804e9da51268c08",
+    "shells/viewer.css": "cab775ec498321c1f380940d34f8ce41965fe69474c29523ea997fd0e148314f",
     "build_app.ts": "eda1605ed0a3c5ad78fb1cdf5e4bffbec253f26df64cecdbb494c884d4ba3683"
   },
   "packages": []

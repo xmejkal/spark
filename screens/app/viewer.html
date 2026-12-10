@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Gf6SyuDkZt4MK0mnNcUgFCjCdrQDnN8bPqS/tKCw2Yc='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9fxpbp1CFEH4BsspRoI4ddqRoWWgD2wGUXCh1Opigos='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -233,7 +233,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .check-run, #journey .image-run, #journey .scenario-run { background: #18794E; color: #FFFFFF; }
 #journey .check-cancel, #journey .image-cancel { background: transparent; color: #18794E; border: 1px solid #18794E; }
 /* The design checks page (P1790): a verdict, a counts line and a row for each check. A tick is green, a dash and a question mark are grey (never a pass), a problem is red. */
-#journey .check-blocks.design { display: block; min-height: 7em; }
+#journey .check-blocks.design { display: block; min-height: 7em; padding: 8px 12px; }
 #journey .verdict-line { margin: 0 0 2px; font-weight: 600; }
 #journey .counts-line { margin: 0 0 8px; }
 #journey .design-rows { list-style: none; padding: 0; margin: 0; }
@@ -4191,6 +4191,7 @@ class CheckView {
   body;
   ownSteps;
   held = new HeldCall;
+  before = null;
   constructor(op = "check-firmware", prefix = "check", body = firmwareBody, ownSteps = false) {
     this.op = op;
     this.prefix = prefix;
@@ -4209,7 +4210,8 @@ class CheckView {
     const word = (name) => words[this.prefix + name];
     const { busy, back, answer: given, refusal, code, partial } = this.held.shown(state, words, this.prefix + "Stopped", true);
     const answer = given ?? partial;
-    const shown = answer && { ...answer, data: [], steps: this.ownSteps ? [] : answer.steps };
+    const hideFindings = this.prefix === "design" && rowsOf(answer, "results").length > 0;
+    const shown = answer && { ...answer, data: [], findings: hideFindings ? null : answer.findings, steps: this.ownSteps ? [] : answer.steps };
     paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: shown, refusal: partial !== null && given === null ? null : refusal, outcome: given === null && partial !== null ? "ran" : back && answer !== null ? "written" : state.outcome }, screen, tools);
     const blocks = el("div", undefined, "check-blocks" + (this.prefix === "check" ? "" : " " + this.prefix));
     blocks.tabIndex = -1;
@@ -4234,7 +4236,11 @@ class CheckView {
       const fills = fillsList(doc, words, state.card);
       if (fills !== null)
         root.append(fills);
-      root.append(button(word("Run") ?? "Check", this.prefix + "Run", () => void screen.yes()), button(words.cancel ?? "Cancel", this.prefix + "Cancel", () => screen.cancel(), "check-cancel"));
+      root.append(button(word("Run") ?? "Check", this.prefix + "Run", () => void screen.yes()), button(words.cancel ?? "Cancel", this.prefix + "Cancel", () => {
+        this.held.landed ??= this.before;
+        this.before = null;
+        screen.cancel();
+      }, "check-cancel"));
     } else if (busy) {
       const wait = button(word("Run") ?? "Check", this.prefix + "Working", () => {});
       wait.disabled = true;
@@ -4244,6 +4250,7 @@ class CheckView {
     else {
       const waiting = refusal !== null && code === "write_running";
       const again = button(waiting ? word("Waiting") ?? "Wait" : word("Again") ?? "Check again", this.prefix + (waiting ? "Waiting" : "Again"), () => {
+        this.before = this.held.landed;
         this.held.landed = null;
         screen.open(this.op, true);
       });
@@ -4284,7 +4291,7 @@ var designBody = (doc, el, words, answer, blocks) => {
       row.append(el("p", text(result.says), "says"));
     const lines = el("ul", undefined, "design-lines");
     const fixes = Array.isArray(result.fixes_on_page) ? result.fixes_on_page : [];
-    strings(result.problems).forEach((problem, i) => {
+    strings(result.problems_on_page ?? result.problems).forEach((problem, i) => {
       lines.append(line(words.designProblem, problem, "problem-line"));
       if (typeof fixes[i] === "string" && fixes[i] !== "")
         lines.append(line(words.designFix, fixes[i], "fix-line"));

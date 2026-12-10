@@ -197,12 +197,17 @@ class FixesStayWithTheirProblemsTest(unittest.TestCase):
         self.assertTrue(all(fix.startswith("drill at least") for fix in result["fixes"]))
 
     def test_the_physics_check_keeps_its_fix_too(self):
-        from unittest import mock
-        from spark.checks import physics_check
-        found = [physics_check.Finding("wide-enough", "VBUS", "too thin", fix="widen it")]
-        with mock.patch.object(physics_check, "run", return_value=found):
-            result = next(c for c in check.CHECKS if c.name == "physics").run({"circuit": written("c.json", []), "rules": written("r.json", {})})
-        self.assertEqual((result["problems"], result["fixes"]), (["VBUS: too thin"], ["widen it"]))
+        """A rail thinner than its current: the finding's own fix stays with its problem."""
+        circuit = [{"type": "source_net", "source_net_id": "V", "name": "V"},
+                   {"type": "source_port", "source_port_id": "L.VCC", "source_component_id": "L", "name": "VCC"},
+                   {"type": "source_component", "source_component_id": "L", "name": "L", "ftype": "simple_chip"},
+                   {"type": "source_trace", "source_trace_id": "t", "connected_source_net_ids": ["V"], "connected_source_port_ids": ["L.VCC"]},
+                   {"type": "pcb_trace", "pcb_trace_id": "p", "source_trace_id": "t", "route": [{"x": 0, "y": 0}, {"x": 1, "y": 0, "width": 0.15}]}]
+        rules = {"physics": {"rails": {"V": {"max_current_a": 1.5}}}}
+        result = next(c for c in check.CHECKS if c.name == "physics").run({"circuit": written("c.json", circuit), "rules": written("r.json", rules)})
+        self.assertEqual(result["status"], check.PROBLEMS)
+        self.assertEqual(len(result["fixes"]), len(result["problems"]))
+        self.assertTrue(all(result["fixes"]))
 
     def test_the_text_lines_do_not_change(self):
         result = check.CHECKS[1].run({"circuit": written("bad-drill2.json", a_header_drilled_too_small())})
