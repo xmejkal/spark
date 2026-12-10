@@ -1630,6 +1630,8 @@ class TheSharedLineStyleTest(unittest.TestCase):
         for rule in re.findall(r"\.now\{[^}]*\}|\.now>p:first-child::before\{[^}]*\}", flow_page.FlowHtmlPage.STYLE):
             self.assertIn(re.sub(r"\s+", "", rule), squeezed)
         self.assertIn(stations, (ROOT / "screens" / "app" / "viewer.html").read_text(encoding="utf-8"))  # the bundle holds the file's text
+        # P1844: the viewer's button box (its id outranks `all:unset`) must skip a station's button, or it covers the line
+        self.assertEqual(re.findall(r"^#journey button(?!:disabled)[^{ ]* \{", viewer, re.M), ["#journey button:where(:not(.station-step)) {"])
 
 
 def offer_of(envelope, key):

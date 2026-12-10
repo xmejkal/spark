@@ -1,0 +1,50 @@
+[
+ {
+  "file": "scripts/spark/flow/stations.css",
+  "name": "the next station's segment is drawn through the mark (P1844)",
+  "find": "position:relative;z-index:1;",
+  "replace": "position:relative;"
+ },
+ {
+  "file": "scripts/spark/flow/stations.css",
+  "name": "a done mark has no circle (P1844)",
+  "find": "line-height:24px;border:2px solid var(--ink);",
+  "replace": "line-height:24px;border:2px solid transparent;"
+ },
+ {
+  "file": "scripts/spark/flow/stations.css",
+  "name": "a later mark looks done (P1844)",
+  "find": ".stations [data-place=\"later\"] .mark{border:2px dashed var(--muted)}",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/flow/stations.css",
+  "name": "the now mark is not filled (P1844)",
+  "find": "background:var(--ink);color:var(--bg);",
+  "replace": "background:var(--bg);color:var(--ink);"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "the home's general button box covers the line at a pressable station (P1844)",
+  "find": "#journey button:where(:not(.station-step))",
+  "replace": "#journey button"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "the home's phone line takes six columns, so names are squeezed (P1844)",
+  "find": "repeat(4,minmax(0,1fr))",
+  "replace": "repeat(6,minmax(0,1fr))"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "the home's line stays two rows on a wide screen (P1844)",
+  "find": "#journey .stations { display: flex; }",
+  "replace": ""
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "the home's phone line hides its names (P1844)",
+  "find": "position: static; width: auto;",
+  "replace": "width: auto;"
+ }
+]

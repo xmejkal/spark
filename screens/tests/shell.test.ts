@@ -300,7 +300,7 @@ test("P1807: no teal Keep comes back, and the dark rule is the one that styles i
 });
 test("P1807: the refusal and the buttons use the named values", () => {
   expect(css).toMatch(/#journey \.outcome, #journey \.refusal \{[^}]*border: 1px solid var\(--focus\); border-radius: var\(--radius-button\);/);
-  expect(css).toMatch(/#journey button \{[^}]*border: 1px solid var\(--border-button\); border-radius: var\(--radius-button\);/);
+  expect(css).toMatch(/#journey button:where\(:not\(\.station-step\)\) \{[^}]*border: 1px solid var\(--border-button\); border-radius: var\(--radius-button\);/);
 });
 test("P1807: the removal box shares the yes card's rule, and its two buttons do not touch", () => {
   expect(css).toMatch(/#journey \.yes-card, #journey \.removal \{ padding: 10px 12px;/);
@@ -323,8 +323,14 @@ test("P1807 re-look: the tool's description is muted 13 px and a field's label i
   expect(css).toMatch(/#journey \.description, #journey \.refusal-fix \{ color: #5B6270; margin: 0 0 10px; font-size: 13px; \}/);
   expect(css).toMatch(/#journey \.field label \{ color: var\(--ink\); font-size: 14px; \}/);
 });
-test("P1808: the home's station button keeps 4 px of side padding and its box inside its cell", () => {
-  expect(css).toMatch(/#journey \.stations \.station-step \{ padding: 0 4px; box-sizing: border-box; \}/);
+test("P1844: the home's general button box skips a station's button, so no box covers the line", () => {
+  expect(css).toContain("#journey button:where(:not(.station-step)) {");
+  expect(css).not.toMatch(/#journey button \{/);
+});
+test("P1844: the home's line takes one row on a wide screen and shows the names on a phone", () => {
+  expect(css).toMatch(/@media \(width > 1100px\) \{\s*#journey \.stations \{ display: flex; \}/);
+  expect(css).toMatch(/#journey \.stations \{ display: grid; grid-template-columns: repeat\(4,minmax\(0,1fr\)\);/);
+  expect(css).toMatch(/#journey \.stations \.name, #journey \.stations \.note, #journey \.stations \.station-go \{ position: static;/);
 });
 test("P1831: the label line of a pressable station is a block, 13 px and underlined, thicker on hover", () => {
   expect(css).toMatch(/#journey \.stations \.station-go \{ display: block; font-size: 13px; line-height: 1\.3; text-decoration: underline; \}/);

@@ -5,8 +5,10 @@
 .stations>[data-place="later"]::before{border-top:2px dashed var(--muted)}
 .stations>.unbuilt::before{border-top:2px dotted var(--muted)}
 .stations>li:not(.unbuilt)+.unbuilt{border-left:1px solid var(--muted)}
-.stations .mark{position:relative;display:inline-block;box-sizing:border-box;width:28px;height:28px;line-height:24px;border:2px solid transparent;border-radius:50%;background:var(--bg)}
+.stations .mark{position:relative;z-index:1;display:inline-block;vertical-align:top;box-sizing:border-box;width:28px;height:28px;line-height:24px;border:2px solid var(--ink);border-radius:50%;background:var(--bg)}
+.stations [data-place="later"] .mark{border:2px dashed var(--muted)}
 .stations [aria-current] .mark{border-color:var(--ink)}
+.stations [aria-current] .mark{background:var(--ink);color:var(--bg);outline:2px solid var(--ink);outline-offset:3px}
 .stations .unbuilt .mark{border:2px dotted var(--muted)}
 .stations .station-step{all:unset;display:block;width:100%;cursor:pointer;font:inherit;color:inherit;text-align:inherit}
 .stations .station-step:focus-visible{outline:2px solid var(--ink);outline-offset:2px}

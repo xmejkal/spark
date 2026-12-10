@@ -88,7 +88,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .field label { color: var(--ink); font-size: 14px; }
 #journey .field .hint { color: var(--muted); font-size: 13px; font-weight: 400; }
 #journey .field { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; }
-#journey button { min-height: 36px; padding: 0 12px; border: 1px solid var(--border-button); border-radius: var(--radius-button); background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+#journey button:where(:not(.station-step)) { min-height: 36px; padding: 0 12px; border: 1px solid var(--border-button); border-radius: var(--radius-button); background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
 #journey .yes-card, #journey .removal { padding: 10px 12px; border: 1px solid #E4E1D8; border-radius: 10px; background: #FBFAF7; }
 #journey .steps li { display: flex; gap: 8px; align-items: center; margin: 4px 0; }
 #journey .data dd { margin: 0 0 8px; white-space: pre-wrap; font: 12px ui-monospace, monospace; max-height: 16em; overflow: auto; }
@@ -303,7 +303,19 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .now p{margin:var(--space-s) 0}
 #journey .next{font-size:var(--size-heading)}
 /* P1808: on a phone the button was wider than its cell (73 px in a 47 px cell), so the padding and border-box hold at every width. */
-#journey .stations .station-step { padding: 0 4px; box-sizing: border-box; }
 /* P1831: the line that says where a pressable station leads. */
 #journey .stations .station-go { display: block; font-size: 13px; line-height: 1.3; text-decoration: underline; }
 #journey .stations .station-step:hover .station-go { text-decoration-thickness: 2px; }
+/* P1844: the home's captions are short (P1831), so its line takes one row on a wide screen and shows every name on a phone.
+   The published page's captions hold commands, so it keeps the layout of stations.css. */
+@media (width > 1100px) {
+  #journey .stations { display: flex; }
+  #journey .stations>li:nth-child(6n+1):not(:first-child)::before { content: ""; }
+}
+@media (max-width: 600px) {
+  #journey .stations { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); row-gap: var(--space-l); font-size: 14px; }
+  #journey .stations .name, #journey .stations .note, #journey .stations .station-go { position: static; width: auto; height: auto; overflow: visible; clip: auto; white-space: normal; }
+  #journey .stations .mark { width: 28px; height: 28px; line-height: 24px; font-size: inherit; }
+  #journey .stations>li::before { content: ""; top: 13px; }
+  #journey .stations>li:nth-child(4n+1)::before { content: none; }
+}
