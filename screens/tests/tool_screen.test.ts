@@ -107,6 +107,12 @@ test("a bad JSON text refuses in the form and runs nothing", async () => {
   expect(s.last().refusal).toContain("project_and_items");
 });
 
+test("P1758: the outcome line says could not run in words, and keeps the code word of a status the shell has no word for", () => {
+  const words = { outcomeRan: "spark answers: {status}", statusCouldNotRun: "could not run" };
+  const of = (status: string) => outcomeLine(words, { answer: { status }, outcome: "ran" } as unknown as ScreenState);
+  expect([of("could-not-run"), of("ok"), of("problems")]).toEqual(["spark answers: could not run", "spark answers: ok", "spark answers: problems"]);
+});
+
 test("after Keep the answer's own status heads the screen, in the shell's words of a write (P1688 fix pass, item 10)", async () => {
   const s = screenOf({ "needs-set-preview": ok("needs-set"), "needs-set": ok("needs-set") });
   s.screen.open("needs-set");

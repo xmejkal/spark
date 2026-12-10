@@ -90,6 +90,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .field { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; }
 #journey button:where(:not(.station-step)) { min-height: 36px; padding: 0 12px; border: 1px solid var(--border-button); border-radius: var(--radius-button); background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
 #journey .yes-card, #journey .removal { padding: 10px 12px; border: 1px solid #E4E1D8; border-radius: 10px; background: #FBFAF7; }
+#journey ul.steps { list-style: none; padding: 0; }
 #journey .steps li { display: flex; gap: 8px; align-items: center; margin: 4px 0; }
 #journey .data dd { margin: 0 0 8px; white-space: pre-wrap; font: 12px ui-monospace, monospace; max-height: 16em; overflow: auto; }
 #journey .data dt { font-weight: 600; }
@@ -230,7 +231,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .check-block.flagged { border: 2px solid #B42318; }
 #journey .check-block h3 { margin: 0 0 4px; font: 600 13px system-ui, sans-serif; }
 #journey .check-block ul { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px; }
-#journey .check-block ul.chips li { border: 1px solid #C9C5B8; border-radius: 999px; padding: 1px 8px; }
+#journey .image-chips li, #journey .check-block ul.chips li { border: 1px solid #C9C5B8; border-radius: 999px; padding: 1px 8px; }
 #journey .check-block ul.failed { color: #B42318; }
 /* The pin block (P1744): a used name and its mark, a name the map lacks in red, and the fold of the names the firmware does not use. */
 #journey .check-block ul.used li .mark { margin-left: 6px; color: var(--muted); }
@@ -239,6 +240,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .check-block details.unused { margin-top: 6px; font-size: 12px; }
 #journey .check-block details.unused summary { color: var(--muted); cursor: pointer; }
 #journey .check-run, #journey .image-run, #journey .scenario-run { background: #18794E; color: #FFFFFF; }
+#journey .image-next button { background: #18794E; color: #FFFFFF; }
 #journey .check-cancel, #journey .image-cancel { background: transparent; color: #18794E; border: 1px solid #18794E; }
 /* The design checks page (P1790): a verdict, a counts line and a row for each check. A tick is green, a dash and a question mark are grey (never a pass), a problem is red. */
 #journey .check-blocks.design { display: block; min-height: 7em; padding: 8px 12px; }
@@ -269,6 +271,8 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .line-card::after { bottom: -2px; right: -2px; border-left: 0; border-top: 0; }
 @media (prefers-reduced-motion: no-preference) { #journey .line-card::before, #journey .line-card::after { animation: tick-pulse 2s ease-in-out infinite alternate; } }
 @keyframes tick-pulse { from { opacity: 0.4; } to { opacity: 1; } }
+#journey .image-rows { display: grid; grid-template-columns: 8em 1fr; gap: 4px 8px; margin: 8px 0; font-size: 13px; }
+#journey .image-rows dd { margin: 0; }
 #journey .image-slot { min-height: 3.2em; margin: 10px 0; padding: 8px 12px; border: 2px solid #18794E; border-radius: 8px; display: flex; align-items: center; }
 #journey .image-slot.before { border: 2px dashed #8A8F99; background: transparent; }
 #journey .image-bar { display: flex; height: 12px; margin: 6px 0; border-radius: 3px; overflow: hidden; background: #E4E1D8; }
@@ -291,7 +295,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .deploy-commands { margin: 8px 0; }
 #journey .deploy-commands code { display: block; margin: 2px 0; padding: 2px 6px; background: #F1F8F6; border-radius: 3px; font-size: 12px; overflow-wrap: anywhere; }
 #journey .deploy-look-says { margin: 4px 0 10px; font-size: 13px; }
-#journey .look-working, #journey .look-waiting { margin: 8px 0; font-weight: 600; }
+#journey .look-working, #journey .look-waiting, #journey .check-working { margin: 8px 0; font-weight: 600; }
 #journey .look-rows { margin: 10px 0; }
 #journey .findings { white-space: pre-wrap; }
 /* P1257: the needs screen's line to paste: the note above is a list (40px in), so the line stands in its column, with a gap before Copy */

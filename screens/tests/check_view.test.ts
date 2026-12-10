@@ -126,6 +126,18 @@ test("a switch away and back during a run shows the working state, then the answ
   expect(p.root.find("yes-says").length).toBe(0);
 });
 
+test("P1758: a running check says that it runs, in the box that was empty, and the button stays disabled", async () => {
+  const p = page(() => "wait");
+  p.root.dataset.checkWorking = "Checking the firmware…";
+  p.screen.open("check-firmware");
+  await p.screen.submit({});
+  void p.screen.yes();
+  await settle();
+  const box = p.root.find("check-blocks")[0];
+  expect(box.find("check-working").map((e) => e.textContent)).toEqual(["Checking the firmware…"]);
+  expect(p.root.withData("checkWorking").filter((e) => e.name === "button")[0].disabled).toBe(true);
+});
+
 test("P1852: a press that opens the check while it runs shows the working button, not a live yes card", async () => {
   const p = page(() => "wait");
   p.screen.open("check-firmware");

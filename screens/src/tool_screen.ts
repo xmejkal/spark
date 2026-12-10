@@ -10,7 +10,7 @@ import type { ToolResult } from "./mcp_app_bridge";
 import { fieldsOf, FormError, valuesOf, type Field, type InputSchema } from "./operation_form";
 import type { OperationRunner, RunResult } from "./operation_runner";
 import { fillsList, LABEL_META, PROJECT_META, SUMMARY_ON_PAGE_META, yesCardOf, type YesCard } from "./yes_card";
-import { elFor, lineCard, refusalParts } from "./view_parts";
+import { copyLine, elFor, lineCard, refusalParts } from "./view_parts";
 
 // The suffix of a preview tool's name: `PREVIEW_SUFFIX` of servers/mcp/spark_mcp/calls.py, which a test keeps in step.
 export const PREVIEW_SUFFIX = "-preview";
@@ -252,7 +252,7 @@ export const wordOf = (words: Record<string, string | undefined>, key: string, p
 // answer's own status in `{status}`; null for no answer.
 export function outcomeLine(words: Record<string, string | undefined>, state: ScreenState): string | null {
   if (state.answer === null || state.outcome === null) return null;
-  return (wordOf(words, "outcome", state.outcome) ?? "{status}").replace("{status}", state.answer.status);
+  return (wordOf(words, "outcome", state.outcome) ?? "{status}").replace("{status}", wordOf(words, "status", state.answer.status) ?? state.answer.status);
 }
 
 // What the yes card says a Yes does: the shell's `data-yes-says` with the project and the Operation's own effects, each in the shell's
@@ -444,9 +444,7 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
         item.append(open);
       } else if (step.line !== null) {
         const line = step.line;
-        const copy = el("button", words.copy ?? "Copy");
-        copy.addEventListener("click", () => void navigator.clipboard?.writeText(line));
-        item.append(el("span", step.why), el("code", line), copy);
+        item.append(el("span", step.why), ...copyLine(el, words, line)); // P1758: one Copy, which says what happened
       } else item.append(el("span", step.why), el("span", words.noLine ?? "", "no-line"));
       steps.append(item);
     }

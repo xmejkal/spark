@@ -49,7 +49,7 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 // The press goes through the yes card: the form's button, then Yes.
 const look = async (p: ReturnType<typeof page>) => {
   form(p).listeners.submit[0]();
-  p.root.all().find((e) => e.name === "button" && e.textContent === "Yes, run it")!.click();
+  p.root.all().find((e) => e.name === "button" && e.textContent === "Look at the board" && e.has("image-run"))!.click(); // P1758: the look's own yes
   await settle();
 };
 const open = (p: ReturnType<typeof page>) => p.screen.open("look");
@@ -260,7 +260,7 @@ test("an open item that the server does not mark answerable gets no Yes, and its
   expect(p.root.all().filter((e) => e.name === "dt").map((e) => e.textContent)).toContain("open");
 });
 
-// P1852: a press that opens the look while it is out draws the working line, not the generic yes card with a live "Yes, run it".
+// P1852: a press that opens the look while it is out draws the working line, not a yes card with a live yes button.
 test("P1852: a press that opens the look while it runs shows no yes card", async () => {
   const lands: Array<(r: RunResult) => void> = [];
   const p = page(fixture("look.ok.sketch.json"));
@@ -272,8 +272,23 @@ test("P1852: a press that opens the look while it runs shows no yes card", async
   p.screen.open("show-flow");
   p.screen.open("look", true); // `go` submits the form by itself
   await settle();
-  const yes = () => p.root.all().filter((e) => e.name === "button" && e.textContent === "Yes, run it");
+  const yes = () => p.root.all().filter((e) => e.name === "button" && e.has("image-run") && e.textContent === "Look at the board"); // P1758: the look's own yes
   expect(yes().length).toBe(0);
   for (const land of lands) land({ ok: true, structured: fixture("look.ok.sketch.json"), text: "" });
   await out;
+});
+
+test("P1758: the look's yes is one green Look at the board and Cancel, with no values and no generic Yes", async () => {
+  const p = page(fixture("look.ok.sketch.json"));
+  open(p);
+  form(p).listeners.submit[0]();
+  const buttons = p.root.all().filter((e) => e.name === "button");
+  expect(buttons.map((e) => e.textContent)).toEqual(["Look at the board", "Cancel"]);
+  expect(buttons[0].has("image-run")).toBe(true);
+  expect(p.root.all().filter((e) => e.name === "pre").length).toBe(0);
+  expect(p.root.all().some((e) => e.textContent === "Yes, run it")).toBe(false);
+  expect(p.root.find("yes-says")[0].textContent).toContain("Yes runs it on");
+  buttons[0].click();
+  await settle();
+  expect(p.runner.calls.length).toBe(1);
 });

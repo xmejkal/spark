@@ -40,7 +40,13 @@ STRUCTURE = "a path, a fixture or a registry the test walks — where to look, n
 RELATION = ("a relation between tuning numbers (this costs less than that), which is the design "
             "decision itself; the numbers' values are not the expectation")
 PINNED = "pinned to the literal in the same assertion: the literal is the expectation, the name is read to be checked"
+PROPERTY = "a property of the words (they name no op, no script and no Claude beside a press), not their value (P1758)"
 MAY_READ = {
+    "page_words.NO_OPEN_PHASE_ON_PAGE": PROPERTY + "; and " + PINNED,
+    "page_words.BUILD_FIRST_ON_PAGE": PROPERTY,
+    "page_words.NO_PERFBOARD_SAYS_ON_PAGE": PROPERTY,
+    "page_words.NEXT_FREE_STEP_ON_PAGE": PROPERTY + "; and " + PINNED,
+    "list_needs.NO_NEEDS_ON_PAGE": AGREEMENT + " (P1758: it starts with the home's page words for no goal)",
     "surface_kind.SCENE_SCHEMA": AGREEMENT + " (P1237: a real show-layout answer is walked against it, and data_keys and the kind's keys are compared with its keys)",
     "renderers.OP_VERBS": AGREEMENT + " (P1237 L3: each op with a verb has its script in OP_SCRIPTS, and layout.VERBS runs that op)",
     "renderers.OP_SCRIPTS": AGREEMENT + " (P1237 L3: it holds each op of OP_VERBS)",

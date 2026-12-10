@@ -531,8 +531,7 @@ class FirmwareReader(PhaseReader):
     """Strategy: firmware/main.py, which Claude writes in the chat: not started when it is not there, else when it was last
     written, in the machine's zone. Problems when the current check record names a pin name that the pin map lacks (P882), with
     that line first. Stale when an older check record read other pin names than firmware/pins.py holds now (P1270), with that
-    line first. Ok when the current check record says ok (P1758): the free checks passed on this firmware. Else no status, because spark cannot
-    judge the firmware."""
+    line first. Ok when the current check record says ok (P1758). Else no status, because spark cannot judge the firmware."""
 
     PHASE, BY = flow_codes.FIRMWARE, flow_codes.BY_CLAUDE
 
@@ -545,9 +544,7 @@ class FirmwareReader(PhaseReader):
         pin_line, names_line = checks_reading.missing_pin_line(project, check), checks_reading.pin_names_line(project, check)
         if names_line:
             return self.phase(flow_codes.STALE, [names_line, written])
-        if pin_line:
-            return self.phase(PROBLEMS, [pin_line, written])
-        return self.phase(OK if checks_reading.is_current_ok(check) else None, [written])  # P1758: the tick, once the free checks passed on this firmware
+        return self.phase(PROBLEMS, [pin_line, written]) if pin_line else self.phase(OK if checks_reading.is_current_ok(check) else None, [written])  # P1758: the tick
 
 
 class SimulateReader(PhaseReader):

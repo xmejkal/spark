@@ -1,6 +1,6 @@
-import { expect, test } from "bun:test";
-import { elFor, refusalParts } from "../src/view_parts";
-import { doc } from "./fake_dom";
+import { afterEach, expect, test } from "bun:test";
+import { copyLine, elFor, refusalParts } from "../src/view_parts";
+import { doc, type El } from "./fake_dom";
 
 test("P1809: the refusal strip is a red status box with the sentence, and the fix is its own muted line outside it", () => {
   const [strip, fix, none] = refusalParts(elFor(doc), ["Not kept.", "Press Keep."]) as unknown as import("./fake_dom").El[];
@@ -11,4 +11,45 @@ test("P1809: the refusal strip is a red status box with the sentence, and the fi
 
 test("P1809: a refusal with no fix is the strip alone", () => {
   expect(refusalParts(elFor(doc), ["Not kept."]).length).toBe(1);
+});
+
+// P1758: Copy says what happened on the button itself: "Copied.", or why not, and the button's own word comes back after a moment.
+const WORDS = { copy: "Copy", copied: "Copied.", copyFailed: "Could not copy. Select the line and copy it." };
+const world = globalThis as unknown as { navigator?: unknown; setTimeout: unknown };
+const realTimeout = world.setTimeout;
+const realNavigator = world.navigator;
+afterEach(() => { // the moment and the clipboard are the test's only while it runs
+  world.setTimeout = realTimeout;
+  world.navigator = realNavigator;
+});
+function copyOf(clipboard: unknown) {
+  world.navigator = { clipboard };
+  const timers: Array<() => void> = [];
+  world.setTimeout = (fn: () => void) => void timers.push(fn); // the moment is the test's to end
+  const parts = copyLine(elFor(doc), WORDS, "spark --go") as unknown as El[];
+  const selected: unknown[] = [];
+  (parts[0] as unknown as { ownerDocument: unknown }).ownerDocument = { defaultView: { getSelection: () => ({ selectAllChildren: (node: unknown) => void selected.push(node) }) } };
+  return { line: parts[0], button: parts[1], selected, timers, count: parts.length };
+}
+const settled = async () => { for (let i = 0; i < 5; i++) await Promise.resolve(); };
+
+test("P1758: a copy that works says Copied. on the button, then Copy again, with no new element", async () => {
+  const wrote: string[] = [];
+  const c = copyOf({ writeText: async (line: string) => void wrote.push(line) });
+  c.button.click();
+  await settled();
+  expect([c.count, wrote, c.button.textContent]).toEqual([2, ["spark --go"], "Copied."]);
+  c.timers.forEach((end) => end());
+  expect(c.button.textContent).toBe("Copy");
+});
+
+test("P1758: a refused copy and a page with no clipboard say why on the button and select the line for a hand copy", async () => {
+  for (const clipboard of [{ writeText: async () => { throw new Error("no permission"); } }, undefined]) {
+    const c = copyOf(clipboard);
+    c.button.click();
+    await settled();
+    expect([c.button.textContent, c.selected]).toEqual(["Could not copy. Select the line and copy it.", [c.line]]);
+    c.timers.forEach((end) => end());
+    expect(c.button.textContent).toBe("Copy");
+  }
 });

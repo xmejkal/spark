@@ -1629,7 +1629,8 @@ class ThePageWordsTest(unittest.TestCase):
 
     def test_the_needs_note_with_no_goal_starts_with_the_homes_words_P1758(self):
         from spark.design import list_needs
-        self.assertTrue(list_needs.NO_NEEDS_ON_PAGE.startswith("No needs yet. " + page_words.NOW_ON_PAGE[flow_codes.IDEA_NOW]))
+        idea = page_words.page_says("Tell Claude your goal in the chat, in your own words.")  # the home's words for no goal
+        self.assertTrue(list_needs.NO_NEEDS_ON_PAGE.startswith("No needs yet. " + idea))
 
     def test_a_line_that_asks_nothing_names_no_claude_P1758(self):
         self.assertNotIn("Claude", page_words.NO_OPEN_PHASE_ON_PAGE)
@@ -1665,13 +1666,13 @@ class ThePageWordsTest(unittest.TestCase):
     def test_a_design_first_simulate_a_look_and_no_step_keep_the_free_path_words_P1758(self):
         for ops in (("check-design", "check-firmware"), ("look", "deploy"), ()):
             with self.subTest(ops=ops):
-                self.assertEqual(self.now_of(flow_codes.SIMULATE_NOW, *ops)["says_on_page"], page_words.FREE_PATH_ON_PAGE)
+                self.assertEqual(self.now_of(flow_codes.SIMULATE_NOW, *ops)["says_on_page"], page_words.NOW_ON_PAGE[flow_codes.SIMULATE_NOW])
 
     def test_only_the_simulate_s_two_sentences_take_the_next_step_words_P1758(self):
         now = self.now_of(checks_reading.PIN_NAMES_NOW, "check-firmware")
         self.assertEqual(now["says_on_page"], page_words.NOW_ON_PAGE[checks_reading.PIN_NAMES_NOW])
-        now = self.now_of(flow_codes.IMAGE_OLDER_NOW, "flash-image")
-        self.assertEqual(now["says_on_page"], page_words.NOW_ON_PAGE[flow_codes.IMAGE_OLDER_NOW])
+        now = self.now_of("Your firmware changed after the image. Ask Claude to make the image again, then run the scenario.", "flash-image")
+        self.assertEqual(now["says_on_page"], "Your firmware changed after the image. Use the button below, one step at a time, until the image is made again.")
 
     def test_a_sentence_that_asks_for_a_press_names_no_claude_P1758(self):
         """The rule of the page's "In Claude Code", sentence by sentence: a press and Claude never share a sentence."""

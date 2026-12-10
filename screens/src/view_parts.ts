@@ -92,10 +92,24 @@ export const lineCard = (el: ReturnType<typeof elFor>, words: Record<string, str
   return card;
 };
 
+const COPY_SAID_MS = 2000; // how long the button says "Copied." (P1758)
+
 // A line to copy (P1257, taken out of `lineCard`): the `<code>` line and its Copy button, which puts the line on the clipboard.
 export const copyLine = (el: ReturnType<typeof elFor>, words: Record<string, string | undefined>, line: string): HTMLElement[] => {
   const copy = el("button", words.copy ?? "Copy");
+  const code = el("code", line);
   copy.type = "button";
-  copy.addEventListener("click", () => void navigator.clipboard?.writeText(line));
-  return [el("code", line), copy];
+  const said = (told: string | undefined): void => { // the answer is on the button itself, and the button's own word comes back
+    copy.textContent = told ?? "";
+    setTimeout(() => void (copy.textContent = words.copy ?? "Copy"), COPY_SAID_MS);
+  };
+  copy.addEventListener("click", () => {
+    const refused = (): void => { // the frame has no clipboard permission, or no clipboard: select the line for a hand copy (as tell_copy's select)
+      code.ownerDocument?.defaultView?.getSelection()?.selectAllChildren(code);
+      said(words.copyFailed);
+    };
+    if (!navigator.clipboard) refused();
+    else void Promise.resolve(navigator.clipboard.writeText(line)).then(() => said(words.copied), refused);
+  });
+  return [code, copy];
 };

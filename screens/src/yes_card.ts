@@ -2,7 +2,8 @@
 // the run does, by the Operation's own effect words (the server's `spark/effects`, the core's), into which project (`spark/project`), and
 // the values the press will send; the tool's description stays in the heading. The shell's `data-*` words say each effect and label Yes
 // and Cancel. Pressing Yes is the person's yes in the browser, as Keep is on a shown preview.
-import type { ListedTool } from "./tool_screen";
+import { yesWords, type ListedTool, type ToolScreen } from "./tool_screen";
+import { elFor } from "./view_parts";
 
 export const EFFECTS_META = "spark/effects";
 export const PROJECT_META = "spark/project";
@@ -42,4 +43,21 @@ export function fillsList(doc: Document, words: Record<string, string | undefine
     list.append(row);
   }
   return list;
+}
+
+// The press of a yes card as the firmware views draw it (P1758: one place for the image, the check and the look): the `yes-says` line, the fills, the
+// run button (`run.key` is its `data-*` name) and Cancel (its label the shell's `data-cancel`). The caller says the classes, so each screen keeps its colour.
+export interface YesButton { label: string; key: string; cls: string }
+export function yesButtons(doc: Document, words: Record<string, string | undefined>, card: YesCard, run: YesButton, cancel: Pick<YesButton, "key" | "cls">, screen: Pick<ToolScreen, "yes" | "cancel">): HTMLElement[] {
+  const el = elFor(doc);
+  const button = (label: string, key: string, cls: string, onClick: () => void): HTMLButtonElement => {
+    const made = el("button", label, cls);
+    made.type = "button";
+    made.dataset[key] = "";
+    made.addEventListener("click", onClick);
+    return made;
+  };
+  const fills = fillsList(doc, words, card);
+  return [el("p", yesWords(words, card), "yes-says"), ...(fills !== null ? [fills] : []),
+    button(run.label, run.key, run.cls, () => void screen.yes()), button(words.cancel ?? "Cancel", cancel.key, cancel.cls, () => screen.cancel())];
 }

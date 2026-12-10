@@ -1,0 +1,62 @@
+[
+ {
+  "file": "scripts/spark/flow/show_flow.py",
+  "name": "P1758: the free path's NOW names no next step (test_flow.ThePageWordsTest.test_the_free_path_names_the_next_step_after_each_passed_one_P1758)",
+  "find": "page_words.next_free_step_says(now[\"says\"], steps) or ",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/flow/page_words.py",
+  "name": "P1758: any NOW with a free first step takes the next-step words (test_flow.ThePageWordsTest.test_only_the_simulate_s_two_sentences_take_the_next_step_words_P1758)",
+  "find": "if says not in FREE_PATH_NOWS or not steps",
+  "replace": "if not steps"
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1758: the Wiring station's caption has no page words (test_flow.ThePageWordsTest.test_the_wiring_and_perfboard_stations_of_an_unbuilt_project_say_build_the_board_first_on_the_page_P1758)",
+  "find": "**({} if wiring or station[\"note_says\"] else {\"note_says_on_page\": page_words.BUILD_FIRST_ON_PAGE}))",
+  "replace": "**{})"
+ },
+ {
+  "file": "scripts/spark/flow/phase_readers.py",
+  "name": "P1758: the Firmware station gets no tick after the free checks passed (test_checks_reading.TheFirmwareTickTest)",
+  "find": "self.phase(OK if checks_reading.is_current_ok(check) else None, [written])",
+  "replace": "self.phase(None, [written])"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1758: the outcome line prints the code word (tool_screen.test.ts, could not run)",
+  "find": "wordOf(words, \"status\", state.answer.status) ?? state.answer.status",
+  "replace": "state.answer.status"
+ },
+ {
+  "file": "screens/src/look_view.ts",
+  "name": "P1758: the look's yes is the generic card (look_view.test.ts, the look's yes is one green button)",
+  "find": "card: null,",
+  "replace": "card: asking ? state.card : null,"
+ },
+ {
+  "file": "screens/src/check_view.ts",
+  "name": "P1758: a busy check says nothing (check_view.test.ts and design_check_view.test.ts, the running check)",
+  "find": "blocks.append(el(\"p\", word(\"Working\") ?? \"\", \"check-working\"));",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/view_parts.ts",
+  "name": "P1758: a copy that works says nothing (view_parts.test.ts, Copied.)",
+  "find": "else void Promise.resolve(navigator.clipboard.writeText(line)).then(() => said(words.copied), refused);",
+  "replace": "else void navigator.clipboard.writeText(line);"
+ },
+ {
+  "file": "screens/src/view_parts.ts",
+  "name": "P1758: a refused copy says nothing (view_parts.test.ts, the rejecting clipboard)",
+  "find": "(line)).then(() => said(words.copied), refused)",
+  "replace": "(line)).then(() => said(words.copied), () => {})"
+ },
+ {
+  "file": "screens/shells/app.html",
+  "name": "P1758: the slot says there is no image (image_view.test.ts, the slot's shell words)",
+  "find": "data-image-empty=\"Your new image shows here.\"",
+  "replace": "data-image-empty=\"Before: no image yet.\""
+ }
+]
