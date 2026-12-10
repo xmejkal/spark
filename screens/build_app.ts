@@ -36,7 +36,7 @@ writeFileSync(
     .replace("<!--APP_SCRIPT-->", () => "<script>" + script + "</script>"),
 );
 
-const sources = [...readdirSync(join(here, "src")).sort().map((name) => "src/" + name), "shells/app.html", "shells/viewer.css", "build_app.ts"];
+const sources = [...readdirSync(join(here, "src")).sort().map((name) => "src/" + name), "shells/app.html", "shells/viewer.css", "../scripts/spark/flow/stations.css", "build_app.ts"];
 const bundle = createHash("sha256").update(readFileSync(join(out, "viewer.html"))).digest("hex");
 const manifest = { bun: Bun.version, bundle, sources: Object.fromEntries(sources.map((path) => [path, sha(path)])), packages: [] };
 writeFileSync(join(out, "viewer.sources.json"), JSON.stringify(manifest, null, 2) + "\n");
