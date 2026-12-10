@@ -198,7 +198,7 @@ class LiveScriptTest(LiveCase):
     def test_a_port_that_is_not_listed_is_told_guarded_and_json_keeps_it_raw(self):
         port = "/dev/x\u202ey"
         code, said, problems, _ = self.go("--code", "print(1)", "--port", port)
-        self.assertEqual((code, problems), (2, "live.py: no board on /dev/x?y: mpremote devs does not list it.\n"))
+        self.assertEqual((code, problems), (2, "live.py: no board on /dev/x?y: mpremote devs does not list it (it lists: /dev/cu.usbmodem101).\n"))
         code, said, _, _ = self.go("--code", "print(1)", "--port", port, "--json")
         line = json.loads(said)
         self.assertEqual(line["port"], port)
@@ -206,7 +206,7 @@ class LiveScriptTest(LiveCase):
 
     def test_a_newline_in_the_port_cannot_fake_a_line_of_the_stop(self):
         code, _, problems, _ = self.go("--code", "print(1)", "--port", "/dev/x\nGRANTED")
-        self.assertEqual((code, problems), (2, "live.py: no board on /dev/x?GRANTED: mpremote devs does not list it.\n"))
+        self.assertEqual((code, problems), (2, "live.py: no board on /dev/x?GRANTED: mpremote devs does not list it (it lists: /dev/cu.usbmodem101).\n"))
 
     def test_the_doctor_s_console_line_shows_guarded_and_json_keeps_it_raw(self):
         refused = subprocess.CalledProcessError(1, [], "", "mpremote.transport.TransportError: could not enter raw repl\n")
@@ -302,21 +302,21 @@ class ASleepingBoardTest(LiveCase):
     def test_a_named_port_not_on_usb_opens_the_fix_with_that_port(self):
         code, _, problems, _ = self.go("--code", "print(1)", "--port", "/dev/cu.usbmodem9")
         lines = problems.splitlines()
-        self.assertEqual((code, lines[0]), (2, "live.py: no board on /dev/cu.usbmodem9: mpremote devs does not list it."))
+        self.assertEqual((code, lines[0]), (2, "live.py: no board on /dev/cu.usbmodem9: mpremote devs does not list it (it lists: /dev/cu.usbmodem101)."))
         self.assertTrue(lines[1].startswith("What spark knows: the port you named is not on USB, and the project's firmware"), lines[1])
 
     def test_a_named_port_that_leaves_usb_before_the_grant_check_opens_the_fix_with_that_port(self):
         # the review of #1596: the grant check lists the boards a second time, and the port the person named is gone
         code, _, problems, _ = self.go("--code", "print(1)", "--port", C6_PORT, devs=("mpremote-devs-one.txt", "mpremote-devs-none.txt"))
         lines = problems.splitlines()
-        self.assertEqual((code, lines[0], len(lines)), (2, "live.py: no board on %s: mpremote devs does not list it." % C6_PORT, 2))
+        self.assertEqual((code, lines[0], len(lines)), (2, "live.py: no board on %s: mpremote devs does not list it (it lists: none)." % C6_PORT, 2))
         self.assertTrue(lines[1].startswith("What spark knows: the port you named is not on USB, and the project's firmware"), lines[1])
 
     def test_an_unnamed_port_that_left_usb_gets_the_fix_with_its_own_opening(self):
         # the grant check lists the boards a second time, and the board spark found is gone (D2 of the plan: PR 2)
         code, _, problems, _ = self.go("--code", "print(1)", devs=("mpremote-devs-one.txt", "mpremote-devs-none.txt"))
         lines = problems.splitlines()
-        self.assertEqual((code, lines[0], len(lines)), (2, "live.py: no board on %s: mpremote devs does not list it." % C6_PORT, 2))
+        self.assertEqual((code, lines[0], len(lines)), (2, "live.py: no board on %s: mpremote devs does not list it (it lists: none)." % C6_PORT, 2))
         self.assertTrue(lines[1].startswith("What spark knows: the port that spark found on USB is not on USB any more, and the "
                                             "project's firmware calls deepsleep (firmware/main.py:2)."), lines[1])
         self.assertNotIn("the port you named", problems)
@@ -390,7 +390,7 @@ class ASleepingBoardTest(LiveCase):
             with self.subTest(main=main):
                 (self.project / "firmware" / "main.py").write_text(main)
                 code, said, problems, _ = self.go("--code", "print(1)", devs="mpremote-devs-none.txt")
-                self.assertEqual((code, problems.splitlines()), (2, ["live.py: no board found. Plug it straight into the computer "
+                self.assertEqual((code, problems.splitlines()), (2, ["live.py: no board found. mpremote devs lists no USB port. Plug it straight into the computer "
                                                                      "with a data cable, not a hub that gives power only. If the "
                                                                      "plug is USB-C, turn it around, or use a USB-A to USB-C cable."]))
 

@@ -124,6 +124,12 @@ class PortFinderTest(LookCase):
             self.assertEqual(finder.require_one_board("reach.py", link).device, "/dev/ttyACM0")
             self.assertEqual(finder.find_listed("look.py", link).device, "/dev/ttyACM0")
 
+    def test_a_port_the_list_does_not_hold_stops_naming_the_ports_it_lists(self):
+        finder = board_look.PortFinder(FOUND["board-shell"], lambda argv, **kw: done(data("mpremote-devs-two.txt")))
+        with self.assertRaises(board_look.LookStopError) as stop:
+            finder.require_one_board("look.py", "/dev/cu.not-listed")
+        self.assertTrue(str(stop.exception).endswith("(it lists: /dev/cu.usbmodem101, /dev/cu.usbserial-1410)."), str(stop.exception))
+
     def test_a_ch340_board_is_kept_and_its_product_has_spaces(self):
         ports = board_look.PortFinder(FOUND["board-shell"], lambda argv, **kw: done(data("mpremote-devs-two.txt"))).nodes()
         self.assertEqual([(p.device, p.serial, p.product) for p in ports],
@@ -147,7 +153,7 @@ class PortFinderTest(LookCase):
         with self.assertRaises(board_look.LookStopError) as stop:
             listing.require_one_board("look.py", "/dev/cu.not-listed")
         self.assertEqual((str(stop.exception), stop.exception.reason),
-                         ("no board on /dev/cu.not-listed: mpremote devs does not list it.", "port_not_listed"))
+                         ("no board on /dev/cu.not-listed: mpremote devs does not list it (it lists: /dev/cu.usbmodem101).", "port_not_listed"))
 
     def test_one_port_is_required_and_the_stop_names_the_script_that_asked(self):
         none = board_look.PortFinder(FOUND["board-shell"], lambda argv, **kw: done(""))
@@ -199,6 +205,7 @@ class PortFinderTest(LookCase):
         with self.assertRaises(board_look.LookStopError) as stop:
             self.look(devs="mpremote-devs-none.txt")
         self.assertIn("no board found", str(stop.exception))
+        self.assertIn("mpremote devs lists no USB port.", str(stop.exception))
         self.assertIn("If the plug is USB-C, turn it around, or use a USB-A to USB-C cable.", str(stop.exception))
 
     def test_one_board_on_two_ports_is_one_board_on_the_port_that_holds_its_serial(self):

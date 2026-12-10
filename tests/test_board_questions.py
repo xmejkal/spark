@@ -249,7 +249,7 @@ class TheThreeAskTest(BoardQuestionCase):
             with self.subTest(argv=argv):
                 code, said, err = self.main(REACH, *argv)
                 self.assertEqual((code, said), (2, ""))
-                self.assertEqual(err.splitlines()[-1], "reach.py: no board on %s: mpremote devs does not list it." % nowhere)
+                self.assertEqual(err.splitlines()[-1], "reach.py: no board on %s: mpremote devs does not list it (it lists: /dev/cu.usbmodem101)." % nowhere)
                 self.assertNotIn("Traceback", err)
                 self.assertNotIn("crashed", err)
                 self.assertEqual((self.replies.asked, self.touched()), ([], []))
