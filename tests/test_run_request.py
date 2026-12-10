@@ -157,7 +157,7 @@ class EachKindRunsItsStepTest(RunRequestTest):
     def test_the_parts_list_runs_the_requirements_write_with_no_dry_run_and_no_replies(self):
         self.ask("requirements")
         envelope, code = self.run_request()
-        self.assertEqual((code, self.ran()), (0, {"requirements": [{"project": str(self.project), "dry_run": False, "seen": None, "replies": None}]}))
+        self.assertEqual((code, self.ran()), (0, {"requirements": [{"project": str(self.project), "dry_run": False, "seen": None, "replies": None, "reply": None}]}))
 
     def test_the_build_runs_the_build_of_the_project_s_requirements_kept_in_the_project(self):
         self.ask("build")

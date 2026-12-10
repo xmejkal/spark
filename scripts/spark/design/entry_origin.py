@@ -3,7 +3,7 @@ Which entries of a project's requirements.json spark wrote for a pick (P877). A 
 holds a row for each entry spark added and the sha256 of the `parts` list as spark last wrote it. An entry is spark's only when a row
 holds it and the record still fits the file's `parts`; every other entry is the person's. `need_requirements.requirements` reads it,
 and `parts.py --requirements` (`write_requirements`) names the entries written for a pick that is gone and removes them on the
-person's yes, which it reads from the replies file of the run. The record also holds the sha256 of the whole file as spark wrote it, so that
+person's yes, which it reads from `--reply` or from the replies file of the run. The record also holds the sha256 of the whole file as spark wrote it, so that
 `is_as_written` tells a file changed by hand after (P1140). Nothing here guesses: what spark cannot prove it wrote is the person's.
 """
 
@@ -14,7 +14,7 @@ from pathlib import Path
 
 from spark.build.build_record import STAGE_IN_THE_WAY, PreviousVersionFiles, StageTakenError
 from spark.core.errors import SparkError
-from spark.core.replies import RepliesStore
+from spark.core.replies import RepliesStore, Reply
 from spark.design import design_codes
 from spark.records import store
 
@@ -29,6 +29,11 @@ REMOVE_KEY = KEY_PREFIX + "remove_entries."
 NOTE_CHANGED = "requirements-origin.json does not fit the parts of requirements.json as spark wrote them, so every entry is read as yours"
 NOTE_BROKEN = "requirements-origin.json cannot be read as spark writes it, so every entry is read as yours"
 NOTE_OTHER_KEY = "the replies file holds an answer for other entries or other bytes, so nothing was removed: the answer for these entries is %s"
+NOTE_OTHER_REPLY = "--reply answers for other entries or other bytes, so nothing was removed: the answer for these entries is %s"
+NOTE_OTHER_REPLY_ON_PAGE = "The parts list changed since your answer, so nothing is removed. Answer again below."
+#: What `--reply` takes after the `=`: the replies file's JSON words.
+VERDICTS = {"true": True, "false": False}
+#: Why a `--reply` is no answer.
 NOTE_UNWRITTEN = "requirements-origin.json could not be written, so every entry is read as yours from the next run"
 #: Why the previous version could not be kept, with the path from the project's folder.
 KEEP_FAILED = "the previous version could not be kept: %s (%s)"
@@ -155,33 +160,51 @@ class EntryOriginStore:
         store.write_file(self.path, json.dumps(record, indent=1, ensure_ascii=False) + "\n")
 
 
+def reply_of(value):
+    """{key: Reply} of the one answer a call gives as `--reply KEY=true|false`; a SparkError for any other text."""
+    key, _, word = value.rpartition("=")
+    if not key.startswith(REMOVE_KEY) or word not in VERDICTS:
+        raise SparkError("--reply is %s, and it takes the key of a removal, then =true or =false", value, code=design_codes.BAD_ARGUMENT_REQUIREMENTS_REPLY)
+    return {key: Reply(key, VERDICTS[word], "--reply")}
+
+
 class EntryRemoval:
     """
     Adapter: the person's answer to the removal of the entries `found` names, and the previous version of the file (P877). It reads
-    the `--replies` file the agent wrote, with `PreviousVersionFiles` and `RepliesStore` doing the writing. It reads nothing on a
-    dry run, on a refused run, or when no entry is removable. Only the JSON `true` for `check` is a yes and `false` a no; a yes or a no
+    `reply` (`reply_of`), else the `--replies` file the agent wrote, with `PreviousVersionFiles` and `RepliesStore` doing the writing. It
+    reads nothing on a refused run, or when no entry is removable. Only the JSON `true` for `check` is a yes and `false` a no. A dry run
+    reads the answer and changes nothing. On a real run a yes or a no from the file
     sets every `requirements.` key back to null before anything changes. A yes stages the previous version at once; `agreed`
     says it worked, and `left` the why when it did not. `settle` puts the previous version in place and writes the record last,
     and `release` takes a stage away that no commit used.
     """
 
-    def __init__(self, path, found, replies, dry_run):
+    def __init__(self, path, found, replies, dry_run, reply=None):
         self.path, self.unexplained, self.held, self.previous = Path(path), found.unexplained, None, None
-        self.check = None if found.problems or dry_run else found.unexplained.key(self.path.read_bytes() if self.path.is_file() else b"")
+        self.dry_run = dry_run
+        self.check = None if found.problems else found.unexplained.key(self.path.read_bytes() if self.path.is_file() else b"")
         self.verdict, self.stale, self.left, self.unwritten = None, False, None, False
-        if self.check and replies:
-            self._answer(replies)
+        if self.check and (reply or replies):
+            self._answer(replies, reply)
         self.agreed = self.held is not None
 
-    def _answer(self, replies):
-        """Read the reply for `check`, set the run's keys back to null when it is a yes or no, and stage the previous version on a yes."""
-        given = {key: reply for key, reply in self._load(replies).items() if key.startswith(REMOVE_KEY)}
+    @property
+    def removes(self):
+        """Whether this run merges without the entries: the yes of a real run that staged, or the yes a dry run read."""
+        return self.agreed or (self.dry_run and self.verdict is True)
+
+    def _answer(self, replies, one):
+        """Read the answer for `check`; on a real run, set the file's keys back to null on a yes or no, and stage the previous version on a yes."""
+        given = {key: reply for key, reply in (one or self._load(replies)).items() if key.startswith(REMOVE_KEY)}
         reply = given.get(self.check)
         if reply is None or not isinstance(reply.value, bool):
             self.stale = bool([key for key in given if key != self.check])
             return
-        RepliesStore(replies).clear(KEY_PREFIX)
         self.verdict = reply.value
+        if self.dry_run:
+            return
+        if one is None:
+            RepliesStore(replies).clear(KEY_PREFIX)
         if self.verdict:
             try:
                 self.held = PreviousVersionFiles(self.path.parent).stage(self.path)

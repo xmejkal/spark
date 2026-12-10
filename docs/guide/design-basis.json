@@ -684,7 +684,7 @@
    "key": "op:requirements",
    "op": "requirements",
    "area": "design",
-   "summary": "the picks as the project's requirements.json: the board, and every part pick with a record — one that owes only its outline or its simulation is written with a warning, one that owes more is refused; a catalog one goes onto the shelf; what the file already holds stays; board_only when the board itself serves every need; it names each entry that spark wrote for a pick that is gone (data.unexplained), and removes them on the person's yes in --replies",
+   "summary": "the picks as the project's requirements.json: the board, and every part pick with a record — one that owes only its outline or its simulation is written with a warning, one that owes more is refused; a catalog one goes onto the shelf; what the file already holds stays; board_only when the board itself serves every need; it names each entry that spark wrote for a pick that is gone (data.unexplained), and removes them on the person's yes in --replies (or --reply on the CLI and the page)",
    "effects": [
     "writes"
    ],
@@ -704,6 +704,7 @@
     "written",
     "unexplained",
     "remove_key",
+    "remove_question_on_page",
     "previous",
     "fingerprint"
    ],

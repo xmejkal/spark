@@ -92,6 +92,24 @@ export class RequirementsView implements ToolView {
     }
     const shown = state.refusal === null ? previewOf(state.answer) : null;
     if (shown === null) return;
+    // P1821: the removal question, Python's words, right after the notes that name the entries; its press runs the preview again
+    const data = (key: string) => state.answer?.data.find((row) => row.key === key)?.value;
+    const removeKey = data("remove_key");
+    const question = data("remove_question");
+    if (keeping && typeof removeKey === "string" && typeof question === "string") {
+      const block = el("div", undefined, "removal");
+      block.setAttribute("role", "group");
+      const answerButton = (text: string, verdict: boolean) => {
+        const button = el("button", text);
+        button.type = "button";
+        button.addEventListener("click", () => void screen.previewWith({ reply: removeKey + "=" + verdict }));
+        return button;
+      };
+      block.append(el("p", question), answerButton(label("requirementsRemove"), true), answerButton(label("requirementsMine"), false));
+      const notes = Array.from(root.children).find((child) => child.className === "notes");
+      if (notes) notes.after(block);
+      else root.append(block);
+    }
     const section = el("section", undefined, "requirements-preview");
     section.setAttribute("tabindex", "-1");
     const row = (kind: string, key: string, name: string | null) => {
