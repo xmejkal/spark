@@ -4,12 +4,13 @@
 // other write shows the yes card first. A tool that an App draws (`_meta.ui.resourceUri`) hands its answer to the board as well. A
 // next step whose `op` is listed opens that tool's screen. `ToolScreen` holds the state, with no DOM; `paintScreen` draws it.
 import { viewOf, type EnvelopeView } from "./envelope_view";
+import { isRefusedMove } from "./envelope";
 import { fingerprintOf, keepValues, refusalLines, STALE_CODES, withRefusal, writeOutcome } from "./keep";
 import type { ToolResult } from "./mcp_app_bridge";
 import { fieldsOf, FormError, valuesOf, type Field, type InputSchema } from "./operation_form";
 import type { OperationRunner, RunResult } from "./operation_runner";
 import { fillsList, LABEL_META, PROJECT_META, SUMMARY_ON_PAGE_META, yesCardOf, type YesCard } from "./yes_card";
-import { elFor, lineCard, refusalStrip } from "./view_parts";
+import { elFor, lineCard, refusalParts } from "./view_parts";
 
 // The suffix of a preview tool's name: `PREVIEW_SUFFIX` of servers/mcp/spark_mcp/calls.py, which a test keeps in step.
 export const PREVIEW_SUFFIX = "-preview";
@@ -223,7 +224,8 @@ export class ToolScreen {
     const project = home._meta?.[PROJECT_META];
     if (after === "preview") this.fingerprint = fingerprintOf(ran.structured); // read from the raw envelope: a drawn answer's copy has no data
     const view = withRefusal(viewOf(ran.structured, menuOf(this.d.tools), typeof project === "string" ? project : null), refusal ?? null);
-    const answer = drawn ? { ...view, data: [] } : view; // the board shows a drawn answer's data, its scene
+    // the board shows a drawn answer's data, its scene, and a refused move's words (app_draw.ts), so the journey keeps them off its findings
+    const answer = drawn ? { ...view, data: [], findings: isRefusedMove(ran.structured) ? null : view.findings } : view;
     told(answer, null, null);
     if (stale) return;
     if (drawn) this.d.draw({ structuredContent: ran.structured }, { ...this.values });
@@ -386,7 +388,7 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
   // P1809: a refused Keep's strip is the top of the new preview, keyed on the answer so a view that passes no outcome still shows it; it takes the place of the
   // outcome line's "ok", but a new preview with problems keeps its own red line beside it
   const refusedKeep = state.answer?.refused ?? null;
-  if (refusedKeep) root.append(refusalStrip(el, refusedKeep));
+  if (refusedKeep) root.append(...refusalParts(el, refusedKeep));
   if (outcome !== null && !(refusedKeep && state.answer?.status === "ok")) {
     const line = el("p", outcome, "outcome " + (state.answer?.status ?? ""));
     line.setAttribute("role", "status");

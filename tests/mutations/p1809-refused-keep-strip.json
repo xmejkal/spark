@@ -2,20 +2,20 @@
  {
   "file": "screens/src/keep.ts",
   "name": "P1809: refusalLines drops the fix (keep.test, refusalLines)",
-  "find": "typeof found.fix === \"string\" && found.fix !== \"\" ?",
-  "replace": "false ?"
+  "find": "found.filter((line) => line !== \"\")",
+  "replace": "found.slice(0, 1)"
  },
  {
   "file": "screens/src/keep.ts",
   "name": "P1809: refusalLines reads unchecked in place of problems (keep.test, refusalLines)",
-  "find": "Array.isArray(envelope.problems) ? envelope.problems.find(",
-  "replace": "Array.isArray(envelope.unchecked) ? envelope.unchecked.find("
+  "find": "Array.isArray(envelope.problems) ? envelope.problems.map(",
+  "replace": "Array.isArray(envelope.unchecked) ? envelope.unchecked.map("
  },
  {
   "file": "screens/src/view_parts.ts",
   "name": "P1809: the strip loses the problems class and looks like the ok line (view_parts.test, the refusal strip)",
-  "find": "el(\"div\", undefined, \"outcome problems refusal\")",
-  "replace": "el(\"div\", undefined, \"outcome refusal\")"
+  "find": "\"outcome problems refusal-strip\"",
+  "replace": "\"outcome refusal-strip\""
  },
  {
   "file": "screens/src/tool_screen.ts",
@@ -55,8 +55,38 @@
  },
  {
   "file": "screens/src/requirements_view.ts",
-  "name": "P1809: the maker's Preview button goes before the strip (requirements_view.test, the maker's refused-Keep test)",
-  "find": "child.className.includes(\"refusal\")) ?? ",
-  "replace": "false) ?? "
+  "name": "P1809: the maker's Preview button goes under the strip, not under its fix (requirements_view.test, the maker's refused-Keep test)",
+  "find": "child.className === \"refusal-fix\"",
+  "replace": "false"
+ },
+ {
+  "file": "screens/src/keep.ts",
+  "name": "P1809: a refused preview with problems keeps the fix line \"Press Keep\" though no Keep is drawn (keep.test, withRefusal; requirements_view.test, the problems case)",
+  "find": "preview.status === \"ok\" ? refusal : refusal.slice(0, 1)",
+  "replace": "refusal"
+ },
+ {
+  "file": "screens/src/view_parts.ts",
+  "name": "P1809: the fix is left out of the parts (view_parts.test, the refusal parts)",
+  "find": "lines.length > 1 ?",
+  "replace": "false ?"
+ },
+ {
+  "file": "screens/src/requirements_view.ts",
+  "name": "P1809: the maker's Preview button takes a page's own refusal line for the strip (requirements_view.test, a refusal line of the page's own)",
+  "find": "child.className.split(\" \").includes(\"refusal-strip\")",
+  "replace": "child.className.includes(\"refusal\")"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1809: a drawn refused move's words stay in the journey's findings too (tool_screen.test, a drawn ?dev preview that the place check refuses)",
+  "find": "findings: isRefusedMove(ran.structured) ? null : view.findings",
+  "replace": "findings: view.findings"
+ },
+ {
+  "file": "screens/src/envelope.ts",
+  "name": "P1809: findingLines gives the fix to a sentence that already ends with it (envelope.test, the two sentences)",
+  "find": "!item.sentence.toLowerCase().endsWith(\": \" + item.fix.toLowerCase()) ?",
+  "replace": "true ?"
  }
 ]

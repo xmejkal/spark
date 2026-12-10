@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-JZ48fl/ejy6Flo+IJA9e2VJvtP2TjcB0u2WBPYzjLuU='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-WD8/B84sX3N4LMP7qhZOcPGnNwTIJDAohn8/Xi/Lqgk='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -81,9 +81,10 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .outcome { font: 600 15px system-ui, sans-serif; color: #0F766E; padding: 8px 12px; border: 1px solid #0F766E; border-radius: 8px; }
 #journey .outcome.problems, #journey .outcome.could-not-run { color: #B00020; border-color: #B00020; }
 #journey .outcome p { margin: 0; }
+#journey .refusal-strip { margin-bottom: 8px; }
 #journey .toolbar { display: flex; gap: 8px; align-items: center; }
 #journey h2 { font-size: 17px; margin: 12px 0 4px; }
-#journey .description { color: #5B6270; margin: 0 0 10px; }
+#journey .description, #journey .refusal-fix { color: #5B6270; margin: 0 0 10px; }
 #journey .field { display: flex; flex-direction: column; gap: 4px; margin: 0 0 10px; }
 #journey textarea { font: 13px ui-monospace, monospace; }
 #journey button { min-height: 36px; padding: 0 12px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
@@ -484,6 +485,11 @@ function findingCode(envelope) {
   }
   return null;
 }
+function findingLines(item) {
+  if (!isObj2(item) || typeof item.sentence !== "string")
+    return null;
+  return typeof item.fix === "string" && !item.sentence.toLowerCase().endsWith(": " + item.fix.toLowerCase()) ? [item.sentence, item.fix] : [item.sentence];
+}
 function findingWords(envelope) {
   if (!isObj2(envelope))
     return null;
@@ -493,9 +499,9 @@ function findingWords(envelope) {
     if (!Array.isArray(found))
       continue;
     for (const item of found) {
-      if (isObj2(item) && typeof item.sentence === "string") {
-        lines.push(typeof item.fix === "string" && !item.sentence.toLowerCase().endsWith(": " + item.fix.toLowerCase()) ? `${item.sentence}${/[.!?]$/.test(item.sentence) ? "" : "."} ${item.fix.charAt(0).toUpperCase()}${item.fix.slice(1)}` : item.sentence);
-      }
+      const [sentence, fix] = findingLines(item) ?? [];
+      if (sentence !== undefined)
+        lines.push(fix === undefined ? sentence : `${sentence}${/[.!?]$/.test(sentence) ? "" : "."} ${fix.charAt(0).toUpperCase()}${fix.slice(1)}`);
     }
   }
   return lines.length === 0 ? null : lines.join(`
@@ -561,13 +567,11 @@ function keepValues(values, fingerprint) {
 }
 var STALE_CODES = ["changed_since_preview"];
 function withRefusal(preview, refusal) {
-  return refusal === null ? preview : { ...preview, refused: refusal };
+  return refusal === null ? preview : { ...preview, refused: preview.status === "ok" ? refusal : refusal.slice(0, 1) };
 }
 function refusalLines(envelope) {
-  const found = isObj3(envelope) && Array.isArray(envelope.problems) ? envelope.problems.find((p) => isObj3(p) && typeof p.sentence === "string") : null;
-  if (!isObj3(found))
-    return null;
-  return typeof found.fix === "string" && found.fix !== "" ? [found.sentence, found.fix] : [found.sentence];
+  const found = isObj3(envelope) && Array.isArray(envelope.problems) ? envelope.problems.map(findingLines).find((lines) => lines !== null) : null;
+  return found ? found.filter((line) => line !== "") : null;
 }
 function writeOutcome(ran) {
   if (!ran.ok)
@@ -3508,11 +3512,11 @@ var elFor = (doc) => (tag, content, cls) => {
     made.className = cls;
   return made;
 };
-var refusalStrip = (el, lines) => {
-  const strip = el("div", undefined, "outcome problems refusal");
+var refusalParts = (el, lines) => {
+  const strip = el("div", undefined, "outcome problems refusal-strip");
   strip.setAttribute("role", "status");
-  strip.append(...lines.map((line) => el("p", line)));
-  return strip;
+  strip.append(el("p", lines[0]));
+  return lines.length > 1 ? [strip, el("p", lines[1], "refusal-fix")] : [strip];
 };
 var STAGE_CLASS = { ok: "done", skipped: "skipped", running: "working", "not tried": "nt" };
 var stageClass = (status) => STAGE_CLASS[status] ?? "failed";
@@ -3688,7 +3692,7 @@ class ToolScreen {
     if (after === "preview")
       this.fingerprint = fingerprintOf(ran.structured);
     const view = withRefusal(viewOf(ran.structured, menuOf(this.d.tools), typeof project === "string" ? project : null), refusal ?? null);
-    const answer = drawn ? { ...view, data: [] } : view;
+    const answer = drawn ? { ...view, data: [], findings: isRefusedMove(ran.structured) ? null : view.findings } : view;
     told(answer, null, null);
     if (stale)
       return;
@@ -3827,7 +3831,7 @@ function paintScreen(doc, root, state, screen, tools) {
   const outcome = outcomeLine(words, state);
   const refusedKeep = state.answer?.refused ?? null;
   if (refusedKeep)
-    root.append(refusalStrip(el, refusedKeep));
+    root.append(...refusalParts(el, refusedKeep));
   if (outcome !== null && !(refusedKeep && state.answer?.status === "ok")) {
     const line = el("p", outcome, "outcome " + (state.answer?.status ?? ""));
     line.setAttribute("role", "status");
@@ -4950,7 +4954,7 @@ class NeedsView {
       const sides = el("div", undefined, "sides");
       sides.append(el("span", label("needsNow")), slot(before), el("span", label("needsAfter")), slot(this.chosen));
       if (flowAnswer.refused)
-        card.append(refusalStrip(el, flowAnswer.refused));
+        card.append(...refusalParts(el, flowAnswer.refused));
       card.append(sides);
       if (flowAnswer.findings)
         card.append(el("p", flowAnswer.findings, "findings"));
@@ -5198,7 +5202,7 @@ class DrawerView {
       const bar = el("div", undefined, "drawer-preview");
       bar.setAttribute("role", "group");
       if (answer?.refused)
-        bar.append(refusalStrip(el, answer.refused));
+        bar.append(...refusalParts(el, answer.refused));
       for (const change of rowsOf(answer, "changes"))
         bar.append(el("p", text(change.says)));
       if (flow.refusal !== null)
@@ -5366,7 +5370,7 @@ class RequirementsView {
       preview.type = "button";
       preview.disabled = state.stage === "busy";
       preview.addEventListener("click", () => void screen.submit({}));
-      const above = Array.from(root.children).find((child) => child.className.includes("refusal")) ?? Array.from(root.children).find((child) => child.className === "page-sentence") ?? root.children[0];
+      const above = Array.from(root.children).find((child) => child.className === "refusal-fix") ?? Array.from(root.children).find((child) => child.className.split(" ").includes("refusal-strip")) ?? Array.from(root.children).find((child) => child.className === "page-sentence") ?? root.children[0];
       above.after(preview, developerLink(doc, label("homeDev")));
     }
     const shown = state.refusal === null ? previewOf2(state.answer) : null;

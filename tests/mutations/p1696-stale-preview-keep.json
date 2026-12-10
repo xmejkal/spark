@@ -158,7 +158,7 @@
  {
   "file": "screens/src/view_parts.ts",
   "name": "P1696: the refusal strip is drawn in the plain findings style (requirements_view.test, the refused-Keep test)",
-  "find": "el(\"div\", undefined, \"outcome problems refusal\")",
+  "find": "el(\"div\", undefined, \"outcome problems refusal-strip\")",
   "replace": "el(\"div\", undefined, \"findings\")"
  }
 ]

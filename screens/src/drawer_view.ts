@@ -10,7 +10,7 @@ import type { EnvelopeView } from "./envelope_view";
 import type { OperationRunner } from "./operation_runner";
 import { PartPictures } from "./part_pictures";
 import type { ListedTool, ScreenState, ToolScreen, ToolView } from "./tool_screen";
-import { elFor, isObj, loadPages, objOf, refusalStrip, rowsOf, text, valueOf, type Obj } from "./view_parts";
+import { elFor, isObj, loadPages, objOf, refusalParts, rowsOf, text, valueOf, type Obj } from "./view_parts";
 
 export const TOOL = "drawer";
 export const SEARCH_MS = 300; // the search goes 300 ms after the typing stops
@@ -250,7 +250,7 @@ export class DrawerView implements ToolView {
     if (flow !== null && (answer !== null || flow.refusal !== null)) {
       const bar = el("div", undefined, "drawer-preview");
       bar.setAttribute("role", "group");
-      if (answer?.refused) bar.append(refusalStrip(el, answer.refused)); // P1696, P1809: a Keep refused as changed since the preview, first in the bar
+      if (answer?.refused) bar.append(...refusalParts(el, answer.refused)); // P1696, P1809: a Keep refused as changed since the preview, first in the bar
       for (const change of rowsOf(answer, "changes")) bar.append(el("p", text(change.says)));
       if (flow.refusal !== null) bar.append(el("p", flow.refusal, "refusal"));
       if (answer?.findings) bar.append(el("p", answer.findings, "findings"));

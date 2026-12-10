@@ -9,7 +9,7 @@ import type { EnvelopeView } from "./envelope_view";
 import type { OperationRunner } from "./operation_runner";
 import { PartPictures, slotText, type Picture } from "./part_pictures";
 import { type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
-import { loadPages, refusalStrip, rowsOf, text } from "./view_parts";
+import { loadPages, refusalParts, rowsOf, text } from "./view_parts";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -325,7 +325,7 @@ export class NeedsView implements ToolView {
       const before = need ? pickedOf(need) : null;
       const sides = el("div", undefined, "sides");
       sides.append(el("span", label("needsNow")), slot(before), el("span", label("needsAfter")), slot(this.chosen));
-      if (flowAnswer.refused) card.append(refusalStrip(el, flowAnswer.refused)); // P1696, P1809: a Keep refused as changed since the preview, first in the card
+      if (flowAnswer.refused) card.append(...refusalParts(el, flowAnswer.refused)); // P1696, P1809: a Keep refused as changed since the preview, first in the card
       card.append(sides);
       if (flowAnswer.findings) card.append(el("p", flowAnswer.findings, "findings"));
       const notes = el("ul", undefined, "notes");

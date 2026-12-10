@@ -205,6 +205,7 @@ test("P1696: withRefusal puts the refusal's lines before the new preview's findi
   const view = { op: "pick", status: "ok", findings: "Held by x.", notes: [], truncated: null, data: [], steps: [] };
   expect(withRefusal(view, ["Not kept.", "Press Keep."])).toEqual({ ...view, refused: ["Not kept.", "Press Keep."] }); // the preview's own findings stay as they were
   expect(withRefusal({ ...view, findings: null }, ["Not kept."]).findings).toBeNull();
+  expect(withRefusal({ ...view, status: "problems" }, ["Not kept.", "Press Keep."]).refused).toEqual(["Not kept."]); // R1: a preview with no Keep keeps the sentence only
   expect(withRefusal(view, null)).toBe(view);
   expect(STALE_CODES).toEqual(["changed_since_preview"]);
 });

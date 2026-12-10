@@ -391,8 +391,9 @@ test("P1809: the refused pick's strip is first in the pick card, red, with Pytho
   await p.view.keep(p.screen);
   await settle();
   const card = p.root.find("yes-card")[0];
-  expect([card.children[0].has("refusal"), card.children[0].has("problems"), card.children[0].children.map((c) => c.textContent)]).toEqual([true, true, [words, fix]]);
-  expect(p.root.find("refusal").length).toBe(1);
+  expect([card.children[0].has("refusal-strip"), card.children[0].has("problems"), card.children[0].children.map((c) => c.textContent)]).toEqual([true, true, [words]]);
+  expect([card.children[1].className, card.children[1].textContent]).toEqual(["refusal-fix", fix]);
+  expect(p.root.find("refusal-strip").length).toBe(1);
 });
 
 // P1731: the tally from a could-not-run answer, and the paint of its box and its closed fold.

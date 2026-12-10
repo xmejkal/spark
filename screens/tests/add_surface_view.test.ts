@@ -101,8 +101,9 @@ test("P1809: a stale Keep draws the strip with Python's two lines above the new 
   const p = await shown(page((op) => (op === "add-surface" ? { ok: true, structured: { op, status: "problems", data: null, problems: [{ code: "changed_since_preview", sentence, fix }], unchecked: [] }, text: "" } : answer())));
   p.root.find("keep")[0].click();
   await settle();
-  const strips = p.root.find("refusal");
-  expect([strips.length, strips[0].className.split(" ").includes("problems"), strips[0].children.map((c) => c.textContent)]).toEqual([1, true, [sentence, fix]]);
+  const strips = p.root.find("refusal-strip");
+  expect([strips.length, strips[0].className.split(" ").includes("problems"), strips[0].children.map((c) => c.textContent)]).toEqual([1, true, [sentence]]);
+  expect(p.root.find("refusal-fix").map((e) => e.textContent)).toEqual([fix]); // the fix is its own plain line under the strip
   expect(p.root.find("keep").length).toBe(1);
   expect(p.root.find("add-surface-line").length).toBe(1);
 });

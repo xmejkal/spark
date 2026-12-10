@@ -208,8 +208,10 @@ test("P1809: a Keep refused as changed since the preview shows the strip in the 
   await settle();
   expect(p.runner.of("drawer-set-preview").length).toBe(2);
   const bar = p.root.find("drawer-preview")[0];
-  const strips = bar.find("refusal");
-  expect([strips.length, strips[0].has("problems"), strips[0].children.map((c) => c.textContent)]).toEqual([1, true, [sentence, fix]]);
+  const strips = bar.find("refusal-strip");
+  expect([strips.length, strips[0].has("problems"), strips[0].children.map((c) => c.textContent)]).toEqual([1, true, [sentence]]);
+  expect(bar.children[1].className).toBe("refusal-fix");
+  expect(bar.children[1].textContent).toBe(fix);
   expect(bar.children[0]).toBe(strips[0]); // first in the bar, above the new preview
   expect(bar.all().some((e) => e.dataset.focus === "keep")).toBe(true);
 });
