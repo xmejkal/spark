@@ -1,0 +1,74 @@
+[
+ {
+  "file": "scripts/spark/records/store.py",
+  "name": "P1817: a download over the cap comes back (test_store: over the cap is refused)",
+  "find": "    if len(body) > max_bytes:",
+  "replace": "    if False:"
+ },
+ {
+  "file": "scripts/spark/records/store.py",
+  "name": "P1817: a download of exactly the cap is refused (test_store: one at the cap comes back)",
+  "find": "if len(body) > max_bytes:",
+  "replace": "if len(body) >= max_bytes:"
+ },
+ {
+  "file": "scripts/spark/records/store.py",
+  "name": "P1817: the read stops at the cap, so a larger file looks like one at the cap (test_store: over the cap is refused)",
+  "find": "answer.read(max_bytes + 1)",
+  "replace": "answer.read(max_bytes)"
+ },
+ {
+  "file": "scripts/spark/records/store.py",
+  "name": "P1817: an answer shorter than its Content-Length is returned as a download (test_store: shorter than its content length)",
+  "find": "if len(body) <= max_bytes and getattr(answer, \"length\", None):",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/records/answer_operation.py",
+  "name": "P1817: the download runs under the store's lock (test_parts: fetch downloads while another holds the store)",
+  "find": "            gathered = self.before_lock(outside, values)\n            with store.locked() if WRITES in self.effects else contextlib.nullcontext():\n",
+  "replace": "            with store.locked() if WRITES in self.effects else contextlib.nullcontext():\n                gathered = self.before_lock(outside, values)\n"
+ },
+ {
+  "file": "scripts/spark/records/answer_operation.py",
+  "name": "P1817: the fingerprint holds what the hook gathered (test_parts: keeps the fingerprint of the call)",
+  "find": "fingerprint = self._fingerprint(values)",
+  "replace": "fingerprint = self._fingerprint(dict(values, **gathered))"
+ },
+ {
+  "file": "scripts/spark/sourcing/fetch_documents.py",
+  "name": "P1817: a file over the cap reads as an unreachable URL (test_parts: over the cap is a problem with its code)",
+  "find": "getattr(downloaded.get(url), \"code\", None) == records_codes.DOCUMENT_TOO_LARGE",
+  "replace": "False"
+ },
+ {
+  "file": "scripts/spark/sourcing/fetch_documents.py",
+  "name": "P1817: what was downloaded first is never kept (test_parts: keeps once it lets go)",
+  "find": "fetch=lambda url: downloaded[url] if isinstance(downloaded.get(url), bytes) else None",
+  "replace": "fetch=lambda url: None"
+ },
+ {
+  "file": "scripts/spark/records/tool_finder.py",
+  "name": "P1817: a tool choice is written without the store's lock (test_store: a tool choice waits)",
+  "find": "    with store.locked():  # P1817",
+  "replace": "    if True:  # P1817"
+ },
+ {
+  "file": "scripts/spark/records/tool_finder.py",
+  "name": "P1817: a tool choice is written in place (test_tools: a reader sees the old choice whole)",
+  "find": "store.write_file(where, json.dumps(",
+  "replace": "where.write_text(json.dumps("
+ },
+ {
+  "file": "scripts/spark/records/board_records.py",
+  "name": "P1817: the board file is written in place (test_boards: a reader sees the old board whole)",
+  "find": "store.write_file(destination, json.dumps(",
+  "replace": "destination.write_text(json.dumps("
+ },
+ {
+  "file": "scripts/tools.py",
+  "name": "P1817: tools.py answers a store's refusal with a traceback (test_store: one sentence not a traceback)",
+  "find": "except CodedMessageError as problem:",
+  "replace": "except SystemExit as problem:"
+ }
+]

@@ -1,7 +1,7 @@
 """
 The datasheets and the catalog (W6-S3b, P721): what exists for a need before research (`need`, `catalog_records`), a
 document kept in the store with no location in it (`keep_in_store`, `keep_local`, `without_location`), a datasheet read page by page (`read_datasheet`, `scan_datasheet`), a kept document found by its
-words (`find_kept`), the documents a record cites fetched (`fetch_plan`, `fetch_documents`), and every cited URL asked
+words (`find_kept`), the documents a record cites fetched (`fetch_plan`, `download_documents` with no lock held, `fetch_documents` keeping them), and every cited URL asked
 whether it answers (`cited_urls`, `sources_resolve`). Moved whole from `parts.py`. It imports the records area,
 `matching` and `part_records` below it, never `parts.py`. `DatasheetService` comes with its card.
 """
@@ -388,6 +388,20 @@ def fetch_documents(part_id, project=None, fetch=None):
     if source:
         home_rules.refresh_shelf_copy(path, record, source, False)
     return documents
+
+
+def download_documents(part_id, project=None, fetch=None):
+    """{url: bytes, or the StoreError that refused it} for each document `--fetch` keeps, downloaded with no lock held
+    (P1817); `fetch_documents` keeps them under the lock. `fetch(url) -> bytes` raises a StoreError as `store.fetch` does
+    (None: `store.fetch`, looked up at the call, so a test's stand-in is obeyed)."""
+    path, _ = fetch_home(part_id, project)
+    downloaded = {}
+    for url, _ in fetch_plan(json.loads(path.read_text())):
+        try:
+            downloaded[url] = (fetch or store.fetch)(url)
+        except store.StoreError as refused:
+            downloaded[url] = refused
+    return downloaded
 
 
 def _download(url):

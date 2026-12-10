@@ -1,7 +1,7 @@
 """
 The base of an Operation that answers as a parts.py handler does (P726): `run` is the skeleton and `build_answer` the step a
 subclass fills with the handler's body (a Template Method). It keeps `parts.main`'s rules for every handler on the core: a
-write holds the store's lock from its plan to its last byte, a file the disk refused (a read or a write) or that is not JSON and a
+write holds the store's lock, after `before_lock`, from its plan to its last byte, a file the disk refused (a read or a write) or that is not JSON and a
 coded refusal are could-not-run items, never a traceback, a listing's negative `--from` is refused before the body runs,
 and the Answer becomes the core's result through `Answer.to_result`. `ANSWER_ARGUMENTS` holds the option Arguments the
 Operations share. The design area's six goal Operations were its first subclasses (PR 1); the sourcing area's fifteen
@@ -51,7 +51,7 @@ class AnswerOperation(Operation):
     Operation: a parts.py handler on the core. A subclass gives `name`, `arguments`, `effects` and `build_answer(**values)`,
     the handler's body, which returns an `Answer`. `run` resolves a `project` that is a Path (a str project is a
     selector's text and stays as typed), holds `store.locked()` around a write (the dry run included, as `parts.main`
-    did), refuses a negative `start` (the `--from` of a listing, by its dest) before the body runs, turns an OSError or a
+    did) after `before_lock` has gathered what waits on the world (P1817), refuses a negative `start` (the `--from` of a listing, by its dest) before the body runs, turns an OSError or a
     JSON error into a could-not-run item with `records_codes.FILE_REFUSED` and a `CodedMessageError` into
     `answer_refusal`'s Answer (a could-not-run item with the error's code, unless a subclass answers it otherwise), and
     returns `answer.to_result()`. A SparkError passes through to `run_operation`, which answers it as every Operation's.
@@ -72,11 +72,12 @@ class AnswerOperation(Operation):
         if start is not None and start < 0:
             return Answer(unchecked=[_cannot(START_SENTENCE % start, START_FIX, code=codes.BAD_ARGUMENT)]).to_result()
         try:
+            gathered = self.before_lock(outside, values)
             with store.locked() if WRITES in self.effects else contextlib.nullcontext():
                 fingerprint = self._fingerprint(values)
                 if stale := self._stale(values, fingerprint):
                     return stale
-                answer = self._with_fingerprint(self.build_answer(**{key: value for key, value in values.items() if key != "seen"}), values, fingerprint)  # the body never reads `seen`
+                answer = self._with_fingerprint(self.build_answer(**{key: value for key, value in dict(values, **gathered).items() if key != "seen"}), values, fingerprint)  # the body never reads `seen`
         except SparkError:
             raise
         except (OSError, json.JSONDecodeError) as unreadable:
@@ -84,6 +85,12 @@ class AnswerOperation(Operation):
         except CodedMessageError as broken:  # a store's refusal, an unreadable input: could-not-run, never a traceback
             answer = self.answer_refusal(broken, values)
         return answer.to_result()
+
+    def before_lock(self, outside, values):
+        """The values a run gathers before it takes the store's lock (P1817), for `build_answer` alone: work that waits
+        on the world, such as a download, never holds the store. The fingerprint is of the call's `values`, not these. A
+        refusal here is answered as one from `build_answer`. None by default."""
+        return {}
 
     def build_answer(self, **values):
         raise NotImplementedError
