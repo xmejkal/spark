@@ -1079,10 +1079,11 @@ class TheSleepingFirmwareTest(GateCase):
         self.assertEqual(code, 2)
         fix = self.fix_line(said)
         words = ("If the board was put in download mode with BOOT for this deploy, it still waits there: on this chip over "
-                 "USB-Serial/JTAG, esptool's restart after the write cannot leave that mode, and a press of RESET does. "
-                 "Press RESET now (step 2 below), before you wait, with BOOT not held.")
+                 "USB-Serial/JTAG, esptool's restart after the write cannot leave that mode, and a press of RESET does, "
+                 "as step 1 below says.")
         self.assertIn(words, fix)
         self.assertLess(fix.index(words), fix.index("What spark did not do"))
+        self.assertLess(fix.index("1. Press the board's"), fix.index("Then wait a minute"))
 
     def test_the_boot_entry_is_not_named_off_the_c6_or_off_usb_serial_jtag(self):
         self.unread = self.uncopied = subprocess.CalledProcessError(1, ["mpremote"], "b''\n", SETTLE_STDERR)

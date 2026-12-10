@@ -102,6 +102,7 @@ def ready_unknown_fix(result, places, sleeps=sleep_calls.SleepCalls((), ())):
         "files": FILES_READ if result.ready.files_read else FILES_NOT_READ,
         "console": console_words(result.console), "sleep": sleep_words(sleeps, result.own_usb), "facts": facts,
         "keeps_boot_entry": KEEPS_BOOT_ENTRY_WORDS if result.keeps_boot_entry else "",
+        "first_step": RESET_FIRST_STEP % (places.reset, places.orientation) if result.keeps_boot_entry else WAIT_FIRST_STEP,
         "reset": places.reset, "orientation": places.orientation}
 
 
@@ -132,7 +133,10 @@ SLEEP_WORDS = ("The project's firmware calls deepsleep (%s). %s The check counts
                "in the first %d s of its start. ")
 KEEPS_BOOT_ENTRY_WORDS = ("If the board was put in download mode with BOOT for this deploy, it still waits there: on this "
                           "chip over USB-Serial/JTAG, esptool's restart after the write cannot leave that mode, and a press "
-                          "of RESET does. Press RESET now (step 2 below), before you wait, with BOOT not held. ")
+                          "of RESET does, as step 1 below says. ")
+#: Step 1 of READY_UNKNOWN's fix (P1076): the wait, or after a BOOT entry the RESET press first, then the wait.
+WAIT_FIRST_STEP = "Wait a minute, then run look.py."
+RESET_FIRST_STEP = "Press the board's %s once now, with BOOT not held%s. Then wait a minute, and run look.py."
 
 
 def asleep_fix(project, reason, places, named):

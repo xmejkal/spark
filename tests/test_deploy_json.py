@@ -806,8 +806,19 @@ class ReadyUnknownFixTest(unittest.TestCase):
     def test_the_boot_entry_is_said_as_a_condition_only_when_the_result_says_so(self):
         fix = self.fix(self.unknown("", keeps_boot_entry=True))
         self.assertIn("If the board was put in download mode with BOOT for this deploy, it still waits there", fix)
-        self.assertLess(fix.index("Press RESET now (step 2 below), before you wait, with BOOT not held."), fix.index("What spark did not do"))
+        self.assertLess(fix.index("and a press of RESET does, as step 1 below says."), fix.index("What spark did not do"))
         self.assertNotIn("download mode with BOOT", self.fix(self.unknown("")))
+
+    def test_a_boot_entry_puts_reset_first_and_the_wait_after_it_P1076(self):
+        xiao = board_records.ButtonPlaces.from_record(json.loads((ROOT / "boards" / "xiao-esp32-c6.json").read_text()))
+        fix = self.fix(self.unknown("", keeps_boot_entry=True), xiao)
+        order = ["What to try, in order: 1. Press the board's", "once now, with BOOT not held", ". Then wait a minute, and run look.py.",
+                 "2. Press the board's"]
+        places = [fix.find(words) for words in order]
+        self.assertNotIn(-1, places, fix)
+        self.assertEqual(places, sorted(places))
+        self.assertNotIn("1. Wait a minute", fix)
+        self.assertNotIn("(step 2 below)", fix)
 
     def test_a_ready_line_before_a_lost_board_is_never_said_unseen(self):
         # the refuter's round 2, A: the firmware printed ready, so "did not start" and "did not see ready" are false
