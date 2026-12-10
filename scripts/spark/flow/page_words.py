@@ -5,14 +5,20 @@ stay, in the same order), and `page_says` finds the row of a sentence that was f
 now as `says_on_page`; a host that is a page puts it in the place of `says` (`core/host_words`). The page holds no sentence of its own.
 The flow area keeps three tables of the NOW sentence's words, by who reads them: `flow_codes.NOW_BUTTON` (the published page's button),
 `next_words.NOW_WITH_TELL` (NEXT over a tell, in Claude Code) and `NOW_ON_PAGE` (the `--web` page). `STEP_LABEL` is the label of a step's button there.
+
+The rule for "Claude Code" on the page (P1758, P1827 follows it): the page names Claude Code only for a next act in Claude Code that no button on the
+page does, and only in a sentence of its own, in one of three forms: "In Claude Code, Claude ...", "Tell your goal to Claude, in Claude Code, ..." or "Paste the line below in Claude Code." A sentence that
+asks for a press (it says "button" or "Press ...") names no Claude, and a line that asks for nothing, a station's caption and the sentence over a button
+that does the step name no op, no script and no slash command either. The tests in `test_flow.ThePageWordsTest` hold it sentence by sentence.
 """
 
 import re
 
+from spark.core.outcomes import PROBLEMS, RECORDED
 from spark.flow import checks_reading, flow_codes, wired_board
 from spark.flow.flow_codes import STALE_DEPLOY_NOW as STALE
 
-#: The page says "in Claude Code" for a job that only Claude does, and "your own terminal" for the one that only a terminal does.
+#: The page says "in Claude Code" only by the rule in the docstring, and "your own terminal" for the one that only a terminal does.
 IN_CLAUDE_CODE = "In Claude Code, Claude"
 #: What the page says of a stage that stopped, when it has no fix of its own (P1743): `build_board.stage_words` puts it on the row.
 STOPPED_FIX_ON_PAGE = "%s reads you what stopped it and what to do." % IN_CLAUDE_CODE
@@ -68,9 +74,31 @@ NOW_ON_PAGE = {
                              "made them yet, unplug the USB cable and make them. Then check the firmware with the button below: it "
                              "checks the firmware's pin names against pins.py. Spark cannot see your wiring."),
 }
+#: The free path's next step, by the op of the first step (P1758): the simulate's two sentences name it, with what passed before it. Each claim is a
+#: fact that `phase_steps.firmware_free_steps` proves before it gives that op. The design checks have no row: a first step of Check the design keeps
+#: FREE_PATH_ON_PAGE, which tells the whole path. The look's row comes with the look record (P1758 PR 2).
+NEXT_FREE_STEP_ON_PAGE = {
+    "check-firmware": ("Next, check the firmware with the button below: its imports, its own tests and its pin names. "
+                       "It is free and touches no board."),
+    "flash-image": "The free checks of the firmware passed. Next, make the image (the file you flash) with the button below. It is free and touches no board.",
+}
+FREE_PATH_NOWS = (flow_codes.SIMULATE_NOW, flow_codes.SCENARIO_FIRST_NOW)
+
+
+def next_free_step_says(says, steps, project):
+    """The page's sentence for the simulate's NOW `says` (one of FREE_PATH_NOWS) when the first of `steps` has a row in NEXT_FREE_STEP_ON_PAGE, else None.
+    A current check-firmware record that found problems is no "next": the check ran, so the page keeps the whole path (R1)."""
+    if says not in FREE_PATH_NOWS or not steps:
+        return None
+    if steps[0].op == "check-firmware":
+        check = checks_reading.read_firmware_check(project)
+        if check.state == RECORDED and check.current and check.status == PROBLEMS:
+            return None
+    return NEXT_FREE_STEP_ON_PAGE.get(steps[0].op)
+
+
 #: `flow_codes.NO_OPEN_PHASE_NOW` in the page's words: the guide's line when no phase is open (not a NOW sentence, so not in the table).
-NO_OPEN_PHASE_ON_PAGE = ("Nothing is waiting on you: the last deploy started the image this project holds now. Tell Claude in Claude Code "
-                         "what to change next.")
+NO_OPEN_PHASE_ON_PAGE = "Nothing is waiting on you. The board started the firmware you last put on the board."
 #: The sentence that asks for the design checks on the simulate's NOW (P1790): the home's first button runs them.
 DESIGN_PRESS_ON_PAGE = "Press Check the design below. It is free."
 #: The same after the design checks found problems (P1795, the board's words): (one problem, several), by the count.
@@ -104,8 +132,9 @@ def page_says(says):
             return page % found.groups() if found.groups() else page
     return None
 
-#: What the Wiring and Perfboard stations say before a fresh, good build (P1770).
+#: What the Wiring and Perfboard stations say before a fresh, good build (P1770), and the same on the page (P1758): no script name.
 BUILD_FIRST_SAYS = "Build the board first: show-layout draws a fresh build."
+BUILD_FIRST_ON_PAGE = "Build the board first."
 #: The Perfboard station (P1770): its key and name (the key is the perfboard kind's own name, which guide.py may not import:
 #: tests/test_flow.py pins the two), what it says by its name, and what it tells a person who has no perfboard in the layout record.
 PERFBOARD_STATION = ("perfboard", "Perfboard")

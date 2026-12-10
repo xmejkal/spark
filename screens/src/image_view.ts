@@ -1,10 +1,11 @@
 // The flash image page (P1691): `flash-image` as a before slot (dashed until an image exists, with the size of the after slot), the image's name,
 // where MicroPython and the files start, one chip for each file and a bar with one block for each file. The numbers are Python's: a block's
 // `flex-grow` is its file's `bytes`, so the page does no arithmetic. The press is the yes card's, which names the paths the server fills. A refusal
-// paints its findings first, keeps the slot dashed and draws no bar. The labels are the shell's `data-image-*`.
+// paints its findings first, keeps the slot dashed and draws no bar. The labels are the shell's `data-image-*`, the slot's words before a press too
+// (P1758): they say what is true with an image on disk and with none. The step that follows an answer is drawn by `paintScreen`; this view marks its list `image-next`.
 import { HeldCall } from "./held_call";
-import { paintScreen, yesWords, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
-import { fillsList } from "./yes_card";
+import { paintScreen, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
+import { yesButtons } from "./yes_card";
 import { elFor, rowsOf, text, valueOf } from "./view_parts";
 
 export class ImageView implements ToolView {
@@ -22,8 +23,7 @@ export class ImageView implements ToolView {
     const words = root.dataset;
     const el = elFor(doc);
     const { busy, back, asking, answer, refusal, code } = this.held.shown(state, words, "imageStopped", true);
-    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [] }, refusal, outcome: back && answer !== null ? "written" : state.outcome }, screen, tools);
-
+    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [] }, refusal, outcome: back && answer !== null ? "written" : state.outcome }, screen, tools, "steps image-next"); // P1758: the step after the image is the green next button, flush left
     const made = !busy && answer !== null && answer.status === "ok" && typeof valueOf(answer, "image") === "string";
     const slot = el("div", undefined, "image-slot " + (made ? "after" : "before")); // one box in both states, so nothing jumps
     if (made) slot.append(el("span", text(valueOf(answer, "image")).split("/").pop() ?? "", "image-name"));
@@ -42,7 +42,7 @@ export class ImageView implements ToolView {
       files.dataset.imageFiles = "";
       rows.append(el("dt", words.imageMicropython ?? "MicroPython"), micropython, el("dt", words.imageFilesystem ?? "Files"), files);
       root.append(rows);
-      const chips = el("ul", undefined, "chips");
+      const chips = el("ul", undefined, "chips image-chips");
       const bar = el("div", undefined, "image-bar");
       if (Array.isArray(at)) {
         const interpreter = el("span", undefined, "block micropython"); // the interpreter's end, as Python gives it: the one block that is not a file
@@ -74,10 +74,7 @@ export class ImageView implements ToolView {
       return one;
     };
     if (asking && state.card !== null) {
-      root.append(el("p", yesWords(words, state.card), "yes-says"));
-      const fills = fillsList(doc, words, state.card);
-      if (fills !== null) root.append(fills);
-      root.append(button(words.imageRun ?? "Make the image", "imageRun", () => void screen.yes()), button(words.cancel ?? "Cancel", "imageCancel", () => screen.cancel(), "image-cancel"));
+      root.append(...yesButtons(doc, words, state.card, { label: words.imageRun ?? "Make the image", key: "imageRun", cls: "image-run" }, { key: "imageCancel", cls: "image-cancel" }, screen));
     } else if (busy) {
       const wait = button(words.imageRun ?? "Make the image", "imageWorking", () => {});
       wait.disabled = true;
@@ -85,7 +82,7 @@ export class ImageView implements ToolView {
     } else if (state.stage === "form" && !back) root.append(button(words.imageRun ?? "Make the image", "imageRun", () => void screen.submit({})));
     else {
       const waiting = refusal !== null && code === "write_running";
-      const again = button(waiting ? words.imageWaiting ?? "Wait" : words.imageAgain ?? "Make it again", waiting ? "imageWaiting" : "imageAgain", () => screen.open("flash-image", true));
+      const again = button(waiting ? words.imageWaiting ?? "Wait" : words.imageAgain ?? "Make it again", waiting ? "imageWaiting" : "imageAgain", () => screen.open("flash-image", true), "image-again"); // plain: the look is the one green button
       again.disabled = waiting;
       root.append(again);
     }

@@ -291,6 +291,18 @@ class TheCheckStatesHaveWordsTest(unittest.TestCase):
         self.assertEqual(sorted(set(__import__("re").findall(r"\b(NONE_RECORDED|NOT_CHECKED|RECORDED)\b", source))), ["NONE_RECORDED", "NOT_CHECKED", "RECORDED"])  # a new state is a new word here
 
 
+class TheStatusWordIsTheCoresTest(unittest.TestCase):
+    """P1758: the outcome line says `could not run` in words, never the code word; the shell's word is the core's `guide.word_of`."""
+
+    def test_the_shells_word_of_could_not_run_is_the_guides(self):
+        from spark.core import outcomes
+        from spark.flow import guide
+        html = (ROOT / "screens" / "shells" / "app.html").read_text()
+        found = __import__("re").search(r'data-status-could-not-run="([^"]*)"', html)
+        self.assertIsNotNone(found, "the shell has no data-status-could-not-run")
+        self.assertEqual(found.group(1), guide.word_of(outcomes.COULD_NOT_RUN))
+
+
 class TheOneStylesheetIsReadableTest(unittest.TestCase):
     """P1807: the journey's named values are measured: text needs 4.5:1, a ring or a field's edge 3:1 (WCAG 2, the page's own helpers)."""
 

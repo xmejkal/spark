@@ -9,8 +9,8 @@ import { fingerprintOf, keepValues, refusalLines, STALE_CODES, withRefusal, writ
 import type { ToolResult } from "./mcp_app_bridge";
 import { fieldsOf, FormError, valuesOf, type Field, type InputSchema } from "./operation_form";
 import type { OperationRunner, RunResult } from "./operation_runner";
-import { fillsList, LABEL_META, PROJECT_META, SUMMARY_ON_PAGE_META, yesCardOf, type YesCard } from "./yes_card";
-import { elFor, lineCard, refusalParts } from "./view_parts";
+import { fillsList, LABEL_META, PROJECT_META, SUMMARY_ON_PAGE_META, yesCardOf, yesWords, type YesCard } from "./yes_card";
+import { copyLine, elFor, lineCard, refusalParts, wordOf } from "./view_parts";
 
 // The suffix of a preview tool's name: `PREVIEW_SUFFIX` of servers/mcp/spark_mcp/calls.py, which a test keeps in step.
 export const PREVIEW_SUFFIX = "-preview";
@@ -244,22 +244,11 @@ export class ToolScreen {
   }
 }
 
-// The shell's word of a key with a part in it: `data-effect-writes` is `wordOf(words, "effect", "writes")`.
-export const wordOf = (words: Record<string, string | undefined>, key: string, part: string): string | undefined =>
-  words[key + part.charAt(0).toUpperCase() + part.slice(1).replace(/-(.)/g, (_, c: string) => c.toUpperCase())];
-
 // The line at the top of an answer (P1688 fix pass): the shell's words of the press it answers (`data-outcome-written`, ...) with the
 // answer's own status in `{status}`; null for no answer.
 export function outcomeLine(words: Record<string, string | undefined>, state: ScreenState): string | null {
   if (state.answer === null || state.outcome === null) return null;
-  return (wordOf(words, "outcome", state.outcome) ?? "{status}").replace("{status}", state.answer.status);
-}
-
-// What the yes card says a Yes does: the shell's `data-yes-says` with the project and the Operation's own effects, each in the shell's
-// words (`data-effect-writes`, ...), or the effect's own word where the shell has none.
-export function yesWords(words: Record<string, string | undefined>, card: YesCard): string {
-  const effects = card.effects.map((effect) => wordOf(words, "effect", effect) ?? effect).join(", ");
-  return (words.yesSays ?? "{effects}: {project}").replace("{project}", card.project).replace("{effects}", effects);
+  return (wordOf(words, "outcome", state.outcome) ?? "{status}").replace("{status}", wordOf(words, "status", state.answer.status) ?? state.answer.status);
 }
 
 // The DOM half, checked in Chrome: the journey's root holds the shell's words as `data-*` (data-run, data-preview, data-continue,
@@ -372,7 +361,7 @@ export function formOf(doc: Document, words: Record<string, string | undefined>,
   return form;
 }
 
-export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState, screen: ToolScreen, tools: readonly ListedTool[]): void {
+export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState, screen: ToolScreen, tools: readonly ListedTool[], stepsClass = "steps"): void {
   const words = root.dataset;
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string, cls?: string): HTMLElementTagNameMap[K] => {
     const made = doc.createElement(tag);
@@ -434,7 +423,7 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
       keep.addEventListener("click", () => void screen.keep());
       root.append(keep);
     }
-    const steps = el("ul", undefined, "steps");
+    const steps = el("ul", undefined, stepsClass);
     for (const step of answer.steps) {
       const item = el("li");
       if (screen.mode.viewlessSteps === "card" && step.button && !screen.hasOwnView(step.op)) item.append(lineCard(elFor(doc), words, step)); // A4 of P1732: a step with no view of its own is a line card
@@ -444,9 +433,7 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
         item.append(open);
       } else if (step.line !== null) {
         const line = step.line;
-        const copy = el("button", words.copy ?? "Copy");
-        copy.addEventListener("click", () => void navigator.clipboard?.writeText(line));
-        item.append(el("span", step.why), el("code", line), copy);
+        item.append(el("span", step.why), ...copyLine(el, words, line)); // P1758: one Copy, which says what happened
       } else item.append(el("span", step.why), el("span", words.noLine ?? "", "no-line"));
       steps.append(item);
     }

@@ -140,3 +140,24 @@ test("P1828: the home's press after an image shows the yes card", async () => {
   await settle();
   expect(p.root.find("yes-says").length).toBe(1);
 });
+
+// P1758: the slot before a press says what is true with an image on disk and with none; its words are the shell's, none are in the code.
+test("P1758: the slot before a press shows the shell's words, which do not say that there is no image", () => {
+  const shell = readFileSync(join(import.meta.dir, "..", "shells", "app.html"), "utf8");
+  const shown = shell.match(/data-image-empty="([^"]*)"/)![1];
+  expect(shown).toBe("Your new image shows here.");
+  const p = page(ok);
+  p.root.dataset.imageEmpty = shown;
+  p.screen.open("flash-image");
+  expect(p.root.find("image-empty")[0].textContent).toBe(shown);
+  expect(readFileSync(join(import.meta.dir, "..", "src", "image_view.ts"), "utf8")).not.toContain("no image");
+});
+
+test("P1758: the step after the image is a green next button in a list marked image-next", async () => {
+  const answer = fixture();
+  answer.next = [{ op: "look", why: "Look at the board", label: "Look at the board", pressable: true, effects: [], argv: [] }];
+  const p = page(() => ({ ok: true, structured: answer, text: "" }));
+  await make(p);
+  expect(p.root.find("steps").map((e) => e.has("image-next"))).toEqual([true]);
+  expect(p.root.find("image-next")[0].all().filter((e) => e.name === "button").map((e) => e.textContent)).toEqual(["Look at the board"]);
+});

@@ -5,10 +5,10 @@
 // `data-<prefix>-*` (`check` for the firmware, `design` for the design). The pin block's sentences are Python's (`heading`, `unused`: the host puts `heading_on_page` and `unused_on_page` there) and its
 // two marks the shell's: a name is drawn once, as a used chip marked from `in_map` alone, and the names the firmware does not use are Python's `unused_names`, folded (P1744). The press is the yes card's (the check runs the project's own tests and writes its record).
 import { HeldCall } from "./held_call";
-import { paintScreen, wordOf, yesWords, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
-import { fillsList } from "./yes_card";
+import { paintScreen, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
+import { yesButtons } from "./yes_card";
 import type { EnvelopeView } from "./envelope_view";
-import { elFor, objOf, rowsOf, text, valueOf } from "./view_parts";
+import { elFor, objOf, rowsOf, text, valueOf, wordOf } from "./view_parts";
 
 type Words = Record<string, string | undefined>;
 type El = ReturnType<typeof elFor>;
@@ -94,7 +94,10 @@ export class CheckView implements ToolView {
     const blocks = el("div", undefined, "check-blocks" + (this.prefix === "check" ? "" : " " + this.prefix)); // one reserved row in the working and the answer states
     blocks.tabIndex = -1;
     if (!busy && answer !== null) this.body(doc, el, words, answer, blocks);
-    if (busy) blocks.dataset[this.prefix + "Working"] = "";
+    if (busy) {
+      blocks.dataset[this.prefix + "Working"] = "";
+      blocks.append(el("p", word("Working") ?? "", "check-working")); // P1758: the box says that the check runs
+    }
     if (busy || blocks.children.length > 0) root.append(blocks); // no reserved gap above a yes card or a form
     if (!busy && valueOf(answer, "written") === true) root.append(el("p", word("Written") ?? "", "written"));
 
@@ -107,10 +110,7 @@ export class CheckView implements ToolView {
     };
     const done = state.stage === "answer" || back;
     if (asking && state.card !== null) {
-      root.append(el("p", yesWords(words, state.card), "yes-says"));
-      const fills = fillsList(doc, words, state.card);
-      if (fills !== null) root.append(fills);
-      root.append(button(word("Run") ?? "Check", this.prefix + "Run", () => void screen.yes()), button(words.cancel ?? "Cancel", this.prefix + "Cancel", () => screen.cancel(), "check-cancel"));
+      root.append(...yesButtons(doc, words, state.card, { label: word("Run") ?? "Check", key: this.prefix + "Run", cls: "check-run" }, { key: this.prefix + "Cancel", cls: "check-cancel" }, screen));
     } else if (busy) {
       const wait = button(word("Run") ?? "Check", this.prefix + "Working", () => {});
       wait.disabled = true;

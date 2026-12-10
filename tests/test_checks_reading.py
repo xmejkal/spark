@@ -243,6 +243,27 @@ class ThePinNamesLineTest(unittest.TestCase):
         self.assertEqual(len(counted), 1)
 
 
+class TheFirmwareTickTest(unittest.TestCase):
+    """P1758 (B4): the Firmware station reads ok once the free checks passed on the current firmware, and no status before that."""
+
+    def status_of(self, project):
+        from spark.flow.phase_readers import FirmwareReader
+        return FirmwareReader().read(project).status
+
+    def test_a_current_ok_record_gives_ok_and_no_record_or_an_older_one_gives_none(self):
+        self.assertIsNone(self.status_of(a_project()))
+        project = with_record(a_project())
+        self.assertEqual(self.status_of(project), "ok")
+        (project / "firmware" / "main.py").write_text("import clock\nLED = 1\n")  # written after the record: no longer current
+        self.assertFalse(checks_reading.read_firmware_check(project).current)
+        self.assertIsNone(self.status_of(project))
+
+    def test_a_record_with_problems_or_could_not_run_gives_no_tick(self):
+        for status in ("problems", "could-not-run"):
+            with self.subTest(status=status):
+                self.assertIsNone(self.status_of(with_record(a_project(), status)))
+
+
 class TheDesignLineTest(unittest.TestCase):
     """P1255: the Design checks' line, `design_line`, says the check-design record in one sentence from the record alone
     (`said_of`), and runs nothing (`test_the_reader_runs_nothing` reads this module)."""

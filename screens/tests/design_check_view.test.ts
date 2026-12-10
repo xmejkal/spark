@@ -134,3 +134,13 @@ test("the core's Finding sentences are not drawn on this screen, and a problem s
   expect(line).toContain("TactileButton.A: joined to Mcu.D3");
   expect(line).not.toContain("[floating-input]");
 });
+
+test("P1758: a running design check says that it runs, in its own words", async () => {
+  const p = page(() => new Promise<RunResult>(() => {}) as unknown as RunResult); // never lands: the check keeps running
+  p.root.dataset.designWorking = "Checking the design…";
+  p.screen.open("check-design");
+  await p.screen.submit({});
+  void p.screen.yes();
+  await settle();
+  expect(p.root.find("check-blocks")[0].find("check-working").map((e) => e.textContent)).toEqual(["Checking the design…"]);
+});

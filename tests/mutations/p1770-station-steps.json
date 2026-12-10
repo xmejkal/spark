@@ -14,8 +14,8 @@
  {
   "file": "scripts/spark/flow/guide.py",
   "name": "P1770: the Wiring station leaves out the build-first note (test_flow.TheGuideTest: the build-first note)",
-  "find": "note_says=station[\"note_says\"] or (None if wiring else page_words.BUILD_FIRST_SAYS))",
-  "replace": "note_says=station[\"note_says\"])"
+  "find": "note_says=station[\"note_says\"] or (None if wiring else page_words.BUILD_FIRST_SAYS),",
+  "replace": "note_says=station[\"note_says\"],"
  },
  {
   "file": "scripts/spark/flow/guide.py",

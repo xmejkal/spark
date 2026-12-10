@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { FakeOperationRunner, type RunResult } from "../src/operation_runner";
-import { GENERIC, HOME_TOOL, menuOf, outcomeLine, pressOf, setView, ToolScreen, yesWords, type ListedTool, type ScreenState, type ToolView } from "../src/tool_screen";
-import { yesCardOf } from "../src/yes_card";
+import { GENERIC, HOME_TOOL, menuOf, outcomeLine, pressOf, setView, ToolScreen, type ListedTool, type ScreenState, type ToolView } from "../src/tool_screen";
+import { yesCardOf, yesWords } from "../src/yes_card";
 
 // The real tool list of `python -m spark_mcp --web` (tests/test_screens_contract.py keeps it current).
 const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
@@ -105,6 +105,12 @@ test("a bad JSON text refuses in the form and runs nothing", async () => {
   await s.screen.submit({ project_and_items: "[{" });
   expect([s.last().stage, s.runner.calls.length]).toEqual(["form", 0]);
   expect(s.last().refusal).toContain("project_and_items");
+});
+
+test("P1758: the outcome line says could not run in words, and keeps the code word of a status the shell has no word for", () => {
+  const words = { outcomeRan: "spark answers: {status}", statusCouldNotRun: "could not run" };
+  const of = (status: string) => outcomeLine(words, { answer: { status }, outcome: "ran" } as unknown as ScreenState);
+  expect([of("could-not-run"), of("ok"), of("problems")]).toEqual(["spark answers: could not run", "spark answers: ok", "spark answers: problems"]);
 });
 
 test("after Keep the answer's own status heads the screen, in the shell's words of a write (P1688 fix pass, item 10)", async () => {

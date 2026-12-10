@@ -379,7 +379,8 @@ def is_fresh_build(project):
 def with_steps(stations, wiring, parts_step=None, firmware_step=None):
     """The `stations` with a `step` each (P1770): the breadboard's is the step dict `wiring` (show-layout on the breadboard), the Needs and the Parts stations' is
     the step dict `parts_step` (the needs screen, P1823; the Needs station's too, P1257, which the person looks for first), the Firmware station's is `firmware_step` (the free checks, P1831) and every other is None. With `wiring` None a breadboard with no note of its own says to build first; a note it has stays. Pure."""
-    return [dict(station, step=wiring, note_says=station["note_says"] or (None if wiring else page_words.BUILD_FIRST_SAYS))
+    return [dict(station, step=wiring, note_says=station["note_says"] or (None if wiring else page_words.BUILD_FIRST_SAYS),
+                 **({} if wiring or station["note_says"] else {"note_says_on_page": page_words.BUILD_FIRST_ON_PAGE}))
             if station["phase"] == flow_codes.BREADBOARD
             else dict(station, step={flow_codes.NEEDS: parts_step, flow_codes.PARTS: parts_step, flow_codes.FIRMWARE: firmware_step}.get(station["phase"])) for station in stations]
 
@@ -404,8 +405,8 @@ def perfboard_station(project, fresh):
                "note_says": None, "step": layout_step_dict(project, held) if held and fresh else None}
     if not held:  # P1791: after a fresh build the step adds one, else the page says to build first (the chat note stays)
         return dict(station, step=step_dicts([add_surface_step(project)])[0] if fresh else None, note_says=page_words.NO_PERFBOARD_SAYS,
-                    note_says_on_page=page_words.NO_PERFBOARD_SAYS_ON_PAGE if fresh else page_words.BUILD_FIRST_SAYS)
-    return station if fresh else dict(station, note_says=page_words.BUILD_FIRST_SAYS)
+                    note_says_on_page=page_words.NO_PERFBOARD_SAYS_ON_PAGE if fresh else page_words.BUILD_FIRST_ON_PAGE)
+    return station if fresh else dict(station, note_says=page_words.BUILD_FIRST_SAYS, note_says_on_page=page_words.BUILD_FIRST_ON_PAGE)
 
 
 def station_steps(project, stations):

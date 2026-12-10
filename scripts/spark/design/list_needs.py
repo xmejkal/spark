@@ -15,7 +15,8 @@ NO_NEEDS_LINE = "  no needs yet — /spark:idea writes them"
 #: The words of a need's picks (P1141): the key of each part it picks.
 PICKED = "  picked: %s"
 #: The same line in the words of the `--web` page (P1733), the note's `sentence_on_page`: the page has no slash command.
-NO_NEEDS_ON_PAGE = "No needs yet. In Claude Code, Claude writes them from your goal."
+#: Its first sentences are the home's page words for no goal (`page_words.NOW_ON_PAGE[IDEA_NOW]`; the design area imports no flow, so a test pins them): P1758.
+NO_NEEDS_ON_PAGE = "No needs yet. Tell your goal to Claude, in Claude Code, in your own words. Claude writes the needs from it."
 #: With no needs and a goal in the brief (P1257): the note's page words promise the line below, which is `WRITE_NEEDS_LINE`.
 NO_NEEDS_PASTE_ON_PAGE = "No needs yet. Paste the line below in Claude Code, and Claude writes them from your goal."
 #: The line a person pastes in Claude Code to have the needs written (P1257, the plan council's words).

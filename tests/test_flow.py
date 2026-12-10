@@ -958,6 +958,7 @@ def stations(*rows):
 
 WIRING_STEP_WHY = "draw the board with its parts and wires: show-layout reads the layout record"
 BUILD_FIRST = "Build the board first: show-layout draws a fresh build."
+BUILD_FIRST_ON_PAGE = "Build the board first."  # P1758: the page's caption names no script
 
 
 def wiring_step():
@@ -990,7 +991,8 @@ def stations_said(*rows, said, note_says, step=None, firmware_step=None):
     return [dict(each, name=STATION_NAMES[each["phase"]], shown_mark=said.get(each["phase"], NOT_CHECKED)[0],
                  word=said.get(each["phase"], NOT_CHECKED)[1], note_says=note_says.get(each["phase"]),
                  step=step if each["phase"] == "breadboard" else (needs_step_shown() if each["phase"] in ("needs", "parts") else firmware_step if each["phase"] == "firmware" else None),
-                 said=": %s, %s" % (each["place"], said.get(each["phase"], NOT_CHECKED)[1])) for each in stations(*rows)]
+                 said=": %s, %s" % (each["place"], said.get(each["phase"], NOT_CHECKED)[1]),
+                 **({"note_says_on_page": BUILD_FIRST_ON_PAGE} if note_says.get(each["phase"]) == BUILD_FIRST else {})) for each in stations(*rows)]  # P1758: the page's caption beside the chat's
 
 
 UNBUILT = [{"key": "pcb", "name": "PCB", "said": "not built"}, {"key": "case", "name": "Case", "said": "not built"}]
@@ -1008,7 +1010,7 @@ def add_perfboard_step():
 NO_PERFBOARD = {"key": "perfboard", "name": "Perfboard", "place": "later", "said": ": none yet", "step": None,
                 "note_says": "No perfboard yet: layout.py add --project PROJECT --record ID adds one (ID: a perfboard's part record, such as "
                              "dfrobot-fit0193), then layout.py show --surface perfboard draws it.",
-                "note_says_on_page": BUILD_FIRST}
+                "note_says_on_page": BUILD_FIRST_ON_PAGE}
 #: The same after a fresh build: the step adds one, and the page says to press it (P1791).
 NO_PERFBOARD_FRESH = dict(NO_PERFBOARD, step=add_perfboard_step(), command=None, note_says_on_page=ADD_PERFBOARD_ON_PAGE)  # a masked path has no line to type
 
@@ -1296,7 +1298,7 @@ class TheGuideTest(FlowTest):
         (stale / "requirements.json").write_text(json.dumps({"board": "xiao-esp32-c6", "parts": []}))
         station = self.perfboard_of(stale)
         self.assertEqual((station["step"], station["note_says_on_page"], station["note_says"].startswith("No perfboard yet: layout.py add")),
-                         (None, BUILD_FIRST, True))
+                         (None, BUILD_FIRST_ON_PAGE, True))
 
     def test_a_record_spark_cannot_read_never_says_to_add_one_and_the_click_shows_its_refusal(self):
         project = self.with_layout_record(a_built_project(), "{not json")
@@ -1617,6 +1619,79 @@ class ThePageWordsTest(unittest.TestCase):
     def test_a_build_button_sentence_reads_the_same_on_the_page_and_the_published_page(self):
         guide = with_command({"now": {"phase": "build", "by": ["claude"], "says": flow_codes.BUILD_NOW}}, [], Path(tempfile.mkdtemp()))
         self.assertEqual((guide["now"]["says_on_page"], guide["now"]["heading_on_page"]), (guide["now"]["button_says"], "NOW (build)"))
+
+    def test_no_page_word_names_an_op_or_a_script_P1758(self):
+        """P1758: the closing line, the build-first caption and the perfboard's note on the page name no op, no script, no flag and no slash command."""
+        for said in [*page_words.NEXT_FREE_STEP_ON_PAGE.values(), page_words.NO_OPEN_PHASE_ON_PAGE, page_words.BUILD_FIRST_ON_PAGE, page_words.NO_PERFBOARD_SAYS_ON_PAGE]:
+            with self.subTest(says=said[:40]):
+                for word in ("show-layout", ".py", "--", "/spark:"):
+                    self.assertNotIn(word, said)
+
+    def test_the_needs_note_with_no_goal_starts_with_the_homes_words_P1758(self):
+        from spark.design import list_needs
+        idea = page_words.page_says(flow_codes.IDEA_NOW)  # the home's words for no goal
+        self.assertTrue(list_needs.NO_NEEDS_ON_PAGE.startswith("No needs yet. " + idea))
+
+    def test_a_line_that_asks_nothing_names_no_claude_P1758(self):
+        self.assertNotIn("Claude", page_words.NO_OPEN_PHASE_ON_PAGE)
+        self.assertEqual(page_words.NO_OPEN_PHASE_ON_PAGE, "Nothing is waiting on you. The board started the firmware you last put on the board.")
+
+    def test_the_wiring_and_perfboard_stations_of_an_unbuilt_project_say_build_the_board_first_on_the_page_P1758(self):
+        bare = with_steps([{"phase": "breadboard", "place": "later", "note": None, "note_says": None}], None)
+        self.assertEqual((bare[0]["note_says_on_page"], bare[0]["note_says"]), ("Build the board first.", BUILD_FIRST))
+        project = Path(tempfile.mkdtemp()) / "plant-alarm"
+        project.mkdir()
+        guide = show(project)[0]["data"]["guide"]
+        wiring = [each for each in guide["stations"] if each["phase"] == "breadboard"][0]
+        self.assertEqual([wiring["note_says_on_page"], guide["perfboard"]["note_says_on_page"]], ["Build the board first."] * 2)
+
+    FREE_STEP_NOWS = (flow_codes.SIMULATE_NOW, flow_codes.SCENARIO_FIRST_NOW)
+
+    @staticmethod
+    def now_of(says, *ops):
+        steps = [NextStep(op, ["--project", "p"], "why", ("reads",), False) for op in ops]
+        return with_command({"now": {"phase": "simulate", "by": ["terminal"], "says": says}}, steps, Path(tempfile.mkdtemp()))["now"]
+
+    def test_the_free_path_names_the_next_step_after_each_passed_one_P1758(self):
+        words = {"check-firmware": "Next, check the firmware with the button below: its imports, its own tests and its pin names. It is free and touches no board.",
+                 "flash-image": "The free checks of the firmware passed. Next, make the image (the file you flash) with the button below. It is free and touches no board."}
+        for says in self.FREE_STEP_NOWS:
+            for op, said in words.items():
+                with self.subTest(says=says[:30], op=op):
+                    now = self.now_of(says, op)
+                    self.assertEqual(now["says_on_page"], said)
+                    self.assertEqual(now["says"], says)  # the chat's sentence does not change
+
+    def test_a_current_firmware_check_with_problems_keeps_the_free_path_words_P1758_R1(self):
+        """R1: the own tests failed, so "Next, check the firmware" would send a person to a check that already ran: the page keeps the whole path."""
+        from spark.firmware.firmware_check import INPUTS
+        from spark.firmware.project_secrets import is_secret_path
+        project = Path(tempfile.mkdtemp()) / "clock"
+        project.mkdir()
+        CheckRecordStore(project, "check-firmware", leave_out=is_secret_path).save(
+            INPUTS, "2026-11-27T02:10:00+01:00", {"status": "problems", "data": {}, "lines": ["tests: 1 of 2 passed"]})
+        steps = [NextStep("check-firmware", ["--project", "p"], "why", ("reads",), False)]
+        guide = with_command({"now": {"phase": "simulate", "by": ["terminal"], "says": flow_codes.SIMULATE_NOW}}, steps, project)
+        self.assertEqual(guide["now"]["says_on_page"], page_words.NOW_ON_PAGE[flow_codes.SIMULATE_NOW])
+
+    def test_a_design_first_simulate_a_look_and_no_step_keep_the_free_path_words_P1758(self):
+        for ops in (("check-design", "check-firmware"), ("look", "deploy"), ()):
+            with self.subTest(ops=ops):
+                self.assertEqual(self.now_of(flow_codes.SIMULATE_NOW, *ops)["says_on_page"], page_words.NOW_ON_PAGE[flow_codes.SIMULATE_NOW])
+
+    def test_only_the_simulate_s_two_sentences_take_the_next_step_words_P1758(self):
+        now = self.now_of(checks_reading.PIN_NAMES_NOW, "check-firmware")
+        self.assertEqual(now["says_on_page"], page_words.NOW_ON_PAGE[checks_reading.PIN_NAMES_NOW])
+        now = self.now_of("Your firmware changed after the image. Ask Claude to make the image again, then run the scenario.", "flash-image")
+        self.assertEqual(now["says_on_page"], "Your firmware changed after the image. Use the button below, one step at a time, until the image is made again.")
+
+    def test_a_sentence_that_asks_for_a_press_names_no_claude_P1758(self):
+        """The rule of the page's "In Claude Code", sentence by sentence: a press and Claude never share a sentence."""
+        every = [*page_words.NOW_ON_PAGE.values(), *page_words.NEXT_FREE_STEP_ON_PAGE.values(), page_words.NO_OPEN_PHASE_ON_PAGE, DESIGN_NOW_PAGE]
+        for said in every:
+            for sentence in re.split(r"(?<=[.:]) ", said):
+                with self.subTest(sentence=sentence[:50]):
+                    self.assertFalse(re.search(r"button|\bPress\b", sentence) and "Claude" in sentence)
 
 
 class TheSharedLineStyleTest(unittest.TestCase):
@@ -3963,7 +4038,7 @@ class TheDeployNowTest(FlowTest):
         said, _ = show(project)
         self.assertEqual((self.now(said), said["data"]["guide"]["no_open_phase"]), (None, NOTHING_WAITS))
         self.assertEqual(said["data"]["guide"]["no_open_phase_on_page"],
-                         "Nothing is waiting on you: the last deploy started the image this project holds now. Tell Claude in Claude Code what to change next.")  # P1733: the page's words, beside
+                         "Nothing is waiting on you. The board started the firmware you last put on the board.")  # P1733: the page's words, beside
         self.assertEqual(lines_of(project)[0], "  " + NOTHING_WAITS)
 
     def test_each_open_deploy_has_its_own_now(self):

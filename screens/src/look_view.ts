@@ -1,5 +1,5 @@
 // The look page (P1692): `look` reads the board on USB and restarts it (the tool's own description says so, from Python's `RESTART_NOTICE`, and the
-// page shows it above the button), then writes nothing to the board. The press goes through the generic yes card. The form is the port field of the
+// page shows it above the button), then writes nothing to the board. The press is the look's own yes card (`yesButtons`: one green button and Cancel, no values). The form is the port field of the
 // listed schema; after an answer the button reads "Look again" and sends that port again. The answer's findings come first (`paintScreen`), then the
 // board's rows as Python gives them, then each step as Python gives it: a button where it is `pressable`, else a line to copy (Python marks no step pressable beside an open question, since a button would ask the same question again). An open question that Python marks `answerable_on_page` (P1727) gets the person's
 // Yes after the findings: its why, one button that runs the look again with the question's key (`ToolScreen.answer`), and the line to copy as the
@@ -7,6 +7,7 @@
 // terminal. Every label is the shell's `data-look-*`.
 import { HeldCall } from "./held_call";
 import { formOf, paintScreen, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
+import { yesButtons } from "./yes_card";
 import { elFor, isObj, lineCard, text } from "./view_parts";
 
 export class LookView implements ToolView {
@@ -26,7 +27,13 @@ export class LookView implements ToolView {
     const el = elFor(doc);
     const { busy, back, asking, answer: given, refusal, code, partial } = this.held.shown(state, words, "lookStopped");
     const answer = given ?? partial; // a could-not-run envelope came as an error: it still holds the findings and the data that was read
-    paintScreen(doc, root, { ...state, stage: asking ? "yes" : "answer", fields: [], card: asking ? state.card : null, answer: answer && { ...answer, data: [], steps: [] }, refusal: partial !== null && given === null ? null : refusal, outcome: answer !== null ? "ran" : state.outcome }, screen, tools);
+    paintScreen(doc, root, { ...state, stage: asking ? "yes" : "answer", fields: [], card: null, answer: answer && { ...answer, data: [], steps: [] }, refusal: partial !== null && given === null ? null : refusal, outcome: answer !== null ? "ran" : state.outcome }, screen, tools);
+    if (asking && state.card !== null) { // P1758: the look's own press, as the image's and the check's: one green button, no JSON
+      const card = el("div", undefined, "yes-card");
+      card.setAttribute("role", "group");
+      card.append(...yesButtons(doc, words, state.card, { label: words.lookRun ?? "Look at the board", key: "lookRun", cls: "image-run" }, { key: "lookCancel", cls: "image-cancel" }, screen));
+      root.append(card);
+    }
     const waiting = refusal !== null && partial === null && code === "write_running"; // another run that is not read-only holds the project
     if (busy) {
       const working = el("p", words.lookWorking ?? "", "look-working");

@@ -2425,7 +2425,7 @@ class WebRunPolicyTest(ScratchStore):
         empty = Path(self.store.name) / "empty"
         empty.mkdir()
         _, web, _ = calls.result_of("needs", {}, make_policy=calls.WebPolicy(str(empty)))
-        self.assertEqual(web["notes"], [{"subject": None, "sentence": "No needs yet. In Claude Code, Claude writes them from your goal."}])
+        self.assertEqual(web["notes"], [{"subject": None, "sentence": "No needs yet. Tell your goal to Claude, in Claude Code, in your own words. Claude writes the needs from it."}])
         _, flow, _ = calls.result_of("show-flow", {}, make_policy=calls.WebPolicy(str(empty)))
         self.assertEqual((flow["data"]["guide"]["now"]["says"], flow["data"]["guide"]["now"]["heading"]),
                          ("Tell your goal to Claude, in Claude Code, in your own words.", "NOW (idea)"))

@@ -41,10 +41,10 @@ WRITE_FLOW_PAGE = ROOT / "scripts" / "spark" / "flow" / "write_flow_page.py"
 #: its first 12 hex digits only, the Artifact's id is no fact of the project, and the NOW sentence for a screen that draws the step's button
 #: (P1732) is the page's own script's: it says `flow_codes.NOW_BUTTON`, the table that `button_says` reads. The NOW sentence in the words of
 #: the `--web` page (P1733) is that host's: the published page and the file page say the chat's sentence.
-#: The Perfboard station's note in the `--web` page's words is that host's too (P1770), and the why of a station's step is that page's button caption:
-#: the published page draws the station's note and no button.
-EXEMPT = ("data.fingerprint", "data.artifact", "data.guide.now.button_says", "data.guide.now.says_on_page", "data.guide.perfboard.note_says_on_page")
-STATION_STEP_WHY = re.compile(r"data\.guide\.(stations\[\d+\]|perfboard)\.step\.why")
+#: A station's note in the `--web` page's words is that host's too (the Perfboard's P1770, the Breadboard's "build first" P1758), and the why of a
+#: station's step is that page's button caption: the published page draws the station's note and no button.
+EXEMPT = ("data.fingerprint", "data.artifact", "data.guide.now.button_says", "data.guide.now.says_on_page")
+STATION_PAGE_WORDS = re.compile(r"data\.guide\.(stations\[\d+\]|perfboard)\.(step\.why|note_says_on_page)")
 #: The leaves the page says in other words, each by its path and its value, with the reason (A7). The board log's verdict
 #: `ready unknown` is said by the deploy phase's sentence in words: "nothing read back, start not seen". Only that value
 #: is exempt, so another verdict the page lost (`ready seen`) still fails (the review of #1605).
@@ -72,7 +72,7 @@ def leaves(value, at="data"):
 def counted(data):
     """The leaves of `data` the page must show: a sentence or a title (it holds a space) or a time, out of EXEMPT."""
     return [(at, text) for at, text in leaves(data)
-            if not at.startswith(EXEMPT) and not STATION_STEP_WHY.fullmatch(at) and (at, text) not in SAID_IN_WORDS and (" " in text or STAMP.fullmatch(text))]
+            if not at.startswith(EXEMPT) and not STATION_PAGE_WORDS.fullmatch(at) and (at, text) not in SAID_IN_WORDS and (" " in text or STAMP.fullmatch(text))]
 
 
 def show_and_page(project, name):
