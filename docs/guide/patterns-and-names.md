@@ -178,7 +178,7 @@ classDiagram
 
 ### The rules test
 
-`tests/test_architecture.py` reads `scripts/` and `tests/` with `ast` and holds each breach against `tests/architecture_baseline.json`. One test method checks one rule (R1, R2, R3, R6, T1, T2, T4, X2, U1, U4, C1, C3, C5, V1). U4: a library module of `scripts/spark/` imports no module that defines an Operation; the tables, an area's `__init__`, the catalogue and the `CatalogueRunner` are above them, and code that an Operation and a library both need sits in a library module. C5: an exception class sits on `CodedMessageError`, so a new error never starts a second tree (P1849 #2646); each rule's old breaches are in the baseline and each leaves it with its card. Each rule is one sentence in `measure.RULES` in `tools/measure.py`, which the test's docstrings and its failure messages read; `python3 tools/measure.py --rules` lists every breach with its rule.
+`tests/test_architecture.py` reads `scripts/` and `tests/` with `ast` and holds each breach against `tests/architecture_baseline.json`. One test method checks one rule (R1, R2, R3, R6, T1, T2, T4, X2, U1, U4, C1, C3, C5, V1). U4: a library module of `scripts/spark/` imports no module that defines an Operation; an Operation module is one that defines an Operation, a library module is any other module of `scripts/spark/`; an `*_operations.py` table, an area's `__init__`, the catalogue and the `CatalogueRunner` are above the Operations, and code that an Operation and a library both need sits in a library module that the Operation module imports. C5: an exception class sits on `CodedMessageError`, so a new error never starts a second tree (P1849 #2646); each rule's old breaches are in the baseline and each leaves it with its card. Each rule is one sentence in `measure.RULES` in `tools/measure.py`, which the test's docstrings and its failure messages read; `python3 tools/measure.py --rules` lists every breach with its rule.
 
 The baseline lists the breaches that exist today, one `"rule:file:name": value` per line and sorted, so two branches merge line by line. The value is the measured size, not only the name. The baseline only shrinks: a new breach fails, a value above its entry fails, and so does an entry the code no longer has. A value below its entry passes; write it
 back with `python3 tools/measure.py --rules --accept`, which takes only values that fell and entries that are gone and
@@ -260,12 +260,12 @@ Each docstring says these things:
 
 - A class: its role word first, then its job in one sentence, the objects it is given, what a subclass must supply,
   and what it raises.
-- A public function: what it returns (the shape of a tuple or a dict), what it raises, and what it never does, such as
-  erase or write.
+- A public function: what it returns (the shape of a tuple or a dict), what it raises, and what it never does, such as erase or write.
 - A module: what it is a library for, and who calls it. A constant: its unit or its source.
 
-A new type whose values cross a boundary (a file, an envelope, a tool call) is a plain dataclass until pydantic comes (P1849 #2646); no test can see a boundary, so the plan and the review check it. A tiny value or a calculation with no state stays a plain function or a namedtuple. Make a class when something holds
-state and offers several actions on it, or when a test or a caller must swap it.
+A new type whose values cross a boundary (a file, an envelope, a tool call) is a plain dataclass until pydantic comes (P1849 #2646); no test can see a boundary, so the plan and the review check it.
+
+A tiny value or a calculation with no state stays a plain function or a namedtuple. Make a class when something holds state and offers several actions on it, or when a test or a caller must swap it.
 
 A fake of a tool's output, such as mpremote's, stays in its test file, not in `tests/fakes.py` (the role table's `Fake`).
 

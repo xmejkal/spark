@@ -290,9 +290,11 @@ RULES = {
           % LEAF_PACKAGE,
     "C1": "a file name under scripts/ is unique, and an exception name ends in Error",
     "C3": "an exit code has no second name (no EXIT_ alias)",
-    "U4": "a library module of scripts/spark/ imports no module that defines an Operation: the tables, an area's __init__, "
-          "the catalogue and the CatalogueRunner are above the Operations (P1849 #2646)",
-    "C5": "an exception class sits on CodedMessageError, the one error tree (P1849 #2646): a new error never starts a second tree",
+    "U4": "a library module of scripts/spark/ imports no module that defines an Operation: an *_operations.py table, an area's __init__, "
+          "the catalogue and the CatalogueRunner are above the Operations; shared code goes in a library module that the Operation "
+          "module imports (P1849 #2646)",
+    "C5": "an exception class sits on CodedMessageError, the one error tree (P1849 #2646): start the class from CodedMessageError "
+          "(or SparkError); a mixed base such as class X(CodedMessageError, FileExistsError) also passes",
     "V1": "a call of a ValueMessageError or a subclass gives a constant string as the template and the values as arguments (P444)",
 }
 
@@ -305,7 +307,7 @@ ABOVE_OPERATIONS = ("scripts/spark/operation_catalogue.py", "scripts/spark/core/
 Breach = collections.namedtuple("Breach", "rule file name value")
 #: One source file: its path under the root (with `/`), its tree and its text.
 SourceFile = collections.namedtuple("SourceFile", "file tree text")
-#: What a rule needs to know of the other scripts: their stems and the names of the exceptions they define.
+#: What a rule needs to know of the other scripts: their stems, the names of the exceptions they define, the ones on ValueMessageError (V1) and on CodedMessageError (C5), and the stems of the modules that define an Operation (U4).
 ScriptNames = collections.namedtuple("ScriptNames", "stems exceptions value_messages coded operation_modules",
                               defaults=(frozenset(),) * 3)
 #: One difference between the breaches and the baseline. `kind` is one of NEW, ROSE, FELL and GONE.
@@ -630,7 +632,7 @@ def library_imports_operation(source, known):
     """
     U4: a library module of scripts/spark/ that imports a module that defines an Operation, at the top or inside a
     function; one key `imports-<stem>` per module. A flat script, an Operation module and `_above_operations` are left
-    out. Known limits: a name imported with the stem of an Operation module counts too, and a library named
+    out (`stand_in/` is not read at all). Known limits: an import under `if TYPE_CHECKING:` counts, and `import *` and importlib are not seen (none today); a name imported with the stem of an Operation module counts too, and a library named
     `*_operations.py` passes as a table.
     """
     stem = pathlib.PurePosixPath(source.file).stem
@@ -643,7 +645,7 @@ def error_off_coded(source, known):
     """
     C5: an exception class that is not on CodedMessageError (and is not ValueMessageError, its base). The count is per
     qualified name. Known limits: a class on an exception that scripts/ and the builtins do not define (one from a
-    library) is not seen, and `class Mixed(CodedMessageError, FileExistsError)` passes: that is the way in for an error
+    library) is not seen; it judges a class by its name alone, so a `TwinError(Exception)` beside a `TwinError(CodedMessageError)` passes; it counts a Warning or a BaseException subclass too (none today); and `class Mixed(CodedMessageError, FileExistsError)` passes: that is the way in for an error
     that must also be an OSError or a ValueError.
     """
     return _count("C5", source, collections.Counter(name for name, node in classes_of(source.tree)

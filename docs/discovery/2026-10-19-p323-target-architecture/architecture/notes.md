@@ -95,9 +95,9 @@ in `tests/architecture_baseline.json`, which only shrinks. The old ids are in br
 | U4 | A library module of `scripts/spark/` imports no module that defines an Operation. | AST |
 | C1 | The glossary's words. No vague class words (Validator, Manager and the rest). A file basename is unique. Every exception name ends in `Error` (C5 holds its base). [S7, S12] | AST |
 | C2 | Every Operation a command page calls has `--json` and prints one envelope, even for a bad flag. `status` holds only status words. [S10] | contract test |
-| C5 | An exception class sits on `CodedMessageError`. A new error never starts a second tree. | AST |
 | C3 | An exit code comes only from `EXIT_FOR`. No `EXIT_` alias. | AST |
 | C4 | An Operation declares its effects: `reads`, `writes`, `runs`, `network`, `board`, `deletes`. An undeclared one is a refusing stub. An erase names its gate. No secret or home path reaches the output. A newer record schema is refused. [S15, S17, S18] | AST, seam and marker tests |
+| C5 | An exception class sits on `CodedMessageError`. A new error never starts a second tree. | AST |
 
 S2 (a Value is frozen) and S11 (public functions carry hints) stay as review rules under R6 and C1.
 
