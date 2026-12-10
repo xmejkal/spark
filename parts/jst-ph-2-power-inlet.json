@@ -36,7 +36,8 @@
     "verified": true,
     "source": "JST PH series drawing, page 3 of 5, header B2B-PH-K-S (top entry, 2 circuits): 5.9 mm across (dimension B), 4.5 mm deep. Read by spark on 2026-12-10 from the kept PDF.",
     "cites": {
-      "document": "jst-ph-series-drawing"
+      "document": "jst-ph-series-drawing",
+      "at": "page 3 of 5, the header table and the top-entry B2B-PH-K-S drawing"
     }
   },
   "host_requirements": [
