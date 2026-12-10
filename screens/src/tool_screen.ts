@@ -4,12 +4,13 @@
 // other write shows the yes card first. A tool that an App draws (`_meta.ui.resourceUri`) hands its answer to the board as well. A
 // next step whose `op` is listed opens that tool's screen. `ToolScreen` holds the state, with no DOM; `paintScreen` draws it.
 import { viewOf, type EnvelopeView } from "./envelope_view";
-import { fingerprintOf, keepValues, STALE_CODES, withRefusal, writeOutcome } from "./keep";
+import { isRefusedMove } from "./envelope";
+import { fingerprintOf, keepValues, refusalLines, STALE_CODES, withRefusal, writeOutcome } from "./keep";
 import type { ToolResult } from "./mcp_app_bridge";
 import { fieldsOf, FormError, valuesOf, type Field, type InputSchema } from "./operation_form";
 import type { OperationRunner, RunResult } from "./operation_runner";
 import { fillsList, LABEL_META, PROJECT_META, SUMMARY_ON_PAGE_META, yesCardOf, type YesCard } from "./yes_card";
-import { elFor, lineCard } from "./view_parts";
+import { elFor, lineCard, refusalParts } from "./view_parts";
 
 // The suffix of a preview tool's name: `PREVIEW_SUFFIX` of servers/mcp/spark_mcp/calls.py, which a test keeps in step.
 export const PREVIEW_SUFFIX = "-preview";
@@ -192,7 +193,7 @@ export class ToolScreen {
     void this.run(name, "answer", "written", {}, landing);
   }
 
-  private async run(name: string, after: Stage, outcome: Outcome, extra: Record<string, unknown> = {}, call?: Promise<RunResult>, refusal?: string | null): Promise<void> {
+  private async run(name: string, after: Stage, outcome: Outcome, extra: Record<string, unknown> = {}, call?: Promise<RunResult>, refusal?: readonly string[] | null): Promise<void> {
     const epoch = this.epoch;
     const home = this.state!.tool; // the tool whose screen ran: its view hears the end even when the screen has moved on
     this.viewFor(home.name).began?.();
@@ -206,7 +207,7 @@ export class ToolScreen {
     const stale = epoch !== this.epoch;
     const refused = ran.ok && outcome === "written" ? writeOutcome(ran) : null;
     if (!stale && refused?.kind === "refused" && refused.code !== null && STALE_CODES.includes(refused.code)) {
-      return this.run(this.state!.tool.name + PREVIEW_SUFFIX, "preview", "previewed", {}, undefined, refused.words); // the records changed: the new preview, under the refusal's words
+      return this.run(this.state!.tool.name + PREVIEW_SUFFIX, "preview", "previewed", {}, undefined, refusalLines(ran.structured)); // the records changed: the new preview, under the refusal's strip
     }
     const told = (answer: EnvelopeView | null, refusal: string | null, code: string | null, partial: EnvelopeView | null = null) => {
       this.viewFor(home.name).ended?.(answer, refusal, code, partial);
@@ -223,11 +224,13 @@ export class ToolScreen {
     const project = home._meta?.[PROJECT_META];
     if (after === "preview") this.fingerprint = fingerprintOf(ran.structured); // read from the raw envelope: a drawn answer's copy has no data
     const view = withRefusal(viewOf(ran.structured, menuOf(this.d.tools), typeof project === "string" ? project : null), refusal ?? null);
-    const answer = drawn ? { ...view, data: [] } : view; // the board shows a drawn answer's data, its scene
+    // the board shows a drawn answer's data, its scene, and a refused move's words (app_draw.ts), so the journey keeps them off its findings
+    const answer = drawn ? { ...view, data: [], findings: isRefusedMove(ran.structured) ? null : view.findings } : view;
     told(answer, null, null);
     if (stale) return;
     if (drawn) this.d.draw({ structuredContent: ran.structured }, { ...this.values });
-    this.set({ stage: after === "preview" && answer.status !== "ok" ? "answer" : after, answer, refusal: null, outcome }); // Keep only on a preview that stands
+    // Keep only on a preview that stands, and never the form's on a preview an App draws: the App's Keep is the one (P1577, P1809)
+    this.set({ stage: after === "preview" && (answer.status !== "ok" || drawn) ? "answer" : after, answer, refusal: null, outcome });
     if (answer.status === "ok") {
       const redraw = () => {
         if (epoch === this.epoch && this.state) this.d.render(this.state);
@@ -382,7 +385,11 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
     if (typeof label === "string" && label && typeof sentence === "string" && sentence) root.append(el("h2", label), el("p", sentence, "page-sentence"));
   }
   const outcome = outcomeLine(words, state);
-  if (outcome !== null) {
+  // P1809: a refused Keep's strip is the top of the new preview, keyed on the answer so a view that passes no outcome still shows it; it takes the place of the
+  // outcome line's "ok", but a new preview with problems keeps its own red line beside it
+  const refusedKeep = state.answer?.refused ?? null;
+  if (refusedKeep) root.append(...refusalParts(el, refusedKeep));
+  if (outcome !== null && !(refusedKeep && state.answer?.status === "ok")) {
     const line = el("p", outcome, "outcome " + (state.answer?.status ?? ""));
     line.setAttribute("role", "status");
     root.append(line);
@@ -409,7 +416,6 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
   }
   const answer = state.answer;
   if (answer !== null) {
-    if (answer.refused) root.append(el("p", answer.refused, "refusal"));
     if (answer.findings) root.append(el("p", answer.findings, "findings"));
     if (answer.notes.length > 0) {
       const notes = el("ul", undefined, "notes");

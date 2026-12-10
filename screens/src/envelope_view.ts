@@ -30,7 +30,7 @@ export interface EnvelopeView {
   truncated: { shown: number; total: number } | null; // the page of a paged answer; null when it is whole (P1689)
   data: DataRow[];
   steps: StepView[];
-  refused?: string | null; // P1696: Python's words of a Keep that was refused as changed since the preview; this view is the new preview, and the page draws them as a refusal above it
+  refused?: readonly string[] | null; // P1696, P1809: Python's two lines (the sentence and the fix) of a Keep refused as changed since the preview; this view is the new preview, and the page draws them as a red strip above it
 }
 
 type Obj = Record<string, unknown>;

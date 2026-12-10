@@ -1,6 +1,6 @@
 // What the Keep button of a shown preview needs, as pure functions (P1577 #2240): the values of the write and how its answer is read. The App
 // writes no sentence: a words string is a finding of Python's, and null says there is none.
-import { findingWords } from "./envelope";
+import { findingLines, findingWords } from "./envelope";
 import type { EnvelopeView } from "./envelope_view";
 import type { RunResult } from "./operation_runner";
 
@@ -25,9 +25,16 @@ export function keepValues(values: Obj, fingerprint: string | null): Obj | null 
 // its Keep goes through app_draw.ts and stays as it is.
 export const STALE_CODES: readonly string[] = ["changed_since_preview"];
 
-// The new preview with the refusal's words beside its own findings: Python wrote both, and the page draws the refusal in the refusal's style above the preview.
-export function withRefusal(preview: EnvelopeView, refusal: string | null): EnvelopeView {
-  return refusal === null ? preview : { ...preview, refused: refusal };
+// The new preview with the refusal's lines beside its own findings: Python wrote both, and the page draws the refusal as a red strip above the preview.
+export function withRefusal(preview: EnvelopeView, refusal: readonly string[] | null): EnvelopeView {
+  // the fix line says "Press Keep": a preview that has problems draws no Keep, so it keeps the sentence only
+  return refusal === null ? preview : { ...preview, refused: preview.status === "ok" ? refusal : refusal.slice(0, 1) };
+}
+
+// A refused write's words as two lines, Python's own (P1809): the first problem's sentence and, under it, its fix. Null when no problem holds a sentence.
+export function refusalLines(envelope: unknown): string[] | null {
+  const found = isObj(envelope) && Array.isArray(envelope.problems) ? envelope.problems.map(findingLines).find((lines) => lines !== null) : null;
+  return found ? found.filter((line) => line !== "") : null; // an empty fix is no line
 }
 
 export type WriteOutcome =
