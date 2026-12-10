@@ -98,8 +98,8 @@ OUTSIDE_PROJECT_SENTENCE = "%s: `%s` lies outside the project that this page ser
 OUTSIDE_PROJECT_FIX = "call again with `%s` inside the project"
 
 def is_project(folder):
-    """Whether `folder` is a project: it holds requirements.json. The one check of a call that writes inside its project and of a
-    `--web` start (P1687)."""
+    """Whether `folder` is a built project: it holds requirements.json. The check of a call that writes inside its project (P1661) and, with
+    the brief's, of a `--web` start (P1687, P1842)."""
     return (Path(folder) / board_records.REQUIREMENTS_NAME).is_file()
 
 

@@ -32,6 +32,7 @@ from spark.records import board_records
 from spark.design import footprint_emitter
 from spark.build import build_codes
 from spark.records import project_commit, records_codes, tool_finder
+from spark.records.brief import BRIEF_FILE  # the brief's place, as git and the commit message name it (P1027, slice 2)
 from spark.design.loader import CIRCUIT_PATHS, one_board_message
 
 from spark.core.result import Refusal
@@ -380,8 +381,6 @@ def answers_in(answers_path, brief_path):
     return answers
 
 
-#: The brief from the project's folder, as git and the commit message name it (P1027, slice 2).
-BRIEF_FILE = ".spark/project.json"
 #: The line after a brief write: its commit and the way back, or why there is no commit (`project_commit`'s reasons).
 COMMITTED = "committed as %s. To go back, run in this project: git revert --no-edit %s (the newest change first)"
 NOT_COMMITTED = {
