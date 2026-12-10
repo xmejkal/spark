@@ -5,6 +5,7 @@ run that writes a project it names, so the CLI, stdio, `--http` and `--web` refu
     python3 -m unittest tests.test_project_write_lock
 """
 
+import errno
 import os
 import shutil
 import subprocess
@@ -12,6 +13,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
@@ -176,10 +178,6 @@ class CoreRunTest(Held):
         self.assertEqual((Writer.ran, gone.exists()), ([str(gone)], False))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class PermissionDeniedTest(Held):
     """P1802: a project folder the system will not open is the refusal `permission_denied`, never a PermissionError out of the run."""
 
@@ -194,3 +192,14 @@ class PermissionDeniedTest(Held):
         result = self.run_of(Writer())
         self.assertEqual(([finding.code for finding in result.findings], Writer.ran), (["permission_denied"], []))
         self.assertTrue(result.diagnostics and "permission_denied" in result.diagnostics[0])
+
+    def test_an_eperm_from_taking_the_lock_is_a_crash_in_the_envelope_with_its_traceback_on_stderr_is_P1829(self):
+        error = PermissionError(errno.EPERM, "Operation not permitted", str(self.project))
+        with mock.patch("spark.core.project_lock.locked_file", side_effect=error):
+            result = self.run_of(Writer())
+        self.assertEqual(([finding.code for finding in result.findings], Writer.ran), (["crash"], []))
+        self.assertTrue(any("Traceback (most recent call last)" in line for line in result.diagnostics), result.diagnostics)
+
+
+if __name__ == "__main__":
+    unittest.main()

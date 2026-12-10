@@ -102,7 +102,7 @@ WRITE_RUNNING = Code("write_running", "a run that is not read-only, sent while a
 
 #: The file system refused spark a file or folder that a run reads or writes (P1802): EACCES only. The fix is a template of the path.
 PERMISSION_DENIED = Code("permission_denied", "the file system's permissions refused spark a file or folder that the run reads or writes",
-                         "check the permissions of %s: the user who runs spark needs to read, write and open it, then run again")
+                         "check the permissions of %s: the user who runs spark needs access to it, then run again")
 
 #: Each code and the one sentence that says what it means.
 CODES = {code: code.meaning for code in (BAD_ARGUMENT, CRASH, UNDECLARED_EFFECT, NEEDS_REPLY, UNKNOWN_REPLY, BAD_REPLY, INPUT_UNREADABLE,

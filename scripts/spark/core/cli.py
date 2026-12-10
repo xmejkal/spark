@@ -88,6 +88,8 @@ def run_operation(operation, values, outside=None, build_outside=None, options=D
             result = _guarded_result(operation, values, outside, build_outside, options.reporter)
     except SparkError as refused:  # the lock's refusal: the build's views print no finding, so stderr says it (P1724)
         result = _refused_result(refused)._replace(diagnostics=[_refusal_line(refused)])
+    except Exception as crashed:  # noqa: BLE001  taking the lock failed (EPERM, a PermissionError with no path): a crash in the envelope, never a traceback alone (P1829)
+        result = _crash_result(operation, crashed)
     seconds = options.clock.monotonic() - started
     result = _followed(operation, values, result, options.follow_up, written)
     masked = options.privacy.mask_result(result)
@@ -233,14 +235,12 @@ def _guarded_result(operation, values, outside, build_outside, reporter):
         result = operation.run(**values, outside=world if world is None else world._replace(add_diagnostics=added.extend))
     except SparkError as refused:
         result = _refused_result(refused)
-    except PermissionError as denied:  # P1802: the file system's refusal is answered, and its traceback stays on stderr
-        if not refused_by_system(denied):
-            result = _crash_result(operation, denied)
-        else:
-            refused = permission_denied(denied)
-            result = _refused_result(refused)._replace(diagnostics=[_refusal_line(refused)] + traceback_lines(denied))
     except Exception as crashed:  # noqa: BLE001  the core's catch-all of a run: a crash is answered as could-not-run, never hidden
-        result = _crash_result(operation, crashed)
+        if refused_by_system(crashed):  # P1802: the file system's refusal is answered, and its traceback stays on stderr
+            refused = permission_denied(crashed)
+            result = _refused_result(refused)._replace(diagnostics=[_refusal_line(refused)] + traceback_lines(crashed))
+        else:
+            result = _crash_result(operation, crashed)
     return result._replace(diagnostics=added + list(result.diagnostics)) if added else result
 
 
