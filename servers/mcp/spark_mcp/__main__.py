@@ -9,6 +9,7 @@ import signal
 import socket
 import sys
 import webbrowser
+from pathlib import Path
 
 import anyio
 import uvicorn
@@ -234,6 +235,8 @@ def main(argv=None):
         project = WebProject(arguments.project)
         if project.refusal():
             parser().error(project.refusal())
+        if arguments.url_file is not None and store.inside_git(Path(arguments.url_file).resolve()):
+            parser().error("--url-file %s is inside a git work tree, where its token could be committed: name a path outside it" % arguments.url_file)
         serve_web(settings, str(project.folder), arguments.log_level, arguments.url_file)
         return
     if arguments.online and arguments.allowed_hosts:

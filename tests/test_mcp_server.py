@@ -1718,6 +1718,31 @@ class TheQuitTest(unittest.TestCase):
         self.assertEqual((said.returncode, said.stdout), (-signal.SIGTERM, ""), said.stderr)
 
 
+#: A run of the venv's Python (P1819): `serve_web` with a browser that does not open and a stubbed uvicorn, stderr a pipe.
+WEB_PROBE = """import sys, webbrowser
+from spark_mcp import __main__ as server
+from spark_mcp.http_settings import HttpTransportSettings
+webbrowser.open = lambda url: False
+class Stub:
+    def __init__(self, *a, **k): pass
+    def run(self, **k): print("served")
+server.uvicorn.Config = Stub
+server.uvicorn.Server = Stub
+server.serve_web(HttpTransportSettings(port=int(sys.argv[1])), "/x")
+"""
+
+
+@unittest.skipUnless(VENV_PYTHON.is_file(), "the store's mcp venv is not there; check_commit.mcp_refusal stops the gate")
+class TheWebStartTest(unittest.TestCase):
+    def test_a_start_from_a_pipe_with_no_browser_stops_with_2_and_shows_no_token_P1819(self):
+        said = subprocess.run([str(VENV_PYTHON), "-c", WEB_PROBE, str(free_port())], capture_output=True, text=True, timeout=60,
+                              env=dict(os.environ, PYTHONPATH=str(ROOT / "servers" / "mcp")), cwd=str(ROOT), stdin=subprocess.DEVNULL)
+        self.assertEqual(said.returncode, 2, said.stderr)
+        self.assertNotIn("served", said.stdout)
+        self.assertIn("your own terminal", said.stderr)
+        self.assertNotIn("#", said.stderr)
+
+
 #: A run of the venv's Python: `call_tool` with a stubbed `result_of` (plain assignment, rule T2) that says whether `calling` is set
 #: while it runs; argv[1] is `returns` or `raises`.
 CALLING_PROBE = """import asyncio, sys
@@ -2891,16 +2916,21 @@ class WebRoundTripTest(unittest.TestCase):
         self.assertEqual((kept["status"], kept["data"]["written"]), ("ok", True), kept)
         self.assertEqual(entries()["resistor-220r"], 7)
 
-    def test_the_log_holds_no_token_after_the_start_line(self):
-        self.client().call("show-layout", {"project": ""})
-        self.assertNotIn(self.token, "\n".join(self.log.read_text().splitlines()[1:]))
-
     def test_the_url_file_is_private_and_holds_the_token_and_no_output_does_P1819(self):
         self.assertEqual(self.url_file.stat().st_mode & 0o777, 0o600)
         self.assertEqual(self.url_file.read_text(), "%s/#%s\n" % (self.base, self.token))
         log = self.log.read_text()
         self.assertNotIn(self.token, log)  # the whole log, the start line too
         self.assertIn(str(self.url_file), log.splitlines()[0])
+
+    def test_a_url_file_inside_a_git_work_tree_is_refused_naming_the_path_only_P1819(self):
+        inside = ROOT / "web-url-p1819.txt"
+        self.addCleanup(inside.unlink, missing_ok=True)  # a start that wrote it would leave a token in the work tree
+        said = self.run_web("--project", str(self.project), "--port", str(free_port()), "--url-file", str(inside))
+        self.assertEqual(said.returncode, 2, said.stderr)
+        self.assertIn("git work tree", said.stderr)
+        self.assertIn(str(inside), said.stderr)
+        self.assertFalse(inside.exists())
 
     def test_url_file_is_for_web_only_P1819(self):
         said = subprocess.run([str(VENV_PYTHON), "-m", "spark_mcp", "--url-file", str(self.url_file)], capture_output=True, text=True, timeout=20,

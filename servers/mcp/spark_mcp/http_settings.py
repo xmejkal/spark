@@ -79,7 +79,7 @@ class HttpTransportSettings:
         (stderr is a terminal), as --online shows its URL, so no agent's transcript keeps it; with `url_file` it is written there instead and never shown;
         else the line holds the address alone and says whether the browser opened with the token. Nothing can reach the page when it did not: the start stops."""
         if url_file is not None:
-            return "spark in a browser: the address with this start's token is in %s (mode 0600), not shown here (Ctrl-C stops the server)" % url_file, False
+            return "spark in a browser: open the address in %s. It holds this start's token and is private to you. Ctrl-C stops the server." % url_file, False
         if shown:
             return "spark in a browser: %s (the token in it is this start's; Ctrl-C stops the server)" % self.web_url(token), False
         bare = self.web_url(token).partition("#")[0]
@@ -87,7 +87,7 @@ class HttpTransportSettings:
             return ("spark in a browser: %s opened in your browser with this start's token, which is not shown here, so no transcript keeps it "
                     "(Ctrl-C stops the server)" % bare), False
         return ("spark in a browser: the browser did not open %s, and the token is shown only in a terminal: start --web in your own terminal, "
-                "or with --url-file PATH" % bare), True
+                "or add --url-file PATH and open the address in that file" % bare), True
 
 
 class WebProject:

@@ -126,7 +126,7 @@ In a terminal, the start line prints `http://127.0.0.1:3917/#<token>` and opens 
 Python's `webbrowser` reads it). Add `?surface=perfboard` before the `#` for a project's perfboard (in a terminal only). Not in a terminal
 (an agent's pipe), the line holds the bare address and no token (P1819): the browser opens with it, and if no browser opens the start stops
 with 2, so start it in your own terminal. `--url-file PATH` is the opt-in for a caller that must read the address: it writes the full address
-with its token to PATH (mode 0600), never to stderr, and opens no browser. Ctrl-C stops the server, and the token dies with it. `--port` sets
+with its token to PATH (mode 0600), never to stderr, and opens no browser. The file stays on disk after the server stops, so delete it. Ctrl-C stops the server, and the token dies with it. `--port` sets
 the port; `--host` takes 127.0.0.1, localhost or ::1.
 
 - **One project per start.** The page names no project, and the server fills in its own (`WebRunPolicy` in `policy.py`): the page
