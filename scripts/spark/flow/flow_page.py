@@ -30,7 +30,7 @@ from spark.core.zone_time import MONTHS
 #: Value: one picture of the project: its title, its SVG text or None, and why there is none. The page keeps no renderer's
 #: type, so whoever has another kind of picture (a tab) converts it.
 Picture = namedtuple("Picture", "title svg why_missing")
-#: Value: the wiring of a build as plain values, so that one call of the project's mask covers it: `steps` are (number, words),
+#: Value: the wiring of a build as plain values, so that one call of the project's mask covers it: `steps` are PageSteps (`page_sections`),
 #: `before_power` the dicts of a BeforePowerItem's fields, `records` the record ids, and `why_missing` says why there is no
 #: wiring to show (None when there is), `parts_lines` the parts to get, as display lines (`sheet.page_parts`), and `picture_note` the sentence that says the Breadboard picture is older than the kept layout, or None (P1267).
 PageWiring = namedtuple("PageWiring", "steps before_power records why_missing parts_lines picture_note", defaults=((), None))

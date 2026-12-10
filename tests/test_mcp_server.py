@@ -594,7 +594,7 @@ class SparkSideTest(ScratchStore):
         texts, structured, _ = calls.result_of("edit-layout-preview", self._move())
         self.assertTrue(any("spotlight" in step for step in structured["data"]["scene"]["steps"]))
         said = json.loads(texts[-1])["data"]["scene"]["steps"]
-        self.assertTrue(said and all(sorted(step) == ["holes", "number", "words"] for step in said))
+        self.assertTrue(said and all(sorted(step) == ["from", "holes", "number", "to", "words"] for step in said))
 
     def test_a_refused_preview_still_draws_the_plan_as_it_stands(self):
         given = self._move(part="TactileButton", pin="1.l", hole="no-such-hole.x", turn=90)

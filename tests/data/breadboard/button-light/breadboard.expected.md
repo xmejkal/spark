@@ -19,14 +19,14 @@
 One connection per step (a resistor's two legs go in together). The board's pins take the rows beside them, so a board pin always gets a jumper.
 
 1. Put the board in the breadboard, each pin in its own row. Holes: b10 to b23, i6 to i23.
-2. Put TactileButton in the breadboard, each pin in its own row. Holes: e30, e32, f30, f32.
-3. Put LedRed5mm in the breadboard, each pin in its own row. Holes: f38 to f39.
-4. Put R1 (330Ω in series with LedRed5mm A), end 1, in a free row, and end 2, in the row of LedRed5mm A. Holes: g45 and g39.
+2. Put 6x6 mm tactile push button in the breadboard, each pin in its own row. Holes: e30, e32, f30, f32.
+3. Put Kingbright L-7113ID 5 mm red LED in the breadboard, each pin in its own row. Holes: f38 to f39.
+4. Put R1 (330Ω in series with Kingbright L-7113ID 5 mm red LED A), end 1, in a free row, and end 2, in the row of Kingbright L-7113ID 5 mm red LED A. Holes: g45 and g39.
 5. Run a jumper from board A5 to the row of R1 end 1. Holes: from a14 to f45.
-6. Run a jumper from board D3 to the row of TactileButton A. Holes: from j20 to a32.
+6. Run a jumper from board D3 to the row of 6x6 mm tactile push button A. Holes: from j20 to a32.
 7. Run a jumper from board GND to a free - rail. Mark it GND. Holes: from j9 to bottom - rail, hole 7.
-8. Run a jumper from the row of LedRed5mm K (the cathode, the shorter leg, by the flat of the rim) to the GND rail. Holes: from g38 to bottom - rail, hole 31.
-9. Run a jumper from the row of TactileButton B (either leg of the other pair) to the GND rail. Holes: from a30 to bottom - rail, hole 25.
+8. Run a jumper from the row of Kingbright L-7113ID 5 mm red LED K (the cathode, the shorter leg, by the flat of the rim) to the GND rail. Holes: from g38 to bottom - rail, hole 31.
+9. Run a jumper from the row of 6x6 mm tactile push button B (either leg of the other pair) to the GND rail. Holes: from a30 to bottom - rail, hole 25.
 
 ### Diagram
 
@@ -43,11 +43,11 @@ flowchart LR
     n4["R1 end 1"]
     n5["R1 end 2"]
   end
-  subgraph g3["TactileButton"]
+  subgraph g3["6x6 mm tactile push button"]
     n6["TactileButton A"]
     n7["TactileButton B"]
   end
-  subgraph g4["LedRed5mm"]
+  subgraph g4["Kingbright L-7113ID 5 mm red LED"]
     n8["LedRed5mm K"]
     n9["LedRed5mm A"]
   end
@@ -72,14 +72,14 @@ Hold your board to the picture. If the pins sit on the other side, tell spark.
 
 After the steps, each line is one point: its ends must be joined, and nothing else.
 
-1. board A5 · R1 (330Ω in series with LedRed5mm A), end 1
-2. board D3 · TactileButton A (either leg of one joined pair; a meter on continuity shows which legs are joined)
-3. board GND · LedRed5mm K (the cathode, the shorter leg, by the flat of the rim) · TactileButton B (either leg of the other pair) — ground: join board GND to a - rail and the other ends to that rail
-4. LedRed5mm A (the anode, the longer leg) · R1 (330Ω in series with LedRed5mm A), end 2
+1. board A5 · R1 (330Ω in series with Kingbright L-7113ID 5 mm red LED A), end 1
+2. board D3 · 6x6 mm tactile push button A (either leg of one joined pair; a meter on continuity shows which legs are joined)
+3. board GND · Kingbright L-7113ID 5 mm red LED K (the cathode, the shorter leg, by the flat of the rim) · 6x6 mm tactile push button B (either leg of the other pair) — ground: join board GND to a - rail and the other ends to that rail
+4. Kingbright L-7113ID 5 mm red LED A (the anode, the longer leg) · R1 (330Ω in series with Kingbright L-7113ID 5 mm red LED A), end 2
 
 ## Before you power it
 
-- TactileButton A has no resistor: the firmware must pull it up with Pin.PULL_UP, as `pins.py` says (P204)
+- 6x6 mm tactile push button A has no resistor: the firmware must pull it up with Pin.PULL_UP, as `pins.py` says (P204)
 - 6x6 mm tactile push button: Decide the polarity against deep sleep, not convenience. MicroPython's esp32.wake_on_ext1(pins, level) takes ONE level for every pin in the mask, on every chip (ports/esp32/modesp32.c, v1.29.0), so a board with two wake sources must have them assert in the same direction. Both directions are an OR on the S3 and C6: WAKEUP_ALL_LOW is a true AND only on the original ESP32, and ESP-IDF aliases it to ANY_LOW on every later chip (components/esp_hw_support/include/esp_sleep.h, v5.5.2). Prefer wiring a wake button to 3V3 behind a pull-down and arming WAKEUP_ANY_HIGH: low-level wake has an open MicroPython bug, micropython#17334 ('stuck pin', reported on a C6, v1.25.0). Corrected 2026-10-01 (spark P63): this line used to say ALL_LOW is an AND here, which is false on these chips.
 - 6x6 mm tactile push button: Debounce in firmware, not hardware, unless the button is also a wake source — a wake pin's first edge is the one that matters and it is not debounced by anything.
 - Kingbright L-7113ID 5 mm red LED: A series resistor between the GPIO and the anode, always: without it the LED's current is set only by the pin's drive strength, and it either runs far past 30 mA or droops the pin's level.

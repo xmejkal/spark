@@ -411,7 +411,7 @@ WIRING_UNREADABLE = "The wiring could not be read from the build's files. Run th
 BREADBOARD_TITLE = "Breadboard"
 ONE_AT_A_TIME = "One at a time: start at step %d"
 STEP_OF = "Step %d of %d"
-BACK, NEXT, ALL_STEPS, PICTURE = "Back", "Next", "All steps", "Picture"
+BACK, NEXT, ALL_STEPS, PICTURE, FROM, TO = "Back", "Next", "All steps", "Picture", "From", "To"  # FROM and TO: a step's jumper holes (P1267)
 BACK_LABEL, NEXT_LABEL = "Back to step %d", "Next: step %d"
 
 #: The guide (P977, the PO, 2026-11-21: "nothing says what to do now"): one sentence for the phase to act on now, keyed by

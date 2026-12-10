@@ -140,11 +140,15 @@
   [
    [
     1,
-    "Put the board on the breadboard."
+    "Put the board on the breadboard.",
+    null,
+    null
    ],
    [
     2,
-    "Run a jumper from D2 to the button."
+    "Run a jumper from D2 to the button.",
+    null,
+    null
    ]
   ],
   [],

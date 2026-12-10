@@ -72,16 +72,16 @@ class TheSheetTest(unittest.TestCase):
 
     def test_a_point_names_the_board_s_printed_label_and_every_part_on_it(self):
         d3 = next(line for line in self.connections() if "board D3" in line)
-        self.assertIn("TactileButton A", d3)
+        self.assertIn("6x6 mm tactile push button A", d3)
         self.assertNotIn("pull-up", d3, "P204: the board's internal pull-up, no resistor")
         a5 = next(line for line in self.connections() if "board A5" in line)
-        self.assertIn("R1 (330Ω in series with LedRed5mm A), end 1", a5)
+        self.assertIn("R1 (330Ω in series with Kingbright L-7113ID 5 mm red LED A), end 1", a5)
 
     def test_the_board_s_ground_pads_are_one_point(self):
         grounds = [line for line in self.connections() if "board GND" in line]
         self.assertEqual(len(grounds), 1, self.text)
         self.assertNotRegex("\n".join(self.connections()), r"GND\d")
-        self.assertIn("LedRed5mm K", grounds[0])
+        self.assertIn("Kingbright L-7113ID 5 mm red LED K", grounds[0])
         self.assertEqual(len(re.findall(r"GND\d", self.text)), 3, "the pad GND uses, and the two doubtful ones, once each")
 
     def test_the_sheet_reads_as_recorded(self):
@@ -89,14 +89,14 @@ class TheSheetTest(unittest.TestCase):
         self.assertEqual(self.text, (FIXTURE / "breadboard.expected.md").read_text())
 
     def test_a_leg_the_record_describes_is_named(self):
-        self.assertIn("LedRed5mm A (the anode, the longer leg)", self.text)
-        self.assertIn("LedRed5mm K (the cathode, the shorter leg", self.text)
+        self.assertIn("Kingbright L-7113ID 5 mm red LED A (the anode, the longer leg)", self.text)
+        self.assertIn("Kingbright L-7113ID 5 mm red LED K (the cathode, the shorter leg", self.text)
         self.assertIn("a meter on continuity", self.text, "how to find a button's joined pair")
 
     def test_the_parts_list_names_the_board_each_part_and_each_resistor_with_its_purpose(self):
         self.assertIn("DFRobot FireBeetle 2 ESP32-S3", self.text)
         self.assertNotIn("10kΩ", self.text, "P204: the button uses the board's internal pull-up")
-        self.assertIn("TactileButton A has no resistor: the firmware must pull it up", self.text)
+        self.assertIn("6x6 mm tactile push button A has no resistor: the firmware must pull it up", self.text)
         self.assertIn("| 1 | 330Ω resistor, through-hole | R1 in series with LedRed5mm A |", self.text)
         self.assertIn("so a board pin always gets a", self.text, "the board covers the rows beside its pins")
         self.assertIn("a breadboard and jumper wires", self.text)
@@ -139,8 +139,8 @@ class TheAmplifierTest(unittest.TestCase):
         self.assertEqual(power_rails.rails_made_on_board([grounded_only]), set())  # a ground, "in" by default, draws none
 
     def test_the_speaker_terminal_is_still_wired_to_the_amplifier(self):
-        self.assertIn("Run a jumper from the row of SpeakerTerminal SPK+ to the row of Max98357aDfr0954 SPK_P.", self.text)
-        self.assertIn("Run a jumper from the row of SpeakerTerminal SPK- to the row of Max98357aDfr0954 SPK_N.", self.text)
+        self.assertIn("Run a jumper from the row of 2-pin speaker terminal (JST PH) SPK+ to the row of DFRobot DFR0954 MAX98357A I2S amplifier SPK_P.", self.text)
+        self.assertIn("Run a jumper from the row of 2-pin speaker terminal (JST PH) SPK- to the row of DFRobot DFR0954 MAX98357A I2S amplifier SPK_N.", self.text)
 
 
 class TheMotorExampleTest(unittest.TestCase):
@@ -165,11 +165,11 @@ class TheMotorExampleTest(unittest.TestCase):
         # Held here, not regenerated: the six points of the motor sheet as P191 wrote them, before P202.
         self.assertEqual([line.split(" (")[0].split(" ·")[0] for line in self.wiring],
                          ["1. board A5", "2. board D3", "3. board D11", "4. board D12", "5. board GND",
-                          "6. JstPh2PowerInlet VCC"])
-        self.assertEqual(self.wiring[0], "1. board A5 · L9110sModule AIB · R2 (10kΩ pull-down on L9110sModule AIB), end 1")
+                          "6. JST PH 2-pin power inlet VCC"])
+        self.assertEqual(self.wiring[0], "1. board A5 · L9110S dual motor driver module AIB · R2 (10kΩ pull-down on L9110S dual motor driver module AIB), end 1")
         # P953: a power point says its rail after the supply
         self.assertTrue(self.wiring[5].endswith("· the MOTOR6V supply, from off the board, not part of the parts list — "
-                                                "power: join JstPh2PowerInlet VCC to a + rail and the other ends to that rail"))
+                                                "power: join JST PH 2-pin power inlet VCC to a + rail and the other ends to that rail"))
 
     def test_the_sheet_reads_as_recorded(self):
         # The refuter: five probe mutations escaped every assertion of a line's parts. The whole sheet, word for word,
@@ -178,7 +178,7 @@ class TheMotorExampleTest(unittest.TestCase):
 
     def test_a_supply_from_off_the_board_is_named_where_it_is_wired_listed_and_checked_before_power(self):
         # The refuter's blocker: the inlet's line never said what feeds it, and a 12 V pack is in the module's range.
-        supply = next(line for line in self.wiring if "JstPh2PowerInlet VCC" in line)
+        supply = next(line for line in self.wiring if "JST PH 2-pin power inlet VCC" in line)
         self.assertIn("the MOTOR6V supply, from off the board", supply)
         self.assertIn("what feeds MOTOR6V", self.text)
         self.assertIn("MOTOR6V comes from off the board, and this sheet does not say its voltage", self.text)
@@ -195,7 +195,7 @@ class TheMotorExampleTest(unittest.TestCase):
         self.assertIn("## Before you power it", self.text)
         self.assertIn("CONFLICT", self.text)
         self.assertIn("parts.py --show l9110s-module", self.text)
-        self.assertIn("L9110sModule BIA", self.text)
+        self.assertIn("L9110S dual motor driver module BIA", self.text)
         self.assertIn("must not float", self.text)
 
 
@@ -210,7 +210,7 @@ class TheXiaoExampleTest(unittest.TestCase):
         self.assertEqual(len(steps), 9, text)  # P953: ground goes through a rail, one jumper per end; P1503: R1's two legs are one step
         # P945: each step ends with the holes the drawing uses
         self.assertEqual(steps[4], "5. Run a jumper from board D8 to the row of R1 end 1. Holes: from j4 to f24.")
-        self.assertEqual(steps[5], "6. Run a jumper from board D10 to the row of TactileButton A. Holes: from j6 to a14.")
+        self.assertEqual(steps[5], "6. Run a jumper from board D10 to the row of 6x6 mm tactile push button A. Holes: from j6 to a14.")
 
 
 class AStaleOrFailedBuildIsRefusedTest(unittest.TestCase):

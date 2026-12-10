@@ -35,16 +35,17 @@ COLORS = ("red", "orange", "gold", "green", "cyan", "blue", "purple", "magenta")
 
 
 def board(label):
-    return End(BOARD, "board", "board " + label, "board " + label, label)
+    return End(BOARD, "board", "board " + label, "board " + label, label, "board " + label)
 
 
 def pin(part, name, leg=""):
-    return End(PART, part, "%s %s" % (part, name), "%s %s%s" % (part, name, " (%s)" % leg if leg else ""), name)
+    return End(PART, part, "%s %s" % (part, name), "%s %s%s" % (part, name, " (%s)" % leg if leg else ""), name,
+               "%s %s" % (part, name), leg=" (%s)" % leg if leg else "")
 
 
 def resistor(tag, number, job, value="330Ω"):
     return End(RESISTOR, tag, "%s end %d" % (tag, number), "%s (%s %s), end %d" % (tag, value, job, number),
-               str(number), job, value)
+               str(number), "%s end %d" % (tag, number), job, value)
 
 
 def seated(placed, points):
@@ -98,6 +99,24 @@ def lines_between(before, after, colors=True):
     earlier = record_of(before) if colors else changes.WiringLog.from_build(before, {}, None, ())
     found = changes.changes_between(earlier, after, colors_of(after) if colors else {})
     return [changes.ChangeList().line(one) for one in found]
+
+
+class TheRealNamesDoNotMoveTheKeysTest(unittest.TestCase):
+    """P1267 PR 2: the words say a part by its real name, and the record's key stays what every record holds: the name and the leg note."""
+
+    LED = End(PART, "LedRed5mm", "LedRed5mm K", "Kingbright 5 mm red LED K (the cathode)", "K", "Kingbright 5 mm red LED K",
+              leg=" (the cathode)")
+
+    def test_a_part_end_is_keyed_by_its_name_and_its_leg_note_and_never_by_its_words(self):
+        steps = seated(["board", "LedRed5mm"], [StepPoint([board("GND"), self.LED], None, True)])
+        keys = [one.key for one in changes.describe(steps)]
+        self.assertIn(("part", "LedRed5mm K (the cathode)"), keys)
+
+    def test_a_record_written_with_today_s_keys_gives_no_change(self):
+        steps = seated(["board", "LedRed5mm"], [StepPoint([board("GND"), self.LED], None, True)])
+        old = changes.WiringLog([one._replace(source=one.source.replace("Kingbright 5 mm red LED", "LedRed5mm"))
+                                 for one in changes.describe(steps)])
+        self.assertEqual(changes.changes_between(old, steps), [])
 
 
 class SecondLedTest(unittest.TestCase):
@@ -241,15 +260,15 @@ class SignedRailTest(unittest.TestCase):
                                      / "requirements.json")
         now = read.steps.anchored()
         before = wiring_steps.BreadboardSteps(read.steps.placed, [point._replace(rail=False) for point in read.steps.points],
-                                              read.steps.shorts).anchored()
+                                              read.steps.display_names).anchored()
         earlier = record_of(before)
         lines = changes.ChangeList().render(changes.changes_between(earlier, now, colors_of(now)))
         self.assertEqual([line for line in lines if "rail" in line], [
             "Move the purple jumper from board GND: it now goes to a free - rail, which you mark GND (it went to the row of "
-            "LedRed5mm K).",
-            "Run a jumper from the row of LedRed5mm K to the GND rail.",
-            "Move the magenta jumper from the row of TactileButton B: it now goes to the GND rail (it went to the row of "
-            "LedRed5mm K)."])
+            "Kingbright L-7113ID 5 mm red LED K).",
+            "Run a jumper from the row of Kingbright L-7113ID 5 mm red LED K to the GND rail.",
+            "Move the magenta jumper from the row of 6x6 mm tactile push button B: it now goes to the GND rail (it went to the row of "
+            "Kingbright L-7113ID 5 mm red LED K)."])
         again = changes.WiringLog.from_build(now, colors_of(now), earlier, ())
         self.assertEqual(changes.changes_between(again, now, colors_of(now)), [])
 

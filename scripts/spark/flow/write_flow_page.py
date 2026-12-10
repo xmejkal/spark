@@ -13,6 +13,7 @@ from spark.breadboard import planned_layout, sheet, tabbed_page, wiring_steps
 from spark.breadboard.svg_diagram import SvgBreadboardDiagram
 from spark.flow import deploy_reading, flow_codes
 from spark.flow.flow_page import FlowHtmlPage, FlowPage, PageWiring, Picture
+from spark.flow.page_sections import PageStep
 from spark.flow.phase_readers import REQUIREMENTS_FILE
 from spark.flow.published_page import ARTIFACT_PATTERN, PublishedPageStore
 from spark.flow.show_flow import privacy_for, reading_of
@@ -119,7 +120,8 @@ def kept_wiring(project):
     except Exception as stopped:  # noqa: BLE001  a circuit.json can hold anything: whatever it raises, the page is written
         return PageWiring([], [], [], str(stopped) if isinstance(stopped, sheet.REFUSALS) else flow_codes.WIRING_UNREADABLE)
     holes = sheet.step_holes(requirements, read)  # P1267: the plan the sheet and show-layout use
-    return PageWiring([(step.number, wiring_steps.with_holes(step.words, holes.get(step.number) if holes else None)) for step in data.steps], [item._asdict() for item in data.before_power.items],
+    return PageWiring([PageStep(step.number, wiring_steps.with_holes(step.words, holes.get(step.number) if holes else None),
+                                *(holes.jumper(step.number) if holes else (None, None))) for step in data.steps], [item._asdict() for item in data.before_power.items],
                       list(data.before_power.records), None, data.parts_lines, picture_note(project))
 
 

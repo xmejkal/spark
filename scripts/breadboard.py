@@ -14,7 +14,7 @@ wiring-record.json, which it keeps beside the sheet):
   - the parts: the board, each part with how many, each resistor a part asks for (R1, R2, …, through-hole) and what
     it is for, and whether you have each: yours (your drawer holds it for this project), in your drawer (you own it,
     not held here), to get; blank when the project is not on your list (/spark:init puts it there);
-  - the wiring (P202): numbered steps, one connection each, by the board's printed label and each part's pin and leg
+  - the wiring (P202): numbered steps, one connection each, by the board's printed label, each part's real name (its record's short_name, else its name) and pin and leg
     (the board and each part in first, each pin in its own row, then each wire to its point's anchor: a part's pin row,
     else a resistor end's row, else a free row for a board pin's jumper, or a rail for a point with more ends than a row
     holds); a mermaid diagram whose numbered lines are those steps; and the points, one per

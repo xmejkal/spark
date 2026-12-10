@@ -372,7 +372,7 @@ class TheJoinEditTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
             for _ in range(2):
                 sheet.write(project / "requirements.json", project / "breadboard.md")
-                self.assertIn("6. Run a jumper from board D3 to the row of TactileButton A. Holes: from j20 to c32.",
+                self.assertIn("6. Run a jumper from board D3 to the row of 6x6 mm tactile push button A. Holes: from j20 to c32.",
                               (project / "breadboard.md").read_text())
         code, shown = run_cli(["show", "--project", str(project), "--holes", "all"])
         self.assertEqual((code, shown["data"]["join_edits"]), (0, [{"ends": STEP_6, "holes": ["20b.j", "32t.c"], "kept": True}]))

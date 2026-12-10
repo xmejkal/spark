@@ -55,8 +55,9 @@ WiringChange = collections.namedtuple("WiringChange", "code kind name color befo
 def _end_key(end):
     if end.kind == wiring_steps.RESISTOR:
         return (end.kind, end.job or end.component, end.pin)
-    # a board end by its name, never its words: a joined pad's note (P1009) must not move a jumper that stayed
-    return (end.kind, end.name if end.kind == wiring_steps.BOARD else end.words)
+    # a board end by its name, never its words: a joined pad's note (P1009) must not move a jumper that stayed. A part end by
+    # its name and its leg note, as a record has always kept it (P1267: the words now say the real name, the key does not move)
+    return (end.kind, end.name if end.kind == wiring_steps.BOARD else end.name + end.leg)
 
 
 def _anchor_key(anchor):
@@ -67,8 +68,8 @@ def _anchor_key(anchor):
 def _name(end):
     """An end as a change line names it: a resistor end also by its job, since its tag renumbers."""
     if end.kind == wiring_steps.RESISTOR and end.job:
-        return "%s (%s)" % (end.name, end.job)
-    return end.name
+        return "%s (%s)" % (end.display_name or end.name, end.job)
+    return end.display_name or end.name
 
 
 def _destination(anchor):

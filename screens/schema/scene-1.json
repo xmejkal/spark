@@ -356,6 +356,18 @@
               "null"
             ]
           },
+          "from": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "to": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "spotlight": {
             "type": "object",
             "required": [

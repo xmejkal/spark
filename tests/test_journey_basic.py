@@ -101,9 +101,9 @@ def _diagram(path):
 
 
 def _sheet(path):
-    # An end, not a mention: a resistor's own label names the part it serves ("R1 (10kΩ pull-up on TactileButton A)").
+    # An end, not a mention: a resistor's own label names the part it serves ("R1 (10kΩ pull-up on 6x6 mm tactile push button A)").
     ends = [end for line in re.findall(r"^\d+\. (.*)$", path.read_text(), re.MULTILINE) for end in line.split(" · ")]
-    lacking = [name for name in ("TactileButton", "LedRed5mm") if not any(end.startswith(name + " ") for end in ends)]
+    lacking = [name for name in ("6x6 mm tactile push button", "Kingbright L-7113ID 5 mm red LED") if not any(end.startswith(name + " ") for end in ends)]
     return "no wiring line has an end on %s" % " or ".join(lacking) if lacking else None
 
 

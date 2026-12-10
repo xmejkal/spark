@@ -106,7 +106,7 @@ class TheCheckTest(unittest.TestCase):
 
     def test_an_end_s_group_is_the_free_row_its_setup_jumper_took(self):
         board = next(part for part in self.layout.parts if part.id == wiring_steps.THE_BOARD)
-        end = wiring_steps.End("board", board.id, "board D8", "board D8", "D8")
+        end = wiring_steps.End("board", board.id, "board D8", "board D8", "D8", "board D8")
         placed = {board.id: board}
         self.assertEqual(drawing.end_group(end, placed, self.catalog, {"board D8": "28t"}), "28t")
         self.assertEqual(drawing.end_group(end, placed, self.catalog), board.holes["D8"].group)
@@ -115,7 +115,7 @@ class TheCheckTest(unittest.TestCase):
         named = {end.pin for point in self.points for end in point.ends if end.component == wiring_steps.THE_BOARD}
         board = next(part for part in self.layout.parts if part.id == wiring_steps.THE_BOARD)
         one, other = [pin for pin in board.holes if pin not in named and pin in self.catalog[board.id].pins][:2]
-        ends = [wiring_steps.End("board", board.id, "board " + pin, "board " + pin, pin)
+        ends = [wiring_steps.End("board", board.id, "board " + pin, "board " + pin, pin, "board " + pin)
                 for pin in (one, other)]
         point = [wiring_steps.StepPoint(ends, None, None)]
         rows = [board.holes[pin].group for pin in (one, other)]

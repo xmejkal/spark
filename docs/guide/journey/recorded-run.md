@@ -241,7 +241,7 @@ Since 2026-10-16 the Wiring section has three parts ([P202](https://github.com/x
 above are now its last part, the points, a check list after the wiring. Before them come numbered steps, one
 connection each, and a mermaid diagram whose numbered lines are those steps. The board and each part go in first,
 each pin in its own row. Then each wire goes to its point's anchor, the row or rail where its ends meet: a part's pin row, else a resistor end's row, or a
-rail when a point has more ends than a row holds. Today's steps for this project:
+rail when a point has more ends than a row holds. Since [P1267](https://github.com/xmejkal/spark/issues/1826) the steps call each part by its real name, the record's `short_name`, else its `name` ("6x6 mm tactile push button A", not `TactileButton A`); the code names stay the keys of the diagram's nodes and of the saved joins. The steps of 2026-10-16 for this project, in the code names of that day:
 
 <!-- output: run 2026-10-16, spark 0.9.0 -->
 ```text
