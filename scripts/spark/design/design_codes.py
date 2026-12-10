@@ -91,6 +91,9 @@ BAD_ARGUMENT_PICK_PAIRS = codes.Code(codes.BAD_ARGUMENT, codes.BAD_ARGUMENT.mean
 #: A variant of the core's BAD_ARGUMENT: the replies file `parts.py --requirements --replies` names cannot be read (entry_origin).
 BAD_ARGUMENT_REQUIREMENTS_REPLIES = codes.Code(codes.BAD_ARGUMENT, codes.BAD_ARGUMENT.meaning,
                                                'write the replies file as {"replies": {"<key>": true}} with the key of the run before, or leave out --replies')
+#: A variant of the core's BAD_ARGUMENT: the `--reply KEY=true|false` of `parts.py --requirements` is in another shape (entry_origin).
+BAD_ARGUMENT_REQUIREMENTS_REPLY = codes.Code(codes.BAD_ARGUMENT, codes.BAD_ARGUMENT.meaning,
+                                             "give --reply as <data.remove_key>=true or =false, with the key of the run before")
 #: A variant of records_codes.RECORD_FILE_BROKEN, an equal literal of that leaf with its meaning: the audit's item names the broken
 #: record in its `subject`, no file (audit_records).
 RECORD_FILE_BROKEN_AUDIT = codes.Code("record_file_broken", "a file spark reads a record from is not JSON, or not in its shape: fix it by hand",

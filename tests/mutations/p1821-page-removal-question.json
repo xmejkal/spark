@@ -1,0 +1,86 @@
+[
+ {
+  "file": "scripts/spark/design/entry_origin.py",
+  "name": "a dry run reads no answer (P1821)",
+  "find": "self.check = None if found.problems else",
+  "replace": "self.check = None if found.problems or dry_run else"
+ },
+ {
+  "file": "scripts/spark/design/entry_origin.py",
+  "name": "a dry run clears the file (P1821)",
+  "find": "        if self.dry_run:\n            return\n        if one is None:\n            RepliesStore(replies).clear(KEY_PREFIX)",
+  "replace": "        if one is None:\n            RepliesStore(replies).clear(KEY_PREFIX)\n        if self.dry_run:\n            return"
+ },
+ {
+  "file": "scripts/spark/design/entry_origin.py",
+  "name": "a dry-run yes stages the previous version (P1821)",
+  "find": "        if self.dry_run:\n            return\n",
+  "replace": "        if self.dry_run and not self.verdict:\n            return\n"
+ },
+ {
+  "file": "scripts/spark/design/entry_origin.py",
+  "name": "a false reads as a yes (P1821)",
+  "find": "\"false\": False}",
+  "replace": "\"false\": True}"
+ },
+ {
+  "file": "scripts/spark/design/write_requirements.py",
+  "name": "a dry-run yes merges with the entries (P1821)",
+  "find": "if removal.removes:",
+  "replace": "if removal.agreed:"
+ },
+ {
+  "file": "scripts/spark/design/write_requirements.py",
+  "name": "an outcome is no note (P1821)",
+  "find": "notes = [{\"subject\": None, \"sentence\": sentence, **_outcome_on_page(sentence, left, labels)} for sentence in outcome]",
+  "replace": "notes = []"
+ },
+ {
+  "file": "scripts/spark/design/write_requirements.py",
+  "name": "the page gets no question (P1821)",
+  "find": "REMOVE_QUESTION_ON_PAGE if key else None",
+  "replace": "None"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "the answer is not laid over the values (P1821)",
+  "find": "this.values = { ...this.values, ...values };",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/requirements_view.ts",
+  "name": "It is mine says yes (P1821)",
+  "find": "label(\"requirementsMine\"), false)",
+  "replace": "label(\"requirementsMine\"), true)"
+ },
+ {
+  "file": "screens/src/requirements_view.ts",
+  "name": "the question shows with no preview to keep (P1821)",
+  "find": "if (keeping && typeof removeKey === \"string\"",
+  "replace": "if (typeof removeKey === \"string\""
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "a reply that is not served is taken (P1821)",
+  "find": "if given.get(dest) is not None:\n                return Finding",
+  "replace": "if False:\n                return Finding"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/calls.py",
+  "name": "stdio serves reply (P1821)",
+  "find": "dry_only=DRY_ONLY, not_served=NOT_SERVED)",
+  "replace": "dry_only=DRY_ONLY, not_served={})"
+ },
+ {
+  "file": "scripts/spark/design/write_requirements.py",
+  "name": "a changed replies file keeps the fingerprint (P1821)",
+  "find": "hashlib.sha256(Path(given).read_bytes()).hexdigest()",
+  "replace": "None"
+ },
+  {
+    "file": "scripts/spark/design/write_requirements.py",
+    "name": "the page's outcome keeps \"(you said …)\" (P1821 look)",
+    "find": "return {\"sentence_on_page\": page} if page != sentence else {}",
+    "replace": "return {}"
+  }
+]

@@ -34,6 +34,9 @@ PREVIEWED = ("add-surface", "edit-layout", "needs-set", "pick", "requirements", 
 #: The Operations served only as their dry run (P1534), each with the cost of its real run and the line a person runs for it (the script's whole path): the
 #: policy refuses any call whose `dry_run` is not true, and the tool lists the hints of the dry run, and `dry_run` as required and `const` true.
 DRY_ONLY = {"run-scenario": DryOnly("spends Wokwi minutes", shlex.join([str(CHECKOUT / "scripts" / "run_scenario.py"), "SCENARIO", "--project", "PROJECT"]))}
+#: The arguments that stdio and --http neither list nor take, by Operation (P1821, until P1789 #2553): `reply` answers a removal, which is
+#: the person's, and an agent's call cannot prove a person said it. --web serves it: the press is the person's.
+NOT_SERVED = {"requirements": ("reply",)}
 #: The writes that the viewer App runs with no ask (P1577 #2240): the person's press on Keep on a shown preview is the yes, so their
 #: `_meta.ui.visibility` is ["model", "app"]. Every other write stays ["model"]. `APP_RUNS` in screens/src/app.ts is the App's own list
 #: of what it may run, and a test keeps the two in step. The History line (P1629) runs undo-layout-edit and redo-layout-edit.
@@ -129,7 +132,7 @@ class WebPolicy:
             self._hold(progress)
 
     def __call__(self, *args, **kwargs):
-        return WebRunPolicy(self.project, *args, slot=self.slot, served=ALLOW, **dict(kwargs, dry_only=WEB_DRY_ONLY))
+        return WebRunPolicy(self.project, *args, slot=self.slot, served=ALLOW, **dict(kwargs, dry_only=WEB_DRY_ONLY, not_served={}))
 
 
 def policy(preview=False, make_policy=McpRunPolicy):
@@ -138,7 +141,7 @@ def policy(preview=False, make_policy=McpRunPolicy):
     preview policy, the PREVIEWED ones whose preview tool it draws (`needs-set` takes no `svg`). The checkout is for the fix of a relative
     path. A preview policy also presets `dry_run`."""
     app_ops = tuple(op for op in PREVIEWED if tool_name(op, True) in APP_FOR) if preview else tuple(op for op in ALLOW if op in APP_FOR)
-    return make_policy(_privacy_of, app_ops, CHECKOUT, PREVIEW_PRESET if preview else None, dry_only=DRY_ONLY)
+    return make_policy(_privacy_of, app_ops, CHECKOUT, PREVIEW_PRESET if preview else None, dry_only=DRY_ONLY, not_served=NOT_SERVED)
 
 
 def runner(preview=False, make_policy=McpRunPolicy, reporter=None):

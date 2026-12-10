@@ -679,7 +679,7 @@
   },
   {
    "name": "requirements",
-   "description": "the picks as the project's requirements.json: the board, and every part pick with a record — one that owes only its outline or its simulation is written with a warning, one that owes more is refused; a catalog one goes onto the shelf; what the file already holds stays; board_only when the board itself serves every need; it names each entry that spark wrote for a pick that is gone (data.unexplained), and removes them on the person's yes in --replies",
+   "description": "the picks as the project's requirements.json: the board, and every part pick with a record — one that owes only its outline or its simulation is written with a warning, one that owes more is refused; a catalog one goes onto the shelf; what the file already holds stays; board_only when the board itself serves every need; it names each entry that spark wrote for a pick that is gone (data.unexplained), and removes them on the person's yes in --replies (or --reply on the CLI and the page)",
    "inputSchema": {
     "type": "object",
     "properties": {
@@ -691,6 +691,11 @@
      "replies": {
       "type": "string",
       "description": "a file of your own with the person's yes to the removal of the entries data.unexplained names, {\"replies\": {\"<remove_key>\": true}}. One yes removes those entries once: the run sets it back to null. A person at a terminal can delete the lines by hand"
+     },
+     "reply": {
+      "type": "string",
+      "description": "the person's one answer to the removal, given in the call (on the CLI and spark's page): data.remove_key, then =true to remove the entries or =false to keep them as yours. A dry run says the outcome and changes nothing. Where --replies comes too (the CLI refuses both), this one is read",
+      "metavar": "KEY=true|false"
      }
     },
     "additionalProperties": false,
@@ -718,13 +723,18 @@
   },
   {
    "name": "requirements-preview",
-   "description": "the picks as the project's requirements.json: the board, and every part pick with a record — one that owes only its outline or its simulation is written with a warning, one that owes more is refused; a catalog one goes onto the shelf; what the file already holds stays; board_only when the board itself serves every need; it names each entry that spark wrote for a pick that is gone (data.unexplained), and removes them on the person's yes in --replies Reads only: the same run as `requirements` with `dry_run` true; nothing is written.",
+   "description": "the picks as the project's requirements.json: the board, and every part pick with a record — one that owes only its outline or its simulation is written with a warning, one that owes more is refused; a catalog one goes onto the shelf; what the file already holds stays; board_only when the board itself serves every need; it names each entry that spark wrote for a pick that is gone (data.unexplained), and removes them on the person's yes in --replies (or --reply on the CLI and the page) Reads only: the same run as `requirements` with `dry_run` true; nothing is written.",
    "inputSchema": {
     "type": "object",
     "properties": {
      "replies": {
       "type": "string",
       "description": "a file of your own with the person's yes to the removal of the entries data.unexplained names, {\"replies\": {\"<remove_key>\": true}}. One yes removes those entries once: the run sets it back to null. A person at a terminal can delete the lines by hand"
+     },
+     "reply": {
+      "type": "string",
+      "description": "the person's one answer to the removal, given in the call (on the CLI and spark's page): data.remove_key, then =true to remove the entries or =false to keep them as yours. A dry run says the outcome and changes nothing. Where --replies comes too (the CLI refuses both), this one is read",
+      "metavar": "KEY=true|false"
      }
     },
     "additionalProperties": false,

@@ -70,6 +70,9 @@ DryOnly = namedtuple("DryOnly", "cost line hidden preset", defaults=((), DRY_RUN
 DRY_ONLY_SAYS = "Only the dry run is served here: the free checks. The real run %s, so it is the person's own decision, in their own terminal."
 DRY_ONLY_SENTENCE = "%s: " + DRY_ONLY_SAYS[0].lower() + DRY_ONLY_SAYS[1:]
 DRY_ONLY_FIX = "call again with `dry_run` true, or the person runs the real one in their own terminal: %s"
+#: What this server says of an argument it does not take (P1821), and what to do instead.
+NOT_SERVED_SENTENCE = "%s: this server does not take `%s`"
+NOT_SERVED_FIX = "call again without `%s`; the person answers on spark's page or in the terminal"
 #: What this server says of an Operation that runs a project's own code on a folder that is not on the store's list (P1675).
 UNLISTED_SENTENCE = "%s: it runs the project's own code or puts the folder on the person's list, and this server does that only for a project already on the list (the folder `%s` is not on it)"
 UNLISTED_FIX = "the person lists the folder in their own terminal: %s, then calls again"
@@ -105,9 +108,10 @@ class McpRunPolicy(RunPolicy):
     in `app_ops` (by `operation.name`) get `svg` true from the server (`values_for`), and `hidden` keeps `svg` out of every
     listed schema. `preset` is the base's: a preview runner's `dry_run`, which `hidden` also leaves out."""
 
-    def __init__(self, privacy_for=None, app_ops=(), checkout=None, preset=None, dry_only=None):
+    def __init__(self, privacy_for=None, app_ops=(), checkout=None, preset=None, dry_only=None, not_served=None):
         super().__init__(preset=preset, privacy_for=privacy_for)
         self.dry_only = {} if dry_only is None else dry_only  # Operation name -> its DryOnly: the cost of its real run and the line a person runs for it
+        self.not_served = {} if not_served is None else not_served  # Operation name -> the dests this host neither lists nor takes
         self.app_ops = tuple(app_ops)
         self.checkout = None if checkout is None else Path(checkout)
 
@@ -162,6 +166,9 @@ class McpRunPolicy(RunPolicy):
         if operation.name in self.dry_only and given.get("dry_run") is not True:  # a missing key is a real run too
             return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, DRY_ONLY_SENTENCE % (operation.name, self.dry_only[operation.name].cost),
                               DRY_ONLY_FIX % self.dry_only[operation.name].line)
+        for dest in self.not_served.get(operation.name, ()):
+            if given.get(dest) is not None:
+                return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, NOT_SERVED_SENTENCE % (operation.name, dest), NOT_SERVED_FIX % dest)
         if operation.runs_project_code or (operation.lists_project and given.get("dry_run") is not True):
             folder = next(iter(found.values()), None)  # the first path is the project's
             if folder is not None and store.find_listed_name(folder) is None:  # a folder that is not listed never starts its code or joins the list from here
@@ -190,7 +197,7 @@ class McpRunPolicy(RunPolicy):
         return None
 
     def hidden(self, operation):
-        return super().hidden(operation) | {SVG_KEY, SEEN_KEY} | set(operation.unset_in_step) | set(self.dry_only.get(operation.name, DryOnly("", "")).hidden)
+        return super().hidden(operation) | {SVG_KEY, SEEN_KEY} | set(operation.unset_in_step) | set(self.dry_only.get(operation.name, DryOnly("", "")).hidden) | set(self.not_served.get(operation.name, ()))
 
     def tool_meta(self, operation, effects):
         """The `_meta` keys this host adds to a listed tool of `operation` with these effects: none for stdio and --http."""
