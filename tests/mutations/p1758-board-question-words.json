@@ -31,14 +31,26 @@
  },
  {
   "file": "screens/src/look_view.ts",
-  "name": "P1758 C3: the small line to a line stays with no line (look_view.test.ts)",
-  "find": "if (hasLine) {",
-  "replace": "if (true) {"
- },
- {
-  "file": "screens/src/look_view.ts",
   "name": "P1758 C3: the raw board rows stay beside the board's sentence (look_view.test.ts)",
   "find": "(typeof board !== \"string\" || !BOARD_ROWS.has(row.key))",
   "replace": "true"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1758 C2: the step beside an answerable question is pressable again (test_mcp_server test_the_person_s_step_beside_an_open_question_is_no_button_P1727)",
+  "find": "self._line_of(step, home, scripts, privacy), asked) if",
+  "replace": "self._line_of(step, home, scripts, privacy), False) if"
+ },
+ {
+  "file": "scripts/spark/bench/known_board.py",
+  "name": "P1758 C1: a board with no product is named None (test_known_board test_p1758_a_board_with_no_product_is_called_a_board_not_none)",
+  "find": "printable(self.row.product or \"a board\")",
+  "replace": "printable(self.row.product)"
+ },
+ {
+  "file": "screens/src/look_view.ts",
+  "name": "P1758 C3: the small line keeps its pointer to a line with no line (look_view.test.ts)",
+  "find": "(hasLine ? words.lookYesNote : words.lookYesNoteAlone)",
+  "replace": "words.lookYesNote"
  }
 ]

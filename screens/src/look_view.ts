@@ -107,11 +107,9 @@ export class LookView implements ToolView {
     press.dataset.lookYes = "";
     press.addEventListener("click", () => void screen.answer(item.key as string));
     group.append(el("p", text(item.why)), lead, press);
-    if (hasLine) { // P1758: Python leaves out a step with no line to paste, and the small line that points to a line goes with it
-      const note = el("p", words.lookYesNote ?? "");
-      note.dataset.lookYesNote = "";
-      group.append(note);
-    }
+    const note = el("p", (hasLine ? words.lookYesNote : words.lookYesNoteAlone) ?? ""); // P1758: with no line to paste, the small line has only its first half
+    note.dataset.lookYesNote = "";
+    group.append(note);
     return group;
   }
 }

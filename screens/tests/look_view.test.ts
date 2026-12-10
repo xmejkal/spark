@@ -18,6 +18,7 @@ const WORDS = { refused: "Not passed on.", lookRun: "Look at the board", lookAga
   lookStopped: "The server stopped.", lookEraseWarning: "This erases ALL of the board's flash. It runs in your terminal, not here.", copy: "Copy",
   lookYes: "Yes, read this board", lookYesSays: "It restarts while it is read: a running program stops, then starts again. Nothing is erased or written.",
   lookYesNote: "Your press is your yes. spark keeps it as given through the spark page. Or run the line below in your own terminal window.",
+  lookYesNoteAlone: "Your press is your yes. spark keeps it as given through the spark page.",
   lookKept: "spark saved what this look found in your project, so it can tell you again later.", yes: "Yes, run it", outcomeRan: "spark answers: {status}", yesSays: "Yes runs it on {project}. It {effects}.", noLine: "No line" };
 
 class Recorder implements OperationRunner {
@@ -324,5 +325,5 @@ test("P1758: with no step to run the page has no no-line box and no small line t
   open(p);
   await look(p);
   expect(p.root.find("line-card").length).toBe(0);
-  expect(p.root.find("look-yes")[0].withData("lookYesNote").length).toBe(0);
+  expect(p.root.find("look-yes")[0].withData("lookYesNote").map((e) => e.textContent)).toEqual([WORDS.lookYesNoteAlone]); // the first half stays, the pointer to a line goes
 });

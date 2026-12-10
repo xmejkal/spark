@@ -395,6 +395,11 @@ class TheLastReviewRoundTest(KnownBoardCase):
         data = self.envelope(NATIVE_A)[1]["data"]
         self.assertEqual(data["board_says_on_page"], "The board on USB: Espressif USB JTAG/serial debug unit on %s. spark has kept no board for this project yet." % PORT)
 
+    def test_p1758_a_board_with_no_product_is_called_a_board_not_none(self):
+        row = Port(PORT, MAC_A, "303a:1001", None)
+        said = known_board.KnownBoardResult("needs_reply", "none", None, None, None, row).says_on_page(PORT)
+        self.assertEqual(said, "The board on USB: a board on %s. spark has kept no board for this project yet." % PORT)
+
     def test_p1758_another_board_adds_no_kept_nothing_sentence(self):
         self.keep(NATIVE_A)
         self.assertEqual(self.envelope(NATIVE_B, mac=MAC_B)[1]["data"]["board_says_on_page"], "The board on USB: Espressif USB JTAG/serial debug unit on %s." % PORT)

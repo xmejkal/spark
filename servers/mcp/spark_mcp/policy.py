@@ -295,7 +295,7 @@ class WebRunPolicy(McpRunPolicy):
 
     def _with_step_lines(self, envelope, home, scripts):
         """`envelope` with each next step's `line` and its button `label` (`page_words.STEP_LABEL`; none for an op with no row): `renderers.copy_line`'s text, the one line a person pastes (the script's path, the
-        quoting, the home folder as "$HOME", the mask), or None where there is none. The page shows it and builds none."""
+        quoting, the home folder as "$HOME", the mask), or None where there is none. The page shows it and builds none. Beside a question that the page's Yes answers (P1758), a step with no line is dropped, and when none is left each such finding's `fix_on_page` becomes `PAGE_YES_ONLY_FIX`: the words must not send the person to a line that is not there."""
         home = Path.home() if home is None else Path(home)
         envelope = self._quoted_commands(envelope, home)
         privacy = None if self.privacy_for is None else self.privacy_for(str(self.project))

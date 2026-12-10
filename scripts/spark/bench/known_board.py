@@ -314,8 +314,8 @@ class KnownBoardResult(namedtuple("KnownBoardResult", "code state known reply qu
                 "known_board": {"state": self.state, "mac_ends": mac_ends(self.known.mac) if self.known else None}}
 
     def says_on_page(self, port):
-        """The page's sentence for the board on `port` (P1758): its product, its port and, for a first look, that no board is kept."""
-        return BOARD_ON_PAGE % (printable(self.row.product), port) + (NONE_KEPT_ON_PAGE if self.state == NONE else "")
+        """The page's sentence for the board on `port` (P1758): its product ("a board" when the list has none), its port and, when spark has kept no board, that."""
+        return BOARD_ON_PAGE % (printable(self.row.product or "a board"), port) + (NONE_KEPT_ON_PAGE if self.state == NONE else "")
 
 
 class KnownBoardService:
