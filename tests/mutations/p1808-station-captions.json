@@ -1,0 +1,38 @@
+[
+ {
+  "file": "scripts/spark/flow/stations.css",
+  "name": "the line wraps into twelve columns, not six (P1808)",
+  "find": "repeat(6,minmax(0,1fr))",
+  "replace": "repeat(12,minmax(0,1fr))"
+ },
+ {
+  "file": "scripts/spark/flow/stations.css",
+  "name": "Firmware keeps a stray segment at the start of row 2 (P1808)",
+  "find": "nth-child(6n+1)::before{content:none}",
+  "replace": "nth-child(6n+1)::before{content:\"\"}"
+ },
+ {
+  "file": "scripts/spark/flow/stations.css",
+  "name": "the two rows start only above 900 px (P1808)",
+  "find": "@media (width > 600px)",
+  "replace": "@media (width > 900px)"
+ },
+ {
+  "file": "scripts/spark/flow/stations.css",
+  "name": "a cell has no side padding, so captions touch (P1808)",
+  "find": ".stations>li{padding:0 4px}",
+  "replace": ".stations>li{padding:0}"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "the home's station button keeps 12 px of side padding (P1808)",
+  "find": "#journey .stations .station-step { padding: 0 4px;",
+  "replace": "#journey .stations .station-step { padding: 0 12px;"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "the home's station button box can outgrow its cell (P1808)",
+  "find": "padding: 0 4px; box-sizing: border-box; }",
+  "replace": "padding: 0 4px; box-sizing: content-box; }"
+ }
+]
