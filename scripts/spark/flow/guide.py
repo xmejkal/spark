@@ -319,6 +319,15 @@ def with_start_not_seen(stations, unseen):
             for station in stations]
 
 
+def with_after_stale(stations, phases):
+    """The `stations` with each may-change station after a stale phase noted `flow_codes.AFTER_STALE_NOTE` (P1741): a step
+    it was made from is out of date, so it is never shown as done. Pure. Limit: with no build record and a current sheet, no
+    phase is stale, so the deploy stays may-change."""
+    first = next((index for index, phase in enumerate(phases) if phase.status == flow_codes.STALE), len(phases))
+    return [dict(station, note=flow_codes.AFTER_STALE_NOTE) if index > first and station["note"] == flow_codes.MAY_CHANGE_NOTE else station
+            for index, station in enumerate(stations)]
+
+
 def note_words(station):
     """The words of a station's note (P1119): its phase's own (`flow_codes.STATION_NOTES_BY_PHASE`), else the note's
     (`flow_codes.STATION_NOTES`). None for no note, or a note of LEFT_OUT_NOTES, which is in no list and on no line."""
@@ -411,7 +420,8 @@ def with_words(stations, by_name):
     said = []
     for station in stations:
         phase = by_name.get(station["phase"])
-        shown = shown_phase({"mark": phase.mark, "status": phase.status}) if phase else None
+        after_stale = station["note"] == flow_codes.AFTER_STALE_NOTE  # its word is the stale one, though its phase's status stays ok (P1741)
+        shown = shown_phase({"mark": MARKS[flow_codes.STALE][1] if after_stale else phase.mark, "status": flow_codes.STALE if after_stale else phase.status}) if phase else None
         spoken = [station["place"]] + ([shown.word] if shown else [])  # what a screen reader hears after the name
         said.append(dict(station, name=flow_codes.PHASE_NAMES.get(station["phase"], station["phase"]), shown_mark=shown.mark if shown else "",
                          word=shown.word if shown else word_of(None), note_says=note_words(station), said=flow_codes.STATION_SAID % ", ".join(spoken)))
@@ -507,7 +517,7 @@ def guide_of(project, phases, steps=count_steps, deploy=None, board=None):
     said = with_design_page(project, now, dict(now_of(now, sentence, open_needs, count, changes), with_wiring=with_wiring(project, now, by_name, count), design_checks=design_checks_of(project, now)), fact, check) if now else None
     # beside the firmware, the wiring is part of now
     breadboard_place = flow_codes.NOW_PLACE if two_jobs else flow_codes.DONE_PLACE if is_sheet_current(project, by_name) else None
-    stations = with_start_not_seen(stations_of(phases, at, no_model, breadboard_place, has_no_picks(by_name)), deploy_reading.is_start_not_seen(deploy))
+    stations = with_start_not_seen(with_after_stale(stations_of(phases, at, no_model, breadboard_place, has_no_picks(by_name)), phases), deploy_reading.is_start_not_seen(deploy))
     stations, perfboard = station_steps(project, with_words(stations, by_name))
     no_sim, firmware = flow_codes.BUILD in no_model, by_name.get(flow_codes.FIRMWARE)  # one no-model rule for both keys
     return {"now": said, "stations": stations, "unbuilt": unbuilt_steps(), "perfboard": perfboard, "done": names_at(stations, flow_codes.DONE_PLACE),

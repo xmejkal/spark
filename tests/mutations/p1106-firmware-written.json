@@ -38,7 +38,7 @@
  {
   "file": "scripts/spark/flow/flow_codes.py",
   "name": "P1106: the note's words change (test_flow.TheFirmwareWrittenTest.test_with_no_simulation_the_written_firmware_ends_done)",
-  "find": "                 START_NOT_SEEN_NOTE: \"written\"}",
-  "replace": "                 START_NOT_SEEN_NOTE: \"start not seen\"}"
+  "find": "                 START_NOT_SEEN_NOTE: \"written\", AFTER_STALE_NOTE",
+  "replace": "                 START_NOT_SEEN_NOTE: \"start not seen\", AFTER_STALE_NOTE"
  }
 ]
