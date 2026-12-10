@@ -72,6 +72,11 @@ JSON_TYPE_OF_KIND = {Path: "string", str: "string", bool: "boolean", int: "integ
 PAYLOAD_SCHEMA = {"type": ["object", "array"]}
 
 
+def own_argument(operation):
+    """The Argument whose flag is `--<name>` of an Operation, class or instance (P1822): the one a run is picked by, or None."""
+    return next((a for a in operation.arguments if "--" + operation.name in a.flags), None)
+
+
 def takes_many(argument):
     """Whether `argument` takes a list of values (its schema is an array): an `nargs` that takes several, or a flag that `repeats`."""
     return argument.nargs not in (None, "?") or argument.repeats

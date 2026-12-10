@@ -125,6 +125,18 @@ class TheRefusalsTest(unittest.TestCase):
         item = self.refused(runner().run("toy", {"left": True, "right": True}), BAD_ARGUMENT, "toy")
         self.assertEqual(item["fix"], AS_THE_SCHEMA)
 
+    def test_every_operation_s_own_argument_left_out_is_a_bad_argument_never_a_crash_is_P1822(self):
+        from spark.core.operation import own_argument
+        from spark.operation_catalogue import CATALOGUE
+        everything = runner(CATALOGUE)
+        for op, entry in CATALOGUE.items():
+            own = own_argument(entry)
+            if own is None or own.kind is bool or own.nargs == "?":
+                continue
+            with self.subTest(op=op):
+                item = self.refused(everything.run(op, {}), BAD_ARGUMENT, op)
+                self.assertIn("`%s`" % own.dest, item["sentence"])
+
     def test_values_none_are_no_values(self):
         asked = []
         answer = runner(outside_for=the_toy_s_builder(asked)).run("toy", None)

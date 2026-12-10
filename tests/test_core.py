@@ -360,6 +360,22 @@ class TheCheckedValuesTest(unittest.TestCase):
                                                          "count": 3, "items": None, "part_and_facts": None, "project": Path(".")})
         self.assertEqual(self.checked({"source": "s", "loud": False, "count": None})["count"], 3)
 
+    def test_an_own_argument_left_out_is_refused_unless_it_takes_nargs_question_mark_is_P1822(self):
+        class Own(Toy):
+            name = "own"
+            arguments = (Argument(("--own",), "words", str, "w", nargs="+"), COMMON_ARGUMENTS["json"])
+
+        class Maybe(Toy):
+            name = "maybe"
+            arguments = (Argument(("--maybe",), "part", str, "p", nargs="?"), COMMON_ARGUMENTS["json"])
+
+        from spark.core.outcomes import BadArgumentError
+        with self.assertRaises(BadArgumentError) as caught:
+            self.checked({}, Own())
+        self.assertIn("`words`", str(caught.exception))
+        self.assertEqual(self.checked({"words": ["a"]}, Own()), {"words": ["a"]})
+        self.assertIsNone(self.checked({}, Maybe())["part"])
+
     def test_a_value_a_json_client_sends_parses_back_to_the_argument_s_kind(self):
         checked = self.checked({"source": "s", "count": "8", "project": "here"})
         self.assertEqual((checked["count"], checked["project"]), (8, Path("here")))
