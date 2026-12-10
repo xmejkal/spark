@@ -14,8 +14,7 @@ that does the step name no op, no script and no slash command either. The tests 
 
 import re
 
-from spark.bench import board_codes
-from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS, RECORDED
+from spark.core.outcomes import PROBLEMS, RECORDED
 from spark.core.zone_time import day_and_time
 from spark.flow import checks_reading, flow_codes, wired_board
 from spark.flow.flow_codes import STALE_DEPLOY_NOW as STALE
@@ -89,22 +88,24 @@ NEXT_FREE_STEP_ON_PAGE = {
 #: What the last look found, by the row of its current check record (P1758 PR 2), filled with its time (`day_and_time`).
 LOOK_AFTER_ON_PAGE = {
     "no_board": "The last look, %s, found no board on USB. Plug the board in with a data cable, then look again with the button below.",
+    "asleep": ("The last look, %s, found no board on USB. The firmware may have put it to sleep: look again with the button below, "
+               "and it says what to try."),
     "not_passed": "The last look, %s, did not pass. Look again with the button below: it says why.",
     "passed": ("The last look, %s, read the board: it matches the project. Look again with the button below for the deploy line, "
                "then run it in your own terminal."),
 }
-#: The codes of a look that found no board; the other stops say why in the look's own answer.
-NO_BOARD_CODES = (board_codes.NO_PORT,)
 FREE_PATH_NOWS = (flow_codes.SIMULATE_NOW, flow_codes.SCENARIO_FIRST_NOW)
 
 
 def next_free_step_says(says, steps, project):
     """The page's sentence for the simulate's NOW `says` (one of FREE_PATH_NOWS) when the first of `steps` has a row in NEXT_FREE_STEP_ON_PAGE, else None.
     A current check-firmware record that found problems is no "next": the check ran, so the page keeps the whole path (R1)."""
+    if steps and steps[0].op == "look" and says == flow_codes.DEPLOY_NOW:  # R1: only a current look is a fact there; else the deploy's own words
+        return look_after_says(project, None)
     if says not in FREE_PATH_NOWS or not steps:
         return None
     if steps[0].op == "look":  # P1758 PR 2: the free path is done; what the last look found, or the look as the next press
-        return look_after_says(project)
+        return look_after_says(project, NEXT_FREE_STEP_ON_PAGE["look"])
     if steps[0].op == "check-firmware":
         check = checks_reading.read_firmware_check(project)
         if check.state == RECORDED and check.current and check.status == PROBLEMS:
@@ -112,14 +113,13 @@ def next_free_step_says(says, steps, project):
     return NEXT_FREE_STEP_ON_PAGE.get(steps[0].op)
 
 
-def look_after_says(project):
-    """The look's row of NEXT_FREE_STEP_ON_PAGE, or what the last look found (LOOK_AFTER_ON_PAGE) when its check record is current. An
-    older or an unread record says nothing of the board."""
+def look_after_says(project, otherwise):
+    """What the last look found (LOOK_AFTER_ON_PAGE) when its check record is current, else `otherwise`. An older or an unread record
+    says nothing of the board."""
     check = checks_reading.read_look(project)
     if check.state != RECORDED or not check.current:
-        return NEXT_FREE_STEP_ON_PAGE["look"]
-    row = "passed" if check.status == OK else "no_board" if check.status == COULD_NOT_RUN and NO_BOARD_CODES[0] in check.data.get("codes", []) else "not_passed"
-    return LOOK_AFTER_ON_PAGE[row] % day_and_time(check.at)
+        return otherwise
+    return LOOK_AFTER_ON_PAGE[checks_reading.look_row(check)] % day_and_time(check.at)
 
 
 #: `flow_codes.NO_OPEN_PHASE_NOW` in the page's words: the guide's line when no phase is open (not a NOW sentence, so not in the table).

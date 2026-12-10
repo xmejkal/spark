@@ -1707,10 +1707,20 @@ class ThePageWordsTest(unittest.TestCase):
         no_record = with_command({"now": {"phase": "simulate", "by": ["terminal"], "says": flow_codes.SIMULATE_NOW}},
                                  [NextStep("look", ["--project", "p"], "why", ("reads",), False)], Path(tempfile.mkdtemp()))["now"]["says_on_page"]
         self.assertEqual(no_record, page_words.NEXT_FREE_STEP_ON_PAGE["look"])
-        for status, codes, row in (("could-not-run", ["no_port"], "no_board"), ("could-not-run", ["port_not_listed"], "not_passed"),
+        for status, codes, row in (("could-not-run", ["no_port"], "no_board"), ("could-not-run", ["no_port", "asleep"], "asleep"), ("could-not-run", ["port_not_listed"], "not_passed"),
                                    ("problems", ["other_chip"], "not_passed"), ("ok", [], "passed")):
             with self.subTest(status=status, codes=codes):
                 self.assertEqual(self.says_after(self.looked(status, codes)), words[row] % when)
+
+    def test_the_deploy_now_with_a_look_step_says_the_last_look_only_when_it_is_current_P1758_R1(self):
+        steps = [NextStep("look", ["--project", "p"], "why", ("reads",), False)]
+        deploy_says = "When the breadboard is wired, plug the board into USB. Ask Claude to look at it first, then run the deploy in your terminal."
+        now = lambda project: with_command({"now": {"phase": "deploy", "by": ["terminal"], "says": deploy_says}}, steps, project)["now"]["says_on_page"]  # noqa: E731
+        project = self.looked("could-not-run", ["no_port"])
+        self.assertEqual(now(project), page_words.LOOK_AFTER_ON_PAGE["no_board"] % "10 Dec 2026, 14:02")
+        (project / "sim" / "flash-with-firmware.bin").write_bytes(b"another image")
+        self.assertEqual(now(project), now(Path(tempfile.mkdtemp())))  # the deploy's own words, as with no record
+        self.assertNotIn("The last look", now(project))
 
     def test_a_look_of_an_older_image_is_no_fact_on_the_page_P1758_B5(self):
         project = self.looked("could-not-run", ["no_port"])
@@ -3856,7 +3866,7 @@ class TheDeployReaderTest(FlowTest):
             ["sim/flash-with-firmware.bin", "requirements.json"], "2026-12-10T14:02:00+01:00",
             {"status": "could-not-run", "data": {"codes": ["no_port"]}, "lines": ["no board is on USB"]})
         said, _ = show(project)
-        self.assertEqual(deploy_of(said)["says"][0], "The last look, 10 Dec 2026, 14:02, could-not-run: no board is on USB.")
+        self.assertEqual(deploy_of(said)["says"][0], "The last look, 10 Dec 2026, 14:02, found no board on USB.")
         self.assertEqual(deploy_of(said)["says"][1:], ["Ask Claude to look at the board first (/spark:deploy).", "Claude then gives you the deploy line. Run it in your "
                          "terminal and type yes, unless you gave Claude a standing yes for this board."])
 

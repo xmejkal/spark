@@ -9,7 +9,8 @@ is NOW's text of the design checks while no record is current (P1341), or the cu
 """
 
 from spark.checks.check_design import WHAT_ON_PAGE, CheckDesign
-from spark.core.outcomes import NONE_RECORDED, NOT_CHECKED, OK, PROBLEMS, RECORDED
+from spark.bench import board_codes
+from spark.core.outcomes import COULD_NOT_RUN, NONE_RECORDED, NOT_CHECKED, OK, PROBLEMS, RECORDED
 from spark.core.zone_time import day_and_time
 from spark.firmware.firmware_check import CheckFirmware
 from spark.firmware.pin_map_uses import PinMapUses
@@ -34,6 +35,10 @@ CURRENT_NOT_OK = "%s, %s, %s: %s. Ask Claude to go through them with you."
 LINES_JOIN, INPUTS_JOIN = "; ", " or "
 #: The chat's line of the last look (P1758): a current record, one of another image, one that cannot be read.
 LOOK_SAID = "The last look, %s, %s: %s."
+#: What the last look found, in a person's words, by `look_row`: its head and the sentence that follows it with the record's lines (or none).
+LOOK_HEADS = {"passed": "passed", "not_passed": "did not pass"}
+LOOK_NO_BOARD = "The last look, %s, found no board on USB."
+LOOK_ASLEEP = "The last look, %s, found no board on USB, and the firmware may have put it to sleep."
 LOOK_OLDER = "The last look, %s, was of another image."
 LOOK_NOT_READ = "The last look's record cannot be read: %s."
 #: NOW's text of the design checks (P1341), while no check-design record is current: a head by the record's state (none,
@@ -73,6 +78,15 @@ def read_look(project):
     return read_check(project, "look")
 
 
+def look_row(check):
+    """The row of a current, recorded look: no_board (a stop with no board on USB), asleep (the same, with a firmware that deep-sleeps),
+    passed (status ok), else not_passed."""
+    codes = check.data.get("codes", [])
+    if check.status == COULD_NOT_RUN and board_codes.NO_PORT in codes:
+        return "asleep" if board_codes.ASLEEP in codes else "no_board"
+    return "passed" if check.status == OK else "not_passed"
+
+
 def look_line(check):
     """The last look's sentence of the CheckRecord `check`, or None with no record: its time, status and lines when current, only its
     time when it is of another image (it says nothing of the board), or why it cannot be read."""
@@ -82,7 +96,10 @@ def look_line(check):
         return LOOK_NOT_READ % check.why
     if not check.current:
         return LOOK_OLDER % day_and_time(check.at)
-    return LOOK_SAID % (day_and_time(check.at), check.status, LINES_JOIN.join(check.lines))
+    row, when = look_row(check), day_and_time(check.at)
+    if row in ("no_board", "asleep"):
+        return (LOOK_NO_BOARD if row == "no_board" else LOOK_ASLEEP) % when
+    return LOOK_SAID % (when, LOOK_HEADS[row], LINES_JOIN.join(check.lines))
 
 
 def said_of(check, label):

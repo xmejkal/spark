@@ -274,9 +274,9 @@ class TheLookLineTest(unittest.TestCase):
         (project / "sim" / "flash-with-firmware.bin").write_bytes(image)
         return project
 
-    def kept(self, project, status="could-not-run", lines=("no board is on USB",)):
+    def kept(self, project, status="could-not-run", lines=("no board is on USB",), codes=("no_port",)):
         inputs = ["sim/flash-with-firmware.bin", "requirements.json"]
-        CheckRecordStore(project, "look").save(inputs, AT, {"status": status, "data": {"codes": ["no_port"]}, "lines": list(lines)})
+        CheckRecordStore(project, "look").save(inputs, AT, {"status": status, "data": {"codes": list(codes)}, "lines": list(lines)})
         return project
 
     def line(self, project):
@@ -286,7 +286,15 @@ class TheLookLineTest(unittest.TestCase):
         self.assertIsNone(self.line(self.a_project()))
 
     def test_a_current_record_says_its_time_its_status_and_its_lines(self):
-        self.assertEqual(self.line(self.kept(self.a_project())), "The last look, %s, could-not-run: no board is on USB." % day_and_time(AT))
+        self.assertEqual(self.line(self.kept(self.a_project())), "The last look, %s, found no board on USB." % day_and_time(AT))
+
+    def test_the_status_word_is_never_raw_in_a_line_a_person_reads_P1758_L2(self):
+        said = lambda status, codes, lines: self.line(self.kept(self.a_project(), status, lines, codes))  # noqa: E731
+        when = day_and_time(AT)
+        self.assertEqual(said("ok", [], ["x"]), "The last look, %s, passed: x." % when)
+        self.assertEqual(said("problems", ["other_chip"], ["another chip"]), "The last look, %s, did not pass: another chip." % when)
+        self.assertEqual(said("could-not-run", ["no_port", "asleep"], ["x"]),
+                         "The last look, %s, found no board on USB, and the firmware may have put it to sleep." % when)
 
     def test_a_record_of_another_image_says_so_and_nothing_about_the_board(self):
         project = self.kept(self.a_project())

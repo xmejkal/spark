@@ -1064,6 +1064,12 @@ class TheCheckRecordTest(LookScriptCase):
         self.image.write_bytes(b"another image")
         self.assertFalse(self.record().current)
 
+    def test_a_look_of_a_board_that_may_sleep_records_the_asleep_code_too_P1758_R3(self):
+        (self.project / "firmware").mkdir(exist_ok=True)
+        (self.project / "firmware" / "main.py").write_text("import machine\nmachine.deepsleep(60000)\n")
+        self.go(devs="mpremote-devs-none.txt")
+        self.assertEqual(self.record().data, {"codes": ["no_port", "asleep"]})
+
     def test_the_answer_says_it_was_written(self):
         code, said, _ = self.go("--json", devs="mpremote-devs-none.txt", fail=True)
         self.assertTrue(json.loads("\n".join(said))["data"]["written"])

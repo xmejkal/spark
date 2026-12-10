@@ -70,6 +70,8 @@ OTHER_BOARD_HEADLINE = "Another board than the one this project keeps: no token,
 OK_LINE = "the chip and the flash match the board record"
 #: The port field's words on the `--web` page: when to fill it (P1758).
 PORT_ON_PAGE = "Leave it empty: spark finds the board on USB. With two boards plugged in, write the port of the one to read, as the look lists it."
+#: The record's sentence for the asleep code, which is no finding's code.
+ASLEEP_LINE = "the project's firmware calls deepsleep, so the board may be asleep"
 #: The label column of a fact line, so `micropython  ` (board_look.say_image_banner) lines up.
 FACT = "%-12s %s"
 #: A compared field's fact line: the field, the value read, and same, differs or unknown.
@@ -191,7 +193,10 @@ class LookAtBoard(Operation):
         if any(found.code == codes.NEEDS_REPLY for found in result.findings):
             return result
         found_codes = [found.code for found in result.findings]
-        answer = {"status": result.status(), "data": {"codes": found_codes}, "lines": [board_codes.CODES.get(code, code) for code in found_codes] or [OK_LINE]}
+        if any((found.fix or "").startswith(board_envelope.ASLEEP_KNOWS) for found in result.findings):
+            found_codes.append(board_codes.ASLEEP)  # the same code no_port, with the fix that says the board may be asleep
+        answer = {"status": result.status(), "data": {"codes": found_codes},
+                  "lines": [board_codes.CODES.get(code, ASLEEP_LINE if code == board_codes.ASLEEP else code) for code in found_codes] or [OK_LINE]}
         records = CheckRecordStore(project, self.name, leave_out=is_secret_path)
         return answer_saved(records, result._replace(data=result.data or {}), look_inputs(project), stamp(outside.clock.now()), answer)[0]
 
