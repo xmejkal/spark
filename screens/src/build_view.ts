@@ -8,8 +8,8 @@
 import type { EnvelopeView } from "./envelope_view";
 import { HeldCall } from "./held_call";
 import { resultOf, type RunResult } from "./operation_runner";
-import { paintScreen, yesWords, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
-import { STAGES_META } from "./yes_card";
+import { paintScreen, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
+import { STAGES_META, yesWords } from "./yes_card";
 import { elFor, isObj, lineCard, rowsOf, stageChips, text, valueOf, type Obj } from "./view_parts";
 
 // The page's clock: one interval, which a test replaces.

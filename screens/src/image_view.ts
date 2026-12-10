@@ -23,10 +23,7 @@ export class ImageView implements ToolView {
     const words = root.dataset;
     const el = elFor(doc);
     const { busy, back, asking, answer, refusal, code } = this.held.shown(state, words, "imageStopped", true);
-    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [] }, refusal, outcome: back && answer !== null ? "written" : state.outcome }, screen, tools);
-
-    const next = Array.from(root.children).find((child) => child.className === "steps"); // P1758: the step after the image is the green next button, flush left
-    if (next) next.className = "steps image-next";
+    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [] }, refusal, outcome: back && answer !== null ? "written" : state.outcome }, screen, tools, "steps image-next"); // P1758: the step after the image is the green next button, flush left
     const made = !busy && answer !== null && answer.status === "ok" && typeof valueOf(answer, "image") === "string";
     const slot = el("div", undefined, "image-slot " + (made ? "after" : "before")); // one box in both states, so nothing jumps
     if (made) slot.append(el("span", text(valueOf(answer, "image")).split("/").pop() ?? "", "image-name"));
@@ -85,7 +82,7 @@ export class ImageView implements ToolView {
     } else if (state.stage === "form" && !back) root.append(button(words.imageRun ?? "Make the image", "imageRun", () => void screen.submit({})));
     else {
       const waiting = refusal !== null && code === "write_running";
-      const again = button(waiting ? words.imageWaiting ?? "Wait" : words.imageAgain ?? "Make it again", waiting ? "imageWaiting" : "imageAgain", () => screen.open("flash-image", true));
+      const again = button(waiting ? words.imageWaiting ?? "Wait" : words.imageAgain ?? "Make it again", waiting ? "imageWaiting" : "imageAgain", () => screen.open("flash-image", true), "image-again"); // plain: the look is the one green button
       again.disabled = waiting;
       root.append(again);
     }

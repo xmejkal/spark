@@ -2,8 +2,15 @@
 // the run does, by the Operation's own effect words (the server's `spark/effects`, the core's), into which project (`spark/project`), and
 // the values the press will send; the tool's description stays in the heading. The shell's `data-*` words say each effect and label Yes
 // and Cancel. Pressing Yes is the person's yes in the browser, as Keep is on a shown preview.
-import { yesWords, type ListedTool, type ToolScreen } from "./tool_screen";
-import { elFor } from "./view_parts";
+import type { ListedTool, ToolScreen } from "./tool_screen";
+import { elFor, wordOf } from "./view_parts";
+
+// What the yes card says a Yes does: the shell's `data-yes-says` with the project and the Operation's own effects, each in the shell's
+// words (`data-effect-writes`, ...), or the effect's own word where the shell has none.
+export function yesWords(words: Record<string, string | undefined>, card: YesCard): string {
+  const effects = card.effects.map((effect) => wordOf(words, "effect", effect) ?? effect).join(", ");
+  return (words.yesSays ?? "{effects}: {project}").replace("{project}", card.project).replace("{effects}", effects);
+}
 
 export const EFFECTS_META = "spark/effects";
 export const PROJECT_META = "spark/project";

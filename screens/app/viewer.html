@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-X+UhEBuMrXlbu8qBMcJra9AsYPLXjZ68TH1QKJvpZv8='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gihTCoCuVrcHaGXa8QzASjiZ2gTs/SyIt3OVwgNtaEw='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -13,8 +13,8 @@ body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background:
 #journey .home-dev { margin-left: var(--space-l); }
 #journey input[type="text"], #journey input[type="number"], #journey input[type="search"], #journey select, #journey textarea { min-height: 36px; padding: 6px 10px; border: 1px solid var(--edge); border-radius: var(--radius-button); background: var(--bg); color: var(--ink); font: 14px system-ui, sans-serif; }
 #journey :is(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-#journey form > button[type="submit"], #journey .keep, #journey .yes-card button:first-of-type:not(:last-of-type), #journey .removal button:first-of-type { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
-#journey form > button[type="submit"]:hover, #journey .keep:hover, #journey .yes-card button:first-of-type:not(:last-of-type):hover, #journey .removal button:first-of-type:hover { background: #2B3038; }
+#journey form > button[type="submit"], #journey .keep, #journey .yes-card button:first-of-type:not(:last-of-type):not(.image-run), #journey .removal button:first-of-type { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
+#journey form > button[type="submit"]:hover, #journey .keep:hover, #journey .yes-card button:first-of-type:not(:last-of-type):not(.image-run):hover, #journey .removal button:first-of-type:hover { background: #2B3038; }
 #step { font: 600 13px system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #5B6270; margin: 0 0 0.25rem; }
 /* the box's height is set by screen.ts to the tallest step's at the current width: nothing is cut */
 .words { font-size: 17px; font-weight: bold; line-height: 24px; margin: 0 0 1rem; white-space: pre-line; }
@@ -248,7 +248,9 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .check-block details.unused { margin-top: 6px; font-size: 12px; }
 #journey .check-block details.unused summary { color: var(--muted); cursor: pointer; }
 #journey .check-run, #journey .image-run, #journey .scenario-run { background: #18794E; color: #FFFFFF; }
-#journey .image-next button { background: #18794E; color: #FFFFFF; }
+#journey .image-chips { padding-left: 0; }
+#journey .image-chips .chip { align-items: center; }
+#journey .image-next li > button:first-child { background: #18794E; color: #FFFFFF; }
 #journey .check-cancel, #journey .image-cancel { background: transparent; color: #18794E; border: 1px solid #18794E; }
 /* The design checks page (P1790): a verdict, a counts line and a row for each check. A tick is green, a dash and a question mark are grey (never a pass), a problem is red. */
 #journey .check-blocks.design { display: block; min-height: 7em; padding: 8px 12px; }
@@ -3481,6 +3483,7 @@ function valuesOf(schema, raw) {
 }
 
 // src/view_parts.ts
+var wordOf = (words, key, part) => words[key + part.charAt(0).toUpperCase() + part.slice(1).replace(/-(.)/g, (_, c) => c.toUpperCase())];
 var isObj7 = (v) => typeof v === "object" && v !== null && !Array.isArray(v);
 var text = (v) => typeof v === "string" ? v : "";
 var rowsOf = (answer, key) => {
@@ -3559,9 +3562,11 @@ var copyLine = (el, words, line) => {
   const copy = el("button", words.copy ?? "Copy");
   const code = el("code", line);
   copy.type = "button";
+  let moment;
   const said = (told) => {
     copy.textContent = told ?? "";
-    setTimeout(() => void (copy.textContent = words.copy ?? "Copy"), COPY_SAID_MS);
+    clearTimeout(moment);
+    moment = setTimeout(() => void (copy.textContent = words.copy ?? "Copy"), COPY_SAID_MS);
   };
   copy.addEventListener("click", () => {
     const refused = () => {
@@ -3571,12 +3576,20 @@ var copyLine = (el, words, line) => {
     if (!navigator.clipboard)
       refused();
     else
-      Promise.resolve(navigator.clipboard.writeText(line)).then(() => said(words.copied), refused);
+      try {
+        Promise.resolve(navigator.clipboard.writeText(line)).then(() => said(words.copied ?? "Copied."), refused);
+      } catch {
+        refused();
+      }
   });
   return [code, copy];
 };
 
 // src/yes_card.ts
+function yesWords(words, card) {
+  const effects = card.effects.map((effect) => wordOf(words, "effect", effect) ?? effect).join(", ");
+  return (words.yesSays ?? "{effects}: {project}").replace("{project}", card.project).replace("{effects}", effects);
+}
 var EFFECTS_META = "spark/effects";
 var PROJECT_META = "spark/project";
 var STAGES_META = "spark/stages";
@@ -3785,15 +3798,10 @@ class ToolScreen {
     }
   }
 }
-var wordOf = (words, key, part) => words[key + part.charAt(0).toUpperCase() + part.slice(1).replace(/-(.)/g, (_, c) => c.toUpperCase())];
 function outcomeLine(words, state) {
   if (state.answer === null || state.outcome === null)
     return null;
   return (wordOf(words, "outcome", state.outcome) ?? "{status}").replace("{status}", wordOf(words, "status", state.answer.status) ?? state.answer.status);
-}
-function yesWords(words, card) {
-  const effects = card.effects.map((effect) => wordOf(words, "effect", effect) ?? effect).join(", ");
-  return (words.yesSays ?? "{effects}: {project}").replace("{project}", card.project).replace("{effects}", effects);
 }
 var homeBar = (doc, words, _state, screen) => {
   const home = doc.createElement("button");
@@ -3888,7 +3896,7 @@ function formOf(doc, words, fields, goText, send, initial = {}, disabled = false
   });
   return form;
 }
-function paintScreen(doc, root, state, screen, tools) {
+function paintScreen(doc, root, state, screen, tools, stepsClass = "steps") {
   const words = root.dataset;
   const el = (tag, text, cls) => {
     const made = doc.createElement(tag);
@@ -3957,7 +3965,7 @@ function paintScreen(doc, root, state, screen, tools) {
       keep.addEventListener("click", () => void screen.keep());
       root.append(keep);
     }
-    const steps = el("ul", undefined, "steps");
+    const steps = el("ul", undefined, stepsClass);
     for (const step of answer.steps) {
       const item = el("li");
       if (screen.mode.viewlessSteps === "card" && step.button && !screen.hasOwnView(step.op))
@@ -4445,10 +4453,7 @@ class ImageView {
     const words = root.dataset;
     const el = elFor(doc);
     const { busy, back, asking, answer, refusal, code } = this.held.shown(state, words, "imageStopped", true);
-    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [] }, refusal, outcome: back && answer !== null ? "written" : state.outcome }, screen, tools);
-    const next = Array.from(root.children).find((child) => child.className === "steps");
-    if (next)
-      next.className = "steps image-next";
+    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [] }, refusal, outcome: back && answer !== null ? "written" : state.outcome }, screen, tools, "steps image-next");
     const made = !busy && answer !== null && answer.status === "ok" && typeof valueOf(answer, "image") === "string";
     const slot = el("div", undefined, "image-slot " + (made ? "after" : "before"));
     if (made)
@@ -4508,7 +4513,7 @@ class ImageView {
       root.append(button(words.imageRun ?? "Make the image", "imageRun", () => void screen.submit({})));
     else {
       const waiting = refusal !== null && code === "write_running";
-      const again = button(waiting ? words.imageWaiting ?? "Wait" : words.imageAgain ?? "Make it again", waiting ? "imageWaiting" : "imageAgain", () => screen.open("flash-image", true));
+      const again = button(waiting ? words.imageWaiting ?? "Wait" : words.imageAgain ?? "Make it again", waiting ? "imageWaiting" : "imageAgain", () => screen.open("flash-image", true), "image-again");
       again.disabled = waiting;
       root.append(again);
     }

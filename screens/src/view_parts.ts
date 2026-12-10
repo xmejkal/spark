@@ -3,6 +3,10 @@ import { viewOf, type EnvelopeView, type StepView } from "./envelope_view";
 import type { OperationRunner, RunResult } from "./operation_runner";
 
 export type Obj = Record<string, unknown>;
+// The shell's word of a key with a part in it: `data-effect-writes` is `wordOf(words, "effect", "writes")`.
+export const wordOf = (words: Record<string, string | undefined>, key: string, part: string): string | undefined =>
+  words[key + part.charAt(0).toUpperCase() + part.slice(1).replace(/-(.)/g, (_, c: string) => c.toUpperCase())];
+
 export const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 export const text = (v: unknown): string => (typeof v === "string" ? v : "");
 export const rowsOf = (answer: EnvelopeView | null, key: string): Obj[] => {
@@ -99,9 +103,11 @@ export const copyLine = (el: ReturnType<typeof elFor>, words: Record<string, str
   const copy = el("button", words.copy ?? "Copy");
   const code = el("code", line);
   copy.type = "button";
+  let moment: ReturnType<typeof setTimeout> | undefined; // one moment at a time: a second click starts it again
   const said = (told: string | undefined): void => { // the answer is on the button itself, and the button's own word comes back
     copy.textContent = told ?? "";
-    setTimeout(() => void (copy.textContent = words.copy ?? "Copy"), COPY_SAID_MS);
+    clearTimeout(moment);
+    moment = setTimeout(() => void (copy.textContent = words.copy ?? "Copy"), COPY_SAID_MS);
   };
   copy.addEventListener("click", () => {
     const refused = (): void => { // the frame has no clipboard permission, or no clipboard: select the line for a hand copy (as tell_copy's select)
@@ -109,7 +115,9 @@ export const copyLine = (el: ReturnType<typeof elFor>, words: Record<string, str
       said(words.copyFailed);
     };
     if (!navigator.clipboard) refused();
-    else void Promise.resolve(navigator.clipboard.writeText(line)).then(() => said(words.copied), refused);
+    else try { // the write happens in the click, so a throw at once is a refusal too
+      void Promise.resolve(navigator.clipboard.writeText(line)).then(() => said(words.copied ?? "Copied."), refused);
+    } catch { refused(); }
   });
   return [code, copy];
 };

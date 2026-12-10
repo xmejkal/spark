@@ -5,10 +5,10 @@
 // `data-<prefix>-*` (`check` for the firmware, `design` for the design). The pin block's sentences are Python's (`heading`, `unused`: the host puts `heading_on_page` and `unused_on_page` there) and its
 // two marks the shell's: a name is drawn once, as a used chip marked from `in_map` alone, and the names the firmware does not use are Python's `unused_names`, folded (P1744). The press is the yes card's (the check runs the project's own tests and writes its record).
 import { HeldCall } from "./held_call";
-import { paintScreen, wordOf, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
+import { paintScreen, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
 import { yesButtons } from "./yes_card";
 import type { EnvelopeView } from "./envelope_view";
-import { elFor, objOf, rowsOf, text, valueOf } from "./view_parts";
+import { elFor, objOf, rowsOf, text, valueOf, wordOf } from "./view_parts";
 
 type Words = Record<string, string | undefined>;
 type El = ReturnType<typeof elFor>;

@@ -5,8 +5,8 @@ body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background:
 #journey .home-dev { margin-left: var(--space-l); }
 #journey input[type="text"], #journey input[type="number"], #journey input[type="search"], #journey select, #journey textarea { min-height: 36px; padding: 6px 10px; border: 1px solid var(--edge); border-radius: var(--radius-button); background: var(--bg); color: var(--ink); font: 14px system-ui, sans-serif; }
 #journey :is(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-#journey form > button[type="submit"], #journey .keep, #journey .yes-card button:first-of-type:not(:last-of-type), #journey .removal button:first-of-type { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
-#journey form > button[type="submit"]:hover, #journey .keep:hover, #journey .yes-card button:first-of-type:not(:last-of-type):hover, #journey .removal button:first-of-type:hover { background: #2B3038; }
+#journey form > button[type="submit"], #journey .keep, #journey .yes-card button:first-of-type:not(:last-of-type):not(.image-run), #journey .removal button:first-of-type { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
+#journey form > button[type="submit"]:hover, #journey .keep:hover, #journey .yes-card button:first-of-type:not(:last-of-type):not(.image-run):hover, #journey .removal button:first-of-type:hover { background: #2B3038; }
 #step { font: 600 13px system-ui, sans-serif; font-variant-numeric: tabular-nums; color: #5B6270; margin: 0 0 0.25rem; }
 /* the box's height is set by screen.ts to the tallest step's at the current width: nothing is cut */
 .words { font-size: 17px; font-weight: bold; line-height: 24px; margin: 0 0 1rem; white-space: pre-line; }
@@ -240,7 +240,9 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .check-block details.unused { margin-top: 6px; font-size: 12px; }
 #journey .check-block details.unused summary { color: var(--muted); cursor: pointer; }
 #journey .check-run, #journey .image-run, #journey .scenario-run { background: #18794E; color: #FFFFFF; }
-#journey .image-next button { background: #18794E; color: #FFFFFF; }
+#journey .image-chips { padding-left: 0; }
+#journey .image-chips .chip { align-items: center; }
+#journey .image-next li > button:first-child { background: #18794E; color: #FFFFFF; }
 #journey .check-cancel, #journey .image-cancel { background: transparent; color: #18794E; border: 1px solid #18794E; }
 /* The design checks page (P1790): a verdict, a counts line and a row for each check. A tick is green, a dash and a question mark are grey (never a pass), a problem is red. */
 #journey .check-blocks.design { display: block; min-height: 7em; padding: 8px 12px; }

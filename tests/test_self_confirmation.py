@@ -230,6 +230,7 @@ MAY_READ = {
     "flow_codes.STALE_REQUIREMENTS": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
     "checks_reading.PIN_NAMES_NOW": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
     "wired_board.REWIRE_NOW": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
+    "flow_codes.IDEA_NOW": STRUCTURE + ": the home's sentence for no goal, which the needs note must start with the page words of (P1758)",
     "page_words.NOW_ON_PAGE": STRUCTURE + ": each sentence the guide chooses, which the page words must each answer (P1733); the page words are the expectation, as literals" ,
 }
 
