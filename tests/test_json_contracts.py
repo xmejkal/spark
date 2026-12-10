@@ -170,7 +170,7 @@ class EveryJsonPayloadKeepsItsShapeTest(unittest.TestCase):
     def test_check_firmware(self):
         # P59, P1208: this project holds no firmware/ folder, so the shape is the could-not-run one, with its `modules` empty.
         self._check("check_firmware", lambda: check_firmware.main(["--project", str(self.project), "--json"]),
-                    ["data", "envelope", "next", "notes", "op", "problems", "status", "tool", "truncated", "unchecked"])
+                    ["data", "envelope", "next", "op", "problems", "status", "tool", "truncated", "unchecked"])
 
     def test_check_firmware_a_module_not_imported(self):
         # P684 (W6-F2): such an entry gains `code`; an imported one keeps its three keys
@@ -178,7 +178,7 @@ class EveryJsonPayloadKeepsItsShapeTest(unittest.TestCase):
         firmware.mkdir()
         (firmware / "broken.py").write_text("raise KeyError('k')\n")
         payload = self._check("check_firmware", lambda: check_firmware.main(["--project", str(firmware.parent), "--json"]),
-                              ["data", "envelope", "next", "notes", "op", "problems", "status", "tool", "truncated", "unchecked"])
+                              ["data", "envelope", "next", "op", "problems", "status", "tool", "truncated", "unchecked"])
         self.assertEqual(sorted(payload["data"]["modules"][0]), ["code", "detail", "module", "status"])
         self.assertEqual(payload["data"]["modules"][0]["code"], "import_failed")
 

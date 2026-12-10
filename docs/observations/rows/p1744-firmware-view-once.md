@@ -17,13 +17,16 @@ points override the plan's text. This file holds the acted, raised and rejected 
 | 10 | json.md and firmware-codes.md did not define `in_map` or say which keys are answer only | Sonnet lens | acted | both name `used_names` (kept in the record) and `heading_on_page`, `unused_names`, `unused_on_page` (answer only); `test_json_contracts.py` pins no `pin_map` keys, so it has nothing to change |
 | 11 | the fold said "other names" where the heading says "pin names" | Sonnet lens | acted | "N other pin name(s) in pins.py" in `pin_map_uses.py`, its tests, the fixtures and the golden |
 | 12 | the heading assertion at `test_check_firmware.py:263` repeated the whole-dict check | Sonnet lens | acted | dropped; the exact `pin_map` test compares it |
-| 13 | drop the `found` mark | Sonnet lens | rejected | for now: the card asks for the used pins marked; the Chrome look judges the chip word |
-| 14 | a `with_page_words` helper for the answer | Sonnet lens | dropped | because the two lines are correct and covered by `test_the_answer_has_the_pin_maps_page_words_and_the_record_has_none` |
+| 13 | drop the `found` mark | Sonnet lens | rejected | because the Chrome look matches the chosen board, which marks each used chip (row 17) |
+| 14 | a `with_page_words` helper for the answer | Sonnet lens | rejected | dropped because the two lines are correct and covered by `test_the_answer_has_the_pin_maps_page_words_and_the_record_has_none` |
 | 15 | anything reads `data-check-used` | refuter | rejected | a search finds no reader left in `screens/`, the docs or the tests |
 | 16 | "Firmware uses 0 pin names" with no `pins.py` | refuter | rejected | not a regression: the page said "0 used" before; the plan's choice 4 names these words |
+| 17 | the Chrome look on `feb2aa23f` | spark-artifact | acted | passed and matches the chosen board; the frames are in spark-looks/p1744-look-2026-12-10 |
+| 18 | the firmware red lines still say `check_firmware.py` and `--keep` on `--web` | Chrome look | raised | a comment on P1832 [#2619](https://github.com/xmejkal/spark/issues/2619) |
 
 ## Changed test expectations
 
 - `tests/test_pin_map_uses.py`: the exact `to_data` dict gains `used_names` (the card orders the contract change).
 - `tests/test_check_firmware.py`: the no-tests test expects `notes` None (was the note); the exact `pin_map` gains the page words; the record test compares the answer's `pin_map` without the page words (the record never holds them).
 - `screens/tests/check_view.test.ts`: the "2 used" assertions become the heading "Firmware uses 2 pin names" and the marked chips; the `missing` list assertion becomes "no second list"; the old reaction-game fixture's test asserts the pin block holds only its title.
+- `tests/test_json_contracts.py`: the two `check_firmware` shape tests drop `notes` from the top-level keys, because a project with no `tests/` no longer has a note (row 1). It is a contract change that the PR names.
