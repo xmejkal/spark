@@ -13,6 +13,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import shutil
 import signal
 import socket
@@ -2378,9 +2379,21 @@ class WebRunPolicyTest(ScratchStore):
         python = str(home / ".pyenv" / "bin" / "python3")
         agent = {"op": "requirements", "argv": ["--requirements", str(project), "--replies", "<your replies file>"], "why": "for the agent", "effects": [], "needs_yes": False}
         envelope = rules.for_host({"data": {"commands": [[python, "-m", "esptool", "write-flash", "<project>/sim/x.bin", str(home)]]}, "next": [agent]}, home, scripts)
-        self.assertEqual(envelope["data"]["commands"], [['"$HOME"/.pyenv/bin/python3', "-m", "esptool", "write-flash", "<project>/sim/x.bin", '"$HOME"']])
+        self.assertEqual(envelope["data"]["commands"], [['"$HOME"/.pyenv/bin/python3', "-m", "esptool", "write-flash", "'<project>/sim/x.bin'", '"$HOME"']])  # P1819: shell_word quotes the `<`
         self.assertEqual(envelope["next"], [])
         self.assertNotIn(str(home), json.dumps(envelope))
+
+    def test_each_shown_deploy_word_is_shell_quoted_so_a_pasted_line_runs_as_shown_P1819(self):
+        home = Path(self.store.name) / "home"
+        (home / "scripts").mkdir(parents=True)
+        project = home / "p"
+        shutil.copytree(GOLDEN, project)
+        rules = calls.policy(make_policy=calls.WebPolicy(str(project)))
+        words = [str(home / "My $(touch x) 'Board'" / "sim" / "x.bin"), "=x", str(Path(self.store.name) / "out side" / "y.bin")]
+        shown = rules.for_host({"data": {"commands": [words]}, "next": []}, home, home / "scripts")["data"]["commands"][0]
+        line = " ".join(shown)
+        self.assertEqual(shlex.split(line), [words[0].replace(str(home), "$HOME", 1), "=x", words[2]])  # shlex does not expand $HOME
+        self.assertNotIn(str(home), line)
 
     def test_a_passing_dry_run_s_paid_step_carries_the_line_to_paste_from_a_checkout_in_the_home_folder(self):
         """P1691 fix 16: the paid run is a line to copy. It comes from `renderers.copy_line`, so it is None where the checkout lies outside the home folder (a worktree under /tmp)."""
