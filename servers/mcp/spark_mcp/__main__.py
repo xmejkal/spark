@@ -20,6 +20,8 @@ from mcp.server.transport_security import TransportSecuritySettings
 from starlette.responses import HTMLResponse, JSONResponse
 from starlette.routing import Route
 
+from spark.core.text_style import is_terminal
+from spark.records import store
 from spark_mcp import calls
 from spark_mcp.authenticator import AuthMiddleware, BearerToken
 from spark_mcp.http_settings import HttpTransportSettings, WebProject
@@ -132,7 +134,7 @@ def progress(request, make_policy):
     return JSONResponse(calls.web_progress(make_policy))
 
 
-def serve_web(settings, project, log_level="warning"):
+def serve_web(settings, project, log_level="warning", url_file=None):
     """Serve spark's journey to a browser (P1687, P1688): the bundle at `/`, and the same server at /mcp, stateless and JSON, on
     every tool (deploy as its dry run) for `project` alone (`calls.WebPolicy`), behind a token made for this start, which goes in the address's fragment.
     Host and Origin are the start's own port. The port is bound before the browser opens, so the page's first request waits for it."""
@@ -147,9 +149,18 @@ def serve_web(settings, project, log_level="warning"):
     except OSError as taken:
         parser().error("--web cannot listen on port %d: %s" % (settings.port, taken.strerror))
     url = settings.web_url(token)
-    print("spark in a browser: %s (the token in it is this start's; Ctrl-C stops the server)" % url, file=sys.stderr)
+    shown = is_terminal(sys.stderr)
+    if url_file is not None:
+        try:
+            store.write_file(url_file, url + "\n", private=True)  # the one place the token goes besides a terminal; no browser opens
+        except (OSError, store.StoreError) as unwritten:
+            parser().error("--url-file cannot write %s: %s" % (url_file, unwritten))
+    opened = url_file is None and webbrowser.open(url)
+    line, stops = settings.web_start_line(token, shown, opened, url_file)
+    print(line, file=sys.stderr)
     sys.stderr.flush()
-    webbrowser.open(url)
+    if stops:
+        sys.exit(2)
     config = uvicorn.Config(AuthMiddleware(app, BearerToken(token), open_paths=("/",)), access_log=False, log_level=log_level)
     uvicorn.Server(config).run(sockets=[bound])
 
@@ -168,7 +179,8 @@ def parser():
                         "changes on each start and is printed once to stderr, and only with the bearer token (make it with --make-token)")
     one_job.add_argument("--web", action="store_true", help="serve spark's journey to a browser on 127.0.0.1, for the one project of "
                         "--project: every served tool (%s as their dry runs only), from where the project stands (show-flow) to the board and the "
-                        "firmware check; opens http://127.0.0.1:PORT/#TOKEN, with a token made for this start (no Keychain token)" % " and ".join(sorted(calls.WEB_DRY_ONLY)))
+                        "firmware check; opens http://127.0.0.1:PORT/#TOKEN, with a token made for this start (no Keychain token), shown on stderr only in a "
+                        "terminal (see --url-file)" % " and ".join(sorted(calls.WEB_DRY_ONLY)))
     one_job.add_argument("--online", action="store_true", help="start the tunnel (--tunnel) to the port and "
                         "serve --http behind it, in one process: needs a token (--make-token), puts the connector URL on the clipboard and in a "
                         "0600 file in the store, and shows it on stderr only in a terminal; stops at the time limit, on Ctrl-C, or with --online-stop")
@@ -179,6 +191,9 @@ def parser():
                         "copy it; only in a terminal (the environment variable SPARK_MCP_TOKEN, a token of 32 or more characters, wins over the Keychain)")
     one_job.add_argument("--revoke-token", action="store_true", help="remove the token from the Keychain; --http then refuses to start, and a running --http server refuses within about 5 seconds")
     built.add_argument("--project", help="with --web: the folder of a built project (it holds requirements.json); the page runs on it alone")
+    built.add_argument("--url-file", metavar="PATH", help="with --web: write the address with this start's token to PATH (mode 0600) and never to stderr; no "
+                       "browser opens, and the caller opens the address. Without it the token is shown on stderr only in a terminal, else the browser "
+                       "opens with it, or the start stops with 2")
     built.add_argument("--minutes", type=positive_int, help="with --online: how long it stays online (default: 60)")
     built.add_argument("--tunnel", choices=sorted(TUNNELS), help="with --online: the tunnel (default: the setting SPARK_MCP_TUNNEL, else localhost.run). funnel is Tailscale "
                        "Funnel, with a fixed host, so a claude.ai connector is added once (needs Tailscale signed in and Funnel on). "
@@ -201,6 +216,8 @@ def main(argv=None):
         sys.exit(make_path(KeychainToken(account=PATH_ACCOUNT), sys.stderr))
     if arguments.project is not None and not arguments.web:
         parser().error("--project is for --web only")
+    if arguments.url_file is not None and not arguments.web:
+        parser().error("--url-file is for --web only")
     if arguments.online_stop:
         sys.exit(OnlineStopper(OnlineState()).stop(sys.stderr))
     if (arguments.minutes is not None or arguments.tunnel is not None) and not arguments.online:
@@ -217,7 +234,7 @@ def main(argv=None):
         project = WebProject(arguments.project)
         if project.refusal():
             parser().error(project.refusal())
-        serve_web(settings, str(project.folder), arguments.log_level)
+        serve_web(settings, str(project.folder), arguments.log_level, arguments.url_file)
         return
     if arguments.online and arguments.allowed_hosts:
         parser().error("--online reads its tunnel's host, so --allow-host is for --http only")

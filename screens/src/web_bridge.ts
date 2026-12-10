@@ -47,7 +47,7 @@ export class WebBridge {
       this.win.history.replaceState(null, "", this.win.location.pathname + this.win.location.search);
     }
     this.token = this.win.sessionStorage.getItem(TOKEN_KEY);
-    if (!this.token) throw new Error("no token: open the address that python -m spark_mcp --web printed");
+    if (!this.token) throw new Error("no token: start python -m spark_mcp --web in your own terminal and open the address it prints");
     const surface = new URLSearchParams(this.win.location.search).get("surface");
     if (!surface) return { board: false };
     const args: Record<string, unknown> = { project: "", surface };

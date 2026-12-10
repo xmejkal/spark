@@ -59,7 +59,7 @@ server another store than the default. The venv stays in the default store whate
 | the Operations whose dry run is a tool of its own, `<op>-preview` (today `add-surface`, `edit-layout`, `needs-set`, `pick`, `requirements` and `drawer-set`) | `PREVIEWED` in `calls.py` | code |
 | the transport | stdio; Streamable HTTP with `--http`; a browser's page with `--web` | the command |
 | the project of `--web` | none: `--web` refuses to start without `--project`, on a folder with no `requirements.json`, or on one that is not on the store's list of projects (its refusal names the `init_project.py --project` line that lists it) | the command (`--project`) |
-| the token of `--web` | a new one on each start (`secrets.token_urlsafe(32)`), in the address's fragment; never the Keychain's or `SPARK_MCP_TOKEN` | code |
+| the token of `--web` | a new one on each start (`secrets.token_urlsafe(32)`), in the address's fragment, on stderr in a terminal only (or in the 0600 file of `--url-file`); never the Keychain's or `SPARK_MCP_TOKEN` | code |
 | the port of `--http` and `--online` | 3917 | the command (`--port`) |
 | the tunnel's host | none | the command (`--allow-host HOST`, repeatable, exact) |
 | the tunnel of `--online` | `localhost.run` | your environment (`SPARK_MCP_TUNNEL`, such as `funnel`), and the command for one run (`--tunnel`) |
@@ -122,9 +122,12 @@ flowchart LR
 SPARK_HOME=<a store> PYTHONPATH=<repo>/servers/mcp <store>/venvs/mcp/bin/python -m spark_mcp --web --project <a built project>
 ```
 
-The start line prints `http://127.0.0.1:3917/#<token>` and opens it in the default browser (`BROWSER` names another, as Python's
-`webbrowser` reads it). Add `?surface=perfboard` before the `#` for a project's perfboard. Ctrl-C stops the server, and the token
-dies with it. `--port` sets the port; `--host` takes 127.0.0.1, localhost or ::1.
+In a terminal, the start line prints `http://127.0.0.1:3917/#<token>` and opens it in the default browser (`BROWSER` names another, as
+Python's `webbrowser` reads it). Add `?surface=perfboard` before the `#` for a project's perfboard (in a terminal only). Not in a terminal
+(an agent's pipe), the line holds the bare address and no token (P1819): the browser opens with it, and if no browser opens the start stops
+with 2, so start it in your own terminal. `--url-file PATH` is the opt-in for a caller that must read the address: it writes the full address
+with its token to PATH (mode 0600), never to stderr, and opens no browser. Ctrl-C stops the server, and the token dies with it. `--port` sets
+the port; `--host` takes 127.0.0.1, localhost or ::1.
 
 - **One project per start.** The page names no project, and the server fills in its own (`WebRunPolicy` in `policy.py`): the page
   holds no path, and the tool list names no project place. Each Operation says its project places (`project_places`, static) and what it fills in

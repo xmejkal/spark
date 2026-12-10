@@ -126,6 +126,29 @@ class HttpTransportSettingsTest(unittest.TestCase):
         self.assertEqual(settings.web_url("t" * 43), "http://127.0.0.1:4000/#" + "t" * 43)
         self.assertEqual(HttpTransportSettings(host="::1", port=4000).web_url("t"), "http://[::1]:4000/#t")
 
+    def test_the_web_start_line_shows_the_token_only_to_a_terminal_and_stops_when_nothing_can_open_P1819(self):
+        settings, token = HttpTransportSettings(port=4000), "tok" + "e" * 40
+        line, stops = settings.web_start_line(token, shown=True, opened=False)
+        self.assertIn("http://127.0.0.1:4000/#" + token, line)
+        self.assertFalse(stops)
+        line, stops = settings.web_start_line(token, shown=False, opened=True)
+        self.assertIn("opened in your browser", line)
+        self.assertFalse(stops)
+        line, stops = settings.web_start_line(token, shown=False, opened=False)
+        self.assertIn("your own terminal", line)
+        self.assertTrue(stops)
+        for shown, opened in ((False, True), (False, False)):
+            self.assertNotIn(token, settings.web_start_line(token, shown, opened)[0])
+            self.assertNotIn("#", settings.web_start_line(token, shown, opened)[0])
+
+    def test_a_url_file_start_names_the_file_and_never_shows_the_token_even_in_a_terminal_P1819(self):
+        settings, token = HttpTransportSettings(port=4000), "tok" + "e" * 40
+        for shown in (True, False):
+            line, stops = settings.web_start_line(token, shown, opened=False, url_file="/scratch/url.txt")
+            self.assertIn("/scratch/url.txt", line)
+            self.assertNotIn(token, line)
+            self.assertFalse(stops)
+
     def test_the_urls(self):
         settings = HttpTransportSettings(port=4000, secret="abc")
         self.assertEqual(settings.local_url(), "http://127.0.0.1:4000/abc/mcp")
@@ -2731,14 +2754,19 @@ class WebRoundTripTest(unittest.TestCase):
         cls.variable_token = secrets.token_urlsafe(32)  # a Keychain or variable token is never the page's
         env = dict(os.environ, SPARK_HOME=cls.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"), BROWSER="true", SPARK_MCP_TOKEN=cls.variable_token)
         cls.log = Path(cls.store.name) / "server.stderr"
+        cls.url_file = Path(cls.store.name) / "web-url.txt"  # P1819: the start's address with its token, the only place it is written; no browser opens
         with open(cls.log, "w") as stderr:
             cls.process = subprocess.Popen([str(VENV_PYTHON), "-m", "spark_mcp", "--web", "--project", str(cls.project), "--port", str(cls.port),
-                                            "--log-level", "info"], stdout=stderr, stderr=stderr, text=True, env=env, cwd=str(ROOT))
+                                            "--url-file", str(cls.url_file), "--log-level", "info"], stdout=stderr, stderr=stderr, text=True, env=env, cwd=str(ROOT))
         HttpRoundTripTest.wait_until_up.__func__(cls)
-        match = re.search(r"(http://127\.0\.0\.1:\d+)/#(\S+)", cls.log.read_text())
+        for _ in range(100):
+            if cls.url_file.exists() and cls.url_file.read_text().endswith("\n"):
+                break
+            time.sleep(0.1)
+        match = re.search(r"(http://127\.0\.0\.1:\d+)/#(\S+)", cls.url_file.read_text() if cls.url_file.exists() else "")
         if not match:
             cls.tearDownClass()
-            raise AssertionError("no start line: %s" % cls.log.read_text())
+            raise AssertionError("no url file: %s" % cls.log.read_text())
         cls.base, cls.token = match.group(1), match.group(2)
 
     @classmethod
@@ -2863,6 +2891,19 @@ class WebRoundTripTest(unittest.TestCase):
     def test_the_log_holds_no_token_after_the_start_line(self):
         self.client().call("show-layout", {"project": ""})
         self.assertNotIn(self.token, "\n".join(self.log.read_text().splitlines()[1:]))
+
+    def test_the_url_file_is_private_and_holds_the_token_and_no_output_does_P1819(self):
+        self.assertEqual(self.url_file.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(self.url_file.read_text(), "%s/#%s\n" % (self.base, self.token))
+        log = self.log.read_text()
+        self.assertNotIn(self.token, log)  # the whole log, the start line too
+        self.assertIn(str(self.url_file), log.splitlines()[0])
+
+    def test_url_file_is_for_web_only_P1819(self):
+        said = subprocess.run([str(VENV_PYTHON), "-m", "spark_mcp", "--url-file", str(self.url_file)], capture_output=True, text=True, timeout=20,
+                              env=dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp")), cwd=str(ROOT), stdin=subprocess.DEVNULL)
+        self.assertEqual(said.returncode, 2, said.stderr)
+        self.assertIn("--url-file is for --web only", said.stderr)
 
     def run_web(self, *flags):
         env = dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"), BROWSER="true")
