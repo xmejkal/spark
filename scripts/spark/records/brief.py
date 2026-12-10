@@ -44,9 +44,9 @@ BRIEF_FILE = ".spark/project.json"
 
 
 def has_brief(project):
-    """Whether this project folder holds its brief: `.spark/project.json` is a file, and `.spark` is no symlink (P1842, so the gate of `--web` never follows a link out)."""
+    """Whether this project folder holds its brief: `.spark/project.json` is a file, and neither it nor `.spark` is a symlink (P1842, so the gate of `--web` never follows a link out)."""
     folder = Path(project)
-    return not (folder / ".spark").is_symlink() and (folder / BRIEF_FILE).is_file()
+    return not (folder / ".spark").is_symlink() and not (folder / BRIEF_FILE).is_symlink() and (folder / BRIEF_FILE).is_file()
 
 
 @dataclass(frozen=True)

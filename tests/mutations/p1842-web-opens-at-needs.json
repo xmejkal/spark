@@ -20,7 +20,7 @@
  {
   "file": "servers/mcp/spark_mcp/http_settings.py",
   "name": "P1842: the home folder or above it is not refused (test_mcp_server.WebProjectTest.test_the_home_folder_a_folder_above_it_the_store_and_the_checkout_are_refused_P1842)",
-  "find": "            if self.folder == place or self.folder in place.parents:",
+  "find": "            if any(self._same(self.folder, each) for each in (place.resolve(), *place.resolve().parents)):",
   "replace": "            if False:"
  },
  {
@@ -32,13 +32,25 @@
  {
   "file": "scripts/spark/records/brief.py",
   "name": "P1842: a directory named project.json is a brief (test_brief.HasBriefTest.test_a_file_is_a_brief_and_nothing_else_is)",
-  "find": "return not (folder / \".spark\").is_symlink() and (folder / BRIEF_FILE).is_file()",
-  "replace": "return not (folder / \".spark\").is_symlink() and (folder / BRIEF_FILE).exists()"
+  "find": "and (folder / BRIEF_FILE).is_file()",
+  "replace": "and (folder / BRIEF_FILE).exists()"
  },
  {
   "file": "scripts/spark/records/brief.py",
   "name": "P1842: a linked .spark holds a brief (test_brief.HasBriefTest.test_a_spark_folder_that_is_a_link_holds_no_brief)",
   "find": "return not (folder / \".spark\").is_symlink() and ",
   "replace": "return "
+ },
+ {
+  "file": "servers/mcp/spark_mcp/http_settings.py",
+  "name": "P1842: a place is compared as text, so another case passes (test_mcp_server.WebProjectTest.test_the_home_folder_a_folder_above_it_the_store_and_the_checkout_are_refused_P1842)",
+  "find": "            return os.path.samefile(folder, other)",
+  "replace": "            return Path(folder) == Path(other)"
+ },
+ {
+  "file": "scripts/spark/records/brief.py",
+  "name": "P1842: a linked project.json is a brief (test_brief.HasBriefTest.test_a_project_json_that_is_a_link_is_no_brief)",
+  "find": " and not (folder / BRIEF_FILE).is_symlink()",
+  "replace": ""
  }
 ]

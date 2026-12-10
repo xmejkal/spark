@@ -2805,6 +2805,10 @@ class WebProjectTest(ScratchStore):
                 with self.subTest(given=str(given)):
                     self.assertIn("no one project's folder", WebProject(str(given)).refusal())
             self.assertNotIn("no one project's folder", WebProject(str(home / "work")).refusal())
+            upper = Path(str(home).upper())  # a path in another case: one folder on a case-insensitive file system
+            if upper.exists():
+                with self.subTest(given=str(upper)):
+                    self.assertIn("no one project's folder", WebProject(str(upper)).refusal())
 
 
 class WebOnABriefOnlyProjectTest(ScratchStore):

@@ -135,6 +135,13 @@ class HasBriefTest(unittest.TestCase):
         (folder / ".spark").symlink_to(real)
         self.assertFalse(has_brief(folder))
 
+    def test_a_project_json_that_is_a_link_is_no_brief(self):
+        real, folder = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+        (real / "x.json").write_text("{}")
+        (folder / ".spark").mkdir()
+        (folder / ".spark" / "project.json").symlink_to(real / "x.json")
+        self.assertFalse(has_brief(folder))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3,6 +3,7 @@ call, this holds the rules of the address. It serves loopback only: a tunnel is 
 stand against a tunnel: the secret path (new on each start unless the caller gives one: `--online` keeps its own), and the bearer token (`authenticator`, P1581). The SDK's Host check
 is a DNS-rebinding guard, not a tunnel guard."""
 
+import os
 import secrets
 import shlex
 from pathlib import Path
@@ -126,7 +127,14 @@ class WebProject:
     def _shared_place(self):
         """The name of the place that the folder is or lies above (the home folder, the store, spark's checkout), or None."""
         for name, place in (("the home folder or above it", Path.home()), ("the store or above it", store.home()), ("spark's checkout or above it", CHECKOUT)):
-            place = place.resolve()
-            if self.folder == place or self.folder in place.parents:
+            if any(self._same(self.folder, each) for each in (place.resolve(), *place.resolve().parents)):
                 return name
         return None
+
+    @staticmethod
+    def _same(folder, other):
+        """Whether both are one folder by file identity, so a path in another case on a case-insensitive file system is the same; False when one is missing."""
+        try:
+            return os.path.samefile(folder, other)
+        except OSError:
+            return False
