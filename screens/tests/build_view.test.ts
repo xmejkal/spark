@@ -208,6 +208,19 @@ test("the Build button is ready on the form and the yes stage, disabled when bus
   expect(p.root.find("build-again").length).toBe(1);
 });
 
+test("P1852: a press that opens the build while it runs shows the disabled Build and no yes words", async () => {
+  const p = page(() => "wait");
+  await ready(p);
+  const built = p.screen.yes();
+  await settle();
+  p.screen.open("show-flow");
+  p.screen.open("build-board", true);
+  await settle();
+  expect([p.root.find("yes-says").length, p.root.find("build-run")[0].disabled, p.root.find("build-cancel").length]).toEqual([0, true, 0]);
+  p.runner.waiting[0](answer());
+  await built;
+});
+
 test("Build again ends on the yes stage with no field asked for", async () => {
   const p = page(() => answer());
   await ready(p);

@@ -11,12 +11,12 @@ const fixture = () => JSON.parse(readFileSync(join(import.meta.dir, "fixtures", 
 const WORDS = { refused: "Not passed on.", imageStopped: "Stopped.", imageRun: "Make the image", imageAgain: "Again", imageWaiting: "Waiting", cancel: "Cancel", yesSays: "{effects}: {project}", yesFills: "Touches", outcomeWritten: "Done. {status}", imageEmpty: "Before: no image yet.", imageMicropython: "MicroPython", imageFilesystem: "Your files", imageMicropythonAt: "bytes {from} to {to}", imageFilesystemAt: "start at byte {at}", yesFillFiles: "Files read from", yesFillOutput: "Image written to" };
 
 class Gate implements OperationRunner {
-  constructor(private answer: () => RunResult) {}
+  constructor(private answer: () => RunResult | Promise<RunResult>) {}
   available = () => true;
   onChanged = () => {};
   async run(): Promise<RunResult> { return this.answer(); }
 }
-function page(answer: () => RunResult) {
+function page(answer: () => RunResult | Promise<RunResult>) {
   const root = new El("section");
   root.attached = true;
   root.dataset = { ...WORDS };
@@ -63,6 +63,25 @@ test("a refusal shows its findings first, keeps the slot dashed and draws no bar
   expect(order.indexOf(p.root.find("findings")[0])).toBeLessThan(order.indexOf(p.root.find("image-slot")[0]));
   expect(p.root.find("image-slot")[0].has("before")).toBe(true);
   expect(p.root.find("image-bar").length).toBe(0);
+});
+
+test("P1852: a press that opens the tool while the image builds shows the working button, not a live yes card", async () => {
+  let land: (r: RunResult) => void = () => {};
+  let calls = 0; // the first call is the run: the yes card has no preview behind it
+  const p = page(() => (++calls === 1 ? new Promise<RunResult>((r) => (land = r)) : ok()));
+  p.screen.open("flash-image");
+  await p.screen.submit({});
+  const out = p.screen.yes();
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+  p.screen.open("show-flow");
+  p.screen.open("flash-image", true);
+  for (let i = 0; i < 20; i++) await Promise.resolve();
+  const buttons = (key: string) => p.root.withData(key).filter((e) => e.name === "button");
+  expect([p.root.find("yes-says").length, buttons("imageRun").length]).toEqual([0, 0]);
+  expect([buttons("imageWorking").length, buttons("imageWorking")[0].disabled]).toEqual([1, true]);
+  land(ok());
+  await out;
+  expect([p.root.find("image-name").length, buttons("imageAgain").length]).toEqual([1, 1]);
 });
 
 test("write_running disables the button", async () => {

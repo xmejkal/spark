@@ -116,13 +116,32 @@ test("a switch away and back during a run shows the working state, then the answ
   await settle();
   p.screen.open("show-flow");
   p.screen.open("check-firmware");
-  expect(p.root.withData("checkWorking").length).toBe(1);
+  const working = p.root.withData("checkWorking").filter((e) => e.name === "button"); // the disabled button, no yes card (P1852; the old count of 1 was the reserved row)
+  expect([working.length, p.root.find("yes-says").length]).toEqual([1, 0]);
   p.runner.waiting[0](ran(fixture("check-firmware.reaction-game.json")));
   await settle();
   expect(p.root.find("check-block").length).toBe(3);
   expect(p.root.find("outcome")[0].textContent).toBe("Done. ok"); // the answer state with its done word
   expect(p.root.withData("checkAgain").filter((e) => e !== p.root).length).toBe(1);
   expect(p.root.find("yes-says").length).toBe(0);
+});
+
+test("P1852: a press that opens the check while it runs shows the working button, not a live yes card", async () => {
+  const p = page(() => "wait");
+  p.screen.open("check-firmware");
+  await p.screen.submit({});
+  const out = p.screen.yes();
+  await settle();
+  p.screen.open("show-flow");
+  p.screen.open("check-firmware", true);
+  await settle();
+  const buttons = (key: string) => p.root.withData(key).filter((e) => e.name === "button");
+  expect([p.root.find("yes-says").length, buttons("checkRun").length]).toEqual([0, 0]);
+  expect([buttons("checkWorking").length, buttons("checkWorking")[0].disabled]).toEqual([1, true]);
+  p.runner.waiting[0](ran(fixture("check-firmware.reaction-game.json")));
+  await out;
+  await settle();
+  expect(buttons("checkAgain").length).toBe(1);
 });
 
 test("write_running disables Check again", async () => {
