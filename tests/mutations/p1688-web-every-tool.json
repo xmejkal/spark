@@ -104,7 +104,7 @@
  {
   "file": "screens/src/tool_screen.ts",
   "name": "P1688: a drawn answer's scene is dumped in the journey too (screens/tests/tool_screen.test.ts, a tool that an App draws)",
-  "find": "const answer = drawn ? { ...view, data: [] } : view;",
+  "find": "const answer = drawn ? { ...view, data: [], findings: isRefusedMove(ran.structured) ? null : view.findings } : view;",
   "replace": "const answer = view;"
  },
  {

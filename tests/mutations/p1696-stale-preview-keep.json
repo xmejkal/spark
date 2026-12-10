@@ -128,7 +128,7 @@
  {
   "file": "screens/src/keep.ts",
   "name": "P1696: the new preview shows no refusal's words (keep.test, withRefusal)",
-  "find": "refusal === null ? preview : { ...preview, refused: refusal }",
+  "find": "refusal === null ? preview : { ...preview, refused: preview.status === \"ok\" ? refusal : refusal.slice(0, 1) }",
   "replace": "preview"
  },
  {
