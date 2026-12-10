@@ -648,6 +648,14 @@ class TheChoicesRefuseWithTheirCodeTest(unittest.TestCase):
         self.assertTrue(str(broken.exception).endswith("— nothing written"), str(broken.exception))
         self.assertFalse(self.personal.exists(), "nothing written")
 
+    def test_a_reader_of_a_tools_file_sees_the_old_choice_whole_while_it_is_written(self):
+        """P1817: the file is replaced by a rename, so a reader that has it open reads the old one whole."""
+        tool_finder.choose(["x", "on"], True, self.personal)
+        with self.personal.open() as held:
+            tool_finder.choose(["x", "on"], False, self.personal)
+            self.assertIs(json.load(held)["x"]["on"], True)
+        self.assertIs(json.loads(self.personal.read_text())["x"]["on"], False)
+
     def test_turning_off_returns_the_sentence_main_prints_before_the_tool_is_said_off(self):
         def unregistered(argv, **kw):
             raise OSError("claude is not here")

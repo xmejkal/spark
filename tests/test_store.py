@@ -452,6 +452,28 @@ class OneWriterAtATimeTest(unittest.TestCase):
         self.assertEqual(writer.wait(timeout=60), 0)
         self.assertTrue((self.home / "drawer" / "a-probe.json").exists())
 
+    def test_a_tool_choice_waits_while_another_holds_the_store(self):
+        """P1817: a choice reads and writes the tools file in one step, so two at once lose neither."""
+        with store.locked():
+            writer = subprocess.Popen([sys.executable, str(SCRIPTS / "tools.py"), "--new",
+                                       'my-sim={"kind": "path", "exe": "my-sim", "meets": []}'],
+                                      env=dict(os.environ), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            time.sleep(1.5)
+            self.assertFalse((self.home / "tools.json").exists(), "it wrote while another held the store")
+        self.assertEqual(writer.wait(timeout=60), 0)
+        self.assertIn("my-sim", json.loads((self.home / "tools.json").read_text()))
+
+    def test_a_tool_choice_the_store_refuses_is_one_sentence_not_a_traceback(self):
+        """P1817: the choice takes the store's lock, so a store that cannot be made is a refusal tools.py answers."""
+        not_a_folder = Path(tempfile.mkdtemp()) / "file"
+        not_a_folder.write_text("x")
+        ran = subprocess.run([sys.executable, str(SCRIPTS / "tools.py"), "--new",
+                              'my-sim={"kind": "path", "exe": "my-sim", "meets": []}'],
+                             env=dict(os.environ, SPARK_HOME=str(not_a_folder)), capture_output=True, text=True, timeout=60)
+        self.assertEqual(ran.returncode, 2, ran.stderr)
+        self.assertNotIn("Traceback", ran.stderr)
+        self.assertIn("point SPARK_HOME at a folder", ran.stderr)
+
     def test_init_waits_while_another_holds_the_store_so_no_project_drops_off_the_list(self):
         """P1812: init reads the list and writes it whole, so it is one writer of the store."""
         project = Path(tempfile.mkdtemp()).resolve()

@@ -508,15 +508,17 @@ def settle_download(file, url, sha256, executable=False):
 
 
 def choose(field_path, value, where):
-    """Write one field (`["sigrok", "on"]` → true) into a tools file, keeping everything else in it."""
+    """Write one field (`["sigrok", "on"]` → true) into a tools file, keeping everything else in it. The read and the
+    write are one step under the store's lock, and the file is written whole (P1817), so two choices at once lose neither."""
     where = Path(where)
-    data = _read(where)
-    node = data
-    for key in field_path[:-1]:
-        node = node.setdefault(key, {})
-    node[field_path[-1]] = value
-    where.parent.mkdir(parents=True, exist_ok=True)
-    where.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    with store.locked():  # P1817
+        data = _read(where)
+        node = data
+        for key in field_path[:-1]:
+            node = node.setdefault(key, {})
+        node[field_path[-1]] = value
+        where.parent.mkdir(parents=True, exist_ok=True)
+        store.write_file(where, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
     return where
 
 
