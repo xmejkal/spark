@@ -16,16 +16,15 @@ from pathlib import Path
 from spark.bench.board_envelope import look_step
 from spark.bench.image_evidence import NO_SIMULATION_FLAG, evidence_for
 from spark.build.project_init import init_step
-from spark.checks.check_design import CheckDesign, design_step
+from spark.checks.check_design import design_step
 from spark.core.operation import READS, RUNS
-from spark.core.outcomes import RECORDED
 from spark.core.result import NextStep
 from spark.firmware.firmware_check import check_step
 from spark.firmware.firmware_scenario import paid_run_step, scenario_names
 from spark.firmware.image_builder import image_step
 from spark.firmware.scenario_run import image_in_sim
 from spark.flow import checks_reading, flow_codes
-from spark.flow.guide import image_fact
+from spark.flow.guide import gives_free_steps, image_fact
 from spark.flow.offer_steps import build_step, picks_step, whole
 from spark.records import store
 
@@ -73,10 +72,10 @@ def look_first_step(project, no_simulation):
 
 
 def free_steps(project, fact):
-    """The design checks first while the project holds no current check-design record, at any status (P1790: after a problem the firmware's step is
-    the first, and the record names the problem), then `firmware_free_steps`."""
-    design = checks_reading.read_check(project, CheckDesign.name)
-    return ([] if design.state == RECORDED and design.current else [design_step(project, FREE_DESIGN_WHY)]) + firmware_free_steps(project, fact)
+    """The design checks first (`checks_reading.design_step_first`, P1795): with no current check-design record, and after a problem until the
+    free checks of the firmware pass; then `firmware_free_steps`."""
+    first = checks_reading.design_step_first(project, checks_reading.read_firmware_check(project))
+    return ([design_step(project, FREE_DESIGN_WHY)] if first else []) + firmware_free_steps(project, fact)
 
 
 def firmware_free_steps(project, fact):
@@ -103,7 +102,7 @@ def simulate_steps(project, phase, guide=None):
     fact = image_fact(project).fact if phase.status in (flow_codes.NOT_STARTED, None) else None
     if fact == flow_codes.NO_SIM_FILES:
         return [build_step(project)]
-    if phase.status == flow_codes.NOT_STARTED or (phase.status is None and fact != flow_codes.RUN_FAILED):
+    if gives_free_steps(phase, fact):
         return free_steps(project, fact) + scenario_steps(project)
     return []
 

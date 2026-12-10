@@ -34,7 +34,7 @@ NO_IMAGE_FACT = ImageFact(None, None)
 UNREADABLE_FACT = ImageFact(None, firmware_codes.LOG_UNREADABLE)
 #: What the image's runs say that leaves the simulate open: a run failed on it, firmware changed after it, or none ran.
 OPEN_IMAGE_FACTS = (flow_codes.RUN_FAILED, flow_codes.IMAGE_OLDER, flow_codes.IMAGE_UNTESTED)
-#: The now phases after the wiring sheet, where NOW says the design checks' text while no check-design record is current (P1341).
+#: The now phases after the wiring sheet, where NOW says the design checks' text while no check-design record is current (P1341), or the current one found problems (P1795).
 NOWS_WITH_DESIGN_CHECKS = (flow_codes.FIRMWARE, flow_codes.SIMULATE, flow_codes.DEPLOY)
 
 
@@ -57,19 +57,30 @@ def no_model_phases(project, by_name):
     return {flow_codes.BUILD} | ({flow_codes.SIMULATE} if simulate and simulate.status in (flow_codes.NOT_STARTED, None) else set())
 
 
-def design_checks_of(project, now, ask=checks_reading.DESIGN_ASK_NOW):
+def gives_free_steps(phase, fact):
+    """True when the simulate `phase` (with the image's `fact`, a code of flow_codes or None) is open for the free steps and the scenario runs: not started,
+    or with no status and no failed run. The one rule of `phase_steps.simulate_steps` and of the page's press ask (P1795)."""
+    return phase.status == flow_codes.NOT_STARTED or (phase.status is None and fact != flow_codes.RUN_FAILED)
+
+
+def design_checks_of(project, now, ask=checks_reading.DESIGN_ASK_NOW, fix_ask=checks_reading.DESIGN_FIX_ASK_NOW):
     """The guide's `now.design_checks` (P1341): NOW's text of the design checks (`checks_reading.design_now_line`) on a now
     phase of NOWS_WITH_DESIGN_CHECKS, from the last build's record (`is_built`), else None. A breadboard or build now asks
     for a build first. It reads .spark/build.json once more, as `no_model_phases` does, and only on those now phases."""
     if now.phase not in NOWS_WITH_DESIGN_CHECKS:
         return None
-    return checks_reading.design_now_line(project, is_built(readable(BuildRecordStore(project).read, None)), ask)
+    return checks_reading.design_now_line(project, is_built(readable(BuildRecordStore(project).read, None)), ask, fix_ask)
 
 
-def with_design_page(project, now, said):
-    """`said`, the guide's now, with `design_checks_on_page` beside its `design_checks` when it has one: the same line in the page's words (P1733); the simulate's asks for the button below (P1790), the others for Claude."""
+def with_design_page(project, now, said, fact, firmware_check):
+    """`said`, the guide's now, with `design_checks_on_page` beside its `design_checks` when it has one: the same line in the page's words (P1733). It asks
+    for the button below (P1790, P1795) only on a simulate whose first step is Check the design (`checks_reading.design_step_first`) and which gives the
+    free steps (`gives_free_steps`, the image's `fact`: with no sim files the build is the step); else it asks Claude. `firmware_check` is the firmware's CheckRecord."""
     if said["design_checks"]:
-        said["design_checks_on_page"] = design_checks_of(project, now, page_words.DESIGN_PRESS_ON_PAGE if now.phase == flow_codes.SIMULATE else checks_reading.DESIGN_ASK_ON_PAGE)
+        pressed = now.phase == flow_codes.SIMULATE and fact.fact != flow_codes.NO_SIM_FILES and gives_free_steps(now, fact.fact) \
+            and checks_reading.design_step_first(project, firmware_check)
+        said["design_checks_on_page"] = design_checks_of(project, now, *((page_words.DESIGN_PRESS_ON_PAGE, page_words.DESIGN_FIX_PRESS_ON_PAGE) if pressed
+                                                                           else (checks_reading.DESIGN_ASK_ON_PAGE, checks_reading.DESIGN_FIX_ASK_NOW)))
     return said
 
 
@@ -491,7 +502,7 @@ def guide_of(project, phases, steps=count_steps, deploy=None, board=None):
     written = not (now and now.phase == flow_codes.SIMULATE) or bool(scenario_names(project))
     sentence = with_requirements_now(project, with_rewire_now(with_deploy_now(now_sentence(now, open_needs, fact, count, written), now, deploy), now, changes), now) \
         if now else None
-    said = with_design_page(project, now, dict(now_of(now, sentence, open_needs, count, changes), with_wiring=with_wiring(project, now, by_name, count), design_checks=design_checks_of(project, now))) if now else None
+    said = with_design_page(project, now, dict(now_of(now, sentence, open_needs, count, changes), with_wiring=with_wiring(project, now, by_name, count), design_checks=design_checks_of(project, now)), fact, check) if now else None
     # beside the firmware, the wiring is part of now
     breadboard_place = flow_codes.NOW_PLACE if two_jobs else flow_codes.DONE_PLACE if is_sheet_current(project, by_name) else None
     stations = with_start_not_seen(stations_of(phases, at, no_model, breadboard_place, has_no_picks(by_name)), deploy_reading.is_start_not_seen(deploy))

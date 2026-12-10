@@ -209,6 +209,20 @@ class FixesStayWithTheirProblemsTest(unittest.TestCase):
         self.assertEqual(len(result["fixes"]), len(result["problems"]))
         self.assertTrue(all(result["fixes"]))
 
+    def test_a_floating_input_names_its_component_and_a_vendor_problem_its_board_P1795(self):
+        """The parts list is the part of each problem (None for a check with none), in the order of `problems`."""
+        circuit = [{"type": "source_component", "source_component_id": "c1", "name": "U1", "ftype": "simple_chip"},
+                   {"type": "source_port", "source_port_id": "p1", "source_component_id": "c1", "name": "D4"}]
+        rules = {"must_not_float": [["U1", "D4"]]}
+        result = next(c for c in check.CHECKS if c.name == "rules-vs-netlist").run({"circuit": written("f.json", circuit), "rules": written("fr.json", rules)})
+        self.assertEqual((result["status"], result["parts"]), (check.PROBLEMS, ["U1"]))
+        from spark.checks import vendor_pins_check
+        self.addCleanup(setattr, vendor_pins_check, "check_board", vendor_pins_check.check_board)
+        vendor_pins_check.check_board = lambda *args, **kwargs: {"status": "problems", "board": "b1", "problems": ["x", "y"]}
+        vendor = next(c for c in check.CHECKS if c.name == "vendor-truth").run({"boards": ["b.json"]})
+        self.assertEqual(vendor["parts"], ["b1", "b1"])
+        self.assertNotIn("parts", check.CHECKS[1].run({"circuit": written("bad-drill3.json", a_header_drilled_too_small())}))
+
     def test_the_text_lines_do_not_change(self):
         result = check.CHECKS[1].run({"circuit": written("bad-drill2.json", a_header_drilled_too_small())})
         self.assertNotIn("drill at least", "\n".join(check.result_lines(result)))
@@ -1318,6 +1332,20 @@ class TheCheckRecordIsWrittenTest(unittest.TestCase):
         self.assertEqual((answer["written"], answer["not_written"]), (True, None))
         self.assertEqual(read.data, {})
         self.assertTrue(read.lines, read)
+
+    def test_a_run_with_problems_keeps_the_count_and_the_first_part_P1795(self):
+        from spark.checks.check_design import problem_data
+        self.assertEqual(problem_data([{"check": "a", "status": "ok"}]), {})
+        self.assertEqual(problem_data([{"check": "physics", "problems": ["a", "b"]}, {"check": "rules-vs-netlist", "problems": ["c"], "parts": ["U1"]}]),
+                         {"problems": 3, "first_part": None, "first_check": "physics"})
+        self.assertEqual(problem_data([{"check": "vendor-truth", "problems": ["a"], "parts": ["xiao"]}]),
+                         {"problems": 1, "first_part": "xiao", "first_check": "vendor-truth"})
+        circuit = [{"type": "source_component", "source_component_id": "c1", "name": "U1", "ftype": "simple_chip"},
+                   {"type": "source_port", "source_port_id": "p1", "source_component_id": "c1", "name": "D4"}]
+        (self.project / "dist" / "board" / "circuit.json").write_text(json.dumps(circuit))
+        (self.project / ".spark" / "rules.json").write_text(json.dumps({"must_not_float": [["U1", "D4"]]}))
+        self.run_on(self.project)
+        self.assertEqual(self.kept().data, {"problems": 1, "first_part": "U1", "first_check": "rules-vs-netlist"})
 
     def test_the_kept_lines_name_each_check_by_what_it_found(self):
         def result(name, status, **found):
