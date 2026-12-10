@@ -55,7 +55,7 @@ NOW_ON_PAGE = {
                                            "board and " + LOOK_THEN_DEPLOY),
     STALE[flow_codes.IMAGE_DIFFERS][1]: flow_codes.OTHER_IMAGE_MESSAGE + " Look at the board, then " + LOOK_THEN_DEPLOY,
     flow_codes.RUN_FAILED_NOW: "A run failed on this image (%s). " + IN_CLAUDE_CODE + " goes through its log with you.",
-    flow_codes.IMAGE_OLDER_NOW: "Your firmware changed after the image. Use the button below, one step at a time: check the firmware, then make the image.",
+    flow_codes.IMAGE_OLDER_NOW: "Your firmware changed after the image. Use the button below, one step at a time, until the image is made again.",
     flow_codes.SIM_FILES_NOW: ("No simulation files yet (sim/wokwi.toml). Build the board again with the button below. It takes seconds "
                                "and costs nothing."),
     checks_reading.PIN_NAMES_NOW: ("The pin names changed after the free checks last read them. Check the firmware again with the "

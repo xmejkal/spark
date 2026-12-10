@@ -352,7 +352,12 @@ class TheDesignNowLineTest(unittest.TestCase):
 
     def test_a_problem_with_no_part_names_its_check_by_its_page_name_P1795(self):
         project = self.problems({"problems": 1, "first_part": None, "first_check": "physics"})
-        self.assertEqual(checks_reading.design_now_line(project, True), "The design checks found 1 problem, in The board obeys physics. " + self.ASK % "it")
+        self.assertEqual(checks_reading.design_now_line(project, True), 'The design checks found 1 problem, in the check "The board obeys physics". ' + self.ASK % "it")
+
+    def test_several_problems_with_no_part_name_the_check_too_P1795(self):
+        project = self.problems({"problems": 2, "first_part": None, "first_check": "physics"})
+        self.assertEqual(checks_reading.design_now_line(project, True),
+                         'The design checks found 2 problems, the first in the check "The board obeys physics". ' + self.ASK % "them")
 
     def test_an_older_record_with_no_data_says_problems_unnamed_P1795(self):
         self.assertEqual(checks_reading.design_now_line(self.problems({}), True), "The design checks found problems. " + self.ASK % "them")

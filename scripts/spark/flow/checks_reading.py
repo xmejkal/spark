@@ -5,7 +5,7 @@ and runs nothing: `flow.py show` never runs a check. The guide's `simulation` en
 sentence, then why there is no simulation, and whether the page draws it grey: only where nothing more runs. A check
 record whose files changed since reads as older, never as current. check-design (P1255) reuses `read_check` and `said_of`
 with its own name and label: `design_line` is the Design checks' line, which the build phase says, and `design_now_line`
-is NOW's text of the design checks while no record is current (P1341).
+is NOW's text of the design checks while no record is current (P1341), or the current one found problems (P1795).
 """
 
 from spark.checks.check_design import WHAT_ON_PAGE, CheckDesign
@@ -45,6 +45,8 @@ DESIGN_ASK_ON_PAGE = "In Claude Code, Claude runs the design checks."
 #: NOW's text of a current record that found problems (P1795, the board ViewerWebHomeCheckProblemsP1795Proposed): the count, the part of the first
 #: (or the check's name on the page when no part is named) and the ask, each (one problem, several). An older record has no data: DESIGN_PROBLEMS_UNNAMED_NOW.
 DESIGN_PROBLEM_NOW = ("The design checks found %d problem, in %s.", "The design checks found %d problems, the first in %s.")
+#: The place of a problem that names no part: the check, by its name on the page.
+CHECK_PLACE = 'the check "%s"'
 DESIGN_PROBLEMS_UNNAMED_NOW = "The design checks found problems."
 DESIGN_FIX_ASK_NOW = ("In Claude Code, Claude fixes it and runs the checks again.", "In Claude Code, Claude fixes them and runs the checks again.")
 #: The firmware's out-of-date sentence (P1270): what pins.py gained or lost since the record, the record's day. And NOW's text.
@@ -89,7 +91,8 @@ def design_problems_line(data, fix_ask):
     """NOW's text of a current record of problems (P1795): how many and where the first is (`data` is the record's: `problems`, `first_part`,
     `first_check`), then `fix_ask`, the pair that follows the count. A record with no data (an older one) says problems, unnamed."""
     count = data.get("problems")
-    where = data.get("first_part") or WHAT_ON_PAGE.get(data.get("first_check"))
+    named = WHAT_ON_PAGE.get(data.get("first_check"))
+    where = data.get("first_part") or (CHECK_PLACE % named if named else None)
     head = DESIGN_PROBLEM_NOW[count != 1] % (count, where) if count and where else DESIGN_PROBLEMS_UNNAMED_NOW
     return "%s %s" % (head, fix_ask[count != 1])
 

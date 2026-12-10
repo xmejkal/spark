@@ -2815,6 +2815,12 @@ class TheNextOnlyStepTest(FlowTest):
         self.assertEqual(show(project)[0]["next"][0]["op"], "check-design")
         self.assertEqual(self.now_of(project)["design_checks_on_page"], self.PROBLEM_PAGE)
 
+    def test_a_problems_record_on_a_firmware_or_deploy_now_asks_claude_not_the_button_P1795(self):
+        firmware = self.a_designed(a_built_project(), "problems", data=self.PROBLEM)
+        self.assertEqual(self.now_of(firmware)["phase"], "firmware")
+        self.assertEqual(self.now_of(firmware)["design_checks_on_page"], self.PROBLEM_CHAT)
+        self.assertNotIn("Press", self.now_of(firmware)["design_checks_on_page"])
+
     def test_the_line_does_not_say_press_where_the_free_steps_are_not_given_P1795(self):
         nosim = self.a_designed(a_firmware(a_built_project()), "problems", data=self.PROBLEM)  # no sim files: the build is the step
         failed = self.a_designed(a_run(an_image(a_firmware(a_built_project())), "failed"), "problems", data=self.PROBLEM)  # a failed run: no step
