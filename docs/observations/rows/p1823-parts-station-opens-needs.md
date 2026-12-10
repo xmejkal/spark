@@ -12,8 +12,14 @@ refuter checked the plan before the build. This file holds their findings and wh
 | 5 | the bun pin lists a `needs` tool | lens | acted | `screens/tests/flow_view.test.ts` asserts the fixture's tools hold `needs` (it already did) |
 | 6 | on a fresh project the click shows "No needs yet", which is true | lens | acted | said in the PR body |
 | 7 | the helper `stations_said` in `tests/test_flow.py` gives the Parts station the needs step: a spec change of an expected value, not of an assertion's meaning | plan, step 1.4 | acted | `stations_said`, `needs_step_shown`; the three whole-guide tests take it with no edit of their own; the "every other station has null" assertion leaves out `parts` |
-| 8 | the op `needs` ran no script: `script_of("needs")` was `needs.py`, so the step's CLI command would have been wrong | build | acted | `OP_SCRIPTS["needs"] = "parts.py"` in `core/renderers.py`; mutation row 5; found by `test_every_op_a_flow_step_names_has_its_script` |
-| 9 | P1795 also touches `guide.py`, `flow.md` and `test_flow.py` in other places | plan council | raised | merge main before the push (the caller's) |
+| 8 | the op `needs` had no `OP_SCRIPTS` row, and no caller had needed one; the new Parts step would have got no copy line (`needs.py` is not a file) | build | acted | `OP_SCRIPTS["needs"] = "parts.py"` in `core/renderers.py`; mutation row 5; found by `test_every_op_a_flow_step_names_has_its_script` |
+| 9 | P1795 also touches `guide.py`, `flow.md` and `test_flow.py` in other places | plan council | acted | main merged twice (P1795, then P1808) before the push; the merges were clean |
+| 10 | row 8 overstated the old fault | branch refuter and lens | acted | row 8 says the step would have got no copy line |
+| 11 | `flow.md` said the Perfboard station has no link on this page, and later in the same paragraph that it is a button | branch lens | acted | it says no link in `page.html`, and a button on `--web` |
+| 12 | `parts_step` is named for its station and its sibling `wiring` carries no `_step` | branch lens | rejected | not a blocker; the docstring of `with_steps` names both, and a rename would touch the P1770 tests for style only |
+| 13 | nothing on a station button says which screen it opens | branch lens | raised | a comment on P1831 #2616 |
+| 14 | at 900 px the head before P1808 ran the Parts box into "Parts list" | Chrome look | acted | main with P1808 merged; the second look checks 900 px |
+| 15 | after Enter on a station, the focus drops to the page body, and the opened screen has no heading | Chrome look | raised | a comment on P1718 #2449 |
 
 ## Mutation rows
 
