@@ -1,0 +1,98 @@
+[
+ {
+  "file": "scripts/spark/build/build_board.py",
+  "name": "a part with no record gets the fallback (P1743, test_build_page_words)",
+  "find": "stage.code == design_codes.PART_UNUSABLE and stage.part_id and",
+  "replace": "False and stage.part_id and"
+ },
+ {
+  "file": "scripts/spark/build/build_board.py",
+  "name": "a part_unusable stage with no id asks for research (P1743, test_build_page_words)",
+  "find": "stage.code == design_codes.PART_UNUSABLE and stage.part_id and",
+  "replace": "stage.code == design_codes.PART_UNUSABLE or stage.part_id and"
+ },
+ {
+  "file": "scripts/spark/build/build_board.py",
+  "name": "an id that is not a slug gets a research line (P1743, test_build_page_words)",
+  "find": " and re.fullmatch(PLAIN_ID, stage.part_id):",
+  "replace": ":"
+ },
+ {
+  "file": "scripts/spark/build/build_board.py",
+  "name": "a skipped stage gets a fix (P1743, test_build_page_words)",
+  "find": "        return {}\n    if stage.code",
+  "replace": "        pass\n    if stage.code"
+ },
+ {
+  "file": "scripts/spark/build/build_board.py",
+  "name": "the rows carry no page words (P1743, test_mcp_server)",
+  "find": ", **stage_words(s)} for s in stages]",
+  "replace": "} for s in stages]"
+ },
+ {
+  "file": "scripts/spark/design/loader.py",
+  "name": "every part error names an id (P1743, test_build_service)",
+  "find": "if broken.code == sourcing_codes.NO_SUCH_PART else None",
+  "replace": "if True else None"
+ },
+ {
+  "file": "scripts/spark/build/stages.py",
+  "name": "stopped_by drops the part id (P1743, test_build_service)",
+  "find": "found.code, getattr(found, \"part_id\", None))",
+  "replace": "found.code)"
+ },
+ {
+  "file": "scripts/spark/records/missing_facts.py",
+  "name": "the missing fact keeps the chat's fix on the page (P1743, test_missing_facts)",
+  "find": "._replace(on_page=(sentence, FIX_ON_PAGE))",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "the reason shows twice (P1743, build_view.test.ts: no refusal paragraph)",
+  "find": "said && fixed.some((row) => row.code === code) ? null : refusal",
+  "replace": "refusal"
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "a write_running refusal is hidden by a fix row (P1743, build_view.test.ts: write_running)",
+  "find": "said && fixed.some((row) => row.code === code) ? null : refusal",
+  "replace": "said ? null : refusal"
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "a fix line has no Copy (P1743, build_view.test.ts: line card)",
+  "find": "typeof row.line === \"string\" ? lineCard(el, words, { why: text(row.fix), line: row.line }) : el(\"p\", text(row.fix), \"stage-fix\")",
+  "replace": "el(\"p\", text(row.fix), \"stage-fix\")"
+ },
+ {
+  "file": "scripts/spark/build/build_board.py",
+  "name": "an id with a quote is the only one refused (P1743, test_build_page_words: newline and space)",
+  "find": "re.fullmatch(PLAIN_ID, stage.part_id):",
+  "replace": "'\"' not in stage.part_id:"
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "the fix box adds its own then-line, so it shows twice (P1743, build_view.test.ts: once)",
+  "find": "      root.append(box);",
+  "replace": "      root.append(box, el(\"p\", words.buildThen ?? \"\", \"build-then\"));"
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "the then-line follows the fix box only, not the missing facts (P1743, build_view.test.ts: both blocks)",
+  "find": "if (fixed.length > 0 || (!busy && missing.length > 0)) root.append",
+  "replace": "if (fixed.length > 0) root.append"
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "a missing fact's sentence joins its fix with no full stop (P1743, build_view.test.ts: full stop)",
+  "find": ".replace(/(?<=\\S)(?<![.!?])$/, \".\")",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "the then-line is drawn again after the buttons (P1743, build_view.test.ts: then-line before Build again)",
+  "find": "      root.append(again);\n    }\n",
+  "replace": "      root.append(again);\n    }\n    root.append(el(\"p\", words.buildThen ?? \"\", \"build-then\"));\n"
+ }
+]

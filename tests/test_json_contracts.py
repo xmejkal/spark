@@ -259,7 +259,7 @@ class EveryJsonPayloadKeepsItsShapeTest(unittest.TestCase):
         payload = self._check("check_spine", lambda: check_spine.main([str(requirements), "--keep", str(project / "kept"), "--json"]),
                               ["check", "kept", "missing_facts", "stages", "status"])
         self.assertEqual([item["code"] for item in payload["missing_facts"]], ["missing_fact"] * 2)
-        self.assertEqual(sorted(payload["missing_facts"][0]), ["code", "fix", "sentence", "subject"])
+        self.assertEqual(sorted(payload["missing_facts"][0]), ["code", "fix", "fix_on_page", "sentence", "sentence_on_page", "subject"])
 
     def test_grant_check(self):
         """P253: grant.py --check --json, here for a board with no grant. No status word: granted is the answer."""

@@ -14,6 +14,8 @@ from spark.flow.flow_codes import STALE_DEPLOY_NOW as STALE
 
 #: The page says "in Claude Code" for a job that only Claude does, and "your own terminal" for the one that only a terminal does.
 IN_CLAUDE_CODE = "In Claude Code, Claude"
+#: What the page says of a stage that stopped, when it has no fix of its own (P1743): `build_board.stage_words` puts it on the row.
+STOPPED_FIX_ON_PAGE = "%s reads you what stopped it and what to do." % IN_CLAUDE_CODE
 LOOK_THEN_DEPLOY = "run the deploy line in your own terminal."
 #: Every NOW sentence that the page words. The simulate's two name the free path (P1738): the button below, one step at a time.
 #: The build and the parts list say what NOW_BUTTON says.
@@ -32,7 +34,7 @@ NOW_ON_PAGE = {
     flow_codes.PARTS_NOW: "%s no part yet: %s. Pick a part for each here, or tell Claude in Claude Code to set one aside.",
     flow_codes.ALL_ASIDE_NOW: ("Every need is set aside, so no pick can make the parts list. In Claude Code, tell Claude which need to "
                                "bring back, then pick a part here."),
-    flow_codes.BUILD_PARTIAL_NOW: "The build stopped. %s reads you what stopped it and what to do." % IN_CLAUDE_CODE,
+    flow_codes.BUILD_PARTIAL_NOW: "The build stopped. " + STOPPED_FIX_ON_PAGE,
     flow_codes.SHEET_NOW: "No wiring sheet yet. %s builds the board." % IN_CLAUDE_CODE,
     flow_codes.SHEET_STALE_NOW: "The wiring sheet is out of date. %s builds the board again." % IN_CLAUDE_CODE,
     flow_codes.FIRMWARE_NOW: "Claude writes the firmware for this board, in Claude Code. " + flow_codes.THIN_MAIN_RULE,

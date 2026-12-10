@@ -38,7 +38,7 @@ from spark.records import board_records
 from spark.design import design_codes
 from spark.design import fab
 from spark.records import record_kind
-from spark.sourcing import part_facts, part_records
+from spark.sourcing import part_facts, part_records, sourcing_codes
 from spark.records import provenance
 from spark.core.errors import CodedMessageError
 
@@ -66,7 +66,12 @@ def one_board_message(circuits, flags=""):
 
 class DesignError(CodedMessageError):
     """Error: the input cannot be loaded, and this is why. Always a sentence, never a traceback. `code` (design_codes) says
-    which refusal it is, and an agent decides on it, never on the sentence (P700). A CodedMessageError (P716 row 11)."""
+    which refusal it is, and an agent decides on it, never on the sentence (P700). A CodedMessageError (P716 row 11).
+    `part_id` is the id of the part that has no record, else None (P1743, as `PartError.subject`)."""
+
+    def __init__(self, template, *values, code, part_id=None):
+        super().__init__(template, *values, code=code)
+        self.part_id = part_id
 
 
 #: Why two parts cannot share a name — said by this reader and by `needs` for the picks it writes, in the same words,
@@ -290,7 +295,8 @@ def record(part_id, project):
     try:
         return part_records.load(part_id, project)
     except part_records.PartError as broken:
-        raise DesignError.of_error(broken, code=design_codes.PART_UNUSABLE) from broken
+        raise DesignError.of_error(broken, code=design_codes.PART_UNUSABLE,
+                                   part_id=part_id if broken.code == sourcing_codes.NO_SUCH_PART else None) from broken
     except ValueError as broken:
         raise DesignError("the record for %r is not JSON: %s", part_id, broken, code=design_codes.PART_UNUSABLE) from broken
     except OSError as broken:

@@ -1,0 +1,75 @@
+{
+ "envelope": 1,
+ "tool": "spark-mcp",
+ "op": "build-board",
+ "status": "could-not-run",
+ "data": {
+  "check": "spine",
+  "status": "could-not-run",
+  "stages": [
+   {
+    "name": "board",
+    "status": "ok",
+    "detail": "Seeed Studio XIAO ESP32-C6"
+   },
+   {
+    "name": "parts",
+    "status": "could-not-run",
+    "code": "part_unusable",
+    "detail": "spark has no record of the part no-such-part.",
+    "fix": "Open Claude Code in this project, paste this line and press Enter. Claude names the token cost before it starts.",
+    "line": "/spark:research \"no-such-part\""
+   }
+  ],
+  "kept": [
+   {
+    "file": "breadboard.md",
+    "did": "not written",
+    "why": "the build did not finish in this run"
+   },
+   {
+    "file": "breadboard.json",
+    "did": "not written",
+    "why": "the build did not finish in this run"
+   },
+   {
+    "file": "breadboard.svg",
+    "did": "not written",
+    "why": "the build did not finish in this run"
+   },
+   {
+    "file": "dist",
+    "did": "left alone",
+    "why": "the build did not finish in this run, so it is an earlier build's, which every check reads"
+   },
+   {
+    "file": "firmware/pins.py",
+    "did": "not written",
+    "why": "no part called 'no-such-part'.\n  available: dfr0534-module, dfrobot-fit0193, jst-ph-2-power-inlet, l9110s-module, led-red-5mm, max98357a-dfr0954, speaker-terminal, tactile-button, vl6180x-breakout"
+   },
+   {
+    "file": ".spark/build.json",
+    "did": "wrote",
+    "why": "what this build was built from and how it ended, which flow.py reads"
+   },
+   {
+    "file": "page.html",
+    "did": "not written",
+    "why": "the build did not finish in this run"
+   }
+  ]
+ },
+ "problems": [],
+ "unchecked": [
+  {
+   "subject": "parts",
+   "code": "part_unusable",
+   "sentence": "no part called 'no-such-part'.\n  available: dfr0534-module, dfrobot-fit0193, jst-ph-2-power-inlet, l9110s-module, led-red-5mm, max98357a-dfr0954, speaker-terminal, tactile-button, vl6180x-breakout",
+   "fix": "fix the record the sentence names (`parts.py --validate` lists its problems), or give an id that `parts.py --need <words>` finds"
+  }
+ ],
+ "next": [],
+ "truncated": null,
+ "notes": [],
+ "assumptions": []
+}

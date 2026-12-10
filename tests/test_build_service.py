@@ -77,6 +77,17 @@ class TheStopRuleTest(unittest.TestCase):
         self.assertIn("X asks for teleport", stages[-1].detail)
         self.assertEqual(emitter.emitted, 0)
 
+    def test_a_part_with_no_record_stops_the_parts_stage_and_names_its_id_P1743(self):
+        _, stages = a_build({"board": "xiao-esp32-c6", "parts": ["no-such-part"]})
+        self.assertEqual((stages[-1].name, stages[-1].code, stages[-1].part_id), ("parts", "part_unusable", "no-such-part"))
+
+    def test_a_record_that_breaks_the_contract_names_no_id_P1743(self):
+        project = Path(tempfile.mkdtemp())
+        (project / "parts").mkdir()
+        (project / "parts" / "broken-part.json").write_text(json.dumps({"id": "broken-part"}))
+        _, stages = a_build({"board": "xiao-esp32-c6", "parts": ["broken-part"]}, project=project)
+        self.assertEqual((stages[-1].name, stages[-1].code, stages[-1].part_id), ("parts", "part_unusable", None))
+
     def test_an_engine_nobody_found_is_tool_missing_and_the_build_stage_ends_the_run(self):
         engine = FakeTscircuitEngine(found=False)
         workdir, stages = a_build(engine=engine)

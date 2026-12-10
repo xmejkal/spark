@@ -81,7 +81,7 @@ export const stageChips = (el: ReturnType<typeof elFor>, rows: Obj[], chips: HTM
 
 // A step for the person's own terminal (P1691): its why, then the line to copy; the card holds no other button. `warning` (P1692, an element made
 // from the shell's words) goes before the Copy line.
-export const lineCard = (el: ReturnType<typeof elFor>, words: Record<string, string | undefined>, step: StepView, warning?: HTMLElement): HTMLElement => {
+export const lineCard = (el: ReturnType<typeof elFor>, words: Record<string, string | undefined>, step: Pick<StepView, "why" | "line">, warning?: HTMLElement): HTMLElement => {
   const card = el("div", undefined, "line-card");
   card.append(el("p", step.why));
   if (warning) card.append(warning);
