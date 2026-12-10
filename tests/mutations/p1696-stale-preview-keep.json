@@ -122,8 +122,8 @@
  {
   "file": "screens/src/tool_screen.ts",
   "name": "P1696: the preview's values hold the stale seen (tool_screen.test, the refused-Keep test)",
-  "find": "\"preview\", \"previewed\", {}, undefined, refused.words);",
-  "replace": "\"preview\", \"previewed\", keepValues({}, this.fingerprint) ?? {}, undefined, refused.words);"
+  "find": "\"preview\", \"previewed\", {}, undefined, refusalLines(ran.structured));",
+  "replace": "\"preview\", \"previewed\", keepValues({}, this.fingerprint) ?? {}, undefined, refusalLines(ran.structured));"
  },
  {
   "file": "screens/src/keep.ts",
@@ -156,9 +156,9 @@
   "replace": "?? {});"
  },
  {
-  "file": "screens/src/tool_screen.ts",
-  "name": "P1696: the refusal is drawn in the plain findings style (requirements_view.test, the refused-Keep test)",
-  "find": "el(\"p\", answer.refused, \"refusal\")",
-  "replace": "el(\"p\", answer.refused, \"findings\")"
+  "file": "screens/src/view_parts.ts",
+  "name": "P1696: the refusal strip is drawn in the plain findings style (requirements_view.test, the refused-Keep test)",
+  "find": "el(\"div\", undefined, \"outcome problems refusal\")",
+  "replace": "el(\"div\", undefined, \"findings\")"
  }
 ]

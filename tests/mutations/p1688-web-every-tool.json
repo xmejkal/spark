@@ -74,7 +74,7 @@
  {
   "file": "screens/src/tool_screen.ts",
   "name": "P1688: Keep shows on a preview that does not stand (screens/tests/tool_screen.test.ts, no Keep)",
-  "find": "after === \"preview\" && answer.status !== \"ok\" ? \"answer\" : after",
+  "find": "after === \"preview\" && (answer.status !== \"ok\" || drawn) ? \"answer\" : after",
   "replace": "after"
  },
  {

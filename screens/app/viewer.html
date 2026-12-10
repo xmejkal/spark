@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-BpjKSj/O3Mm28tPsB7HVCmu8A1gd8k71bYUELo1gFkQ='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-JZ48fl/ejy6Flo+IJA9e2VJvtP2TjcB0u2WBPYzjLuU='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -80,6 +80,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey input[type="text"], #journey input[type="number"], #journey textarea, #journey select:not(#tool) { width: 100%; box-sizing: border-box; }
 #journey .outcome { font: 600 15px system-ui, sans-serif; color: #0F766E; padding: 8px 12px; border: 1px solid #0F766E; border-radius: 8px; }
 #journey .outcome.problems, #journey .outcome.could-not-run { color: #B00020; border-color: #B00020; }
+#journey .outcome p { margin: 0; }
 #journey .toolbar { display: flex; gap: 8px; align-items: center; }
 #journey h2 { font-size: 17px; margin: 12px 0 4px; }
 #journey .description { color: #5B6270; margin: 0 0 10px; }
@@ -561,6 +562,12 @@ function keepValues(values, fingerprint) {
 var STALE_CODES = ["changed_since_preview"];
 function withRefusal(preview, refusal) {
   return refusal === null ? preview : { ...preview, refused: refusal };
+}
+function refusalLines(envelope) {
+  const found = isObj3(envelope) && Array.isArray(envelope.problems) ? envelope.problems.find((p) => isObj3(p) && typeof p.sentence === "string") : null;
+  if (!isObj3(found))
+    return null;
+  return typeof found.fix === "string" && found.fix !== "" ? [found.sentence, found.fix] : [found.sentence];
 }
 function writeOutcome(ran) {
   if (!ran.ok)
@@ -3501,6 +3508,12 @@ var elFor = (doc) => (tag, content, cls) => {
     made.className = cls;
   return made;
 };
+var refusalStrip = (el, lines) => {
+  const strip = el("div", undefined, "outcome problems refusal");
+  strip.setAttribute("role", "status");
+  strip.append(...lines.map((line) => el("p", line)));
+  return strip;
+};
 var STAGE_CLASS = { ok: "done", skipped: "skipped", running: "working", "not tried": "nt" };
 var stageClass = (status) => STAGE_CLASS[status] ?? "failed";
 var stageChips = (el, rows, chips = el("ul", undefined, "stages")) => {
@@ -3656,7 +3669,7 @@ class ToolScreen {
     const stale = epoch !== this.epoch;
     const refused = ran.ok && outcome === "written" ? writeOutcome(ran) : null;
     if (!stale && refused?.kind === "refused" && refused.code !== null && STALE_CODES.includes(refused.code)) {
-      return this.run(this.state.tool.name + PREVIEW_SUFFIX, "preview", "previewed", {}, undefined, refused.words);
+      return this.run(this.state.tool.name + PREVIEW_SUFFIX, "preview", "previewed", {}, undefined, refusalLines(ran.structured));
     }
     const told = (answer, refusal, code, partial = null) => {
       this.viewFor(home.name).ended?.(answer, refusal, code, partial);
@@ -3681,7 +3694,7 @@ class ToolScreen {
       return;
     if (drawn)
       this.d.draw({ structuredContent: ran.structured }, { ...this.values });
-    this.set({ stage: after === "preview" && answer.status !== "ok" ? "answer" : after, answer, refusal: null, outcome });
+    this.set({ stage: after === "preview" && (answer.status !== "ok" || drawn) ? "answer" : after, answer, refusal: null, outcome });
     if (answer.status === "ok") {
       const redraw = () => {
         if (epoch === this.epoch && this.state)
@@ -3812,7 +3825,10 @@ function paintScreen(doc, root, state, screen, tools) {
       root.append(el("h2", label), el("p", sentence, "page-sentence"));
   }
   const outcome = outcomeLine(words, state);
-  if (outcome !== null) {
+  const refusedKeep = state.answer?.refused ?? null;
+  if (refusedKeep)
+    root.append(refusalStrip(el, refusedKeep));
+  if (outcome !== null && !(refusedKeep && state.answer?.status === "ok")) {
     const line = el("p", outcome, "outcome " + (state.answer?.status ?? ""));
     line.setAttribute("role", "status");
     root.append(line);
@@ -3842,8 +3858,6 @@ function paintScreen(doc, root, state, screen, tools) {
   }
   const answer = state.answer;
   if (answer !== null) {
-    if (answer.refused)
-      root.append(el("p", answer.refused, "refusal"));
     if (answer.findings)
       root.append(el("p", answer.findings, "findings"));
     if (answer.notes.length > 0) {
@@ -4840,8 +4854,6 @@ class NeedsView {
         list.append(el("li", note));
       root.append(list);
     }
-    if (state.answer?.refused)
-      root.append(el("p", state.answer.refused, "refusal"));
     for (const found of findings)
       root.append(el("p", found, "findings"));
     if (rows) {
@@ -4937,6 +4949,8 @@ class NeedsView {
       const before = need ? pickedOf(need) : null;
       const sides = el("div", undefined, "sides");
       sides.append(el("span", label("needsNow")), slot(before), el("span", label("needsAfter")), slot(this.chosen));
+      if (flowAnswer.refused)
+        card.append(refusalStrip(el, flowAnswer.refused));
       card.append(sides);
       if (flowAnswer.findings)
         card.append(el("p", flowAnswer.findings, "findings"));
@@ -5183,12 +5197,12 @@ class DrawerView {
     if (flow !== null && (answer !== null || flow.refusal !== null)) {
       const bar = el("div", undefined, "drawer-preview");
       bar.setAttribute("role", "group");
+      if (answer?.refused)
+        bar.append(refusalStrip(el, answer.refused));
       for (const change of rowsOf(answer, "changes"))
         bar.append(el("p", text(change.says)));
       if (flow.refusal !== null)
         bar.append(el("p", flow.refusal, "refusal"));
-      if (answer?.refused)
-        bar.append(el("p", answer.refused, "refusal"));
       if (answer?.findings)
         bar.append(el("p", answer.findings, "findings"));
       if (flow.stage === "preview")
@@ -5352,7 +5366,7 @@ class RequirementsView {
       preview.type = "button";
       preview.disabled = state.stage === "busy";
       preview.addEventListener("click", () => void screen.submit({}));
-      const above = Array.from(root.children).find((child) => child.className === "page-sentence") ?? root.children[0];
+      const above = Array.from(root.children).find((child) => child.className.includes("refusal")) ?? Array.from(root.children).find((child) => child.className === "page-sentence") ?? root.children[0];
       above.after(preview, developerLink(doc, label("homeDev")));
     }
     const shown = state.refusal === null ? previewOf2(state.answer) : null;

@@ -1,0 +1,62 @@
+[
+ {
+  "file": "screens/src/keep.ts",
+  "name": "P1809: refusalLines drops the fix (keep.test, refusalLines)",
+  "find": "typeof found.fix === \"string\" && found.fix !== \"\" ?",
+  "replace": "false ?"
+ },
+ {
+  "file": "screens/src/keep.ts",
+  "name": "P1809: refusalLines reads unchecked in place of problems (keep.test, refusalLines)",
+  "find": "Array.isArray(envelope.problems) ? envelope.problems.find(",
+  "replace": "Array.isArray(envelope.unchecked) ? envelope.unchecked.find("
+ },
+ {
+  "file": "screens/src/view_parts.ts",
+  "name": "P1809: the strip loses the problems class and looks like the ok line (view_parts.test, the refusal strip)",
+  "find": "el(\"div\", undefined, \"outcome problems refusal\")",
+  "replace": "el(\"div\", undefined, \"outcome refusal\")"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1809: the outcome line is drawn beside the strip of an ok preview (requirements_view.test, the refused-Keep test)",
+  "find": "outcome !== null && !(refusedKeep && state.answer?.status === \"ok\")",
+  "replace": "outcome !== null"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1809: the outcome line goes for a new preview with problems too (requirements_view.test, the problems case)",
+  "find": "outcome !== null && !(refusedKeep && state.answer?.status === \"ok\")",
+  "replace": "outcome !== null && !refusedKeep"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1809: the stale path passes no refusal lines (tool_screen.test, the refused-Keep test)",
+  "find": "undefined, refusalLines(ran.structured));",
+  "replace": "undefined, null);"
+ },
+ {
+  "file": "screens/src/needs_view.ts",
+  "name": "P1809: the pick card draws no strip (needs_view.test, the refused pick's strip)",
+  "find": "if (flowAnswer.refused) card.append(",
+  "replace": "if (false as boolean) card.append("
+ },
+ {
+  "file": "screens/src/drawer_view.ts",
+  "name": "P1809: the drawer's bar draws no strip (drawer_view.test, the refused Keep's strip)",
+  "find": "if (answer?.refused) bar.append(",
+  "replace": "if (false as boolean) bar.append("
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1809: the form shows Keep on an App-drawn preview (tool_screen.test, an App-drawn preview has no form Keep)",
+  "find": "(answer.status !== \"ok\" || drawn) ? \"answer\"",
+  "replace": "answer.status !== \"ok\" ? \"answer\""
+ },
+ {
+  "file": "screens/src/requirements_view.ts",
+  "name": "P1809: the maker's Preview button goes before the strip (requirements_view.test, the maker's refused-Keep test)",
+  "find": "child.className.includes(\"refusal\")) ?? ",
+  "replace": "false) ?? "
+ }
+]

@@ -188,6 +188,21 @@ for (const [name, mode] of [["developer", undefined], ["maker", MAKER_MODE]] as 
   });
 }
 
+test("P1809: a refused Keep whose new preview has problems draws the strip and the red outcome line, and no Keep", async () => {
+  const sentence = "Not kept. Your picks changed since this preview, so nothing was written.";
+  const stale = { ok: true, structured: { op: "requirements", status: "problems", data: null, problems: [{ code: "changed_since_preview", sentence, fix: "The new preview is below." }], unchecked: [] }, text: "" } as RunResult;
+  let n = 0;
+  const p = page((op, v) => (op === "make-picture" ? picture(String(v.part_id)) : op === "requirements" ? stale : preview({ structured: { ...real, status: ++n > 1 ? "problems" : "ok", data: { ...real.data, fingerprint: "a".repeat(64) } } })));
+  p.screen.open("requirements");
+  await p.screen.submit({});
+  await settle();
+  p.root.find("keep")[0].click();
+  await settle();
+  expect(p.root.find("refusal").length).toBe(1);
+  expect(p.root.find("outcome").map((e) => [e.className, e.textContent])).toEqual([["outcome problems refusal", ""], ["outcome problems", "problems"]]);
+  expect(p.root.find("keep").length).toBe(0);
+});
+
 // P1798: the maker's page draws the approved board; the developer's page, which the tests above use, is unchanged.
 const maker = (answer?: ConstructorParameters<typeof Script>[0]) => page(answer, MAKER_MODE);
 const meta = tools.find((tool) => tool.name === "requirements")!._meta as Record<string, string>;

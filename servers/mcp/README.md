@@ -185,7 +185,7 @@ PO's rule of 2026-12-03 for the App, and spark-main's decision 1 on P1686 for `-
 and `drawer-set` sends the preview's `data.fingerprint` as `seen` (P1696, the PO's "Keep them" of 2026-12-09): a write that is given `seen`
 and finds what the preview was planned from changed since (the project's `needs.json` and `project.json`, its `requirements.json`, the drawer in
 spark's store, and with `--project` the project's `parts/`) writes nothing and answers `changed_since_preview` with one sentence naming
-what changed, and the page runs the preview again and draws the new preview under that sentence, with its Keep. A dry run is never refused
+what changed, and the page runs the preview again and draws the new preview under a red strip at its top that holds that sentence and its fix line (P1809), with its Keep. A dry run is never refused
 for its `seen`, and a write with no `seen` still writes, as `edit-layout`'s does. `seen` is in no listed schema, so Claude never fills it. Under `--web` a build holds no other read, and a second write is refused with `write_running`. Not checked by a test: the page in a real Chrome (the PR's
 look), and that the App in Claude Desktop still draws after the bundle's new `connect-src 'self'` and `chooseBridge` (a person's look).
 
