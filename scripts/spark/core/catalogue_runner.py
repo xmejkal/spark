@@ -167,7 +167,8 @@ class CatalogueRunner:
             refusal = self.policy.why_not(operation, values, operation.effects_of(checked), yes)
         except Exception as crashed:  # noqa: BLE001  a policy that crashes refuses with the error's own code (a broken store says so), never a raw crash
             code = crashed.code if isinstance(getattr(crashed, "code", None), codes.Code) else codes.CRASH
-            refusal = Finding.of(outcomes.COULD_NOT_RUN, None, code, str(crashed) if code is not codes.CRASH else CRASH_MESSAGE % type(crashed).__name__)
+            refusal = Finding.of(outcomes.COULD_NOT_RUN, None, code, str(crashed) if code is not codes.CRASH else CRASH_MESSAGE % type(crashed).__name__,
+                                 None if code is codes.CRASH else getattr(crashed, "fix", None))
         return operation, checked, refusal
 
     def _builder(self, operation, checked, replies):

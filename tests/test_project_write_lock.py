@@ -178,3 +178,20 @@ class CoreRunTest(Held):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PermissionDeniedTest(Held):
+    """P1802: a project folder the system will not open is the refusal `permission_denied`, never a PermissionError out of the run."""
+
+    def test_take_refuses_permission_denied_and_a_writing_run_answers_it(self):
+        from unittest import mock
+        from spark.core import project_lock
+        from spark.core.errors import SparkError
+        denied = PermissionError(13, "Permission denied", str(self.project))
+        with mock.patch.object(project_lock, "locked_file", side_effect=denied):
+            with self.assertRaises(SparkError) as caught:
+                ProjectWriteLock(self.project).take()
+            self.assertEqual(caught.exception.code, "permission_denied")
+            result = self.run_of(Writer())
+        self.assertEqual(([finding.code for finding in result.findings], Writer.ran), (["permission_denied"], []))
+        self.assertTrue(result.diagnostics and "permission_denied" in result.diagnostics[0])

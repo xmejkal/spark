@@ -1828,6 +1828,17 @@ class WriteSlotTest(ScratchStore):
         found = self.refusal("look")
         self.assertEqual(found.code, "write_running")
 
+    def test_a_project_folder_the_system_refuses_is_permission_denied_with_its_fix_not_a_crash_is_P1802(self):
+        from unittest import mock
+        from spark.core import project_lock
+        denied = PermissionError(13, "Permission denied", str(self.project))
+        with mock.patch.object(project_lock, "locked_file", side_effect=denied):
+            found = calls.result_of("build-board", {}, self.web)
+        text = json.dumps(found[1])
+        self.assertIn("permission_denied", text)
+        self.assertIn("check the permissions of", text)
+        self.assertNotIn('"crash"', text)
+
     def test_the_slot_is_given_back_after_a_crash(self):
         def boom(name, given, make_policy, reporter=None):
             self.web.slot.take()

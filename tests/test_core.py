@@ -2,6 +2,7 @@
 
 import ast
 import copy
+import errno
 import json
 import pickle
 import shutil
@@ -23,7 +24,7 @@ from spark.core.codes import Code  # noqa: E402
 from spark.core.cli import (DEFAULT_RUN, FOLLOW_FAILED_MESSAGE, REFRESH_FAILED_MESSAGE, HelpText, RunOptions, TextReport,  # noqa: E402
                              refreshes, run_cli, run_operation)
 from spark.core.renderers import FlatJsonLine, FixFlatJsonLine, FullEnvelope, JsonEnvelope, copy_line, shell_word, step_command  # noqa: E402
-from spark.core.errors import SparkError  # noqa: E402
+from spark.core.errors import SparkError, denied_path, permission_denied  # noqa: E402
 from spark.core.events import BEGIN, LINE, Event, Reporter, TerminalReporter  # noqa: E402
 from spark.core.view_reporter import TextViewReporter  # noqa: E402
 from spark.core.operation import ASKS, COMMON_ARGUMENTS, JSON_DEST, READS, RUNS, WRITES, Argument, Operation  # noqa: E402
@@ -159,7 +160,8 @@ class CodesTest(unittest.TestCase):
 
     def test_the_core_codes_are_its_own_crash_bad_argument_undeclared_effect_and_the_reply_codes(self):
         self.assertEqual(sorted(codes.CODES), ["bad_argument", "bad_reply", "crash", "input_unreadable", "needs_reply", "needs_yes",
-                                               "not_served", "undeclared_effect", "unknown_reply", "write_running"])
+                                               "not_served", "permission_denied", "undeclared_effect", "unknown_reply",
+                                               "write_running"])
 
     def test_a_frontend_s_refusals_are_codes_with_their_fix_and_the_variants_share_their_parent_s_word(self):
         # P1402: a run that a frontend does not serve, and values that are no JSON object or that no Argument takes. Each
@@ -205,6 +207,34 @@ class CodeTest(unittest.TestCase):
         # P935: P853's review, row 9
         calls = [node for node in ast.walk(ast.parse("type(x)(y)\nx.__class__(y)\ntype(x)\nx.copy(y)")) if isinstance(node, ast.Call)]
         self.assertEqual([ast.unparse(node) for node in calls if rebuilds_with_its_type(node)], ["type(x)(y)", "x.__class__(y)"])
+
+
+class TheDeniedPathTest(unittest.TestCase):
+    """P1802: `denied_path` names the folder or file the system refused, `permission_denied` is the refusal that says it."""
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder, True)
+        (self.folder / "sub").mkdir()
+        self.file = self.folder / "sub" / "project.json"
+        self.file.write_text("{}")
+
+    def test_the_first_folder_that_refuses_is_named_not_the_file(self):
+        refuses = lambda folder, mode: Path(folder) != self.folder / "sub"  # noqa: E731
+        self.assertEqual(denied_path(self.file, refuses), self.folder / "sub")
+
+    def test_when_every_folder_passes_an_existing_file_is_named(self):
+        self.assertEqual(denied_path(self.file, lambda folder, mode: True), self.file)
+
+    def test_when_every_folder_passes_a_file_that_is_not_there_names_its_folder(self):
+        self.assertEqual(denied_path(self.folder / "sub" / "new.json", lambda folder, mode: True), self.folder / "sub")
+
+    def test_the_refusal_has_the_code_names_the_path_and_the_fix_holds_it_on_one_line(self):
+        refused = permission_denied(PermissionError(errno.EACCES, "Permission denied", str(self.file) + "\nx"))
+        self.assertEqual((refused.code, refused.status), (codes.PERMISSION_DENIED, outcomes.COULD_NOT_RUN))
+        self.assertIn("spark has no permission to open ", str(refused))
+        self.assertIn(self.file.name, refused.fix)
+        self.assertNotIn("\n", str(refused) + refused.fix)
 
 
 class Toy(Operation):
@@ -583,6 +613,32 @@ class RunOperationTest(unittest.TestCase):
                 return OperationResult({"outside": outside})
 
         self.assertEqual(run_operation(Unreached(), toy_values("ok"), None, lambda effects, reporter: None).data, {"outside": None})
+
+    def test_a_permission_error_that_names_a_file_is_a_refusal_with_its_traceback_on_stderr_is_P1802(self):
+        denied = Path(tempfile.mkdtemp()) / "f.json"
+        self.addCleanup(shutil.rmtree, denied.parent, True)
+        denied.write_text("{}")
+
+        class Denied(Toy):
+            def run(self, project, what, left, right, *, outside):
+                raise PermissionError(errno.EACCES, "Permission denied", str(denied))
+
+        result = run_operation(Denied(), toy_values("ok"), FakeOutsideWorld())
+        self.assertEqual([(f.code, f.severity) for f in result.findings], [("permission_denied", outcomes.COULD_NOT_RUN)])
+        self.assertIn("spark has no permission to open", result.findings[0].sentence)
+        self.assertIn(denied.name, result.findings[0].sentence)
+        self.assertTrue(result.diagnostics[0].startswith("spark has no permission"), result.diagnostics)
+        self.assertTrue(any("Traceback (most recent call last)" in line for line in result.diagnostics))  # the refuter's 3: stderr only
+
+    def test_a_permission_error_with_no_filename_or_not_eacces_stays_a_crash_is_P1802(self):
+        for what in (PermissionError("no"), PermissionError(errno.EPERM, "Operation not permitted", "/x/y")):
+            class Denied(Toy):
+                def run(self, project, what_, left, right, *, outside):
+                    raise what
+
+            with self.subTest(error=repr(what)):
+                result = run_operation(Denied(), toy_values("ok"), FakeOutsideWorld())
+                self.assertEqual([f.code for f in result.findings], ["crash"])
 
     def test_a_crash_is_the_whole_envelope_in_key_order_exit_2_and_the_traceback_in_diagnostics(self):
         code, out, err = cli("--what", "crash", "--json")

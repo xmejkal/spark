@@ -8,7 +8,7 @@ import threading
 from pathlib import Path
 
 from spark.core import codes
-from spark.core.errors import SparkError
+from spark.core.errors import SparkError, permission_denied, refused_by_system
 
 
 def locked_file(path, wait=True, flags=os.O_CREAT | os.O_RDWR):
@@ -52,6 +52,8 @@ class ProjectWriteLock:
             fd = locked_file(self.project, wait=False, flags=os.O_RDONLY)
         except FileNotFoundError:  # a first `--keep` into a folder that is not made yet: nothing to hold
             return True
+        except PermissionError as denied:  # P1802: a folder the system refuses is a refusal, not a crash
+            raise (permission_denied(denied) if refused_by_system(denied) else denied) from None
         if fd is None:
             return False
         self._held[self._key] = fd
