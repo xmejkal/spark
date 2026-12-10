@@ -12,7 +12,7 @@
   "replace": "return DID_NOT_RUN % result[\"reason\"]"
  },
  {
-  "file": "scripts/spark/checks/check_design.py",
+  "file": "scripts/spark/core/text_guards.py",
   "name": "the counts are always singular (P1790)",
   "find": "form = forms[0] if count == 1 else forms[1]",
   "replace": "form = forms[0]"

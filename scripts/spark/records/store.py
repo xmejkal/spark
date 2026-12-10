@@ -28,7 +28,7 @@ from spark.records import records_codes
 from spark.core.part_name import PART_SUFFIX, clear_dead_parts, part_of
 from spark.core import outcomes
 from spark.core.errors import CodedMessageError
-from spark.core.text_guards import CONTROL
+from spark.core.text_guards import FILE_NAME_MAX_BYTES, file_name_problem  # noqa: F401  (moved there; kept here as `store.file_name_problem`)
 
 try:
     import fcntl
@@ -153,9 +153,6 @@ PRIVATE = ("drawer", "drawer-import", "shelf", "projects", "history", "boards", 
 
 #: A key names one file inside a place, and only that: lower-case letters, digits and '-'.
 PLAIN = re.compile(r"[a-z0-9][a-z0-9-]*")
-
-#: The most bytes a file name holds: what ext4, APFS and most file systems allow.
-FILE_NAME_MAX_BYTES = 255
 
 #: The only URL schemes spark's one door opens (§6.5), for a cited URL and for every redirect it follows. A `file:`, `ftp:`
 #: or `data:` URL — or a redirect to one — is how a hostile source would read the person's files or reach a server of its
@@ -371,6 +368,11 @@ def locked():
         os.close(held)
 
 
+def locked_for(path):
+    """`locked()` when `path` is a file of the store, else nothing to hold: a project's own file needs no store (P1817)."""
+    return locked() if home().resolve() in Path(path).resolve().parents else contextlib.nullcontext()
+
+
 def require_plain_key(name, key):
     """StoreError `key_not_plain` for a `key` of the place `name` that is not plain. None passes: a place that is one file."""
     if key is not None and not PLAIN.fullmatch(key):
@@ -536,39 +538,35 @@ def _must_be_web(url, redirected_from=None):
     raise StoreError("%s is not fetched: its scheme is %s, and spark opens only http and https", url, scheme or "missing", code=records_codes.URL_REFUSED)
 
 
-def fetch(url, method="GET"):
+#: The most bytes one download brings back (P1817): a larger answer is refused, never read whole into memory. A
+#: constant until a person needs another size.
+DOWNLOAD_MAX_BYTES = 50 * 1024 * 1024
+
+
+def fetch(url, method="GET", max_bytes=DOWNLOAD_MAX_BYTES):
     """
     spark's one door to the network (§6.5): one download — or, with HEAD, only whether the URL answers, and then the body
     is never read. Nothing else in spark's code opens a URL, and each call is counted from the session's transcript (§6.7).
     It opens http and https URLs only, and follows a redirect only to the same. A URL that does not answer is a
-    StoreError, never empty bytes."""
+    StoreError, never empty bytes. It reads at most `max_bytes` (P1817): a larger file is `document_too_large` and an
+    answer that stops short of its Content-Length is `url_unreachable`, so no partial file is ever returned."""
+    import http.client
     import urllib.request
     try:
         _must_be_web(url)
         with urllib.request.urlopen(urllib.request.Request(url, method=method, headers={"User-Agent": "spark"}), timeout=30) as answer:
             _must_be_web(answer.geturl(), redirected_from=url)
-            return b"" if method == "HEAD" else answer.read()
+            body = b"" if method == "HEAD" else answer.read(max_bytes + 1)
+            if len(body) <= max_bytes and getattr(answer, "length", None):  # `read(amt)` hides a short body (http/client.py)
+                raise http.client.IncompleteRead(body, answer.length)
     except StoreError:
         raise
     except Exception as unreachable:  # noqa: BLE001 — every way of not answering is the same answer here
         raise StoreError("%s does not answer (%s)", url, unreachable, code=records_codes.URL_UNREACHABLE)
-
-
-def file_name_problem(name):
-    """
-    Why `name` is not a plain file name — one name in the folder it is written to, not a path out of it, with no control
-    character in it and short enough to be kept (`name.part` is written first) — or None when it is one. `keep` refuses such
-    a name; a caller that knows its names before it starts (`--fetch` and a dry run do) asks first, so one bad name stops
-    everything rather than the work half done."""
-    if Path(name).name != name or name in ("", ".", ".."):
-        return "%r is not a file name, so it could leave the store's sources" % name
-    if CONTROL.search(name):
-        return "%r has a control character in it, so it is not a file name" % name
-    size = len(os.fsencode(name + PART_SUFFIX))
-    if size > FILE_NAME_MAX_BYTES:
-        return ("%r is too long a file name to keep: with its %s it comes to %d bytes, and a file name holds at most %d"
-                % (name[:40] + "…", PART_SUFFIX, size, FILE_NAME_MAX_BYTES))
-    return None
+    if len(body) > max_bytes:
+        raise StoreError("%s is larger than %d MB, the most spark downloads, so it was not downloaded", url,
+                         max_bytes // (1024 * 1024), code=records_codes.DOCUMENT_TOO_LARGE)
+    return body
 
 
 def keep(payload, name):

@@ -79,9 +79,9 @@ class FindDocuments(PartOperation):
     def effects_of(self, values):
         return (READS,) if values["dry_run"] else self.effects
 
-    def run(self, *, outside, **values):
-        """`AnswerOperation.run`, with today's date from the outside's clock: the `retrieved` of a kept file."""
-        return super().run(outside=outside, **dict(values, today=outside.clock.now().date().isoformat()))
+    def before_lock(self, outside, values):
+        """Today's date from the outside's clock: the `retrieved` of a kept file."""
+        return {"today": outside.clock.now().date().isoformat()}
 
     def build_answer(self, part_id, project, dry_run, today):
         path, source = record_home.record_path(part_id, project, "board")

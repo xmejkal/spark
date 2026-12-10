@@ -170,7 +170,7 @@ class EveryJsonPayloadKeepsItsShapeTest(unittest.TestCase):
     def test_check_firmware(self):
         # P59, P1208: this project holds no firmware/ folder, so the shape is the could-not-run one, with its `modules` empty.
         self._check("check_firmware", lambda: check_firmware.main(["--project", str(self.project), "--json"]),
-                    ["data", "envelope", "next", "notes", "op", "problems", "status", "tool", "truncated", "unchecked"])
+                    ["data", "envelope", "next", "op", "problems", "status", "tool", "truncated", "unchecked"])
 
     def test_check_firmware_a_module_not_imported(self):
         # P684 (W6-F2): such an entry gains `code`; an imported one keeps its three keys
@@ -178,7 +178,7 @@ class EveryJsonPayloadKeepsItsShapeTest(unittest.TestCase):
         firmware.mkdir()
         (firmware / "broken.py").write_text("raise KeyError('k')\n")
         payload = self._check("check_firmware", lambda: check_firmware.main(["--project", str(firmware.parent), "--json"]),
-                              ["data", "envelope", "next", "notes", "op", "problems", "status", "tool", "truncated", "unchecked"])
+                              ["data", "envelope", "next", "op", "problems", "status", "tool", "truncated", "unchecked"])
         self.assertEqual(sorted(payload["data"]["modules"][0]), ["code", "detail", "module", "status"])
         self.assertEqual(payload["data"]["modules"][0]["code"], "import_failed")
 
@@ -432,7 +432,8 @@ NAMED_CODES = {"checks": {records_codes: (records_codes.BOARD_FILE_MISSING, reco
 INJECTED_FIXES = {"text.bad_argument_fix"}
 #: P935: each fix given with the code of a refusal its site caught, by the site (the file in its area and the function)
 #: and the fix: the code is the refusal's, so no variant can hold the fix (research's sources, after the store's refusal).
-CAUGHT_FIXES = {("research/research_source.py", "DfrobotWikiSource._problem", "cls.RETRY_FIX")}
+CAUGHT_FIXES = {("research/research_source.py", "DfrobotWikiSource._problem",
+                 "records_codes.DOCUMENT_TOO_LARGE.fix if error.code == records_codes.DOCUMENT_TOO_LARGE else cls.RETRY_FIX")}  # P1817: a file over the cap keeps its code's fix
 #: P853: the errors that take a code, by class name; a subclass the area defines, at any depth, takes one too.
 #: P935 PR 4b: DesignError is design's error, which checks raises too (check.py), as StoreError is the records'.
 CODED_ERRORS = {"SparkError", "CodedMessageError", "StoreError", "DesignError"}
@@ -1002,7 +1003,7 @@ class EveryCodeHoldsItsFixTest(unittest.TestCase):
                   "SparkError('x', code=error.code)\nSparkError('x', code=error.code, fix=cls.RETRY_FIX)\n"
                   "StoreError('x', code=records_codes.URL_UNREACHABLE)\nSparkError('x', code=sourcing_codes.LIBRARY_RECORD)\n"
                   "SparkError('x', code=codes.CRASH)\nSparkError('x', code=records_codes.CODES)\n\n\n"
-                  "class DfrobotWikiSource:\n    def _problem(cls, error):\n        return SparkError('x', code=error.code, fix=cls.RETRY_FIX)\n\n"
+                  "class DfrobotWikiSource:\n    def _problem(cls, error):\n        return SparkError('x', code=error.code, fix=" + next(iter(CAUGHT_FIXES))[2] + ")\n\n"
                   "    def _other(cls, error):\n        return SparkError('x', code=error.code, fix=cls.RETRY_FIX)\n")
         item = ("Finding(1, None, item.get('code'), 's', item.get('fix'))\nFinding(1, None, item.get('code'), 's', other.get('fix'))\n"
                 "Finding(1, None, item.get('word'), 's', item.get('help'))\n")

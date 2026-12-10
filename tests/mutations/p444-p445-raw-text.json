@@ -36,7 +36,7 @@
   "replace": "or False"
  },
  {
-  "file": "scripts/spark/records/store.py",
+  "file": "scripts/spark/core/text_guards.py",
   "name": "a file name with a lone surrogate is accepted",
   "find": "if CONTROL.search(name):",
   "replace": "if False:"
