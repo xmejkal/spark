@@ -129,6 +129,9 @@ DESIGN_PRESS_ON_PAGE = "Press Check the design below. It is free."
 #: The same after the design checks found problems (P1795, the board's words): (one problem, several), by the count.
 DESIGN_FIX_PRESS_ON_PAGE = ("Press Check the design to read it, fix it, and run the checks again.",
                             "Press Check the design to read them, fix them, and run the checks again.")
+#: The same after a design check could not look (P1827): the press sentence, then the chat's ask of it (`checks_reading.DESIGN_BLIND_ASK_NOW`), which holds "In Claude Code, Claude"
+#: in a sentence of its own, as P1758's rule asks. Built from the ask, so the two never differ.
+DESIGN_BLIND_PRESS_ON_PAGE = tuple("Press Check the design to read why. " + ask for ask in checks_reading.DESIGN_BLIND_ASK_NOW)
 #: The label of the button of a step, by its op, for each op that the page draws as a button (P1733): the step's own `why` is a sentence for
 #: Claude and is too long for a button. An op with no row keeps its `why`. The server adds the row as the step's `label`, which a station's button draws as its last line (P1831).
 STEP_LABEL = {"needs": "Show the needs", "show-layout": "Show the layout", "add-surface": "Add a perfboard", "build-board": flow_codes.BUILD_LABEL, "requirements": flow_codes.REQUIREMENTS_LABEL,

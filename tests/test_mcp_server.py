@@ -2470,6 +2470,21 @@ class WebRunPolicyTest(ScratchStore):
         self.assertEqual([step.get("label") for step in steps], ["Check the firmware", None])
         self.assertNotIn("label", steps[1])  # an op with no row keeps its why alone
 
+    def test_after_a_check_could_not_look_the_web_home_names_the_part_and_holds_no_flag_no_path_and_no_chat_word_P1827(self):
+        """P1827: on `--web` a current could-not-run check-design record gives `now.design_checks`, which holds the part and the page's press words alone."""
+        from spark.build.build_record import BuildRecordStore, sha256_of
+        from spark.records.check_record import CheckRecordStore
+        (self.project / "breadboard.md").write_text("# the sheet\n")
+        BuildRecordStore(self.project).write({"status": "ok", "stages": [{"name": "board", "status": "ok"}, {"name": "build", "status": "ok"}], "missing_facts": [],
+                                              "requirements": "requirements.json", "requirements_sha256": sha256_of(self.project / "requirements.json")})
+        data = {"could_not_look": 1, "first_part": "firebeetle2-esp32c6", "first_check": "vendor-truth"}
+        CheckRecordStore(self.project, "check-design").save(["requirements.json"], "2026-11-27T02:09:00+01:00", {"status": "could-not-run", "data": data, "lines": ["vendor-truth could not look"]})
+        _, flow, _ = calls.result_of("show-flow", {}, make_policy=calls.WebPolicy(str(self.project)))
+        line = flow["data"]["guide"]["now"]["design_checks"]
+        self.assertTrue(line.startswith("1 design check could not look, for firebeetle2-esp32c6"), line)
+        for word in ("--", "/", "Ask Claude", "/spark:", "in the chat", "flow.py", "by claude"):
+            self.assertNotIn(word, line)
+
     def test_the_commands_of_a_dry_run_show_the_home_folder_as_HOME_and_the_agent_s_step_is_not_sent_P1692(self):
         home = Path(self.store.name) / "home"
         scripts = home / "scripts"

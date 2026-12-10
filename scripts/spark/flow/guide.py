@@ -36,7 +36,7 @@ NO_IMAGE_FACT = ImageFact(None, None)
 UNREADABLE_FACT = ImageFact(None, firmware_codes.LOG_UNREADABLE)
 #: What the image's runs say that leaves the simulate open: a run failed on it, firmware changed after it, or none ran.
 OPEN_IMAGE_FACTS = (flow_codes.RUN_FAILED, flow_codes.IMAGE_OLDER, flow_codes.IMAGE_UNTESTED)
-#: The now phases after the wiring sheet, where NOW says the design checks' text while no check-design record is current (P1341), or the current one found problems (P1795).
+#: The now phases after the wiring sheet, where NOW says the design checks' text while no check-design record is current (P1341), or the current one found problems (P1795) or could not look (P1827).
 NOWS_WITH_DESIGN_CHECKS = (flow_codes.FIRMWARE, flow_codes.SIMULATE, flow_codes.DEPLOY)
 
 
@@ -65,13 +65,13 @@ def gives_free_steps(phase, fact):
     return phase.status == flow_codes.NOT_STARTED or (phase.status is None and fact != flow_codes.RUN_FAILED)
 
 
-def design_checks_of(project, now, ask=checks_reading.DESIGN_ASK_NOW, fix_ask=checks_reading.DESIGN_FIX_ASK_NOW):
+def design_checks_of(project, now, ask=checks_reading.DESIGN_ASK_NOW, fix_ask=checks_reading.DESIGN_FIX_ASK_NOW, blind_ask=checks_reading.DESIGN_BLIND_ASK_NOW):
     """The guide's `now.design_checks` (P1341): NOW's text of the design checks (`checks_reading.design_now_line`) on a now
     phase of NOWS_WITH_DESIGN_CHECKS, from the last build's record (`is_built`), else None. A breadboard or build now asks
     for a build first. It reads .spark/build.json once more, as `no_model_phases` does, and only on those now phases."""
     if now.phase not in NOWS_WITH_DESIGN_CHECKS:
         return None
-    return checks_reading.design_now_line(project, is_built(readable(BuildRecordStore(project).read, None)), ask, fix_ask)
+    return checks_reading.design_now_line(project, is_built(readable(BuildRecordStore(project).read, None)), ask, fix_ask, blind_ask)
 
 
 def with_design_page(project, now, said, fact, firmware_check):
@@ -81,8 +81,8 @@ def with_design_page(project, now, said, fact, firmware_check):
     if said["design_checks"]:
         pressed = now.phase == flow_codes.SIMULATE and fact.fact != flow_codes.NO_SIM_FILES and gives_free_steps(now, fact.fact) \
             and checks_reading.design_step_first(project, firmware_check)
-        said["design_checks_on_page"] = design_checks_of(project, now, *((page_words.DESIGN_PRESS_ON_PAGE, page_words.DESIGN_FIX_PRESS_ON_PAGE) if pressed
-                                                                           else (checks_reading.DESIGN_ASK_ON_PAGE, checks_reading.DESIGN_FIX_ASK_NOW)))
+        said["design_checks_on_page"] = design_checks_of(project, now, *((page_words.DESIGN_PRESS_ON_PAGE, page_words.DESIGN_FIX_PRESS_ON_PAGE, page_words.DESIGN_BLIND_PRESS_ON_PAGE) if pressed
+                                                                           else (checks_reading.DESIGN_ASK_ON_PAGE, checks_reading.DESIGN_FIX_ASK_NOW, checks_reading.DESIGN_BLIND_ASK_NOW)))
     return said
 
 

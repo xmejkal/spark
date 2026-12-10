@@ -465,7 +465,7 @@ class TheDesignNowLineTest(unittest.TestCase):
                          "2 design checks could not look, the first for U1, so the design is not fully checked yet. Press, several.")
         self.assertEqual(checks_reading.design_now_line(self.blind({"could_not_look": 1, "first_part": "U1"}), True, blind_ask=press)[-11:], "Press, one.")
 
-    def test_a_design_step_is_first_with_no_record_or_after_problems_while_the_firmware_is_not_ok_P1795(self):
+    def test_a_design_step_is_first_with_no_record_or_after_problems_or_could_not_look_while_the_firmware_is_not_ok_P1795(self):
         bare, hit = self.a_project(), self.problems({})
         firmware = checks_reading.read_firmware_check
         self.assertTrue(checks_reading.design_step_first(bare, firmware(bare)))
@@ -475,7 +475,9 @@ class TheDesignNowLineTest(unittest.TestCase):
         done = self.kept(with_record(self.a_project(), inputs=self.INPUTS), "ok", ["1 line"])
         self.assertFalse(checks_reading.design_step_first(done, firmware(done)))
         blind = self.kept(self.a_project(), "could-not-run", ["1 line"])
-        self.assertFalse(checks_reading.design_step_first(blind, firmware(blind)))
+        self.assertTrue(checks_reading.design_step_first(blind, firmware(blind)))  # P1827: it was False; a could-not-run record is first too
+        stopped = with_record(self.blind({}), inputs=self.INPUTS)
+        self.assertFalse(checks_reading.design_step_first(stopped, firmware(stopped)))  # the free checks passed
 
     def test_an_older_record_says_so_and_names_no_input(self):
         said = checks_reading.design_now_line(self.older(), True)

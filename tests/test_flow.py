@@ -768,8 +768,8 @@ def design_checks(project):
 
 class TheNowSaysTheDesignChecksTest(FlowTest):
     """P1341: after an ok build, NOW stays on the firmware (or the simulate or the deploy) and, while no check-design record
-    is current, the guide's `now.design_checks` says that the design checks have not run. A current record of any status
-    keeps it null: the build row says the status."""
+    is current, the guide's `now.design_checks` says that the design checks have not run. A current record of ok keeps it null (the
+    build row says the status); one of problems (P1795) or of could-not-run (P1827) says its count and where."""
 
     AT, kept = TheDesignChecksLineTest.AT, TheDesignChecksLineTest.kept
 
@@ -3018,6 +3018,38 @@ class TheNextOnlyStepTest(FlowTest):
                 said = show(project)[0]
                 self.assertNotIn("check-design", [step["op"] for step in said["next"]])
                 self.assertEqual(said["data"]["guide"]["now"]["design_checks_on_page"], self.PROBLEM_CHAT)
+
+    BLIND = {"could_not_look": 1, "first_part": "firebeetle2-esp32c6", "first_check": "vendor-truth"}
+    BLIND_CHAT = "1 design check could not look, for firebeetle2-esp32c6, so the design is not fully checked yet. In Claude Code, Claude helps you fix it."
+    BLIND_PAGE = ("1 design check could not look, for firebeetle2-esp32c6, so the design is not fully checked yet. "
+                  "Press Check the design to read why. In Claude Code, Claude helps you fix it.")
+
+    def test_after_a_check_could_not_look_the_design_step_stays_first_and_the_line_names_the_part_P1827(self):
+        project = self.a_designed(a_simulate_now(a_built_project(), "a.scenario.yaml"), "could-not-run", data=self.BLIND)
+        self.assertEqual([step["op"] for step in show(project)[0]["next"]][:2], ["check-design", "check-firmware"])
+        said = self.now_of(project)
+        self.assertEqual((said["design_checks_on_page"], said["design_checks"]), (self.BLIND_PAGE, self.BLIND_CHAT))
+        self.assertNotIn("Press", said["design_checks"])  # the chat holds no page words
+
+    def test_after_a_check_could_not_look_and_passed_free_checks_the_step_is_the_next_P1827(self):
+        project = self.a_designed(self.a_checked(a_simulate_now(a_built_project(), "a.scenario.yaml")), "could-not-run", data=self.BLIND)
+        self.assertEqual([step["op"] for step in show(project)[0]["next"]], ["look", "deploy", "run-scenario"])
+        said = self.now_of(project)
+        self.assertEqual((said["design_checks_on_page"], said["design_checks"]), (self.BLIND_CHAT, self.BLIND_CHAT))
+
+    def test_a_could_not_look_record_on_a_firmware_or_deploy_now_asks_claude_not_the_button_P1827(self):
+        firmware = self.a_designed(a_built_project(), "could-not-run", data=self.BLIND)
+        self.assertEqual(self.now_of(firmware)["phase"], "firmware")
+        self.assertEqual(self.now_of(firmware)["design_checks_on_page"], self.BLIND_CHAT)
+
+    def test_the_could_not_look_line_does_not_say_press_where_the_free_steps_are_not_given_P1827(self):
+        nosim = self.a_designed(a_firmware(a_built_project()), "could-not-run", data=self.BLIND)
+        failed = self.a_designed(a_run(an_image(a_firmware(a_built_project())), "failed"), "could-not-run", data=self.BLIND)
+        for project in (nosim, failed):
+            with self.subTest(project=project):
+                said = show(project)[0]
+                self.assertNotIn("check-design", [step["op"] for step in said["next"]])
+                self.assertEqual(said["data"]["guide"]["now"]["design_checks_on_page"], self.BLIND_CHAT)
 
     def test_the_simulate_now_asks_for_the_button_and_the_other_phases_ask_claude_P1790(self):
         from spark.flow.page_words import DESIGN_PRESS_ON_PAGE

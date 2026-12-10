@@ -173,12 +173,12 @@ def is_current_ok(check):
 
 
 def design_step_first(project, firmware_check):
-    """True when the home's first step is Check the design (P1790, P1795): the project holds no current check-design record, or a current one
-    that found problems while the free checks of the firmware (`firmware_check`, its CheckRecord) have not passed. A current record of ok or
-    of could-not-run leaves the step out."""
+    """True when the home's first step is Check the design (P1790, P1795, P1827): the project holds no current check-design record, or a current one
+    that found problems or could not look (could-not-run) while the free checks of the firmware (`firmware_check`, its CheckRecord) have not passed.
+    A current record of ok leaves the step out."""
     design = read_check(project, CheckDesign.name)
     if design.state == RECORDED and design.current:
-        return design.status == PROBLEMS and not is_current_ok(firmware_check)
+        return design.status in (PROBLEMS, COULD_NOT_RUN) and not is_current_ok(firmware_check)
     return True
 
 
