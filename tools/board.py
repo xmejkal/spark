@@ -219,7 +219,62 @@ def _boards_join(boards, each, today):
     return [_on_board(name, said) for name, items in boards for said in each(items, today)]
 
 
-def status_lines(boards, prs, closes, worked, today, bin_why="no bin board was given", disk=None, inflow_and_retro=None):
+#: Where a release's open cards are finished first, nearest Done first (P1838); the board's order stays within a stage.
+FINISH_FIRST = ("Review", "Build", "Ready", "Design", "Discovery", "Idea")
+#: GitHub's stateReason of an issue closed as done; any other reason (NOT_PLANNED, DUPLICATE) is no completion.
+COMPLETED = "COMPLETED"
+_VERBS = {"Ready": "pull", "Idea": "refine"}
+
+
+def _dropped(item):
+    """Closed, and not as completed: such a card is neither done, open, new nor found (P1838)."""
+    return bool(item["content"].get("closed")) and item["content"].get("state_reason") != COMPLETED
+
+
+def release_lines(items, today):
+    """
+    The release block (P1838): `next:`, the done count, and each open card with its stage and days. The release is the
+    cards on check_backlog.RELEASE_SLICE that count against the limits (no epic, no task on its story), the dropped
+    ones left out. No release card gives no lines.
+    """
+    release = [i for i in items if i.get("slice") == check_backlog.RELEASE_SLICE and check_backlog.counts(i)
+               and not _dropped(i)]
+    if not release:
+        return []
+    left = [i for i in release if i["content"].get("state_reason") != COMPLETED]
+    free = sorted((i for i in left if not i.get("waiting on")),
+                  key=lambda i: FINISH_FIRST.index(i["status"]) if i.get("status") in FINISH_FIRST else len(FINISH_FIRST))
+    if free:
+        first = free[0]
+        nxt = "next: %s %s %s" % (_VERBS.get(first.get("status"), "finish"), first.get("status") or "no stage", _short(first))
+    elif left:
+        nxt = "next: every open card of the release waits, see the waits"
+    else:
+        nxt = ("next: every card of %s is Done — the PO walks it from the idea to a blinking LED, then tags it"
+               % check_backlog.RELEASE_SLICE)
+    words = ["%s %s%s%s" % (i.get("status") or "no stage", _short(i),
+                            " %d d" % age(i["status_changed"], today) if i.get("status_changed") else "",
+                            " (waits on %s)" % i["waiting on"] if i.get("waiting on") else "") for i in left]
+    return [nxt, "release %s: %d of %d done" % (check_backlog.RELEASE_SLICE, len(release) - len(left), len(release)),
+            "  open: " + (", ".join(words) or "nothing")]
+
+
+def _block(name, make):
+    """make()'s lines, or one '!' line that says this block could not run and why: one block failing hides no other (P1838)."""
+    try:
+        return make()
+    except Exception as broken:  # W1: a look not made is could-not-run
+        return ["  ! %s: %s — %s" % (name, COULD_NOT_RUN, broken or type(broken).__name__)]
+
+
+def view_lines(spark, today, since=None, walked=None):
+    """The status view's blocks (P1838): the release, the new cards since `since` (a date), the last walks (last_walks())."""
+    lines = _block("release", lambda: release_lines(spark, today))
+    return lines
+
+
+def status_lines(boards, prs, closes, worked, today, bin_why="no bin board was given", disk=None, inflow_and_retro=None,
+                 since=None, walked=None):
     """
     The status, both boards: boards [(name, items)], prs [(repo, number, title, draft)], closes [(date, first line)],
     worked {date}. The bin's cards count in the verdict as at the gate (the spark lane's flight, the expedite, an undated wait);
@@ -239,6 +294,11 @@ def status_lines(boards, prs, closes, worked, today, bin_why="no bin board was g
                                                         "the limits hold" if not verdict else "%d problem(s)" % len(verdict),
                                                         TRIAL_CHECK)]
     lines += ["  ! " + sentence for sentence in [*verdict, *([unstaged] if unstaged else []), *unread_bin]]
+    gap = missing_close(worked, {day for day, _ in closes}, today)
+    view = view_lines(spark, today, since, walked)
+    if view:  # P1838: a '!' line (a missing close, a broken limit) comes above `next:`
+        lines += (["  ! the day of %s has no close — write it first" % gap.isoformat()] if gap else []) + view
+        gap = None
     lines.append("  in flight: " + (", ".join(_boards_join(boards, in_flight, today)) or "nothing"))
     old = _boards_join(boards, too_long_in_stage, today)
     if old:
@@ -252,7 +312,6 @@ def status_lines(boards, prs, closes, worked, today, bin_why="no bin board was g
     if closes:
         day, line = max(closes)
         lines.append("  last close %s: %s" % (day.isoformat(), line))
-    gap = missing_close(worked, {day for day, _ in closes}, today)
     if gap:
         lines.append("  ! the day of %s has no close — write it first" % gap.isoformat())
     lines += [("  ! " if slips else "  ") + said for said, slips in inflow_and_retro or []]

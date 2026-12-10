@@ -78,6 +78,8 @@ LANES = (Lane("spark", (), (("Ready", 4), ("Build", 5)), 8, 2),
 LIMITS = {"Discovery": 2, "Design": 4, "Review": 3}
 #: Every stage the gate knows (P167), in the board's order.
 STAGES = ("Idea", "Discovery", "Design", "Ready", "Build", "Review", "Done")
+#: The board's Slice of the release being built (P1838's status reads it; P1837's guard reads it too).
+RELEASE_SLICE = "v0.10 The basic journey"
 IN_FLIGHT = ("Discovery", "Design", "Build", "Review")
 #: From the commitment on (Ready, Build, Review) a card carries its Needed by and slice; in Idea, Discovery and Design
 #: it decides whether to build, and the PO's order into Ready is what commits. P146, docs/2026-10-06-process-design.md:
