@@ -55,6 +55,7 @@
      "reads"
     ],
     "spark/project": "button-light",
+    "spark/label": "Show the layout",
     "ui/resourceUri": "ui://spark/viewer.html",
     "ui": {
      "resourceUri": "ui://spark/viewer.html"
@@ -317,6 +318,7 @@
      "writes"
     ],
     "spark/project": "button-light",
+    "spark/label": "Add a perfboard",
     "ui": {
      "visibility": [
       "model"
@@ -353,7 +355,8 @@
     "spark/effects": [
      "reads"
     ],
-    "spark/project": "button-light"
+    "spark/project": "button-light",
+    "spark/label": "Add a perfboard"
    }
   },
   {

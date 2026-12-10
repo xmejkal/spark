@@ -63,6 +63,10 @@ def layout_step(project, surface=None, why=LAYOUT_STEP_WHY, env=...):
 NEEDS_STEP_WHY = "Show each need with the parts that fit it and the part picked. It only reads."
 
 
+#: Why the free checks are a step the Firmware station holds (P1831) and the simulate's first step (P1738): they cost nothing and touch no board.
+FREE_CHECK_WHY = "The free checks of the firmware first: the imports, the own tests and the pin names. They cost nothing and touch no board."
+
+
 def needs_step(project):
     """The step of `needs` on `project` (P1823): the Parts station's, which opens the page's needs screen."""
     return NextStep("needs", ["--needs", str(whole(project))], NEEDS_STEP_WHY, (READS,), False, None, store.read_given_env())

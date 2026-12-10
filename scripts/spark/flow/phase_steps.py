@@ -25,7 +25,7 @@ from spark.firmware.image_builder import image_step
 from spark.firmware.scenario_run import image_in_sim
 from spark.flow import checks_reading, flow_codes
 from spark.flow.guide import gives_free_steps, image_fact
-from spark.flow.offer_steps import build_step, picks_step, whole
+from spark.flow.offer_steps import FREE_CHECK_WHY, build_step, picks_step, whole
 from spark.records import store
 
 # --- MVP ---
@@ -37,7 +37,6 @@ PIN_NAMES_WHY = ("The pin names changed. Claude runs the free checks: the import
 #: Why each free step is the simulate's first step (P1738): the free path to the look, with no simulation. None of them spends a minute or touches a board.
 FREE_DESIGN_WHY = ("The design checks first: they compare the built circuit with the facts of the board, its parts and the project's rules. "
                    "They cost nothing and touch no board.")
-FREE_CHECK_WHY = "The free checks of the firmware first: the imports, the own tests and the pin names. They cost nothing and touch no board."
 FREE_IMAGE_WHY = "Make the flash image of firmware/ as it is now. It costs nothing and touches no board."
 FREE_DRY_RUN_WHY = ("The deploy's dry run with no simulation: it reads, and it runs the compile check of firmware/ here. It checks the plan "
                     "before the board is plugged in, and flashes nothing.")

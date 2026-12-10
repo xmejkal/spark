@@ -2646,7 +2646,8 @@ class TheFirmwareOnTheWebTest(ScratchStore):
         where = ["--project", str(self.project)]
         step = {"op": "show-layout", "argv": where, "why": "w", "effects": ["reads"], "needs_yes": False}
         parts = {"op": "needs", "argv": ["--needs", str(self.project)], "why": "w", "effects": ["reads"], "needs_yes": False}  # P1823
-        return dict({"data": {"guide": {"stations": [{"phase": "idea", "step": None}, {"phase": "breadboard", "step": step}, {"phase": "parts", "step": parts}],
+        return dict({"data": {"guide": {"stations": [{"phase": "idea", "step": None}, {"phase": "breadboard", "step": step}, {"phase": "parts", "step": parts},
+                                                     {"phase": "firmware", "step": dict(step, op="check-firmware", effects=["reads", "runs", "writes"])}],
                                         "perfboard": {"key": "perfboard", "step": dict(step, argv=where + ["--surface", "perfboard"]),
                                                       "note_says": "chat", "note_says_on_page": "page"}}}}, **more)
 
@@ -2662,6 +2663,20 @@ class TheFirmwareOnTheWebTest(ScratchStore):
                 self.assertEqual((parts["pressable"], parts["values"]), (True, {}))
                 self.assertEqual((perfboard["pressable"], perfboard["values"]), (True, {"surface": "perfboard"}))
                 self.assertEqual(guide["perfboard"]["note_says"], "page")  # the page's words, not the chat's
+
+    def test_a_station_step_carries_the_short_label_of_its_op_P1831(self):
+        """P1831: Wiring says "Show the layout", the Perfboard station's add step "Add a perfboard", Firmware "Check the firmware"; the page writes none."""
+        from spark.flow.offer_steps import add_surface_step
+        from spark.core.result import step_dicts
+        where = ["--project", str(self.project)]
+        guide = calls.policy(make_policy=self.web).for_host(self.guide_of())["data"]["guide"]
+        self.assertEqual(guide["stations"][1]["step"]["label"], "Show the layout")
+        self.assertEqual(guide["stations"][3]["step"]["label"], "Check the firmware")
+        station = {"key": "perfboard", "step": step_dicts([add_surface_step(self.project)])[0], "note_says": "chat", "note_says_on_page": "page"}
+        added = calls.policy(make_policy=self.web).for_host({"data": {"guide": {"stations": [], "perfboard": station}}})["data"]["guide"]
+        self.assertEqual(added["perfboard"]["step"]["label"], "Add a perfboard")
+        self.assertEqual(guide["perfboard"]["step"]["label"], "Show the layout")
+        self.assertEqual(where[0], "--project")
 
     def test_the_perfboard_station_s_add_step_is_pressable_with_no_values_P1791(self):
         """P1791: the Perfboard station's `add-surface --project P` is pressed as it is, since `--record` is optional now."""

@@ -975,18 +975,26 @@ def needs_step_shown():
     return dict(step, env={"SPARK_HOME": "<store>"}) if os.environ.get("SPARK_HOME") else step
 
 
-def stations_said(*rows, said, note_says, step=None):
+FREE_CHECKS_SHOWN_WHY = "The free checks of the firmware first: the imports, the own tests and the pin names. They cost nothing and touch no board."
+
+
+def free_checks_step_shown():
+    """The step dict the Firmware station holds when the project has a firmware/ folder (P1831), as `flow.py show` prints it."""
+    return {"op": "check-firmware", "argv": ["--project", "<project>"], "why": FREE_CHECKS_SHOWN_WHY, "effects": ["reads", "runs", "writes"], "needs_yes": False, "needs_person": False}
+
+
+def stations_said(*rows, said, note_says, step=None, firmware_step=None):
     """The `stations` of the shown guide with the words of P1732: `name`, `shown_mark` and `word` (`said` maps a phase to its
     (mark, word), else not checked) and `note_says` (a phase to its note's words, else None). `step` is the Wiring station's step
-    (P1770), the Parts station's is the needs step (P1823), and every other station's step is None. A test with no step says its Wiring note in `note_says`."""
+    (P1770), the Parts station's is the needs step (P1823), and the Firmware station's is `firmware_step` (P1831), and every other station's step is None. A test with no step says its Wiring note in `note_says`."""
     return [dict(each, name=STATION_NAMES[each["phase"]], shown_mark=said.get(each["phase"], NOT_CHECKED)[0],
                  word=said.get(each["phase"], NOT_CHECKED)[1], note_says=note_says.get(each["phase"]),
-                 step=step if each["phase"] == "breadboard" else (needs_step_shown() if each["phase"] == "parts" else None),
+                 step=step if each["phase"] == "breadboard" else (needs_step_shown() if each["phase"] == "parts" else firmware_step if each["phase"] == "firmware" else None),
                  said=": %s, %s" % (each["place"], said.get(each["phase"], NOT_CHECKED)[1])) for each in stations(*rows)]
 
 
 UNBUILT = [{"key": "pcb", "name": "PCB", "said": "not built"}, {"key": "case", "name": "Case", "said": "not built"}]
-ADD_PERFBOARD_ON_PAGE = "No perfboard yet. Press here to add one."
+ADD_PERFBOARD_ON_PAGE = "No perfboard yet."
 ADD_WHY = "keep this surface in .spark/layout-edits.json"
 
 
@@ -1107,7 +1115,7 @@ class TheGuideTest(FlowTest):
                                  said={"build": ("?", "could not run"), "simulate": NOT_STARTED, "deploy": NOT_STARTED},
                                  note_says={"requirements": "no needs or picks behind it", "build": "no simulation",
                                             "breadboard": "spark cannot see it", "simulate": "no Wokwi model of this board"},
-                                 step=wiring_step())})
+                                 step=wiring_step(), firmware_step=free_checks_step_shown())})
 
     def test_any_other_cause_of_a_simulation_that_could_not_run_stops_at_the_build(self):
         for code in ("simulation_fact_missing", "converter_lacks_part", None):
@@ -1200,7 +1208,7 @@ class TheGuideTest(FlowTest):
         stations = {each["phase"]: each for each in said["data"]["guide"]["stations"]}
         step = stations["breadboard"]["step"]
         self.assertEqual((step["op"], step["argv"][0], "--surface" in step["argv"], stations["breadboard"]["note_says"]), ("show-layout", "--project", False, None))
-        self.assertEqual({phase: each["step"] for phase, each in stations.items() if phase not in ("breadboard", "parts")}, {phase: None for phase in PHASES if phase not in ("breadboard", "parts")})
+        self.assertEqual({phase: each["step"] for phase, each in stations.items() if phase not in ("breadboard", "parts", "firmware")}, {phase: None for phase in PHASES if phase not in ("breadboard", "parts", "firmware")})
         self.assertEqual(self.shown_layout(project), 0)
 
     def test_the_parts_station_holds_the_step_of_needs_on_every_project_P1823(self):
@@ -1215,6 +1223,22 @@ class TheGuideTest(FlowTest):
                              ("needs", ["--needs", "<project>"], ["reads"], False, NEEDS_STEP_SHOWN_WHY))
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(parts.main(["--needs", str(project), "--json"]), 0)
+
+    def test_the_firmware_station_holds_the_free_check_when_the_project_has_a_firmware_folder_only_P1831(self):
+        """P1831: the step is check-firmware on the project, there once firmware/ is, whatever the build; never before."""
+        built = a_built_project()
+        self.assertIsNone(self.firmware_station(built)["step"])
+        (built / "firmware").mkdir()
+        step = self.firmware_station(built)["step"]
+        self.assertEqual((step["op"], step["argv"], step["effects"], step["needs_yes"], step["why"]),
+                         ("check-firmware", ["--project", "<project>"], ["reads", "runs", "writes"], False, FREE_CHECKS_SHOWN_WHY))
+        empty = Path(tempfile.mkdtemp()) / "empty"
+        (empty / "firmware").mkdir(parents=True)
+        self.assertEqual(self.firmware_station(empty)["step"]["op"], "check-firmware")
+
+    @staticmethod
+    def firmware_station(project):
+        return {each["phase"]: each for each in show(project)[0]["data"]["guide"]["stations"]}["firmware"]
 
     def test_without_a_fresh_build_the_wiring_station_has_no_step_and_says_to_build_first(self):
         """P1770 (answer B): a stale and a missing build give no step, and show-layout refuses on each."""
