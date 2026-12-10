@@ -411,27 +411,28 @@ class BaseKeptTest(unittest.TestCase):
     """The base is the steps of the last sheet whose wiring differs from this one, with the time of that sheet (P875)."""
 
     def test_another_wiring_makes_the_earlier_sheet_the_base(self):
-        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), "t1")
-        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), "t2")
+        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), changes.SheetTimes("t1"))
+        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), changes.SheetTimes("t2"))
         self.assertIsNone(first.base)
         self.assertEqual((second.at, second.base), ("t2", changes.SheetBase(first.steps, "t1", "t2")))
 
     def test_the_same_wiring_carries_the_base_on(self):
-        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), "t1")
-        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), "t2")
-        third = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), second, (), "t3")
+        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), changes.SheetTimes("t1"))
+        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), changes.SheetTimes("t2"))
+        third = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), second, (), changes.SheetTimes("t3"))
         self.assertEqual((third.at, third.base), ("t3", changes.SheetBase(first.steps, "t1", "t2")))
 
     def three_wirings(self, acted_at=None):
         """ONE_LED at t1, TWO_LEDS at t2, then the swap of R2's pin at t3, the person acting on a sheet at `acted_at` (P1745)."""
-        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), T1)
-        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), T2)
-        third = changes.WiringLog.from_build(THREE, colors_of(THREE), second, (), T3, acted_at)
+        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), changes.SheetTimes(T1))
+        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), changes.SheetTimes(T2))
+        third = changes.WiringLog.from_build(THREE, colors_of(THREE), second, (), changes.SheetTimes(T3, acted_at))
         return first, second, third
 
     def test_a_third_wiring_with_no_action_keeps_the_first_base(self):
         first, _, third = self.three_wirings()
         self.assertEqual(third.base.steps, first.steps)
+        self.assertEqual(third.base.at, T1)
         self.assertTrue(changes.changes_between(third.base, THREE, colors_of(THREE)))
 
     def test_an_action_after_the_sheet_that_last_changed_the_list_moves_the_base(self):
@@ -452,25 +453,25 @@ class BaseKeptTest(unittest.TestCase):
         self.assertEqual(third.base.listed_at, T3)
 
     def test_an_action_then_the_same_wiring_then_another_wiring_moves_the_base(self):
-        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), T1)
-        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), T2)
+        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), changes.SheetTimes(T1))
+        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), changes.SheetTimes(T2))
         acted = "2026-03-04T11:30:00+01:00"  # between the sheet that last changed the list and the next build
-        third = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), second, (), T3, acted)
-        fourth = changes.WiringLog.from_build(THREE, colors_of(THREE), third, (), "2026-03-04T13:00:00+01:00", acted)
+        third = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), second, (), changes.SheetTimes(T3, acted))
+        fourth = changes.WiringLog.from_build(THREE, colors_of(THREE), third, (), changes.SheetTimes("2026-03-04T13:00:00+01:00", acted))
         self.assertEqual(fourth.base.steps, third.steps)
 
     def test_a_fourth_build_of_the_same_wiring_keeps_the_list_s_first_sheet(self):
-        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), "t1")
-        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), "t2")
-        third = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), second, (), "t3")
-        fourth = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), third, (), "t4")
+        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), changes.SheetTimes("t1"))
+        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), changes.SheetTimes("t2"))
+        third = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), second, (), changes.SheetTimes("t3"))
+        fourth = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), third, (), changes.SheetTimes("t4"))
         self.assertEqual(fourth.base.listed_at, "t2")
 
     def an_old_record(self):
         """The file of a second sheet written before P1363: its base has no `listed_at`."""
         path = Path(tempfile.mkdtemp()) / changes.WiringLog.FILE_NAME
-        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), "2026-03-04T10:32:00+01:00")
-        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), "2026-03-05T11:47:00+01:00")
+        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), changes.SheetTimes("2026-03-04T10:32:00+01:00"))
+        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), changes.SheetTimes("2026-03-05T11:47:00+01:00"))
         held = second.to_dict()
         del held["base"]["listed_at"]
         path.write_text(json.dumps(held))
@@ -478,7 +479,7 @@ class BaseKeptTest(unittest.TestCase):
 
     def test_an_old_base_takes_the_earlier_sheet_s_time(self):
         old = changes.WiringLog.read(self.an_old_record())
-        third = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), old, (), "2026-03-06T09:00:00+01:00")
+        third = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), old, (), changes.SheetTimes("2026-03-06T09:00:00+01:00"))
         self.assertEqual(third.base.listed_at, "2026-03-05T11:47:00+01:00")
 
     def test_an_old_base_reads_with_no_list_s_first_sheet(self):
@@ -493,13 +494,13 @@ class BaseKeptTest(unittest.TestCase):
         self.assertIsNotNone(changes.WiringLog.read(path).why_unread)
 
     def test_a_first_wiring_built_twice_has_no_base(self):
-        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), "t1")
-        self.assertIsNone(changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), first, (), "t2").base)
+        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), changes.SheetTimes("t1"))
+        self.assertIsNone(changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), first, (), changes.SheetTimes("t2")).base)
 
     def test_the_base_is_read_back_as_it_was_written(self):
         path = Path(tempfile.mkdtemp()) / changes.WiringLog.FILE_NAME
-        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), "2026-03-04T10:32:00+01:00")
-        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), "2026-03-05T11:47:00+01:00")
+        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), changes.SheetTimes("2026-03-04T10:32:00+01:00"))
+        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), changes.SheetTimes("2026-03-05T11:47:00+01:00"))
         path.write_text(json.dumps(second.to_dict()))
         again = changes.WiringLog.read(path)
         self.assertEqual((again.at, again.base), (second.at, second.base))

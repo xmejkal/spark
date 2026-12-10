@@ -336,7 +336,7 @@ def write(requirements_path, out, circuit_path=None, acted_at=None):
     scene, texts = _texts(drawn, paths, planned, SCENE_MAKER)
     planned, seated, colors = planned._replace(scene=scene), read.steps.anchored(), scene.colors() if scene else {}
     new_record = bench_changes.WiringLog.from_build(seated, colors, record, _spark_jumpers(
-        planned, earlier_path, record), log_store.now(), acted_at)
+        planned, earlier_path, record), bench_changes.SheetTimes(log_store.now(), acted_at))
     changes = bench_changes.changes_between(new_record.base, seated, colors) if new_record.base else []
     if not Path(out).parent.is_dir():
         raise FileNotFoundError(errno.ENOENT, os.strerror(errno.ENOENT), str(out))

@@ -18,7 +18,7 @@ from pathlib import Path
 from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS, RECORDED
 from spark.breadboard import bench_changes
 from spark.bench import board_log
-from spark.core.zone_time import MONTHS, is_after, stamp
+from spark.core.zone_time import MONTHS, is_after, stamp, with_zone
 from spark.flow import checks_reading, flow_codes, phase_readers
 
 # --- MVP ---
@@ -72,9 +72,9 @@ def follow_ups(deploy_at, check):
 
 def acted_at(project):
     """The time the person last acted on a sheet (P1745): the later of the follow-ups of `follow_ups`, read from the project's
-    newest board log and its check-firmware record. None with neither, or a log that cannot be read (the build must not stop)."""
+    newest board log and its check-firmware record. None with neither, or a log that cannot be read (the build must not stop). A time that does not parse or has no zone is left out, as `is_after` would not compare it."""
     latest = None
-    for each in follow_ups(board_log.newest_logged_at(project), checks_reading.read_firmware_check(project)):
+    for each in filter(with_zone, follow_ups(board_log.newest_logged_at(project), checks_reading.read_firmware_check(project))):
         latest = each if latest is None or is_after(each, latest) else latest
     return latest
 

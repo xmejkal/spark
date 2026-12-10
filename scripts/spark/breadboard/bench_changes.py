@@ -5,7 +5,7 @@ compares it with the new steps, and says each difference as one bench action. It
 free rows. `sheet` calls it; nothing here knows a circuit.
 
     describe(seated, colors)                       [RecordedStep], one per step of a sheet
-    WiringLog.from_build(seated, colors, earlier, drawn, at, acted_at)   the log of a sheet; kept connections keep their color
+    WiringLog.from_build(seated, colors, earlier, drawn, SheetTimes(at, acted_at))   the log of a sheet; kept connections keep their color
     WiringLog.read(path)                           the log on disk, None when there is none
     WiringLogStore(folder).stage(log) / .commit(staged)   the log put in place whole, after the sheet is written
     changes_between(record, seated, colors)        [WiringChange], in the order a person acts
@@ -115,6 +115,9 @@ def describe(seated, colors=None):
 #: an old record did not say): what a list of changes counts from. `listed_at` is the time of the sheet that last
 #: changed the list (P1363); None in an old record that did not say it.
 SheetBase = collections.namedtuple("SheetBase", "steps at listed_at", defaults=(None,))
+#: Value: the times of one build: `at`, the time of the sheet, and `acted_at`, the time the person last acted on a sheet (P1745):
+#: the later of the newest board log and the check-firmware record, else None.
+SheetTimes = collections.namedtuple("SheetTimes", "at acted_at", defaults=(None,))
 
 
 def _step(one):
@@ -155,14 +158,14 @@ class WiringLog:
         self.why_unread, self.at, self.base = why_unread, at, base
 
     @classmethod
-    def from_build(cls, seated, colors, earlier, drawn, at=None, acted_at=None):
-        """The record of a sheet built from `seated` at the time `at`. A connection the earlier record also had keeps the
-        color the person wired, so a later line names a color the bench shows. `acted_at` is the time the person last acted on
-        a sheet (P1745): the newest board log or the check-firmware record, whichever is later, else None. The base is the
+    def from_build(cls, seated, colors, earlier, drawn, times=SheetTimes(None)):
+        """The record of a sheet built from `seated` at the `times` (SheetTimes). A connection the earlier record also had keeps the
+        color the person wired, so a later line names a color the bench shows. The base is the
         earlier sheet when its wiring differs from this one and there is no base yet, or the person acted after the sheet
         that last changed the list; else the earlier sheet's own base: the list grows with every change until then, and
         its `listed_at` is the time of the sheet that last changed it (P1363). A base from before P1363
         takes the earlier sheet's time, a sheet that already listed the same changes."""
+        at, acted_at = times
         usable = earlier if earlier and not earlier.why_unread else None
         before = {one.key: one for one in usable.steps} if usable else {}
         steps = []
@@ -327,7 +330,7 @@ class ChangeList:
         """The line under the heading: spark cannot know that the person wired that sheet."""
         which = "that earlier sheet" if since is None else "the sheet from " + _said(since)
         return ("Use this list only if you wired %s. If you did not, follow the steps below: they are the whole wiring. "
-                "The list counts from the last sheet you deployed or checked." % which)
+                "The list moves on only after a deploy or a check-firmware run." % which)
 
     def line(self, change):
         jumper = "%s jumper" % change.color if change.color else "jumper"
