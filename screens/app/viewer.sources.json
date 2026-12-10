@@ -1,6 +1,6 @@
 {
   "bun": "1.4.2",
-  "bundle": "0914a2f661c31aa1cd9288351db683003c5850baf204a1993710af593fe3d339",
+  "bundle": "c5bc138447845a1adde674e8c1f99e1c97567716e3f9c8522c16c6ddbe757f82",
   "sources": {
     "src/add_surface_view.ts": "ee7373c1e6808ad5a06f558de4a3e74dcf6721509ffe319d41b8337f2fc2cddf",
     "src/app.ts": "520a3372d5562d01e8e1e907a521ff3ff9582e7e148d6ce560c6fccdcf626534",
@@ -34,7 +34,7 @@
     "src/pick.ts": "b815fdc30faa904ce8dc184c1c2d6e2f3cfa05c444f96687c383f5bf5b677767",
     "src/picker.ts": "d61eb3b38debbaf3c51444dc54fbf2c5c590fd8d6db4599f70b71e67cc768e97",
     "src/player.ts": "d5dab55298c3a4b8aceeaa455a768f4c1dbc2bd088478f5e81b703cce850c642",
-    "src/preview_marks.ts": "16fb7c8653fff1ccac2608441abde9eb32efc4ac1fb541aac5bac6b0c0068899",
+    "src/preview_marks.ts": "1e6997bdd82cdc88822549561a0d1114d169a1c739e7ac03ed9276163dc5fe11",
     "src/requirements_view.ts": "e23f7fe4cae495bd76adc4aec8c3c40bce788670b46d4810861825c590b122d4",
     "src/revalidator.ts": "ec592c7f5f2a90e6e85eaaccb0a7f9591927a0bb0d4f00fc33ce873e99d9132a",
     "src/safe_svg.ts": "044fd668d494479be353eaa58bb5800db71294aa88870e989515159cfabb8243",

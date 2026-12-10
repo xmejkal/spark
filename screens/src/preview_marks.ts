@@ -7,7 +7,7 @@
 import type { Box, JoinMark, PartMark, Preview, Way } from "./envelope";
 import { SceneError } from "./scene";
 import { SVG_NAMESPACE } from "./svg_vocabulary";
-import { type Node_, unsafeIn } from "./safe_svg";
+import { type Node_, parseSvg, unsafeIn } from "./safe_svg";
 
 // A mark: an SVG element's name and attributes, its text, the markup of a ghost (a part's own group, parsed by the DOM half) and its children.
 export interface Mark {
@@ -201,9 +201,9 @@ export function build(doc: Document, mark: Mark, unsafeWords: string): Element {
   for (const [name, value] of Object.entries(mark.attrs)) el.setAttribute(name, value);
   if (mark.text !== undefined) el.textContent = mark.text;
   if (mark.markup !== undefined) {
-    const parsed = new DOMParser().parseFromString(`<svg xmlns="${SVG_NAMESPACE}">${mark.markup}</svg>`, "image/svg+xml");
-    if (parsed.getElementsByTagName("parsererror").length > 0) throw new SceneError(unsafeWords);
-    for (const child of Array.from(parsed.documentElement.children)) el.appendChild(doc.importNode(child, true));
+    const parsed = parseSvg(`<svg xmlns="${SVG_NAMESPACE}">${mark.markup}</svg>`);
+    if (typeof parsed === "string") throw new SceneError(unsafeWords); // "unparsed" or "unsafe": nothing is imported
+    for (const child of Array.from(parsed.children)) el.appendChild(doc.importNode(child, true));
   }
   for (const child of mark.children ?? []) el.appendChild(build(doc, child, unsafeWords));
   return el;

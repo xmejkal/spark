@@ -1,4 +1,5 @@
 [
   {"file": "servers/mcp/spark_mcp/policy.py", "name": "P1819: the shown deploy words stay raw (test_mcp_server.WebRunPolicyTest.test_each_shown_deploy_word_is_shell_quoted_so_a_pasted_line_runs_as_shown_P1819)", "find": "shell_word(token, homes) if isinstance(token, str)", "replace": "token if isinstance(token, str)"},
-  {"file": "servers/mcp/spark_mcp/__main__.py", "name": "P1819: the --web help lists the stdio dry-only map, not the web's (test_mcp_server.HttpRoundTripTest.test_web_help_names_the_dry_run_tools_P1819)", "find": "sorted(calls.WEB_DRY_ONLY)", "replace": "sorted(calls.DRY_ONLY)"}
+  {"file": "servers/mcp/spark_mcp/__main__.py", "name": "P1819: the --web help lists the stdio dry-only map, not the web's (test_mcp_server.HttpRoundTripTest.test_web_help_names_the_dry_run_tools_P1819)", "find": "sorted(calls.WEB_DRY_ONLY)", "replace": "sorted(calls.DRY_ONLY)"},
+  {"file": "screens/src/preview_marks.ts", "name": "P1819: build imports an \"unsafe\" ghost, which only an \"unparsed\" one is refused (screens/tests/preview_marks.test.ts, a ghost outside the vocabulary is refused before anything is imported)", "find": "if (typeof parsed === \"string\") throw new SceneError(unsafeWords);", "replace": "if (parsed === \"unparsed\") throw new SceneError(unsafeWords);"}
 ]
