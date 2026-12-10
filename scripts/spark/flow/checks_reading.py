@@ -8,8 +8,8 @@ with its own name and label: `design_line` is the Design checks' line, which the
 is NOW's text of the design checks while no record is current (P1341).
 """
 
-from spark.checks.check_design import CheckDesign
-from spark.core.outcomes import NONE_RECORDED, NOT_CHECKED, OK, RECORDED
+from spark.checks.check_design import WHAT_ON_PAGE, CheckDesign
+from spark.core.outcomes import NONE_RECORDED, NOT_CHECKED, OK, PROBLEMS, RECORDED
 from spark.core.zone_time import day_and_time
 from spark.firmware.firmware_check import CheckFirmware
 from spark.firmware.pin_map_uses import PinMapUses
@@ -42,6 +42,11 @@ DESIGN_GLOSS_NOW = "They compare the circuit with the facts of the board, its pa
 DESIGN_ASK_NOW = "Ask Claude to run the design checks."
 #: The same ask in the words of the `--web` page (P1733): no design check is a tool there.
 DESIGN_ASK_ON_PAGE = "In Claude Code, Claude runs the design checks."
+#: NOW's text of a current record that found problems (P1795, the board ViewerWebHomeCheckProblemsP1795Proposed): the count, the part of the first
+#: (or the check's name on the page when no part is named) and the ask, each (one problem, several). An older record has no data: DESIGN_PROBLEMS_UNNAMED_NOW.
+DESIGN_PROBLEM_NOW = ("The design checks found %d problem, in %s.", "The design checks found %d problems, the first in %s.")
+DESIGN_PROBLEMS_UNNAMED_NOW = "The design checks found problems."
+DESIGN_FIX_ASK_NOW = ("In Claude Code, Claude fixes it and runs the checks again.", "In Claude Code, Claude fixes them and runs the checks again.")
 #: The firmware's out-of-date sentence (P1270): what pins.py gained or lost since the record, the record's day. And NOW's text.
 PIN_NAMES_CHANGED = "firmware/pins.py %s since the free checks read the pin names on %s."
 PIN_NAMES_NOW = ("The pin names changed after the free checks last read them. Ask Claude to check the firmware's pin names "
@@ -80,11 +85,23 @@ def design_line(project, built):
     return said_of(check, DESIGN_CHECKS_LABEL)
 
 
-def design_now_line(project, built, ask=DESIGN_ASK_NOW):
+def design_problems_line(data, fix_ask):
+    """NOW's text of a current record of problems (P1795): how many and where the first is (`data` is the record's: `problems`, `first_part`,
+    `first_check`), then `fix_ask`, the pair that follows the count. A record with no data (an older one) says problems, unnamed."""
+    count = data.get("problems")
+    where = data.get("first_part") or WHAT_ON_PAGE.get(data.get("first_check"))
+    head = DESIGN_PROBLEM_NOW[count != 1] % (count, where) if count and where else DESIGN_PROBLEMS_UNNAMED_NOW
+    return "%s %s" % (head, fix_ask[count != 1])
+
+
+def design_now_line(project, built, ask=DESIGN_ASK_NOW, fix_ask=DESIGN_FIX_ASK_NOW):
     """NOW's text of the design checks (P1341): the head of the check-design record of `project` by its state (none, older
-    or unread), the gloss and the ask. None when `built` is False, or for a current record at any status: the build row
-    says its status (`design_line`). `ask` is its last sentence: the chat's, or the page's (`DESIGN_ASK_ON_PAGE`). It reads the record and runs nothing."""
+    or unread), the gloss and the ask. None when `built` is False, or for a current record that found no problem: the build row
+    says its status (`design_line`). A current record of problems says its problem and `fix_ask` (P1795, `design_problems_line`).
+    `ask` is the last sentence of the others: the chat's, or the page's (`DESIGN_ASK_ON_PAGE`). It reads the record and runs nothing."""
     check = read_check(project, CheckDesign.name)
+    if built and check.state == RECORDED and check.current and check.status == PROBLEMS:
+        return design_problems_line(check.data, fix_ask)
     if not built or check.state == RECORDED and check.current:
         return None
     if check.state == NONE_RECORDED:
@@ -99,6 +116,16 @@ def design_now_line(project, built, ask=DESIGN_ASK_NOW):
 def is_current_ok(check):
     """True for a check record that is current and whose run was ok: nothing more for the free checks to do."""
     return check.state == RECORDED and check.current and check.status == OK
+
+
+def design_step_first(project, firmware_check):
+    """True when the home's first step is Check the design (P1790, P1795): the project holds no current check-design record, or a current one
+    that found problems while the free checks of the firmware (`firmware_check`, its CheckRecord) have not passed. A current record of ok or
+    of could-not-run leaves the step out."""
+    design = read_check(project, CheckDesign.name)
+    if design.state == RECORDED and design.current:
+        return design.status == PROBLEMS and not is_current_ok(firmware_check)
+    return True
 
 
 def read_firmware_check(project):

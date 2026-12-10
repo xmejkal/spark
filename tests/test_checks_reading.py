@@ -329,10 +329,51 @@ class TheDesignNowLineTest(unittest.TestCase):
         self.assertIsNone(checks_reading.design_now_line(self.a_project(), False))
         self.assertIsNone(checks_reading.design_now_line(self.unreadable(), False))
 
-    def test_a_current_record_is_no_text_at_any_status(self):
-        for status in ("ok", "problems", "could-not-run"):
+    def test_a_current_record_is_no_text_unless_it_found_problems(self):  # P1795: a problems record says its problem
+        for status in ("ok", "could-not-run"):
             with self.subTest(status=status):
                 self.assertIsNone(checks_reading.design_now_line(self.kept(self.a_project(), status, ["1 line"]), True))
+
+    def problems(self, data):
+        project = self.a_project()
+        CheckRecordStore(project, "check-design").save(self.INPUTS, AT, {"status": "problems", "data": data, "lines": ["1 line"]})
+        return project
+
+    ASK = "In Claude Code, Claude fixes %s and runs the checks again."
+
+    def test_one_problem_names_its_part_P1795(self):
+        project = self.problems({"problems": 1, "first_part": "firebeetle2-esp32c6", "first_check": "vendor-truth"})
+        self.assertEqual(checks_reading.design_now_line(project, True),
+                         "The design checks found 1 problem, in firebeetle2-esp32c6. " + self.ASK % "it")
+
+    def test_three_problems_name_the_first_part_P1795(self):
+        project = self.problems({"problems": 3, "first_part": "U1", "first_check": "rules-vs-netlist"})
+        self.assertEqual(checks_reading.design_now_line(project, True), "The design checks found 3 problems, the first in U1. " + self.ASK % "them")
+
+    def test_a_problem_with_no_part_names_its_check_by_its_page_name_P1795(self):
+        project = self.problems({"problems": 1, "first_part": None, "first_check": "physics"})
+        self.assertEqual(checks_reading.design_now_line(project, True), "The design checks found 1 problem, in The board obeys physics. " + self.ASK % "it")
+
+    def test_an_older_record_with_no_data_says_problems_unnamed_P1795(self):
+        self.assertEqual(checks_reading.design_now_line(self.problems({}), True), "The design checks found problems. " + self.ASK % "them")
+
+    def test_the_press_form_of_the_ask_follows_the_count_P1795(self):
+        from spark.flow import page_words
+        project = self.problems({"problems": 3, "first_part": "U1", "first_check": "x"})
+        self.assertEqual(checks_reading.design_now_line(project, True, fix_ask=page_words.DESIGN_FIX_PRESS_ON_PAGE),
+                         "The design checks found 3 problems, the first in U1. Press Check the design to read them, fix them, and run the checks again.")
+
+    def test_a_design_step_is_first_with_no_record_or_after_problems_while_the_firmware_is_not_ok_P1795(self):
+        bare, hit = self.a_project(), self.problems({})
+        firmware = checks_reading.read_firmware_check
+        self.assertTrue(checks_reading.design_step_first(bare, firmware(bare)))
+        self.assertTrue(checks_reading.design_step_first(hit, firmware(hit)))
+        passed = with_record(self.problems({}), inputs=self.INPUTS)
+        self.assertFalse(checks_reading.design_step_first(passed, firmware(passed)))  # the free checks passed
+        done = self.kept(with_record(self.a_project(), inputs=self.INPUTS), "ok", ["1 line"])
+        self.assertFalse(checks_reading.design_step_first(done, firmware(done)))
+        blind = self.kept(self.a_project(), "could-not-run", ["1 line"])
+        self.assertFalse(checks_reading.design_step_first(blind, firmware(blind)))
 
     def test_an_older_record_says_so_and_names_no_input(self):
         said = checks_reading.design_now_line(self.older(), True)

@@ -71,6 +71,9 @@ NO_OPEN_PHASE_ON_PAGE = ("Nothing is waiting on you: the last deploy started the
                          "what to change next.")
 #: The sentence that asks for the design checks on the simulate's NOW (P1790): the home's first button runs them.
 DESIGN_PRESS_ON_PAGE = "Press Check the design below. It is free."
+#: The same after the design checks found problems (P1795, the board's words): (one problem, several), by the count.
+DESIGN_FIX_PRESS_ON_PAGE = ("Press Check the design to read it, fix it, and run the checks again.",
+                            "Press Check the design to read them, fix them, and run the checks again.")
 #: The label of the button of a step, by its op, for each op that the page draws as a button (P1733): the step's own `why` is a sentence for
 #: Claude and is too long for a button. An op with no row keeps its `why`. The server adds the row as the step's `label`.
 STEP_LABEL = {"needs": "Show the needs", "build-board": flow_codes.BUILD_LABEL, "requirements": flow_codes.REQUIREMENTS_LABEL,
