@@ -2229,7 +2229,7 @@ class WebRunPolicyTest(ScratchStore):
         shown = " ".join(str(row[key]) for key in ("detail", "fix"))
         self.assertFalse([word for word in ("/spark:", ".py", " --", "Ask Claude", "in the chat", "available:") if word in shown], shown)
         self.assertNotIn("_on_page", json.dumps(page))
-        _, chat, _ = calls.result_of("build-board", {"requirements": str(requirements)})
+        _, chat, _ = calls.result_of("build-board", {"requirements": str(requirements), "keep": str(self.project)})
         chat_row = [one for one in chat["data"]["stages"] if one["status"] != "ok"][0]
         self.assertIn("available:", chat_row["detail"])
         self.assertEqual(chat_row["line_on_page"], '/spark:research "no-such-part"')
