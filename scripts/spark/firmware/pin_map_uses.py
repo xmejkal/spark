@@ -17,7 +17,7 @@ import collections
 from pathlib import Path
 
 from spark.core.outcomes import NOT_CHECKED, NOT_CHECKED_MESSAGE, RECORDED
-from spark.core.text_guards import printable
+from spark.core.text_guards import plural, printable
 from spark.firmware.import_probe import PIN_MAP, PIN_MODULE
 from spark.firmware.project_secrets import FIRMWARE_FOLDER, is_secret_path
 from spark.records.folder_walk import files_under
@@ -43,6 +43,9 @@ LINE_MISSING_ITEM = "%s (%s:%d)"
 NO_MAP_ONE = PIN_MAP_PATH + " is not there, and 1 use needs it, first %s:%d"
 NO_MAP_MANY = PIN_MAP_PATH + " is not there, and %d uses need it, first %s:%d"
 LINE_PREFIX = "pin map: "
+#: The page's words (P1744), each (singular, plural): how many names the firmware uses, and how many the map holds beyond them.
+HEADING_ON_PAGE = ("Firmware uses %d pin name", "Firmware uses %d pin names")
+UNUSED_ON_PAGE = ("%d other name in " + PIN_MAP, "%d other names in " + PIN_MAP)
 
 Place = collections.namedtuple("Place", "file line form")
 
@@ -60,11 +63,11 @@ class PinUse(collections.namedtuple("PinUse", "name file line imported", default
         return USES_SENTENCE % (file, self.line, PIN_MODULE, self.name, PIN_MAP_PATH, self.name)
 
 
-class PinMapUses(collections.namedtuple("PinMapUses", "state why where has_map used missing places names",
-                                        defaults=(None, None, True, 0, (), (), ()))):
+class PinMapUses(collections.namedtuple("PinMapUses", "state why where has_map used missing places names used_names",
+                                        defaults=(None, None, True, 0, (), (), (), ()))):
     """
     Value: the pin names of a project's firmware against its pin map. `state` is `recorded` (`used` uses were compared,
-    `missing` holds those whose name the map lacks, `places` what could not be compared, `names` the map's names, and
+    `missing` holds those whose name the map lacks, `places` what could not be compared, `names` the map's names, `used_names` each name used, once (`used` counts places, not names), and
     `has_map` is False when firmware/pins.py is not there, so every use is missing) or `not-checked`, with `why` and `where`, the file
     that it names (None without a firmware/ folder). It never raises: `read` gives not-checked for what it cannot read.
     """
@@ -101,16 +104,27 @@ class PinMapUses(collections.namedtuple("PinMapUses", "state why where has_map u
             places.update(Place(name, line, form) for line, form in not_compared)
         uses = _one_per_place(sorted(uses))
         missing = tuple(each for each in uses if each.name not in names)
-        return cls(RECORDED, None, None, has_map, len(uses), missing, tuple(sorted(places)), tuple(sorted(names)))
+        return cls(RECORDED, None, None, has_map, len(uses), missing, tuple(sorted(places)), tuple(sorted(names)),
+                   tuple(sorted({each.name for each in uses})))
 
     def to_data(self):
         """The `pin_map` of the answer and of the check record, JSON values. `has_map` is `false` only when firmware/pins.py is not there."""
         if self.state != RECORDED:
             return {"state": self.state, "why": self.why}
         data = {"state": self.state, "used": self.used,
+                "used_names": [{"name": name, "in_map": name in self.names} for name in self.used_names],
                 "missing": [{"name": each.name, "file": each.file, "line": each.line} for each in self.missing],
                 "not_compared": [place._asdict() for place in self.places], "names": list(self.names)}
         return data if self.has_map else dict(data, has_map=False)
+
+    def page_words(self):
+        """What only the page needs (P1744), for the answer and never the record: `heading_on_page` (how many names the firmware uses),
+        and, when the map holds names it does not use, `unused_names` and `unused_on_page`. Empty for a state that is not recorded."""
+        if self.state != RECORDED:
+            return {}
+        unused = sorted(set(self.names) - set(self.used_names))
+        words = {"heading_on_page": plural(len(self.used_names), HEADING_ON_PAGE)}
+        return dict(words, unused_names=unused, unused_on_page=plural(len(unused), UNUSED_ON_PAGE)) if unused else words
 
     def changed_since(self, kept):
         """(gained, lost), the map's names now against `kept`, the `pin_map` data of an earlier record, each a sorted tuple

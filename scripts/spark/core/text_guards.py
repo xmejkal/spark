@@ -1,6 +1,6 @@
 """
 The guards for text that spark shows, stores or writes into a file (P403, OC8): `printable` for the screen, `clean`
-for the store, `kept_reason` for a passed-over reason the history keeps, `one_line` for a generated file's comment.
+for the store, `kept_reason` for a passed-over reason the history keeps, `one_line` for a generated file's comment, `plural` for a counted sentence (P1744).
 It imports nothing of spark, so every reader can use it (rule U1 of `tests/test_architecture.py`).
 """
 
@@ -173,3 +173,9 @@ def kept_reason(text):
     if kept == said:
         return said, False
     return re.sub(r"\s+([,;:.)\]>])", r"\1", re.sub(r"\s{2,}", " ", kept)).strip(" ,;:.-—"), True
+
+
+def plural(count, forms):
+    """`forms` (singular, plural) for `count`, filled in with it when the form holds a `%d`."""
+    form = forms[0] if count == 1 else forms[1]
+    return form % count if "%d" in form else form

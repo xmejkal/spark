@@ -33,7 +33,7 @@
   "file": "scripts/spark/firmware/firmware_check.py",
   "name": "P1208: no tests/ folder is a problem",
   "find": "\"tests\": self.own_test_findings(tests),",
-  "replace": "\"tests\": self.own_test_findings(tests) + ([Finding.of(PROBLEMS, None, firmware_codes.OWN_TESTS_NOT_RUN, NO_TESTS_NOTE, \"x\")] if tests.state == NONE_RECORDED else []),"
+  "replace": "\"tests\": self.own_test_findings(tests) + ([Finding.of(PROBLEMS, None, firmware_codes.OWN_TESTS_NOT_RUN, \"no tests\", \"x\")] if tests.state == NONE_RECORDED else []),"
  },
  {
   "file": "scripts/spark/firmware/firmware_check.py",

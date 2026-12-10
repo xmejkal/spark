@@ -54,6 +54,9 @@ def a_project(firmware=None, tests=None):
     return project
 
 
+PAGE_KEYS = ("heading_on_page", "unused_names", "unused_on_page")  # the answer's, for the page (P1744)
+
+
 def check(project, **keywords):
     """The OperationResult of CheckFirmware over `project`, its children real."""
     return CheckFirmware(**keywords).run(project, outside=FakeOutsideWorld(run=subprocess.run))
@@ -117,7 +120,7 @@ class TheFreeChecksTogetherTest(unittest.TestCase):
         result = check(a_project({"light": LIGHT}))
         self.assertEqual((result.status(), result.findings), (outcomes.OK, []))
         self.assertEqual(result.data["tests"], {"state": "none-recorded"})
-        self.assertEqual(result.notes, [{"subject": "tests", "sentence": "no tests/ folder: this project has no own tests"}])
+        self.assertIsNone(result.notes)  # P1744: the line and data.tests.state say it once
         self.assertIn("tests: none (no tests/ folder)", result.lines)
 
     def test_no_firmware_folder_still_runs_the_tests(self):
@@ -198,8 +201,10 @@ class TheFreeChecksTogetherTest(unittest.TestCase):
                          [("problems", "firmware/main.py:3", "firmware/main.py:3 uses pins.JOY_SW, and firmware/pins.py has no JOY_SW")])
         self.assertIn("Do not edit pins.py by hand", problems[0].fix)
         self.assertEqual(result.data["pin_map"], {"state": "recorded", "used": 1, "not_compared": [],
+                                                  "used_names": [{"name": "JOY_SW", "in_map": False}],
                                                   "missing": [{"name": "JOY_SW", "file": "firmware/main.py", "line": 3}],
-                                                  "names": ["LED"]})
+                                                  "names": ["LED"], "heading_on_page": "Firmware uses 1 pin name",
+                                                  "unused_names": ["LED"], "unused_on_page": "1 other name in pins.py"})
         self.assertIn("pin map: 0 of 1 uses found in firmware/pins.py, not found: JOY_SW (firmware/main.py:3)", result.lines)
 
     def test_a_firmware_whose_pin_names_all_exist_gives_no_finding(self):
@@ -246,10 +251,19 @@ class TheCheckRecordTest(unittest.TestCase):
         result = check(project)
         read = CheckRecordStore(project, "check-firmware").read()
         self.assertEqual((read.state, read.current, read.status), (outcomes.RECORDED, True, outcomes.OK))
-        self.assertEqual(read.data, {"imports": result.data["imports"], "tests": result.data["tests"], "pin_map": result.data["pin_map"]})
+        facts = {key: value for key, value in result.data["pin_map"].items() if key not in PAGE_KEYS}  # P1744: the page's words are the answer's alone
+        self.assertEqual(read.data, {"imports": result.data["imports"], "tests": result.data["tests"], "pin_map": facts})
         self.assertEqual(read.lines, ["imports: 1 of 1 imported", "tests: 2 of 2 passed (tests/)"])
         self.assertEqual(read.at, stamp(FakeClock().now()))  # the time with its zone
         self.assertIs(result.data["written"], True)
+
+    def test_the_answer_has_the_pin_maps_page_words_and_the_record_has_none(self):
+        project = a_project({"light": LIGHT, "main": USES_JOY, "pins": "LED = 2\n"})
+        result = check(project)
+        self.assertEqual(result.data["pin_map"]["heading_on_page"], "Firmware uses 1 pin name")
+        kept = CheckRecordStore(project, "check-firmware").read().data["pin_map"]
+        self.assertEqual([key for key in kept if key in PAGE_KEYS], [])
+        self.assertEqual(kept["used_names"], [{"name": "JOY_SW", "in_map": False}])
 
     def test_the_record_keeps_the_pin_map_and_its_line(self):
         project = a_project({"light": LIGHT, "main": USES_JOY, "pins": "LED = 2\n"})

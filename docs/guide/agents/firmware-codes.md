@@ -35,7 +35,7 @@ how it went, in one of three states:
 - `recorded`: `passed` of `total` (the "35 of 35"), `failed` (the ids of the tests that failed, raised, or succeeded when they were
   expected to fail) and `skipped`. `passed` is `total` less the failed and the skipped, and a test is counted once: a test with three failing subtests is one failure, and one with three skipped subtests is one skipped test. Some passed and some skipped stays `ok`, with the skipped count.
   Each failed test is an item of `problems` with the code `own_test_failed`, its id as `subject`, and the last line of its traceback.
-- `none-recorded`: there is no `tests/` folder. It has no number, `notes` says so, and it is no fault and no pass.
+- `none-recorded`: there is no `tests/` folder. It has no number, no note says it (the line "tests: none" does), and it is no fault and no pass.
 - `not-checked`: the tests did not finish in the time limit, gave no count, or ran no test (a `tests/` that holds none, or one whose every test was skipped: nothing passed and nothing failed, and a skipped is not a pass). It has no
   number, and `unchecked` holds an item with the code `own_tests_not_run`, so the status is `could-not-run`, never `ok`.
 
