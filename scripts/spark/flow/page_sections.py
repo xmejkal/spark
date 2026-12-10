@@ -64,8 +64,8 @@ def _word(status, word):
 
 
 #: Value: one step of the wiring on a page: its number, its words, and the two holes of its jumper (None for a step with no jumper), P1267 PR 2.
-#: The mask returns a step as a plain tuple, so a reader unpacks by position (`PageStep(*step)`), and `masked_page` rebuilds it.
-PageStep = namedtuple("PageStep", "number words from_hole to_hole", defaults=(None, None))
+#: The mask returns a step as a plain tuple, so a reader unpacks by position (`PageStep(*step)`).
+PageStep = namedtuple("PageStep", "number words from_hole to_hole")
 
 
 class WiringHtmlSection:
@@ -75,7 +75,10 @@ class WiringHtmlSection:
     browser without `:has()` shows them all. It decides nothing: the steps and the lines are given.
     """
 
-    STYLE = ("#steps>li .nav,#steps>li .from-to{display:none}#steps>li:target .nav{display:block}#steps>li:target .from-to{display:block}"
+    STYLE = ("#steps>li .nav,#steps>li .from-to{display:none}#steps>li:target .nav{display:block}"
+             "#steps>li:target .from-to{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;margin:8px 0}"
+             ".from-to div{padding:8px 12px;border:1px solid var(--line);border-radius:var(--radius-frame)}"
+             ".from-to dt,.from-to dd{margin:0}.from-to dt{font-size:.8em;color:var(--muted)}.from-to dd{font-weight:600}"
              "#steps:has(>li:target)>li:not(:target){display:none}"
              "@media print{#steps>li{display:list-item!important}#steps .nav{display:none!important}}")
 
@@ -121,7 +124,7 @@ class WiringHtmlSection:
         """The two holes of a step's jumper (P1267 PR 2), shown in the one-at-a-time view only; "" for a step with no jumper."""
         if from_hole is None or to_hole is None:
             return ""
-        return '<dl class="from-to"><dt>%s</dt><dd>%s</dd><dt>%s</dt><dd>%s</dd></dl>' % (
+        return '<dl class="from-to"><div><dt>%s</dt><dd>%s</dd></div><div><dt>%s</dt><dd>%s</dd></div></dl>' % (
             _text(flow_codes.FROM), _text(from_hole), _text(flow_codes.TO), _text(to_hole))
 
     @staticmethod

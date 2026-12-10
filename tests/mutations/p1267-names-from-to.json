@@ -72,9 +72,9 @@
   "replace": "number, number, _text(words), \"\", self._nav(step, steps, with_picture))"
  },
  {
-  "file": "scripts/spark/flow/write_flow_page.py",
-  "name": "P1267 PR 2: a masked page keeps its steps as plain tuples (test_wiring_holes.ThePageTest.test_a_masked_page_keeps_its_steps_as_page_steps)",
-  "find": "wiring = wiring._replace(steps=[PageStep(*step) for step in wiring.steps]) if wiring else None",
-  "replace": "wiring = wiring"
+  "file": "scripts/spark/flow/page_sections.py",
+  "name": "P1267 PR 2: the From/To boxes lose their grid (test_wiring_holes.ThePageTest.test_the_from_to_boxes_are_two_bordered_boxes_side_by_side_shown_on_the_target_only)",
+  "find": "#steps>li:target .from-to{display:grid;grid-template-columns:1fr 1fr;",
+  "replace": "#steps>li:target .from-to{display:block;grid-template-columns:1fr 1fr;"
  }
 ]

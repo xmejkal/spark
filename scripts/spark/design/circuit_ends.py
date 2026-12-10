@@ -160,7 +160,7 @@ def resistors_of(circuit, design_parts):
 
 def ends_of(point, end, joined):
     """[End] of one point, each end named by `end` (a callable from (component, port) to an End) once: the board's
-    first, the others in natural order of their words, and each group of joined pads as one end."""
+    first, the others in natural order of their names, and each group of joined pads as one end."""
     ends = list(dict.fromkeys(end(component, port) for component, port in point.members))
     ends.sort(key=lambda one: (one.kind != BOARD, natural_key(one.name)))
     return joined_as_one(ends, joined)

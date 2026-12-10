@@ -123,19 +123,27 @@ class ThePageTest(unittest.TestCase):
             self.assertEqual((step.from_hole, step.to_hole), held.groups() if held else (None, None))
             item = html_text.split('<li id="step-%d"' % step.number)[1].split("</li>")[0]
             if held:
-                self.assertIn('<dl class="from-to"><dt>From</dt><dd>%s</dd><dt>To</dt><dd>%s</dd></dl>' % tuple(map(html.escape, held.groups())), item)
+                self.assertIn('<dl class="from-to"><div><dt>From</dt><dd>%s</dd></div><div><dt>To</dt><dd>%s</dd></div></dl>' % tuple(map(html.escape, held.groups())), item)
             else:
                 self.assertNotIn("from-to", item)
             jumpers += bool(held)
         self.assertGreater(jumpers, 0)
 
-    def test_a_masked_page_keeps_its_steps_as_page_steps(self):
+    def test_a_masked_page_keeps_the_steps_and_the_page_still_renders_them(self):
         wiring = kept_wiring(self.moved_project())
         page = FlowPage("t", [], None, [], (), wiring)
         mask = privacy.Privacy.of(Path("/nowhere/project"), Path("/nowhere/store"), Path("/nowhere/home"), ("a-secret",))
         masked = write_flow_page.masked_page(page, mask, mask)
-        self.assertEqual(masked.wiring.steps, wiring.steps)
-        self.assertEqual(masked.wiring.steps[0].number, 1)
+        self.assertEqual(masked.wiring.steps, wiring.steps)  # a plain tuple equals the PageStep
+        self.assertIn('<dl class="from-to">', page_sections.WiringHtmlSection().text(masked.wiring, False))
+
+    def test_the_from_to_boxes_are_two_bordered_boxes_side_by_side_shown_on_the_target_only(self):
+        """P1267 PR 2, the Chrome look: a grid of the label over the hole, two columns, borders from the page's own line color."""
+        style = page_sections.WiringHtmlSection.STYLE
+        self.assertIn("#steps>li:target .from-to{display:grid;grid-template-columns:1fr 1fr", style)
+        self.assertIn(".from-to div{padding:8px 12px;border:1px solid var(--line);border-radius:var(--radius-frame)}", style)
+        self.assertIn("color:var(--muted)", style.split(".from-to dt{", 1)[1].split("}", 1)[0])
+        self.assertIn("#steps>li .nav,#steps>li .from-to{display:none}", style)
 
     def fresh_sheet(self):
         project = keep.new_project(keep.FULL)

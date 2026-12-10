@@ -1751,17 +1751,17 @@ class TheGuideSectionTest(unittest.TestCase):
 
     def test_the_step_link_shows_with_steps_in_now_and_wiring_steps_on_the_page(self):
         now = dict(a_guide()["now"], steps=3)
-        wiring = PageWiring([(1, "Put the board in."), (2, "Run a jumper."), (3, "Run another.")], [], [], None)
+        wiring = PageWiring([(1, "Put the board in.", None, None), (2, "Run a jumper.", None, None), (3, "Run another.", None, None)], [], [], None)
         lines, section = guide_lines(guide_page(a_guide(now=now), wiring))
         self.assertEqual(lines[1], ("NEXT", 'Ask Claude to build the board. <a href="#step-1">One at a time: start at step 1</a>'))
 
     def test_the_step_link_goes_to_the_first_step_s_own_number(self):
         now = dict(a_guide()["now"], steps=2)
-        wiring = PageWiring([(5, "Put the board in."), (6, "Run a jumper.")], [], [], None)
+        wiring = PageWiring([(5, "Put the board in.", None, None), (6, "Run a jumper.", None, None)], [], [], None)
         self.assertIn('<a href="#step-5">One at a time: start at step 5</a>', guide_lines(guide_page(a_guide(now=now), wiring))[1])
 
     def test_no_step_link_without_steps_in_now_or_without_wiring_steps_on_the_page(self):
-        wiring = PageWiring([(1, "Put the board in.")], [], [], None)
+        wiring = PageWiring([(1, "Put the board in.", None, None)], [], [], None)
         for guide, shown in ((a_guide(), wiring), (a_guide(now=dict(a_guide()["now"], steps=4)), None),
                              (a_guide(now=dict(a_guide()["now"], steps=4)), PageWiring([], [], [], "no sheet yet"))):
             self.assertNotIn("One at a time", guide_lines(guide_page(guide, shown))[1])  # the wiring section has its own link
@@ -1814,7 +1814,7 @@ class TheGuideSectionTest(unittest.TestCase):
                 self.assertNotIn('class="ask"', guide_page(a_guide(now=now)))
 
     def test_the_guide_adds_no_script_and_loads_only_the_font(self):
-        assert_spark_s_script_only(self, guide_page(a_guide(), PageWiring([(1, "x")], [], [], None)))
+        assert_spark_s_script_only(self, guide_page(a_guide(), PageWiring([(1, "x", None, None)], [], [], None)))
 
     def test_the_deploy_s_line_draws_its_run_block_after_next_and_before_the_ask_block(self):
         # P1286: the label in bold and the line in a code box, escaped, with no hook that sends; the owner's script adds Copy

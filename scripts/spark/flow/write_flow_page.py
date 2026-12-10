@@ -137,7 +137,6 @@ def masked_page(page, privacy, svg_privacy):
     masked = privacy.masked
     pictures = [Picture(masked(picture.title), svg_privacy.masked(picture.svg), masked(picture.why_missing)) for picture in page.pictures]
     wiring = PageWiring(*masked(tuple(page.wiring))) if page.wiring else None
-    wiring = wiring._replace(steps=[PageStep(*step) for step in wiring.steps]) if wiring else None  # the mask gives a plain tuple back
     return FlowPage(masked(page.title), masked(page.phases), masked(page.stands_at), pictures, masked(page.notes), wiring,
                     page.fingerprint, page.written, masked(page.guide), masked(page.deployed))
 
