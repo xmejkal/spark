@@ -17,7 +17,7 @@ from spark.core import codes, outcomes
 from spark.core.clock import SystemClock
 from spark.core.errors import CodedMessageError, SparkError
 from spark.core.events import Reporter, TerminalReporter
-from spark.core.operation import JSON_DEST, JSON_FLAG, TERMINAL_DEST, WRITES, takes_many
+from spark.core.operation import JSON_DEST, JSON_FLAG, TERMINAL_DEST, WRITES, own_argument, takes_many
 from spark.core.privacy import MaskingReporter, Privacy
 from spark.core.project_lock import ProjectWriteLock
 from spark.core.renderers import PlainPainter, TextReport, import_rich, painter_for  # noqa: F401  (test_core reads TextReport here)
@@ -303,8 +303,13 @@ def checked_values(operation, values):
     the CLI to a run. It writes the argv (`_argv_of`), parses it with the Operation's own parser (`values_of`), so a
     value left out gets its default and a str gets the Argument's kind, then puts the payload objects back
     (`_put_payloads`). It reads no payload and no stdin. A value the parser or `_argv_of` refuses raises
-    BadArgumentError."""
-    return _put_payloads(operation, values_of(operation, _argv_of(operation, values))[0], values)
+    BadArgumentError, and so does an Operation's own argument (`own_argument`, the flag `--<name>`) that `values` leave out,
+    unless it takes `nargs="?"` (P1822): a CLI run always has it, since it picks the Operation by it."""
+    parsed = values_of(operation, _argv_of(operation, values))[0]
+    own = own_argument(operation)
+    if own is not None and own.nargs != "?" and parsed[own.dest] is None:
+        raise outcomes.BadArgumentError("%s: needs `%s`: give it and run again%s", operation.name, own.dest, " (%s)" % own.help if own.help else "")
+    return _put_payloads(operation, parsed, values)
 
 
 def _argv_of(operation, values):

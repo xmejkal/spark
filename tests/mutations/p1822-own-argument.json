@@ -1,0 +1,5 @@
+[
+  {"file": "scripts/spark/core/cli.py", "name": "P1822: an own argument left out is no longer refused (test_core.TheCheckedValuesTest.test_an_own_argument_left_out_is_refused_unless_it_takes_nargs_question_mark_is_P1822, test_catalogue_runner.TheRefusalsTest.test_every_operation_s_own_argument_left_out_is_a_bad_argument_never_a_crash_is_P1822)", "find": "own is not None and own.nargs != \"?\" and parsed[own.dest] is None", "replace": "False"},
+  {"file": "scripts/spark/core/cli.py", "name": "P1822: an own argument that takes nargs ? is refused too (test_core.TheCheckedValuesTest.test_an_own_argument_left_out_is_refused_unless_it_takes_nargs_question_mark_is_P1822)", "find": "own.nargs != \"?\" and ", "replace": ""},
+  {"file": "scripts/spark/core/operation.py", "name": "P1822: no argument is an Operation's own (test_core.TheCheckedValuesTest.test_an_own_argument_left_out_is_refused_unless_it_takes_nargs_question_mark_is_P1822)", "find": "\"--\" + operation.name in a.flags", "replace": "False"}
+]

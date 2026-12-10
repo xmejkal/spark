@@ -240,7 +240,8 @@ class TheCheckedValuesRoundTripTest(unittest.TestCase):
 
     def test_every_operation_s_values_come_back_as_they_went(self):
         from spark.core.cli import checked_values
-        from spark.core.operation import JSON_DEST
+        from spark.core.outcomes import BadArgumentError
+        from spark.core.operation import JSON_DEST, own_argument
         met = set()
         for op, entry in operation_catalogue.CATALOGUE.items():
             arguments = [argument for argument in entry().arguments if argument.dest != JSON_DEST]
@@ -250,10 +251,15 @@ class TheCheckedValuesRoundTripTest(unittest.TestCase):
                 groups.add(argument.group)
                 full[argument.dest] = value_of(argument) if given else default_of(argument)
                 met |= shapes_of(argument)
-            required = {argument.dest: value_of(argument) if argument.required else default_of(argument) for argument in arguments}
+            own = own_argument(entry)  # P1822: the core requires an Operation's own argument too, a spec change of this test
+            required = {argument.dest: value_of(argument) if argument.required or argument is own else default_of(argument)
+                        for argument in arguments}
             for name, values in (("every one", full), ("the required ones", required)):
                 with self.subTest(op=op, given=name):
                     self.assertEqual(checked_values(entry(), values), values)
+            if own is not None and own.nargs != "?" and own.kind is not bool:
+                with self.subTest(op=op, given="the required ones but its own"), self.assertRaises(BadArgumentError):
+                    checked_values(entry(), dict(required, **{own.dest: None}))
         self.assertEqual(sorted(met), sorted(SHAPES))
         self.assertGreaterEqual(len(operation_catalogue.CATALOGUE), 54)
 
@@ -334,12 +340,14 @@ class TheRunnerRoundTripTest(unittest.TestCase):
         import tempfile
         from spark.core.cli import HelpText, _argv_of, run_cli
         from spark.core.events import TerminalReporter
-        from spark.core.operation import JSON_DEST, READS
+        from spark.core.operation import JSON_DEST, READS, own_argument
         reads = [op for op, entry in operation_catalogue.CATALOGUE.items() if set(entry.effects) == {READS}]
         project, crashed = Path(tempfile.mkdtemp()), []
         for op in reads:
             operation = operation_catalogue.CATALOGUE[op]()
-            values = {argument.dest: value_of(argument) for argument in operation.arguments if argument.required and argument.dest != JSON_DEST}
+            own = own_argument(operation)  # P1822: the core requires it, so a call without it is no parity of a real answer
+            values = {argument.dest: value_of(argument) for argument in operation.arguments
+                      if (argument.required or argument is own) and argument.dest != JSON_DEST}
             values.update({"project": project} if "project" in {argument.dest for argument in operation.arguments} else {})
             out, err, events = io.StringIO(), io.StringIO(), io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
@@ -355,9 +363,8 @@ class TheRunnerRoundTripTest(unittest.TestCase):
                 self.assertEqual(err.getvalue(), events.getvalue() + "".join(line + "\n" for line in answer.diagnostics))
             if "crash" in [item["code"] for item in answer.envelope["unchecked"]]:
                 crashed.append(op)
-        # a crash on both roads is no parity of a real answer: these four crash on their own flag left out (P1414 #2030)
-        self.assertEqual(sorted(crashed), ["kept", "need", "signals", "unverified"],
-                         "P1414 #2030: only these ops crash with their own flag left out; any other op must answer, not crash")
+        # a crash on both roads is no parity of a real answer; the own flag is given now, so none crashes (P1414 #2030, P1822)
+        self.assertEqual(crashed, [], "no op may crash: the core refuses an own flag left out (P1822)")
         self.assertGreaterEqual(len(reads), 19)
 
     def test_a_refused_pass_takes_every_operation_s_values_and_builds_no_world(self):
