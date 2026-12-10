@@ -194,6 +194,26 @@ test("Keep runs drawer-set with the preview's items, opens the drawer again with
   expect([p.view.changeFlow, p.view.editing, p.root.find("drawer-kept")[0]?.textContent]).toEqual([null, null, "Kept. AMP: you have 3."]);
 });
 
+test("P1809: a Keep refused as changed since the preview shows the strip in the bar above the new preview, with Keep", async () => {
+  const sentence = "Not kept. Your drawer changed since this preview, so nothing was written.";
+  const fix = "The new preview is below. Press Keep to write it.";
+  const p = page((op) => (op === "drawer-set" ? done({ op, status: "problems", data: null, problems: [{ code: "changed_since_preview", sentence, fix }], unchecked: [] }) : usual(op)));
+  p.view.show(p.screen, "amp", "held");
+  await settle();
+  p.view.change("amp");
+  p.view.setDraft(3);
+  await p.view.preview();
+  await settle();
+  buttonOf(p.root, "keep").click();
+  await settle();
+  expect(p.runner.of("drawer-set-preview").length).toBe(2);
+  const bar = p.root.find("drawer-preview")[0];
+  const strips = bar.find("refusal");
+  expect([strips.length, strips[0].has("problems"), strips[0].children.map((c) => c.textContent)]).toEqual([1, true, [sentence, fix]]);
+  expect(bar.children[0]).toBe(strips[0]); // first in the bar, above the new preview
+  expect(bar.all().some((e) => e.dataset.focus === "keep")).toBe(true);
+});
+
 test("a refused preview keeps Keep off and Cancel on, with Python's words", async () => {
   const p = page((op) => op === "drawer-set-preview"
     ? done({ op, status: "problems", data: { changes: [], written: false }, problems: [{ subject: "amp", sentence: "a count is whole pieces" }], next: [] }) : usual(op));

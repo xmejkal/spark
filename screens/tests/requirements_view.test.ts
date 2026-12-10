@@ -162,22 +162,31 @@ test("no Build the board for a server that does not list build-board", async () 
   expect(root.find("requirements-build").length).toBe(0);
 });
 
-test("P1696: a Keep refused as changed since the preview shows the refusal's words and the new preview with its Keep, and nothing is written", async () => {
-  const words = "Not kept. requirements.json, its picks or your drawer changed since this preview, so nothing was written. The new preview is below. Press Keep to write it.";
-  const stale = { ok: true, structured: { op: "requirements", status: "problems", data: null, problems: [{ code: "changed_since_preview", sentence: words.split(". The new")[0] + ".", fix: "The new preview is below. Press Keep to write it." }], unchecked: [] }, text: "" } as RunResult;
-  const p = page((op, v) => (op === "make-picture" ? picture(String(v.part_id)) : op === "requirements" ? stale : preview({ structured: { ...real, data: { ...real.data, fingerprint: "a".repeat(64) } } })));
-  p.screen.open("requirements");
-  await p.screen.submit({});
-  await settle();
-  p.root.find("keep")[0].click();
-  await settle();
-  expect(p.runner.of("requirements").map((c) => c.values)).toEqual([{ seen: "a".repeat(64) }]);
-  expect(p.runner.of("requirements-preview").length).toBe(2);
-  expect(p.root.find("refusal")[0].textContent).toBe(words); // the page's own refusal style (red, #journey .refusal), not the plain findings line
-  expect(p.root.find("findings").length).toBe(0);
-  expect(p.root.find("keep").length).toBe(1);
-  expect(p.root.find("part").length).toBe(1);
-});
+for (const [name, mode] of [["developer", undefined], ["maker", MAKER_MODE]] as const) {
+  test(`P1696, P1809: on the ${name}'s page a Keep refused as changed since the preview shows the strip with Python's two lines above the new preview and its Keep, and nothing is written`, async () => {
+    const sentence = "Not kept. requirements.json, its picks or your drawer changed since this preview, so nothing was written.";
+    const fix = "The new preview is below. Press Keep to write it.";
+    const stale = { ok: true, structured: { op: "requirements", status: "problems", data: null, problems: [{ code: "changed_since_preview", sentence, fix }], unchecked: [] }, text: "" } as RunResult;
+    const p = page((op, v) => (op === "make-picture" ? picture(String(v.part_id)) : op === "requirements" ? stale : preview({ structured: { ...real, data: { ...real.data, fingerprint: "a".repeat(64) } } })), mode);
+    p.screen.open("requirements");
+    await p.screen.submit({});
+    await settle();
+    p.root.find("keep")[0].click();
+    await settle();
+    expect(p.runner.of("requirements").map((c) => c.values)).toEqual([{ seen: "a".repeat(64) }]);
+    expect(p.runner.of("requirements-preview").length).toBe(2);
+    const strips = p.root.find("refusal");
+    expect(strips.length).toBe(1); // one strip: no second refusal line
+    expect([strips[0].className.split(" ").includes("problems"), strips[0].children.map((c) => c.textContent)]).toEqual([true, [sentence, fix]]); // red, and Python's two lines
+    expect(p.root.all().some((e) => e.className.split(" ").includes("outcome") && !e.className.split(" ").includes("refusal"))).toBe(false); // no green "spark answers: ok" line
+    expect(p.root.find("findings").length).toBe(0);
+    expect(p.root.find("keep").length).toBe(1);
+    expect(p.root.find("part").length).toBe(1);
+    const order = p.root.all();
+    const previewButton = order.find((e) => e.name === "button" && e.textContent === "Preview");
+    expect(order.indexOf(strips[0])).toBeLessThan(order.indexOf(previewButton!)); // the strip comes before the Preview button
+  });
+}
 
 // P1798: the maker's page draws the approved board; the developer's page, which the tests above use, is unchanged.
 const maker = (answer?: ConstructorParameters<typeof Script>[0]) => page(answer, MAKER_MODE);
