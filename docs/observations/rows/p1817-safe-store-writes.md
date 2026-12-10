@@ -26,6 +26,7 @@ and an Opus refuter checked the plan before the build. This file holds their fin
 | 19 | the fingerprint is taken on the call's values and `FindDocuments` is unchanged by it | refuter | rejected | the plan already says so; `FindDocuments`' today is no part of any fingerprint (it has no `previewed_from`) |
 | 20 | `npm` is run under the lock by `turn_on` | refuter | rejected | `install` runs outside `choose`; the lock is held only for the read and the write |
 | 21 | `locked()` inside `locked()` hangs | refuter | rejected | it is re-entrant in one thread (`store.py`, the `_HELD` set) |
+| 22 | the hook's quick run failed `test_every_finding_and_error_of_the_area_names_a_code_of_the_table_and_gives_no_fix` | hook | acted | `CAUGHT_FIXES` named the old fix of `DfrobotWikiSource._problem` (`cls.RETRY_FIX`); it now names row 7's expression, and the scan's own test gives that site the same text, so a fix away from its site still fails |
 
 ## Mutation rows
 
