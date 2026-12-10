@@ -13,5 +13,12 @@ and lens (Sonnet), 2026-12-10, as the build took them.
 | 6 | the note reads "a step before it is out of date", not "changed" | plan lens, item 1 | acted | `flow_codes.STATION_NOTES` |
 | 7 | no `STALE_SHOWN`: pick the status once in `with_words` and give it to `shown_phase` | plan lens, item 5 | acted | `with_words` swaps mark and status when the note is `after-stale` |
 | 8 | the merge-order risk with #2616 and #2482 | plan refuter | rejected | no open PR touches the region |
-| 9 | the Chrome look at 900 px and a phone width for the longer note | plan lens, item 1 | raised | not made by this build; the PR's reviewer or the coordinator looks (the note wraps in the cell at `stations.css:19`) |
+| 9 | the Chrome look at 900 px and a phone width for the longer note | plan lens, item 1 | acted | spark-artifact's look on 3976df5b4 passed: the note wraps in two lines inside its cell at 900 px, the phone line shows the ↻ (frames in spark-looks/p1741-look-2026-12-10) |
 | 10 | `mutate.py --anchors` refused the p1106 row "the note's words change" | builder | acted | the `flow_codes.py` line gained `AFTER_STALE_NOTE`; the row now anchors on `START_NOT_SEEN_NOTE: "written", AFTER_STALE_NOTE` and is still killed by hand, as are the five new rows |
+| 11 | raised row 9 named no destination | branch lens, item 1 | acted | row 9 is acted: the look passed |
+| 12 | the docstring limit reads as if a missing record were never stale | branch lens, item 2 | acted | it now says: with no build record and a current sheet, no phase is stale, so the deploy stays may-change |
+| 13 | the local `stale` in `with_words` reads like a status | branch lens, item 3 | acted | renamed `after_stale`; the long line stays one line, because a split reads `phase.mark` before the `if phase` check; row 4's anchor follows |
+| 14 | flow.md's `after-stale` entry does not say the flip is on purpose | branch lens, item 4 | acted | the entry adds "shown ↻ out of date, though its phase stays `ok`" |
+| 15 | Firmware and Simulation keep the "·" after a stale step, the same mark as done stations | Chrome look | raised | they say "later, not checked by spark" and never claim done, so this card holds; the shared mark is a comment on P1831 [#2616](https://github.com/xmejkal/spark/issues/2616) |
+| 16 | a deploy after a build that could not run still shows the tick, and so does one with no build record beside a current sheet | branch refuter | raised | outside this card's words; filed as P1841 [#2632](https://github.com/xmejkal/spark/issues/2632) |
+| 17 | the logic, the rows, the fixtures, the docs' place, the shown words or a home path is wrong | branch refuter | rejected | each checked by a snippet on the branch or the cited line; no defect |

@@ -321,8 +321,8 @@ def with_start_not_seen(stations, unseen):
 
 def with_after_stale(stations, phases):
     """The `stations` with each may-change station after a stale phase noted `flow_codes.AFTER_STALE_NOTE` (P1741): a step
-    it was made from is out of date, so it is never shown as done. Pure. Limit: a stale step with no record (the build record
-    gone beside a current sheet) is not stale here."""
+    it was made from is out of date, so it is never shown as done. Pure. Limit: with no build record and a current sheet, no
+    phase is stale, so the deploy stays may-change."""
     first = next((index for index, phase in enumerate(phases) if phase.status == flow_codes.STALE), len(phases))
     return [dict(station, note=flow_codes.AFTER_STALE_NOTE) if index > first and station["note"] == flow_codes.MAY_CHANGE_NOTE else station
             for index, station in enumerate(stations)]
@@ -420,8 +420,8 @@ def with_words(stations, by_name):
     said = []
     for station in stations:
         phase = by_name.get(station["phase"])
-        stale = station["note"] == flow_codes.AFTER_STALE_NOTE  # its word is the stale one, though its phase's status stays ok (P1741)
-        shown = shown_phase({"mark": MARKS[flow_codes.STALE][1] if stale else phase.mark, "status": flow_codes.STALE if stale else phase.status}) if phase else None
+        after_stale = station["note"] == flow_codes.AFTER_STALE_NOTE  # its word is the stale one, though its phase's status stays ok (P1741)
+        shown = shown_phase({"mark": MARKS[flow_codes.STALE][1] if after_stale else phase.mark, "status": flow_codes.STALE if after_stale else phase.status}) if phase else None
         spoken = [station["place"]] + ([shown.word] if shown else [])  # what a screen reader hears after the name
         said.append(dict(station, name=flow_codes.PHASE_NAMES.get(station["phase"], station["phase"]), shown_mark=shown.mark if shown else "",
                          word=shown.word if shown else word_of(None), note_says=note_words(station), said=flow_codes.STATION_SAID % ", ".join(spoken)))
