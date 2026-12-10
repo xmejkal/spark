@@ -98,7 +98,7 @@ spark builds the board, checks it, and keeps what it made in `build/`. This run 
 
 `build/breadboard.md` gives one connection per step, by the labels printed on the board. Step 6 of this run:
 
-> 6\. Run a jumper from board D3 to the row of TactileButton A.
+> 6\. Run a jumper from board D3 to the row of 6x6 mm tactile push button A.
 
 ## Install
 

@@ -32,7 +32,7 @@
  {
   "file": "scripts/spark/breadboard/bench_changes.py",
   "name": "P1009: a board end's key takes the joined note, so the bench list moves the 3V3 jumper (TheJoinedPadsTest picture test)",
-  "find": "    return (end.kind, end.name if end.kind == wiring_steps.BOARD else end.words)",
+  "find": "    return (end.kind, end.name if end.kind == wiring_steps.BOARD else end.name + end.leg)",
   "replace": "    return (end.kind, end.words)"
  }
 ]

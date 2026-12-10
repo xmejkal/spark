@@ -101,6 +101,24 @@ def lines_between(before, after, colors=True):
     return [changes.ChangeList().line(one) for one in found]
 
 
+class TheRealNamesDoNotMoveTheKeysTest(unittest.TestCase):
+    """P1267 PR 2: the words say a part by its real name, and the record's key stays what every record holds: the name and the leg note."""
+
+    LED = End(PART, "LedRed5mm", "LedRed5mm K", "Kingbright 5 mm red LED K (the cathode)", "K", "Kingbright 5 mm red LED K",
+              leg=" (the cathode)")
+
+    def test_a_part_end_is_keyed_by_its_name_and_its_leg_note_and_never_by_its_words(self):
+        steps = seated(["board", "LedRed5mm"], [StepPoint([board("GND"), self.LED], None, True)])
+        keys = [one.key for one in changes.describe(steps)]
+        self.assertIn(("part", "LedRed5mm K (the cathode)"), keys)
+
+    def test_a_record_written_with_today_s_keys_gives_no_change(self):
+        steps = seated(["board", "LedRed5mm"], [StepPoint([board("GND"), self.LED], None, True)])
+        old = changes.WiringLog([one._replace(source=one.source.replace("Kingbright 5 mm red LED", "LedRed5mm"))
+                                 for one in changes.describe(steps)])
+        self.assertEqual(changes.changes_between(old, steps), [])
+
+
 class SecondLedTest(unittest.TestCase):
     def test_adding_a_second_led_lists_what_to_put_and_which_jumpers_move(self):
         # a real rebuild gives these lines. The new jumper from D9 was magenta, like the button jumper that moves, so it
