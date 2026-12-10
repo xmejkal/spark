@@ -34,7 +34,6 @@ NOTE_OTHER_REPLY_ON_PAGE = "The parts list changed since your answer, so nothing
 #: What `--reply` takes after the `=`: the replies file's JSON words.
 VERDICTS = {"true": True, "false": False}
 #: Why a `--reply` is no answer.
-NOT_A_REPLY = "--reply is %s, and it takes the key of a removal, then =true or =false"
 NOTE_UNWRITTEN = "requirements-origin.json could not be written, so every entry is read as yours from the next run"
 #: Why the previous version could not be kept, with the path from the project's folder.
 KEEP_FAILED = "the previous version could not be kept: %s (%s)"
@@ -165,7 +164,7 @@ def reply_of(value):
     """{key: Reply} of the one answer a call gives as `--reply KEY=true|false`; a SparkError for any other text."""
     key, _, word = value.rpartition("=")
     if not key.startswith(REMOVE_KEY) or word not in VERDICTS:
-        raise SparkError(NOT_A_REPLY, value, code=design_codes.BAD_ARGUMENT_REQUIREMENTS_REPLY)
+        raise SparkError("--reply is %s, and it takes the key of a removal, then =true or =false", value, code=design_codes.BAD_ARGUMENT_REQUIREMENTS_REPLY)
     return {key: Reply(key, VERDICTS[word], "--reply")}
 
 
