@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { BuildView } from "../src/build_view";
+import { CheckView } from "../src/check_view";
+import { designBody } from "../src/design_check_view";
 import { FlowView } from "../src/flow_view";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
 import { isDeveloper, MAKER_MODE, ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
@@ -49,7 +51,7 @@ function home(answers: Record<string, RunResult>, maker = true) {
   const root = new El("section");
   root.attached = true;
   root.dataset = { ...WORDS };
-  const views: Record<string, ToolView> = { "build-board": new BuildView() };
+  const views: Record<string, ToolView> = { "build-board": new BuildView(), "check-design": new CheckView("check-design", "design", designBody, true) };
   if (maker) views["show-flow"] = new FlowView();
   const screen: ToolScreen = new ToolScreen({
     runner, tools, views, draw: () => {}, refused: WORDS.refused,
@@ -112,6 +114,17 @@ test("the home's button says the step's short label, and the step's own why when
   plain.screen.open("show-flow");
   await settle();
   expect(plain.root.find("home-step")[0].textContent).toBe(long);
+});
+
+test("P1790: the home's first step, Check the design, is a button that reaches the yes card of the design checks", async () => {
+  const design = { op: "check-design", argv: [], why: "The design checks first", label: "Check the design", effects: ["reads", "writes"], needs_yes: false, pressable: true, values: {} };
+  const p = home({ "show-flow": flow([design, { ...BUILD_STEP, op: "check-firmware", label: "Check the firmware" }]) });
+  p.screen.open("show-flow");
+  await settle();
+  expect(p.root.find("home-step").map((b) => b.textContent)).toEqual(["Check the design"]);
+  p.root.find("home-step")[0].click();
+  await settle();
+  expect([p.screen.state?.tool.name, p.screen.state?.stage]).toEqual(["check-design", "yes"]);
 });
 
 test("one press of the home's button reaches the yes card of the build, and the build has not run", async () => {

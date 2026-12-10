@@ -1,16 +1,17 @@
 {
   "bun": "1.4.2",
-  "bundle": "97839b79fa81e29c5f5c4b9b9fc1a404fa2536810882822e397acddd1aa50e04",
+  "bundle": "caea621e83be46ad90fd05789cb0ed19214eec71d46c4032eb81faae9ddd7fad",
   "sources": {
     "src/add_surface_view.ts": "ee7373c1e6808ad5a06f558de4a3e74dcf6721509ffe319d41b8337f2fc2cddf",
-    "src/app.ts": "34ad690c724a5b0471941cf8d01c8285aeb5cf32c83e5ce9672edbb6ae072665",
+    "src/app.ts": "520a3372d5562d01e8e1e907a521ff3ff9582e7e148d6ce560c6fccdcf626534",
     "src/app_draw.ts": "6efd1a3fa49662ccd688621300a64a3cd44ac22a9c9eaa04d54fff9b06b697fe",
     "src/breadboard_mover.ts": "80b6c8e36077c2d2c726070e9a4637544cabc5512fa765273107dc8cab4382ed",
     "src/build_view.ts": "18becc6236d65b303853dc39bd0b7ee737424d1ebf9366751198f0364f53b978",
     "src/change_list.ts": "b81dc8e2eda46fc6c4ad4b41c9d21d2685b9c6d73aee4e1d5e9d9cd96524c078",
-    "src/check_view.ts": "0e335d623ba2e695db6e710a5a6c767ae8381c7088ddfa3afed7284915a35ec5",
+    "src/check_view.ts": "3bf9930a71b362502a6b46d50314931ada230023ae64a8336c7cf8d92c6c567d",
     "src/context_sink.ts": "3f12f3098d0dba87af6660203788b8e2f0bd2849b23d8f6843ee3317823ab45e",
     "src/deploy_view.ts": "de27d3534a16d6ce7c5d737d68e400d41b00c19f19c5d98efbacaba572ec5f67",
+    "src/design_check_view.ts": "1d07ecdd393519dddb45cabdcae08ca5daad2bcf67aa900fb3087d07b398eec1",
     "src/drag.ts": "3f48001514127fbfd22b8758b8f7e6437a2afe49720e11694e7b5c27394725e7",
     "src/drag_view.ts": "7f460809e2df8904f67a628c6f13419682714a1adb5555b722543da12da200d6",
     "src/drawer_view.ts": "215916955b1031bd068808332a91782dc0be1bf6b4e7f8230fcc4f7faa9fa88b",
@@ -50,8 +51,8 @@
     "src/web_bridge.ts": "c919393ffa6224750ac02d44b197d841464013a685e2048f9ddcec55090684f8",
     "src/words_box.ts": "47528e991008fa10d9159e0949ac9b3b17ca71e050f9913fac48fc8fef1fc41d",
     "src/yes_card.ts": "94aec4b4c0e97ec755e9d5268d5f55f8bcf75af9ec2d337f0696ce7a94b476d4",
-    "shells/app.html": "756fb6b1aeaea0c8273e8adccff8703505e02b3e5b1ce18a6a0cf818a03591fc",
-    "shells/viewer.css": "0ea4aa8ce5e93fcb83568da8addc35e348c46e944bd3a3b76466cf6dabfe980c",
+    "shells/app.html": "fa57ba0c1c855161d37daa138bf88e23d114cb451430e1b513adece71d930b87",
+    "shells/viewer.css": "bb43c3f323b4a88d4ee308c41461259fe94cb99afc28ab48d804e9da51268c08",
     "build_app.ts": "eda1605ed0a3c5ad78fb1cdf5e4bffbec253f26df64cecdbb494c884d4ba3683"
   },
   "packages": []
