@@ -290,16 +290,20 @@ RULES = {
           % LEAF_PACKAGE,
     "C1": "a file name under scripts/ is unique, and an exception name ends in Error",
     "C3": "an exit code has no second name (no EXIT_ alias)",
+    "C5": "an exception class sits on CodedMessageError, the one error tree (P1849 #2646): a new error never starts a second tree",
     "V1": "a call of a ValueMessageError or a subclass gives a constant string as the template and the values as arguments (P444)",
 }
 
 #: V1: the class whose raises give a template and its values.
 VALUE_MESSAGE = "ValueMessageError"
+#: U4 and C5: the base of every Operation, and the base of the one error tree.
+OPERATION, CODED = "Operation", "CodedMessageError"
 Breach = collections.namedtuple("Breach", "rule file name value")
 #: One source file: its path under the root (with `/`), its tree and its text.
 SourceFile = collections.namedtuple("SourceFile", "file tree text")
 #: What a rule needs to know of the other scripts: their stems and the names of the exceptions they define.
-ScriptNames = collections.namedtuple("ScriptNames", "stems exceptions value_messages", defaults=(frozenset(),))
+ScriptNames = collections.namedtuple("ScriptNames", "stems exceptions value_messages coded operation_modules",
+                              defaults=(frozenset(),) * 3)
 #: One difference between the breaches and the baseline. `kind` is one of NEW, ROSE, FELL and GONE.
 Drift = collections.namedtuple("Drift", "key kind found allowed")
 NEW, ROSE, FELL, GONE = "new-breach", "value-rose", "value-fell", "entry-gone"
@@ -613,6 +617,18 @@ def unnamed_error(source, known):
                                                    if node.name in known.exceptions and not node.name.endswith("Error")))
 
 
+def error_off_coded(source, known):
+    """
+    C5: an exception class that is not on CodedMessageError (and is not ValueMessageError, its base). The count is per
+    qualified name. Known limits: a class on an exception that scripts/ and the builtins do not define (one from a
+    library) is not seen, and `class Mixed(CodedMessageError, FileExistsError)` passes: that is the way in for an error
+    that must also be an OSError or a ValueError.
+    """
+    return _count("C5", source, collections.Counter(name for name, node in classes_of(source.tree)
+                                                   if node.name in known.exceptions and node.name not in known.coded
+                                                   and node.name != VALUE_MESSAGE))
+
+
 def raw_value_message(source, known):
     """
     V1: a call of a ValueMessageError or a subclass, in a raise or before it, whose template (the first argument, or the
@@ -655,7 +671,7 @@ def exit_alias(source, known):
 #: The rules that read one script. T2 reads the tests and the two clauses on the whole tree (C1 file names, U1 leaves) are in `breaches`.
 #: T1, T2, T4, X2 and C3 count the breaches of a file under one key: they say how many, not where.
 SCRIPT_RULES = (long_code, deep_nesting, many_parameters, class_without_role, effect_outside_adapter, branch_on_imports,
-                output_in_spark, leaf_imports, unnamed_error, exit_alias, raw_value_message)
+                output_in_spark, leaf_imports, unnamed_error, exit_alias, raw_value_message, error_off_coded)
 
 
 def mock_patches(source):
@@ -700,7 +716,8 @@ def breaches(root=ROOT):
     root = pathlib.Path(root)
     scripts = sources_of(root, script_paths(root))
     stems = {pathlib.PurePosixPath(s.file).stem for s in scripts}
-    known = ScriptNames(stems, exceptions_of(scripts), subclasses_of(scripts, {VALUE_MESSAGE}))
+    known = ScriptNames(stems, exceptions_of(scripts), subclasses_of(scripts, {VALUE_MESSAGE}),
+                        subclasses_of(scripts, {CODED}))
     found = [b for source in scripts for rule in SCRIPT_RULES for b in rule(source, known)]
     found += [b for source in sources_of(root, sorted((root / "tests").glob("test_*.py"))) for b in mock_patches(source)]
     names = collections.Counter(pathlib.PurePosixPath(s.file).name for s in scripts if not s.file.endswith("__init__.py"))
