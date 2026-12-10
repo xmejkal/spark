@@ -916,9 +916,9 @@ class AnAnswer:
     def geturl(self):
         return self.ended_at
 
-    def read(self):
+    def read(self, size=-1):  # as `urlopen`'s answer: P1817 reads at most the cap and one byte more
         self.reads += 1
-        return self.body
+        return self.body if size < 0 else self.body[:size]
 
 
 class TheOneDoorTest(unittest.TestCase):
@@ -937,6 +937,39 @@ class TheOneDoorTest(unittest.TestCase):
 
     def test_the_door_brings_back_what_the_url_serves(self):
         self.assertEqual(store.fetch(self.a_file(b"%PDF drawing").as_uri()), b"%PDF drawing")
+
+    def test_a_download_over_the_cap_is_refused_and_one_at_the_cap_comes_back(self):
+        uri = self.a_file(b"12345").as_uri()
+        with self.assertRaises(store.StoreError) as large:
+            store.fetch(uri, max_bytes=4)
+        self.assertEqual(large.exception.code, "document_too_large")
+        self.assertIn(uri, str(large.exception))
+        self.assertTrue(str(large.exception).endswith("so it was not downloaded"), str(large.exception))
+        self.assertEqual(store.fetch(uri, max_bytes=5), b"12345")
+
+    def test_an_answer_shorter_than_its_content_length_is_not_a_download(self):
+        """P1817: `read(amt)` returns what came with no error when the server stops short, so the door counts."""
+        import http.server
+
+        class StopsShort(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Length", "900")
+                self.end_headers()
+                self.wfile.write(b"%PDF half")
+                self.close_connection = True
+
+            def log_message(self, *ignored):
+                pass
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), StopsShort)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        with self.assertRaises(store.StoreError) as short:
+            store.fetch("http://127.0.0.1:%d/ds.pdf" % server.server_port)
+        self.assertEqual(short.exception.code, "url_unreachable")
+        self.assertIn("IncompleteRead", str(short.exception))
 
     def test_a_url_that_does_not_answer_is_a_store_problem_never_empty_bytes(self):
         with self.assertRaises(store.StoreError) as missing:

@@ -536,22 +536,35 @@ def _must_be_web(url, redirected_from=None):
     raise StoreError("%s is not fetched: its scheme is %s, and spark opens only http and https", url, scheme or "missing", code=records_codes.URL_REFUSED)
 
 
-def fetch(url, method="GET"):
+#: The most bytes one download brings back (P1817): a larger answer is refused, never read whole into memory. A
+#: constant until a person needs another size.
+DOWNLOAD_MAX_BYTES = 50 * 1024 * 1024
+
+
+def fetch(url, method="GET", max_bytes=DOWNLOAD_MAX_BYTES):
     """
     spark's one door to the network (§6.5): one download — or, with HEAD, only whether the URL answers, and then the body
     is never read. Nothing else in spark's code opens a URL, and each call is counted from the session's transcript (§6.7).
     It opens http and https URLs only, and follows a redirect only to the same. A URL that does not answer is a
-    StoreError, never empty bytes."""
+    StoreError, never empty bytes. It reads at most `max_bytes` (P1817): a larger file is `document_too_large` and an
+    answer that stops short of its Content-Length is `url_unreachable`, so no partial file is ever returned."""
+    import http.client
     import urllib.request
     try:
         _must_be_web(url)
         with urllib.request.urlopen(urllib.request.Request(url, method=method, headers={"User-Agent": "spark"}), timeout=30) as answer:
             _must_be_web(answer.geturl(), redirected_from=url)
-            return b"" if method == "HEAD" else answer.read()
+            body = b"" if method == "HEAD" else answer.read(max_bytes + 1)
+            if len(body) <= max_bytes and getattr(answer, "length", None):  # `read(amt)` hides a short body (http/client.py)
+                raise http.client.IncompleteRead(body, answer.length)
     except StoreError:
         raise
     except Exception as unreachable:  # noqa: BLE001 — every way of not answering is the same answer here
         raise StoreError("%s does not answer (%s)", url, unreachable, code=records_codes.URL_UNREACHABLE)
+    if len(body) > max_bytes:
+        raise StoreError("%s is larger than %d MB, the most spark downloads, so it was not downloaded", url,
+                         max_bytes // (1024 * 1024), code=records_codes.DOCUMENT_TOO_LARGE)
+    return body
 
 
 def file_name_problem(name):
