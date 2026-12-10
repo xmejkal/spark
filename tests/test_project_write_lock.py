@@ -5,6 +5,7 @@ run that writes a project it names, so the CLI, stdio, `--http` and `--web` refu
     python3 -m unittest tests.test_project_write_lock
 """
 
+import errno
 import os
 import shutil
 import subprocess
@@ -24,6 +25,7 @@ sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 from spark.core.cli import run_operation  # noqa: E402
 from spark.core.codes import WRITE_RUNNING  # noqa: E402
 from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Operation  # noqa: E402
+from spark.core import project_lock  # noqa: E402
 from spark.core.project_lock import ProjectWriteLock  # noqa: E402
 from spark.core.result import OperationResult  # noqa: E402
 
@@ -174,6 +176,33 @@ class CoreRunTest(Held):
         gone = Path(self.temp.name) / "new"
         run_operation(Writer(), {"project": str(gone)}, None, lambda effects, reporter: None)
         self.assertEqual((Writer.ran, gone.exists()), ([str(gone)], False))
+
+
+class PermissionDeniedTest(Held):
+    """P1802: a project folder the system will not open is the refusal `permission_denied`, never a PermissionError out of the run."""
+
+    @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root opens any folder")
+    def test_take_refuses_permission_denied_and_a_writing_run_answers_it(self):
+        from spark.core.errors import SparkError
+        self.project.chmod(0)
+        self.addCleanup(self.project.chmod, 0o755)
+        with self.assertRaises(SparkError) as caught:
+            ProjectWriteLock(self.project).take()
+        self.assertEqual(caught.exception.code, "permission_denied")
+        result = self.run_of(Writer())
+        self.assertEqual(([finding.code for finding in result.findings], Writer.ran), (["permission_denied"], []))
+        self.assertTrue(result.diagnostics and "permission_denied" in result.diagnostics[0])
+
+    def test_an_eperm_from_taking_the_lock_is_a_crash_in_the_envelope_with_its_traceback_on_stderr_is_P1829(self):
+        error = PermissionError(errno.EPERM, "Operation not permitted", str(self.project))
+        def refuse(*_, **__):
+            raise error
+
+        self.addCleanup(setattr, project_lock, "locked_file", project_lock.locked_file)
+        project_lock.locked_file = refuse
+        result = self.run_of(Writer())
+        self.assertEqual(([finding.code for finding in result.findings], Writer.ran), (["crash"], []))
+        self.assertTrue(any("Traceback (most recent call last)" in line for line in result.diagnostics), result.diagnostics)
 
 
 if __name__ == "__main__":
