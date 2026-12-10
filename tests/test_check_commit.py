@@ -26,6 +26,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
 import check_commit  # noqa: E402
+import browser_walk  # noqa: E402
+from test_browser_walk import GREEN, STOPPED_AT_THE_FIRMWARE  # noqa: E402
 
 
 def own_env():
@@ -470,6 +472,82 @@ def gate(left, ok=True, board=0):
             contextlib.redirect_stdout(said):
         code = check_commit.main(["HEAD"])
     return code, said.getvalue()
+
+
+class TheGateWalksTheJourneyTest(unittest.TestCase):
+    """P1839: a push that changes what the browser walk walks runs it after the rows and before the suite, with the walk
+    swapped for a result; a failed walk stops before the suite, a walk that cannot run exits 2, and the record is written."""
+    BASE = {"scripts/a.py": "A = 1\n", "docs/n.md": "x\n", "tools/browser_walk.ts": "",
+            "tests/test_a.py": "import unittest\nclass T(unittest.TestCase):\n    def test_one(self): self.assertEqual(1, 1)\n"}
+    PASSED = browser_walk.parse(GREEN, 0)._replace(seconds=11.8)
+
+    def run_gate(self, changes, walked=None, bun="/bin/bun", home=None):
+        """(exit code, what it printed, the steps kept, the walks written) for a branch that changes `changes`."""
+        root = repo_with(self.BASE)
+        subprocess.run(["git", "update-ref", "refs/remotes/origin/main", "HEAD"], cwd=str(root), check=True, env=own_env())
+        for name, text in changes.items():
+            (root / name).write_text(text)
+        for command in (["git", "add", "-A"], ["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "two"]):
+            subprocess.run(command, cwd=str(root), check=True, capture_output=True, env=own_env())
+        store_dir = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, store_dir, True)
+        said = io.StringIO()
+        with mock.patch.dict(os.environ, {"SPARK_HOME": str(home or store_dir)}), a_good_board(), contextlib.redirect_stdout(said), \
+                mock.patch.object(browser_walk, "walk", return_value=walked or self.PASSED):
+            code = check_commit.gate(root, "HEAD", Path(tempfile.mkdtemp()), which=lambda _name: bun)
+        steps, walks = store_dir / "gate-times.jsonl", store_dir / "walks.jsonl"
+        return (code, said.getvalue(), [json.loads(line)["step"] for line in steps.read_text().splitlines()] if steps.is_file() else [],
+                [json.loads(line) for line in walks.read_text().splitlines()] if walks.is_file() else [])
+
+    def test_a_scripts_change_with_a_passed_walk_has_the_walk_step_before_the_suite_and_writes_three_lines(self):
+        with mock.patch.object(browser_walk, "refusal", return_value=None):
+            code, said, steps, walks = self.run_gate({"scripts/a.py": "A = 2\n"})
+        self.assertEqual(code, check_commit.EXIT_OK, said)
+        self.assertEqual(steps, ["archive", "checks", "rows", "walk", "suite", "size", "board", "gate"])
+        self.assertIn("walk: 9 steps passed in 11.8 s (breadboard, build, firmware; WebKit)", said)
+        self.assertEqual([line["step"] for line in walks], ["build", "firmware", "breadboard"])
+        self.assertTrue(all(line["commit"] and line["note"].startswith(line["commit"]) for line in walks))
+
+    def test_a_failed_walk_exits_1_runs_no_suite_and_writes_failed(self):
+        failed = browser_walk.parse(STOPPED_AT_THE_FIRMWARE, 1)
+        with mock.patch.object(browser_walk, "refusal", return_value=None):
+            code, said, steps, walks = self.run_gate({"scripts/a.py": "A = 2\n"}, walked=failed)
+        self.assertEqual(code, check_commit.EXIT_PROBLEMS, said)
+        self.assertEqual(steps, ["archive", "checks", "rows", "walk", "gate"])
+        self.assertIn('walk: FAIL at "check the firmware" (firmware)', said)
+        self.assertIn("walk: picture at <store>/walk-fail.png", said)
+        self.assertNotIn("as committed", said)
+        self.assertEqual({line["step"]: line["result"] for line in walks}, {"build": "passed", "firmware": "failed"})
+
+    def test_a_walk_that_could_not_run_exits_2_and_keeps_no_line(self):
+        cannot = browser_walk.WalkResult("could-not-run", {}, [], "the server did not start: port taken", 1.0)
+        with mock.patch.object(browser_walk, "refusal", return_value=None):
+            code, said, steps, walks = self.run_gate({"scripts/a.py": "A = 2\n"}, walked=cannot)
+        self.assertEqual(code, check_commit.EXIT_COULD_NOT_RUN, said)
+        self.assertIn("could not run: the browser walk — the server did not start: port taken; no walk line is kept", said)
+        self.assertEqual((steps, walks), (["archive", "checks", "rows", "walk", "gate"], []))
+
+    def test_a_missing_bun_exits_2_before_the_walk_and_the_suite(self):
+        code, said, steps, walks = self.run_gate({"scripts/a.py": "A = 2\n"}, bun=None)
+        self.assertEqual(code, check_commit.EXIT_COULD_NOT_RUN, said)
+        self.assertIn("could not run: the browser walk needs bun", said)
+        self.assertEqual((steps, walks), (["archive", "checks", "gate"], []))
+
+    def test_a_docs_only_change_says_walk_not_run_and_has_no_walk_step(self):
+        code, said, steps, walks = self.run_gate({"docs/n.md": "y\n"})
+        self.assertEqual(code, check_commit.EXIT_OK, said)
+        self.assertIn("walk: not run — this push changes nothing it walks", said)
+        self.assertNotIn("walk", steps)
+        self.assertEqual(walks, [])
+
+    def test_a_store_that_cannot_be_written_tells_it_and_keeps_the_exit_code(self):
+        blocker = Path(tempfile.mkdtemp()) / "file"
+        blocker.write_text("x")
+        self.addCleanup(shutil.rmtree, blocker.parent, True)
+        with mock.patch.object(browser_walk, "refusal", return_value=None):
+            code, said, _steps, _walks = self.run_gate({"scripts/a.py": "A = 2\n"}, home=blocker)
+        self.assertEqual(code, check_commit.EXIT_OK, said)
+        self.assertIn("walks: not kept (", said)
 
 
 class TheGateKeepsItsStepTimesTest(unittest.TestCase):

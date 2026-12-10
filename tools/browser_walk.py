@@ -97,6 +97,8 @@ def parse(stdout, code):
     phases, why = {}, ""
     for found, _line in steps:
         mark, _seconds, phase, name, message = found.groups()
+        if mark == "FAIL":
+            why = 'at "%s" (%s): %s' % (name, phase, message or "")
         if phase == NOT_A_PHASE:
             continue
         if phase not in PHASES:
@@ -104,7 +106,6 @@ def parse(stdout, code):
             break
         names = phases.get(phase, (PASSED, []))[1] + [name]
         phases[phase] = (PASSED if mark == "ok  " else FAILED, names)
-        why = message or why
     if cause:
         return WalkResult(COULD_NOT_RUN, {}, [line for _f, line in steps], cause, None)
     failed = any(result == FAILED for result, _names in phases.values()) or code == 1
