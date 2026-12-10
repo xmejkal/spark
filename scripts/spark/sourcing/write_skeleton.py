@@ -68,7 +68,7 @@ class WriteSkeleton(PartOperation):
         record = skeleton(part_id, given["kind"], given["vendor"], given["sku"])
         if not dry_run:
             target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n")
+            store.write_file(target, json.dumps(record, indent=2, ensure_ascii=False) + "\n")
         return Answer({"path": str(target), "record": record, "written": not dry_run},
                       ["  %s %s — every null is a fact to record; `parts.py --validate --project .` says what is missing"
                        % ("would write" if dry_run else "wrote", target)])

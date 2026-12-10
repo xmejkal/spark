@@ -15,7 +15,7 @@ from urllib.parse import quote, urlsplit
 
 from spark.core.errors import SparkError
 from spark.core.replies import EITHER, VALUE, Question
-from spark.records import store
+from spark.records import records_codes, store
 from spark.records.store import StoreError
 from spark.sourcing.datasheets import document_entry, document_key, document_name, keep_in_store, keepable_url
 from spark.sourcing.sourcing_codes import MORE_DOCUMENTS, NO_DOCUMENT_LIST, NO_SKU
@@ -181,8 +181,8 @@ class DfrobotWikiSource(ResearchSource):
 
     @classmethod
     def _problem(cls, error):
-        """The SparkError of a StoreError the source caught: its code, and the source's own fix."""
-        return SparkError("%s", error, code=error.code, fix=cls.RETRY_FIX)
+        """The SparkError of a StoreError the source caught: its code, and the source's own fix (a file over the cap keeps its code's: to run again changes nothing)."""
+        return SparkError("%s", error, code=error.code, fix=records_codes.DOCUMENT_TOO_LARGE.fix if error.code == records_codes.DOCUMENT_TOO_LARGE else cls.RETRY_FIX)
 
     def offer(self, gaps, record, outside):
         if str(record.get("vendor") or "").strip().lower() != self.VENDOR:

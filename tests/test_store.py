@@ -452,6 +452,38 @@ class OneWriterAtATimeTest(unittest.TestCase):
         self.assertEqual(writer.wait(timeout=60), 0)
         self.assertTrue((self.home / "drawer" / "a-probe.json").exists())
 
+    def test_a_tool_choice_waits_while_another_holds_the_store(self):
+        """P1817: a choice reads and writes the tools file in one step, so two at once lose neither."""
+        with store.locked():
+            writer = subprocess.Popen([sys.executable, str(SCRIPTS / "tools.py"), "--new",
+                                       'my-sim={"kind": "path", "exe": "my-sim", "meets": []}'],
+                                      env=dict(os.environ), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            time.sleep(1.5)
+            self.assertFalse((self.home / "tools.json").exists(), "it wrote while another held the store")
+        self.assertEqual(writer.wait(timeout=60), 0)
+        self.assertIn("my-sim", json.loads((self.home / "tools.json").read_text()))
+
+    def test_a_project_s_own_tool_choice_needs_no_store(self):
+        """P1817: the lock is the store's, so a choice that writes a project's own file works while the store cannot be made."""
+        not_a_folder, project = Path(tempfile.mkdtemp()) / "file", Path(tempfile.mkdtemp())
+        not_a_folder.write_text("x")
+        ran = subprocess.run([sys.executable, str(SCRIPTS / "tools.py"), "--project", str(project), "--new",
+                              'my-sim={"kind": "path", "exe": "my-sim", "meets": []}'],
+                             env=dict(os.environ, SPARK_HOME=str(not_a_folder)), capture_output=True, text=True, timeout=60)
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertIn("my-sim", json.loads((project / ".spark" / "tools.json").read_text()))
+
+    def test_a_tool_choice_the_store_refuses_is_one_sentence_not_a_traceback(self):
+        """P1817: the choice takes the store's lock, so a store that cannot be made is a refusal tools.py answers."""
+        not_a_folder = Path(tempfile.mkdtemp()) / "file"
+        not_a_folder.write_text("x")
+        ran = subprocess.run([sys.executable, str(SCRIPTS / "tools.py"), "--new",
+                              'my-sim={"kind": "path", "exe": "my-sim", "meets": []}'],
+                             env=dict(os.environ, SPARK_HOME=str(not_a_folder)), capture_output=True, text=True, timeout=60)
+        self.assertEqual(ran.returncode, 2, ran.stderr)
+        self.assertNotIn("Traceback", ran.stderr)
+        self.assertIn("point SPARK_HOME at a folder", ran.stderr)
+
     def test_init_waits_while_another_holds_the_store_so_no_project_drops_off_the_list(self):
         """P1812: init reads the list and writes it whole, so it is one writer of the store."""
         project = Path(tempfile.mkdtemp()).resolve()
@@ -894,9 +926,9 @@ class AnAnswer:
     def geturl(self):
         return self.ended_at
 
-    def read(self):
+    def read(self, size=-1):  # as `urlopen`'s answer: P1817 reads at most the cap and one byte more
         self.reads += 1
-        return self.body
+        return self.body if size < 0 else self.body[:size]
 
 
 class TheOneDoorTest(unittest.TestCase):
@@ -915,6 +947,39 @@ class TheOneDoorTest(unittest.TestCase):
 
     def test_the_door_brings_back_what_the_url_serves(self):
         self.assertEqual(store.fetch(self.a_file(b"%PDF drawing").as_uri()), b"%PDF drawing")
+
+    def test_a_download_over_the_cap_is_refused_and_one_at_the_cap_comes_back(self):
+        uri = self.a_file(b"12345").as_uri()
+        with self.assertRaises(store.StoreError) as large:
+            store.fetch(uri, max_bytes=4)
+        self.assertEqual(large.exception.code, "document_too_large")
+        self.assertIn(uri, str(large.exception))
+        self.assertTrue(str(large.exception).endswith("so it was not downloaded"), str(large.exception))
+        self.assertEqual(store.fetch(uri, max_bytes=5), b"12345")
+
+    def test_an_answer_shorter_than_its_content_length_is_not_a_download(self):
+        """P1817: `read(amt)` returns what came with no error when the server stops short, so the door counts."""
+        import http.server
+
+        class StopsShort(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                self.send_response(200)
+                self.send_header("Content-Length", "900")
+                self.end_headers()
+                self.wfile.write(b"%PDF half")
+                self.close_connection = True
+
+            def log_message(self, *ignored):
+                pass
+
+        server = http.server.HTTPServer(("127.0.0.1", 0), StopsShort)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        with self.assertRaises(store.StoreError) as short:
+            store.fetch("http://127.0.0.1:%d/ds.pdf" % server.server_port)
+        self.assertEqual(short.exception.code, "url_unreachable")
+        self.assertIn("IncompleteRead", str(short.exception))
 
     def test_a_url_that_does_not_answer_is_a_store_problem_never_empty_bytes(self):
         with self.assertRaises(store.StoreError) as missing:

@@ -48,7 +48,7 @@ from spark.sourcing import brief_choices, datasheets, list_unverified, offers, p
 from spark.sourcing.set_drawer import SetDrawer  # noqa: E402
 from spark.core import cli  # noqa: E402
 from spark.core.errors import CodedMessageError  # noqa: E402
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST  # noqa: E402
+from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES  # noqa: E402
 from spark.core.outside import build_bare_outside_world  # noqa: E402
 from spark.records.answer_operation import AnswerOperation  # noqa: E402
 from spark.sourcing import part_rules  # noqa: E402
@@ -2521,6 +2521,24 @@ class SaidAnswer(AnswerOperation):
         return self.answer
 
 
+class GathersBeforeTheLock(AnswerOperation):
+    """A guarded write whose hook gathers a value that differs on every call (P1817): the fingerprint must not hold it."""
+
+    name = "gathers"
+    arguments = (COMMON_ARGUMENTS[JSON_DEST],)
+    effects = (READS, WRITES)
+    previewed_from = ("store:drawer",)
+    previewed_subject = "Your drawer"
+    calls = 0
+
+    def before_lock(self, outside, values):
+        self.calls += 1
+        return {"gathered": self.calls}
+
+    def build_answer(self, dry_run, gathered):
+        return record_kind.Answer({"gathered": gathered}, ["gathered %d" % gathered])
+
+
 def say_through_the_core(answer, as_json):
     """(stdout, stderr) of `answer` printed as parts.py prints it, with --json or without."""
     with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()) as err:
@@ -4335,6 +4353,62 @@ class TheGoalOperationsRunOnTheCoreTest(unittest.TestCase):
         self.assertEqual((code, said["data"]["failed"], said["problems"][0]["subject"], said["problems"][0]["code"]),
                          (1, ["http://127.0.0.1:9/ds.pdf"], "http://127.0.0.1:9/ds.pdf", "url_unreachable"))
         self.assertEqual(said["data"]["documents"], {})
+
+    def stand_in_for_the_door(self, stand_in):
+        """`store.fetch` is what `download_documents` looks up at the call, so a test replaces it for one test (no mock.patch, T2)."""
+        real = store.fetch
+        store.fetch = stand_in
+        self.addCleanup(setattr, store, "fetch", real)
+
+    def test_fetch_downloads_while_another_holds_the_store_and_keeps_once_it_lets_go(self):
+        # P1817: the download waits on the world, so it runs before the store's lock; the keeping runs under it
+        import threading
+        from spark.sourcing.fetch_documents import FetchDocuments
+        home = Path(tempfile.mkdtemp()); project = Path(tempfile.mkdtemp()); (project / "parts").mkdir()
+        url = "https://v.example/ds.pdf"
+        (project / "parts" / "x-led.json").write_text(json.dumps(part("x-led", sources=[url], documents={})))
+        reached, results = threading.Event(), []
+
+        def fake(asked, method="GET"):
+            reached.set()
+            return b"%PDF"
+        self.stand_in_for_the_door(fake)
+
+        def fetching():
+            with in_store(home):
+                results.append(FetchDocuments().run(outside=None, part_id="x-led", project=project, dry_run=False))
+
+        with in_store(home):
+            with store.locked():
+                worker = threading.Thread(target=fetching)
+                worker.start()
+                self.assertTrue(reached.wait(10), "the download waited for the store")
+                self.assertNotIn("ds", json.loads((project / "parts" / "x-led.json").read_text())["documents"])
+            worker.join(60)
+        self.assertEqual((results[0].status(), results[0].data["documents"]["ds"]["url"]), ("ok", url))
+
+    def test_a_cited_file_over_the_cap_is_a_problem_with_its_code_and_nothing_is_kept(self):
+        # P1817: the door's refusal reaches the person with its own code, not as an unreachable URL
+        from spark.sourcing.fetch_documents import FetchDocuments
+        home = Path(tempfile.mkdtemp()); project = Path(tempfile.mkdtemp()); (project / "parts").mkdir()
+        big = Path(tempfile.mkdtemp()) / "big.pdf"; big.write_bytes(b"12345")
+        url, door = "https://v.example/huge.pdf", store.fetch
+        (project / "parts" / "x-led.json").write_text(json.dumps(part("x-led", sources=[url], documents={})))
+        with in_store(home):
+            self.stand_in_for_the_door(lambda asked, method="GET": door(big.as_uri(), max_bytes=4))
+            result = FetchDocuments().run(outside=None, part_id="x-led", project=project, dry_run=False)
+        finding = result.findings[0]
+        self.assertEqual((finding.code, finding.subject, result.data["failed"], result.data["documents"]),
+                         ("document_too_large", url, [url], {}))
+        self.assertFalse((home / "sources").exists())
+
+    def test_a_write_keeps_the_fingerprint_of_the_call_not_of_what_its_hook_gathered(self):
+        # P1817: the hook gathers a new value on each call; the preview and its write must still match
+        operation = GathersBeforeTheLock()
+        with in_store(Path(tempfile.mkdtemp())):
+            preview = operation.run(outside=None, dry_run=True, seen=None)
+            kept = operation.run(outside=None, dry_run=False, seen=preview.data["fingerprint"])
+        self.assertEqual((preview.data["gathered"], kept.status(), kept.data["gathered"]), (1, "ok", 2))
 
     def test_a_part_refusal_on_a_payload_flag_names_the_part_alone(self):
         # P726 PR 3: the loaded payload is a token of the flag's value too, and never enters the subject

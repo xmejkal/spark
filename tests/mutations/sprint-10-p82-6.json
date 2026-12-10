@@ -14,8 +14,8 @@
  {
   "file": "scripts/spark/records/tool_finder.py",
   "name": "a choice overwrites the whole file",
-  "find": "    data = _read(where)\n",
-  "replace": "    data = {}\n"
+  "find": "        data = node = _read(where)\n",
+  "replace": "        data = node = {}\n"
  },
  {
   "file": "scripts/spark/records/tool_finder.py",

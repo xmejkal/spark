@@ -249,6 +249,14 @@ class DfrobotWikiSourceTest(unittest.TestCase):
         offer, outside = self.offer(dict(BARE, sku=[" X1 ", "X2"]))
         self.assertEqual(outside.fetched[0], PAGE)
 
+    def test_a_file_over_the_cap_keeps_its_codes_fix_not_the_retry_one(self):
+        # P1817: running again does not make a file smaller
+        def too_large(url):
+            raise StoreError("%s is larger than 50 MB, so it was not downloaded", url, code="document_too_large")
+        offer, outside = self.offer(fetch=too_large)
+        self.assertEqual(offer.problems[0].code, "document_too_large")
+        self.assertIn("keep it with parts.py --keep", offer.problems[0].fix)
+
     def test_a_page_or_a_file_that_does_not_answer_is_a_problem_naming_the_url_and_the_rest_is_kept(self):
         offer, outside = self.offer(fetch=unreachable)
         self.assertEqual(([problem.code for problem in offer.problems], offer.documents, offer.urls_read), (["url_unreachable"], {}, ()))
