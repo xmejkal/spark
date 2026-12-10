@@ -7,7 +7,7 @@
   "open": [
    {
     "key": "look.read_board.a000",
-    "text": "Read the board on /dev/cu.usbmodem101 (Espressif USB JTAG/serial debug unit, MAC ends xx:xx)? It will restart: a running program stops, then starts again. Nothing is erased or written.",
+    "text": "Read the board on /dev/cu.usbmodem101 (Espressif USB JTAG/serial debug unit, MAC ends xx:xx)? It will restart: a running program stops, then starts again. Nothing on the board is erased or written.",
     "kind": "yes_no",
     "asked_of": "person",
     "why": "This board's USB serial is set by its firmware, so spark cannot tell it from another board before it reads it. It asks every time.",
@@ -31,7 +31,7 @@
   {
    "subject": "look.read_board.a000",
    "code": "needs_reply",
-   "sentence": "Read the board on /dev/cu.usbmodem101 (Espressif USB JTAG/serial debug unit, MAC ends xx:xx)? It will restart: a running program stops, then starts again. Nothing is erased or written.",
+   "sentence": "Read the board on /dev/cu.usbmodem101 (Espressif USB JTAG/serial debug unit, MAC ends xx:xx)? It will restart: a running program stops, then starts again. Nothing on the board is erased or written.",
    "fix": "press Yes below, or run the line below in your own terminal window"
   }
  ],

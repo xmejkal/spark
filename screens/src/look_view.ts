@@ -63,12 +63,11 @@ export class LookView implements ToolView {
 
     if (valueOf(answer, "written") === true) { // P1758: the look keeps its check record; the page says it in words, never as a raw row
       const kept = el("p", words.lookKept ?? "", "look-kept");
-      kept.dataset.lookKept = "";
       root.append(kept);
     }
     const rows = el("dl", undefined, "look-rows");
     rows.tabIndex = -1;
-    for (const row of answer.data.filter((row) => (questions.length === 0 || row.key !== "open") && row.key !== "written" && row.key !== "codes")) rows.append(el("dt", row.key), el("dd", row.text));
+    for (const row of answer.data.filter((row) => (questions.length === 0 || row.key !== "open") && row.key !== "written")) rows.append(el("dt", row.key), el("dd", row.text));
     if (rows.children.length > 0) root.append(rows);
     for (const step of answer.steps) {
       if (step.button) {

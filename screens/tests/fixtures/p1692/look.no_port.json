@@ -4,9 +4,6 @@
  "op": "look",
  "status": "could-not-run",
  "data": {
-  "codes": [
-   "no_port"
-  ],
   "written": true
  },
  "problems": [],

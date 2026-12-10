@@ -60,9 +60,9 @@ TOUCH_KEY, SWITCH_BOARD = "%s.%s.%s", "%s.switch_board.%s"
 #: The key words: a touch that reads the board, and one that runs code on it (P892 part 2).
 READ_WORD, RUN_WORD = "read_board", "run_on_board"
 #: The questions name the board as `port (product, MAC ends 34:56)`, or by its port alone when the list does not hold it.
-READ_QUESTION = "Read the board on %s? It will restart: a running program stops, then starts again. Nothing is erased or written."
+READ_QUESTION = "Read the board on %s? It will restart: a running program stops, then starts again. Nothing on the board is erased or written."
 SWITCH_QUESTION = ("Read the board on %s in place of the kept board? It will restart: a running program stops, "
-                   "then starts again. Nothing is erased or written.")
+                   "then starts again. Nothing on the board is erased or written.")
 DEPLOY_QUESTION = "Read the board on %s? It will restart: a running program stops, then starts again. The erase asks its own yes later."
 FIRST_WHY = "Spark has not read a board for this project before. After you say yes, it remembers this board and asks no more for it."
 #: The sentence a CANNOT_TELL question adds when a board is kept: a yes to another board makes it the project's board.
