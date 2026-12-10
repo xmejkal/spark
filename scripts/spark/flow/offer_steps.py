@@ -59,6 +59,15 @@ def layout_step(project, surface=None, why=LAYOUT_STEP_WHY, env=...):
     return NextStep("show-layout", argv, why, (READS,), False, None, env)
 
 
+#: The why of the needs step the Parts station holds (P1823): the --web page's needs screen.
+NEEDS_STEP_WHY = "Show each need with the parts that fit it and the part picked. It only reads."
+
+
+def needs_step(project):
+    """The step of `needs` on `project` (P1823): the Parts station's, which opens the page's needs screen."""
+    return NextStep("needs", ["--needs", str(whole(project))], NEEDS_STEP_WHY, (READS,), False, None, store.read_given_env())
+
+
 def add_surface_step(project):
     """The step of add-surface on `project` with no --record (P1791): the nearest perfboard record is taken, and its dry run shows which."""
     return NextStep("add-surface", ["--project", str(whole(project))], layout_codes.ADD_WHY, (READS, WRITES), False, None, store.read_given_env())

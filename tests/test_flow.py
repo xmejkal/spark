@@ -966,13 +966,22 @@ def wiring_step():
     return dict(step, env={"SPARK_HOME": "<store>"}) if os.environ.get("SPARK_HOME") else step  # the shown answer masks both paths
 
 
+NEEDS_STEP_SHOWN_WHY = "Show each need with the parts that fit it and the part picked. It only reads."
+
+
+def needs_step_shown():
+    """The step dict the Parts station holds on every project (P1823), as `flow.py show` prints it."""
+    step = {"op": "needs", "argv": ["--needs", "<project>"], "why": NEEDS_STEP_SHOWN_WHY, "effects": ["reads"], "needs_yes": False}
+    return dict(step, env={"SPARK_HOME": "<store>"}) if os.environ.get("SPARK_HOME") else step
+
+
 def stations_said(*rows, said, note_says, step=None):
     """The `stations` of the shown guide with the words of P1732: `name`, `shown_mark` and `word` (`said` maps a phase to its
     (mark, word), else not checked) and `note_says` (a phase to its note's words, else None). `step` is the Wiring station's step
-    (P1770), and every other station's step is None. A test with no step says its Wiring note in `note_says`."""
+    (P1770), the Parts station's is the needs step (P1823), and every other station's step is None. A test with no step says its Wiring note in `note_says`."""
     return [dict(each, name=STATION_NAMES[each["phase"]], shown_mark=said.get(each["phase"], NOT_CHECKED)[0],
                  word=said.get(each["phase"], NOT_CHECKED)[1], note_says=note_says.get(each["phase"]),
-                 step=step if each["phase"] == "breadboard" else None,
+                 step=step if each["phase"] == "breadboard" else (needs_step_shown() if each["phase"] == "parts" else None),
                  said=": %s, %s" % (each["place"], said.get(each["phase"], NOT_CHECKED)[1])) for each in stations(*rows)]
 
 
@@ -1191,8 +1200,21 @@ class TheGuideTest(FlowTest):
         stations = {each["phase"]: each for each in said["data"]["guide"]["stations"]}
         step = stations["breadboard"]["step"]
         self.assertEqual((step["op"], step["argv"][0], "--surface" in step["argv"], stations["breadboard"]["note_says"]), ("show-layout", "--project", False, None))
-        self.assertEqual({phase: each["step"] for phase, each in stations.items() if phase != "breadboard"}, {phase: None for phase in PHASES if phase != "breadboard"})
+        self.assertEqual({phase: each["step"] for phase, each in stations.items() if phase not in ("breadboard", "parts")}, {phase: None for phase in PHASES if phase not in ("breadboard", "parts")})
         self.assertEqual(self.shown_layout(project), 0)
+
+    def test_the_parts_station_holds_the_step_of_needs_on_every_project_P1823(self):
+        """P1823: a built and an empty project give the Parts station the needs step, and `parts.py --needs` runs on each."""
+        import parts
+        empty = Path(tempfile.mkdtemp()) / "empty"
+        empty.mkdir()
+        for project in (a_built_project(), empty):
+            said, _ = show(project)
+            step = {each["phase"]: each for each in said["data"]["guide"]["stations"]}["parts"]["step"]
+            self.assertEqual((step["op"], step["argv"], step["effects"], step["needs_yes"], step["why"]),
+                             ("needs", ["--needs", "<project>"], ["reads"], False, NEEDS_STEP_SHOWN_WHY))
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(parts.main(["--needs", str(project), "--json"]), 0)
 
     def test_without_a_fresh_build_the_wiring_station_has_no_step_and_says_to_build_first(self):
         """P1770 (answer B): a stale and a missing build give no step, and show-layout refuses on each."""
@@ -1300,6 +1322,15 @@ class TheGuideTest(FlowTest):
             step = layout_step(project, surface)
             self.assertEqual((step.op, step.effects, step.needs_yes), (ShowLayout.name, tuple(ShowLayout.effects), False))
             self.assertEqual(values_of(ShowLayout(), step.argv)[0]["surface"], surface or "breadboard")
+
+    def test_the_step_of_needs_is_pinned_against_its_operation(self):
+        from spark.core.cli import values_of
+        from spark.design.list_needs import ListNeeds
+        from spark.flow.offer_steps import needs_step
+        project = Path(tempfile.mkdtemp()) / "xiao"
+        step = needs_step(project)
+        self.assertEqual((step.op, step.effects, step.needs_yes), (ListNeeds.name, tuple(ListNeeds.effects), False))
+        self.assertEqual(str(values_of(ListNeeds(), step.argv)[0]["project"]), str(project))
 
     def test_a_fresh_project_starts_at_the_idea(self):
         project = Path(tempfile.mkdtemp()) / "plant-alarm"

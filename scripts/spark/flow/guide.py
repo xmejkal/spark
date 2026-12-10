@@ -17,7 +17,7 @@ from spark.firmware.firmware_scenario import scenario_names
 from spark.firmware.project_image import DeployError, ProjectImage
 from spark.flow import checks_reading, deploy_reading, flow_codes, page_words, wired_board
 from spark.flow.no_model import stops_only_for_no_model
-from spark.flow.offer_steps import add_surface_step, layout_step
+from spark.flow.offer_steps import add_surface_step, layout_step, needs_step
 from spark.layout.layout_edits import LayoutRecordError, read_layout_edits
 from spark.flow.phase_readers import MARKS, REQUIREMENTS_FILE, counted, is_built, read_requirements, set_aside
 from spark.core.errors import CodedMessageError
@@ -354,11 +354,12 @@ def is_fresh_build(project):
     return True
 
 
-def with_steps(stations, wiring):
-    """The `stations` with a `step` each (P1770): the breadboard's is the step dict `wiring` (show-layout on the breadboard), and every other is
-    None. With `wiring` None a breadboard with no note of its own says to build first; a note it has stays. Pure."""
+def with_steps(stations, wiring, parts_step=None):
+    """The `stations` with a `step` each (P1770): the breadboard's is the step dict `wiring` (show-layout on the breadboard), the Parts station's is
+    the step dict `parts_step` (the needs screen, P1823), and every other is None. With `wiring` None a breadboard with no note of its own says to build first; a note it has stays. Pure."""
     return [dict(station, step=wiring, note_says=station["note_says"] or (None if wiring else page_words.BUILD_FIRST_SAYS))
-            if station["phase"] == flow_codes.BREADBOARD else dict(station, step=None) for station in stations]
+            if station["phase"] == flow_codes.BREADBOARD
+            else dict(station, step=parts_step if station["phase"] == flow_codes.PARTS else None) for station in stations]
 
 
 def layout_step_dict(project, surface=None):
@@ -386,9 +387,10 @@ def perfboard_station(project, fresh):
 
 
 def station_steps(project, stations):
-    """The `stations` with their steps (`with_steps`) and the Perfboard station (`perfboard_station`), with the build read once (P1770)."""
+    """The `stations` with their steps (`with_steps`, the Parts station's being `needs_step`, P1823) and the Perfboard station (`perfboard_station`),
+    with the build read once (P1770)."""
     fresh = is_fresh_build(project)
-    return with_steps(stations, layout_step_dict(project) if fresh else None), perfboard_station(project, fresh)
+    return with_steps(stations, layout_step_dict(project) if fresh else None, step_dicts([needs_step(project)])[0]), perfboard_station(project, fresh)
 
 
 def with_words(stations, by_name):
