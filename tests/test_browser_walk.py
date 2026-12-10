@@ -1,6 +1,8 @@
 """P1839: the browser walk's driver (tools/browser_walk.py): what it reads of bun's lines, when a push walks, what stops it,
 and the record that P1838's reader (tools/board.py last_walks) reads back. No bun and no server runs here, but the one slow test."""
 
+import contextlib
+import io
 import json
 import shutil
 import signal
@@ -8,7 +10,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
@@ -63,6 +64,9 @@ class ParseTest(unittest.TestCase):
         self.assertEqual(walked.result, COULD_NOT_RUN)
         self.assertIn("no Bun.WebView", walked.why)
         self.assertEqual(walked.phases, {})
+
+    def test_an_exit_other_than_0_or_1_is_could_not_run_even_after_step_lines(self):
+        self.assertEqual(browser_walk.parse(GREEN, 2).result, COULD_NOT_RUN)
 
     def test_exit_1_with_no_step_line_is_could_not_run_not_failed(self):
         self.assertEqual(browser_walk.parse("error: boom\n", 1).result, COULD_NOT_RUN)
@@ -181,7 +185,7 @@ class RecordTest(unittest.TestCase):
         self.assertEqual((last["idea"]["by"], last["idea"]["result"]), ("the PO", "passed"))
 
     def test_main_record_needs_by(self):
-        with self.assertRaises(SystemExit) as stopped, mock.patch("sys.stderr"):
+        with self.assertRaises(SystemExit) as stopped, contextlib.redirect_stderr(io.StringIO()):
             browser_walk.main(["record", "idea", "passed"])
         self.assertEqual(stopped.exception.code, 2)
 
@@ -208,8 +212,7 @@ class TheWalkCatchesAFaultTest(unittest.TestCase):
         shutil.copytree(ROOT / browser_walk.FIRMWARE, firmware, dirs_exist_ok=True)
         light = firmware / "light.py"
         light.write_text(light.read_text().replace("STATUS_LED", "STATUS_LEDX"))
-        with mock.patch.object(browser_walk, "FIRMWARE", str(firmware)):  # an absolute path wins over the tree's
-            walked = browser_walk.walk(ROOT)
+        walked = browser_walk.walk(ROOT, firmware=firmware)  # an absolute path wins over the tree's
         self.assertEqual(walked.result, "failed", walked.why)
         self.assertEqual(walked.phases["firmware"][0], "failed")
 

@@ -135,8 +135,8 @@ def _could_not(why, began):
     return WalkResult(COULD_NOT_RUN, {}, [], why, round(time.monotonic() - began, 1))
 
 
-def walk(tree, run=subprocess.run):
-    """Walk `tree`: a WalkResult. The scratch folder and the server's process group go at the end, whatever happened."""
+def walk(tree, run=subprocess.run, firmware=FIRMWARE):
+    """Walk `tree`, with the firmware fixture at `firmware` (from the tree's root, or absolute): a WalkResult. The scratch folder and the server's process group go at the end, whatever happened."""
     began = time.monotonic()
     scratch = Path(tempfile.mkdtemp(prefix="spark-walk-"))
     server = None
@@ -144,7 +144,7 @@ def walk(tree, run=subprocess.run):
         with exits_on_signals():
             shutil.copyfile(interpreter_file(tree), _made(scratch / "store" / "downloads") / interpreter_file(tree).name)
             project = scratch / "proj"
-            shutil.copytree(tree / FIRMWARE, project / "firmware")
+            shutil.copytree(tree / firmware, project / "firmware")
             (project / "requirements.json").write_text(json.dumps(REQUIREMENTS))
             env = dict(os.environ, SPARK_HOME=str(scratch / "store"))
             made = run([sys.executable, str(tree / "scripts" / "init_project.py"), "--project", str(project), "--force", "--json"],

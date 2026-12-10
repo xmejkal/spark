@@ -442,9 +442,9 @@ def main(argv=None):
         shutil.rmtree(scratch, ignore_errors=True)  # the archive, 6.2 MB a push (P172); a link in it is unlinked, never followed
 
 
-def gate(root, commit, scratch, full=False, which=shutil.which, run=subprocess.run):
+def gate(root, commit, scratch, full=False, which=shutil.which, run=subprocess.run, walker=browser_walk):
     """Archive `commit` into `scratch`, check the page script, measure it, say the lines; the exit code. `which` and
-    `run` find and run node and tsc (a test's swaps)."""
+    `run` find and run node and tsc, and `walker` (a module with `walk` and `refusal`) walks the page (a test's swaps)."""
     began = time.monotonic()
     times = gate_times.GateTimes()
     walked = None
@@ -465,7 +465,7 @@ def gate(root, commit, scratch, full=False, which=shutil.which, run=subprocess.r
                 times.run = RUN_FULL if full else story.run_word()
                 compiles = needs_tsc(scratch, changed, full)
                 walking = browser_walk.needs_walk(scratch, changed, full)
-                refused = node_refusal(story, which) or shell_refusal(story, which) or screens_refusal(story, which) or (compiles and tsc_refusal(which, run)) or mcp_refusal(story) or (walking and browser_walk.refusal(scratch, which))
+                refused = node_refusal(story, which) or shell_refusal(story, which) or screens_refusal(story, which) or (compiles and tsc_refusal(which, run)) or mcp_refusal(story) or (walking and walker.refusal(scratch, which))
                 if refused:
                     print(refused)
                     return EXIT_COULD_NOT_RUN
@@ -485,7 +485,7 @@ def gate(root, commit, scratch, full=False, which=shutil.which, run=subprocess.r
                     return EXIT_PROBLEMS
             if walking:
                 with times.step("walk"):
-                    walked = browser_walk.walk(scratch)
+                    walked = walker.walk(scratch)
                 if walked.result == browser_walk.FAILED:
                     print("walk: FAIL %s" % walked.why)
                     print("walk: picture at <store>/walk-fail.png")
