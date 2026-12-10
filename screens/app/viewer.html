@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-R82OyQ4v4Mdd+gO6At8bOy96fTTWNepDtdB2BzCW/pc='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sXsIm9C3lmQQqvZ+LGs4SJYvswiea8Xo7ihyC05hQkg='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -3551,7 +3551,7 @@ var stageChips = (el, rows, chips = el("ul", undefined, "stages")) => {
   }
   return chips;
 };
-var lineCard2 = (el, words, step, warning) => {
+var lineCard = (el, words, step, warning) => {
   const card = el("div", undefined, "line-card");
   card.append(el("p", step.why));
   if (warning)
@@ -3903,7 +3903,7 @@ function paintScreen(doc, root, state, screen, tools) {
     for (const step of answer.steps) {
       const item = el("li");
       if (screen.mode.viewlessSteps === "card" && step.button && !screen.hasOwnView(step.op))
-        item.append(lineCard2(elFor(doc), words, step));
+        item.append(lineCard(elFor(doc), words, step));
       else if (step.button) {
         const open = el("button", step.label);
         open.addEventListener("click", () => screen.open(step.op, false, step.values));
@@ -4525,7 +4525,7 @@ class ScenarioView {
     }
     root.append(rows);
     for (const step of answer.steps.filter((one) => !one.button)) {
-      root.append(lineCard2(el, words, step));
+      root.append(lineCard(el, words, step));
     }
     this.held.focusOnce(rows, answer);
   }
@@ -4574,7 +4574,7 @@ class DeployView {
     }
     for (const step of answer.steps) {
       if (!step.button) {
-        root.append(lineCard2(el, words, step));
+        root.append(lineCard(el, words, step));
         continue;
       }
       const look = el("button", words.deployLook ?? "Look at the board", "deploy-look");
@@ -4653,7 +4653,7 @@ class LookView {
         warning = el("p", words.lookEraseWarning ?? "", "erase-warning");
         warning.dataset.lookEraseWarning = "";
       }
-      root.append(lineCard2(el, words, step, warning));
+      root.append(lineCard(el, words, step, warning));
     }
     if (form !== null && questions.length > 0)
       root.append(form);
@@ -5602,7 +5602,7 @@ class FlowView {
         go.addEventListener("click", () => screen.open(step.op, true, step.values));
         root.append(go);
       } else
-        root.append(lineCard2(el, words, step));
+        root.append(lineCard(el, words, step));
     }
     const drawer = el("button", words.homeDrawer ?? "", "home-drawer");
     drawer.type = "button";
