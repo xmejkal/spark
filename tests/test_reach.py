@@ -320,7 +320,7 @@ class ASleepingBoardTest(ReachCase):
     def test_without_a_deepsleep_call_the_stop_is_as_before(self):
         (self.project / "firmware" / "main.py").write_text("import machine\nmachine.lightsleep(1)\n")
         code, _, problems, _ = self.go("--project", str(self.project), devs="mpremote-devs-none.txt")
-        self.assertEqual((code, problems.splitlines()), (2, ["reach.py: no board found. mpremote devs lists no USB port. Plug it straight into the computer with a "
+        self.assertEqual((code, problems.splitlines()), (2, ["reach.py: no board found. No USB port is listed (mpremote devs). Plug it straight into the computer with a "
                                                              "data cable, not a hub that gives power only. If the plug is USB-C, "
                                                              "turn it around, or use a USB-A to USB-C cable."]))
 

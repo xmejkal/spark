@@ -205,7 +205,7 @@ class PortFinderTest(LookCase):
         with self.assertRaises(board_look.LookStopError) as stop:
             self.look(devs="mpremote-devs-none.txt")
         self.assertIn("no board found", str(stop.exception))
-        self.assertIn("mpremote devs lists no USB port.", str(stop.exception))
+        self.assertIn("No USB port is listed (mpremote devs).", str(stop.exception))
         self.assertIn("If the plug is USB-C, turn it around, or use a USB-A to USB-C cable.", str(stop.exception))
 
     def test_one_board_on_two_ports_is_one_board_on_the_port_that_holds_its_serial(self):

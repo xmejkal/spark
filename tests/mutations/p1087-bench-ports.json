@@ -14,7 +14,7 @@
  {
   "file": "scripts/spark/bench/board_look.py",
   "name": "P1087: the no_port stop does not say that the list holds no USB port (test_board_look.PortFinderTest.test_no_board)",
-  "find": "\"no board found. mpremote devs lists no USB port. ",
+  "find": "\"no board found. No USB port is listed (mpremote devs). ",
   "replace": "\"no board found. "
  },
  {

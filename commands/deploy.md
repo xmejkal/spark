@@ -148,7 +148,7 @@ When the log names files, deploy.py prints one line that starts "What spark know
 hash check, so the image is on the flash. It says whether the board's files were read, what the console printed, and
 whether `spark.json` was written. It says what spark did not do: no second flash, nothing erased again. Then it gives
 what to try, in order. `next` holds the same steps:
-1. `look`: wait a minute, then run it yourself. It restarts the board and reads no files. After a C6's BOOT entry (the fix says so), the person presses RESET first, and this step needs the person.
+1. `look`: wait a minute, then run it yourself. It restarts the board and reads no files. On a chip over USB-Serial/JTAG that keeps a BOOT entry (`CLASSIC_RESET_ONLY`; the fix says so), the person presses RESET first, and this step needs the person.
 2. `live`: tell the person to press the board's RESET once first. live.py needs a live grant. If it refuses, it prints
    the grant line for the person to run in their own terminal. Never run grant.py yourself.
 3. `watch`: the REPL line is the person's. On 303a:1001 mpremote's own open can leave the board deaf until the next flash.

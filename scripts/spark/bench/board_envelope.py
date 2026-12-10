@@ -103,7 +103,8 @@ def ready_unknown_fix(result, places, sleeps=sleep_calls.SleepCalls((), ())):
         "console": console_words(result.console), "sleep": sleep_words(sleeps, result.own_usb), "facts": facts,
         "keeps_boot_entry": KEEPS_BOOT_ENTRY_WORDS if result.keeps_boot_entry else "",
         "first_step": RESET_FIRST_STEP % (places.reset, places.orientation) if result.keeps_boot_entry else WAIT_FIRST_STEP,
-        "reset": places.reset, "orientation": places.orientation}
+        # after a BOOT entry step 1 has said where RESET is: step 2 says "again"
+        "reset": places.reset, "orientation": " again" if result.keeps_boot_entry else places.orientation}
 
 
 #: The fix of a look that finds no board while the project's firmware calls deepsleep (P1022 slice 3): an opening for each
@@ -306,8 +307,8 @@ def _steps(reached):
 UNKNOWN_LOOK_WHY = ("first: wait a minute, because a firmware that sleeps at start answers nothing. The look shows whether the "
                     "board is on USB and answers esptool. It restarts the board, and it reads no files and no ready")
 #: The look's why when a BOOT entry is the fact (P1076): the person's RESET press comes before the look.
-UNKNOWN_RESET_LOOK_WHY = ("first: the person presses RESET once, with BOOT not held, because the board still waits in download "
-                          "mode; then wait a minute. The look shows whether the board is on USB and answers esptool. It restarts "
+UNKNOWN_RESET_LOOK_WHY = ("first: the person presses RESET once, with BOOT not held, because, if BOOT put it in download "
+                          "mode, it still waits there; then wait a minute. The look shows whether the board is on USB and answers esptool. It restarts "
                           "the board, and it reads no files and no ready")
 UNKNOWN_LIVE_WHY = ("second: the person presses RESET once first. Then live.py asks the board to run one line and says whether "
                     "the board answers. On Espressif's USB-Serial/JTAG it opens the port as quietly as deploy.py's check does. "

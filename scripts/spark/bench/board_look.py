@@ -182,7 +182,7 @@ class PortFinder:
             return named[0]
         on_usb = boards_of(found)
         if not on_usb:
-            raise LookStopError("no board found. mpremote devs lists no USB port. Plug it straight into the computer with a data cable, not a hub that gives power only. "
+            raise LookStopError("no board found. No USB port is listed (mpremote devs). Plug it straight into the computer with a data cable, not a hub that gives power only. "
                            "If the plug is USB-C, turn it around, or use a USB-A to USB-C cable.", reason=board_codes.NO_PORT)
         if len(on_usb) > 1:
             lines = [_listed(board) for board in on_usb]

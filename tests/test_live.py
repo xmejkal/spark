@@ -390,7 +390,7 @@ class ASleepingBoardTest(LiveCase):
             with self.subTest(main=main):
                 (self.project / "firmware" / "main.py").write_text(main)
                 code, said, problems, _ = self.go("--code", "print(1)", devs="mpremote-devs-none.txt")
-                self.assertEqual((code, problems.splitlines()), (2, ["live.py: no board found. mpremote devs lists no USB port. Plug it straight into the computer "
+                self.assertEqual((code, problems.splitlines()), (2, ["live.py: no board found. No USB port is listed (mpremote devs). Plug it straight into the computer "
                                                                      "with a data cable, not a hub that gives power only. If the "
                                                                      "plug is USB-C, turn it around, or use a USB-A to USB-C cable."]))
 

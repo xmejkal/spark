@@ -194,7 +194,7 @@ class ASleepingBoardTest(GrantCase):
     def test_without_a_deepsleep_call_the_stop_is_as_before(self):
         (self.project / "firmware" / "main.py").write_text("import machine\nmachine.lightsleep(1)\n")
         self.devs = data("mpremote-devs-none.txt")
-        self.assertEqual(self.stderr("--minutes", "10"), ["grant.py: no board found. mpremote devs lists no USB port. Plug it straight into the computer with a data "
+        self.assertEqual(self.stderr("--minutes", "10"), ["grant.py: no board found. No USB port is listed (mpremote devs). Plug it straight into the computer with a data "
                                                           "cable, not a hub that gives power only. If the plug is USB-C, turn it "
                                                           "around, or use a USB-A to USB-C cable."])
 
@@ -202,7 +202,7 @@ class ASleepingBoardTest(GrantCase):
         # the review of #1569, refuter 1: UNPARSED is a fact with no step, so grant.py keeps its old text
         (self.project / "firmware" / "main.py").write_text("import machine\nmachine.deepsleep(1\n")
         self.devs = data("mpremote-devs-none.txt")
-        self.assertEqual(self.stderr("--minutes", "10"), ["grant.py: no board found. mpremote devs lists no USB port. Plug it straight into the computer with a data "
+        self.assertEqual(self.stderr("--minutes", "10"), ["grant.py: no board found. No USB port is listed (mpremote devs). Plug it straight into the computer with a data "
                                                           "cable, not a hub that gives power only. If the plug is USB-C, turn it "
                                                           "around, or use a USB-A to USB-C cable."])
 

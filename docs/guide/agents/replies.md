@@ -130,7 +130,7 @@ does not answer. None of the three takes `--replies`, because a replies file nev
 in their own terminal on every run. A typed `no` to the board question is a no: code `answered_no`, exit 2, and nothing touched the board. The grant's own yes is another
 question, asked after its read: a no to it is `answered_no` too, but exit 1, the board did restart, and no grant is kept. A
 list of the boards that fails stops all three, with no question. A
-`/dev/tty.` port is its `/dev/cu.` port, and a link such as Linux's `/dev/serial/by-id/<name>` is the port it points to. For an open question of reach or live, ask the person in this conversation to run the command in
+`/dev/tty.` port is its `/dev/cu.` port, and, where the link exists, a link such as Linux's `/dev/serial/by-id/<name>` is the port it points to. For an open question of reach or live, ask the person in this conversation to run the command in
 their own terminal window, and tell them the port and that the firmware stops. `reach.py --json` prints one line for an open question only: `reached` false,
 `port`, `product`, `open`, `known_board` and `fix`. Its other stops print nothing on stdout. `live.py --json` adds `open`, `product`
 and `known_board` to its stop line for a stop of the board question only. Both lines hold `fix`, the question's fix (P1055). Live's stop line has `answer` `could-not-run` and

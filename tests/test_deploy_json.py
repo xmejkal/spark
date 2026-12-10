@@ -649,6 +649,7 @@ class DeployJsonTest(JsonCase, GateCase):
         # P1076: this fake board is the C6 on 303a:1001, so the BOOT entry is a fact: the person presses RESET before the look
         self.assertIs(look.get("needs_person"), True)
         self.assertTrue(look["why"].startswith("first: the person presses RESET once, with BOOT not held"), look["why"])
+        self.assertIn("because, if BOOT put it in download mode, it still waits there", look["why"])  # a condition, not a fact
         self.assertEqual(look["argv"][:4], ["--project", str(self.project.resolve()), "--port", PORT])
         self.assertEqual((live.get("needs_person"), live["argv"][-2:]), (True, ["--code", "print('answer')"]))
         self.assertIs(watch.get("needs_person"), True)  # P1007: mpremote's own open can leave the board deaf, so the person opens it
@@ -829,6 +830,8 @@ class ReadyUnknownFixTest(unittest.TestCase):
         self.assertEqual(places, sorted(places))
         self.assertNotIn("1. Wait a minute", fix)
         self.assertNotIn("(step 2 below)", fix)
+        self.assertIn(" once again. Then run live.py", fix)  # step 1 gave the orientation: not read twice
+        self.assertEqual(fix.count("Left and right"), 1, fix)
 
     def test_a_ready_line_before_a_lost_board_is_never_said_unseen(self):
         # the refuter's round 2, A: the firmware printed ready, so "did not start" and "did not see ready" are false

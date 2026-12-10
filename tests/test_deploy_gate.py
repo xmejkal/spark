@@ -926,7 +926,8 @@ class TheReadyUnknownWordsTest(GateCase):
         fix = self.fix_line(said)
         for words in ("The board's files were not read.", "The board's console printed nothing, so spark did not see `ready`.",
                       "The facts file spark.json was not written.", "it did not flash again and did not erase again",
-                      "2. Press the board's RESET (R, top left, beside the USB-C) once. Left and right as seen with the metal shield"):
+                      "1. Press the board's RESET (R, top left, beside the USB-C) once now, with BOOT not held. Left and right as seen with the metal shield",
+                      "2. Press the board's RESET (R, top left, beside the USB-C) once again. Then run live.py"):
             self.assertIn(words, fix)
         self.assertLess(said.index("store record: "), said.index(fix))
         self.assertLess(said.index(fix), said.index("then, to see it start"))
