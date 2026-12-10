@@ -148,6 +148,14 @@ class TheWalksTest(unittest.TestCase):
         self.assertTrue(self.line().startswith("  ! last walked: idea "))
         self.assertTrue(self.line().endswith(", 3 lines unread"))
 
+    def test_a_walk_whose_commit_is_not_on_origin_main_is_skipped_and_one_with_no_commit_counts(self):
+        merged = "a" * 40
+        write(self.path, dict(walk("idea", "passed"), note="%s browser walk: x" % merged),
+              dict(walk("needs", "failed"), note="b" * 40 + " browser walk: x"), dict(walk("parts", "passed"), commit="c" * 40),
+              walk("build", "passed"))
+        last, unread = board.last_walks(self.path, on_main=lambda commit: commit == merged)
+        self.assertEqual((sorted(last), unread), (["build", "idea"], 0))
+
     def test_a_file_that_cannot_be_read_says_could_not_run_for_this_block_only(self):
         self.path.mkdir()  # a folder where the file should be
         lines = board.view_lines([], TODAY, walked=lambda: board.last_walks(self.path))

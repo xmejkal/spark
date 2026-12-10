@@ -298,10 +298,24 @@ WALKS = "walks.jsonl"
 _WALK_KEYS = ("step", "result", "at", "by")
 
 
-def last_walks(path):
+#: A walk line's commit: its own "commit" key, else the first word of its note when that is a sha (P1839 writes
+#: "<commit> browser walk: <steps>").
+_SHA = re.compile(r"[0-9a-f]{7,40}")
+
+
+def on_origin_main(commit):
+    """Whether `commit` is an ancestor of origin/main in this repository; false for a commit git does not know."""
+    root = Path(__file__).resolve().parent.parent
+    return subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", commit, "origin/main"],
+                          capture_output=True, timeout=STATUS_TIMEOUT).returncode == 0
+
+
+def last_walks(path, on_main=on_origin_main):
     """
     ({phase: its last walk line}, the count of lines not read) from the walks file: a later line replaces an earlier one,
     a missing file is no walk, and a line that is no JSON object with the four keys is counted, never dropped in silence.
+    A line whose commit is not on origin/main (`on_main(commit)`, a seam a test fakes) is skipped: a branch's walk counts
+    only after its merge (P1839, fix 2). A line with no commit, the PO's own walk, always counts.
     """
     last, unread = {}, 0
     if not path.exists():
@@ -309,9 +323,14 @@ def last_walks(path):
     for text in path.read_text().splitlines():
         try:
             line = json.loads(text)
-            last[line["step"]] = {key: line[key] for key in _WALK_KEYS}
-        except (ValueError, KeyError, TypeError):
+            walk = {key: line[key] for key in _WALK_KEYS}
+            word = str(line.get("note") or "").split(" ")[0]
+            commit = line.get("commit") or (word if _SHA.fullmatch(word) else None)
+        except (ValueError, KeyError, TypeError, AttributeError):
             unread += 1
+            continue
+        if not commit or on_main(commit):
+            last[walk["step"]] = walk
     return last, unread
 
 
