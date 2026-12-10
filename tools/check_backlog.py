@@ -14,6 +14,7 @@ is asked since when like any (the spec, §1: "The bin's desk cards count in the 
 so it sits outside them"). They fill none of spark's stages and are asked for no Needed by or slice (P146).
 Ready, Build and the flight are judged per lane, by the card's slice: spark's cards and the sound slices' each have their
 own places (LANES; P730, the PO, 2026-11-09, and P918, the PO, 2026-11-18: "A flight total per lane").
+The release's slice holds only the cards the PO picked (RELEASE_CARDS, P1837).
 Run by tools/check_commit.py at every push. With no network or no gh it says it could not look, and passes: the gate
 must work offline. So does a look that was only partial — not the bin's board (spark's cards are counted alone): a line
 says so with the cause, and the push goes through (W1: said, never read as checked). A bin board that was read is said
@@ -83,6 +84,10 @@ RELEASE_SLICE = "v0.10 The basic journey"
 #: The cards of the release, by issue number (the PO, 2026-12-10: the frozen ten and the tooling cards): a closed card of an
 #: earlier release still on the slice, or a card outside the freeze, is no release card. P1837 reads the same set.
 RELEASE_CARDS = frozenset({2477, 2480, 2497, 2616, 2482, 2609, 1816, 1826, 2628, 2629, 2630, 2634})
+#: What problems() says of the open cards on the release's slice that the PO did not pick (P1837, #2628: the list changed
+#: on his word there: #1647 out, #2634 in, #2448 left for another project). A card joins only by a commit that adds its number and quotes his yes.
+RELEASE_HOLDS = ('the slice "%s" holds %d card(s) the PO did not pick (%s) — move each to a later slice, '
+                 "or add it to RELEASE_CARDS with his yes")
 IN_FLIGHT = ("Discovery", "Design", "Build", "Review")
 #: From the commitment on (Ready, Build, Review) a card carries its Needed by and slice; in Idea, Discovery and Design
 #: it decides whether to build, and the PO's order into Ready is what commits. P146, docs/2026-10-06-process-design.md:
@@ -282,6 +287,12 @@ def problems(items, bin_items=()):
     # A story and the task riding on it, both labelled, are one rush: the task is counted nowhere itself.
     rushed = [e for e in [*items, *bin_cards]
               if e.get("status") != "Done" and not rides(e) and EXPEDITE in (e.get("labels") or [])]
+    # The release holds only the PO's pick (P1837): spark's open cards on its slice, an epic or a riding task aside.
+    unpicked = [e for e in items if e.get("slice") == RELEASE_SLICE and e.get("status") != "Done" and counts(e)
+                and not e["content"].get("closed") and e["content"].get("repo") == "spark"
+                and e["content"].get("number") not in RELEASE_CARDS]
+    if unpicked:
+        said.append(RELEASE_HOLDS % (RELEASE_SLICE, len(unpicked), ", ".join(_ref(e) for e in unpicked)))
     if len(rushed) > 1:
         said.append("%d cards labelled expedite (%s) — one at a time, on the PO's word"
                     % (len(rushed), ", ".join(_ref(e) for e in rushed)))
@@ -393,6 +404,9 @@ It fails on:
     working stage, and its lane's flight, may then hold one over their limit. Ready never;
   - a card that waits on someone (Waiting on) with no Waiting since, in any open stage, on either
     board, a task riding on its story included;
+  - an open card of spark's on the release's slice, "%(release)s", that the PO did not pick:
+    %(picked)s. An epic, and a task that rides on its story, are left out. A card joins
+    only with his yes, in the commit that adds it to RELEASE_CARDS;
   - a card of spark's in Ready, Build or Review with no `Needed by` section or on no slice: the
     commitment starts at Ready, so Idea, Discovery and Design are not asked.
 
@@ -424,7 +438,8 @@ def _parser():
     """The gate's command line: no arguments; `--help` says what it checks and what its exit codes mean, and asks gh nothing."""
     return argparse.ArgumentParser(
         prog="check_backlog.py", formatter_class=argparse.RawDescriptionHelpFormatter,
-        description=CHECKS % {"limits": ", ".join("%s %d" % limit for limit in LIMITS.items()),
+        description=CHECKS % {"release": RELEASE_SLICE, "picked": ", ".join("#%d" % n for n in sorted(RELEASE_CARDS)),
+                              "limits": ", ".join("%s %d" % limit for limit in LIMITS.items()),
                               "lanes": "; ".join("%s: %s" % (lane.name, ", ".join("%s %d" % limit for limit in lane.limits))
                                                  for lane in LANES),
                               "flights": ", ".join("%s %d" % (lane.name, lane.flight) for lane in LANES),

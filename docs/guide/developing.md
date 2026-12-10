@@ -157,6 +157,7 @@ It reports:
   - a stage over its limit, or a lane with too many cards in flight or waiting on the PO — the numbers and the counting
     rules are [the flow's table](../../scrum/README.md#the-flow--an-items-stages);
   - two open cards labelled `expedite`: the expedite lane takes one card at a time;
+  - an open card on the release's slice (`RELEASE_SLICE`) that the PO did not pick (`RELEASE_CARDS`, P1837);
   - a card that waits on someone (*Waiting on*) with no *Waiting since*, on either board, in any open stage;
   - a card of spark's in Ready, Build or Review with no *Needed by* or no slice.
 
