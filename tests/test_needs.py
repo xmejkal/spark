@@ -175,7 +175,7 @@ class TheNeedsFileTest(unittest.TestCase):
         said, code = run(["--needs", str(self.project)])
         self.assertEqual((code, said["status"], said["data"]["needs"]), (0, "ok", []))
         self.assertEqual(said["notes"], [{"subject": None, "sentence": "no needs yet — /spark:idea writes them",
-                                         "sentence_on_page": "No needs yet. In Claude Code, Claude writes them from your goal."}])
+                                         "sentence_on_page": "No needs yet. Tell your goal to Claude, in Claude Code, in your own words. Claude writes the needs from it."}])
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
             parts.main(["--needs", str(self.project)])
