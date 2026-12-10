@@ -35,6 +35,7 @@ export interface Spotlight {
 export interface Step {
   number: number;
   words: string;
+  holes?: string | null;
   spotlight?: Spotlight;
 }
 export interface Edit {
@@ -109,7 +110,7 @@ const okJoinEdit = (x: unknown): boolean =>
   (x.kept === null || typeof x.kept === "boolean");
 const okSpotlight = (x: unknown): boolean =>
   isObj(x) && Array.isArray(x.holes) && x.holes.every(isStr) && Array.isArray(x.parts) && x.parts.every(isStr);
-const okStep = (x: unknown): boolean => isObj(x) && isInt(x.number) && isStr(x.words) && (x.spotlight === undefined || okSpotlight(x.spotlight));
+const okStep = (x: unknown): boolean => isObj(x) && isInt(x.number) && isStr(x.words) && (x.holes === undefined || x.holes === null || isStr(x.holes)) && (x.spotlight === undefined || okSpotlight(x.spotlight));
 
 // Read a scene of schema 1, or throw a SceneError that says what does not fit.
 export function readScene(value: unknown): Scene {
