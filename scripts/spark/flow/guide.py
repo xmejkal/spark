@@ -517,8 +517,7 @@ def guide_of(project, phases, steps=count_steps, deploy=None, board=None):
     said = with_design_page(project, now, dict(now_of(now, sentence, open_needs, count, changes), with_wiring=with_wiring(project, now, by_name, count), design_checks=design_checks_of(project, now)), fact, check) if now else None
     # beside the firmware, the wiring is part of now
     breadboard_place = flow_codes.NOW_PLACE if two_jobs else flow_codes.DONE_PLACE if is_sheet_current(project, by_name) else None
-    stations = with_start_not_seen(with_after_stale(stations_of(phases, at, no_model, breadboard_place, has_no_picks(by_name)), phases),
-                                   deploy_reading.is_start_not_seen(deploy))
+    stations = with_start_not_seen(with_after_stale(stations_of(phases, at, no_model, breadboard_place, has_no_picks(by_name)), phases), deploy_reading.is_start_not_seen(deploy))
     stations, perfboard = station_steps(project, with_words(stations, by_name))
     no_sim, firmware = flow_codes.BUILD in no_model, by_name.get(flow_codes.FIRMWARE)  # one no-model rule for both keys
     return {"now": said, "stations": stations, "unbuilt": unbuilt_steps(), "perfboard": perfboard, "done": names_at(stations, flow_codes.DONE_PLACE),
