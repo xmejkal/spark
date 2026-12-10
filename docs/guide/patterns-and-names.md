@@ -268,5 +268,4 @@ state and offers several actions on it, or when a test or a caller must swap it.
 
 A fake of a tool's output, such as mpremote's, stays in its test file, not in `tests/fakes.py` (the role table's `Fake`).
 
-The bench area's Operations, the script that each one is behind and what each does are in [the map](map.md).
-
+The bench area's Operations, the script that each one is behind and what each does are in [the map](map.md). The viewer's stylesheet: `viewer.css` names `--edge` (a field's border), `--radius-button` and `--red-ink` after the published page's tokens, but its `--red-ink` and `--bg` differ from the page's (`flow_page.py`) until P1810.

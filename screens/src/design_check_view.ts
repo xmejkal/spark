@@ -12,8 +12,10 @@ export const designBody: CheckBody = (doc, el, words, answer, blocks) => {
   const marks: Record<string, string | undefined> = { ok: words.designMarkOk, skipped: words.designMarkSkipped, blind: words.designMarkBlind, problem: words.designMarkProblem };
   const verdict = text(valueOf(answer, "verdict"));
   const counts = text(valueOf(answer, "counts"));
-  if (verdict !== "") blocks.append(el("p", verdict, "verdict-line"));
-  if (counts !== "") blocks.append(el("p", counts, "counts-line"));
+  const box = el("div", undefined, "verdict-box"); // P1807: both lines in the one dark box
+  if (verdict !== "") box.append(el("p", verdict, "verdict-line"));
+  if (counts !== "") box.append(el("p", counts, "counts-line"));
+  if (verdict !== "" || counts !== "") blocks.append(box);
   const list = el("ul", undefined, "design-rows");
   const strings = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : []);
   const line = (label: string | undefined, content: string, cls: string): HTMLElement => {

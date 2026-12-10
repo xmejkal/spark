@@ -260,7 +260,7 @@ test("P1807: the For developers link is the quiet ink link with a gap, never the
   expect(css).toMatch(/#journey \.home-dev \{ margin-left: var\(--space-l\); \}/);
 });
 test("P1807: a field is bordered, rounded and 14 px system font", () => {
-  const rule = css.match(/#journey input:not\(\[type="checkbox"\]\), #journey select, #journey textarea \{([^}]*)\}/)?.[1] ?? "";
+  const rule = css.match(/#journey input\[type="search"\], #journey select, #journey textarea \{([^}]*)\}/)?.[1] ?? "";
   expect(rule).toContain("border: 1px solid var(--edge);");
   expect(rule).toContain("border-radius: var(--radius-button);");
   expect(rule).toContain("font: 14px system-ui");
@@ -282,6 +282,40 @@ test("P1807: the main action is filled dark: a submit, a Keep, a yes card's firs
 test("P1807: a refusal is P1809's red strip, the design verdict is a dark box and the removal question has a box", () => {
   expect(css).toMatch(/#journey \.outcome, #journey \.refusal \{[^}]*border: 1px solid/);
   expect(css).toMatch(/#journey \.outcome\.problems, #journey \.outcome\.could-not-run, #journey \.refusal \{[^}]*var\(--red-ink\)/);
-  expect(css).toMatch(/#journey \.verdict-line \{[^}]*background: var\(--ink\)/);
+  expect(css).toMatch(/#journey \.verdict-box \{[^}]*background: var\(--ink\)/);
   expect(css).toMatch(/#journey \.removal \{[^}]*border: 1px solid/);
+});
+
+// P1807 review: exact values, the shared names and the fixes the look found.
+test("P1807: the named values are exact", () => {
+  const block = css.match(/^#journey \{ --[^}]*\}/m)?.[0] ?? "";
+  for (const pair of ["--ink: #15181D;", "--edge: #8A8F99;", "--focus: #0F766E;", "--red-ink: #B00020;", "--radius-button: 8px;", "--border-button: #C9C3B6;"]) expect(block).toContain(pair);
+});
+test("P1807: the dark button has white text and the hover #2B3038", () => {
+  expect(css).toMatch(/#journey \.removal button:first-of-type \{ background: var\(--ink\); border-color: var\(--ink\); color: #FFFFFF; \}/);
+  expect(css).toMatch(/#journey \.removal button:first-of-type:hover \{ background: #2B3038; \}/);
+});
+test("P1807: no teal Keep comes back, and the dark rule is the one that styles it", () => {
+  for (const rule of css.matchAll(/#journey \.keep[^{]*\{([^}]*)\}/g)) expect(rule[1]).not.toMatch(/0F766E|var\(--focus\)/i);
+});
+test("P1807: the refusal and the buttons use the named values", () => {
+  expect(css).toMatch(/#journey \.outcome, #journey \.refusal \{[^}]*border: 1px solid var\(--focus\); border-radius: var\(--radius-button\);/);
+  expect(css).toMatch(/#journey button \{[^}]*border: 1px solid var\(--border-button\); border-radius: var\(--radius-button\);/);
+});
+test("P1807: the removal box shares the yes card's rule, and its two buttons do not touch", () => {
+  expect(css).toMatch(/#journey \.yes-card, #journey \.removal \{ padding: 10px 12px;/);
+  expect(css).not.toMatch(/^#journey \.removal \{/m);
+  expect(css).toMatch(/#journey \.removal button \+ button \{ margin-left: 8px; \}/);
+});
+test("P1807: a field is named by its types, not by what it is not", () => {
+  expect(css).toContain('#journey input[type="text"], #journey input[type="number"], #journey input[type="search"], #journey select, #journey textarea {');
+  expect(css).not.toMatch(/:not\(\[type="checkbox"\]\)/);
+});
+test("P1807: the drawer's count field keeps room for three digits", () => {
+  expect(css).toMatch(/#journey \.drawer-step input \{ width: 4em; padding: 6px 4px; \}/);
+});
+test("P1807: the verdict box holds both lines, the counts in light grey; a field's help is muted 13 px", () => {
+  expect(css).toMatch(/#journey \.verdict-box \{ margin: 0 0 8px; padding: 8px 12px; border-radius: var\(--radius-button\); background: var\(--ink\); color: #FFFFFF; \}/);
+  expect(css).toMatch(/#journey \.verdict-box \.counts-line \{[^}]*color: #C9CDD3;/);
+  expect(css).toMatch(/#journey \.field \.hint \{ color: var\(--muted\); font-size: 13px; font-weight: 400; \}/);
 });

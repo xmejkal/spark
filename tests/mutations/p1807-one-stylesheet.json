@@ -50,7 +50,31 @@
  {
   "file": "screens/shells/viewer.css",
   "name": "the design verdict is not a dark box (P1807)",
-  "find": "border-radius: var(--radius-button); background: var(--ink); color: #FFFFFF; font-weight: 600; }",
-  "replace": "border-radius: var(--radius-button); background: transparent; color: #FFFFFF; font-weight: 600; }"
+  "find": "#journey .verdict-box { margin: 0 0 8px; padding: 8px 12px; border-radius: var(--radius-button); background: var(--ink);",
+  "replace": "#journey .verdict-box { margin: 0 0 8px; padding: 8px 12px; border-radius: var(--radius-button); background: transparent;"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "the removal's two buttons touch (P1807)",
+  "find": "#journey .removal button + button { margin-left: 8px; }",
+  "replace": "#journey .removal button + button { margin-left: 0; }"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "the drawer's count field loses its small padding (P1807)",
+  "find": "#journey .drawer-step input { width: 4em; padding: 6px 4px; }",
+  "replace": "#journey .drawer-step input { width: 4em; }"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "a field's help is not muted (P1807)",
+  "find": "#journey .field .hint { color: var(--muted);",
+  "replace": "#journey .field .hint { color: var(--ink);"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "a button's rim is a literal again (P1807)",
+  "find": "border: 1px solid var(--border-button); border-radius: var(--radius-button);",
+  "replace": "border: 1px solid #C9C3B6; border-radius: var(--radius-button);"
  }
 ]
