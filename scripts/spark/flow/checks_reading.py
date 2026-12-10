@@ -5,7 +5,7 @@ and runs nothing: `flow.py show` never runs a check. The guide's `simulation` en
 sentence, then why there is no simulation, and whether the page draws it grey: only where nothing more runs. A check
 record whose files changed since reads as older, never as current. check-design (P1255) reuses `read_check` and `said_of`
 with its own name and label: `design_line` is the Design checks' line, which the build phase says, and `design_now_line`
-is NOW's text of the design checks while no record is current (P1341), or the current one found problems (P1795).
+is NOW's text of the design checks while no record is current (P1341), or the current one found problems (P1795) or could not look (P1827).
 """
 
 from spark.checks.check_design import WHAT_ON_PAGE, CheckDesign
@@ -58,6 +58,16 @@ DESIGN_PROBLEM_NOW = ("The design checks found %d problem, in %s.", "The design 
 CHECK_PLACE = 'the check "%s"'
 DESIGN_PROBLEMS_UNNAMED_NOW = "The design checks found problems."
 DESIGN_FIX_ASK_NOW = ("In Claude Code, Claude fixes it and runs the checks again.", "In Claude Code, Claude fixes them and runs the checks again.")
+#: NOW's text of a current record of a run in which a check could not look (P1827, the board's word `could not look`, the check screen's too): the same shape
+#: as the problems' (the count, the part of the first or its check, the ask, each one or several). It never quotes the refusal: that holds a flag and file paths.
+DESIGN_BLIND_NOW = ("%d design check could not look, for %s, so the design is not fully checked yet.",
+                    "%d design checks could not look, the first for %s, so the design is not fully checked yet.")
+DESIGN_BLIND_UNNAMED_NOW = "The design checks could not look, so the design is not fully checked yet."
+DESIGN_BLIND_ASK_NOW = ("In Claude Code, Claude helps you fix it.", "In Claude Code, Claude helps you fix them.")
+#: The words of NOW's line by the status of a current record that is not ok: the key of its count in the record's data (`check_design.record_data`),
+#: the head by the count, and the head with no data (an older record).
+RECORD_WORDS = {PROBLEMS: ("problems", DESIGN_PROBLEM_NOW, DESIGN_PROBLEMS_UNNAMED_NOW),
+                COULD_NOT_RUN: ("could_not_look", DESIGN_BLIND_NOW, DESIGN_BLIND_UNNAMED_NOW)}
 #: The firmware's out-of-date sentence (P1270): what pins.py gained or lost since the record, the record's day. And NOW's text.
 PIN_NAMES_CHANGED = "firmware/pins.py %s since the free checks read the pin names on %s."
 PIN_NAMES_NOW = ("The pin names changed after the free checks last read them. Ask Claude to check the firmware's pin names "
@@ -125,24 +135,27 @@ def design_line(project, built):
     return said_of(check, DESIGN_CHECKS_LABEL)
 
 
-def design_problems_line(data, fix_ask):
-    """NOW's text of a current record of problems (P1795): how many and where the first is (`data` is the record's: `problems`, `first_part`,
-    `first_check`), then `fix_ask`, the pair that follows the count. A record with no data (an older one) says problems, unnamed."""
-    count = data.get("problems")
+def design_now_record_line(status, data, ask):
+    """NOW's text of a current record that is not ok (P1795, P1827): how many and where the first is (`data` is the record's, `record_data`: the count
+    under the key RECORD_WORDS names for `status`, `first_part`, `first_check`), then `ask`, the pair that follows the count. A record with no data
+    (an older one) says it, unnamed."""
+    key, heads, unnamed = RECORD_WORDS[status]
+    count = data.get(key)
     named = WHAT_ON_PAGE.get(data.get("first_check"))
     where = data.get("first_part") or (CHECK_PLACE % named if named else None)
-    head = DESIGN_PROBLEM_NOW[count != 1] % (count, where) if count and where else DESIGN_PROBLEMS_UNNAMED_NOW
-    return "%s %s" % (head, fix_ask[count != 1])
+    head = heads[count != 1] % (count, where) if count and where else unnamed
+    return "%s %s" % (head, ask[count != 1])
 
 
-def design_now_line(project, built, ask=DESIGN_ASK_NOW, fix_ask=DESIGN_FIX_ASK_NOW):
+def design_now_line(project, built, ask=DESIGN_ASK_NOW, fix_ask=DESIGN_FIX_ASK_NOW, blind_ask=DESIGN_BLIND_ASK_NOW):
     """NOW's text of the design checks (P1341): the head of the check-design record of `project` by its state (none, older
-    or unread), the gloss and the ask. None when `built` is False, or for a current record that found no problem: the build row
-    says its status (`design_line`). A current record of problems says its problem and `fix_ask` (P1795, `design_problems_line`).
-    `ask` is the last sentence of the others: the chat's, or the page's (`DESIGN_ASK_ON_PAGE`). It reads the record and runs nothing."""
+    or unread), the gloss and the ask. None when `built` is False, or for a current record of ok: the build row says its status
+    (`design_line`). A current record of problems says its problem and `fix_ask` (P1795), one of a run in which a check could not look says
+    that and `blind_ask` (P1827), both by `design_now_record_line`. `ask` is the last sentence of the others: the chat's, or the page's
+    (`DESIGN_ASK_ON_PAGE`). It reads the record and runs nothing."""
     check = read_check(project, CheckDesign.name)
-    if built and check.state == RECORDED and check.current and check.status == PROBLEMS:
-        return design_problems_line(check.data, fix_ask)
+    if built and check.state == RECORDED and check.current and check.status in RECORD_WORDS:
+        return design_now_record_line(check.status, check.data, fix_ask if check.status == PROBLEMS else blind_ask)
     if not built or check.state == RECORDED and check.current:
         return None
     if check.state == NONE_RECORDED:
