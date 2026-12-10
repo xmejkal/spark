@@ -8,8 +8,8 @@
  {
   "file": "scripts/spark/records/missing_facts.py",
   "name": "a level the record holds is the one reported missing",
-  "find": "provenance.read_value(entry, LEVEL_FACT) is None]",
-  "replace": "provenance.read_value(entry, LEVEL_FACT) is not None]"
+  "find": "provenance.read_value(entry, LEVEL_FACT) is None:",
+  "replace": "provenance.read_value(entry, LEVEL_FACT) is not None:"
  },
  {
   "file": "scripts/spark/records/missing_facts.py",
