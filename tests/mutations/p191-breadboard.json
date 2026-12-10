@@ -38,8 +38,8 @@
  {
   "file": "scripts/spark/breadboard/sheet.py",
   "name": "identical parts are not totalled",
-  "find": "    rows += [\"| %d | %s | %s | %s |\" % (len(names),",
-  "replace": "    rows += [\"| %d | %s | %s | %s |\" % (1,"
+  "find": "    rows += [PartsRow(len(names),",
+  "replace": "    rows += [PartsRow(1,"
  },
  {
   "file": "scripts/spark/breadboard/sheet.py",
@@ -146,8 +146,8 @@
  {
   "file": "scripts/spark/breadboard/sheet.py",
   "name": "equal resistors are not totalled",
-  "find": "    rows += [\"| %d | %s resistor, through-hole | %s | %s |\" % (len(uses), value,",
-  "replace": "    rows += [\"| %d | %s resistor, through-hole | %s | %s |\" % (1, value,"
+  "find": "    rows += [PartsRow(len(uses),",
+  "replace": "    rows += [PartsRow(1,"
  },
  {
   "file": "scripts/spark/breadboard/before_power.py",

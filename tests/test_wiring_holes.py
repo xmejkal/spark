@@ -9,7 +9,6 @@ screen) and the page's step all say it.
 import json
 import os
 import re
-import shutil
 import sys
 import tempfile
 import unittest
@@ -30,6 +29,7 @@ import test_breadboard_keep as keep  # noqa: E402
 
 DATA = ROOT / "tests" / "data" / "breadboard"
 FIXTURES = ROOT / "screens" / "tests" / "fixtures"
+SHEET_FILE = "breadboard.md"
 HOLES = re.compile(r"^(\d+)\. (.*?)(?: Holes: (.*)\.)?$")
 
 
@@ -90,7 +90,7 @@ class ThePageTest(unittest.TestCase):
         return project
 
     def sheet_of(self, project):
-        return sheet_steps((project / sheet.SHEET).read_text())
+        return sheet_steps((project / SHEET_FILE).read_text())
 
     def test_each_step_of_a_project_with_a_move_ends_with_the_holes_of_its_sheet_step(self):
         project = self.moved_project()
@@ -104,22 +104,22 @@ class ThePageTest(unittest.TestCase):
     def fresh_sheet(self):
         project = keep.new_project(keep.FULL)
         keep.build(project)
-        return (project / sheet.SHEET).read_text()
+        return (project / SHEET_FILE).read_text()
 
     def test_a_sheet_of_other_words_or_no_sheet_gives_steps_with_no_holes_and_the_page_is_still_made(self):
         project = self.moved_project()
-        written = (project / sheet.SHEET).read_text()
-        (project / sheet.SHEET).write_text(written.replace("1. Put the board", "1. Set the board"))
+        written = (project / SHEET_FILE).read_text()
+        (project / SHEET_FILE).write_text(written.replace("1. Put the board", "1. Set the board"))
         steps = dict(kept_wiring(project).steps)
         self.assertNotIn("Holes:", steps[1])
         self.assertIn("Holes:", steps[2])
-        (project / sheet.SHEET).unlink()
+        (project / SHEET_FILE).unlink()
         wiring = kept_wiring(project)
         self.assertTrue(wiring.steps and all("Holes:" not in words for _, words in wiring.steps))
 
     def test_the_parts_to_get_are_the_breadboard_then_each_part_of_the_sheet_s_table(self):
         project = self.moved_project()
-        table = [[cell.strip() for cell in line.strip("|").split("|")] for line in (project / sheet.SHEET).read_text().partition("| --- |")[2].splitlines()[1:]
+        table = [[cell.strip() for cell in line.strip("|").split("|")] for line in (project / SHEET_FILE).read_text().partition("| --- |")[2].splitlines()[1:]
                  if line.startswith("|")]
         expected = ["a breadboard and jumper wires"] + ["%s × %s" % (row[0], row[1]) for row in table if row[0]]
         parts = kept_wiring(project).parts

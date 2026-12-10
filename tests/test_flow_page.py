@@ -760,7 +760,7 @@ class TheWiringTest(unittest.TestCase):
         items = self.data.before_power.items
         # P828 step 2: a part's host requirements stand under its name, given once as a line of its own.
         heads = [line for line in self.parsed.before if line in {item.subject for item in items}]
-        self.assertEqual(len(self.parsed.before) - len(heads), len(items))
+        self.assertEqual(len(self.parsed.before) - len(heads), len(items) + len(self.data.parts), "the lines before power and, ahead of them, the parts to get (P1267)")
         runs = [len(list(run)) for _key, run in itertools.groupby(
             items, key=lambda item: (item.record, item.subject) if item.kind == "host-requirement" else id(item))]
         self.assertEqual(len(heads), sum(1 for size in runs if size > 1), "one name line for each run of two or more")

@@ -39,6 +39,16 @@ describe("the scene of button-light-xiao", () => {
       expect(() => sceneOf(mal)).toThrow(SceneError);
     }
   });
+  test("P1267: a step's holes are read as they are (the words end with them), null is allowed, and a number is refused", () => {
+    expect(scene.steps[0].holes).toBe("e3 to e9, i3 to i9");
+    expect(scene.steps[0].words.endsWith(` Holes: ${scene.steps[0].holes}.`)).toBe(true);
+    const none = answer("button-light-xiao");
+    none.data.steps[1].holes = null;
+    expect(sceneOf(none).steps[1].holes).toBeNull();
+    const bad = answer("button-light-xiao");
+    bad.data.steps[1].holes = 7;
+    expect(() => sceneOf(bad)).toThrow(SceneError);
+  });
   test("a pin step that is text is refused", () => {
     const bad = answer("button-light-xiao");
     bad.data.parts[3].pins[0].step = "4";
@@ -46,7 +56,7 @@ describe("the scene of button-light-xiao", () => {
   });
   test("every step from 1 with spark's words", () => {
     expect(scene.steps.map((s) => s.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
-    expect(scene.steps[0].words).toBe("Put the board in the breadboard, each pin in its own row.");
+    expect(scene.steps[0].words).toBe("Put the board in the breadboard, each pin in its own row. Holes: e3 to e9, i3 to i9.");
   });
   test("each join with its step", () => {
     expect(scene.joins?.map((j) => j.step)).toEqual([5, 6, 7, 8, 9]);

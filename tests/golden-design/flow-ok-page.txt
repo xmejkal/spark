@@ -41,6 +41,14 @@ wrote page.html: where the project stands, phase by phase, with its pictures: op
 <details class="fold" data-fold="wiring"><summary><h2>Wiring: 9 steps</h2></summary>
 <section id="wiring">
 <p>Read the lines before power first.</p>
+<h3>Get these before the first step</h3>
+<ul>
+<li>a breadboard and jumper wires</li>
+<li>1 × DFRobot FireBeetle 2 ESP32-S3</li>
+<li>1 × 6x6 mm tactile push button</li>
+<li>1 × Kingbright L-7113ID 5 mm red LED</li>
+<li>1 × 330Ω resistor, through-hole</li>
+</ul>
 <h3>Before you power it</h3>
 <ul>
 <li>TactileButton A has no resistor: the firmware must pull it up with Pin.PULL_UP, as <code>pins.py</code> says (P204)</li>

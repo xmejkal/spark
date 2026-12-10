@@ -399,12 +399,10 @@ NO_PICTURE_FILE = "Not drawn: %s is not in the project yet. The build with --kee
 UNREADABLE_PICTURE = "Not drawn: %s cannot be read."
 NOT_DRAWN_BECAUSE = "Not drawn, because %s."
 
-#: The wiring section of the page (P828, #1186): its heading, the sentence under it, and the words of the step links. A
+#: The wiring section of the page (P828, #1186): its heading, the heading of the parts to get (P1267), the sentence under it, and the words of the step links. A
 #: step's label says where it goes, for a screen reader.
-WIRING_HEADING = "Wiring"
+WIRING_HEADING, PARTS_TO_GET = "Wiring", "Get these before the first step"
 WIRING_INTRO = "Read the lines before power first."
-#: The heading of the parts to get, above the lines before power (P1267).
-PARTS_TO_GET = "Get these before the first step"
 #: Said only when the breadboard picture is drawn: each jumper carries a pill with its step's number and the two pads it
 #: joins (SvgBreadboardDiagram, P953).
 WIRING_PICTURE_INTRO = ("In the Breadboard picture below, each jumper carries a pill with its step's number and the two "
