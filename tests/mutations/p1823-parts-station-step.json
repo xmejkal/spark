@@ -1,0 +1,32 @@
+[
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1823: no station holds the parts step (test_flow.TheGuideTest: the Parts station holds the needs step)",
+  "find": "step=parts_step if station[\"phase\"]",
+  "replace": "step=None if station[\"phase\"]"
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1823: the Idea station holds the parts step instead of Parts (test_flow.TheGuideTest: every other station has null)",
+  "find": "parts_step if station[\"phase\"] == flow_codes.PARTS else None",
+  "replace": "parts_step if station[\"phase\"] == flow_codes.IDEA else None"
+ },
+ {
+  "file": "scripts/spark/flow/offer_steps.py",
+  "name": "P1823: the needs step's argv has no --needs flag (test_flow.TheGuideTest: the pin against ListNeeds)",
+  "find": "NextStep(\"needs\", [\"--needs\", str(whole(project))]",
+  "replace": "NextStep(\"needs\", [str(whole(project))]"
+ },
+ {
+  "file": "scripts/spark/flow/offer_steps.py",
+  "name": "P1823: the needs step claims to write (test_flow.TheGuideTest: the pin against ListNeeds' effects)",
+  "find": "NEEDS_STEP_WHY, (READS,), False",
+  "replace": "NEEDS_STEP_WHY, (READS, WRITES), False"
+ },
+ {
+  "file": "scripts/spark/core/renderers.py",
+  "name": "P1823: the needs op has no script (test_flow.TheFollowUpTest: every op a flow step names has its script)",
+  "find": "\"needs\": \"parts.py\", ",
+  "replace": ""
+ }
+]

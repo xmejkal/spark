@@ -17,7 +17,7 @@ then each changed test expectation.
 | 9 | the home's station button was wider than its cell on a phone too (73 px in a 47 px cell) | refuter, Chrome look at 600 px | acted | the phone button changed: kept as a fix, named for the PO. The rule stays outside the media query, with a one-line comment in `viewer.css` |
 | 10 | `build_app.ts` left `stations.css` out of the manifest's `sources`, so a stale bundle after a change to `stations.css` alone went unnoticed | refuter | acted | one entry in `build_app.ts`, the rebuilt `viewer.sources.json`, and the list in `test_screens_contract.py` `test_the_sources_are_the_ones_the_bundle_was_built_from` (it gains the same entry; no assertion weaker) |
 | 11 | the Perfboard caption with no perfboard still wraps over 4 lines at 900 px and 6 at 601 px | Chrome look | raised | a comment on P1831 [#2616](https://github.com/xmejkal/spark/issues/2616) (the lane posts it) |
-| 12 | done stations draw only a dot | Chrome look | raised | a comment on P1831 [#2616](https://github.com/xmejkal/spark/issues/2616); older than this card |
+| 12 | done stations draw only a dot | Chrome look | rejected | dropped by the look itself after the merge: the dot is the mark for "done, not checked by spark", and checked stations show ✓ (corrected in P1823's PR, a comment on [#2616](https://github.com/xmejkal/spark/issues/2616)) |
 
 ## Changed test expectations
 
