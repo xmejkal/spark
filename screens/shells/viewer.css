@@ -294,3 +294,4 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .now>p:first-child::before{content:"";display:inline-block;width:8px;height:8px;margin-right:var(--space-s);border:2px solid var(--now-halo);border-radius:50%;vertical-align:1px}
 #journey .now p{margin:var(--space-s) 0}
 #journey .next{font-size:var(--size-heading)}
+#journey .stations .station-step { padding: 0 4px; box-sizing: border-box; }
