@@ -1006,6 +1006,20 @@ class TheMoveTest(unittest.TestCase):
         self.assertFalse(board.names_card(1488, "In flight (spark) holds 9 (#1, bin #1488) — its limit is 8"))
         self.assertFalse(board.names_card(148, "#1488 P1021 — x: on no slice of the story map"))
 
+    def test_an_unpicked_card_already_on_the_release_slice_does_not_stop_a_picked_card(self):
+        # P1837: the guard names the unpicked #3001 on the board, but that old sentence never refuses the picked #2477's move.
+        boards = boards_of(card(3001, "Idea", slice_="v0.10 The basic journey"), card(2477, "Ready", slice_="v0.10 The basic journey"))
+        self.assertTrue(any("#3001" in said and "the PO did not pick" in said for said in board.check_backlog.problems(boards[0][1])))
+        self.assertEqual(self.refusals(boards, 2477, "Build"), [])
+
+    def test_the_release_guard_refuses_an_unpicked_card_that_joins_the_slice(self):
+        # P1837: an unpicked card that moves onto the release's slice is refused by name.
+        boards = boards_of(card(3001, "Done", slice_="v0.10 The basic journey"))
+        said = self.refusals(boards, 3001, "Idea")
+        self.assertEqual(len(said), 1)
+        self.assertIn("#3001", said[0])
+        self.assertIn("the PO did not pick", said[0])
+
     def test_a_card_of_another_repository_with_the_same_number_or_none_is_not_found(self):
         boards = boards_of(card(9, "Idea", repo="sisuo-brain-transplant"))
         with self.assertRaisesRegex(ValueError, "#9 is not a card of spark's board"):

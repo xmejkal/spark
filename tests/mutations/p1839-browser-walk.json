@@ -1,0 +1,122 @@
+[
+ {
+  "file": "tools/browser_walk.py",
+  "name": "P1839: a scripts/ change does not walk (test_browser_walk NeedsWalkTest)",
+  "find": "\"scripts/\", ",
+  "replace": ""
+ },
+ {
+  "file": "tools/browser_walk.py",
+  "name": "P1839: a doubt does not walk (NeedsWalkTest)",
+  "find": "full or changed is None or any(",
+  "replace": "full or any("
+ },
+ {
+  "file": "tools/browser_walk.py",
+  "name": "P1839: a tree with no walk script is walked (NeedsWalkTest)",
+  "find": "if not (tree / SCRIPT).is_file():",
+  "replace": "if False:"
+ },
+ {
+  "file": "tools/browser_walk.py",
+  "name": "P1839: no bun is not refused (RefusalTest)",
+  "find": "if which(\"bun\") is None:",
+  "replace": "if False:"
+ },
+ {
+  "file": "tools/browser_walk.py",
+  "name": "P1839: no MicroPython file is not refused (RefusalTest)",
+  "find": "if not interpreter(tree).is_file():",
+  "replace": "if False:"
+ },
+ {
+  "file": "tools/browser_walk.py",
+  "name": "P1839: a FAIL step's phase is passed (ParseTest, a fail at the firmware)",
+  "find": "phases[phase] = (PASSED if mark == \"ok  \" else FAILED, names)",
+  "replace": "phases[phase] = (PASSED, names)"
+ },
+ {
+  "file": "tools/browser_walk.py",
+  "name": "P1839: an exit other than 0 or 1 is read as a walk (ParseTest)",
+  "find": "code not in (0, 1) or",
+  "replace": "False or"
+ },
+ {
+  "file": "tools/browser_walk.py",
+  "name": "P1839: a failure does not say its step and the page's words (ParseTest)",
+  "find": "if mark == \"FAIL\":",
+  "replace": "if False:"
+ },
+ {
+  "file": "tools/browser_walk.py",
+  "name": "P1839: the walk's folders lack boards/ (NeedsWalkTest, refuter fix 1)",
+  "find": "\"boards/\", ",
+  "replace": ""
+ },
+ {
+  "file": "tools/browser_walk.py",
+  "name": "P1839: SIGHUP does not end the walk (SignalsTest, refuter fix 4)",
+  "find": "for number in (signal.SIGTERM, signal.SIGHUP)}",
+  "replace": "for number in (signal.SIGTERM,)}"
+ },
+ {
+  "file": "tools/browser_walk.py",
+  "name": "P1839: a torn last line is not closed (RecordTest)",
+  "find": "closed = \"\\n\" if store._last_line_is_open(path) else \"\"",
+  "replace": "closed = \"\""
+ },
+ {
+  "file": "tools/browser_walk.py",
+  "name": "P1839: only the first phase is recorded (RecordTest, the reader reads three)",
+  "find": "in result.phases.items()])",
+  "replace": "in result.phases.items()][:1])"
+ },
+ {
+  "file": "tools/browser_walk.py",
+  "name": "P1839: a walk that could not run writes a file (RecordTest, refuter fix 5)",
+  "find": "if result.phases else None",
+  "replace": "if True else None"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1839: a failed walk does not stop the push (TheGateWalksTheJourneyTest)",
+  "find": "browser_walk.py\")\n                    return EXIT_PROBLEMS",
+  "replace": "browser_walk.py\")\n                    pass"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1839: a missing bun does not refuse the walk (TheGateWalksTheJourneyTest)",
+  "find": " or (walking and walker.refusal(scratch, which))",
+  "replace": ""
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1839: a push that changes scripts/ has no walk step (TheGateWalksTheJourneyTest)",
+  "find": "            if walking:\n                with times.step(\"walk\"):",
+  "replace": "            if False:\n                with times.step(\"walk\"):"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1839: a skipped walk is silent (TheGateWalksTheJourneyTest)",
+  "find": "elif (scratch / browser_walk.SCRIPT).is_file():",
+  "replace": "elif False:"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1839: a result that is not passed is read as a pass (TheGateWalksTheJourneyTest, review R1)",
+  "find": "if walked.result != browser_walk.PASSED:",
+  "replace": "if walked.result == \"could-not-run\":"
+ },
+ {
+  "file": "tools/browser_walk.py",
+  "name": "P1839: a green exit that missed a recorded phase is a pass (ParseTest, review R2)",
+  "find": "if code == 0 and missing:",
+  "replace": "if False:"
+ },
+ {
+  "file": "tools/browser_walk.py",
+  "name": "P1839: a server that ignores SIGTERM is not killed (StopServerTest, review R3)",
+  "find": "os.killpg(server.pid, signal.SIGKILL)",
+  "replace": "os.killpg(server.pid, 0)"
+ }
+]
