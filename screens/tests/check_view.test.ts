@@ -9,7 +9,7 @@ import { doc, El } from "./fake_dom";
 const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
 const fixture = (name: string) => JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "p1691", name), "utf8"));
 const WORDS = { refused: "Not passed on.", checkStopped: "Stopped.", checkRun: "Check", checkAgain: "Check again", checkWaiting: "Waiting", checkImports: "Imports", checkTests: "Own tests", checkPinMap: "Pin map",
-  checkImportsCount: "{imported} of {total}", checkTestsCount: "{passed} of {total} passed", checkUsed: "{used} used", checkStateNoneRecorded: "no tests", checkStateNotChecked: "Not checked", checkWritten: "Record kept", outcomeWritten: "Done. {status}", cancel: "Cancel", yesSays: "{effects}: {project}" };
+  checkImportsCount: "{imported} of {total}", checkTestsCount: "{passed} of {total} passed", checkPinFound: "used", checkPinMissing: "not in pins.py", checkStateNoneRecorded: "no tests", checkStateNotChecked: "Not checked", checkWritten: "Record kept", outcomeWritten: "Done. {status}", cancel: "Cancel", yesSays: "{effects}: {project}" };
 const ran = (structured: unknown): RunResult => ({ ok: true, structured: structured as Record<string, unknown>, text: "" });
 
 class Gate implements OperationRunner {
@@ -37,15 +37,59 @@ const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(
 const check = async (p: ReturnType<typeof page>) => { p.screen.open("check-firmware"); await p.screen.submit({}); await p.screen.yes(); };
 const flagged = (p: ReturnType<typeof page>) => p.root.find("flagged").map((b) => b.dataset.checkBlock);
 
-test("reaction-game draws 3 of 3, the word for no tests, 2 used and three chips, and no block is flagged", async () => {
+// reaction-game and p934-epaper are the PO's real runs from before P1744: their answers have no `used_names` and no `heading`, so the pin block draws
+// no heading and no chip. The view never guesses one from `used` or `names`.
+test("reaction-game draws 3 of 3 and the word for no tests, and the pin block of an older answer holds nothing but its title, and no block is flagged", async () => {
   const p = page(() => ran(fixture("check-firmware.reaction-game.json")));
   await check(p);
   const [imports, tests, pins] = p.root.find("check-block");
   expect(imports.children[1].textContent).toBe("3 of 3");
   expect(tests.children[1].textContent).toBe("no tests");
-  expect(pins.children[1].textContent).toBe("2 used");
-  expect(pins.find("chips")[0].children.length).toBe(3);
+  expect(pins.children.length).toBe(1);
   expect(flagged(p)).toEqual([]);
+});
+
+// The answer of a real run through the --web call path (calls.result_of with the WebRunPolicy): a scratch copy of tests/data/breadboard/button-light, built with
+// --keep so it has its firmware/pins.py (7 names), with no tests/. The project path is scrubbed to <project>.
+test("P1744: the pin block says the heading once, marks the 2 used names and folds the other 5, and the no-tests fact is said once", async () => {
+  const p = page(() => ran(fixture("../p1744/check-firmware.button-light.json")));
+  await check(p);
+  expect(p.root.find("notes").length).toBe(0); // no "tests: no tests/ folder" line above the blocks
+  const [, tests, pins] = p.root.find("check-block");
+  expect(tests.children[1].textContent).toBe("no tests"); // the Own tests block says it
+  expect(pins.children[1].textContent).toBe("Firmware uses 2 pin names");
+  const used = pins.find("used")[0];
+  expect(used.children.map((c) => c.children.map((x) => x.textContent))).toEqual([["BUTTON", "used"], ["STATUS_LED", "used"]]);
+  expect(used.children.map((c) => c.className)).toEqual(["found", "found"]);
+  const fold = pins.find("unused")[0];
+  expect(fold.name).toBe("details");
+  expect(fold.children[0].textContent).toBe("5 other pin names in pins.py");
+  expect(fold.children[1].children.length).toBe(5);
+  expect(pins.children.map((c) => c.name)).toEqual(["h3", "p", "ul", "details"]); // no count line like "2 used"
+  expect(flagged(p)).toEqual([]);
+});
+
+test("P1744: a used name that the map lacks is a chip marked not in pins.py, the block is flagged, and no second list names it", async () => {
+  const base = fixture("../p1744/check-firmware.button-light.json");
+  const answer = { ...base, status: "problems", data: { ...base.data,
+    pin_map: { ...base.data.pin_map, heading: "Firmware uses 3 pin names",
+      used_names: [...base.data.pin_map.used_names, { name: "NOPE", in_map: false }], missing: [{ name: "NOPE", file: "firmware/light.py", line: 30 }] },
+    statuses: { ...base.data.statuses, pin_map: "problems" } } };
+  const p = page(() => ran(answer));
+  await check(p);
+  const pins = p.root.find("check-block")[2];
+  const chip = pins.find("used")[0].children[2];
+  expect([chip.className, chip.children.map((x) => x.textContent)]).toEqual(["missing", ["NOPE", "not in pins.py"]]);
+  expect(pins.find("missing").filter((e) => e.name === "ul").length).toBe(0);
+  expect(flagged(p)).toEqual(["pin_map"]);
+});
+
+test("P1744: a map with every name used has no fold", async () => {
+  const base = fixture("../p1744/check-firmware.button-light.json");
+  const { unused_names, unused, ...pin_map } = base.data.pin_map;
+  const p = page(() => ran({ ...base, data: { ...base.data, pin_map } }));
+  await check(p);
+  expect(p.root.find("unused").length).toBe(0);
 });
 
 test("p934-epaper paints nothing_to_import before the blocks and flags only Imports", async () => {
@@ -125,7 +169,7 @@ test("failed tests and missing pin names are lists, and any status that is not o
   const p = page(() => ran(answer));
   await check(p);
   expect(p.root.find("failed")[0].children.map((c) => c.textContent)).toEqual(["tests.test_a.A.test_bad"]);
-  expect(p.root.find("missing")[0].children.map((c) => c.textContent)).toEqual(["JOY_SW"]);
+  expect(p.root.find("missing").filter((e) => e.name === "ul").length).toBe(0); // P1744: the name is a marked chip of the used list, no second list
   expect(p.root.find("check-block")[1].children[1].textContent).toBe("1 of 2 passed");
   expect(flagged(p)).toEqual(["imports", "tests", "pin_map"]);
 });
@@ -157,7 +201,7 @@ test("a real could-not-run check keeps its status line and the blocks whose data
   expect(p.root.find("outcome")[0].textContent).toContain("could-not-run");
   expect(p.root.find("check-block").map((b) => b.dataset.checkBlock)).toEqual(["imports", "tests", "pin_map"]);
   expect(p.root.find("check-block")[0].children[1].textContent).toBe("2 of 2");
-  expect(p.root.find("check-block")[2].children[1].textContent).toBe("2 used");
+  expect(p.root.find("check-block")[2].children[1].textContent).toBe("Firmware uses 2 pin names");
   expect(flagged(p)).toEqual(["tests"]);
   expect(p.root.find("findings")[0].textContent).toContain("tests/ holds no test"); // the core's sentence, once
   expect(p.root.find("refusal").length).toBe(0);

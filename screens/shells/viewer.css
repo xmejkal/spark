@@ -229,7 +229,13 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .check-block h3 { margin: 0 0 4px; font: 600 13px system-ui, sans-serif; }
 #journey .check-block ul { list-style: none; padding: 0; margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 4px; font-size: 12px; }
 #journey .check-block ul.chips li { border: 1px solid #C9C5B8; border-radius: 999px; padding: 1px 8px; }
-#journey .check-block ul.failed, #journey .check-block ul.missing { color: #B42318; }
+#journey .check-block ul.failed { color: #B42318; }
+/* The pin block (P1744): a used name and its mark, a name the map lacks in red, and the fold of the names the firmware does not use. */
+#journey .check-block ul.used li .mark { margin-left: 6px; color: var(--muted); }
+#journey .check-block ul.used li.missing { color: var(--red-ink); border-color: var(--red-ink); }
+#journey .check-block ul.used li.missing .mark { color: var(--red-ink); }
+#journey .check-block details.unused { margin-top: 6px; font-size: 12px; }
+#journey .check-block details.unused summary { color: var(--muted); cursor: pointer; }
 #journey .check-run, #journey .image-run, #journey .scenario-run { background: #18794E; color: #FFFFFF; }
 #journey .check-cancel, #journey .image-cancel { background: transparent; color: #18794E; border: 1px solid #18794E; }
 /* The design checks page (P1790): a verdict, a counts line and a row for each check. A tick is green, a dash and a question mark are grey (never a pass), a problem is red. */
