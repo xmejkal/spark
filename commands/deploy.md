@@ -22,7 +22,7 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/look.py --json
 
 <!-- spark:operation look -->
 
-Read the board on USB, compare it with the project's board record, and print a token for the deploy. The board restarts while it is read: a running program stops and starts again. Nothing is erased or written.
+Read the board on USB, compare it with the project's board record, and print a token for the deploy. The board restarts while it is read: a running program stops and starts again. Nothing is erased or written. It keeps its check record in the project (.spark/look.json) and writes nothing on the board.
 
 | flag | value | what it does |
 |---|---|---|
