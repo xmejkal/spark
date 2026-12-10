@@ -123,9 +123,10 @@ class RulesCheck(Check):
         # person could act on (irrigation diary I10).
         # P204: a pin the board's internal pull-up holds is the firmware's to set, and no netlist shows it.
         pulled = fab.read_rules(inputs["rules"]).get("pulled_by_firmware") or []  # --- MVP --- (P455): unreachable on a bad file, compare ran first
-        return answer(problems=["[%s] %s: %s" % (p["rule"], p["subject"], p["detail"]) for p in result.get("problems", [])],
-                      unmeasured=["%s: held up by the board's internal pull-up, which the firmware sets and no netlist "
-                                  "shows" % ".".join(pin) for pin in pulled])
+        return dict(answer(problems=["[%s] %s: %s" % (p["rule"], p["subject"], p["detail"]) for p in result.get("problems", [])],
+                           unmeasured=["%s: held up by the board's internal pull-up, which the firmware sets and no netlist "
+                                       "shows" % ".".join(pin) for pin in pulled]),
+                    fixes=[p.get("fix") for p in result.get("problems", [])])  # P1790: each problem's own fix, in the order of `problems`
 
 
 class PhysicsCheck(Check):
@@ -143,9 +144,8 @@ class PhysicsCheck(Check):
         # `could-not-run` findings were dropped on the floor here — an unknown I2C bus speed made
         # the rise-time rule unanswerable and the check still printed a tick with no note at all.
         # A rail the records could not be summed for is unchecked, and says why (P52).
-        return answer(problems=of(PROBLEM),
-                      unchecked=of(COULD_NOT_RUN) + ([] if loads is not None else notes),
-                      unmeasured=of(NEEDS_MEASUREMENT))
+        return dict(answer(problems=of(PROBLEM), unchecked=of(COULD_NOT_RUN) + ([] if loads is not None else notes),
+                           unmeasured=of(NEEDS_MEASUREMENT)), fixes=[f.fix for f in findings if f.severity == PROBLEM])
 
 
 def placeholder_components_in(project):
@@ -235,8 +235,8 @@ class BuildCheck(Check):
         # approved it, and folding the two together is what let 10 of 70 holes go unexamined
         # under a tick. An advisory — made as drawn, under what the board house recommends — is
         # said and does not fail (P57).
-        return answer(problems=of(PROBLEM), unchecked=of(COULD_NOT_RUN) + notes,
-                      unmeasured=of(ADVISORY))
+        return dict(answer(problems=of(PROBLEM), unchecked=of(COULD_NOT_RUN) + notes, unmeasured=of(ADVISORY)),
+                    fixes=[f.fix for f in findings if f.severity == PROBLEM])
 
 
 class VendorPinsCheck(Check):

@@ -16,7 +16,9 @@ from pathlib import Path
 from spark.bench.board_envelope import look_step
 from spark.bench.image_evidence import NO_SIMULATION_FLAG, evidence_for
 from spark.build.project_init import init_step
+from spark.checks.check_design import CheckDesign, design_step
 from spark.core.operation import READS, RUNS
+from spark.core.outcomes import RECORDED
 from spark.core.result import NextStep
 from spark.firmware.firmware_check import check_step
 from spark.firmware.firmware_scenario import paid_run_step, scenario_names
@@ -34,6 +36,8 @@ REWIRE_WHY = ("breadboard.md lists changes under Changes since. Make them on the
 PIN_NAMES_WHY = ("The pin names changed. Claude runs the free checks: the imports, the own tests and the pin names against "
                  "firmware/pins.py.")
 #: Why each free step is the simulate's first step (P1738): the free path to the look, with no simulation. None of them spends a minute or touches a board.
+FREE_DESIGN_WHY = ("The design checks first: they compare the built circuit with the facts of the board, its parts and the project's rules. "
+                   "They cost nothing and touch no board.")
 FREE_CHECK_WHY = "The free checks of the firmware first: the imports, the own tests and the pin names. They cost nothing and touch no board."
 FREE_IMAGE_WHY = "Make the flash image of firmware/ as it is now. It costs nothing and touches no board."
 FREE_DRY_RUN_WHY = ("The deploy's dry run with no simulation: it reads, and it runs the compile check of firmware/ here. It checks the plan "
@@ -69,6 +73,13 @@ def look_first_step(project, no_simulation):
 
 
 def free_steps(project, fact):
+    """The design checks first while the project holds no current check-design record, at any status (P1790: after a problem the firmware's step is
+    the first, and the record names the problem), then `firmware_free_steps`."""
+    design = checks_reading.read_check(project, CheckDesign.name)
+    return ([] if design.state == RECORDED and design.current else [design_step(project, FREE_DESIGN_WHY)]) + firmware_free_steps(project, fact)
+
+
+def firmware_free_steps(project, fact):
     """The free steps on the way to the look, with no simulation (P1738): the free checks while no current record says ok, else the
     image while the sim/ folder holds none or `fact` says the firmware changed after it, else the look with --no-simulation, then the deploy's
     dry run with --no-simulation (it reads and runs the compile check). A dry run writes no record, so once the checks and the image stand

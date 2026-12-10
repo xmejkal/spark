@@ -33,7 +33,7 @@ skipped), or a firmware file or the pin map does not parse."""
 
 
 def main(argv=None, outside=None, operation=None):
-    """Run the free checks and print the text, or with --json the envelope. `outside` is the OutsideWorld a test gives,
+    """Check the firmware, for free, and print the text, or with --json the envelope. `outside` is the OutsideWorld a test gives,
     `operation` the CheckFirmware a test gives with its own timeouts. Returns the exit code."""
     return run_cli(HelpText("check_firmware.py", epilog=EPILOG, follow_up=PageFollowUp()), operation or CheckFirmware(), argv,
                    outside_builder=build_tool_outside_world, outside=outside)

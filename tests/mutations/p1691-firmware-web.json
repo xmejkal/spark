@@ -110,8 +110,8 @@
  {
   "file": "screens/src/check_view.ts",
   "name": "P1691 fix: a could-not-run answer draws no block (screens/tests/check_view.test.ts, a could-not-run answer still draws the blocks)",
-  "find": "    if (!busy && answer !== null) { // each block",
-  "replace": "    if (!busy && answer !== null && answer.status !== \"could-not-run\") { // each block"
+  "find": "if (!busy && answer !== null) this.body(",
+  "replace": "if (!busy && answer !== null && answer.status !== \"could-not-run\") this.body("
  },
  {
   "file": "screens/src/envelope.ts",

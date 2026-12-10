@@ -56,7 +56,7 @@ python3 "$CLAUDE_PLUGIN_ROOT/scripts/check_all.py" --project .
 ```
 
 The lines are a dated record, not today's output: the last line now ends in a count of the `?` lines, and the
-four-resistor `!` line now names its cause (below), and the `boards` line now names the folder's board alone ([the rule](../agents/json.md), P1325). Since P1255 the answer is written to `.spark/check-design.json`, and `flow.py show` says it in the build row as the Design checks' line.
+four-resistor `!` line now names its cause (below), and the `boards` line now names the folder's board alone ([the rule](../agents/json.md), P1325). Since P1255 the answer is written to `.spark/check-design.json`, and `flow.py show` says it in the build row as the Design checks' line. On the `--web` page the home's first button in the simulate phase is "Check the design" (P1790): it runs this command through the same yes card as the firmware check, and the screen shows a verdict line, a counts line and one row for each check, with each problem's fix under it. A problem advises and never blocks: "Check the firmware anyway" stays on the screen.
 
 <!-- output: run 2026-10-05, spark 0.6.0 -->
 ```text

@@ -757,6 +757,7 @@ DESIGN_NOW = ("The design checks have not run yet. They compare the circuit with
               "project's rules. Ask Claude to run the design checks.")
 DESIGN_NOW_PAGE = ("The design checks have not run yet. They compare the circuit with the facts of the board, its parts and the "
                    "project's rules. In Claude Code, Claude runs the design checks.")  # P1733: the page's words, the sibling
+DESIGN_NOW_PRESS = DESIGN_NOW_PAGE.replace("In Claude Code, Claude runs the design checks.", "Press Check the design below. It is free.")  # P1790: the simulate's NOW names the button
 
 
 def design_checks(project):
@@ -2680,7 +2681,7 @@ class TheNextOnlyStepTest(FlowTest):
     def test_a_simulate_now_names_each_scenario_run_and_needs_the_person(self):
         from spark.core.cli import values_of
         from spark.firmware.firmware_scenario import RunScenario
-        project = a_simulate_now(a_built_project(), "b.scenario.yaml", "a.scenario.yaml")
+        project = self.a_designed(a_simulate_now(a_built_project(), "b.scenario.yaml", "a.scenario.yaml"))
         said, _ = show(project)
         self.assertEqual(said["data"]["guide"]["now"]["phase"], "simulate")
         self.assertEqual(said["next"][1:], [self.scenario_step(project, "sim/scenarios/%s.scenario.yaml" % name) for name in "ab"])
@@ -2691,7 +2692,7 @@ class TheNextOnlyStepTest(FlowTest):
         self.assertTrue(now_line(project).endswith(" [next: check-firmware]"), now_line(project))
 
     def test_with_no_scenario_the_step_names_the_placeholder_and_claude_writes_it_first(self):
-        project = a_simulate_now(a_built_project())
+        project = self.a_designed(a_simulate_now(a_built_project()))
         said = show(project)[0]
         self.assertEqual(said["next"][1:], [self.scenario_step(project, SCENARIO_PLACEHOLDER, SCENARIO_FIRST_WHY)])
         self.assertEqual(said["next"][0]["op"], "check-firmware")
@@ -2711,23 +2712,28 @@ class TheNextOnlyStepTest(FlowTest):
         (project / "sim" / "wokwi.toml").write_text('[wokwi]\nversion = 1\nfirmware = "image.bin"\n')
         said, _ = show(project)
         self.assertEqual((statuses(said)["simulate"], said["data"]["guide"]["now"]["phase"]), ("not-started", "simulate"))
-        self.assertEqual([step["op"] for step in said["next"]], ["check-firmware", "run-scenario"])
-        self.assertEqual(said["next"][1:], [self.scenario_step(project, SCENARIO_PLACEHOLDER, SCENARIO_FIRST_WHY)])
+        self.assertEqual([step["op"] for step in said["next"]], ["check-design", "check-firmware", "run-scenario"])
+        self.assertEqual(said["next"][2:], [self.scenario_step(project, SCENARIO_PLACEHOLDER, SCENARIO_FIRST_WHY)])
 
     def test_firmware_changed_after_a_passed_run_names_the_scenario_run_again(self):
         project = a_run(an_image(a_firmware(a_built_project())), "passed")
         os.utime(project / "firmware" / "main.py", (1_700_007_200, 1_700_007_200))
         said, _ = show(project)
         self.assertEqual((said["data"]["guide"]["now"]["phase"], [step["op"] for step in said["next"]]),
-                         ("simulate", ["check-firmware", "run-scenario"]))
+                         ("simulate", ["check-design", "check-firmware", "run-scenario"]))
+
+    def a_designed(self, project, status="ok", at="2026-11-27T02:09:00+01:00"):
+        """`project` with a current check-design record of `status` (P1790)."""
+        CheckRecordStore(project, "check-design").save(["requirements.json"], at, {"status": status, "data": {}, "lines": ["5 check(s) found nothing"]})
+        return project
 
     def a_checked(self, project):
-        """`project` with a current check-firmware record that says ok."""
+        """`project` with a current check-firmware record that says ok, and a current check-design record (P1790)."""
         from spark.firmware.firmware_check import INPUTS
         from spark.firmware.project_secrets import is_secret_path
         CheckRecordStore(project, "check-firmware", leave_out=is_secret_path).save(
             INPUTS, "2026-11-27T02:10:00+01:00", {"status": "ok", "data": {}, "lines": ["imports: 1 of 1 imported"]})
-        return project
+        return self.a_designed(project)
 
     def test_the_free_step_is_the_first_of_the_checks_the_image_and_the_dry_run_that_is_not_done_yet(self):
         # P1738: no current ok record gives the checks, a current one with no image gives the image (made into the name sim/wokwi.toml
@@ -2736,7 +2742,7 @@ class TheNextOnlyStepTest(FlowTest):
         from spark.bench.deploy_image import DeployImage
         from spark.firmware.firmware_check import CheckFirmware
         from spark.firmware.make_flash_image import MakeFlashImage
-        unchecked = a_simulate_now(a_built_project(), "a.scenario.yaml")
+        unchecked = self.a_designed(a_simulate_now(a_built_project(), "a.scenario.yaml"))
         first = show(unchecked)[0]["next"][0]
         self.assertEqual((first["op"], first["effects"], first["needs_person"], values_of(CheckFirmware(), first["argv"])[0]["project"]),
                          ("check-firmware", ["reads", "runs", "writes"], False, unchecked.absolute()))
@@ -2764,6 +2770,34 @@ class TheNextOnlyStepTest(FlowTest):
         self.assertEqual((values["project"], values["no_simulation"], values["dry_run"], values["token"]), (done.absolute(), True, True, None))
         self.assertEqual([step["op"] for step in said["next"]], ["look", "deploy", "run-scenario"])
         self.assertTrue(now_line(done).endswith(" [next: look, needs you]"), now_line(done))
+
+    def test_the_design_step_is_first_until_a_current_check_design_record_stands_P1790(self):
+        from spark.checks.check_design import CheckDesign
+        from spark.core.cli import values_of
+        project = a_simulate_now(a_built_project(), "a.scenario.yaml")
+        first = show(project)[0]["next"][0]
+        self.assertEqual((first["op"], first["effects"], first["needs_person"], first["needs_yes"], str(values_of(CheckDesign(), first["argv"])[0]["project"])),
+                         ("check-design", ["reads", "writes"], False, False, str(project.absolute())))
+        self.assertEqual([step["op"] for step in show(self.a_designed(project))[0]["next"]], ["check-firmware", "run-scenario"])
+        from spark.flow.page_words import STEP_LABEL
+        self.assertEqual(STEP_LABEL["check-design"], "Check the design")
+
+    def test_a_check_design_record_older_than_its_inputs_keeps_the_design_step_P1790(self):
+        project = self.a_designed(a_simulate_now(a_built_project(), "a.scenario.yaml"))
+        record = project / ".spark" / "check-design.json"
+        kept = json.loads(record.read_text())
+        record.write_text(json.dumps(dict(kept, inputs_sha256={"requirements.json": "0" * 64})))  # the inputs no longer hash to it: older
+        self.assertEqual([step["op"] for step in show(project)[0]["next"]], ["check-design", "check-firmware", "run-scenario"])
+
+    def test_after_a_problem_the_firmware_step_comes_first_and_the_design_step_is_gone_P1790(self):
+        project = self.a_designed(a_simulate_now(a_built_project(), "a.scenario.yaml"), status="problems")
+        self.assertEqual([step["op"] for step in show(project)[0]["next"]], ["check-firmware", "run-scenario"])
+
+    def test_the_simulate_now_asks_for_the_button_and_the_other_phases_ask_claude_P1790(self):
+        from spark.flow.page_words import DESIGN_PRESS_ON_PAGE
+        said = show(a_simulate_now(a_built_project(), "a.scenario.yaml"))[0]["data"]["guide"]["now"]
+        self.assertTrue(said["design_checks_on_page"].endswith(DESIGN_PRESS_ON_PAGE), said["design_checks_on_page"])
+        self.assertTrue(said["design_checks"].endswith("Ask Claude to run the design checks."), said["design_checks"])
 
     def test_an_image_older_than_the_firmware_names_the_image_step_after_a_current_check(self):
         project = self.a_checked(a_simulate_now(a_built_project(), "a.scenario.yaml"))
@@ -2806,7 +2840,7 @@ class TheNextOnlyStepTest(FlowTest):
         whole = str(project.absolute())
         self.assertEqual(said["data"]["guide"]["now"], {"phase": "simulate", "by": ["claude"], "says": SIM_FILES_NOW, "offer": None,
                                                         "chat_offer": None, "needs": [], "steps": None, "changes": None, "with_wiring": False, "command": None, "no_command": None, "button_says": None, "heading": "NOW (simulate), by claude", "heading_on_page": "NOW (simulate)", "says_on_page": "No simulation files yet (sim/wokwi.toml). Build the board again with the button below. It takes seconds and costs nothing.",
-                                                        "design_checks": DESIGN_NOW, "design_checks_on_page": DESIGN_NOW_PAGE})
+                                                        "design_checks": DESIGN_NOW, "design_checks_on_page": DESIGN_NOW_PRESS})
         self.assertEqual(said["next"], [{"op": "build-board", "argv": [str(project.absolute() / "requirements.json"), "--keep", whole],
                                          "why": "Build the board", "effects": ["reads", "runs", "writes"], "needs_yes": False,
                                          "env": self.env()}])
@@ -2878,7 +2912,7 @@ class TheNextOnlyStepTest(FlowTest):
         from spark.flow.write_flow_page import FlowPageStore, write_page
         simulate, deploy = a_simulate_now(a_built_project(), "a.scenario.yaml"), a_run(an_image(a_firmware(a_built_project())), "passed")
         ops = {step["op"] for project in (simulate, deploy) for step in show(project)[0]["next"]}
-        self.assertEqual(ops, {"check-firmware", "run-scenario", "look"})
+        self.assertEqual(ops, {"check-design", "check-firmware", "run-scenario", "look"})
         self.assertFalse(ops & set(STEP_OPERATIONS))
         said = show(deploy)[0]
         self.assertIsNone(said["data"]["guide"]["now"]["offer"])
@@ -3059,7 +3093,7 @@ class TheFollowUpTest(FlowTest):
         self.assertEqual(show(project)[0]["data"]["guide"]["now"]["phase"], "deploy")
         lines, code = a_kept_build(project, [Stage("build", OK, "fine")])
         steps, flow_steps = json.loads(lines[0])["next"], show(project)[0]["next"]
-        self.assertEqual((code, [step["op"] for step in flow_steps]), (0, ["check-firmware", "run-scenario"]))
+        self.assertEqual((code, [step["op"] for step in flow_steps]), (0, ["check-design", "check-firmware", "run-scenario"]))
         self.assertEqual(steps[-len(flow_steps):], flow_steps)
 
     def test_a_build_that_could_not_run_names_no_flow_step(self):
@@ -3100,7 +3134,7 @@ class TheFollowUpTest(FlowTest):
         lines, code = a_kept_build(project, [Stage("build", OK, "fine")], keep=False)
         self.assertEqual(code, 0)
         self.assertNotIn("next", json.loads(lines[0]))  # P1292: no look step of its own
-        self.assertEqual([step["op"] for step in show(project)[0]["next"]], ["check-firmware", "run-scenario"])
+        self.assertEqual([step["op"] for step in show(project)[0]["next"]], ["check-design", "check-firmware", "run-scenario"])
         text, _ = a_kept_build(project, [Stage("build", OK, "fine")], keep=False, as_json=False)
         self.assertFalse([line for line in text if line.startswith(("  next: ", "  NOW ("))], text)
 
@@ -3244,7 +3278,7 @@ class TheClosingLineTest(FlowTest):
     def test_with_the_flag_where_show_names_a_step_there_is_no_closing_line(self):
         from spark.flow.now_follow_up import FlowFollowUp
         project, follow_up = an_image(a_firmware(a_built_project())), FlowFollowUp(says_now=True)
-        self.assertEqual([step.op for step in follow_up.steps(project)], ["check-firmware", "run-scenario"])  # P1738: the free step first
+        self.assertEqual([step.op for step in follow_up.steps(project)], ["check-design", "check-firmware", "run-scenario"])  # P1738: the free step first; P1790: the design's before it
         self.assertIsNone(follow_up.closing_line(project))
 
     def test_no_closing_line_before_any_steps_or_for_another_project(self):

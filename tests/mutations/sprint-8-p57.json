@@ -38,8 +38,8 @@
  {
   "file": "scripts/spark/checks/check.py",
   "name": "buildability drops the advisory",
-  "find": "                      unmeasured=of(ADVISORY))",
-  "replace": "                      unmeasured=[])"
+  "find": "unmeasured=of(ADVISORY)),",
+  "replace": "unmeasured=[]),"
  },
  {
   "file": "scripts/spark/design/fab.py",

@@ -14,20 +14,25 @@
       "what": "the board definition matches the vendor's own pin header",
       "status": "ok",
       "problems": [],
-      "unchecked": []
+      "unchecked": [],
+      "what_on_page": "The board definition matches the vendor's own pin header"
     },
     {
       "check": "buildability",
       "what": "holes take their pins, packages hold their values",
       "status": "ok",
       "problems": [],
-      "unchecked": []
+      "unchecked": [],
+      "fixes": [],
+      "what_on_page": "Holes take their pins, packages hold their values"
     },
     {
       "check": "the-order",
       "status": "skipped",
       "what": "the fab package orders the parts the schematic specifies",
-      "reason": "not given package"
+      "reason": "not given package",
+      "what_on_page": "The fab package orders the parts the schematic specifies",
+      "says_on_page": "Did not run: no fab package yet. It matters when you order a PCB."
     },
     {
       "check": "physics",
@@ -41,7 +46,9 @@
         "V33: draws 355 mA of 1.50 A, resting on figures nobody has verified: Mcu.3V3: regulator_3v3_a",
         "GND: no maximum current stated, so nothing here can be verified",
         "V33: carries up to 0.35 A (summed from the part records) but has no routed trace of its own \u2014 if it is served by a copper pour, say so in the rules file"
-      ]
+      ],
+      "fixes": [],
+      "what_on_page": "The board obeys physics"
     },
     {
       "check": "rules-vs-netlist",
@@ -50,10 +57,23 @@
       "problems": [
         "[floating-input] TactileButton.A: joined to Mcu.D3 and no resistor to a rail"
       ],
-      "unchecked": []
+      "unchecked": [],
+      "fixes": [
+        "it has no defined level at reset or whenever its driver lets go; add a pull-up or pull-down, or remove the rule if the part pulls it itself. If pins.py pulls it up (P204), run init_project.py --force"
+      ],
+      "what_on_page": "Your written rules hold in the design that was built",
+      "problems_on_page": [
+        "TactileButton.A: joined to Mcu.D3 and no resistor to a rail"
+      ],
+      "fixes_on_page": [
+        "it has no defined level at reset or whenever its driver lets go; add a pull-up or pull-down, or remove the rule if the part pulls it itself."
+      ]
     }
   ],
   "project": "<project-dir>",
+  "verdict_on_page": "1 check found a problem. 2 found none, 1 could not look, and 1 did not run.",
+  "counts_on_page": "Read the problem below, fix it, and run the checks again.",
+  "firmware_button_on_page": "Check the firmware anyway",
   "written": true,
   "not_written": null
 }

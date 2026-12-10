@@ -187,6 +187,33 @@ class EveryCheckActuallyRunsThroughTheRunnerTest(unittest.TestCase):
         self.assertEqual(sorted(self.cases), sorted(c.name for c in check.CHECKS))
 
 
+class FixesStayWithTheirProblemsTest(unittest.TestCase):
+    """P1790: a wrapper that flattens a problem to a sentence keeps its own fix, in the order of `problems`."""
+
+    def test_a_problem_keeps_its_own_fix_in_order(self):
+        result = check.CHECKS[1].run({"circuit": written("bad-drill.json", a_header_drilled_too_small())})
+        self.assertEqual(result["status"], check.PROBLEMS)
+        self.assertEqual(len(result["fixes"]), len(result["problems"]))
+        self.assertTrue(all(fix.startswith("drill at least") for fix in result["fixes"]))
+
+    def test_the_physics_check_keeps_its_fix_too(self):
+        """A rail thinner than its current: the finding's own fix stays with its problem."""
+        circuit = [{"type": "source_net", "source_net_id": "V", "name": "V"},
+                   {"type": "source_port", "source_port_id": "L.VCC", "source_component_id": "L", "name": "VCC"},
+                   {"type": "source_component", "source_component_id": "L", "name": "L", "ftype": "simple_chip"},
+                   {"type": "source_trace", "source_trace_id": "t", "connected_source_net_ids": ["V"], "connected_source_port_ids": ["L.VCC"]},
+                   {"type": "pcb_trace", "pcb_trace_id": "p", "source_trace_id": "t", "route": [{"x": 0, "y": 0}, {"x": 1, "y": 0, "width": 0.15}]}]
+        rules = {"physics": {"rails": {"V": {"max_current_a": 1.5}}}}
+        result = next(c for c in check.CHECKS if c.name == "physics").run({"circuit": written("c.json", circuit), "rules": written("r.json", rules)})
+        self.assertEqual(result["status"], check.PROBLEMS)
+        self.assertEqual(len(result["fixes"]), len(result["problems"]))
+        self.assertTrue(all(result["fixes"]))
+
+    def test_the_text_lines_do_not_change(self):
+        result = check.CHECKS[1].run({"circuit": written("bad-drill2.json", a_header_drilled_too_small())})
+        self.assertNotIn("drill at least", "\n".join(check.result_lines(result)))
+
+
 class OkIsUnreachableWhileAnythingWentUncheckedTest(unittest.TestCase):
     """
     Two checks folded "I could not look" into a notes field and returned `ok` anyway. Deciding the

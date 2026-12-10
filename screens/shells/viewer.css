@@ -224,6 +224,23 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .check-block ul.failed, #journey .check-block ul.missing { color: #B42318; }
 #journey .check-run, #journey .image-run, #journey .scenario-run { background: #18794E; color: #FFFFFF; }
 #journey .check-cancel, #journey .image-cancel { background: transparent; color: #18794E; border: 1px solid #18794E; }
+/* The design checks page (P1790): a verdict, a counts line and a row for each check. A tick is green, a dash and a question mark are grey (never a pass), a problem is red. */
+#journey .check-blocks.design { display: block; min-height: 7em; padding: 8px 12px; }
+#journey .verdict-line { margin: 0 0 2px; font-weight: 600; }
+#journey .counts-line { margin: 0 0 8px; }
+#journey .design-rows { list-style: none; padding: 0; margin: 0; }
+#journey .design-row { border-top: 1px solid #E5E2D8; padding: 6px 0; }
+#journey .design-row .mark { display: inline-block; width: 1.4em; font-weight: 700; }
+#journey .design-row.ok .mark::before { content: "\2713"; color: #18794E; }
+#journey .design-row.skipped .mark::before { content: "\2013"; color: #6B7079; }
+#journey .design-row.blind .mark::before { content: "?"; color: #6B7079; }
+#journey .design-row.problem .mark::before { content: "\2715"; color: #B42318; }
+#journey .design-row p { margin: 0; }
+#journey .design-row .says, #journey .design-row .design-lines { margin-left: 1.4em; color: #4A4F57; }
+#journey .design-row.problem .design-lines .problem-line, #journey .design-row.problem .design-lines .fix-line { color: #B42318; }
+#journey .design-lines { list-style: none; padding: 0; margin: 2px 0 0 1.4em; font-size: 13px; }
+#journey .design-lines .label { font-weight: 600; }
+#journey .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 #journey .check-block ul.modules { display: block; }
 #journey .check-block ul.modules li { display: block; }
 #journey .check-run:disabled, #journey .image-run:disabled, #journey .scenario-run:disabled { background: #8A8F99; }
