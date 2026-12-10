@@ -16,3 +16,6 @@ Card: [P1821 #2596](https://github.com/xmejkal/spark/issues/2596). This file hol
 | 10 | `REPLY_HELP` and the `--requirements` help told a stdio agent about `--reply` | review | acted | "on the CLI and spark's page"; goldens and `web-tools.json` regenerated |
 | 11 | the question disappears after Remove or It is mine; only Preview asks again | review | rejected | the delegated design A: neither button writes, Preview resets |
 | 12 | the P1692 `no_simulation` row survives by hand | review | rejected | dropped because it predates this PR and survives at the base too |
+| 13 | the question has no box, and Remove is not filled, so the two buttons look equal and touch | Chrome look | raised | a comment on [P1807 #2578](https://github.com/xmejkal/spark/issues/2578), the one stylesheet |
+| 14 | "(you said no)" after a press on It is mine reads oddly: the person said no word | Chrome look | acted | the page's outcome notes leave out "(you said …)" (`_outcome_on_page`); the chat and the terminal keep it; a test and a mutation row hold it |
+| 15 | when the last part goes, the "Parts" heading goes too; the board drew "Parts: none" | Chrome look | raised | [P1826 #2605](https://github.com/xmejkal/spark/issues/2605) |

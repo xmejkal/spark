@@ -28,12 +28,14 @@ KEPT_SENTENCE = "kept, not from a pick: %s"
 #: What a person at a terminal can do instead of the yes, after the entries are named.
 BY_HAND_LINE = "  to remove one, delete it from requirements.json by hand, or answer yes (see next)"
 #: The line of a no, and of a yes whose previous version could not be kept (so nothing was removed and the yes is spent).
-NO_LINE = "kept as yours: %s (you said no)"
+#: The reason an outcome gives to a chat or a terminal: the page leaves it out (P1821 look), because a press on "It is mine" is no spoken "no".
+SAID_YES, SAID_NO = " (you said yes)", " (you said no)"
+NO_LINE = "kept as yours: %s" + SAID_NO
 LEFT_ALONE_LINE = "left alone: %s (%s; your yes is used up, write it again to try again)"
 LEFT_ALONE_ON_PAGE = "left alone: %s (the previous version could not be kept). Press Remove again to try again."
 #: The two outcomes a dry run says of an answer (P1821), worded like the real ones.
-WOULD_REMOVE_LINE = "would remove: %s (you said yes)"
-WOULD_KEEP_LINE = "would keep as yours: %s (you said no)"
+WOULD_REMOVE_LINE = "would remove: %s" + SAID_YES
+WOULD_KEEP_LINE = "would keep as yours: %s" + SAID_NO
 #: The page's question of the removal (P1821), the PO's words.
 REMOVE_QUESTION_ON_PAGE = ("spark added this for a part you no longer pick. Remove it, or keep it as yours? "
                            "One answer covers every entry listed here.")
@@ -184,6 +186,14 @@ def _gone_lines(unexplained):
     return said + [BY_HAND_LINE] if said else said
 
 
+def _outcome_on_page(sentence, left, labels):
+    """The page's form of one outcome note (P1821): its own words for an entry left alone, and no "(you said …)" on any other; none when it is the same."""
+    if sentence == left:
+        return {"sentence_on_page": LEFT_ALONE_ON_PAGE % labels}
+    page = sentence.replace(SAID_YES, "").replace(SAID_NO, "")
+    return {"sentence_on_page": page} if page != sentence else {}
+
+
 def _with_origin(answer, found, removal, path, reply=None):
     """
     The `answer` with what the origin record adds (P877): the three data keys, the line of a removal or of an entry left alone, the
@@ -207,8 +217,7 @@ def _with_origin(answer, found, removal, path, reply=None):
                  {"subject": None, "sentence": entry_origin.NOTE_OTHER_REPLY % key, "sentence_on_page": entry_origin.NOTE_OTHER_REPLY_ON_PAGE})
     unwritten = entry_origin.NOTE_UNWRITTEN if removal.unwritten else None
     record = lambda sentence: [{"subject": entry_origin.ORIGIN_FILE.name, "sentence": sentence}] if sentence else []
-    notes = [{"subject": None, "sentence": sentence, **({"sentence_on_page": LEFT_ALONE_ON_PAGE % labels} if sentence == left else {})}
-             for sentence in outcome]  # P1821: the page draws notes, never lines
+    notes = [{"subject": None, "sentence": sentence, **_outcome_on_page(sentence, left, labels)} for sentence in outcome]  # P1821: the page draws notes, never lines
     notes += record(gone.note) + ([other] if other else []) + record(unwritten)
     follow = [step("requirements", ["--requirements", str(path.parent), "--replies", REPLIES_PLACEHOLDER],
                    REMOVE_WHY % key, [WRITES], needs_person=True)] if key else []

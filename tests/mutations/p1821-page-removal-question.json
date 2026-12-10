@@ -32,7 +32,7 @@
  {
   "file": "scripts/spark/design/write_requirements.py",
   "name": "an outcome is no note (P1821)",
-  "find": "notes = [{\"subject\": None, \"sentence\": sentence, **({\"sentence_on_page\": LEFT_ALONE_ON_PAGE % labels} if sentence == left else {})}\n             for sentence in outcome]",
+  "find": "notes = [{\"subject\": None, \"sentence\": sentence, **_outcome_on_page(sentence, left, labels)} for sentence in outcome]",
   "replace": "notes = []"
  },
  {
@@ -76,5 +76,11 @@
   "name": "a changed replies file keeps the fingerprint (P1821)",
   "find": "hashlib.sha256(Path(given).read_bytes()).hexdigest()",
   "replace": "None"
- }
+ },
+  {
+    "file": "scripts/spark/design/write_requirements.py",
+    "name": "the page's outcome keeps \"(you said …)\" (P1821 look)",
+    "find": "return {\"sentence_on_page\": page} if page != sentence else {}",
+    "replace": "return {}"
+  }
 ]

@@ -2962,7 +2962,7 @@ class TheRequirementsFileTest(unittest.TestCase):
         self.assertEqual((self.digest(project), replies.read_text()), (before, held))
 
     # --- P1821: the answer in the call (`--reply`), and a dry run says its outcome ---
-    WOULD_REMOVE = {"subject": None, "sentence": "would remove: led-red-5mm (you said yes)"}
+    WOULD_REMOVE = {"subject": None, "sentence": "would remove: led-red-5mm (you said yes)", "sentence_on_page": "would remove: led-red-5mm"}
     QUESTION = ("spark added this for a part you no longer pick. Remove it, or keep it as yours? "
                 "One answer covers every entry listed here.")
 
@@ -2986,7 +2986,7 @@ class TheRequirementsFileTest(unittest.TestCase):
         before = self.digest(project)
         said, code = run(["--requirements", str(project), "--reply", key + "=false", "--dry-run"])
         self.assertEqual((code, said["data"]["unexplained"], said["data"]["remove_key"], said["next"]), (0, [], None, []))
-        self.assertEqual(said["notes"], [{"subject": None, "sentence": "would keep as yours: led-red-5mm (you said no)"}])
+        self.assertEqual(said["notes"], [{"subject": None, "sentence": "would keep as yours: led-red-5mm (you said no)", "sentence_on_page": "would keep as yours: led-red-5mm"}])
         self.assertEqual(self.digest(project), before)
 
     def test_a_yes_in_the_call_removes_the_entry_and_keeps_the_previous_version(self):
@@ -3000,7 +3000,7 @@ class TheRequirementsFileTest(unittest.TestCase):
         project, key = self.asked()
         said, code = run(["--requirements", str(project), "--reply", key + "=false"])
         self.assertEqual((code, self.written(project)["parts"], said["notes"]),
-                         (0, ["led-red-5mm", "x-led"], [{"subject": None, "sentence": "kept as yours: led-red-5mm (you said no)"}]))
+                         (0, ["led-red-5mm", "x-led"], [{"subject": None, "sentence": "kept as yours: led-red-5mm (you said no)", "sentence_on_page": "kept as yours: led-red-5mm"}]))
         self.assertIn("  kept, not from a pick: led-red-5mm\n", self.text(["--requirements", str(project), "--dry-run"]))
 
     def test_a_reply_for_another_key_removes_nothing_and_a_bad_word_is_a_bad_argument(self):

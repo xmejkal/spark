@@ -2119,7 +2119,7 @@ class TheRemovalAnswerTest(ScratchStore):
                          ("ok", "spark added this for a part you no longer pick. Remove it, or keep it as yours? One answer covers every entry listed here."), shown)
         self.assertNotIn("_on_page", json.dumps(shown))
         _, said, _ = calls.result_of("requirements-preview", {"reply": shown["data"]["remove_key"] + "=true"}, make_policy=self.web)
-        self.assertIn("would remove: led-red-5mm (you said yes)", [note["sentence"] for note in said["notes"]], said)
+        self.assertIn("would remove: led-red-5mm", [note["sentence"] for note in said["notes"]], said)  # the page's words: no "(you said yes)"
         _, other, _ = calls.result_of("requirements-preview", {"reply": self.KEY + "00000000=true"}, make_policy=self.web)
         self.assertIn("The parts list changed since your answer, so nothing is removed. Answer again below.",
                       [note["sentence"] for note in other["notes"]], other)
