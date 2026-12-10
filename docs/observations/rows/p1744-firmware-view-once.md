@@ -23,6 +23,7 @@ points override the plan's text. This file holds the acted, raised and rejected 
 | 16 | "Firmware uses 0 pin names" with no `pins.py` | refuter | rejected | not a regression: the page said "0 used" before; the plan's choice 4 names these words |
 | 17 | the Chrome look on `feb2aa23f` | spark-artifact | acted | passed and matches the chosen board; the frames are in spark-looks/p1744-look-2026-12-10 |
 | 18 | the firmware red lines still say `check_firmware.py` and `--keep` on `--web` | Chrome look | raised | a comment on P1832 [#2619](https://github.com/xmejkal/spark/issues/2619) |
+| 19 | the hook's quick run failed `test_import_firmware.WhenItCannotLookTest.test_the_json_keeps_its_shape` | hook | acted | its project has no `tests/` folder, so its one note was the dropped one; the key list loses `notes`, the same contract change as `test_json_contracts.py` |
 
 ## Changed test expectations
 
