@@ -50,7 +50,7 @@
  {
   "file": "screens/src/look_view.ts",
   "name": "P1758 B5: the look page shows the raw written row (look_view.test.ts, a look that was kept says so in words)",
-  "find": "row.key !== \"written\"",
+  "find": "!HIDDEN.has(row.key)",
   "replace": "true"
  },
  {
