@@ -131,11 +131,15 @@ def counts_of(counts, problems, unmeasured):
     return "%s. %s" % (joined(parts), plural(skipped + unmeasured, LISTED)) if parts else ""
 
 
+#: What marks a fix that names a command: a script or a flag. The page never shows a command (P1790).
+COMMAND_MARKS = (".py", " --")
+
+
 def fix_on_page(problem, fix):
     """The page form of a problem's `fix`: the fix itself when it names no script and no flag, else the row of its rule in FIX_ON_PAGE, else None."""
     if not fix:
         return None
-    if ".py" not in fix and " --" not in fix:
+    if not any(mark in fix for mark in COMMAND_MARKS):
         return fix
     return FIX_ON_PAGE.get(problem[1:].split("]")[0]) if problem.startswith("[") else None
 

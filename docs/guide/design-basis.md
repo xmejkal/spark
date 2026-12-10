@@ -208,7 +208,7 @@ How to read this page:
 ### checks
 
 - `op:check-design`
-  - Effects: writes. Data keys: tool, status, unmeasured, resolved, results, project, written, not_written.
+  - Effects: writes. Data keys: tool, status, unmeasured, resolved, results, project, verdict_on_page, written, not_written.
   - Summary: Run every deterministic check and answer once.
 
 ### layout

@@ -26,7 +26,7 @@
  {
   "file": "scripts/spark/checks/check_design.py",
   "name": "a fix that names a script is shown on the page (P1790)",
-  "find": "if \".py\" not in fix and \" --\" not in fix:",
+  "find": "if not any(mark in fix for mark in COMMAND_MARKS):",
   "replace": "if True:"
  },
  {

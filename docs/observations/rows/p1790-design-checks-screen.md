@@ -35,19 +35,21 @@ raised and rejected findings only, then each changed test expectation and each g
 | 27 | a problem line showed the rule id "[floating-input]" | Chrome look L4 | acted | `problems_on_page` leaves the id out, the view draws it. Mutation row 12 |
 | 28 | the golden `check-all-problems-floating-input.json` holds `problems_on_page` | build | acted | written again with SPARK_ACCEPT=check-all, read in git diff: three lines |
 | 29 | after a good run "Run the checks again" was the green button, and the board makes "Check the firmware" green | Chrome look L1 and re-look | acted | `CheckView`: with no "anyway" word the next step gets `check-run` and "again" gets `check-next`; after a problem it stays the other way round. Two class assertions in `design_check_view.test.ts`, failing first |
+| 30 | the hook: `test_design_basis` found `docs/guide/design-basis.json` stale (the new `verdict_on_page` key) | hook, first push | acted | `tools/design_basis.py --write`, one key and one line |
+| 31 | the hook: `test_no_magic_strings` found `fix_on_page` deciding on the literal `" --"` | hook, first push | acted | the two marks are the named constant `COMMAND_MARKS`. Mutation row 4 re-anchored and caught by hand |
+| 32 | the hook: `test_observation_rows` read the table of changed expectations as a row numbered "test" | hook, first push | acted | that table is a list now |
+| 33 | the hook: `test_suite_temp` found `test_design_page_words.py` without `suite_temp` first | hook, first push | acted | it imports `suite_temp` first, as the other modules do |
 
 ## Changed test expectations
 
-| test | change | why |
-| --- | --- | --- |
-| `tests/test_flow.py` `a_checked` | also saves a current check-design record | the tests of the firmware, image and look steps are about those steps; the design step now comes before them while no check-design record is current |
-| `tests/test_flow.py` the scenario and kept-build tests that read `next` | `check-design` first in the list | the home's first step in a simulate with no check-design record is the design check (the answer 3 of the PO) |
-| `tests/test_flow.py` `test_no_next_only_op_is_one_the_page_runs` | `check-design` is one of the ops | the same |
-| `tests/test_flow.py` the simulate with no sim files | `design_checks_on_page` is `DESIGN_NOW_PRESS` | the simulate's NOW names the button (row 11) |
-| `tests/test_flow.py` `FlowFollowUp` test | `check-design` first | the same as above |
-| `tests/test_mcp_server.py` | the label of `check-firmware` is "Check the firmware" | the PO's answer 3, the board's words |
-| `tests/test_json_contracts.py` | check_all's keys hold `verdict_on_page` | P1790's page line |
-| `tests/golden-checks/check-all-problems-floating-input.json` | the new keys only (see below) | P1790 |
+- `tests/test_flow.py` `a_checked`: also saves a current check-design record, because the tests of the firmware, image and look steps are about those steps; the design step now comes before them while no check-design record is current.
+- `tests/test_flow.py` the scenario and kept-build tests that read `next`: `check-design` first in the list, because the home's first step in a simulate with no check-design record is the design check (the answer 3 of the PO).
+- `tests/test_flow.py` `test_no_next_only_op_is_one_the_page_runs`: `check-design` is one of the ops, for the same reason.
+- `tests/test_flow.py` the simulate with no sim files: `design_checks_on_page` is `DESIGN_NOW_PRESS`, because the simulate's NOW names the button (row 11).
+- `tests/test_flow.py` `FlowFollowUp` test: `check-design` first, for the same reason.
+- `tests/test_mcp_server.py`: the label of `check-firmware` is "Check the firmware", from the PO's answer 3 and the board's words.
+- `tests/test_json_contracts.py`: check_all's keys hold `verdict_on_page`, for P1790's page line.
+- `tests/golden-checks/check-all-problems-floating-input.json`: the new keys only (see below), for P1790.
 
 ## Goldens that changed
 
