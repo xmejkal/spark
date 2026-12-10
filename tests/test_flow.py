@@ -581,6 +581,31 @@ class ThePhasesTest(FlowTest):
         self.assertEqual((phase.status, phase.says), ("could-not-run", ["cannot read %s: [Errno 13] Permission denied: '%s'" % (log, log)]))
 
 
+@unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root opens any folder")
+class TheUnreadableFolderTest(FlowTest):
+    """P1802: a `.spark` that the system will not open is the refusal `permission_denied` from the CLI and from the catalogue runner, with no
+    traceback in the envelope (the python 3.10 `Path.is_file()` raises EACCES; a newer one that hides it would need this test looked at again)."""
+
+    def setUp(self):
+        super().setUp()
+        self.project = Path(tempfile.mkdtemp()) / "plant-alarm"
+        (self.project / ".spark").mkdir(parents=True)
+        (self.project / ".spark").chmod(0)
+        self.addCleanup((self.project / ".spark").chmod, 0o755)
+
+    def test_the_cli_and_the_runner_answer_permission_denied_naming_the_folder(self):
+        from spark import operation_catalogue
+        from spark.core.catalogue_runner import CatalogueRunner, RunPolicy
+        from spark.core.events import Reporter
+        said, code = show(self.project)
+        runner = CatalogueRunner(operation_catalogue.CATALOGUE, operation_catalogue.outside_builder_for, Reporter(), RunPolicy(), "spark-test")
+        for envelope in (said, runner.run("show-flow", {"project": str(self.project)}).envelope):
+            findings = envelope["unchecked"]
+            self.assertEqual([(f["code"], f["sentence"]) for f in findings], [("permission_denied", "spark has no permission to open .spark")])
+            self.assertNotIn("Traceback", json.dumps(envelope))
+        self.assertEqual(code, 2)
+
+
 class TheCommandTest(FlowTest):
     def test_help_exits_0(self):
         with contextlib.redirect_stdout(io.StringIO()) as out, self.assertRaises(SystemExit) as stopped:
