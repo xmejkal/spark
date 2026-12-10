@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-T2jdyLOVzrt9z6IFdp+muYYZAQJ8p5ztmC0CebExRL0='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EXuXyBt4CNpPrdPQxGHXYg3COSVg6kBP4YDef0bYs/g='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -4146,6 +4146,16 @@ class BuildView {
     }
     if (state.stage === "yes" && state.card !== null)
       root.append(el("p", yesWords(words, state.card), "yes-says"));
+    const missing = rowsOf(answer, "missing_facts");
+    if (!busy && missing.length > 0) {
+      const list = el("ul", undefined, "missing-facts");
+      list.setAttribute("aria-label", words.buildMissing ?? "");
+      for (const item of missing)
+        list.append(el("li", [screen.mode.rawRows ? text(item.subject) : "", text(item.sentence).replace(/(?<=\S)(?<![.!?])$/, "."), text(item.fix)].filter(Boolean).join(" ")));
+      root.append(list);
+    }
+    if (fixed.length > 0 || !busy && missing.length > 0)
+      root.append(el("p", words.buildThen ?? "", "build-then"));
     const after = state.stage === "answer" || back;
     if (!busy && !after && state.stage === "form")
       root.append(button(words.buildRun ?? "Build", "buildRun", () => void screen.submit({}), "build-run"));
@@ -4164,16 +4174,6 @@ class BuildView {
       again.disabled = waiting;
       root.append(again);
     }
-    const missing = rowsOf(answer, "missing_facts");
-    if (!busy && missing.length > 0) {
-      const list = el("ul", undefined, "missing-facts");
-      list.setAttribute("aria-label", words.buildMissing ?? "");
-      for (const item of missing)
-        list.append(el("li", [screen.mode.rawRows ? text(item.subject) : "", text(item.sentence).replace(/(?<=\S)(?<![.!?])$/, "."), text(item.fix)].filter(Boolean).join(" ")));
-      root.append(list);
-    }
-    if (fixed.length > 0 || !busy && missing.length > 0)
-      root.append(el("p", words.buildThen ?? "", "build-then"));
     const leftOff = valueOf(answer, "left_off");
     if (!busy && Array.isArray(leftOff) && leftOff.length > 0) {
       const list = el("ul", undefined, "unserved-rows");

@@ -31,3 +31,6 @@ build's. This file holds the acted, raised and rejected findings only.
 | 20 | the plan lens's claim that ids are validated slugs | review, plan lens | rejected | dropped because row 13 is the evidence: `loader.requested_parts` checks no bare string id |
 | 21 | the kept `pins.py` row repeats the chat reason on the page | review | raised | a comment on card P1832 [#2619](https://github.com/xmejkal/spark/issues/2619) (already posted) |
 | 22 | the home and files-table words and the 375 px table column, seen in the Chrome look | coordinator, Chrome look | raised | a comment on card P1832 [#2619](https://github.com/xmejkal/spark/issues/2619) (the coordinator posts it) |
+| 23 | the second Chrome look (frames 7 to 9) passed apart from one thing | coordinator, Chrome look | acted | see row 24 |
+| 24 | "Then press Build again." sat below the Build again button, because the missing-facts list was drawn after the buttons | coordinator, Chrome look | acted | `build_view.ts` draws the missing facts and then the then-line before the buttons; bun test "the then-line comes before the Build again button"; mutation row 16 |
+| 25 | the chip of a stopped stage shows the whole "no part called 'A B'. available: ..." id list | coordinator, Chrome look | raised | a comment on card P1832 [#2619](https://github.com/xmejkal/spark/issues/2619) (the coordinator posts it) |

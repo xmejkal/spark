@@ -667,3 +667,10 @@ test("a missing fact whose sentence has no full stop gets one before its fix", a
   await p.screen.yes();
   expect(p.root.find("missing-facts")[0].children.map((li) => li.textContent)).toEqual(["The LED has no active level, so the firmware would guess it. In Claude Code, Claude finds it with you."]);
 });
+
+test("the then-line comes before the Build again button, after the missing facts", async () => {
+  const p = await stopped(STOPPED, ok({ check: "spine", status: "problems", stages: STOPPED, missing_facts: FACTS }));
+  const names = drawn(p);
+  expect(names.indexOf("missing-facts")).toBeLessThan(names.indexOf("build-then"));
+  expect(names.lastIndexOf("build-then")).toBeLessThan(names.indexOf("build-again"));
+});

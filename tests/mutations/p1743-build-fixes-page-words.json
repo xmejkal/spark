@@ -88,5 +88,11 @@
   "name": "a missing fact's sentence joins its fix with no full stop (P1743, build_view.test.ts: full stop)",
   "find": ".replace(/(?<=\\S)(?<![.!?])$/, \".\")",
   "replace": ""
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "the then-line is drawn again after the buttons (P1743, build_view.test.ts: then-line before Build again)",
+  "find": "      root.append(again);\n    }\n",
+  "replace": "      root.append(again);\n    }\n    root.append(el(\"p\", words.buildThen ?? \"\", \"build-then\"));\n"
  }
 ]
