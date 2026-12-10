@@ -196,7 +196,7 @@ def with_rewire_now(sentence, now, changes):
 
 def rewire_of(project, by_name, board, check):
     """The count of the changes breadboard.md lists while the rewire is open (P1270), else None: the firmware is written, the
-    sheet is current, it lists changes and no follow-up came after the list's first sheet (`wired_board.rewire_count`, from the run's WiredBoard
+    sheet is current, it lists changes and no follow-up came after the sheet that last changed the list (`wired_board.rewire_count`, from the run's WiredBoard
     `board` and the check-firmware CheckRecord `check`)."""
     firmware = by_name.get(flow_codes.FIRMWARE)
     if firmware is None or firmware.status == flow_codes.NOT_STARTED or not is_sheet_current(project, by_name):

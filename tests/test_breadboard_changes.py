@@ -24,6 +24,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from spark.breadboard import bench_changes as changes  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
 import golden_breadboard  # noqa: E402
+from spark.bench import board_log  # noqa: E402
+from spark.build import kept_files  # noqa: E402
+from spark.build.stages import Stage  # noqa: E402
 from spark.build import build_record  # noqa: E402
 from spark.breadboard.wiring_steps import BOARD, PART, RESISTOR, BreadboardSteps, End, StepPoint  # noqa: E402
 
@@ -71,6 +74,19 @@ TWO_LEDS = seated(["board", "TactileButton", "LedRed5mm", "LedGreen5mm"], [
     StepPoint([pin("LedGreen5mm", "A"), resistor("R2", 2, "in series with LedGreen5mm A")], None, False),
     StepPoint([pin("LedRed5mm", "A"), resistor("R1", 2, "in series with LedRed5mm A")], None, False),
 ])
+
+
+#: TWO_LEDS with R2's jumper on D7 instead of D9: a third wiring (P1745).
+THREE = seated(["board", "TactileButton", "LedRed5mm", "LedGreen5mm"], [
+    StepPoint([board("D8"), resistor("R1", 1, "in series with LedRed5mm A")], None, False),
+    StepPoint([board("D7"), resistor("R2", 1, "in series with LedGreen5mm A")], None, False),
+    StepPoint([board("D10"), pin("TactileButton", "A")], None, False),
+    StepPoint([board("GND"), pin("LedGreen5mm", "K", LED_K), pin("LedRed5mm", "K", LED_K),
+               pin("TactileButton", "B")], None, False),
+    StepPoint([pin("LedGreen5mm", "A"), resistor("R2", 2, "in series with LedGreen5mm A")], None, False),
+    StepPoint([pin("LedRed5mm", "A"), resistor("R1", 2, "in series with LedRed5mm A")], None, False),
+])
+T1, T2, T3 = ("2026-03-04T%s:00:00+01:00" % hour for hour in ("10", "11", "12"))
 
 
 def record_of(steps, earlier=None, drawn=()):
@@ -395,29 +411,67 @@ class BaseKeptTest(unittest.TestCase):
     """The base is the steps of the last sheet whose wiring differs from this one, with the time of that sheet (P875)."""
 
     def test_another_wiring_makes_the_earlier_sheet_the_base(self):
-        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), "t1")
-        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), "t2")
+        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), changes.SheetTimes("t1"))
+        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), changes.SheetTimes("t2"))
         self.assertIsNone(first.base)
         self.assertEqual((second.at, second.base), ("t2", changes.SheetBase(first.steps, "t1", "t2")))
 
     def test_the_same_wiring_carries_the_base_on(self):
-        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), "t1")
-        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), "t2")
-        third = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), second, (), "t3")
+        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), changes.SheetTimes("t1"))
+        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), changes.SheetTimes("t2"))
+        third = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), second, (), changes.SheetTimes("t3"))
         self.assertEqual((third.at, third.base), ("t3", changes.SheetBase(first.steps, "t1", "t2")))
 
+    def three_wirings(self, acted_at=None):
+        """ONE_LED at t1, TWO_LEDS at t2, then the swap of R2's pin at t3, the person acting on a sheet at `acted_at` (P1745)."""
+        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), changes.SheetTimes(T1))
+        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), changes.SheetTimes(T2))
+        third = changes.WiringLog.from_build(THREE, colors_of(THREE), second, (), changes.SheetTimes(T3, acted_at))
+        return first, second, third
+
+    def test_a_third_wiring_with_no_action_keeps_the_first_base(self):
+        first, _, third = self.three_wirings()
+        self.assertEqual(third.base.steps, first.steps)
+        self.assertEqual(third.base.at, T1)
+        self.assertTrue(changes.changes_between(third.base, THREE, colors_of(THREE)))
+
+    def test_an_action_after_the_sheet_that_last_changed_the_list_moves_the_base(self):
+        _, second, third = self.three_wirings(acted_at="2026-03-04T11:30:00+01:00")
+        self.assertEqual((third.base.steps, third.base.at), (second.steps, T2))
+
+    def test_a_check_after_the_sheet_that_last_changed_the_list_moves_the_base(self):
+        """P1745: a check-firmware record is an action too (the follow-ups of `wired_board.rewire_count`), so it is `acted_at`."""
+        _, second, third = self.three_wirings(acted_at="2026-03-04T11:45:00+01:00")
+        self.assertEqual(third.base.steps, second.steps)
+
+    def test_an_action_before_the_sheet_that_last_changed_the_list_keeps_the_base(self):
+        first, _, third = self.three_wirings(acted_at="2026-03-04T10:30:00+01:00")
+        self.assertEqual(third.base.at, T1)
+
+    def test_a_kept_base_with_another_wiring_has_the_new_sheet_as_the_one_that_last_changed_the_list(self):
+        _, _, third = self.three_wirings()
+        self.assertEqual(third.base.listed_at, T3)
+
+    def test_an_action_then_the_same_wiring_then_another_wiring_moves_the_base(self):
+        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), changes.SheetTimes(T1))
+        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), changes.SheetTimes(T2))
+        acted = "2026-03-04T11:30:00+01:00"  # between the sheet that last changed the list and the next build
+        third = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), second, (), changes.SheetTimes(T3, acted))
+        fourth = changes.WiringLog.from_build(THREE, colors_of(THREE), third, (), changes.SheetTimes("2026-03-04T13:00:00+01:00", acted))
+        self.assertEqual(fourth.base.steps, third.steps)
+
     def test_a_fourth_build_of_the_same_wiring_keeps_the_list_s_first_sheet(self):
-        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), "t1")
-        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), "t2")
-        third = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), second, (), "t3")
-        fourth = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), third, (), "t4")
+        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), changes.SheetTimes("t1"))
+        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), changes.SheetTimes("t2"))
+        third = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), second, (), changes.SheetTimes("t3"))
+        fourth = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), third, (), changes.SheetTimes("t4"))
         self.assertEqual(fourth.base.listed_at, "t2")
 
     def an_old_record(self):
         """The file of a second sheet written before P1363: its base has no `listed_at`."""
         path = Path(tempfile.mkdtemp()) / changes.WiringLog.FILE_NAME
-        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), "2026-03-04T10:32:00+01:00")
-        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), "2026-03-05T11:47:00+01:00")
+        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), changes.SheetTimes("2026-03-04T10:32:00+01:00"))
+        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), changes.SheetTimes("2026-03-05T11:47:00+01:00"))
         held = second.to_dict()
         del held["base"]["listed_at"]
         path.write_text(json.dumps(held))
@@ -425,7 +479,7 @@ class BaseKeptTest(unittest.TestCase):
 
     def test_an_old_base_takes_the_earlier_sheet_s_time(self):
         old = changes.WiringLog.read(self.an_old_record())
-        third = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), old, (), "2026-03-06T09:00:00+01:00")
+        third = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), old, (), changes.SheetTimes("2026-03-06T09:00:00+01:00"))
         self.assertEqual(third.base.listed_at, "2026-03-05T11:47:00+01:00")
 
     def test_an_old_base_reads_with_no_list_s_first_sheet(self):
@@ -440,13 +494,13 @@ class BaseKeptTest(unittest.TestCase):
         self.assertIsNotNone(changes.WiringLog.read(path).why_unread)
 
     def test_a_first_wiring_built_twice_has_no_base(self):
-        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), "t1")
-        self.assertIsNone(changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), first, (), "t2").base)
+        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), changes.SheetTimes("t1"))
+        self.assertIsNone(changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), first, (), changes.SheetTimes("t2")).base)
 
     def test_the_base_is_read_back_as_it_was_written(self):
         path = Path(tempfile.mkdtemp()) / changes.WiringLog.FILE_NAME
-        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), "2026-03-04T10:32:00+01:00")
-        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), "2026-03-05T11:47:00+01:00")
+        first = changes.WiringLog.from_build(ONE_LED, colors_of(ONE_LED), None, (), changes.SheetTimes("2026-03-04T10:32:00+01:00"))
+        second = changes.WiringLog.from_build(TWO_LEDS, colors_of(TWO_LEDS), first, (), changes.SheetTimes("2026-03-05T11:47:00+01:00"))
         path.write_text(json.dumps(second.to_dict()))
         again = changes.WiringLog.read(path)
         self.assertEqual((again.at, again.base), (second.at, second.base))
@@ -576,3 +630,42 @@ class ListedCountTest(unittest.TestCase):
             result = sheet.write(project / "requirements.json", project / "breadboard.md")
         self.assertGreater(len(result.changes), 0)
         self.assertEqual(changes.listed_count((project / "breadboard.md").read_text()), len(result.changes))
+
+
+class TheBuildReadsTheBoardLogTest(unittest.TestCase):
+    """P1745: `keep_breadboard` gives the sheet the time of the project's newest board log, so a deploy moves the base."""
+
+    def third_build(self, log_at):
+        """The kept entries of a third build (the button and a LED, then the button only, then the LED again), with a board log
+        at `log_at` (None: no log) written after the second sheet."""
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder, True)
+        project = folder / "button-light-xiao"
+        shutil.copytree(golden_breadboard.DATA / "button-light-xiao", project)
+        stages = [Stage("build", "ok", "built")]
+        with mock.patch.dict(os.environ, {"SPARK_HOME": str(folder / "store")}):
+            kept_files.keep_breadboard(project / "requirements.json", project, stages)
+            golden_breadboard.rebuild_as(project, "button-only-xiao")
+            kept_files.keep_breadboard(project / "requirements.json", project, stages)
+            if log_at:
+                logs = project / "sim" / "runs" / "board"
+                logs.mkdir(parents=True)
+                (logs / "a.log").write_text("# deploy %s on x\nimage sha256: ab\nsimulation: passed\nfacts\nready seen: ok\n" % log_at)
+            golden_breadboard.rebuild_as(project, "button-light-xiao")
+            return kept_files.keep_breadboard(project / "requirements.json", project, stages)
+
+    def test_a_board_log_that_cannot_be_read_gives_no_time(self):
+        project = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, project, True)
+        logs = project / "sim" / "runs" / "board"
+        logs.mkdir(parents=True)
+        (logs / "a.log").write_text("not a board log\n")
+        self.assertIsNone(board_log.newest_logged_at(project))
+        self.assertIsNone(board_log.newest_logged_at(project / "nowhere"))
+
+    def test_a_board_log_after_the_second_sheet_lists_the_change_back(self):
+        later = (datetime.datetime.now().astimezone() + datetime.timedelta(hours=1)).isoformat(timespec="seconds")
+        self.assertTrue([one for one in self.third_build(later) if one["did"] == "changed"])
+
+    def test_no_board_log_keeps_the_first_base_so_the_wiring_that_came_back_lists_nothing(self):
+        self.assertFalse([one for one in self.third_build(None) if one["did"] == "changed"])
