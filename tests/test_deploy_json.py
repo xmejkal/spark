@@ -629,6 +629,14 @@ class DeployJsonTest(JsonCase, GateCase):
         self.assertEqual(said["problems"][0]["code"], "ready_not_seen")
 
     @needs_littlefs
+    def test_a_ready_unknown_off_the_boot_entry_leaves_the_look_to_claude_after_a_minute_P1076(self):
+        self.unread = subprocess.CalledProcessError(1, "mpremote")
+        code, said, _ = self.ready(probe=FakeConsoleProbe(""), devs_text=[self.LISTED, self.MOVED])  # 303a:4001: no BOOT entry
+        look = self.one(code, said, "deploy", "deploy")["next"][0]
+        self.assertNotIn("needs_person", look)
+        self.assertTrue(look["why"].startswith("first: wait a minute"), look["why"])
+
+    @needs_littlefs
     def test_ready_unknown_gives_look_live_and_watch_in_order_and_never_a_second_erase(self):
         # P1022 slice 2: the steps of the fix, in its order; the CLI line and the item's fix are one text
         self.unread = subprocess.CalledProcessError(1, "mpremote")
@@ -638,7 +646,9 @@ class DeployJsonTest(JsonCase, GateCase):
         self.assertEqual([s["op"] for s in said["next"]], ["look", "live", "watch"])
         look, live, watch = said["next"]
         self.assertEqual(said["unchecked"][0]["code"], "ready_unknown")
-        self.assertNotIn("needs_person", look)  # Claude runs the look itself, after a minute
+        # P1076: this fake board is the C6 on 303a:1001, so the BOOT entry is a fact: the person presses RESET before the look
+        self.assertIs(look.get("needs_person"), True)
+        self.assertTrue(look["why"].startswith("first: the person presses RESET once, with BOOT not held"), look["why"])
         self.assertEqual(look["argv"][:4], ["--project", str(self.project.resolve()), "--port", PORT])
         self.assertEqual((live.get("needs_person"), live["argv"][-2:]), (True, ["--code", "print('answer')"]))
         self.assertIs(watch.get("needs_person"), True)  # P1007: mpremote's own open can leave the board deaf, so the person opens it

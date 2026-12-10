@@ -305,6 +305,10 @@ def _steps(reached):
 #: Why each step of a ready_unknown deploy whose board did not answer comes, in the fix's order (P1022).
 UNKNOWN_LOOK_WHY = ("first: wait a minute, because a firmware that sleeps at start answers nothing. The look shows whether the "
                     "board is on USB and answers esptool. It restarts the board, and it reads no files and no ready")
+#: The look's why when a BOOT entry is the fact (P1076): the person's RESET press comes before the look.
+UNKNOWN_RESET_LOOK_WHY = ("first: the person presses RESET once, with BOOT not held, because the board still waits in download "
+                          "mode; then wait a minute. The look shows whether the board is on USB and answers esptool. It restarts "
+                          "the board, and it reads no files and no ready")
 UNKNOWN_LIVE_WHY = ("second: the person presses RESET once first. Then live.py asks the board to run one line and says whether "
                     "the board answers. On Espressif's USB-Serial/JTAG it opens the port as quietly as deploy.py's check does. "
                     "It needs a live grant: if it refuses, it prints the grant line the person runs in their own terminal. It "
@@ -328,7 +332,8 @@ def _unknown_steps(result, project, port, evidence):
                                    needs_person=True if stopped else None)]
         return following
     live = ["--project", str(project), "--port", port, "--code", UNKNOWN_LIVE_CODE]
-    return [look_step(project, port, evidence, UNKNOWN_LOOK_WHY),
+    look = (UNKNOWN_RESET_LOOK_WHY, True) if result.keeps_boot_entry else (UNKNOWN_LOOK_WHY, None)
+    return [look_step(project, port, evidence, *look),
             outcomes.add_env(outcomes.step("live", live, UNKNOWN_LIVE_WHY, needs_person=True), store.read_given_env()),
             outcomes.step("watch", list(result.repl_command), UNKNOWN_WATCH_WHY, needs_person=True)]
 
