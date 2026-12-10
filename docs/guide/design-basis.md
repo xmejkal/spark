@@ -172,7 +172,7 @@ How to read this page:
   - Effects: none, it only reads. Data keys: need, vendor_order, found, drafts, catalog, more, matcher.
   - Summary: what you own and what spark knows for a need, before researching: the words against what each record (parts and boards, every layer) or drawer entry does, its tags, names and text, owned first (word-overlap); --matcher name-contains for the names alone
 - `op:needs`
-  - Effects: none, it only reads. Data keys: needs.
+  - Effects: none, it only reads. Data keys: needs, paste_line.
   - Summary: a project's needs: what each does, its condition, its mark, its picks
 - `op:match`
   - Effects: none, it only reads. Data keys: needs.
@@ -277,7 +277,7 @@ How to read this page:
 ### flow
 
 - `op:show-flow`
-  - Effects: none, it only reads. Data keys: phases, stands_at, fingerprint, guide, deploy, name, title, stamp, artifact.
+  - Effects: none, it only reads. Data keys: phases, stands_at, fingerprint, guide, deploy, name, title, stamp, artifact, goal.
   - Summary: Say where a project stands, phase by phase from the idea to the deploy, and what each phase offers next (P825).
 - `op:write-flow-page`
   - Effects: writes. Data keys: file, did, stands_at, phases, fingerprint, guide, artifact.

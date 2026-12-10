@@ -20,6 +20,7 @@ from spark.flow.page_words import page_says
 from spark.flow.phase_readers import MARKS, READERS, DeployReader, pick_need
 from spark.firmware.project_secrets import ProjectSecrets
 from spark.records import store
+from spark.records.brief import Brief
 from spark.records.paths_privacy import paths_privacy
 from spark.core.operation import COMMON_ARGUMENTS, READS, Operation
 from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
@@ -197,6 +198,12 @@ def stamp_of(project):
     return {"newest": stamp(datetime.datetime.fromtimestamp(max(times))) if times else None}
 
 
+def goal_of(project):
+    """The brief's goal as `Brief.read` reads it (the reader of the idea phase), or None for none, a blank one or an unreadable brief (P1257)."""
+    brief, _ = Brief.read(project)  # a second read, kept: the idea phase's reading holds the goal only inside its sentence, so reading_of has no goal to take
+    return brief.goal if brief.has_goal else None
+
+
 def with_perfboard_command(guide, project, scripts=SCRIPTS):
     """`guide` with `command` on its Perfboard station when it holds a step (P1770): the line a person types for it, as `with_command`'s."""
     board = guide.get("perfboard")
@@ -235,7 +242,7 @@ def reading_of(project, readers=None, scripts=SCRIPTS):
     phases, guide = flow_and_guide(project, readers, deploy)
     steps = now_steps(project, phases, guide)
     return FlowReading(Path(project).resolve().name, phases, with_command(guide, steps, project, scripts), fingerprint_of(project, phases),
-                       deploy_reading.deploy_data(deploy), stamp_of(project), PublishedPageStore(project).read(), steps)
+                       deploy_reading.deploy_data(deploy), stamp_of(project), PublishedPageStore(project).read(), steps, goal_of(project))
 
 
 def read_flow(project, readers=None):
@@ -249,7 +256,7 @@ class ShowFlow(Operation):
     Operation: where a project stands. Its data is the FlowReading of `reading_of` (P1060): `data.phases` (each Phase as a
     dict), `data.stands_at`, the guide's now phase (`stands_at_of`, P1030), `data.fingerprint` (`fingerprint_of`, P829),
     `data.guide` (`guide_of`, P977), `data.deploy`, the newest board log (`deploy_reading.deploy_data`, P1043), then
-    `data.name`, `data.title` (the page's), `data.stamp` and `data.artifact`. Its lines start with the guide's, and `next`
+    `data.name`, `data.title` (the page's), `data.stamp`, `data.artifact` and `data.goal`, the brief's goal or None (P1257). Its lines start with the guide's, and `next`
     holds the now offer's step (P1030), else the now phase's next-only step (P1034). A phase
     that holds problems or could not run adds one Finding of that status, so the exit says so; every phase still answers.
     `readers` are the PhaseReaders a test swaps (None: `READERS`), `scripts` the scripts folder (None: `SCRIPTS`).
@@ -282,14 +289,14 @@ comes after it. A deploy ok on the image the project holds now closes the simula
 read them, the firmware is stale, and the next step is check-firmware. A pin that moved keeps its name, so it does not make
 the firmware stale, and spark still says to rewire. A rebuild of the same design keeps the time of the sheet that last changed the list. A check or a board log after it keeps the rewire closed (P1363).
 Each station of data.guide.stations also says its words (P1732): name (its plain name), shown_mark (its mark, never a tick
-for a status that is not ok), word (its status word) and note_says (its note's words, or null) and said (its place and word, for a screen reader). A station after a stale one (note after-stale) shows the stale mark and word, while its phase in data.phases keeps its own status (P1741). data.guide.unbuilt lists the steps spark has not built (PCB and Case: key, name, said). Each station also holds `step` (P1770): the show-layout step on the Wiring station after a fresh, good build, else null, and the needs step on the Parts station on every project (P1823). data.guide.perfboard is the Perfboard station (key, name, place, said, note_says, step): its step is show-layout on the perfboard surface of the layout record, after a fresh, good build. data.guide.now.heading is the NOW box's head, as the page writes it, and data.guide.now.button_says
+for a status that is not ok), word (its status word) and note_says (its note's words, or null) and said (its place and word, for a screen reader). A station after a stale one (note after-stale) shows the stale mark and word, while its phase in data.phases keeps its own status (P1741). data.guide.unbuilt lists the steps spark has not built (PCB and Case: key, name, said). Each station also holds `step` (P1770): the show-layout step on the Wiring station after a fresh, good build, else null, and the needs step on the Needs and Parts stations on every project (P1823, P1257). data.guide.perfboard is the Perfboard station (key, name, place, said, note_says, step): its step is show-layout on the perfboard surface of the layout record, after a fresh, good build. data.guide.now.heading is the NOW box's head, as the page writes it, and data.guide.now.button_says
 is the now sentence for a screen that draws the step's button, or null when the sentence has none. The core speaks to a chat and a terminal, and the
 `--web` page has neither (P1733): data.guide.now.says_on_page is the now sentence in the page's own words (absent where the page has none yet), and
 data.guide.now.heading_on_page its head with no actor. The `--web` server puts each in the place of its key (`host_words.on_page`); the CLI and stdio keep both
 keys beside the chat's words, and so do data.guide.now.design_checks_on_page and data.guide.no_open_phase_on_page. flow.py show runs no offer."""
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder (default: here)"), COMMON_ARGUMENTS["json"])
     effects = (READS,)
-    data_keys = ("phases", "stands_at", "fingerprint", "guide", "deploy", "name", "title", "stamp", "artifact")
+    data_keys = ("phases", "stands_at", "fingerprint", "guide", "deploy", "name", "title", "stamp", "artifact", "goal")
     privacy_for = staticmethod(privacy_for)
 
     def __init__(self, readers=None, scripts=None):

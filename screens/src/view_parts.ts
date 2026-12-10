@@ -87,11 +87,15 @@ export const lineCard = (el: ReturnType<typeof elFor>, words: Record<string, str
   if (warning) card.append(warning);
   if (step.line === null) card.append(el("span", words.noLine ?? "", "no-line"));
   else {
-    const line = step.line;
-    const copy = el("button", words.copy ?? "Copy");
-    copy.type = "button";
-    copy.addEventListener("click", () => void navigator.clipboard?.writeText(line));
-    card.append(el("code", line), copy);
+    card.append(...copyLine(el, words, step.line));
   }
   return card;
+};
+
+// A line to copy (P1257, taken out of `lineCard`): the `<code>` line and its Copy button, which puts the line on the clipboard.
+export const copyLine = (el: ReturnType<typeof elFor>, words: Record<string, string | undefined>, line: string): HTMLElement[] => {
+  const copy = el("button", words.copy ?? "Copy");
+  copy.type = "button";
+  copy.addEventListener("click", () => void navigator.clipboard?.writeText(line));
+  return [el("code", line), copy];
 };

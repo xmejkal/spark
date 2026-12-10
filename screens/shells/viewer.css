@@ -294,6 +294,8 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .look-working, #journey .look-waiting { margin: 8px 0; font-weight: 600; }
 #journey .look-rows { margin: 10px 0; }
 #journey .findings { white-space: pre-wrap; }
+/* P1257: the needs screen's line to paste: the note above is a list (40px in), so the line stands in its column, with a gap before Copy */
+#journey .paste-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 6px 0 12px; padding-left: 40px; }
 #journey .line-card .erase-warning { margin: 6px 0; color: #B42318; font-weight: 600; }
 #journey .field.checkbox { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: flex-start; gap: 8px; }
 /* The home (P1732): the station line is the published page's own (scripts/spark/flow/stations.css, appended by build_app.ts), so it

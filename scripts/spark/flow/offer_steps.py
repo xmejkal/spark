@@ -59,7 +59,7 @@ def layout_step(project, surface=None, why=LAYOUT_STEP_WHY, env=...):
     return NextStep("show-layout", argv, why, (READS,), False, None, env)
 
 
-#: The why of the needs step the Parts station holds (P1823): the --web page's needs screen.
+#: The why of the needs step the Needs and Parts stations hold (P1823, P1257): the --web page's needs screen.
 NEEDS_STEP_WHY = "Show each need with the parts that fit it and the part picked. It only reads."
 
 
@@ -68,7 +68,7 @@ FREE_CHECK_WHY = "The free checks of the firmware first: the imports, the own te
 
 
 def needs_step(project):
-    """The step of `needs` on `project` (P1823): the Parts station's, which opens the page's needs screen."""
+    """The step of `needs` on `project` (P1823): the Needs and Parts stations', which opens the page's needs screen."""
     return NextStep("needs", ["--needs", str(whole(project))], NEEDS_STEP_WHY, (READS,), False, None, store.read_given_env())
 
 

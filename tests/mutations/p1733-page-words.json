@@ -38,7 +38,7 @@
  {
   "file": "scripts/spark/design/list_needs.py",
   "name": "P1733: the empty-needs note has no page sentence (test_needs)",
-  "find": "dict(_note(NO_NEEDS_LINE.strip()), sentence_on_page=NO_NEEDS_ON_PAGE)",
+  "find": "dict(_note(NO_NEEDS_LINE.strip()), sentence_on_page=NO_NEEDS_PASTE_ON_PAGE if paste_line else NO_NEEDS_ON_PAGE)",
   "replace": "_note(NO_NEEDS_LINE.strip())"
  },
  {

@@ -33,6 +33,7 @@ const flow = (next: unknown[], now: Record<string, unknown> = { phase: "build", 
   ok: true, text: "",
   structured: { op: "show-flow", status: "ok", data: { title: "Button light", guide: { now, stations, perfboard, no_open_phase: null, unbuilt: UNBUILT } }, next },
 });
+const withGoal = (result: RunResult, goal: unknown): RunResult => ({ ...result, structured: { ...(result.structured as Record<string, any>), data: { ...(result.structured as Record<string, any>).data, goal } } });
 const BUILD_STEP = { op: "build-board", argv: [], why: "Build the board", effects: ["writes"], needs_yes: false, pressable: true, values: {} }; // the server decides what is pressable (P1738)
 
 class Fake implements OperationRunner {
@@ -250,6 +251,19 @@ test("a click on the Wiring station's button opens show-layout with its values, 
   buttons[0].click();
   buttons[1].click();
   expect(opened).toEqual([["show-layout", true, {}], ["show-layout", true, { surface: "perfboard" }]]);
+});
+
+test("P1257: the goal is one p.home-goal right after the title, and a null goal draws none", async () => {
+  const goal = "A lamp that turns on when I press the button.";
+  const p = home({ "show-flow": withGoal(flow([BUILD_STEP]), goal) });
+  p.screen.open("show-flow");
+  await settle();
+  const [title, line] = p.root.children;
+  expect([title.name, title.className, line.name, line.className, line.textContent]).toEqual(["h2", "home-title", "p", "home-goal", goal]);
+  const none = home({ "show-flow": withGoal(flow([BUILD_STEP]), null) });
+  none.screen.open("show-flow");
+  await settle();
+  expect(none.root.find("home-goal")).toEqual([]);
 });
 
 test("a click on the Parts station opens the needs screen at once (P1823)", async () => {
