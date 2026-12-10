@@ -10,7 +10,7 @@
  "unchecked": [
   {
    "code": "no_port",
-   "sentence": "no board found. Plug it straight into the computer with a data cable, not a hub that gives power only. If the plug is USB-C, turn it around, or use a USB-A to USB-C cable.",
+   "sentence": "no board found. mpremote devs lists no USB port. Plug it straight into the computer with a data cable, not a hub that gives power only. If the plug is USB-C, turn it around, or use a USB-A to USB-C cable.",
    "fix": ""
   }
  ],
