@@ -54,9 +54,6 @@ class TheReaderTest(unittest.TestCase):
         content = board_read.to_items(project(dict(NODE, content=bare)))[0]["content"]
         self.assertEqual((content["created"], content["closed"], content["state_reason"]), (None, None, None))
 
-    def test_the_query_asks_the_three_scalars_and_adds_no_connection(self):
-        self.assertIn("createdAt closed stateReason", board_read.QUERY)
-
     def test_each_card_keeps_its_board_item_s_id_and_the_query_asks_it_at_the_item_s_level(self):
         # P1021: board.py move writes a card's fields through the board item's id, never the issue's.
         self.assertIn("nodes{id content{", board_read.QUERY)

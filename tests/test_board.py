@@ -25,6 +25,20 @@ TODAY = dt.date(2026, 10, 7)
 BODY = "### Needed by\n\nthe PO\n\n### Value proven by\n\nx\n"
 
 
+def setUpModule():
+    """P1838: main(["status"]) reads walks.jsonl from the store and asks git about a walk's commit; no test touches the PO's store or git."""
+    global _env, _kept
+    _env = mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()})
+    _env.start()
+    _kept = board.on_origin_main
+    board.on_origin_main = lambda commit: True
+
+
+def tearDownModule():
+    board.on_origin_main = _kept
+    _env.stop()
+
+
 def without_disk(text):
     """`text` without the disk line (P435): it follows the real free space, which these tests do not set."""
     return "".join(line for line in text.splitlines(keepends=True) if not line.startswith("disk:"))

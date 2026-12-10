@@ -21,7 +21,7 @@ one slipping puts the close at risk. The close ends with the time it was written
 7 days in its stage in one line marked `!` (P1750, R12.3); the close is not at risk over it.
 
 The status also shows a view of the release (P1838), from the same board read, with no new query: `next:`, the
-release's done count and open cards, the cards new since the last close with the bugs found, and the last walk of each
+release's done count and open cards, the cards filed since the last close with the bugs found, and the last walk of each
 phase from `walks.jsonl` in the store (P1839 writes it). Each block that cannot run says so alone.
 """
 
@@ -227,40 +227,46 @@ def _boards_join(boards, each, today):
 
 #: Where a release's open cards are finished first, nearest Done first (P1838); the board's order stays within a stage.
 FINISH_FIRST = ("Review", "Build", "Ready", "Design", "Discovery", "Idea")
-#: GitHub's stateReason of an issue closed as done; any other reason (NOT_PLANNED, DUPLICATE) is no completion.
-COMPLETED = "COMPLETED"
+#: GitHub's stateReason of an issue closed without being done; any other close (COMPLETED, or none) is a finished card.
+NOT_DONE = ("NOT_PLANNED", "DUPLICATE")
 _VERBS = {"Ready": "pull", "Idea": "refine"}
 
 
 def _dropped(item):
-    """Closed, and not as completed: such a card is neither done, open, new nor found (P1838)."""
-    return bool(item["content"].get("closed")) and item["content"].get("state_reason") != COMPLETED
+    """Closed as not planned or a duplicate: such a card is neither done, open, new nor found (P1838)."""
+    return bool(item["content"].get("closed")) and item["content"].get("state_reason") in NOT_DONE
+
+
+def _done(item):
+    """Done on the board, or its issue closed (and not dropped): the header and the release lines agree on it."""
+    return item.get("status") == "Done" or bool(item["content"].get("closed"))
 
 
 def release_lines(items, today):
     """
     The release block (P1838): `next:`, the done count, and each open card with its stage and days. The release is the
-    cards on check_backlog.RELEASE_SLICE that count against the limits (no epic, no task on its story), the dropped
-    ones left out. No release card gives no lines.
+    cards of check_backlog.RELEASE_CARDS that stand on check_backlog.RELEASE_SLICE and count against the limits (no epic,
+    no task on its story), the dropped ones left out: a closed card of an earlier release still on the slice is no
+    release card. No release card gives no lines.
     """
     release = [i for i in items if i.get("slice") == check_backlog.RELEASE_SLICE and check_backlog.counts(i)
-               and not _dropped(i)]
+               and i["content"]["number"] in check_backlog.RELEASE_CARDS and not _dropped(i)]
     if not release:
         return []
-    left = [i for i in release if i["content"].get("state_reason") != COMPLETED]
+    left = [i for i in release if not _done(i)]
     free = sorted((i for i in left if not i.get("waiting on")),
                   key=lambda i: FINISH_FIRST.index(i["status"]) if i.get("status") in FINISH_FIRST else len(FINISH_FIRST))
+    words = ["%s %s%s%s" % (i.get("status") or "no stage", _short(i),
+                            " %d d" % age(i["status_changed"], today) if i.get("status_changed") else "",
+                            " (waits on %s)" % i["waiting on"] if i.get("waiting on") else "") for i in left]
     if free:
         first = free[0]
         nxt = "next: %s %s %s" % (_VERBS.get(first.get("status"), "finish"), first.get("status") or "no stage", _short(first))
     elif left:
-        nxt = "next: every open card of the release waits, see the waits"
+        nxt = "next: every open card of the release waits: " + ", ".join(words)
     else:
         nxt = ("next: every card of %s is Done — the PO walks it from the idea to a blinking LED, then tags it"
                % check_backlog.RELEASE_SLICE)
-    words = ["%s %s%s%s" % (i.get("status") or "no stage", _short(i),
-                            " %d d" % age(i["status_changed"], today) if i.get("status_changed") else "",
-                            " (waits on %s)" % i["waiting on"] if i.get("waiting on") else "") for i in left]
     return [nxt, "release %s: %d of %d done" % (check_backlog.RELEASE_SLICE, len(release) - len(left), len(release)),
             "  open: " + (", ".join(words) or "nothing")]
 
@@ -271,8 +277,9 @@ NEW_NAMED = 10
 
 def new_lines(items, since):
     """
-    The cards of spark's repository filed since the last close, and the bugs among them named apart as found (P1838): one
-    line, or none with no `since`. A card closed and not completed is counted nowhere.
+    The cards of spark's repository filed since the last close, the close day included, and the bugs among them named
+    apart as found (P1838): one line, or none with no `since`. A card closed as not planned or a duplicate is counted
+    nowhere.
     shortcut: `since` is a date and a close has no time, so the cards of the close day show again; read the close's
     `stamped` line if that confuses.
     """
@@ -283,13 +290,13 @@ def new_lines(items, since):
            and not _dropped(i)]
     bugs = [i for i in new if "bug" in i.get("labels", [])]
     cards = [i for i in new if i not in bugs]
+    said = "  filed since %s (the close day included): " % day
     if not new:
-        return ["  new since %s: nothing" % day]
+        return [said + "nothing"]
     named = ", ".join("#%s" % i["content"]["number"] for i in cards[:NEW_NAMED]) + (
         " and %d more" % (len(cards) - NEW_NAMED) if len(cards) > NEW_NAMED else "")
     found = "found %d bug%s: %s" % (len(bugs), "" if len(bugs) == 1 else "s", ", ".join(_short(i) for i in bugs)) if bugs else "found none"
-    return ["  new since %s: %d card%s%s, %s" % (day, len(cards), "" if len(cards) == 1 else "s",
-                                                 " (%s)" % named if cards else "", found)]
+    return [said + "%d card%s%s, %s" % (len(cards), "" if len(cards) == 1 else "s", " (%s)" % named if cards else "", found)]
 
 
 #: The file in the store that holds each walk of a phase, one JSON line each: {"step", "result", "at", "by"} (P1838 reads
@@ -304,43 +311,59 @@ _SHA = re.compile(r"[0-9a-f]{7,40}")
 
 
 def on_origin_main(commit):
-    """Whether `commit` is an ancestor of origin/main in this repository; false for a commit git does not know."""
+    """
+    Whether `commit` is an ancestor of origin/main in this repository: True (exit 0), False (exit 1), or None when git
+    could not say (exit 128 for an unknown sha or no origin/main, a missing git, a timeout): the walk line is then unread.
+    """
     root = Path(__file__).resolve().parent.parent
-    return subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", commit, "origin/main"],
-                          capture_output=True, timeout=STATUS_TIMEOUT).returncode == 0
+    try:
+        code = subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", commit, "origin/main"],
+                              capture_output=True, timeout=STATUS_TIMEOUT).returncode
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return {0: True, 1: False}.get(code)
 
 
 def last_walks(path, on_main=on_origin_main):
     """
-    ({phase: its last walk line}, the count of lines not read) from the walks file: a later line replaces an earlier one,
-    a missing file is no walk, and a line that is no JSON object with the four keys is counted, never dropped in silence.
-    A line whose commit is not on origin/main (`on_main(commit)`, a seam a test fakes) is skipped: a branch's walk counts
-    only after its merge (P1839, fix 2). A line with no commit, the PO's own walk, always counts.
+    ({phase: its last walk line}, the count of lines unreadable) from the walks file, the newest line of a phase first. A
+    missing file is no walk. A line that is no JSON object with the four keys, has a step that is no phase or an `at` that
+    is no text, or whose commit git could not place (`on_main(commit)` gives None) is counted, never dropped in silence.
+    A line whose commit is not on origin/main (`on_main` gives False; a seam a test fakes) is skipped: a branch's walk
+    counts only after its merge (P1839, fix 2). A line with no commit, the PO's own walk, always counts. `on_main` is
+    asked only for a line that would be its phase's last.
     """
-    last, unread = {}, 0
+    last, unreadable = {}, 0
     if not path.exists():
-        return last, unread
-    for text in path.read_text().splitlines():
+        return last, unreadable
+    for text in reversed(path.read_text().splitlines()):
         try:
             line = json.loads(text)
             walk = {key: line[key] for key in _WALK_KEYS}
             word = str(line.get("note") or "").split(" ")[0]
             commit = line.get("commit") or (word if _SHA.fullmatch(word) else None)
+            if walk["step"] not in PHASES or not isinstance(walk["at"], str):
+                raise ValueError(text)
         except (ValueError, KeyError, TypeError, AttributeError):
-            unread += 1
+            unreadable += 1
             continue
-        if not commit or on_main(commit):
+        if walk["step"] in last:
+            continue
+        counts = True if not commit else on_main(commit)
+        if counts is None:
+            unreadable += 1
+        elif counts:
             last[walk["step"]] = walk
-    return last, unread
+    return last, unreadable
 
 
-def walk_lines(last, unread):
-    """The last walk of each phase in the journey's order, then the phases never walked; a '!' when one did not pass or a line was unread."""
+def walk_lines(last, unreadable):
+    """The last walk of each phase in the journey's order, then the phases never walked; a '!' when one did not pass or a line was unreadable."""
     walked = ["%s %s %s (%s)" % (step, last[step]["at"][:10], last[step]["result"], last[step]["by"])
               for step in PHASES if step in last]
     never = [step for step in PHASES if step not in last]
-    said = walked + (["never: " + ", ".join(never)] if never else []) + (["%d lines unread" % unread] if unread else [])
-    bad = unread or any(walk["result"] != "passed" for walk in last.values())
+    said = walked + (["never: " + ", ".join(never)] if never else []) + (["%d lines unread" % unreadable] if unreadable else [])
+    bad = unreadable or any(walk["result"] != "passed" for walk in last.values())
     return [("  ! " if bad else "  ") + "last walked: " + ", ".join(said)]
 
 
@@ -749,8 +772,11 @@ STATUS_HELP = ("print the state of both boards: the gate's verdict, the cards in
                "'last retro: R11, D days ago' names the newest retro in scrum/RETROSPECTIVES.md. Each is marked '!' "
                "when it puts the close at risk or could not be read (could-not-run). "
                "Above 'in flight', one view of the release from the same board read (P1838): 'next:' the open card nearest Done that "
-               "waits on nobody, 'release …: D of N done' with its open cards, 'new since <last close>' the cards filed "
-               "since and the bugs found among them, and 'last walked' each phase's last walk, read from walks.jsonl in the store. "
+               "waits on nobody, 'release …: D of N done' with its open cards (the cards of check_backlog.RELEASE_CARDS on the "
+               "release's slice), 'filed since <last close>' the cards filed since, the close day included, and the bugs found "
+               "among them, and 'last walked' each phase's last walk, read from walks.jsonl in the store: a walk counts once "
+               "its commit is on origin/main. A block that cannot run says '! <block>: could-not-run — <cause>' and hides no "
+               "other. The missing-close '!' line moves above 'next:' when the view shows. "
                "With under 10 GB free in the temp folder's disk, a last line "
                "'disk: low — …' says so. It always exits 0, since a session start must never fail")
 CLOSE_HELP = ("post the day's one status update to spark's board: the line, then what is in flight and what waits on the "
@@ -833,7 +859,7 @@ def main(argv=None, ask=None):
             print("\n".join(status_lines(boards, prs, closes, work_days(args.when_in or [os.getcwd()], since), today,
                                          bin_why=bin_why or "no bin board was given", disk=disk,
                                          inflow_and_retro=seen, since=since,
-                                         walked=lambda: last_walks(store.home() / WALKS))))
+                                         walked=lambda: last_walks(store.home() / WALKS, on_main=on_origin_main))))
         except Exception as broken:  # a session start must never fail (the spec, §2); W1: a look not made is could-not-run
             print("board: could-not-run — %s" % (broken or type(broken).__name__))
             if disk:

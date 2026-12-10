@@ -80,6 +80,9 @@ LIMITS = {"Discovery": 2, "Design": 4, "Review": 3}
 STAGES = ("Idea", "Discovery", "Design", "Ready", "Build", "Review", "Done")
 #: The board's Slice of the release being built (P1838's status reads it; P1837's guard reads it too).
 RELEASE_SLICE = "v0.10 The basic journey"
+#: The cards of the release, by issue number (the PO, 2026-12-10: the frozen ten and the tooling cards): a closed card of an
+#: earlier release still on the slice, or a card outside the freeze, is no release card. P1837 reads the same set.
+RELEASE_CARDS = frozenset({2477, 2480, 2497, 2616, 2482, 2609, 1816, 1826, 2628, 2629, 2630, 2634})
 IN_FLIGHT = ("Discovery", "Design", "Build", "Review")
 #: From the commitment on (Ready, Build, Review) a card carries its Needed by and slice; in Idea, Discovery and Design
 #: it decides whether to build, and the PO's order into Ready is what commits. P146, docs/2026-10-06-process-design.md:

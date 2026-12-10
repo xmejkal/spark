@@ -9,6 +9,7 @@ import json
 import sys
 import tempfile
 import unittest
+import types
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
@@ -19,6 +20,26 @@ import board  # noqa: E402
 import check_backlog  # noqa: E402
 
 TODAY = dt.date(2026, 12, 10)
+CARDS = frozenset(range(1, 50))  # the release's cards in these tests: numbers 1 to 49
+
+
+def setUpModule():
+    global _kept
+    _kept = check_backlog.RELEASE_CARDS
+    check_backlog.RELEASE_CARDS = CARDS
+
+
+def tearDownModule():
+    check_backlog.RELEASE_CARDS = _kept
+
+
+def git_says(code):
+    """A stand-in for subprocess.run that exits with `code`, or raises it when it is an exception."""
+    def run(*args, **kwargs):
+        if isinstance(code, Exception):
+            raise code
+        return types.SimpleNamespace(returncode=code)
+    return run
 SLICE = check_backlog.RELEASE_SLICE
 
 
@@ -62,9 +83,25 @@ class TheReleaseTest(unittest.TestCase):
         self.assertEqual(lines, ["next: every card of %s is Done — the PO walks it from the idea to a blinking LED, then tags it"
                                  % SLICE, "release %s: 1 of 1 done" % SLICE, "  open: nothing"])
 
-    def test_every_open_card_waits(self):
+    def test_every_open_card_waits_and_the_line_names_them(self):
         lines = self.lines(card(1, "P1 — a", "Build", waiting="the PO"), done(2, "P2 — b"))
-        self.assertEqual(lines[0], "next: every open card of the release waits, see the waits")
+        self.assertEqual(lines[0], "next: every open card of the release waits: Build P1 (#1) 1 d (waits on the PO)")
+
+    def test_a_card_outside_the_release_cards_is_no_release_card_though_it_stands_on_the_slice(self):
+        # P1838 review R1: a closed card of an earlier release still on the slice, and a card outside the freeze.
+        lines = self.lines(done(1, "P1 — a"), done(90, "P90 — old release"), card(91, "P91 — outside", "Build"))
+        self.assertEqual(lines[1], "release %s: 1 of 1 done" % SLICE)
+
+    def test_a_card_with_status_done_is_done_though_its_issue_is_open(self):
+        # R2: the header counts Status Done as done, so the release lines do.
+        lines = self.lines(card(1, "P1 — a", "Done"), card(2, "P2 — b", "Build"))
+        self.assertEqual(lines[1:], ["release %s: 1 of 2 done" % SLICE, "  open: Build P2 (#2) 1 d"])
+
+    def test_a_closed_card_with_no_reason_is_done_and_a_duplicate_is_dropped(self):
+        # R3: only NOT_PLANNED and DUPLICATE are no completion.
+        lines = self.lines(card(1, "P1 — a", "Review", closed=True, reason=None), card(2, "P2 — b", "Done", closed=True, reason="DUPLICATE"),
+                           card(3, "P3 — c", "Build"))
+        self.assertEqual(lines[1:], ["release %s: 1 of 2 done" % SLICE, "  open: Build P3 (#3) 1 d"])
 
     def test_no_release_card_gives_no_lines(self):
         self.assertEqual(self.lines(card(1, "P1 — a", "Build", slice_="10 The store")), [])
@@ -88,18 +125,18 @@ class TheNewCardsTest(unittest.TestCase):
     def test_a_card_of_the_close_day_is_new_and_one_of_the_day_before_is_not(self):
         lines = self.line(card(1, "P1 — a", "Idea", created="2026-12-09T00:00:00Z"),
                           card(2, "P2 — b", "Idea", created="2026-12-08T23:59:59Z"))
-        self.assertEqual(lines, ["  new since 2026-12-09: 1 card (#1), found none"])
+        self.assertEqual(lines, ["  filed since 2026-12-09 (the close day included): 1 card (#1), found none"])
 
     def test_a_bug_is_named_as_found_and_is_not_in_the_card_count(self):
         lines = self.line(card(1, "P1 — a", "Idea", created="2026-12-10T08:00:00Z"),
                           card(2, "P2 — bug", "Idea", labels=("bug",), created="2026-12-10T08:00:00Z"))
-        self.assertEqual(lines, ["  new since 2026-12-09: 1 card (#1), found 1 bug: P2 (#2)"])
+        self.assertEqual(lines, ["  filed since 2026-12-09 (the close day included): 1 card (#1), found 1 bug: P2 (#2)"])
 
     def test_a_card_of_another_repository_or_with_no_date_or_dropped_is_not_counted(self):
         lines = self.line(card(1, "B1 — a", "Idea", repo="sisuo-brain-transplant", created="2026-12-10T08:00:00Z"),
                           card(2, "P2 — b", "Idea", created=None),
                           card(3, "P3 — c", "Done", created="2026-12-10T08:00:00Z", closed=True, reason="NOT_PLANNED"))
-        self.assertEqual(lines, ["  new since 2026-12-09: nothing"])
+        self.assertEqual(lines, ["  filed since 2026-12-09 (the close day included): nothing"])
 
     def test_only_the_first_ten_numbers_are_listed(self):
         cards = [card(n, "P%d — a" % n, "Idea", created="2026-12-10T08:00:00Z") for n in range(1, 13)]
@@ -155,6 +192,36 @@ class TheWalksTest(unittest.TestCase):
               walk("build", "passed"))
         last, unread = board.last_walks(self.path, on_main=lambda commit: commit == merged)
         self.assertEqual((sorted(last), unread), (["build", "idea"], 0))
+
+    def test_a_commit_git_cannot_place_makes_the_line_unread_not_skipped(self):
+        # R4: exit 128 (an unknown sha, no origin/main) is unknown, never "not on main".
+        write(self.path, dict(walk("idea", "passed"), commit="d" * 40))
+        last, unreadable = board.last_walks(self.path, on_main=lambda commit: None)
+        self.assertEqual((last, unreadable), ({}, 1))
+
+    def test_on_origin_main_reads_git_s_exit_code(self):
+        kept = board.subprocess.run
+        try:
+            for code, said in ((0, True), (1, False), (128, None), (OSError("no git"), None)):
+                board.subprocess.run = git_says(code)
+                self.assertIs(board.on_origin_main("a" * 40), said, code)
+        finally:
+            board.subprocess.run = kept
+
+    def test_a_step_that_is_no_phase_or_an_at_that_is_no_text_is_one_unread_line_and_no_crash(self):
+        # R5
+        write(self.path, walk("idea", "passed"), walk("bogus", "passed"), walk("needs", "passed", at=5), walk("parts", "passed", at=None))
+        last, unreadable = board.last_walks(self.path)
+        self.assertEqual((sorted(last), unreadable), (["idea"], 3))
+        self.assertTrue(self.line().endswith(", 3 lines unread"))
+
+    def test_git_is_asked_only_for_the_newest_line_of_a_phase_that_has_a_commit(self):
+        # L4: a settled phase's older lines cost no git call.
+        write(self.path, dict(walk("idea", "failed"), commit="e" * 40), dict(walk("idea", "passed"), commit="f" * 40),
+              dict(walk("idea", "passed"), commit="1" * 40))
+        asked = []
+        last, unreadable = board.last_walks(self.path, on_main=lambda commit: asked.append(commit) or commit == "f" * 40)
+        self.assertEqual((asked, last["idea"]["result"], unreadable), (["1" * 40, "f" * 40], "passed", 0))
 
     def test_a_file_that_cannot_be_read_says_could_not_run_for_this_block_only(self):
         self.path.mkdir()  # a folder where the file should be
