@@ -2014,6 +2014,13 @@ class TheStationLineTest(unittest.TestCase):
         self.assertEqual(rule[('.stations>[data-place="later"]::before', "border-top")], "2px dashed var(--muted)")
         self.assertEqual(rule[(".stations>li:first-child::before", "content")], "none")
 
+    def test_a_mark_is_a_circle_on_the_line_and_a_now_mark_is_filled(self):
+        rule = {(selector, prop): value for selector, prop, value in declarations(page_style(station_page(TWO_JOBS)))}
+        self.assertEqual(rule[(".stations .mark", "z-index")], "1")  # above the line of the next station
+        self.assertEqual(rule[(".stations .mark", "border")], "2px solid var(--ink)")
+        self.assertEqual(rule[('.stations [data-place="later"] .mark', "border")], "2px dashed var(--muted)")
+        self.assertEqual(rule[(".stations [aria-current] .mark", "background")], "var(--ink)")
+
     def test_on_a_phone_the_names_are_clipped_the_marks_small_and_the_caption_shown(self):
         style = page_style(station_page(TWO_JOBS))
         phone = re.search(r"@media \(max-width: 600px\)\{((?:[^{}]+\{[^{}]*\})+)\}", style).group(1)
