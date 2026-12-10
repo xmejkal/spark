@@ -452,6 +452,17 @@ class OneWriterAtATimeTest(unittest.TestCase):
         self.assertEqual(writer.wait(timeout=60), 0)
         self.assertTrue((self.home / "drawer" / "a-probe.json").exists())
 
+    def test_init_waits_while_another_holds_the_store_so_no_project_drops_off_the_list(self):
+        """P1812: init reads the list and writes it whole, so it is one writer of the store."""
+        project = Path(tempfile.mkdtemp()).resolve()
+        with store.locked():
+            writer = subprocess.Popen([sys.executable, str(SCRIPTS / "init_project.py"), "--project", str(project)],
+                                      env=dict(os.environ), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            time.sleep(1.5)
+            self.assertEqual(store.projects(), {}, "it listed the project while another held the store")
+        self.assertEqual(writer.wait(timeout=60), 0)
+        self.assertEqual(store.projects(), {project.name: project})
+
     def test_a_writer_with_another_temp_folder_waits_for_the_same_store(self):
         """P922: the lock is the store's, so a process with another TMPDIR (cron, `env -i`, a tool's child) shares it."""
         given = Path(tempfile.mkdtemp()) / "entries.json"
