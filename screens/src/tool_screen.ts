@@ -323,7 +323,9 @@ export function formOf(doc: Document, words: Record<string, string | undefined>,
   for (const field of fields) {
     const id = "field-" + field.name;
     const hint = field.kind === "lines" ? [field.item, words.lines].filter(Boolean).join(", ") : field.kind === "json" ? field.item ?? words.json ?? "" : "";
-    const label = el("label", [field.label, hint].filter(Boolean).join(" — ") + (field.required ? " *" : ""));
+    const label = el("label", field.label);
+    if (hint) label.append(el("span", (field.label ? " — " : "") + hint, "hint")); // P1807: the help is one muted, smaller line; no dash with no label
+    if (field.required) label.append(" *");
     label.htmlFor = id;
     let input: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
     if (field.kind === "select") {

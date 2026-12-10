@@ -122,6 +122,7 @@ test("Run the checks again then Cancel brings the last answer back (P1790)", asy
   withData(p, "designCancel")[0].click();
   await settle();
   expect(p.root.find("verdict-line").length).toBe(1);
+  expect(p.root.find("verdict-box")[0].children.length).toBeGreaterThan(0); // P1807: both lines stand in the one dark box
   expect(withData(p, "designAgain").length).toBe(1);
 });
 

@@ -1,0 +1,80 @@
+[
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "the For developers link is the browser's blue (P1807)",
+  "find": "#journey a { color: var(--ink);",
+  "replace": "#journey a { color: #0000EE;"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "no gap after the drawer button (P1807)",
+  "find": "#journey .home-dev { margin-left: var(--space-l); }",
+  "replace": "#journey .home-dev { margin-left: 0; }"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "a field has no border (P1807)",
+  "find": "border: 1px solid var(--edge);",
+  "replace": "border: 0;"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "a field has square corners (P1807)",
+  "find": "padding: 6px 10px; border: 1px solid var(--edge); border-radius: var(--radius-button);",
+  "replace": "padding: 6px 10px; border: 1px solid var(--edge); border-radius: 0;"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "a field has no focus ring (P1807)",
+  "find": "#journey :is(a, button, input, select, textarea, summary):focus-visible",
+  "replace": "#journey :is(a, button, summary):focus-visible"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "the main action is not filled dark (P1807)",
+  "find": "{ background: var(--ink); border-color: var(--ink); color: #FFFFFF; }",
+  "replace": "{ background: #FFFFFF; border-color: var(--ink); color: #FFFFFF; }"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "a refusal is not red (P1807)",
+  "find": "#journey .outcome.problems, #journey .outcome.could-not-run, #journey .refusal {",
+  "replace": "#journey .outcome.problems, #journey .outcome.could-not-run {"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "the focus ring is too faint to see (P1807)",
+  "find": "--focus: #0F766E;",
+  "replace": "--focus: #9AA0A8;"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "the design verdict is not a dark box (P1807)",
+  "find": "#journey .verdict-box { margin: 0 0 8px; padding: 8px 12px; border-radius: var(--radius-button); background: var(--ink);",
+  "replace": "#journey .verdict-box { margin: 0 0 8px; padding: 8px 12px; border-radius: var(--radius-button); background: transparent;"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "the removal's two buttons touch (P1807)",
+  "find": "#journey .removal button + button { margin-left: 8px; }",
+  "replace": "#journey .removal button + button { margin-left: 0; }"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "the drawer's count field loses its small padding (P1807)",
+  "find": "#journey .drawer-step input { width: 4em; padding: 6px 4px; }",
+  "replace": "#journey .drawer-step input { width: 4em; }"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "a field's help is not muted (P1807)",
+  "find": "#journey .field .hint { color: var(--muted);",
+  "replace": "#journey .field .hint { color: var(--ink);"
+ },
+ {
+  "file": "screens/shells/viewer.css",
+  "name": "a button's rim is a literal again (P1807)",
+  "find": "border: 1px solid var(--border-button); border-radius: var(--radius-button);",
+  "replace": "border: 1px solid #C9C3B6; border-radius: var(--radius-button);"
+ }
+]
