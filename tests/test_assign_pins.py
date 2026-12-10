@@ -403,7 +403,7 @@ class TheDocumentedInvocationTest(unittest.TestCase):
         rows = json.loads(out)["unverified"]
         (outline,) = [row for row in rows if row["fact"] == "body_mm"]
         self.assertEqual((outline["part"], outline["write"], outline["assumed"]),
-                         ("speaker-terminal", "body_mm", {"width": 7.9, "height": 5.8}))
+                         ("speaker-terminal", "body_mm", {"width": 5.9, "height": 4.5}))
         self.assertIn("    speaker-terminal.body_mm", self._main(["requirements.json"], root)[1])
 
     def test_malformed_requirements_are_could_not_run_not_a_traceback(self):

@@ -771,6 +771,12 @@ class ASpeakerTerminalEndsTheAmplifiersNetsTest(unittest.TestCase):
                 self.assertEqual(power_rails.net_for({"pin": "X", "rail": "speaker", "direction": "in", "polarity": polarity}), net)
         self.assertEqual(power_rails.net_for({"pin": "X", "rail": "speaker", "direction": "in"}), "SPEAKER")
 
+    def test_the_jst_ph_2_pin_header_is_5_9_wide_and_4_5_deep_as_the_layout_reads_it(self):
+        # P1335: JST's drawing, B2B-PH-K-S (page 3 of 5); 7.9 x 5.8 was the 3-pin header and the PHR-2 plug.
+        for part_id in ("jst-ph-2-power-inlet", "speaker-terminal"):
+            with self.subTest(part=part_id):
+                self.assertEqual(board_components.body_of(part_records.load(part_id)), (5.9, 4.5))
+
     def test_the_terminal_receives_both_outputs_and_nothing_is_left_unrouted(self):
         part_list = [part_records.load("max98357a-dfr0954"), part_records.load("speaker-terminal")]
         self.assertEqual([power_rails.net_for(supply) for supply in part_list[1]["power"]], ["SPEAKER_P", "SPEAKER_N"])

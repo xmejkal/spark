@@ -31,10 +31,13 @@
   },
   "footprint": "jst_ph_2",
   "body_mm": {
-    "width": 7.9,
-    "height": 5.8,
+    "width": 5.9,
+    "height": 4.5,
     "verified": true,
-    "source": "JST PH series drawing, B2B-PH-K-S: 7.9 mm across the 2-pin housing, 5.8 mm deep including the latch"
+    "source": "JST PH series drawing, page 3 of 5, header B2B-PH-K-S (top entry, 2 circuits): 5.9 mm across (dimension B), 4.5 mm deep. Read by spark on 2026-12-10 from the kept PDF.",
+    "cites": {
+      "document": "jst-ph-series-drawing"
+    }
   },
   "host_requirements": [
     "Size the inlet for the STALL current, not the running current. A lid motor stalls every time something blocks it, and JST PH is rated 2 A per contact.",
@@ -56,5 +59,15 @@
   },
   "simulation": {
     "skip": "a connector is wiring, not a part to simulate; the simulator powers the board itself"
+  },
+  "documents": {
+    "jst-ph-series-drawing": {
+      "url": "https://www.jst-mfg.com/product/pdf/eng/ePH.pdf",
+      "sha256": "447624f4f2f7d37c58c1eaa7ee314ad757fe7aff48f6186491ef6f69fbc00b96",
+      "file": "ePH.pdf",
+      "retrieved": "2026-11-27",
+      "title": "PH CONNECTOR",
+      "version": null
+    }
   }
 }
