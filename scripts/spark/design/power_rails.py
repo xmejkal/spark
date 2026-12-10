@@ -394,8 +394,8 @@ def mcu_power_nets(board, part_list):
     something on this board drives that rail, and that condition is the whole of backlog P29.
 
     Both halves have cost a board. Wiring a receiving pad unconditionally puts a net with one
-    member on every design that has no such supply — and on the FireBeetle it would carry the USB
-    5 V out to whatever is on the rail, which is how 5 V reaches a 3.3 V part. Never wiring it is
+    member on every design that has no such supply — and on the FireBeetle it would carry VSYS
+    (3.6-4.5 V on USB) out to whatever is on the rail, which is how 4 V reaches a 3.3 V part. Never wiring it is
     what shipped until 2026-09-30: the irrigation controller's buck record says "Feeds the
     FireBeetle's 5 V/VCC input and the sensors", and the generated board had no such trace. Its
     processor was fed by nothing, on a board that built, routed and reported no error.

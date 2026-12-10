@@ -326,7 +326,7 @@ def mcu_power_lines(board, part_list, rules, unjustified):
             # whether it was reasoned about or forgotten, and one of those two is a fault.
             lines.append("    {/* Mcu.%s receives net.%s and NOTHING ON THIS BOARD DRIVES that" % (inert(pad), inert(net)))
             lines.append("        rail, so it is left open — on this module that pad is then a")
-            lines.append("        source, carrying USB power out. Add a regulator or an inlet")
+            lines.append("        source, carrying VSYS out. Add a regulator or an inlet")
             lines.append("        whose record declares an output on that rail to feed it. */}")
             continue
         lines.append(power_trace("Mcu", pad, net, rules, unjustified=unjustified))

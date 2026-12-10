@@ -45,7 +45,7 @@ export default () => (
     <trace from=".Mcu > .GND3" to="net.GND" />
     {/* Mcu.VCC receives net.V5V and NOTHING ON THIS BOARD DRIVES that
         rail, so it is left open — on this module that pad is then a
-        source, carrying USB power out. Add a regulator or an inlet
+        source, carrying VSYS out. Add a regulator or an inlet
         whose record declares an output on that rail to feed it. */}
     <trace from=".TactileButton > .B" to="net.GND" />  {/* Pressed pulls the GPIO to ground, so the pin idles HIGH on a pull-up and reads 0 when pressed. THIS IS A DESIGN DECISION WITH A CONSEQUENCE: see host_requirements. */}
     <trace from=".LedRed5mm > .K" to="net.GND" />  {/* Cathode to the board's ground. The current through it is the series resistor's, at most a few mA here; this pin is the return, not a supply input. */}

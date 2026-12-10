@@ -1745,5 +1745,20 @@ class AnOutputThatEndsInTheModulesOwnSocketTest(unittest.TestCase):
             self.assertEqual(tsx.count('to="net.%s"' % net), 2)
         self.assertNotIn("own socket", tsx)
 
+class VccIsVsysTest(unittest.TestCase):
+    """P139 #73: the FireBeetle's VCC pad is VSYS (3.6-4.5 V on USB), never the USB 5 V."""
+
+    WRONG = re.compile(r"USB 5 V (OUT|rail)|USB power out|carry the\s+USB|VCC reaches VSYS")
+
+    def test_the_four_wrong_phrases_are_gone_and_vcc_names_vsys(self):
+        for rel in ("boards", "scripts"):
+            for f in (ROOT / rel).rglob("*"):
+                if f.suffix in (".py", ".json") and f.is_file():
+                    self.assertIsNone(self.WRONG.search(f.read_text()), f)
+        board = json.loads((ROOT / "boards/firebeetle2-esp32s3.json").read_text())
+        self.assertIn("VSYS", board["power_pads"]["VCC"]["//"])
+        self.assertIn("VSYS reaches VCC", board["power"]["vcc_is_not_tied_to_vsys"]["note"])
+
+
 if __name__ == "__main__":
     unittest.main()
