@@ -463,6 +463,16 @@ class OneWriterAtATimeTest(unittest.TestCase):
         self.assertEqual(writer.wait(timeout=60), 0)
         self.assertIn("my-sim", json.loads((self.home / "tools.json").read_text()))
 
+    def test_a_project_s_own_tool_choice_needs_no_store(self):
+        """P1817: the lock is the store's, so a choice that writes a project's own file works while the store cannot be made."""
+        not_a_folder, project = Path(tempfile.mkdtemp()) / "file", Path(tempfile.mkdtemp())
+        not_a_folder.write_text("x")
+        ran = subprocess.run([sys.executable, str(SCRIPTS / "tools.py"), "--project", str(project), "--new",
+                              'my-sim={"kind": "path", "exe": "my-sim", "meets": []}'],
+                             env=dict(os.environ, SPARK_HOME=str(not_a_folder)), capture_output=True, text=True, timeout=60)
+        self.assertEqual(ran.returncode, 0, ran.stderr)
+        self.assertIn("my-sim", json.loads((project / ".spark" / "tools.json").read_text()))
+
     def test_a_tool_choice_the_store_refuses_is_one_sentence_not_a_traceback(self):
         """P1817: the choice takes the store's lock, so a store that cannot be made is a refusal tools.py answers."""
         not_a_folder = Path(tempfile.mkdtemp()) / "file"

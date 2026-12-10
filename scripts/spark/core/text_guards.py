@@ -4,7 +4,11 @@ for the store, `kept_reason` for a passed-over reason the history keeps, `one_li
 It imports nothing of spark, so every reader can use it (rule U1 of `tests/test_architecture.py`).
 """
 
+import os
 import re
+from pathlib import Path
+
+from spark.core.part_name import PART_SUFFIX
 
 
 # --- MVP ---
@@ -23,6 +27,26 @@ TAGS_MAX = 12
 #: `//` ends at U+2028 and U+2029 too, and U+0085 is one to editors. Any other control character, such as NUL, stops the file
 #: from compiling. A lone surrogate stops it from being written as UTF-8. Not `CONTROL`: a comment holds a bidi mark.
 COMMENT_UNSAFE = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029\ud800-\udfff]")
+
+#: The most bytes a file name holds: what ext4, APFS and most file systems allow.
+FILE_NAME_MAX_BYTES = 255
+
+
+def file_name_problem(name):
+    """
+    Why `name` is not a plain file name — one name in the folder it is written to, not a path out of it, with no control
+    character in it and short enough to be kept (`name.part` is written first) — or None when it is one. `keep` refuses such
+    a name; a caller that knows its names before it starts (`--fetch` and a dry run do) asks first, so one bad name stops
+    everything rather than the work half done."""
+    if Path(name).name != name or name in ("", ".", ".."):
+        return "%r is not a file name, so it could leave the store's sources" % name
+    if CONTROL.search(name):
+        return "%r has a control character in it, so it is not a file name" % name
+    size = len(os.fsencode(name + PART_SUFFIX))
+    if size > FILE_NAME_MAX_BYTES:
+        return ("%r is too long a file name to keep: with its %s it comes to %d bytes, and a file name holds at most %d"
+                % (name[:40] + "…", PART_SUFFIX, size, FILE_NAME_MAX_BYTES))
+    return None
 
 
 def printable(text):

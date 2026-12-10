@@ -89,7 +89,7 @@ class AnswerOperation(Operation):
     def before_lock(self, outside, values):
         """The values a run gathers before it takes the store's lock (P1817), for `build_answer` alone: work that waits
         on the world, such as a download, never holds the store. The fingerprint is of the call's `values`, not these. A
-        refusal here is answered as one from `build_answer`. None by default."""
+        refusal here is answered as one from `build_answer`. Nothing by default."""
         return {}
 
     def build_answer(self, **values):

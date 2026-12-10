@@ -33,12 +33,9 @@ class FetchDocuments(PartOperation):
                  ANSWER_ARGUMENTS["project"], ANSWER_ARGUMENTS["dry_run"], COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS, WRITES, FETCHES)
 
-    def __init__(self, fetch=None):
-        self._fetch = fetch
-
     def before_lock(self, outside, values):
         """Download each cited file before the store's lock (P1817): the bytes, or the store's refusal of one, by URL."""
-        return {"downloaded": {} if values["dry_run"] else datasheets.download_documents(values["part_id"], values["project"], self._fetch)}
+        return {"downloaded": {} if values["dry_run"] else datasheets.download_documents(values["part_id"], values["project"])}
 
     def answer_refusal(self, broken, values):
         """A record of spark's library is the one shared problem, with its sentence and fix (P964)."""

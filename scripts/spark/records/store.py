@@ -28,7 +28,7 @@ from spark.records import records_codes
 from spark.core.part_name import PART_SUFFIX, clear_dead_parts, part_of
 from spark.core import outcomes
 from spark.core.errors import CodedMessageError
-from spark.core.text_guards import CONTROL
+from spark.core.text_guards import FILE_NAME_MAX_BYTES, file_name_problem  # noqa: F401  (moved there; kept here as `store.file_name_problem`)
 
 try:
     import fcntl
@@ -153,9 +153,6 @@ PRIVATE = ("drawer", "drawer-import", "shelf", "projects", "history", "boards", 
 
 #: A key names one file inside a place, and only that: lower-case letters, digits and '-'.
 PLAIN = re.compile(r"[a-z0-9][a-z0-9-]*")
-
-#: The most bytes a file name holds: what ext4, APFS and most file systems allow.
-FILE_NAME_MAX_BYTES = 255
 
 #: The only URL schemes spark's one door opens (§6.5), for a cited URL and for every redirect it follows. A `file:`, `ftp:`
 #: or `data:` URL — or a redirect to one — is how a hostile source would read the person's files or reach a server of its
@@ -371,6 +368,11 @@ def locked():
         os.close(held)
 
 
+def locked_for(path):
+    """`locked()` when `path` is a file of the store, else nothing to hold: a project's own file needs no store (P1817)."""
+    return locked() if home().resolve() in Path(path).resolve().parents else contextlib.nullcontext()
+
+
 def require_plain_key(name, key):
     """StoreError `key_not_plain` for a `key` of the place `name` that is not plain. None passes: a place that is one file."""
     if key is not None and not PLAIN.fullmatch(key):
@@ -565,23 +567,6 @@ def fetch(url, method="GET", max_bytes=DOWNLOAD_MAX_BYTES):
         raise StoreError("%s is larger than %d MB, the most spark downloads, so it was not downloaded", url,
                          max_bytes // (1024 * 1024), code=records_codes.DOCUMENT_TOO_LARGE)
     return body
-
-
-def file_name_problem(name):
-    """
-    Why `name` is not a plain file name — one name in the folder it is written to, not a path out of it, with no control
-    character in it and short enough to be kept (`name.part` is written first) — or None when it is one. `keep` refuses such
-    a name; a caller that knows its names before it starts (`--fetch` and a dry run do) asks first, so one bad name stops
-    everything rather than the work half done."""
-    if Path(name).name != name or name in ("", ".", ".."):
-        return "%r is not a file name, so it could leave the store's sources" % name
-    if CONTROL.search(name):
-        return "%r has a control character in it, so it is not a file name" % name
-    size = len(os.fsencode(name + PART_SUFFIX))
-    if size > FILE_NAME_MAX_BYTES:
-        return ("%r is too long a file name to keep: with its %s it comes to %d bytes, and a file name holds at most %d"
-                % (name[:40] + "…", PART_SUFFIX, size, FILE_NAME_MAX_BYTES))
-    return None
 
 
 def keep(payload, name):

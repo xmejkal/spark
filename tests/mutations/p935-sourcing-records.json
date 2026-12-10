@@ -68,7 +68,7 @@
  {
   "file": "scripts/spark/sourcing/research/research_source.py",
   "name": "a page that does not answer takes the store's fix, not the source's",
-  "find": "return SparkError(\"%s\", error, code=error.code, fix=cls.RETRY_FIX)",
+  "find": "return SparkError(\"%s\", error, code=error.code, fix=records_codes.DOCUMENT_TOO_LARGE.fix if error.code == records_codes.DOCUMENT_TOO_LARGE else cls.RETRY_FIX)",
   "replace": "return SparkError(\"%s\", error, code=error.code)"
  },
  {

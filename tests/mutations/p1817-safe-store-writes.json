@@ -50,7 +50,7 @@
  {
   "file": "scripts/spark/records/tool_finder.py",
   "name": "P1817: a tool choice is written without the store's lock (test_store: a tool choice waits)",
-  "find": "    with store.locked():  # P1817",
+  "find": "    with store.locked_for(where):  # P1817",
   "replace": "    if True:  # P1817"
  },
  {
@@ -70,5 +70,23 @@
   "name": "P1817: tools.py answers a store's refusal with a traceback (test_store: one sentence not a traceback)",
   "find": "except CodedMessageError as problem:",
   "replace": "except SystemExit as problem:"
+ },
+ {
+  "file": "scripts/spark/sourcing/write_skeleton.py",
+  "name": "P1817: a skeleton is written in place (test_architecture: the T1 file-write entry is gone)",
+  "find": "store.write_file(target, json.dumps(",
+  "replace": "target.write_text(json.dumps("
+ },
+ {
+  "file": "scripts/spark/records/store.py",
+  "name": "P1817: a project's own file takes the store's lock (test_store: a project's own tool choice needs no store)",
+  "find": "    return locked() if home().resolve() in Path(path).resolve().parents else contextlib.nullcontext()",
+  "replace": "    return locked()"
+ },
+ {
+  "file": "scripts/spark/sourcing/research/research_source.py",
+  "name": "P1817: a file over the cap says to run again (test_research: keeps its codes fix)",
+  "find": "fix=records_codes.DOCUMENT_TOO_LARGE.fix if error.code == records_codes.DOCUMENT_TOO_LARGE else cls.RETRY_FIX",
+  "replace": "fix=cls.RETRY_FIX"
  }
 ]

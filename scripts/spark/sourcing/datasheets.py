@@ -390,15 +390,15 @@ def fetch_documents(part_id, project=None, fetch=None):
     return documents
 
 
-def download_documents(part_id, project=None, fetch=None):
+def download_documents(part_id, project=None):
     """{url: bytes, or the StoreError that refused it} for each document `--fetch` keeps, downloaded with no lock held
-    (P1817); `fetch_documents` keeps them under the lock. `fetch(url) -> bytes` raises a StoreError as `store.fetch` does
-    (None: `store.fetch`, looked up at the call, so a test's stand-in is obeyed)."""
+    (P1817); `fetch_documents` keeps them under the lock. It holds every cited file in memory until then, up to 50 MiB
+    each. `store.fetch` is looked up at the call, so a test's stand-in is obeyed."""
     path, _ = fetch_home(part_id, project)
     downloaded = {}
     for url, _ in fetch_plan(json.loads(path.read_text())):
         try:
-            downloaded[url] = (fetch or store.fetch)(url)
+            downloaded[url] = store.fetch(url)
         except store.StoreError as refused:
             downloaded[url] = refused
     return downloaded

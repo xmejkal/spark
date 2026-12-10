@@ -4354,6 +4354,12 @@ class TheGoalOperationsRunOnTheCoreTest(unittest.TestCase):
                          (1, ["http://127.0.0.1:9/ds.pdf"], "http://127.0.0.1:9/ds.pdf", "url_unreachable"))
         self.assertEqual(said["data"]["documents"], {})
 
+    def stand_in_for_the_door(self, stand_in):
+        """`store.fetch` is what `download_documents` looks up at the call, so a test replaces it for one test (no mock.patch, T2)."""
+        real = store.fetch
+        store.fetch = stand_in
+        self.addCleanup(setattr, store, "fetch", real)
+
     def test_fetch_downloads_while_another_holds_the_store_and_keeps_once_it_lets_go(self):
         # P1817: the download waits on the world, so it runs before the store's lock; the keeping runs under it
         import threading
@@ -4361,16 +4367,16 @@ class TheGoalOperationsRunOnTheCoreTest(unittest.TestCase):
         home = Path(tempfile.mkdtemp()); project = Path(tempfile.mkdtemp()); (project / "parts").mkdir()
         url = "https://v.example/ds.pdf"
         (project / "parts" / "x-led.json").write_text(json.dumps(part("x-led", sources=[url], documents={})))
-        reached, done, results = threading.Event(), threading.Event(), []
+        reached, results = threading.Event(), []
 
-        def fake(asked):
+        def fake(asked, method="GET"):
             reached.set()
             return b"%PDF"
+        self.stand_in_for_the_door(fake)
 
         def fetching():
             with in_store(home):
-                results.append(FetchDocuments(fetch=fake).run(outside=None, part_id="x-led", project=project, dry_run=False))
-            done.set()
+                results.append(FetchDocuments().run(outside=None, part_id="x-led", project=project, dry_run=False))
 
         with in_store(home):
             with store.locked():
@@ -4386,11 +4392,11 @@ class TheGoalOperationsRunOnTheCoreTest(unittest.TestCase):
         from spark.sourcing.fetch_documents import FetchDocuments
         home = Path(tempfile.mkdtemp()); project = Path(tempfile.mkdtemp()); (project / "parts").mkdir()
         big = Path(tempfile.mkdtemp()) / "big.pdf"; big.write_bytes(b"12345")
-        url = "https://v.example/huge.pdf"
+        url, door = "https://v.example/huge.pdf", store.fetch
         (project / "parts" / "x-led.json").write_text(json.dumps(part("x-led", sources=[url], documents={})))
         with in_store(home):
-            result = FetchDocuments(fetch=lambda asked: store.fetch(big.as_uri(), max_bytes=4)).run(
-                outside=None, part_id="x-led", project=project, dry_run=False)
+            self.stand_in_for_the_door(lambda asked, method="GET": door(big.as_uri(), max_bytes=4))
+            result = FetchDocuments().run(outside=None, part_id="x-led", project=project, dry_run=False)
         finding = result.findings[0]
         self.assertEqual((finding.code, finding.subject, result.data["failed"], result.data["documents"]),
                          ("document_too_large", url, [url], {}))
