@@ -1,0 +1,56 @@
+[
+ {
+  "file": "scripts/spark/firmware/pin_map_uses.py",
+  "name": "P1744: in_map is always true (test_pin_map_uses.TheDataAndTheLineTest.test_used_names_holds_each_name_once_sorted_and_says_whether_the_map_has_it)",
+  "find": "\"in_map\": name in self.names}",
+  "replace": "\"in_map\": True}"
+ },
+ {
+  "file": "scripts/spark/firmware/pin_map_uses.py",
+  "name": "P1744: used_names comes from the missing uses only (test_pin_map_uses.TheDataAndTheLineTest.test_used_names_holds_each_name_once_sorted_and_says_whether_the_map_has_it)",
+  "find": "tuple(sorted({each.name for each in uses})))",
+  "replace": "tuple(sorted({each.name for each in missing})))"
+ },
+ {
+  "file": "scripts/spark/firmware/pin_map_uses.py",
+  "name": "P1744: the heading is always plural (test_pin_map_uses.ThePageWordsTest.test_one_name_is_said_in_the_singular_and_two_in_the_plural)",
+  "find": "\"heading_on_page\": plural(len(self.used_names), HEADING_ON_PAGE)}",
+  "replace": "\"heading_on_page\": HEADING_ON_PAGE[1] % len(self.used_names)}"
+ },
+ {
+  "file": "scripts/spark/firmware/pin_map_uses.py",
+  "name": "P1744: the unused count counts every map name (test_pin_map_uses.ThePageWordsTest.test_the_names_the_firmware_does_not_use_are_listed_and_counted)",
+  "find": "plural(len(unused), UNUSED_ON_PAGE)",
+  "replace": "plural(len(self.names), UNUSED_ON_PAGE)"
+ },
+ {
+  "file": "scripts/spark/firmware/pin_map_uses.py",
+  "name": "P1744: unused_names holds a used name (test_pin_map_uses.ThePageWordsTest.test_the_names_the_firmware_does_not_use_are_listed_and_counted)",
+  "find": "unused = sorted(set(self.names) - set(self.used_names))",
+  "replace": "unused = sorted(set(self.names))"
+ },
+ {
+  "file": "scripts/spark/firmware/firmware_check.py",
+  "name": "P1744: the page words go into the record (test_check_firmware.test_the_answer_has_the_pin_maps_page_words_and_the_record_has_none)",
+  "find": "        saved = self.keep(project, result, kept_lines, outside)",
+  "replace": "        result = result._replace(data=dict(result.data, pin_map=dict(result.data[\"pin_map\"], **pins.page_words())))\n        saved = self.keep(project, result, kept_lines, outside)"
+ },
+ {
+  "file": "scripts/spark/firmware/firmware_check.py",
+  "name": "P1744: the no-tests note comes back (test_check_firmware.test_no_tests_folder_is_a_note_and_no_finding)",
+  "find": "lines=self.module_lines(modules) + kept_lines,\n",
+  "replace": "lines=self.module_lines(modules) + kept_lines, notes=[{\"subject\": \"tests\", \"sentence\": \"no tests\"}] if tests.state == NONE_RECORDED else None,\n"
+ },
+ {
+  "file": "screens/src/check_view.ts",
+  "name": "P1744: every used chip is found (screens/tests/check_view.test.ts, a used name that the map lacks)",
+  "find": "const found = row.in_map === true;",
+  "replace": "const found = true;"
+ },
+ {
+  "file": "screens/src/check_view.ts",
+  "name": "P1744: the fold holds every name, the used ones too (screens/tests/check_view.test.ts, marks the 2 used names and folds the other 5)",
+  "find": "(pins.unused_names as unknown[]).map(String)",
+  "replace": "(Array.isArray(pins.names) ? pins.names : []).map(String)"
+ }
+]
