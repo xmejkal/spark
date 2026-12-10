@@ -34,6 +34,7 @@ import json
 import re
 import subprocess
 import sys
+import textwrap
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -405,8 +406,9 @@ It fails on:
   - a card that waits on someone (Waiting on) with no Waiting since, in any open stage, on either
     board, a task riding on its story included;
   - an open card of spark's on the release's slice, "%(release)s", that the PO did not pick:
-    %(picked)s. An epic, and a task that rides on its story, are left out. A card joins
-    only with his yes, in the commit that adds it to RELEASE_CARDS;
+    %(picked)s.
+    An epic, and a task that rides on its story, are left out. A card joins only with his yes,
+    in the commit that adds it to RELEASE_CARDS;
   - a card of spark's in Ready, Build or Review with no `Needed by` section or on no slice: the
     commitment starts at Ready, so Idea, Discovery and Design are not asked.
 
@@ -438,7 +440,7 @@ def _parser():
     """The gate's command line: no arguments; `--help` says what it checks and what its exit codes mean, and asks gh nothing."""
     return argparse.ArgumentParser(
         prog="check_backlog.py", formatter_class=argparse.RawDescriptionHelpFormatter,
-        description=CHECKS % {"release": RELEASE_SLICE, "picked": ", ".join("#%d" % n for n in sorted(RELEASE_CARDS)),
+        description=CHECKS % {"release": RELEASE_SLICE, "picked": textwrap.fill(", ".join("#%d" % n for n in sorted(RELEASE_CARDS)), 92, subsequent_indent="    "),
                               "limits": ", ".join("%s %d" % limit for limit in LIMITS.items()),
                               "lanes": "; ".join("%s: %s" % (lane.name, ", ".join("%s %d" % limit for limit in lane.limits))
                                                  for lane in LANES),
