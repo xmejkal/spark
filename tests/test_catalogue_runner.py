@@ -129,14 +129,18 @@ class TheRefusalsTest(unittest.TestCase):
         from spark.core.operation import own_argument
         from spark.operation_catalogue import CATALOGUE
         everything = runner(CATALOGUE)
+        by_argparse = []
         for op, entry in CATALOGUE.items():
             own = own_argument(entry)
             if own is None or own.kind is bool or own.nargs == "?":
                 continue
             with self.subTest(op=op):
                 item = self.refused(everything.run(op, {}), BAD_ARGUMENT, op)
-                if "are required" not in item["sentence"]:  # argparse's own sentence for a flag that is required comes first
-                    self.assertIn("`%s`" % own.dest, item["sentence"])
+                if "are required" in item["sentence"]:  # argparse's own sentence for a flag that is required comes first
+                    by_argparse.append(op)
+                else:
+                    self.assertIn("needs `%s`" % own.dest, item["sentence"])
+        self.assertEqual(by_argparse, ["keep-picture", "features-set"])  # the two whose other flag is required: a third must be looked at
 
     def test_values_none_are_no_values(self):
         asked = []

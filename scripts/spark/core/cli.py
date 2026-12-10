@@ -308,7 +308,7 @@ def checked_values(operation, values):
     parsed = values_of(operation, _argv_of(operation, values))[0]
     own = own_argument(operation)
     if own is not None and own.nargs != "?" and parsed[own.dest] is None:
-        raise outcomes.BadArgumentError("%s: `%s` is missing, and a run always takes it", operation.name, own.dest)
+        raise outcomes.BadArgumentError("%s: needs `%s`: give it and run again%s", operation.name, own.dest, " (%s)" % own.help if own.help else "")
     return _put_payloads(operation, parsed, values)
 
 

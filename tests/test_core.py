@@ -372,7 +372,7 @@ class TheCheckedValuesTest(unittest.TestCase):
         from spark.core.outcomes import BadArgumentError
         with self.assertRaises(BadArgumentError) as caught:
             self.checked({}, Own())
-        self.assertIn("`words`", str(caught.exception))
+        self.assertIn("needs `words`: give it and run again (w)", str(caught.exception))
         self.assertEqual(self.checked({"words": ["a"]}, Own()), {"words": ["a"]})
         self.assertIsNone(self.checked({}, Maybe())["part"])
 
