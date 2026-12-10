@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AUSzw1koix9vKXKIt3JZl/cdCgfaR2bw1opejbmwDbk='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2183KjysxWA1HryPcwck0srwNwZKXKUyQYXNffSUIyo='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -4615,7 +4615,7 @@ class LookView {
     const el = elFor(doc);
     const { busy, back, asking, answer: given, refusal, code, partial } = this.held.shown(state, words, "lookStopped");
     const answer = given ?? partial;
-    paintScreen(doc, root, { ...state, stage: asking ? "yes" : "answer", fields: [], answer: answer && { ...answer, data: [], steps: [] }, refusal: partial !== null && given === null ? null : refusal, outcome: answer !== null ? "ran" : state.outcome }, screen, tools);
+    paintScreen(doc, root, { ...state, stage: asking ? "yes" : "answer", fields: [], card: asking ? state.card : null, answer: answer && { ...answer, data: [], steps: [] }, refusal: partial !== null && given === null ? null : refusal, outcome: answer !== null ? "ran" : state.outcome }, screen, tools);
     const waiting = refusal !== null && partial === null && code === "write_running";
     if (busy) {
       const working = el("p", words.lookWorking ?? "", "look-working");

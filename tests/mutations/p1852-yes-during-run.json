@@ -2,5 +2,7 @@
  {"file": "screens/src/held_call.ts", "name": "P1852: asking ignores a call that is out", "find": "state.stage === \"yes\" && !busy && !back;", "replace": "state.stage === \"yes\" && !back;"},
  {"file": "screens/src/held_call.ts", "name": "P1852: asking ignores the come-back", "find": "state.stage === \"yes\" && !busy && !back;", "replace": "state.stage === \"yes\" && !busy;"},
  {"file": "screens/src/image_view.ts", "name": "P1852: the image draws a yes card at any yes stage", "find": "if (asking && state.card !== null) {", "replace": "if (state.stage === \"yes\" && state.card !== null) {"},
- {"file": "screens/src/check_view.ts", "name": "P1852: the check draws a yes card at any yes stage", "find": "if (asking && state.card !== null) {", "replace": "if (state.stage === \"yes\" && state.card !== null) {"}
+ {"file": "screens/src/check_view.ts", "name": "P1852: the check draws a yes card at any yes stage", "find": "if (asking && state.card !== null) {", "replace": "if (state.stage === \"yes\" && state.card !== null) {"},
+ {"file": "screens/src/look_view.ts", "name": "P1852: the look keeps the card while it runs", "find": "card: asking ? state.card : null, answer:", "replace": "answer:"},
+ {"file": "screens/src/build_view.ts", "name": "P1852: build draws its yes words while a build is out", "find": "if (asking && state.card !== null) root.append(el(\"p\", yesWords", "replace": "if (state.stage === \"yes\" && state.card !== null) root.append(el(\"p\", yesWords"}
 ]
