@@ -66,3 +66,12 @@ test("two views each keep their own running call and answer", () => {
   expect(check.shown(state(), WORDS, "x").answer).toBe(done);
   expect(image.shown(state(), WORDS, "x").refusal).toBe("late");
 });
+
+test("P1828: a yes card that a press opened is no come-back, and its Cancel is", () => {
+  const held = new HeldCall();
+  held.began();
+  held.ended(view(), null, null);
+  expect(held.shown(state({ stage: "yes", go: true }), WORDS, "x", true).back).toBe(false);
+  expect(held.shown(state({ stage: "yes" }), WORDS, "x", true).back).toBe(true);
+  expect(held.shown(state({ stage: "form", go: true }), WORDS, "x", true).back).toBe(true);
+});

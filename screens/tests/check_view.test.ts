@@ -216,3 +216,26 @@ test("P1790: Check again reaches the yes card, not the last answer again", async
   expect(p.root.withData("checkRun").filter((e) => e !== p.root).length).toBe(1);
   expect(p.root.find("yes-says").length).toBe(1);
 });
+
+test("P1828: the home's Check the firmware after a check shows the yes card", async () => {
+  const p = page(() => ran(fixture("check-firmware.reaction-game.json")));
+  await check(p);
+  p.screen.open("show-flow");
+  p.screen.open("check-firmware", true);
+  await settle();
+  expect([p.root.find("yes-says").length, p.root.withData("checkAgain").filter((e) => e !== p.root).length]).toEqual([1, 0]);
+});
+
+test("P1828: a run still out lands on the screen that a press opened, and its answer shows", async () => {
+  const p = page(() => "wait");
+  p.screen.open("check-firmware");
+  await p.screen.submit({});
+  const out = p.screen.yes();
+  p.screen.open("show-flow");
+  p.screen.open("check-firmware", true);
+  await settle();
+  p.runner.waiting[0](ran(fixture("check-firmware.reaction-game.json")));
+  await out;
+  await settle();
+  expect([p.root.find("outcome").length, p.root.withData("checkAgain").filter((e) => e !== p.root).length]).toEqual([1, 1]);
+});

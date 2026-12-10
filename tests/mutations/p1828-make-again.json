@@ -1,0 +1,20 @@
+[
+ {
+  "file": "screens/src/held_call.ts",
+  "name": "a yes card that a press opened comes back to the last answer (P1828)",
+  "find": "state.stage === \"yes\" && state.go !== true)",
+  "replace": "state.stage === \"yes\")"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "open does not keep go in the state (P1828)",
+  "find": "outcome: null, go };",
+  "replace": "outcome: null };"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "a run that lands late leaves the press's yes card over its answer (P1828)",
+  "find": "this.state = { ...this.state, go: false };",
+  "replace": "this.state = { ...this.state };"
+ }
+]

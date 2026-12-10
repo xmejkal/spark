@@ -72,10 +72,10 @@
   "replace": "[problem for problem in result[\"problems\"]]"
  },
  {
-  "file": "screens/src/check_view.ts",
-  "name": "Cancel does not bring the last answer back (P1790)",
-  "find": "this.held.landed ??= this.before; ",
-  "replace": ""
+  "file": "screens/src/held_call.ts",
+  "name": "Cancel does not bring the last answer back (P1790, P1828)",
+  "find": "(state.stage === \"form\" || (yesToo",
+  "replace": "((yesToo"
  },
  {
   "file": "screens/src/check_view.ts",
