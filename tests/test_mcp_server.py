@@ -2428,6 +2428,17 @@ class WebRunPolicyTest(ScratchStore):
         _, flow, _ = calls.result_of("show-flow", {}, make_policy=calls.WebPolicy(str(empty)))
         self.assertEqual((flow["data"]["guide"]["now"]["says"], flow["data"]["guide"]["now"]["heading"]),
                          ("Tell your goal to Claude, in Claude Code, in your own words.", "NOW (idea)"))
+        self.assertIsNone(flow["data"]["goal"])
+
+    def test_a_brief_only_folder_gives_the_goal_and_the_tell_through_the_server_P1257(self):
+        """P1257: `data.goal` and `data.tell` pass `for_host` as they are. The folder has no requirements.json, which `--web` refuses
+        today (P1842 opens it), so this runs the policy's call, not a `--web` start."""
+        brief = Path(self.store.name) / "brief-only"
+        (brief / ".spark").mkdir(parents=True)
+        (brief / ".spark" / "project.json").write_text(json.dumps({"goal": "a lamp that turns on with a button"}))
+        _, flow, _ = calls.result_of("show-flow", {}, make_policy=calls.WebPolicy(str(brief)))
+        _, needs, _ = calls.result_of("needs", {}, make_policy=calls.WebPolicy(str(brief)))
+        self.assertEqual((flow["data"]["goal"], needs["data"]["tell"]), ("a lamp that turns on with a button", "Write the needs of this project from my goal."))
         self.assertNotIn("_on_page", json.dumps([web, flow]))
         _, chat, _ = calls.result_of("show-flow", {"project": str(empty)})
         self.assertEqual(chat["data"]["guide"]["now"]["says"], "Tell Claude your goal in the chat, in your own words.")

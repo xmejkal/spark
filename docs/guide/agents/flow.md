@@ -13,6 +13,7 @@ python3 "$CLAUDE_PLUGIN_ROOT/scripts/flow.py" show --project . --json
 With `--json` it prints the envelope, as `parts.py` does, with `tool` `flow` and `op` `show-flow`. Its `data` is one reading of the flow (`reading_of`, [P1060](https://github.com/xmejkal/spark/issues/1558)), the one `flow.py page` draws, in nine keys:
 
 - `name`, `title`, `stamp` and `artifact` (P1060): the project folder's name; the page's title, which names the published Artifact; `stamp.newest`, the newest change time of the fingerprint's three files (`null` with none), the page's `data-written`; the id of the Artifact the page is published as, from `.spark/page.json` (`null` with none kept, or an id that is no Artifact id).
+- `goal` (P1257): the brief's goal as the person wrote it (`Brief.read`, the reader of the idea phase), or `null` for no goal, a blank one or a brief that cannot be read. Read it here, never parse the idea's line. The `--web` home shows it under the title.
 
 - `phases`: the nine phases in order, `idea`, `needs`, `parts`, `requirements`, `build`, `breadboard`, `firmware`,
   `simulate` and `deploy`. Each is `{phase, status, mark, by, says, offers, needs}`.

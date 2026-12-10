@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2183KjysxWA1HryPcwck0srwNwZKXKUyQYXNffSUIyo='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Wgz7tCEukd1O3MfClaHiKNoRoGU1w+IYidKrf0Freh8='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -3575,13 +3575,15 @@ var lineCard = (el, words, step, warning) => {
   if (step.line === null)
     card.append(el("span", words.noLine ?? "", "no-line"));
   else {
-    const line = step.line;
-    const copy = el("button", words.copy ?? "Copy");
-    copy.type = "button";
-    copy.addEventListener("click", () => void navigator.clipboard?.writeText(line));
-    card.append(el("code", line), copy);
+    card.append(...copyLine(el, words, step.line));
   }
   return card;
+};
+var copyLine = (el, words, line) => {
+  const copy = el("button", words.copy ?? "Copy");
+  copy.type = "button";
+  copy.addEventListener("click", () => void navigator.clipboard?.writeText(line));
+  return [el("code", line), copy];
 };
 
 // src/tool_screen.ts
@@ -4755,6 +4757,7 @@ class NeedsView {
   matchFindings = new Map;
   tally = null;
   notes = [];
+  tell = "";
   findings = [];
   selected = null;
   chosen = null;
@@ -4783,6 +4786,8 @@ class NeedsView {
     const rows = answer.data.find((row) => row.key === "needs")?.value;
     this.needs = Array.isArray(rows) ? rows.filter(isObj8) : [];
     this.notes = answer.notes;
+    const tell = answer.data.find((row) => row.key === "tell")?.value;
+    this.tell = typeof tell === "string" ? tell : "";
     this.findings = answer.findings === null ? [] : [answer.findings];
     this.candidates = new Map;
     this.matchFindings = new Map;
@@ -4923,6 +4928,11 @@ class NeedsView {
       for (const note of notes)
         list.append(el("li", note));
       root.append(list);
+    }
+    if (rows && this.tell !== "") {
+      const tell = el("p", undefined, "tell");
+      tell.append(...copyLine(el, words, this.tell));
+      root.append(tell);
     }
     for (const found of findings)
       root.append(el("p", found, "findings"));
@@ -5542,6 +5552,9 @@ class FlowView {
     const title = valueOf(answer, "title");
     if (typeof title === "string" && title !== "")
       root.append(el("h2", title, "home-title"));
+    const goal = valueOf(answer, "goal");
+    if (typeof goal === "string" && goal !== "")
+      root.append(el("p", goal, "home-goal"));
     const guide = objOf(answer, "guide");
     const stations = Array.isArray(guide.stations) ? guide.stations.filter(isObj7) : [];
     const list = el("ol", undefined, "stations");

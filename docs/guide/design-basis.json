@@ -654,7 +654,8 @@
    "summary": "a project's needs: what each does, its condition, its mark, its picks",
    "effects": [],
    "data_keys": [
-    "needs"
+    "needs",
+    "tell"
    ],
    "network": false
   },
@@ -1112,7 +1113,8 @@
     "name",
     "title",
     "stamp",
-    "artifact"
+    "artifact",
+    "goal"
    ],
    "network": false
   },

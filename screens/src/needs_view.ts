@@ -9,7 +9,7 @@ import type { EnvelopeView } from "./envelope_view";
 import type { OperationRunner } from "./operation_runner";
 import { PartPictures, slotText, type Picture } from "./part_pictures";
 import { type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
-import { loadPages, refusalParts, rowsOf, text } from "./view_parts";
+import { copyLine, loadPages, refusalParts, rowsOf, text } from "./view_parts";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -68,6 +68,7 @@ export class NeedsView implements ToolView {
   matchFindings = new Map<string, string>(); // match's problems by their subject: a need that match left out
   tally: Tally | null = null;
   notes: string[] = [];
+  tell = ""; // the line to paste in Claude Code, as `needs` says it (P1257), or ""
   findings: string[] = [];
   selected: string | null = null; // a need's id; both stay when the page loads again
   chosen: string | null = null; // a candidate's key
@@ -100,6 +101,8 @@ export class NeedsView implements ToolView {
     const rows = answer.data.find((row) => row.key === "needs")?.value;
     this.needs = Array.isArray(rows) ? (rows.filter(isObj) as unknown as Need[]) : [];
     this.notes = answer.notes;
+    const tell = answer.data.find((row) => row.key === "tell")?.value;
+    this.tell = typeof tell === "string" ? tell : "";
     this.findings = answer.findings === null ? [] : [answer.findings];
     this.candidates = new Map();
     this.matchFindings = new Map();
@@ -243,6 +246,11 @@ export class NeedsView implements ToolView {
       const list = el("ul", undefined, "notes");
       for (const note of notes) list.append(el("li", note));
       root.append(list);
+    }
+    if (rows && this.tell !== "") { // P1257: the line the note points at
+      const tell = el("p", undefined, "tell");
+      tell.append(...copyLine(el, words, this.tell));
+      root.append(tell);
     }
     for (const found of findings) root.append(el("p", found, "findings"));
     if (rows) {

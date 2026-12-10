@@ -377,11 +377,11 @@ def is_fresh_build(project):
 
 
 def with_steps(stations, wiring, parts_step=None, firmware_step=None):
-    """The `stations` with a `step` each (P1770): the breadboard's is the step dict `wiring` (show-layout on the breadboard), the Parts station's is
-    the step dict `parts_step` (the needs screen, P1823), the Firmware station's is `firmware_step` (the free checks, P1831) and every other is None. With `wiring` None a breadboard with no note of its own says to build first; a note it has stays. Pure."""
+    """The `stations` with a `step` each (P1770): the breadboard's is the step dict `wiring` (show-layout on the breadboard), the Needs and the Parts stations' is
+    the step dict `parts_step` (the needs screen, P1823; the Needs station's too, P1257, which the person looks for first), the Firmware station's is `firmware_step` (the free checks, P1831) and every other is None. With `wiring` None a breadboard with no note of its own says to build first; a note it has stays. Pure."""
     return [dict(station, step=wiring, note_says=station["note_says"] or (None if wiring else page_words.BUILD_FIRST_SAYS))
             if station["phase"] == flow_codes.BREADBOARD
-            else dict(station, step={flow_codes.PARTS: parts_step, flow_codes.FIRMWARE: firmware_step}.get(station["phase"])) for station in stations]
+            else dict(station, step={flow_codes.NEEDS: parts_step, flow_codes.PARTS: parts_step, flow_codes.FIRMWARE: firmware_step}.get(station["phase"])) for station in stations]
 
 
 def layout_step_dict(project, surface=None):

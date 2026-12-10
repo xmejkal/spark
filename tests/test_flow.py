@@ -989,7 +989,7 @@ def stations_said(*rows, said, note_says, step=None, firmware_step=None):
     (P1770), the Parts station's is the needs step (P1823), and the Firmware station's is `firmware_step` (P1831), and every other station's step is None. A test with no step says its Wiring note in `note_says`."""
     return [dict(each, name=STATION_NAMES[each["phase"]], shown_mark=said.get(each["phase"], NOT_CHECKED)[0],
                  word=said.get(each["phase"], NOT_CHECKED)[1], note_says=note_says.get(each["phase"]),
-                 step=step if each["phase"] == "breadboard" else (needs_step_shown() if each["phase"] == "parts" else firmware_step if each["phase"] == "firmware" else None),
+                 step=step if each["phase"] == "breadboard" else (needs_step_shown() if each["phase"] in ("needs", "parts") else firmware_step if each["phase"] == "firmware" else None),
                  said=": %s, %s" % (each["place"], said.get(each["phase"], NOT_CHECKED)[1])) for each in stations(*rows)]
 
 
@@ -1208,7 +1208,7 @@ class TheGuideTest(FlowTest):
         stations = {each["phase"]: each for each in said["data"]["guide"]["stations"]}
         step = stations["breadboard"]["step"]
         self.assertEqual((step["op"], step["argv"][0], "--surface" in step["argv"], stations["breadboard"]["note_says"]), ("show-layout", "--project", False, None))
-        self.assertEqual({phase: each["step"] for phase, each in stations.items() if phase not in ("breadboard", "parts")}, {phase: None for phase in PHASES if phase not in ("breadboard", "parts")})
+        self.assertEqual({phase: each["step"] for phase, each in stations.items() if phase not in ("breadboard", "needs", "parts")}, {phase: None for phase in PHASES if phase not in ("breadboard", "needs", "parts")})
         self.assertEqual(self.shown_layout(project), 0)
 
     def test_the_parts_station_holds_the_step_of_needs_on_every_project_P1823(self):
@@ -1218,7 +1218,9 @@ class TheGuideTest(FlowTest):
         empty.mkdir()
         for project in (a_built_project(), empty):
             said, _ = show(project)
-            step = {each["phase"]: each for each in said["data"]["guide"]["stations"]}["parts"]["step"]
+            stations = {each["phase"]: each for each in said["data"]["guide"]["stations"]}
+            self.assertEqual(stations["needs"]["step"], stations["parts"]["step"])  # P1257: the Needs station opens the same screen
+            step = stations["parts"]["step"]
             self.assertEqual((step["op"], step["argv"], step["effects"], step["needs_yes"], step["why"]),
                              ("needs", ["--needs", "<project>"], ["reads"], False, NEEDS_STEP_SHOWN_WHY))
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
@@ -5035,6 +5037,19 @@ class TheIdeaGoalTest(FlowTest):
         self.assertEqual((idea_of(said), code), ((None, "·", ["the brief cannot be read (bad-json)"]), 0))
         status, _, lines = idea_of(show(a_project_with_a_brief("[" * 100000))[0])
         self.assertEqual((status, len(lines), lines[0].startswith("the brief cannot be read (")), (None, 1, True))
+
+    def test_the_goal_is_data_goal_and_none_for_none_blank_or_unreadable_P1257(self):
+        said, _ = show(a_project_with_a_brief(json.dumps({"goal": GOAL})))
+        self.assertEqual(said["data"]["goal"], GOAL)
+        empty = Path(tempfile.mkdtemp()) / "plant-alarm"
+        empty.mkdir()
+        for project in (empty, a_project_with_a_brief('{"goal": "  "}'), a_project_with_a_brief('{"goal": 7}'), a_project_with_a_brief("{not json")):
+            with self.subTest(brief=(project / ".spark").exists()):
+                self.assertIsNone(show(project)[0]["data"]["goal"])
+
+    def test_the_goal_is_masked_as_a_path_is_P1257(self):
+        said, _ = show(a_project_with_a_brief(json.dumps({"goal": "a lamp at %s" % Path.home()})))
+        self.assertNotIn(str(Path.home()), json.dumps(said))
 
     def test_a_goal_with_no_needs_stands_at_the_needs(self):
         said, _ = show(a_project_with_a_brief(json.dumps({"goal": GOAL})))
