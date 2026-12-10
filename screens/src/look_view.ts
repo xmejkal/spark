@@ -27,7 +27,9 @@ export class LookView implements ToolView {
     const el = elFor(doc);
     const { busy, back, asking, answer: given, refusal, code, partial } = this.held.shown(state, words, "lookStopped");
     const answer = given ?? partial; // a could-not-run envelope came as an error: it still holds the findings and the data that was read
-    paintScreen(doc, root, { ...state, stage: asking ? "yes" : "answer", fields: [], card: null, answer: answer && { ...answer, data: [], steps: [] }, refusal: partial !== null && given === null ? null : refusal, outcome: answer !== null ? "ran" : state.outcome }, screen, tools);
+    // P1727: each open question that the server marks answerable on the page (`answerable_on_page`, Python's decision) gets the person's Yes
+    const questions = busy || answer === null ? [] : openItems(answer).filter((item) => item.answerable_on_page === true && typeof item.key === "string");
+    paintScreen(doc, root, { ...state, stage: asking ? "yes" : "answer", fields: [], card: null, answer: answer && { ...answer, data: [], steps: [] }, refusal: partial !== null && given === null ? null : refusal, outcome: answer !== null && questions.length === 0 ? "ran" : state.outcome }, screen, tools);
     if (asking && state.card !== null) { // P1758: the look's own press, as the image's and the check's: one green button, no JSON
       const card = el("div", undefined, "yes-card");
       card.setAttribute("role", "group");
@@ -46,8 +48,6 @@ export class LookView implements ToolView {
       root.append(wait);
     }
     const again = answer !== null || back;
-    // P1727: each open question that the server marks answerable on the page (`answerable_on_page`, Python's decision) gets the person's Yes
-    const questions = busy || answer === null ? [] : openItems(answer).filter((item) => item.answerable_on_page === true && typeof item.key === "string");
     let form: HTMLElement | null = null;
     if (!asking) {
       form = formOf(doc, words, state.fields.filter((field) => field.name === "port"), (again ? words.lookAgain : words.lookRun) ?? "Look",
@@ -59,15 +59,17 @@ export class LookView implements ToolView {
     }
     if (busy || answer === null) return;
     const finding = Array.from(root.children).find((child) => child.className === "findings");
-    for (const item of questions) root.append(this.yesBlock(doc, words, finding as HTMLElement | undefined, item, screen));
+    for (const item of questions) root.append(this.yesBlock(doc, words, finding as HTMLElement | undefined, item, screen, answer.steps.length > 0));
 
     if (valueOf(answer, "written") === true) { // P1758: the look keeps its check record; the page says it in words, never as a raw row
       const kept = el("p", words.lookKept ?? "", "look-kept");
       root.append(kept);
     }
+    const board = valueOf(answer, "board_says"); // P1758: the board question's board, in Python's words: its raw rows stay out
+    if (typeof board === "string") root.append(el("p", board, "board-says"));
     const rows = el("dl", undefined, "look-rows");
     rows.tabIndex = -1;
-    for (const row of answer.data.filter((row) => (questions.length === 0 || row.key !== "open") && row.key !== "written")) rows.append(el("dt", row.key), el("dd", row.text));
+    for (const row of answer.data.filter((row) => (questions.length === 0 || row.key !== "open") && !HIDDEN.has(row.key) && (typeof board !== "string" || !BOARD_ROWS.has(row.key)))) rows.append(el("dt", row.key), el("dd", row.text));
     if (rows.children.length > 0) root.append(rows);
     for (const step of answer.steps) {
       if (step.button) {
@@ -90,7 +92,7 @@ export class LookView implements ToolView {
   }
   // The block of one open question (P1727): its why, the lead line, the Yes (the person's own press, which sends the question's key) and the small
   // line that points to the line to copy. The group is labelled by the findings sentence, which `paintScreen` drew.
-  private yesBlock(doc: Document, words: DOMStringMap, finding: HTMLElement | undefined, item: Record<string, unknown>, screen: ToolScreen): HTMLElement {
+  private yesBlock(doc: Document, words: DOMStringMap, finding: HTMLElement | undefined, item: Record<string, unknown>, screen: ToolScreen, hasLine: boolean): HTMLElement {
     const el = elFor(doc);
     const group = el("div", undefined, "look-yes");
     group.setAttribute("role", "group");
@@ -104,12 +106,18 @@ export class LookView implements ToolView {
     press.type = "button";
     press.dataset.lookYes = "";
     press.addEventListener("click", () => void screen.answer(item.key as string));
-    const note = el("p", words.lookYesNote ?? "");
-    note.dataset.lookYesNote = "";
-    group.append(el("p", text(item.why)), lead, press, note);
+    group.append(el("p", text(item.why)), lead, press);
+    if (hasLine) { // P1758: Python leaves out a step with no line to paste, and the small line that points to a line goes with it
+      const note = el("p", words.lookYesNote ?? "");
+      note.dataset.lookYesNote = "";
+      group.append(note);
+    }
     return group;
   }
 }
+
+const HIDDEN = new Set(["written"]); // said in words
+const BOARD_ROWS = new Set(["port", "product", "known_board", "board_says"]); // `board_says` says them
 
 // The open questions of an answer: the items of its `data.open`.
 const openItems = (answer: { data: ReadonlyArray<{ key: string; value: unknown }> }): Array<Record<string, unknown>> => {

@@ -24,7 +24,8 @@
   "known_board": {
    "state": "none",
    "mac_ends": null
-  }
+  },
+  "board_says": "The board on USB: Espressif USB JTAG/serial debug unit on /dev/cu.usbmodem101. spark has kept no board for this project yet."
  },
  "problems": [],
  "unchecked": [

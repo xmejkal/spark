@@ -391,6 +391,14 @@ class TheLastReviewRoundTest(KnownBoardCase):
             with self.subTest(state=state):
                 self.assertNotIn("in place of", known_board.question_for(state, row, PORT, kept).why)
 
+    def test_p1758_the_first_look_says_the_board_in_words_for_the_page(self):
+        data = self.envelope(NATIVE_A)[1]["data"]
+        self.assertEqual(data["board_says_on_page"], "The board on USB: Espressif USB JTAG/serial debug unit on %s. spark has kept no board for this project yet." % PORT)
+
+    def test_p1758_another_board_adds_no_kept_nothing_sentence(self):
+        self.keep(NATIVE_A)
+        self.assertEqual(self.envelope(NATIVE_B, mac=MAC_B)[1]["data"]["board_says_on_page"], "The board on USB: Espressif USB JTAG/serial debug unit on %s." % PORT)
+
     def test_e6_the_envelope_names_the_kept_board_by_its_last_two_bytes(self):
         self.keep(NATIVE_A)
         self.assertEqual(self.envelope(NATIVE_B, mac=MAC_B)[1]["data"]["known_board"], {"state": "other", "mac_ends": "ee:ff"})

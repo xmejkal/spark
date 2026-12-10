@@ -101,6 +101,8 @@ OTHER_AFTER_FIX = "plug in this project's board, then run look.py again"
 OTHER_AFTER_PORT_FIX = "run look.py without --port and say yes to make this board the project's"
 OTHER_AFTER_UNLISTED_FIX = ("plug in this project's board, then run look.py again. If this board replaces it, remove spark's "
                             "record of the old one, %s, then run look.py again and say yes")
+#: The board in words, for the `--web` page beside the board question (P1758): the product and the port, and for a first look that no board is kept.
+BOARD_ON_PAGE, NONE_KEPT_ON_PAGE = "The board on USB: %s on %s.", " spark has kept no board for this project yet."
 NO_MESSAGE, NO_FIX = "You said no. The board was not read and nothing was kept.", "run look.py again when you want to read it"
 #: The first and last words of a stop before the touch: a touch that reads, and one that runs code on the board.
 NOT_READ, NOTHING_RAN = ("Not read.", "It did not restart."), ("Nothing ran on the board.", "Its firmware runs on.")
@@ -310,6 +312,10 @@ class KnownBoardResult(namedtuple("KnownBoardResult", "code state known reply qu
         return {"open": [self.question.to_dict()] if self.code == codes.NEEDS_REPLY else [], "port": port,
                 "product": self.row.product if self.row else None,
                 "known_board": {"state": self.state, "mac_ends": mac_ends(self.known.mac) if self.known else None}}
+
+    def says_on_page(self, port):
+        """The page's sentence for the board on `port` (P1758): its product, its port and, for a first look, that no board is kept."""
+        return BOARD_ON_PAGE % (printable(self.row.product), port) + (NONE_KEPT_ON_PAGE if self.state == NONE else "")
 
 
 class KnownBoardService:
