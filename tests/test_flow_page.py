@@ -2025,6 +2025,19 @@ class TheStationLineTest(unittest.TestCase):
         self.assertEqual((outside[(".stations-now", "max-height")], outside[(".stations-now", "overflow")],
                           outside[(".stations-now", "white-space")]), ("0", "hidden", "nowrap"))
 
+    def test_above_a_phone_the_line_wraps_into_two_rows_of_six(self):
+        # P1808: twelve equal cells squeezed the captions at 900 px; above a phone's width the line takes two rows
+        style = page_style(station_page(TWO_JOBS))
+        wide = re.search(r"@media \(width > 600px\)\{((?:[^{}]+\{[^{}]*\})+)\}", style).group(1)
+        rule = {(selector, prop): value for selector, prop, value in declarations(wide)}
+        self.assertEqual(rule[(".stations", "display")], "grid")
+        self.assertEqual(rule[(".stations", "grid-template-columns")], "repeat(6,minmax(0,1fr))")
+        self.assertEqual(rule[(".stations", "row-gap")], "var(--space-l)")
+        self.assertEqual(rule[(".stations>li", "padding")], "0 4px")
+        self.assertEqual(rule[(".stations>li:nth-child(6n+1)::before", "content")], "none")
+        phone = re.search(r"@media \(max-width: 600px\)\{((?:[^{}]+\{[^{}]*\})+)\}", style).group(1)
+        self.assertNotIn("grid", phone)
+
     def test_a_station_with_a_note_shows_its_words_under_its_name_and_a_left_out_note_shows_none(self):
         # the PO's "Visible note" (2026-11-25): the note's words stand on the line, small and muted
         rows = (("needs", "done", "not-done"), ("requirements", "done", "no-picks"), ("build", "done", "no-model"),
