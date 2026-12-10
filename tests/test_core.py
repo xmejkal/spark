@@ -231,7 +231,7 @@ class TheDeniedPathTest(unittest.TestCase):
 
     def test_the_refusal_has_the_code_names_the_path_and_the_fix_holds_it_on_one_line(self):
         refused = permission_denied(PermissionError(errno.EACCES, "Permission denied", str(self.file) + "\nx"))
-        self.assertEqual((refused.code, refused.status), (codes.PERMISSION_DENIED, outcomes.COULD_NOT_RUN))
+        self.assertEqual((refused.code, refused.status), ("permission_denied", outcomes.COULD_NOT_RUN))
         self.assertIn("spark has no permission to open ", str(refused))
         self.assertIn(str(self.folder / "sub"), refused.fix)
         self.assertNotIn("\n", str(refused) + refused.fix)
