@@ -14,3 +14,4 @@ and lens (Sonnet), 2026-12-10, as the build took them.
 | 7 | no `STALE_SHOWN`: pick the status once in `with_words` and give it to `shown_phase` | plan lens, item 5 | acted | `with_words` swaps mark and status when the note is `after-stale` |
 | 8 | the merge-order risk with #2616 and #2482 | plan refuter | rejected | no open PR touches the region |
 | 9 | the Chrome look at 900 px and a phone width for the longer note | plan lens, item 1 | raised | not made by this build; the PR's reviewer or the coordinator looks (the note wraps in the cell at `stations.css:19`) |
+| 10 | `mutate.py --anchors` refused the p1106 row "the note's words change" | builder | acted | the `flow_codes.py` line gained `AFTER_STALE_NOTE`; the row now anchors on `START_NOT_SEEN_NOTE: "written", AFTER_STALE_NOTE` and is still killed by hand, as are the five new rows |
