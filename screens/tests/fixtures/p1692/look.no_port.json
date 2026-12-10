@@ -3,7 +3,12 @@
  "tool": "spark-mcp",
  "op": "look",
  "status": "could-not-run",
- "data": null,
+ "data": {
+  "codes": [
+   "no_port"
+  ],
+  "written": true
+ },
  "problems": [],
  "unchecked": [
   {

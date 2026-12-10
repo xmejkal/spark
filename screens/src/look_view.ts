@@ -8,7 +8,7 @@
 import { HeldCall } from "./held_call";
 import { formOf, paintScreen, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
 import { yesButtons } from "./yes_card";
-import { elFor, isObj, lineCard, text } from "./view_parts";
+import { elFor, isObj, lineCard, text, valueOf } from "./view_parts";
 
 export class LookView implements ToolView {
   private held = new HeldCall();
@@ -61,9 +61,14 @@ export class LookView implements ToolView {
     const finding = Array.from(root.children).find((child) => child.className === "findings");
     for (const item of questions) root.append(this.yesBlock(doc, words, finding as HTMLElement | undefined, item, screen));
 
+    if (valueOf(answer, "written") === true) { // P1758: the look keeps its check record; the page says it in words, never as a raw row
+      const kept = el("p", words.lookKept ?? "", "look-kept");
+      kept.dataset.lookKept = "";
+      root.append(kept);
+    }
     const rows = el("dl", undefined, "look-rows");
     rows.tabIndex = -1;
-    for (const row of answer.data.filter((row) => questions.length === 0 || row.key !== "open")) rows.append(el("dt", row.key), el("dd", row.text));
+    for (const row of answer.data.filter((row) => (questions.length === 0 || row.key !== "open") && row.key !== "written" && row.key !== "codes")) rows.append(el("dt", row.key), el("dd", row.text));
     if (rows.children.length > 0) root.append(rows);
     for (const step of answer.steps) {
       if (step.button) {
