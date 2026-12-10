@@ -38,6 +38,8 @@ import check_backlog  # noqa: E402
 from now import stamp_now  # noqa: E402
 from board_read import FAILURES, Unreadable, cause, read_board, to_items, unread  # noqa: E402
 from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
+from spark.flow.flow_codes import PHASES  # noqa: E402  (the walk's phases: the product's one list)
+from spark.records import store  # noqa: E402
 
 OWNER = "xmejkal"
 #: Each board: its name in the status, its project number, the repository it holds (P102a's spec §2).
@@ -259,6 +261,66 @@ def release_lines(items, today):
             "  open: " + (", ".join(words) or "nothing")]
 
 
+#: The most new cards the new line names by number (P1838).
+NEW_NAMED = 10
+
+
+def new_lines(items, since):
+    """
+    The cards of spark's repository filed since the last close, and the bugs among them named apart as found (P1838): one
+    line, or none with no `since`. A card closed and not completed is counted nowhere.
+    shortcut: `since` is a date and a close has no time, so the cards of the close day show again; read the close's
+    `stamped` line if that confuses.
+    """
+    if since is None:
+        return []
+    day = since.isoformat()
+    new = [i for i in items if i["content"].get("repo") == "spark" and (i["content"].get("created") or "")[:10] >= day
+           and not _dropped(i)]
+    bugs = [i for i in new if "bug" in i.get("labels", [])]
+    cards = [i for i in new if i not in bugs]
+    if not new:
+        return ["  new since %s: nothing" % day]
+    named = ", ".join("#%s" % i["content"]["number"] for i in cards[:NEW_NAMED]) + (
+        " and %d more" % (len(cards) - NEW_NAMED) if len(cards) > NEW_NAMED else "")
+    found = "found %d bug%s: %s" % (len(bugs), "" if len(bugs) == 1 else "s", ", ".join(_short(i) for i in bugs)) if bugs else "found none"
+    return ["  new since %s: %d card%s%s, %s" % (day, len(cards), "" if len(cards) == 1 else "s",
+                                                 " (%s)" % named if cards else "", found)]
+
+
+#: The file in the store that holds each walk of a phase, one JSON line each: {"step", "result", "at", "by"} (P1838 reads
+#: it; P1839 writes it).
+WALKS = "walks.jsonl"
+_WALK_KEYS = ("step", "result", "at", "by")
+
+
+def last_walks(path):
+    """
+    ({phase: its last walk line}, the count of lines not read) from the walks file: a later line replaces an earlier one,
+    a missing file is no walk, and a line that is no JSON object with the four keys is counted, never dropped in silence.
+    """
+    last, unread = {}, 0
+    if not path.exists():
+        return last, unread
+    for text in path.read_text().splitlines():
+        try:
+            line = json.loads(text)
+            last[line["step"]] = {key: line[key] for key in _WALK_KEYS}
+        except (ValueError, KeyError, TypeError):
+            unread += 1
+    return last, unread
+
+
+def walk_lines(last, unread):
+    """The last walk of each phase in the journey's order, then the phases never walked; a '!' when one did not pass or a line was unread."""
+    walked = ["%s %s %s (%s)" % (step, last[step]["at"][:10], last[step]["result"], last[step]["by"])
+              for step in PHASES if step in last]
+    never = [step for step in PHASES if step not in last]
+    said = walked + (["never: " + ", ".join(never)] if never else []) + (["%d lines unread" % unread] if unread else [])
+    bad = unread or any(walk["result"] != "passed" for walk in last.values())
+    return [("  ! " if bad else "  ") + "last walked: " + ", ".join(said)]
+
+
 def _block(name, make):
     """make()'s lines, or one '!' line that says this block could not run and why: one block failing hides no other (P1838)."""
     try:
@@ -269,8 +331,8 @@ def _block(name, make):
 
 def view_lines(spark, today, since=None, walked=None):
     """The status view's blocks (P1838): the release, the new cards since `since` (a date), the last walks (last_walks())."""
-    lines = _block("release", lambda: release_lines(spark, today))
-    return lines
+    lines = _block("release", lambda: release_lines(spark, today)) + _block("new", lambda: new_lines(spark, since))
+    return lines + (_block("last walked", lambda: walk_lines(*walked())) if walked else [])
 
 
 def status_lines(boards, prs, closes, worked, today, bin_why="no bin board was given", disk=None, inflow_and_retro=None,
@@ -744,7 +806,8 @@ def main(argv=None, ask=None):
             seen = inflow_and_retro_lines(inflow, read_retro(), today)
             print("\n".join(status_lines(boards, prs, closes, work_days(args.when_in or [os.getcwd()], since), today,
                                          bin_why=bin_why or "no bin board was given", disk=disk,
-                                         inflow_and_retro=seen)))
+                                         inflow_and_retro=seen, since=since,
+                                         walked=lambda: last_walks(store.home() / WALKS))))
         except Exception as broken:  # a session start must never fail (the spec, §2); W1: a look not made is could-not-run
             print("board: could-not-run — %s" % (broken or type(broken).__name__))
             if disk:

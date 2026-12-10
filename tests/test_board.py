@@ -556,10 +556,11 @@ class TheWholeBoardTest(unittest.TestCase):
         with mock.patch.object(board, "_gh", gh), mock.patch.object(board, "work_days", return_value=set()), \
                 contextlib.redirect_stdout(out):
             self.assertEqual(board.main(["status"]), 0)
-        self.assertEqual(without_disk(out.getvalue()).splitlines()[:3], [
+        lines = without_disk(out.getvalue()).splitlines()
+        self.assertEqual(lines[:2], [
             "spark — 101 open, the limits hold · trial check 2026-11-02",
-            "  ! the bin's board could not be read (it holds 25 items, 2 were read) — its cards were not counted or checked",
-            "  in flight: nothing"])
+            "  ! the bin's board could not be read (it holds 25 items, 2 were read) — its cards were not counted or checked"])
+        self.assertIn("  in flight: nothing", lines)  # P1838: the status view's lines (new, last walked) come before it
 
     def test_the_query_pages_the_items(self):
         self.assertIn("items(first:100,after:$after){totalCount pageInfo{hasNextPage endCursor}", board_read.QUERY)

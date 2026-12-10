@@ -78,6 +78,83 @@ class TheReleaseTest(unittest.TestCase):
         self.assertEqual(lines[1:], ["release %s: 1 of 2 done" % SLICE, "  open: Build P2 (#2) 1 d"])
 
 
+SINCE = dt.date(2026, 12, 9)
+
+
+class TheNewCardsTest(unittest.TestCase):
+    def line(self, *cards):
+        return board.new_lines(list(cards), SINCE)
+
+    def test_a_card_of_the_close_day_is_new_and_one_of_the_day_before_is_not(self):
+        lines = self.line(card(1, "P1 — a", "Idea", created="2026-12-09T00:00:00Z"),
+                          card(2, "P2 — b", "Idea", created="2026-12-08T23:59:59Z"))
+        self.assertEqual(lines, ["  new since 2026-12-09: 1 card (#1), found none"])
+
+    def test_a_bug_is_named_as_found_and_is_not_in_the_card_count(self):
+        lines = self.line(card(1, "P1 — a", "Idea", created="2026-12-10T08:00:00Z"),
+                          card(2, "P2 — bug", "Idea", labels=("bug",), created="2026-12-10T08:00:00Z"))
+        self.assertEqual(lines, ["  new since 2026-12-09: 1 card (#1), found 1 bug: P2 (#2)"])
+
+    def test_a_card_of_another_repository_or_with_no_date_or_dropped_is_not_counted(self):
+        lines = self.line(card(1, "B1 — a", "Idea", repo="sisuo-brain-transplant", created="2026-12-10T08:00:00Z"),
+                          card(2, "P2 — b", "Idea", created=None),
+                          card(3, "P3 — c", "Done", created="2026-12-10T08:00:00Z", closed=True, reason="NOT_PLANNED"))
+        self.assertEqual(lines, ["  new since 2026-12-09: nothing"])
+
+    def test_only_the_first_ten_numbers_are_listed(self):
+        cards = [card(n, "P%d — a" % n, "Idea", created="2026-12-10T08:00:00Z") for n in range(1, 13)]
+        line = self.line(*cards)[0]
+        self.assertIn("12 cards (#1, #2, #3, #4, #5, #6, #7, #8, #9, #10 and 2 more)", line)
+
+    def test_no_since_gives_no_line(self):
+        self.assertEqual(board.new_lines([card(1, "P1 — a", "Idea")], None), [])
+
+
+PHASES = ["idea", "needs", "parts", "requirements", "build", "breadboard", "firmware", "simulate", "deploy"]
+
+
+def write(path, *lines):
+    path.write_text("".join((line if isinstance(line, str) else json.dumps(line)) + "\n" for line in lines))
+
+
+def walk(step, result, at="2026-12-10T11:03:00+01:00", by="the PO"):
+    return {"step": step, "result": result, "at": at, "by": by}
+
+
+class TheWalksTest(unittest.TestCase):
+    def setUp(self):
+        self.path = Path(tempfile.mkdtemp()) / "walks.jsonl"
+
+    def line(self):
+        return board.walk_lines(*board.last_walks(self.path))[0]
+
+    def test_a_missing_file_says_every_phase_never_walked(self):
+        self.assertEqual(self.line(), "  last walked: never: " + ", ".join(PHASES))
+
+    def test_the_last_line_of_a_phase_is_shown_in_the_phases_order_and_the_rest_are_never(self):
+        write(self.path, walk("needs", "failed", at="2026-12-01T10:00:00+01:00"), walk("idea", "passed", by="Anna"),
+              walk("needs", "passed"))
+        self.assertEqual(self.line(), "  last walked: idea 2026-12-10 passed (Anna), needs 2026-12-10 passed (the PO), never: "
+                         + ", ".join(PHASES[2:]))
+
+    def test_a_phase_that_did_not_pass_marks_the_line(self):
+        write(self.path, walk("build", "failed", by="the automatic walk"))
+        self.assertTrue(self.line().startswith("  ! last walked: build 2026-12-10 failed (the automatic walk), never: "))
+
+    def test_a_broken_line_is_counted_and_marks_the_line(self):
+        write(self.path, walk("idea", "passed"), "not json", {"step": "needs"}, "[1]")
+        last, unread = board.last_walks(self.path)
+        self.assertEqual((sorted(last), unread), (["idea"], 3))
+        self.assertTrue(self.line().startswith("  ! last walked: idea "))
+        self.assertTrue(self.line().endswith(", 3 lines unread"))
+
+    def test_a_file_that_cannot_be_read_says_could_not_run_for_this_block_only(self):
+        self.path.mkdir()  # a folder where the file should be
+        lines = board.view_lines([], TODAY, walked=lambda: board.last_walks(self.path))
+        self.assertEqual(len(lines), 1)
+        self.assertTrue(lines[0].startswith("  ! last walked: could-not-run — "))
+
+
 class TheStatusLinesTest(unittest.TestCase):
     def lines(self, spark, worked=frozenset(), **view):
         return board.status_lines([("spark", spark), ("bin", [])], [], [], worked, TODAY, **view)
