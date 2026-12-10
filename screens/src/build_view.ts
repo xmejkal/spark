@@ -148,7 +148,7 @@ export class BuildView implements ToolView {
       return made;
     };
     // a build still out when the person comes back to this tool is working too; coming back, the last answer is drawn under a fresh form
-    const { busy, back, answer, refusal, code, partial } = this.held.shown(state, words, "buildStopped");
+    const { busy, back, asking, answer, refusal, code, partial } = this.held.shown(state, words, "buildStopped");
     if (!busy) this.stop();
     const rest = answer === null ? [] : answer.data.filter((row) => !BY_VIEW.includes(row.key));
     // P1743: the rows that stopped with a fix (the server's rows, else the answer's or the error envelope's). In the maker mode the fix says the reason once: the
@@ -216,7 +216,7 @@ export class BuildView implements ToolView {
       for (const row of fixed) box.append(typeof row.line === "string" ? lineCard(el, words, { why: text(row.fix), line: row.line }) : el("p", text(row.fix), "stage-fix"));
       root.append(box);
     }
-    if (state.stage === "yes" && state.card !== null) root.append(el("p", yesWords(words, state.card), "yes-says"));
+    if (asking && state.card !== null) root.append(el("p", yesWords(words, state.card), "yes-says"));
     // P1732 A3: what the board record lacks, before the buttons so the then-line reads above Build again (its subject key is for the developer mode) and the needs left off the board, in Python's words, in both modes
     const missing = rowsOf(answer, "missing_facts");
     if (!busy && missing.length > 0) {
@@ -229,7 +229,7 @@ export class BuildView implements ToolView {
     // ready: the first press goes to the yes card, the second runs the build; working: disabled; after: Build again
     const after = state.stage === "answer" || back;
     if (!busy && !after && state.stage === "form") root.append(button(words.buildRun ?? "Build", "buildRun", () => void screen.submit({}), "build-run"));
-    else if (!busy && !after && state.stage === "yes") {
+    else if (asking) {
       root.append(button(words.buildRun ?? "Build", "buildRun", () => void screen.yes(), "build-run"));
       root.append(button(words.cancel ?? "Cancel", "buildCancel", () => screen.cancel(), "build-cancel"));
     } else if (busy) {

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sdLKofiMGtqB6fcmrz669uW+ajZVGnUnm94wrCAXmgQ='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2183KjysxWA1HryPcwck0srwNwZKXKUyQYXNffSUIyo='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -3362,13 +3362,14 @@ class HeldCall {
   shown(state, words, stopped, yesToo = false) {
     const busy = state.stage === "busy" || this.running;
     const back = !busy && state.answer === null && state.refusal === null && (state.stage === "form" || yesToo && state.stage === "yes" && state.go !== true) && this.landed !== null;
+    const asking = state.stage === "yes" && !busy && !back;
     const answer = back ? this.landed.answer : state.answer;
     const refusal = back ? this.landed.refusal : state.refusal;
     const code = back || state.refusal !== null ? this.landed?.code ?? null : null;
     const partial = back ? this.landed.partial : state.partial ?? null;
     const wasStopped = (this.wasBusy || back) && refusal !== null && refusal === words.refused && words[stopped] !== undefined;
     this.wasBusy = busy;
-    return { busy, back, answer, refusal: wasStopped ? words[stopped] : refusal, code, partial };
+    return { busy, back, asking, answer, refusal: wasStopped ? words[stopped] : refusal, code, partial };
   }
   focusOnce(target, answer) {
     if (answer === null || answer === this.focused)
@@ -4088,7 +4089,7 @@ class BuildView {
         made.className = cls;
       return made;
     };
-    const { busy, back, answer, refusal, code, partial } = this.held.shown(state, words, "buildStopped");
+    const { busy, back, asking, answer, refusal, code, partial } = this.held.shown(state, words, "buildStopped");
     if (!busy)
       this.stop();
     const rest = answer === null ? [] : answer.data.filter((row) => !BY_VIEW.includes(row.key));
@@ -4161,7 +4162,7 @@ class BuildView {
         box.append(typeof row.line === "string" ? lineCard(el, words, { why: text(row.fix), line: row.line }) : el("p", text(row.fix), "stage-fix"));
       root.append(box);
     }
-    if (state.stage === "yes" && state.card !== null)
+    if (asking && state.card !== null)
       root.append(el("p", yesWords(words, state.card), "yes-says"));
     const missing = rowsOf(answer, "missing_facts");
     if (!busy && missing.length > 0) {
@@ -4176,7 +4177,7 @@ class BuildView {
     const after = state.stage === "answer" || back;
     if (!busy && !after && state.stage === "form")
       root.append(button(words.buildRun ?? "Build", "buildRun", () => void screen.submit({}), "build-run"));
-    else if (!busy && !after && state.stage === "yes") {
+    else if (asking) {
       root.append(button(words.buildRun ?? "Build", "buildRun", () => void screen.yes(), "build-run"));
       root.append(button(words.cancel ?? "Cancel", "buildCancel", () => screen.cancel(), "build-cancel"));
     } else if (busy) {
@@ -4298,7 +4299,7 @@ class CheckView {
     const words = root.dataset;
     const el = elFor(doc);
     const word = (name) => words[this.prefix + name];
-    const { busy, back, answer: given, refusal, code, partial } = this.held.shown(state, words, this.prefix + "Stopped", true);
+    const { busy, back, asking, answer: given, refusal, code, partial } = this.held.shown(state, words, this.prefix + "Stopped", true);
     const answer = given ?? partial;
     const hideFindings = this.prefix === "design" && rowsOf(answer, "results").length > 0;
     const shown = answer && { ...answer, data: [], findings: hideFindings ? null : answer.findings, steps: this.ownSteps ? [] : answer.steps };
@@ -4321,7 +4322,7 @@ class CheckView {
       return made;
     };
     const done = state.stage === "answer" || back;
-    if (state.stage === "yes" && !back && state.card !== null) {
+    if (asking && state.card !== null) {
       root.append(el("p", yesWords(words, state.card), "yes-says"));
       const fills = fillsList(doc, words, state.card);
       if (fills !== null)
@@ -4407,7 +4408,7 @@ class ImageView {
   paint(doc, root, state, screen, tools) {
     const words = root.dataset;
     const el = elFor(doc);
-    const { busy, back, answer, refusal, code } = this.held.shown(state, words, "imageStopped", true);
+    const { busy, back, asking, answer, refusal, code } = this.held.shown(state, words, "imageStopped", true);
     paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [] }, refusal, outcome: back && answer !== null ? "written" : state.outcome }, screen, tools);
     const made = !busy && answer !== null && answer.status === "ok" && typeof valueOf(answer, "image") === "string";
     const slot = el("div", undefined, "image-slot " + (made ? "after" : "before"));
@@ -4458,7 +4459,7 @@ class ImageView {
       one.addEventListener("click", onClick);
       return one;
     };
-    if (state.stage === "yes" && !back && state.card !== null) {
+    if (asking && state.card !== null) {
       root.append(el("p", yesWords(words, state.card), "yes-says"));
       const fills = fillsList(doc, words, state.card);
       if (fills !== null)
@@ -4554,9 +4555,8 @@ class DeployView {
   paint(doc, root, state, screen, tools) {
     const words = root.dataset;
     const el = elFor(doc);
-    const { busy, answer: given, refusal, partial } = this.held.shown(state, words, "deployStopped");
+    const { busy, asking, answer: given, refusal, partial } = this.held.shown(state, words, "deployStopped");
     const answer = given ?? partial;
-    const asking = state.stage === "yes" && !busy;
     paintScreen(doc, root, { ...state, stage: asking ? "yes" : "answer", fields: [], card: asking ? state.card : null, answer: answer && { ...answer, data: [], steps: [] }, refusal: partial !== null && given === null ? null : refusal, outcome: answer !== null ? "ran" : state.outcome }, screen, tools);
     const note = el("p", words.deployDryRun ?? "", "deploy-dry-run");
     note.dataset.deployDryRun = "";
@@ -4613,10 +4613,9 @@ class LookView {
   paint(doc, root, state, screen, tools) {
     const words = root.dataset;
     const el = elFor(doc);
-    const { busy, back, answer: given, refusal, code, partial } = this.held.shown(state, words, "lookStopped");
+    const { busy, back, asking, answer: given, refusal, code, partial } = this.held.shown(state, words, "lookStopped");
     const answer = given ?? partial;
-    const asking = state.stage === "yes" && !busy;
-    paintScreen(doc, root, { ...state, stage: asking ? "yes" : "answer", fields: [], answer: answer && { ...answer, data: [], steps: [] }, refusal: partial !== null && given === null ? null : refusal, outcome: answer !== null ? "ran" : state.outcome }, screen, tools);
+    paintScreen(doc, root, { ...state, stage: asking ? "yes" : "answer", fields: [], card: asking ? state.card : null, answer: answer && { ...answer, data: [], steps: [] }, refusal: partial !== null && given === null ? null : refusal, outcome: answer !== null ? "ran" : state.outcome }, screen, tools);
     const waiting = refusal !== null && partial === null && code === "write_running";
     if (busy) {
       const working = el("p", words.lookWorking ?? "", "look-working");
