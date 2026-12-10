@@ -84,7 +84,8 @@ STAGES = ("Idea", "Discovery", "Design", "Ready", "Build", "Review", "Done")
 RELEASE_SLICE = "v0.10 The basic journey"
 #: The cards of the release, by issue number (the PO, 2026-12-10: the frozen ten and the tooling cards): a closed card of an
 #: earlier release still on the slice, or a card outside the freeze, is no release card. P1837 reads the same set.
-RELEASE_CARDS = frozenset({2477, 2480, 2497, 2616, 2482, 2609, 1816, 1826, 2628, 2629, 2630, 2634})
+#: P1844 #2638 joined on the PO's yes (2026-12-10, about 13:40 Prague: "P1844 #2638 joins v0.10").
+RELEASE_CARDS = frozenset({2477, 2480, 2497, 2616, 2482, 2609, 1816, 1826, 2628, 2629, 2630, 2634, 2638})
 #: What problems() says of the open cards on the release's slice that the PO did not pick (P1837, #2628: the list changed
 #: on his word there: #1647 out, #2634 in, #2448 left for another project). A card joins only by a commit that adds its number and quotes his yes.
 RELEASE_HOLDS = ('the slice "%s" holds %d card(s) the PO did not pick (%s) — move each to a later slice, '

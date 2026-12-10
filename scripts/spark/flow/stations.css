@@ -16,4 +16,4 @@
 .clip{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .stations-now{max-height:0;overflow:hidden;white-space:nowrap;margin:0}
 @media (width > 600px){.stations{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));row-gap:var(--space-l)}.stations>li{padding:0 4px}.stations>li:nth-child(6n+1)::before{content:none}}
-@media (max-width: 600px){.stations .name,.stations .note{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.stations .mark{width:14px;height:14px;line-height:10px;font-size:10px}.stations>li::before{top:6px}.stations-now{max-height:none;margin:0 0 var(--space-s)}}
+@media (max-width: 600px){.stations .name,.stations .note,.stations .station-go{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.stations .mark{width:14px;height:14px;line-height:10px;font-size:10px}.stations>li::before{top:6px}.stations-now{max-height:none;margin:0 0 var(--space-s)}}

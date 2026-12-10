@@ -2060,7 +2060,7 @@ class TheStationLineTest(unittest.TestCase):
         self.assertEqual(rule[(".stations .note", "color")], "var(--muted)")
         phone = re.search(r"@media \(max-width: 600px\)\{((?:[^{}]+\{[^{}]*\})+)\}", style).group(1)
         inside = {(selector, prop): value for selector, prop, value in declarations(phone)}
-        for selector in (".stations .name", ".stations .note"):
+        for selector in (".stations .name", ".stations .note", ".stations .station-go"):
             self.assertEqual((inside[(selector, "position")], inside[(selector, "clip")]), ("absolute", "rect(0 0 0 0)"), selector)
 
     def test_the_two_jobs_of_a_real_project_put_the_ring_on_wiring_and_firmware(self):

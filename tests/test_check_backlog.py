@@ -1073,7 +1073,7 @@ class TheReleaseTest(unittest.TestCase):
     """P1837 (#2628): the release's slice holds only the cards the PO picked. The slice is a literal here, never the constant."""
 
     SLICE = "v0.10 The basic journey"
-    PICKED = {2477, 2480, 2497, 2616, 2482, 2609, 1816, 1826, 2628, 2629, 2630, 2634}
+    PICKED = {2477, 2480, 2497, 2616, 2482, 2609, 1816, 1826, 2628, 2629, 2630, 2634, 2638}
 
     def on_slice(self, number, status="Idea", **kwargs):
         return item(number, status, slice_=self.SLICE, **kwargs)
