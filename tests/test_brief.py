@@ -17,7 +17,7 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.records.brief import Brief  # noqa: E402
+from spark.records.brief import Brief, has_brief  # noqa: E402
 
 
 def brief_of(text):
@@ -114,6 +114,33 @@ class BriefTest(unittest.TestCase):
         except subprocess.TimeoutExpired:
             self.fail("T1: reading a fifo blocked")
         self.assertEqual(done.stdout.strip(), "()")
+
+
+class HasBriefTest(unittest.TestCase):
+    """P1842: whether a project folder holds its brief, the one check of the `--web` gate."""
+
+    def test_a_file_is_a_brief_and_nothing_else_is(self):
+        folder = Path(tempfile.mkdtemp())
+        self.assertFalse(has_brief(folder))
+        (folder / ".spark" / "project.json").mkdir(parents=True)  # a directory of that name
+        self.assertFalse(has_brief(folder))
+        other = Path(tempfile.mkdtemp())
+        (other / ".spark").mkdir()
+        (other / ".spark" / "project.json").write_text("{}")
+        self.assertTrue(has_brief(other))
+
+    def test_a_spark_folder_that_is_a_link_holds_no_brief(self):
+        real, folder = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+        (real / "project.json").write_text("{}")
+        (folder / ".spark").symlink_to(real)
+        self.assertFalse(has_brief(folder))
+
+    def test_a_project_json_that_is_a_link_is_no_brief(self):
+        real, folder = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+        (real / "x.json").write_text("{}")
+        (folder / ".spark").mkdir()
+        (folder / ".spark" / "project.json").symlink_to(real / "x.json")
+        self.assertFalse(has_brief(folder))
 
 
 if __name__ == "__main__":

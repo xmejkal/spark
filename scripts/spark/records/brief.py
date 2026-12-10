@@ -39,6 +39,16 @@ def _names(value):
 
 
 # --- MVP ---
+#: The brief's place in a project folder (P1027); `project_setup` and `scene_fingerprint` name it from here.
+BRIEF_FILE = ".spark/project.json"
+
+
+def has_brief(project):
+    """Whether this project folder holds its brief: `.spark/project.json` is a file, and neither it nor `.spark` is a symlink (P1842, so the gate of `--web` never follows a link out)."""
+    folder = Path(project)
+    return not (folder / ".spark").is_symlink() and not (folder / BRIEF_FILE).is_symlink() and (folder / BRIEF_FILE).is_file()
+
+
 @dataclass(frozen=True)
 class Brief:
     """Value: what the brief of one project says (see the top of this file)."""
@@ -55,7 +65,7 @@ class Brief:
         """The brief of this project folder (None reads as empty), from `.spark/project.json`."""
         if not project:
             return cls()
-        path = Path(project) / ".spark" / "project.json"
+        path = Path(project) / BRIEF_FILE
         if not path.is_file():
             return cls()
         try:
