@@ -1,7 +1,7 @@
 [
  {
   "file": "scripts/spark/flow/guide.py",
-  "name": "P1831: the Firmware station holds no step (test_flow.TheFollowUpTest: the Firmware station holds the free check)",
+  "name": "P1831: the Firmware station holds no step (test_flow.TheGuideTest: the Firmware station holds the free check)",
   "find": "flow_codes.FIRMWARE: firmware_step}",
   "replace": "flow_codes.FIRMWARE: None}"
  },

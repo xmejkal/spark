@@ -77,7 +77,7 @@ DESIGN_PRESS_ON_PAGE = "Press Check the design below. It is free."
 DESIGN_FIX_PRESS_ON_PAGE = ("Press Check the design to read it, fix it, and run the checks again.",
                             "Press Check the design to read them, fix them, and run the checks again.")
 #: The label of the button of a step, by its op, for each op that the page draws as a button (P1733): the step's own `why` is a sentence for
-#: Claude and is too long for a button. An op with no row keeps its `why`. The server adds the row as the step's `label`.
+#: Claude and is too long for a button. An op with no row keeps its `why`. The server adds the row as the step's `label`, which a station's button draws as its last line (P1831).
 STEP_LABEL = {"needs": "Show the needs", "show-layout": "Show the layout", "add-surface": "Add a perfboard", "build-board": flow_codes.BUILD_LABEL, "requirements": flow_codes.REQUIREMENTS_LABEL,
               "check-firmware": "Check the firmware", "check-design": "Check the design", "flash-image": "Make the image", "look": flow_codes.LOOK_AT_BOARD_LABEL,
               "deploy": "Dry run, no simulation"}

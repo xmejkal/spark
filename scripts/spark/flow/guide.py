@@ -412,8 +412,8 @@ def station_steps(project, stations):
     """The `stations` with their steps (`with_steps`, the Parts station's being `needs_step`, P1823, and the Firmware station's `check_step` once the
     project has a firmware/ folder, P1831: a press with none writes no record) and the Perfboard station (`perfboard_station`), with the build read once (P1770)."""
     fresh = is_fresh_build(project)
-    checks = step_dicts([check_step(project, FREE_CHECK_WHY)])[0] if (Path(project) / FIRMWARE_FOLDER).is_dir() else None
-    return with_steps(stations, layout_step_dict(project) if fresh else None, step_dicts([needs_step(project)])[0], checks), perfboard_station(project, fresh)
+    firmware_step = step_dicts([check_step(project, FREE_CHECK_WHY)])[0] if (Path(project) / FIRMWARE_FOLDER).is_dir() else None
+    return with_steps(stations, layout_step_dict(project) if fresh else None, step_dicts([needs_step(project)])[0], firmware_step), perfboard_station(project, fresh)
 
 
 def with_words(stations, by_name):

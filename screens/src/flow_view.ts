@@ -35,8 +35,8 @@ export class FlowView implements ToolView {
       const parts = [markEl, el("span", name, "name"), el("span", said, "clip")];
       if (note !== "") parts.push(el("span", note, "note"));
       const press = isObj(held) ? stepOf(held, listed) : null;
-      if (press !== null && press.button) parts.push(el("span", press.label, "station-go")); // P1831: where the press leads, in Python's words
       if (press !== null && press.button) {
+        parts.push(el("span", press.label, "station-go")); // P1831: where the press leads, in Python's words
         const go = el("button", undefined, "station-step");
         go.type = "button";
         go.append(...parts);

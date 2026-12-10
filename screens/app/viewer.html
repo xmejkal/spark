@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KP+ezjfjJ2dagHC8oLAKo9fWYCx5mhksKuGgqVpE4zc='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2NJWALcFSTb0HFbJ4b4mfPm3ttABvfcSibvXTcZx1r0='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -333,7 +333,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 .clip{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .stations-now{max-height:0;overflow:hidden;white-space:nowrap;margin:0}
 @media (width > 600px){.stations{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));row-gap:var(--space-l)}.stations>li{padding:0 4px}.stations>li:nth-child(6n+1)::before{content:none}}
-@media (max-width: 600px){.stations .name,.stations .note{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.stations .mark{width:14px;height:14px;line-height:10px;font-size:10px}.stations>li::before{top:6px}.stations-now{max-height:none;margin:0 0 var(--space-s)}}
+@media (max-width: 600px){.stations .name,.stations .note,.stations .station-go{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.stations .mark{width:14px;height:14px;line-height:10px;font-size:10px}.stations>li::before{top:6px}.stations-now{max-height:none;margin:0 0 var(--space-s)}}
 </style>
 </head>
 <body>
@@ -5552,9 +5552,8 @@ class FlowView {
       if (note !== "")
         parts.push(el("span", note, "note"));
       const press = isObj7(held) ? stepOf(held, listed) : null;
-      if (press !== null && press.button)
-        parts.push(el("span", press.label, "station-go"));
       if (press !== null && press.button) {
+        parts.push(el("span", press.label, "station-go"));
         const go = el("button", undefined, "station-step");
         go.type = "button";
         go.append(...parts);

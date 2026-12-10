@@ -1208,7 +1208,7 @@ class TheGuideTest(FlowTest):
         stations = {each["phase"]: each for each in said["data"]["guide"]["stations"]}
         step = stations["breadboard"]["step"]
         self.assertEqual((step["op"], step["argv"][0], "--surface" in step["argv"], stations["breadboard"]["note_says"]), ("show-layout", "--project", False, None))
-        self.assertEqual({phase: each["step"] for phase, each in stations.items() if phase not in ("breadboard", "parts", "firmware")}, {phase: None for phase in PHASES if phase not in ("breadboard", "parts", "firmware")})
+        self.assertEqual({phase: each["step"] for phase, each in stations.items() if phase not in ("breadboard", "parts")}, {phase: None for phase in PHASES if phase not in ("breadboard", "parts")})
         self.assertEqual(self.shown_layout(project), 0)
 
     def test_the_parts_station_holds_the_step_of_needs_on_every_project_P1823(self):

@@ -2668,7 +2668,6 @@ class TheFirmwareOnTheWebTest(ScratchStore):
         """P1831: Wiring says "Show the layout", the Perfboard station's add step "Add a perfboard", Firmware "Check the firmware"; the page writes none."""
         from spark.flow.offer_steps import add_surface_step
         from spark.core.result import step_dicts
-        where = ["--project", str(self.project)]
         guide = calls.policy(make_policy=self.web).for_host(self.guide_of())["data"]["guide"]
         self.assertEqual(guide["stations"][1]["step"]["label"], "Show the layout")
         self.assertEqual(guide["stations"][3]["step"]["label"], "Check the firmware")
@@ -2676,7 +2675,6 @@ class TheFirmwareOnTheWebTest(ScratchStore):
         added = calls.policy(make_policy=self.web).for_host({"data": {"guide": {"stations": [], "perfboard": station}}})["data"]["guide"]
         self.assertEqual(added["perfboard"]["step"]["label"], "Add a perfboard")
         self.assertEqual(guide["perfboard"]["step"]["label"], "Show the layout")
-        self.assertEqual(where[0], "--project")
 
     def test_the_perfboard_station_s_add_step_is_pressable_with_no_values_P1791(self):
         """P1791: the Perfboard station's `add-surface --project P` is pressed as it is, since `--record` is optional now."""
