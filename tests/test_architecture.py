@@ -64,6 +64,7 @@ class ArchitectureRules(unittest.TestCase):
     test_u1_the_leaves_import_nothing_of_spark_but_a_leaf_of_the_core = rule_test("U1")
     test_c1_a_file_name_is_unique_and_an_exception_name_ends_in_error = rule_test("C1")
     test_c3_an_exit_code_has_no_second_name = rule_test("C3")
+    test_u4_a_library_module_imports_no_operation_module = rule_test("U4")
     test_c5_an_error_sits_on_coded_message_error = rule_test("C5")
     test_v1_a_value_message_error_is_made_with_a_constant_template = rule_test("V1")
 
@@ -304,6 +305,23 @@ class PlantedBreachesTest(unittest.TestCase):
             "import outcomes\nfrom outcomes import EXIT_PROBLEMS as EXIT_BAD, EXIT_OK as EXIT_OK, EXIT_FOR\n\n"
             "EXIT_THIS = outcomes.EXIT_OK\nEXIT_LOCAL = 3\n")})
         self.assertEqual(measure.breaches(root), {"C3:scripts/exits.py:EXIT_BAD": 1, "C3:scripts/exits.py:EXIT_THIS": 1})
+
+    def test_u4_a_library_module_imports_no_module_that_defines_an_operation(self):
+        root = planted({
+            "scripts/spark/core/operation.py": 'class Operation:\n    """Role: x."""\n',
+            "scripts/spark/a/base_op.py": 'from spark.core.operation import Operation\n\n\nclass Base(Operation):\n    """Role: x."""\n',
+            "scripts/spark/a/do_it.py": 'from spark.a.base_op import Base\n\n\nclass DoIt(Base):\n    """Role: x."""\n',
+            "scripts/spark/a/helper.py": "from spark.a import do_it\n",
+            "scripts/spark/a/lazy.py": "def f():\n    from spark.a.do_it import DoIt\n    return DoIt\n",
+            "scripts/spark/a/uses_core.py": "from spark.core.operation import Argument\n",
+            "scripts/spark/a/other_op.py": 'from spark.a import do_it\nfrom spark.a.base_op import Base\n\n\nclass Other(Base):\n    """Role: x."""\n',
+            "scripts/spark/a/a_operations.py": "from spark.a import do_it\n", "scripts/spark/a/__init__.py": "from spark.a import do_it\n",
+            "scripts/spark/core/catalogue_runner.py": "from spark.a import do_it\n",
+            "scripts/spark/operation_catalogue.py": "from spark.a import do_it\n",
+            "scripts/cli.py": "from spark.a import do_it\n"})
+        found = {k: v for k, v in measure.breaches(root).items() if k.startswith("U4:")}
+        self.assertEqual(found, {"U4:scripts/spark/a/helper.py:imports-do_it": 1, "U4:scripts/spark/a/lazy.py:imports-do_it": 1})
+        self.assertEqual({d.kind for d in measure.compare(found, {}, "U4")}, {measure.NEW})
 
     def test_c5_an_exception_off_coded_message_error_is_a_breach_and_a_new_one_fails(self):
         error = '    """Error: x."""\n\n\n'
