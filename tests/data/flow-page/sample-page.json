@@ -211,12 +211,12 @@
    {
     "phase": "build",
     "place": "later",
-    "note": "may-change",
+    "note": "after-stale",
     "name": "Board files",
-    "shown_mark": "✓",
-    "word": "ok",
-    "note_says": "done, may change",
-    "said": ": later, ok"
+    "shown_mark": "↻",
+    "word": "out of date",
+    "note_says": "a step before it is out of date",
+    "said": ": later, out of date"
    }
   ],
   "done": [
@@ -225,7 +225,7 @@
   ],
   "later": [
    "requirements",
-   "build (done, may change)"
+   "build (a step before it is out of date)"
   ],
   "set_aside": [],
   "no_simulation": null,

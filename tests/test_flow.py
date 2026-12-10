@@ -50,7 +50,7 @@ import golden_breadboard  # noqa: E402
 from spark.bench import board_log  # noqa: E402
 from spark.flow.deploy_reading import DeployState  # noqa: E402
 from spark.flow.guide import NO_IMAGE_FACT, ImageFact, chat_offer_of, guide_of, job_offer, names_at, requirements_now  # noqa: E402
-from spark.flow.guide import stations_of, who_and_sentence, with_start_not_seen, with_steps, with_words  # noqa: E402
+from spark.flow.guide import stations_of, who_and_sentence, with_after_stale, with_start_not_seen, with_steps, with_words  # noqa: E402
 from spark.flow.show_flow import ShowFlow, flow_and_guide, need_lines, read_flow, with_command  # noqa: E402
 from spark.flow.fingerprint import fingerprint_of  # noqa: E402
 from spark.flow.pick_notes import own_part_of, pick_notes  # noqa: E402
@@ -1480,6 +1480,14 @@ class TheStationsTest(unittest.TestCase):
         self.assertEqual(rows, stations(("one", "now", None), ("two", "later", "may-change"), ("three", "later", None)))
         self.assertEqual(self.lists(rows), ([], ["two (done, may change)", "three"]))
 
+    def test_a_later_ok_phase_after_a_stale_phase_is_after_stale_and_one_before_it_may_change(self):
+        phases = phases_of(("one", "not-started"), ("two", OK), ("three", "stale"), ("four", OK))
+        rows = with_after_stale(stations_of(phases, 0, set(), None), phases)
+        self.assertEqual(rows, stations(("one", "now", None), ("two", "later", "may-change"), ("three", "later", None), ("four", "later", "after-stale")))
+        self.assertEqual(self.lists(rows), ([], ["two (done, may change)", "three", "four (a step before it is out of date)"]))
+        problems = phases_of(("one", "problems"), ("two", OK))  # only stale counts (P1741)
+        self.assertEqual([row["note"] for row in with_after_stale(stations_of(problems, 0, set(), None), problems)], [None, "may-change"])
+
     def test_the_firmware_before_now_is_written_when_the_start_was_not_seen_and_no_other_phase_is(self):
         rows = with_start_not_seen(stations_of(ALL_OK, PHASES.index("deploy"), set(), None), True)
         self.assertEqual([row["phase"] for row in rows if row["note"] == "start-not-seen"], ["firmware"])
@@ -1504,6 +1512,12 @@ class TheStationWordsTest(unittest.TestCase):
         self.assertEqual([(row["name"], row["shown_mark"], row["word"], row["note_says"], row["said"]) for row in said],
                          [("Idea", "✓", "ok", None, ": done, ok"), ("Board files", "↻", "out of date", None, ": now, out of date"),
                           ("Firmware", "✗", "problems", None, ": later, problems")])
+
+    def test_a_station_after_a_stale_one_shows_the_stale_mark_and_its_note_never_the_tick(self):
+        phases = [Phase("build", "stale", "↻", "claude", [], []), Phase("deploy", OK, "✓", "you", [], [])]
+        said = with_words(with_after_stale(stations_of(phases, 0, set(), None), phases), {phase.phase: phase for phase in phases})
+        self.assertEqual((said[1]["name"], said[1]["shown_mark"], said[1]["word"], said[1]["note_says"], said[1]["said"]),
+                         ("On the board", "↻", "out of date", "a step before it is out of date", ": later, out of date"))
 
     def test_the_tick_guard_holds_on_a_station_and_a_phase_the_guide_lacks_says_nothing(self):
         liar = Phase("idea", "problems", "✓", "you", [], [])  # a tick for a status that is not ok
@@ -3708,6 +3722,23 @@ class TheDeployReaderTest(FlowTest):
         self.assertEqual(deploy_of(said)["says"], [logged("written by the flasher, files read back, ready seen")])
         self.assertEqual((said["data"]["guide"]["now"], said["data"]["stands_at"], said["next"]), (None, None, []))
         self.assertEqual(said["data"]["guide"]["done"][-1], "deploy")
+
+    def test_a_deploy_after_a_stale_build_is_never_shown_done_P1741(self):
+        def deploy_station(project):
+            said, code = show(a_board_log(project, "ready seen", SEEN_SENTENCE))
+            station = next(row for row in said["data"]["guide"]["stations"] if row["phase"] == "deploy")
+            self.assertEqual((code, deploy_of(said)["status"]), (0, "ok"))  # the phase keeps its own status
+            return station
+        changed = a_deploy_project()
+        written = json.loads((changed / "requirements.json").read_text())
+        (changed / "requirements.json").write_text(json.dumps(dict(written, parts=written["parts"] + ["a-new-part"])))
+        no_record = a_deploy_project()  # frame 01 of the PO's look: no build record, a sheet from older requirements
+        (no_record / ".spark" / "build.json").unlink()
+        (no_record / "dist" / "board" / "built-from.json").write_text(json.dumps({"requirements": {"board": "x", "parts": []}}))
+        for name, project in (("requirements changed", changed), ("no build record", no_record)):
+            with self.subTest(name):
+                station = deploy_station(project)
+                self.assertEqual((station["place"], station["note"], station["shown_mark"], station["word"]), ("later", "after-stale", "↻", "out of date"))
 
     def test_ready_unknown_with_no_read_back_says_brief_d10_s_words_and_is_partial(self):
         said, code = show(a_board_log(a_deploy_project(), "ready unknown", FILES_UNREAD_SENTENCE))
