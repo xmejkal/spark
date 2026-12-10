@@ -196,7 +196,7 @@ spark:<path> or store:<path> for a board of spark's library or of the store's sh
 for a project folder: a run with no --project, or on a folder in no project, writes none, and a sub-folder of a project
 or an input outside the project, spark and the store writes none and says why. When the project has a page.html, it
 writes that page again. A result with problems also holds `fixes`, each problem's own fix in the order of `problems` (null for one with none),
-the vendor-truth and rules-vs-netlist results hold `parts`, the part of each problem (null for one with none), and the record's `data` holds `problems` (the count), `first_part` and `first_check` after a problem (P1795),
+the vendor-truth and rules-vs-netlist results hold `parts`, the part of each problem (null for one with none), the vendor-truth result also holds `unchecked_parts`, the board of each item it did not check (P1827), and the record's `data` holds `problems` (the count), `first_part` and `first_check` after a problem (P1795), or `could_not_look` (the count of the checks that could not look), `first_part` and `first_check` after a run with no problem and a check that could not look (P1827),
 and every answer holds the `--web` page's words beside the chat's, as `*_on_page` keys (P1790: `verdict_on_page`, `counts_on_page` when there is something to count, `firmware_button_on_page` after a problem, and in each result
 `what_on_page`, `says_on_page`, `fixes_on_page`); the MCP and page answer's next step is check-firmware (check_all's own `--json` and text show none)."""
 
@@ -241,14 +241,19 @@ def record_target(checked, inputs):
     return project, names, why
 
 
-def problem_data(results):
-    """The `data` of a check record (P1795): `{}` with no problem, else the count of the problems, the part of the first (`parts`, None when the
-    check names none) and the check of the first. The home's NOW line names the problem by these, never by the problem's sentence."""
+def record_data(results):
+    """The `data` of a check record (P1795, P1827): `{}` with nothing wrong. With a problem: the count of the problems, the part of the first
+    (`parts`, None when the check names none) and the check of the first. With no problem and a check that could not look (`kind_of` says
+    "blind"): `could_not_look` (their count), the part of the first (`unchecked_parts`) and its check. The home's NOW line names it by these,
+    never by a sentence: a problem wins, as in `verdict_of`."""
     found = [result for result in results if result.get("problems")]
-    if not found:
+    if found:
+        parts = found[0].get("parts") or []
+        return {"problems": sum(len(result["problems"]) for result in found), "first_part": parts[0] if parts else None, "first_check": found[0]["check"]}
+    blind = [result for result in results if kind_of(result) == "blind"]
+    if not blind:
         return {}
-    parts = found[0].get("parts") or []
-    return {"problems": sum(len(result["problems"]) for result in found), "first_part": parts[0] if parts else None, "first_check": found[0]["check"]}
+    return {"could_not_look": len(blind), "first_part": (blind[0].get("unchecked_parts") or [None])[0], "first_check": blind[0]["check"]}
 
 
 def record_lines(findings, results, unmeasured):
@@ -332,7 +337,7 @@ class CheckDesign(Operation):
         if project is None:
             said = answer_not_saved(result, record_file(self.name), why)
             return said._replace(data=dict(said.data, not_written=why))
-        answer = {"status": result.status(), "data": problem_data(result.data["results"]), "lines": record_lines(result.findings, result.data["results"], result.data["unmeasured"])}
+        answer = {"status": result.status(), "data": record_data(result.data["results"]), "lines": record_lines(result.findings, result.data["results"], result.data["unmeasured"])}
         saved, why = answer_saved(CheckRecordStore(project, self.name), result, names, stamp(outside.clock.now()), answer)
         return saved._replace(data=dict(saved.data, not_written=why))
 # --- end MVP ---
