@@ -54,6 +54,7 @@ export interface ScreenState {
   card: YesCard | null;
   outcome: Outcome | null;
   partial?: EnvelopeView | null; // what a refused call still answered (a could-not-run envelope that the host sent as an error), for a view that draws it
+  go?: boolean; // opened by a press that names the tool (P1732): a yes card it reaches is the person's ask, never a come-back (P1828)
 }
 
 // How one tool's answer is drawn (P1689): `paintScreen` is the generic view; a tool with its own page gives a view in `views`. A view only
@@ -135,7 +136,7 @@ export class ToolScreen {
       return;
     }
     const press = pressOf(name, this.d.tools);
-    this.state = { tool, press, fields: [], stage: "form", answer: null, refusal: null, card: null, outcome: null };
+    this.state = { tool, press, fields: [], stage: "form", answer: null, refusal: null, card: null, outcome: null, go };
     // an argument whose help is the tool's own description (needs-set's) shows it once, in the heading
     const fields = fieldsOf(this.schema()).map((field) => (field.label === tool.description ? { ...field, label: "" } : field));
     this.set({ fields });
@@ -211,7 +212,10 @@ export class ToolScreen {
     }
     const told = (answer: EnvelopeView | null, refusal: string | null, code: string | null, partial: EnvelopeView | null = null) => {
       this.viewFor(home.name).ended?.(answer, refusal, code, partial);
-      if (stale && this.state?.tool.name === home.name) this.d.render(this.state); // the person came back to this tool: its view draws the answer
+      if (stale && this.state?.tool.name === home.name) { // the person came back to this tool: its view draws the answer, which a press's yes card must not hide (P1828)
+        this.state = { ...this.state, go: false };
+        this.d.render(this.state);
+      }
     };
     if (!ran.ok) {
       const refusal = ran.finding ?? this.d.refused;

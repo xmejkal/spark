@@ -98,3 +98,26 @@ test("a legend ties the grey part of the bar to MicroPython and the teal part to
   const legend = p.root.find("image-legend")[0].children;
   expect(legend.map((l) => [l.children[0].className, l.textContent])).toEqual([["swatch micropython", "MicroPython"], ["swatch files", "Your files"]]);
 });
+
+const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+const here = (p: ReturnType<typeof page>, key: string) => p.root.withData(key).filter((e) => e !== p.root);
+
+test("P1828: Make it again shows the yes card, and Cancel brings the last image back", async () => {
+  const p = page(ok);
+  await make(p);
+  here(p, "imageAgain")[0].click();
+  await settle();
+  expect([p.root.find("yes-says").length, here(p, "imageRun").length]).toEqual([1, 1]);
+  p.root.find("image-cancel")[0].click();
+  expect(p.root.find("image-name")[0].textContent).toBe("flash-with-firmware.bin");
+  expect(here(p, "imageAgain").length).toBe(1);
+});
+
+test("P1828: the home's press after an image shows the yes card", async () => {
+  const p = page(ok);
+  await make(p);
+  p.screen.open("show-flow");
+  p.screen.open("flash-image", true);
+  await settle();
+  expect(p.root.find("yes-says").length).toBe(1);
+});
