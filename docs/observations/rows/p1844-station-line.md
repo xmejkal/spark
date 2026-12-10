@@ -15,4 +15,4 @@ read commit bc7ca6d60. This file holds their findings and what the build did wit
 | 8 | three new viewer rules have no test | refuter 1 | acted | three expectations and three mutation rows |
 | 9 | the comment of the deleted P1808 rule stayed | refuter 2 | acted | deleted |
 | 10 | two rules for the now mark | refuter 3 | acted | merged; the P1119 row follows |
-| 11 | forced-colors mode was not rendered | refuter | dropped | the now mark keeps an outline ring there, by the CSS; no card asks for that mode |
+| 11 | forced-colors mode was not rendered | refuter | rejected | the now mark keeps an outline ring there, by the CSS; no card asks for that mode |
