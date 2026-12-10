@@ -216,7 +216,9 @@ def _with_origin(answer, found, removal, path, reply=None):
         other = ({"subject": "replies", "sentence": entry_origin.NOTE_OTHER_KEY % key} if reply is None else
                  {"subject": None, "sentence": entry_origin.NOTE_OTHER_REPLY % key, "sentence_on_page": entry_origin.NOTE_OTHER_REPLY_ON_PAGE})
     unwritten = entry_origin.NOTE_UNWRITTEN if removal.unwritten else None
-    record = lambda sentence: [{"subject": entry_origin.ORIGIN_FILE.name, "sentence": sentence}] if sentence else []
+
+    def record(sentence):
+        return [{"subject": entry_origin.ORIGIN_FILE.name, "sentence": sentence}] if sentence else []
     notes = [{"subject": None, "sentence": sentence, **_outcome_on_page(sentence, left, labels)} for sentence in outcome]  # P1821: the page draws notes, never lines
     notes += record(gone.note) + ([other] if other else []) + record(unwritten)
     follow = [step("requirements", ["--requirements", str(path.parent), "--replies", REPLIES_PLACEHOLDER],
