@@ -374,6 +374,28 @@ def walk_lines(last, unreadable):
     return [("  ! " if bad else "  ") + "last walked: " + ", ".join(said)]
 
 
+def gap_lines(last, unreadable):
+    """
+    The gaps (P1847): each phase, in PHASES order, whose last walk is missing or did not pass. A line nobody read keeps
+    the '!' and is said, so 'none' is never said over it; the word 'works' is never used.
+    """
+    gaps = ["%s (never)" % step if step not in last else "%s (%s %s)" % (step, last[step]["result"], last[step]["at"][:10])
+            for step in PHASES if step not in last or last[step]["result"] != "passed"]
+    mark = "  ! " if gaps or unreadable else "  "
+    if not (gaps or unreadable):
+        return [mark + "gaps: none, each phase's last walk passed"]
+    said = "%d line%s unread" % (unreadable, "" if unreadable == 1 else "s")
+    if not gaps:
+        return [mark + "gaps unknown: " + said]
+    return [mark + "gaps, no passed walk: " + ", ".join(gaps) + (", and " + said if unreadable else "")]
+
+
+def _walk_and_gap_lines(walked):
+    """The last walks and the gaps from one read of the walks file."""
+    last, unreadable = walked()
+    return walk_lines(last, unreadable) + gap_lines(last, unreadable)
+
+
 def _block(name, make):
     """make()'s lines, or one '!' line that says this block could not run and why: one block failing hides no other (P1838)."""
     try:
@@ -385,7 +407,7 @@ def _block(name, make):
 def view_lines(spark, today, since=None, walked=None):
     """The status view's blocks (P1838): the release, the new cards since `since` (a date), the last walks (last_walks())."""
     lines = _block("release", lambda: release_lines(spark, today)) + _block("new", lambda: new_lines(spark, since))
-    return lines + (_block("last walked", lambda: walk_lines(*walked())) if walked else [])
+    return lines + (_block("last walked", lambda: _walk_and_gap_lines(walked)) if walked else [])
 
 
 def status_lines(boards, prs, closes, worked, today, bin_why="no bin board was given", disk=None, inflow_and_retro=None,

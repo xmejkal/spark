@@ -238,6 +238,45 @@ class TheWalksTest(unittest.TestCase):
         self.assertTrue(lines[0].startswith("  ! last walked: could-not-run — "))
 
 
+class TheGapsTest(unittest.TestCase):
+    """P1847 (#2643): gaps, the phases whose last walk is missing or did not pass; never the word works."""
+    def setUp(self):
+        self.path = Path(tempfile.mkdtemp()) / "walks.jsonl"
+
+    def gaps(self):
+        return board.gap_lines(*board.last_walks(self.path))
+
+    def test_a_missing_file_lists_all_nine_as_never(self):
+        self.assertEqual(self.gaps(), ["  ! gaps, no passed walk: " + ", ".join("%s (never)" % p for p in PHASES)])
+
+    def test_a_failed_phase_is_a_gap_with_its_result_and_day_and_a_passed_one_is_not(self):
+        write(self.path, *[walk(p, "passed") for p in PHASES if p != "build"], walk("build", "failed"))
+        self.assertEqual(self.gaps(), ["  ! gaps, no passed walk: build (failed 2026-12-10)"])
+
+    def test_could_not_run_is_a_gap_and_the_gaps_come_in_the_phases_order(self):
+        write(self.path, *[walk(p, "passed") for p in PHASES if p not in ("deploy", "idea")], walk("deploy", "could-not-run"))
+        self.assertEqual(self.gaps(), ["  ! gaps, no passed walk: idea (never), deploy (could-not-run 2026-12-10)"])
+
+    def test_all_nine_passed_says_none_with_no_bang(self):
+        write(self.path, *[walk(p, "passed") for p in PHASES])
+        self.assertEqual(self.gaps(), ["  gaps: none, each phase's last walk passed"])
+
+    def test_an_unread_line_keeps_the_bang_and_is_said_also_with_every_phase_passed(self):
+        write(self.path, *[walk(p, "passed") for p in PHASES], "not json")
+        line = self.gaps()[0]
+        self.assertEqual(line, "  ! gaps unknown: 1 line unread")
+        self.assertNotIn("none", line)
+        write(self.path, "not json", "[1]")
+        self.assertTrue(self.gaps()[0].endswith(", and 2 lines unread"))
+
+    def test_view_lines_shows_the_gaps_under_the_last_walks_from_one_read(self):
+        reads = []
+        lines = board.view_lines([], TODAY, walked=lambda: reads.append(1) or board.last_walks(self.path))
+        self.assertEqual((len(reads), len(lines)), (1, 2))
+        self.assertTrue(lines[0].startswith("  last walked: never: idea"))
+        self.assertTrue(lines[1].startswith("  ! gaps, no passed walk: idea (never)"))
+
+
 class TheStatusLinesTest(unittest.TestCase):
     def lines(self, spark, worked=frozenset(), **view):
         return board.status_lines([("spark", spark), ("bin", [])], [], [], worked, TODAY, **view)
