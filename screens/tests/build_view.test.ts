@@ -651,3 +651,19 @@ test("the missing facts are followed by the then-line", async () => {
   expect(names.indexOf("missing-facts")).toBeGreaterThan(-1);
   expect(names[names.indexOf("missing-facts") + 1]).toBe("build-then");
 });
+
+test("a stopped stage and missing facts together say the then-line once, after both blocks", async () => {
+  const p = await stopped(STOPPED, ok({ check: "spine", status: "problems", stages: STOPPED, missing_facts: FACTS }));
+  const names = drawn(p);
+  expect(names.filter((n) => n === "build-then").length).toBe(1);
+  expect(names.indexOf("build-then")).toBeGreaterThan(names.indexOf("missing-facts"));
+  expect(names.indexOf("build-then")).toBeGreaterThan(names.indexOf("stage-fixes"));
+});
+
+test("a missing fact whose sentence has no full stop gets one before its fix", async () => {
+  const facts = [{ code: "missing_fact", sentence: "The LED has no active level, so the firmware would guess it", fix: "In Claude Code, Claude finds it with you." }];
+  const p = page(() => ok({ check: "spine", status: "ok", stages: STAGES, missing_facts: facts }), true);
+  await ready(p);
+  await p.screen.yes();
+  expect(p.root.find("missing-facts")[0].children.map((li) => li.textContent)).toEqual(["The LED has no active level, so the firmware would guess it. In Claude Code, Claude finds it with you."]);
+});

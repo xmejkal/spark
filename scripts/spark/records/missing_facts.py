@@ -19,7 +19,7 @@ ACTIVE_LEVEL_MEANING = {
 }
 LEVEL_FACT = "active_level"
 #: What the `--web` page says to do (P1743): the chat's fix names a script and a command.
-FIX_ON_PAGE = "In Claude Code, Claude finds it with you and names the token cost first. Or measure it on the bench."
+FIX_ON_PAGE = "In Claude Code, Claude finds it with you and names the token cost first. Or measure it with a multimeter."
 SENTENCE = "%s has no %s in the board record (%s), so the firmware would guess it"
 
 

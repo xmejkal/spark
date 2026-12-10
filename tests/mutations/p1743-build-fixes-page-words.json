@@ -13,8 +13,8 @@
  },
  {
   "file": "scripts/spark/build/build_board.py",
-  "name": "an id with a quote gets a research line (P1743, test_build_page_words)",
-  "find": " and '\"' not in stage.part_id:",
+  "name": "an id that is not a slug gets a research line (P1743, test_build_page_words)",
+  "find": " and re.fullmatch(PLAIN_ID, stage.part_id):",
   "replace": ":"
  },
  {
@@ -64,5 +64,29 @@
   "name": "a fix line has no Copy (P1743, build_view.test.ts: line card)",
   "find": "typeof row.line === \"string\" ? lineCard(el, words, { why: text(row.fix), line: row.line }) : el(\"p\", text(row.fix), \"stage-fix\")",
   "replace": "el(\"p\", text(row.fix), \"stage-fix\")"
+ },
+ {
+  "file": "scripts/spark/build/build_board.py",
+  "name": "an id with a quote is the only one refused (P1743, test_build_page_words: newline and space)",
+  "find": "re.fullmatch(PLAIN_ID, stage.part_id):",
+  "replace": "'\"' not in stage.part_id:"
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "the fix box adds its own then-line, so it shows twice (P1743, build_view.test.ts: once)",
+  "find": "      root.append(box);",
+  "replace": "      root.append(box, el(\"p\", words.buildThen ?? \"\", \"build-then\"));"
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "the then-line follows the fix box only, not the missing facts (P1743, build_view.test.ts: both blocks)",
+  "find": "if (fixed.length > 0 || (!busy && missing.length > 0)) root.append",
+  "replace": "if (fixed.length > 0) root.append"
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "a missing fact's sentence joins its fix with no full stop (P1743, build_view.test.ts: full stop)",
+  "find": ".replace(/(?<=\\S)(?<![.!?])$/, \".\")",
+  "replace": ""
  }
 ]

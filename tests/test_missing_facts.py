@@ -50,7 +50,7 @@ class ListMissingFactsTest(unittest.TestCase):
 
     def test_each_one_has_the_page_s_words_and_none_names_a_command_P1743(self):
         for item in missing_facts.list_missing_facts(levelless()):
-            self.assertEqual(item.on_page[1], "In Claude Code, Claude finds it with you and names the token cost first. Or measure it on the bench.")
+            self.assertEqual(item.on_page[1], "In Claude Code, Claude finds it with you and names the token cost first. Or measure it with a multimeter.")
             shown = host_words.on_page(envelope_item(item))
             self.assertEqual((shown["sentence"], shown["fix"]), item.on_page)
             self.assertFalse([mark for mark in ("parts.py", "/spark:", " --") if mark in shown["sentence"] + shown["fix"]])

@@ -5,6 +5,7 @@ printed, so no golden changed. `render`, the verdict's text, moved here from che
 """
 
 import os
+import re
 import shutil
 from pathlib import Path
 
@@ -105,17 +106,18 @@ NO_RECORD_ON_PAGE = "spark has no record of the part %s."
 RESEARCH_FIX_ON_PAGE = ("Open Claude Code in this project, paste this line and press Enter. "
                         "Claude names the token cost before it starts.")
 RESEARCH_LINE = '/spark:research "%s"'
+PLAIN_ID = r"[a-z0-9][a-z0-9._-]*"
 
 
 def stage_words(stage):
     """
     The page's words for one stage row (P1743), `{}` for a stage that did not stop: `fix_on_page` for any that stopped, and for
-    a part with no record also `detail_on_page` and `line_on_page`, the line that researches it. The id is quoted in the line, so
-    an id with a quote (never a valid one) gets the fallback. The `--web` server puts these in place of `detail` and `fix`.
+    a part with no record also `detail_on_page` and `line_on_page`, the line that researches it. The id goes into a line to paste, so
+    an id that is not a plain slug (`PLAIN_ID`: a quote, a space, a newline) gets the fallback. The `--web` server puts these in place of `detail` and `fix`.
     """
     if stage.status not in (PROBLEMS, COULD_NOT_RUN):
         return {}
-    if stage.code == design_codes.PART_UNUSABLE and stage.part_id and '"' not in stage.part_id:
+    if stage.code == design_codes.PART_UNUSABLE and stage.part_id and re.fullmatch(PLAIN_ID, stage.part_id):
         return {"detail_on_page": NO_RECORD_ON_PAGE % stage.part_id, "fix_on_page": RESEARCH_FIX_ON_PAGE,
                 "line_on_page": RESEARCH_LINE % stage.part_id}
     return {"fix_on_page": STOPPED_FIX_ON_PAGE}

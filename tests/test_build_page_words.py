@@ -40,8 +40,10 @@ class StageWordsTest(unittest.TestCase):
     def test_a_part_unusable_stage_with_no_id_gets_the_fallback(self):
         self.assertEqual(stage_words(Stage("parts", COULD_NOT_RUN, "broken", "part_unusable")), FALLBACK)
 
-    def test_an_id_with_a_quote_gets_no_line(self):
-        self.assertEqual(stage_words(Stage("parts", COULD_NOT_RUN, "no part", "part_unusable", 'a"b')), FALLBACK)
+    def test_an_id_that_is_not_a_plain_slug_gets_no_line(self):
+        for part_id in ('a"b', "a\nb", "A B", "../x", "x\n"):
+            with self.subTest(part_id=part_id):
+                self.assertEqual(stage_words(Stage("parts", COULD_NOT_RUN, "no part", "part_unusable", part_id)), FALLBACK)
 
     def test_no_page_sentence_holds_a_chat_word(self):
         for stage in (Stage("simulation", COULD_NOT_RUN, "no tool", "tool_missing"),

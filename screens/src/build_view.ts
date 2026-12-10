@@ -214,7 +214,7 @@ export class BuildView implements ToolView {
     if (fixed.length > 0) { // P1743: each stopped stage's fix under the strip, with its line when it has one, then the shell's then-line
       const box = el("div", undefined, "stage-fixes");
       for (const row of fixed) box.append(typeof row.line === "string" ? lineCard(el, words, { why: text(row.fix), line: row.line }) : el("p", text(row.fix), "stage-fix"));
-      root.append(box, el("p", words.buildThen ?? "", "build-then"));
+      root.append(box);
     }
     if (state.stage === "yes" && state.card !== null) root.append(el("p", yesWords(words, state.card), "yes-says"));
     // ready: the first press goes to the yes card, the second runs the build; working: disabled; after: Build again
@@ -242,9 +242,10 @@ export class BuildView implements ToolView {
     if (!busy && missing.length > 0) {
       const list = el("ul", undefined, "missing-facts");
       list.setAttribute("aria-label", words.buildMissing ?? "");
-      for (const item of missing) list.append(el("li", [screen.mode.rawRows ? text(item.subject) : "", text(item.sentence), text(item.fix)].filter(Boolean).join(" ")));
-      root.append(list, el("p", words.buildThen ?? "", "build-then"));
+      for (const item of missing) list.append(el("li", [screen.mode.rawRows ? text(item.subject) : "", text(item.sentence).replace(/(?<=\S)(?<![.!?])$/, "."), text(item.fix)].filter(Boolean).join(" ")));
+      root.append(list);
     }
+    if (fixed.length > 0 || (!busy && missing.length > 0)) root.append(el("p", words.buildThen ?? "", "build-then")); // once, after both blocks
     const leftOff = valueOf(answer, "left_off"); // the CLI's own sentence for each need, with its picks
     if (!busy && Array.isArray(leftOff) && leftOff.length > 0) {
       const list = el("ul", undefined, "unserved-rows");
