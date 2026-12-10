@@ -161,6 +161,12 @@ class SparkSideTest(ScratchStore):
         self.assertEqual(tool["inputSchema"]["properties"]["parameters"]["type"], "array")
         self.assertEqual(tool["inputSchema"]["required"], ["project"])
 
+    def test_a_requirements_call_with_no_values_is_a_refusal_with_a_sentence_is_P1822(self):
+        texts, structured, is_error = calls.result_of("requirements", {})
+        item = structured["unchecked"][0]
+        self.assertEqual((is_error, structured["status"], item["code"]), (True, "could-not-run", "bad_argument"))
+        self.assertIn("`project`", item["sentence"])
+
     def test_a_make_picture_call_gives_the_picture_in_claude_s_text(self):
         arguments = {"project": str(GOLDEN), "family": "resistor-axial-quarter-watt", "parameters": ["ohms=330"]}
         texts, structured, is_error = calls.result_of("make-picture", arguments)

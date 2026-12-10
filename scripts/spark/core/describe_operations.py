@@ -9,7 +9,7 @@ because it imports the areas. `flag` is the Operation's own `--<op>` argument, o
 """
 
 from spark.core import outcomes
-from spark.core.operation import COMMON_ARGUMENTS, DELETES, FETCHES, JSON_DEST, READS, WRITES, Argument, Operation
+from spark.core.operation import COMMON_ARGUMENTS, DELETES, FETCHES, JSON_DEST, READS, WRITES, Argument, Operation, own_argument
 from spark.core.renderers import FullEnvelope
 from spark.core.result import OperationResult
 
@@ -28,8 +28,8 @@ APPLY_DEST = "apply"
 
 def summary_of(operation):
     """The one sentence of an Operation class: the help of the Argument whose flag is `--<name>`, else its `summary`."""
-    flag = "--" + operation.name
-    return next((argument.help for argument in operation.arguments if flag in argument.flags), None) or operation.summary
+    own = own_argument(operation)
+    return (own.help if own else None) or operation.summary
 
 
 def effect_words_of(operation):
