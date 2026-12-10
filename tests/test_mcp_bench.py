@@ -348,10 +348,15 @@ class TheBoardOverMcpTest(ScratchHome):
     def test_the_open_question_has_the_page_s_words_and_the_flag_on_the_page_alone_P1727(self):
         page, chat = self.page_look(), self.call("look")
         self.assertIs(page["data"]["open"][0]["answerable_on_page"], True)
-        self.assertEqual(page["unchecked"][0]["fix"], "press Yes below, or run the line below in your own terminal window")
+        self.assertEqual(page["unchecked"][0]["fix"], "press Yes below")  # P1758: the scratch project has no line to paste
         self.assertNotIn("answerable_on_page", chat["data"]["open"][0])
         self.assertIn("ask the person to run", chat["unchecked"][0]["fix"])
         self.assertNotIn("fix_on_page", json.dumps(page))
+
+    def test_a_question_with_no_line_to_paste_sends_to_no_line_and_leaves_no_step_P1758(self):
+        """The scratch project lies outside the home folder, so the look's step has no line: the page then says only "press Yes below", and shows no step."""
+        page = self.page_look()
+        self.assertEqual((page["unchecked"][0]["fix"], page["next"]), ("press Yes below", []))
 
     def test_a_yes_to_the_deploy_s_board_question_is_refused_and_nothing_is_read_P1727(self):
         """The deploy is served on `--web` as its dry run, which asks nothing, so the core refuses `yes_to` for it (and `replies` for any run that asks no question)."""
