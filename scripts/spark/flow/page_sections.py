@@ -85,8 +85,14 @@ class WiringHtmlSection:
             return "\n".join(lines + ["<p>%s</p>" % _text(wiring.why_missing), "</section>"])
         intro = flow_codes.WIRING_INTRO + (" " + flow_codes.WIRING_PICTURE_INTRO if with_picture else "")
         lines.append("<p>%s</p>" % _text(intro))
-        lines += self._before_power(wiring) + self._steps(wiring.steps, with_picture)
+        lines += self._parts(wiring) + self._before_power(wiring) + self._steps(wiring.steps, with_picture)
         return "\n".join(lines + ["</section>"])
+
+    @staticmethod
+    def _parts(wiring):
+        if not wiring.parts:
+            return []
+        return ["<h3>%s</h3>" % _text(flow_codes.PARTS_TO_GET), "<ul>"] + ["<li>%s</li>" % _text(part) for part in wiring.parts] + ["</ul>"]
 
     def _before_power(self, wiring):
         if not wiring.before_power:

@@ -403,6 +403,8 @@ NOT_DRAWN_BECAUSE = "Not drawn, because %s."
 #: step's label says where it goes, for a screen reader.
 WIRING_HEADING = "Wiring"
 WIRING_INTRO = "Read the lines before power first."
+#: The heading of the parts to get, above the lines before power (P1267).
+PARTS_TO_GET = "Get these before the first step"
 #: Said only when the breadboard picture is drawn: each jumper carries a pill with its step's number and the two pads it
 #: joins (SvgBreadboardDiagram, P953).
 WIRING_PICTURE_INTRO = ("In the Breadboard picture below, each jumper carries a pill with its step's number and the two "

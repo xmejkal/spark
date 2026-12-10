@@ -1,0 +1,50 @@
+[
+ {
+  "file": "scripts/spark/breadboard/wiring_steps.py",
+  "name": "P1267: a step never ends with its holes (test_wiring_holes.TheSentenceTest.test_a_step_with_holes_ends_with_them_and_one_with_none_is_as_it_was)",
+  "find": "return words + HOLES_MESSAGE % said if said else words",
+  "replace": "return words"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_json_scene.py",
+  "name": "P1267: the scene's step holds no holes (test_wiring_holes.TheSceneTest.test_the_button_light_scene_says_the_holes_of_the_sheet)",
+  "find": "step[\"holes\"] = holes.get(step[\"number\"])",
+  "replace": "step[\"holes\"] = None"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_json_scene.py",
+  "name": "P1267: the scene's words keep the plain step (test_wiring_holes.TheSceneTest.test_the_xiao_fixture_says_the_holes_of_a_xiao_sheet)",
+  "find": "step[\"words\"] = wiring_steps.with_holes(step[\"words\"], step[\"holes\"])",
+  "replace": "step[\"words\"] = step[\"words\"]"
+ },
+ {
+  "file": "scripts/spark/flow/write_flow_page.py",
+  "name": "P1267: the page's steps take no holes (test_wiring_holes.ThePageTest.test_each_step_of_a_project_with_a_move_ends_with_the_holes_of_its_sheet_step)",
+  "find": "held[step.number][1] if step.number in held and held[step.number][0] == step.words else None",
+  "replace": "None"
+ },
+ {
+  "file": "scripts/spark/flow/write_flow_page.py",
+  "name": "P1267: the page takes the holes of a sheet of other words (test_wiring_holes.ThePageTest.test_a_sheet_of_other_words_or_no_sheet_gives_steps_with_no_holes_and_the_page_is_still_made)",
+  "find": "held[step.number][0] == step.words else None",
+  "replace": "True else None"
+ },
+ {
+  "file": "scripts/spark/breadboard/sheet.py",
+  "name": "P1267: the parts to get leave out the breadboard and the wires (test_wiring_holes.ThePageTest.test_the_parts_to_get_are_the_breadboard_then_each_part_of_the_sheet_s_table)",
+  "find": "return [BREADBOARD_AND_WIRES] + [\"%d × %s\" % (row.qty, row.part) for row in rows if row.qty]",
+  "replace": "return [\"%d × %s\" % (row.qty, row.part) for row in rows if row.qty]"
+ },
+ {
+  "file": "scripts/spark/breadboard/sheet.py",
+  "name": "P1267: a blank cell of the parts table takes two spaces (test_breadboard.TheSheetTest.test_the_sheet_reads_as_recorded)",
+  "find": "cell = lambda text: \" |\" if text is None else \" %s |\" % text",
+  "replace": "cell = lambda text: \"  |\" if text is None else \" %s |\" % text"
+ },
+ {
+  "file": "scripts/spark/layout/surface_kind.py",
+  "name": "P1267: the scene's schema knows no step holes (test_screens_contract.TheContractIsPinnedTest.test_schema_1_is_the_one_python_holds)",
+  "find": "\"holes\": {\"type\": [\"string\", \"null\"]},",
+  "replace": ""
+ }
+]

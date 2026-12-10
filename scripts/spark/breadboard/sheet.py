@@ -12,6 +12,7 @@ import contextlib
 import errno
 import json
 import os
+import re
 from pathlib import Path
 
 from spark.design import built_circuit
@@ -104,24 +105,43 @@ def have_of(candidate):
     return HAVE_IN_DRAWER if candidate["owned"] else HAVE_TO_GET
 
 
-def _parts_table(board, design_parts, resistors, supplies, have):
-    """The parts to buy or take from the drawer, as Markdown rows: equal parts and equal resistors totalled."""
+#: Value: one row of the parts to buy or take from the drawer: its quantity (None for a row with none), the part's name, what it is for
+#: and what the person has of it (None where the cell stays blank). The sheet prints it as a table row, the page as a list item (P1267).
+PartsRow = collections.namedtuple("PartsRow", "qty part for_ have")
+#: The part of the list that no record names, which the page lists first.
+BREADBOARD_AND_WIRES = "a breadboard and jumper wires"
+
+
+def parts_rows(board, design_parts, resistors, supplies, have):
+    """The parts to buy or take from the drawer, as PartsRows: equal parts and equal resistors totalled, then a row for
+    each supply from off the board, then the breadboard and the jumper wires."""
     status = (lambda record_id: have.get(record_id, HAVE_TO_GET)) if have is not None else (lambda record_id: "")
-    rows = ["| qty | part | for | have |", "| --- | --- | --- | --- |",
-            "| 1 | %s | the board | %s |" % (board.get("name"), status(board.get("id")))]
+    rows = [PartsRow(1, board.get("name"), "the board", status(board.get("id")))]
     by_record, shorts = collections.OrderedDict(), board_components.short_names(design_parts)
     for part in design_parts:
         by_record.setdefault(part["id"], (part, []))[1].append(shorts[board_components.component_name(part)])
-    rows += ["| %d | %s | %s | %s |" % (len(names), part.get("name"), ", ".join(sorted(names)), status(record_id))
+    rows += [PartsRow(len(names), part.get("name"), ", ".join(sorted(names)), status(record_id))
              for record_id, (part, names) in by_record.items()]
     by_value = collections.OrderedDict()
     for tag, value, purpose in resistors.values():
         by_value.setdefault(value, []).append("%s %s" % (tag, purpose))
-    rows += ["| %d | %s resistor, through-hole | %s | %s |" % (len(uses), value, "; ".join(uses), status(None))
-             for value, uses in by_value.items()]
-    rows += ["| | what feeds %s: a supply from off the board, not part of this list | %s | |"
-             % (net, ", ".join(sorted(users))) for net, users in supplies.items()]
-    return rows + ["| | a breadboard and jumper wires | | %s |" % status(None), "", LEGEND]
+    rows += [PartsRow(len(uses), "%s resistor, through-hole" % value, "; ".join(uses), status(None)) for value, uses in by_value.items()]
+    rows += [PartsRow(None, "what feeds %s: a supply from off the board, not part of this list" % net, ", ".join(sorted(users)), None)
+             for net, users in supplies.items()]
+    return rows + [PartsRow(None, BREADBOARD_AND_WIRES, None, status(None))]
+
+
+def _parts_table(board, design_parts, resistors, supplies, have):
+    """The parts rows as Markdown table rows, with the legend."""
+    cell = lambda text: " |" if text is None else " %s |" % text  # noqa: E731  a blank cell is one space between its bars
+    return ["| qty | part | for | have |", "| --- | --- | --- | --- |"] + [
+        "|" + "".join(cell(text) for text in row) for row in parts_rows(board, design_parts, resistors, supplies, have)] + ["", LEGEND]
+
+
+def page_parts(rows):
+    """The parts to get as the page lists them (P1267): the breadboard and wires first, then each part and resistor as
+    `qty × name`; no supply row, no `for` column."""
+    return [BREADBOARD_AND_WIRES] + ["%d × %s" % (row.qty, row.part) for row in rows if row.qty]
 
 
 def _supplies(circuit, parts):
@@ -147,8 +167,8 @@ def _unwired(board, design):
 
 
 #: The wiring of one build as data, for a page (P826): its steps ([wiring_steps.NumberedStep]) and what must be true before
-#: power is applied (before_power.BeforePower). The sheet prints the same values.
-WiringData = collections.namedtuple("WiringData", "steps before_power")
+#: power is applied (before_power.BeforePower), and the parts to get (`page_parts`, P1267). The sheet prints the same values.
+WiringData = collections.namedtuple("WiringData", "steps before_power parts")
 
 
 def wiring_data(requirements_path, circuit_path=None, read=None):
@@ -156,7 +176,25 @@ def wiring_data(requirements_path, circuit_path=None, read=None):
     reads the build and refuses as the sheet does (NotBuiltError)."""
     read = read or _read_build(requirements_path, circuit_path)
     parts = read.built.parts
-    return WiringData(read.steps.numbered(), before_power.BeforePower.of(parts, _supplies(read.circuit, parts)))
+    supplies = _supplies(read.circuit, parts)
+    return WiringData(read.steps.numbered(), before_power.BeforePower.of(parts, supplies),
+                      page_parts(parts_rows(read.built.board, parts, read.resistors, supplies, None)))
+
+
+#: A step line of the sheet's "Steps" list: its number, its words and the holes' words that `wiring_steps.with_holes` added.
+STEP_LINE = re.compile(r"(\d+)\. (.*?)(?: Holes: (.*)\.)?")
+
+
+def sheet_holes(requirements_path):
+    """{step number: (the step's words, its holes' words or None)} of the "Steps" list of the sheet the project holds (P1267):
+    the holes the sheet's own plan gave, with the person's moves, so that the page plans nothing again. {} when there is no
+    sheet. A caller takes a step's holes only when its words are the ones it has: any other sheet is stale."""
+    try:
+        text = (Path(requirements_path).resolve().parent / SHEET).read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return {}
+    found = (STEP_LINE.fullmatch(line) for line in text.partition("### Steps")[2].partition("\n###")[0].splitlines())
+    return {int(one[1]): (one[2], one[3]) for one in found if one}
 
 
 def holds_parts(path):

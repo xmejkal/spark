@@ -8,7 +8,7 @@ draws the reading that `flow.py show` prints (`show_flow.reading_of`, P1060) wit
 from collections import namedtuple
 from pathlib import Path
 
-from spark.breadboard import sheet, tabbed_page
+from spark.breadboard import sheet, tabbed_page, wiring_steps
 from spark.breadboard.svg_diagram import SvgBreadboardDiagram
 from spark.flow import deploy_reading, flow_codes
 from spark.flow.flow_page import FlowHtmlPage, FlowPage, PageWiring, Picture
@@ -99,8 +99,10 @@ def kept_wiring(project):
         data = sheet.wiring_data(requirements)
     except Exception as stopped:  # noqa: BLE001  a circuit.json can hold anything: whatever it raises, the page is written
         return PageWiring([], [], [], str(stopped) if isinstance(stopped, sheet.REFUSALS) else flow_codes.WIRING_UNREADABLE)
-    return PageWiring([(step.number, step.words) for step in data.steps], [item._asdict() for item in data.before_power.items],
-                      list(data.before_power.records), None)
+    held = sheet.sheet_holes(requirements)  # P1267: the holes of the sheet's own plan, taken only for a step with the same words
+    return PageWiring([(step.number, wiring_steps.with_holes(step.words, held[step.number][1] if step.number in held and held[step.number][0] == step.words else None))
+                       for step in data.steps], [item._asdict() for item in data.before_power.items],
+                      list(data.before_power.records), None, data.parts)
 
 
 def kept_parts(project):
