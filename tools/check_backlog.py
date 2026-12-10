@@ -81,12 +81,12 @@ LIMITS = {"Discovery": 2, "Design": 4, "Review": 3}
 #: Every stage the gate knows (P167), in the board's order.
 STAGES = ("Idea", "Discovery", "Design", "Ready", "Build", "Review", "Done")
 #: The board's Slice of the release being built (P1838's status reads it; P1837's guard reads it too).
-RELEASE_SLICE = "v0.10 The basic journey"
-#: The cards of the release, by issue number (the PO, 2026-12-10: the frozen ten and the tooling cards): a closed card of an
-#: earlier release still on the slice, or a card outside the freeze, is no release card. P1837 reads the same set.
-#: P1844 #2638 joined on the PO's yes (2026-12-10, about 13:40 Prague: "P1844 #2638 joins v0.10").
-#: P1852 #2651 joined on the PO's yes (2026-12-10, about 14:35 Prague: "Yes, join v0.10").
-RELEASE_CARDS = frozenset({2477, 2480, 2497, 2616, 2482, 2609, 1816, 1826, 2628, 2629, 2630, 2634, 2638, 2651})
+RELEASE_SLICE = "v0.11 The LED on the breadboard"
+#: The cards of the release, by issue number (the PO, 2026-12-10, on #2642: D6 puts v0.11's cards on the slice; D7 names it; the
+#: list is spark-main's, 13 cards, P1717 #2448, P1854 #2657 and P1870 #2679 among them): a closed card of an earlier release
+#: still on the slice, or a card outside the pick, is no release card. P1837 reads the same set. A card joins only by a
+#: commit that adds its number and quotes his yes.
+RELEASE_CARDS = frozenset({2643, 1597, 2607, 637, 75, 2287, 482, 1258, 2028, 1904, 2448, 2657, 2679})
 #: What problems() says of the open cards on the release's slice that the PO did not pick (P1837, #2628: the list changed
 #: on his word there: #1647 out, #2634 in, #2448 left for another project). A card joins only by a commit that adds its number and quotes his yes.
 RELEASE_HOLDS = ('the slice "%s" holds %d card(s) the PO did not pick (%s) — move each to a later slice, '

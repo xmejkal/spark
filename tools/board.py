@@ -272,7 +272,7 @@ def release_lines(items, today):
     elif left:
         nxt = "next: every open card of the release waits: " + ", ".join(words)
     else:
-        nxt = ("next: every card of %s is Done — the PO walks it from the idea to a blinking LED, then tags it"
+        nxt = ("next: every card of %s is Done — the PO walks it on his bench, then tags it"
                % check_backlog.RELEASE_SLICE)
     return [nxt, "release %s: %d of %d done" % (check_backlog.RELEASE_SLICE, len(release) - len(left), len(release)),
             "  open: " + (", ".join(words) or "nothing")]

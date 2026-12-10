@@ -80,7 +80,7 @@ class TheReleaseTest(unittest.TestCase):
         task = dict(card(9, "P9 — t", "Build", labels=("task",)), parent=1)
         lines = self.lines(done(1, "P1 — a"), card(8, "P8 — e", "Build", labels=("epic",)), task,
                            card(7, "P7 — o", "Build", slice_="10 The store"))
-        self.assertEqual(lines, ["next: every card of %s is Done — the PO walks it from the idea to a blinking LED, then tags it"
+        self.assertEqual(lines, ["next: every card of %s is Done — the PO walks it on his bench, then tags it"
                                  % SLICE, "release %s: 1 of 1 done" % SLICE, "  open: nothing"])
 
     def test_every_open_card_waits_and_the_line_names_them(self):
