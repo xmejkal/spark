@@ -7,6 +7,7 @@ keeps board_look.report_lines.
 """
 
 import functools
+from pathlib import Path
 from collections import namedtuple
 
 from spark.bench import board_codes
@@ -25,11 +26,15 @@ from spark.core import codes
 from spark.core import outcomes
 from spark.core.errors import SparkError
 from spark.core.events import INDENT, Event
-from spark.core.operation import ASKS, BOARD, COMMON_ARGUMENTS, READS, RUNS, Argument, Operation
+from spark.core.operation import ASKS, BOARD, COMMON_ARGUMENTS, READS, RUNS, WRITES, Argument, Operation
 from spark.core.result import MARK_STOP, MARK_UNCHECKED, MARK_WARNING, Finding, Headline, NextStep, OperationResult
 from spark.core.text_guards import guard_sentence, printable
+from spark.core.zone_time import stamp
 from spark.firmware import sim_project
+from spark.firmware.project_secrets import is_secret_path
+from spark.firmware.scenario_run import image_in_sim
 from spark.records import store
+from spark.records.check_record import CheckRecordStore, answer_saved, input_name
 
 # --- MVP ---
 #: The lines of a stop name the script that printed them before the core (board_doctor.stop_answer), so they read the
@@ -61,6 +66,8 @@ VERDICT_FIXES = (STOP_FIX, WARNING_FIX, UNKNOWN_FIX)
 MATCH_HEADLINE = "The chip and the flash match the board record %s."
 #: The headline of a look that read another board than the kept one, when it found no problem (round 1, item 6).
 OTHER_BOARD_HEADLINE = "Another board than the one this project keeps: no token, and the kept board stays."
+#: The line of an ok look in its check record, which keeps the board's sentences by code and none of the board's facts (P1758).
+OK_LINE = "the chip and the flash match the board record"
 #: The label column of a fact line, so `micropython  ` (board_look.say_image_banner) lines up.
 FACT = "%-12s %s"
 #: A compared field's fact line: the field, the value read, and same, differs or unknown.
@@ -69,8 +76,9 @@ FIELD_FACT = "%-12s %-10s %s"
 ITEM = INDENT * 2
 #: What the look does, the paragraphs of look.py's `--help` before its `--json` and exit codes, line breaks and all
 #: (P481). Its two `--json` mentions stay in it, so that `--help` stays as it was (P855).
-DETAILS = """It reads the board with `mpremote devs` (the list of boards on USB) and `esptool flash-id`. It writes nothing,
-erases nothing and changes no flash. The board restarts while esptool reads it: a running program stops and starts again.
+DETAILS = """It reads the board with `mpremote devs` (the list of boards on USB) and `esptool flash-id`. It writes nothing on the
+board, erases nothing and changes no flash. In the project it writes one file, .spark/look.json, the check record of the look
+(P1758), which `flow.py show` reads. The board restarts while esptool reads it: a running program stops and starts again.
 Nothing else on the board is touched. The board's record is the one requirements.json names. The look compares the chip
 and the flash size, and prints each as same, differs or unknown. It also prints the board's MAC, and on its micropython
 line the MicroPython banner of the image it would flash, read from the file, never from the board (P779).
@@ -133,7 +141,8 @@ class LookAtBoard(Operation):
     name = "look"
     # P1692: the board restarts in a look, so the summary says it by the one sentence the look's own answer carries (RESTART_NOTICE)
     summary = ("Read the board on USB, compare it with the project's board record, and print a token for the deploy. "
-               + board_look.RESTART_NOTICE[0].upper() + board_look.RESTART_NOTICE[1:])
+               + board_look.RESTART_NOTICE[0].upper() + board_look.RESTART_NOTICE[1:]
+               + " It keeps its check record in the project (.spark/look.json) and writes nothing on the board.")
     details = DETAILS
     arguments = (COMMON_ARGUMENTS["project"], COMMON_ARGUMENTS["port"],
                  Argument((IGNORE_OLDER_RUNS_FLAG,), "ignore_older_runs", bool,
@@ -142,7 +151,7 @@ class LookAtBoard(Operation):
                           "give a token for an image that no simulation tested, when firmware/ has a main.py, "
                           "compiles and is what the image holds (default: a passed run must name the image)", group=EVIDENCE_GROUP),
                  COMMON_ARGUMENTS["json"])
-    effects = (READS, RUNS, BOARD, ASKS)
+    effects = (READS, RUNS, BOARD, ASKS, WRITES)
     privacy_for = staticmethod(bench_privacy.privacy_for)
 
     def __init__(self, records=None, known=None):
@@ -150,7 +159,12 @@ class LookAtBoard(Operation):
         self.board_question = known_board.KnownBoardService(self.known, known_board.LOOK)  # P892: the look's rules and words
 
     def run(self, project, port, *, outside, **evidence):
-        """`evidence` holds the two flags of EVIDENCE_GROUP, `ignore_older_runs` and `no_simulation`."""
+        """`evidence` holds the two flags of EVIDENCE_GROUP, `ignore_older_runs` and `no_simulation`. The answer is kept in the
+        check record (`save_answer`)."""
+        return self.save_answer(project, self._looked(project, port, outside, evidence), outside)
+
+    def _looked(self, project, port, outside, evidence):
+        """The look itself, as `run` was before it kept its record."""
         picked = evidence_for(project, evidence["no_simulation"], evidence["ignore_older_runs"], find_tool=outside.find_tool, run=outside.run)
         platform = MicroPythonPlatform(project, outside.find_tool)
         # P507: after the evidence and the platform, which touch no board, and before the list and the esptool read
@@ -167,6 +181,17 @@ class LookAtBoard(Operation):
             return self._stopped(stop, platform, port, outside, picked)
         grant_may_answer = board_grant.GrantService().refusal_of(picked) is None  # P1029: the store's file, for no simulation
         return self._after_read(self._found(report, project.resolve(), picked, grant_may_answer), report, passed, project, outside)
+
+    def save_answer(self, project, result, outside):
+        """`result` with `data.written` once its check record is saved (P1758): its status, the codes of its findings and their
+        sentences from board_codes, never a port or a MAC. An open question read nothing and keeps none. A look with no data
+        (a stop) gets {} first, so `written` has a place."""
+        if any(found.code == codes.NEEDS_REPLY for found in result.findings):
+            return result
+        found_codes = [found.code for found in result.findings]
+        answer = {"status": result.status(), "data": {"codes": found_codes}, "lines": [board_codes.CODES.get(code, code) for code in found_codes] or [OK_LINE]}
+        records = CheckRecordStore(project, self.name, leave_out=is_secret_path)
+        return answer_saved(records, result._replace(data=result.data or {}), look_inputs(project), stamp(outside.clock.now()), answer)[0]
 
     def _gate(self, look, row, outside):
         """The board question before a read (P865, P892): a known_board.KnownBoardResult that lets the read go on, or the
@@ -268,6 +293,16 @@ class LookAtBoard(Operation):
         return OperationResult({"doctor": board_doctor.as_dict(doctor)} if doctor else None,
                                [Finding(outcomes.COULD_NOT_RUN, None, stop.reason, sentence, fix)],
                                next=board_envelope.asleep_next(fix, platform.project.resolve(), picked), diagnostics=said.split("\n"))
+
+
+def look_inputs(project):
+    """The inputs of the look's check record: the image (the one wokwi.toml names) and requirements.json, which names the board. When
+    the image's name cannot be found, `sim`, a wider input that reads as older sooner, never as current wrongly."""
+    try:
+        image = input_name(project, image_in_sim(Path(project) / "sim"))
+    except (ValueError, OSError):
+        image = None
+    return [image or "sim", "requirements.json"]
 
 
 def headline_of(report, status, other_board=False):

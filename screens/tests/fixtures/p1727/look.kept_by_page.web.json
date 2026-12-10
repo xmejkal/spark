@@ -41,7 +41,8 @@
    "deployed": null,
    "micropython_banner": null,
    "made_by": null
-  }
+  },
+  "written": true
  },
  "problems": [],
  "unchecked": [],

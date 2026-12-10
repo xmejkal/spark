@@ -98,18 +98,21 @@ class TheLookAsksOnceTest(KnownBoardCase):
     def test_1_no_known_board_asks_one_question_that_names_the_port_and_the_restart_and_reads_nothing(self):
         code, envelope, read = self.envelope(NATIVE_A)
         self.assertEqual((code, [item["code"] for item in envelope["unchecked"]], read), (2, ["needs_reply"], []))
+        self.assertFalse((self.project / ".spark" / "look.json").exists())  # P1758: an open question read nothing, so it keeps no record
         question = envelope["data"]["open"][0]
         self.assertEqual((question["kind"], question["asked_of"]), (YES_NO, PERSON))
         self.assertIn(PORT, question["text"])
         self.assertIn("restart", question["text"])
 
-    def test_2_a_yes_reads_once_and_keeps_the_board_in_the_store_and_no_file_in_the_project(self):
+    def test_2_a_yes_reads_once_and_keeps_the_board_in_the_store_and_only_the_look_record_in_the_project(self):
         files = sorted(self.project.rglob("*"))
         yes = self.say_yes(self.envelope(NATIVE_A)[1])
         code, envelope, read = self.envelope(NATIVE_A, replies=yes)
         self.assertEqual((len(read), [item["code"] for item in envelope["unchecked"] if item["code"] == "needs_reply"]), (1, []))
         self.assertEqual((self.kept().mac, self.kept().usb_key), (MAC_A, "aabbccddeeff"))
-        self.assertEqual(sorted(self.project.rglob("*")), files)
+        # P1758: the look's own check record is the one new file, and it holds no MAC; the known board lives in the store
+        self.assertEqual(sorted(self.project.rglob("*")), sorted(files + [self.project / ".spark", self.project / ".spark" / "look.json"]))
+        self.assertNotIn(MAC_A, (self.project / ".spark" / "look.json").read_text())
 
     def test_3_a_later_look_reads_the_kept_board_with_no_question(self):
         self.envelope(NATIVE_A, replies=self.say_yes(self.envelope(NATIVE_A)[1]))
