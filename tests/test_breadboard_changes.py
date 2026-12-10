@@ -24,6 +24,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from spark.breadboard import bench_changes as changes  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
 import golden_breadboard  # noqa: E402
+from spark.build import kept_files  # noqa: E402
+from spark.build.stages import Stage  # noqa: E402
 from spark.build import build_record  # noqa: E402
 from spark.breadboard.wiring_steps import BOARD, PART, RESISTOR, BreadboardSteps, End, StepPoint  # noqa: E402
 
@@ -622,3 +624,33 @@ class ListedCountTest(unittest.TestCase):
             result = sheet.write(project / "requirements.json", project / "breadboard.md")
         self.assertGreater(len(result.changes), 0)
         self.assertEqual(changes.listed_count((project / "breadboard.md").read_text()), len(result.changes))
+
+
+class TheBuildReadsTheBoardLogTest(unittest.TestCase):
+    """P1745: `keep_breadboard` gives the sheet the time of the project's newest board log, so a deploy moves the base."""
+
+    def third_build(self, log_at):
+        """The kept entries of a third build (the button and a LED, then the button only, then the LED again), with a board log
+        at `log_at` (None: no log) written after the second sheet."""
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder, True)
+        project = folder / "button-light-xiao"
+        shutil.copytree(golden_breadboard.DATA / "button-light-xiao", project)
+        stages = [Stage("build", "ok", "built")]
+        with mock.patch.dict(os.environ, {"SPARK_HOME": str(folder / "store")}):
+            kept_files.keep_breadboard(project / "requirements.json", project, stages)
+            golden_breadboard.rebuild_as(project, "button-only-xiao")
+            kept_files.keep_breadboard(project / "requirements.json", project, stages)
+            if log_at:
+                logs = project / "sim" / "runs" / "board"
+                logs.mkdir(parents=True)
+                (logs / "a.log").write_text("# deploy %s on x\nimage sha256: ab\nsimulation: passed\nfacts\nready seen: ok\n" % log_at)
+            golden_breadboard.rebuild_as(project, "button-light-xiao")
+            return kept_files.keep_breadboard(project / "requirements.json", project, stages)
+
+    def test_a_board_log_after_the_second_sheet_lists_the_change_back(self):
+        later = (datetime.datetime.now().astimezone() + datetime.timedelta(hours=1)).isoformat(timespec="seconds")
+        self.assertTrue([one for one in self.third_build(later) if one["did"] == kept_files.CHANGED])
+
+    def test_no_board_log_keeps_the_first_base_so_the_wiring_that_came_back_lists_nothing(self):
+        self.assertFalse([one for one in self.third_build(None) if one["did"] == kept_files.CHANGED])
