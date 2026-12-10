@@ -22,7 +22,9 @@ one slipping puts the close at risk. The close ends with the time it was written
 
 The status also shows a view of the release (P1838), from the same board read, with no new query: `next:`, the
 release's done count and open cards, the cards filed since the last close with the bugs found, and the last walk of each
-phase from `walks.jsonl` in the store (P1839 writes it). Each block that cannot run says so alone.
+phase from `walks.jsonl` in the store (P1839 writes it). Each block that cannot run says so alone. Two lines more (P1847):
+`later:`, one line for each version slice after the release's with its open cards, and `gaps:`, the phases whose last walk
+is missing or did not pass; neither says that a phase works.
 """
 
 import argparse
@@ -831,7 +833,8 @@ STATUS_HELP = ("print the state of both boards: the gate's verdict, the cards in
                "waits on nobody, 'release …: D of N done' with its open cards (the cards of check_backlog.RELEASE_CARDS on the "
                "release's slice), 'filed since <last close>' the cards filed since, the close day included, and the bugs found "
                "among them, and 'last walked' each phase's last walk, read from walks.jsonl in the store: a walk counts once "
-               "its commit is on origin/main. A block that cannot run says '! <block>: could-not-run — <cause>' and hides no "
+               "its commit is on origin/main, and 'gaps' names each phase whose last walk is missing or did not pass (never 'works'; "
+               "'gaps: none' only with no unread line). 'later: <slice> — N open: …' lists the open cards of each later version slice. A block that cannot run says '! <block>: could-not-run — <cause>' and hides no "
                "other. The missing-close '!' line moves above 'next:' when the view shows. "
                "With under 10 GB free in the temp folder's disk, a last line "
                "'disk: low — …' says so. It always exits 0, since a session start must never fail")
