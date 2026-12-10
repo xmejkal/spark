@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { previewOf, type Box, type Preview } from "../src/envelope";
 import { firstStep, lastStep, marksShown, openingStep, stepFrom, stepLine } from "../src/player";
-import { asNode, DEFAULT_TAG_SIZE, INK, marksOf, strippedCopy, wiresOf, type Mark } from "../src/preview_marks";
+import { asNode, build, DEFAULT_TAG_SIZE, INK, marksOf, strippedCopy, wiresOf, type Mark } from "../src/preview_marks";
 import { showPreview } from "../src/screen";
 import { sceneOf, SceneError } from "../src/scene";
 import { unsafeIn } from "../src/safe_svg";
@@ -448,5 +448,36 @@ describe("each change's marks are one group, by Python's groups (P1705)", () => 
     expect([box.name, box.attrs.fill, box.attrs.stroke, box.attrs["stroke-opacity"]]).toEqual(["rect", "none", INK, "0.30"]);
     expect(out.some((m) => m.attrs.class === "ghost")).toBe(false);
     expect(out.some((m) => m.attrs.class === "move-arrow")).toBe(false); // a fitted part has no arrow
+  });
+});
+
+describe("build: a ghost is checked before anything is imported (P1819)", () => {
+  const svgNs = "http://www.w3.org/2000/svg";
+  const element = (localName: string, attrs: Array<[string, string]> = [], children: unknown[] = []) =>
+    ({ localName, namespaceURI: svgNs, attributes: attrs.map(([name, value]) => ({ name, value })), children });
+  const imported: unknown[] = [];
+  const doc = {
+    createElementNS: () => ({ setAttribute() {}, appendChild() {}, textContent: "" }),
+    importNode: (node: unknown) => { imported.push(node); return node; },
+  } as unknown as Document;
+  // bun has no DOMParser: a fake one answers a given svg, and the old one is put back (requirements_view.test.ts sets its own at module level)
+  const parsing = (svg: unknown, run: () => void) => {
+    const g = globalThis as unknown as { DOMParser: unknown };
+    const saved = g.DOMParser;
+    g.DOMParser = class { parseFromString() { return { getElementsByTagName: () => [], documentElement: svg }; } };
+    imported.length = 0;
+    try { run(); } finally { g.DOMParser = saved; }
+  };
+  test("a ghost outside the vocabulary is refused before anything is imported", () => {
+    parsing(element("svg", [], [element("rect", [["onload", "x()"]])]), () => {
+      expect(() => build(doc, { name: "g", attrs: {}, markup: '<rect onload="x()"/>' }, "unsafe")).toThrow(SceneError);
+      expect(imported.length).toBe(0);
+    });
+  });
+  test("a safe ghost is imported once", () => {
+    parsing(element("svg", [], [element("rect", [["width", "1"]])]), () => {
+      build(doc, { name: "g", attrs: {}, markup: '<rect width="1"/>' }, "unsafe");
+      expect(imported.length).toBe(1);
+    });
   });
 });

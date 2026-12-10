@@ -224,6 +224,7 @@ to the rules we set". New code follows them now. Today's names change in the nam
    | CLI | one topic for a person and Claude, with one subcommand per job | a noun | `parts.py`, with `parts.py show` |
    | Operation | one job, with one public method, `run()` | a verb, then its object | `LookAtBoard`, `ShowPart` |
    | helper | one thing, with several methods about it | an `-er` noun or a plain noun | `BoardReader`, `PortFinder`; viewer modules (`screens/src/`): `scene`, `player`, `viewer`, `screen`, `mcp_app_bridge`; a shell hosts the viewer (`viewer.css`), the App is it in a host, the bundle is `app/viewer.html`; a `data-part` value is a `partId`, a `data-pin` value is a pin of `parts[].pins` |
+   | the `--web` address (P1819) | the address with its token is `web_url`, `--url-file` writes it to a private file, the start line (and whether the start stops) is `web_start_line` | a noun for the address, `web_` then what it gives | `HttpTransportSettings.web_url`, `web_start_line` |
 
 4. An Operation's module, class and op name (printed as `op` in the JSON) use the same words: the module `show_part`,
    the class `ShowPart`, the op `"show-part"`. Its subcommand is the verb alone, because the CLI's topic noun gives
