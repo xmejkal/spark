@@ -631,12 +631,12 @@ class RunOperationTest(unittest.TestCase):
         self.assertTrue(any("Traceback (most recent call last)" in line for line in result.diagnostics))  # the refuter's 3: stderr only
 
     def test_a_permission_error_with_no_filename_or_not_eacces_stays_a_crash_is_P1802(self):
-        for what in (PermissionError("no"), PermissionError(errno.EPERM, "Operation not permitted", "/x/y")):
+        for error in (PermissionError("no"), PermissionError(errno.EPERM, "Operation not permitted", "/x/y")):
             class Denied(Toy):
-                def run(self, project, what_, left, right, *, outside):
-                    raise what
+                def run(self, project, what, left, right, *, outside):
+                    raise error
 
-            with self.subTest(error=repr(what)):
+            with self.subTest(error=repr(error)):
                 result = run_operation(Denied(), toy_values("ok"), FakeOutsideWorld())
                 self.assertEqual([f.code for f in result.findings], ["crash"])
 
