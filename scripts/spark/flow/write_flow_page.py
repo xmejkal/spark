@@ -8,7 +8,8 @@ draws the reading that `flow.py show` prints (`show_flow.reading_of`, P1060) wit
 from collections import namedtuple
 from pathlib import Path
 
-from spark.breadboard import sheet, tabbed_page, wiring_steps
+from spark.layout import layout_edits
+from spark.breadboard import planned_layout, sheet, tabbed_page, wiring_steps
 from spark.breadboard.svg_diagram import SvgBreadboardDiagram
 from spark.flow import deploy_reading, flow_codes
 from spark.flow.flow_page import FlowHtmlPage, FlowPage, PageWiring, Picture
@@ -89,6 +90,22 @@ def kept_pictures(project):
     return pictures
 
 
+#: How many seconds a kept layout may be newer than the picture before the picture is called old: a build writes both within a moment.
+PICTURE_GRACE = 2
+
+
+def picture_note(project):
+    """`flow_codes.PICTURE_IS_OLD` when a kept layout (the editor's breadboard.json, the layout record of edit-layout) is newer than the kept
+    breadboard.svg, so that the steps show a move the picture does not (P1267); else None. The page cannot draw a picture: only a build does."""
+    project = Path(project)
+    try:
+        drawn = (project / SvgBreadboardDiagram.FILE_NAME).stat().st_mtime
+    except OSError:
+        return None
+    moved = [path.stat().st_mtime for path in (project / sheet.EDITABLE_DRAWING.FILE_NAME, project / layout_edits.RECORD_FILE) if path.is_file()]
+    return flow_codes.PICTURE_IS_OLD if moved and max(moved) - drawn > PICTURE_GRACE else None
+
+
 def kept_wiring(project):
     """The PageWiring of a built project, or why there is none: a refusal of the sheet in its own words, anything else (a
     broken circuit.json) in one fixed sentence. None when the project has no requirements.json: there is nothing to wire."""
@@ -96,13 +113,13 @@ def kept_wiring(project):
     if not requirements.is_file():
         return None
     try:
-        data = sheet.wiring_data(requirements)
+        read = planned_layout.read_build(requirements)
+        data = sheet.wiring_data(requirements, read=read)
     except Exception as stopped:  # noqa: BLE001  a circuit.json can hold anything: whatever it raises, the page is written
         return PageWiring([], [], [], str(stopped) if isinstance(stopped, sheet.REFUSALS) else flow_codes.WIRING_UNREADABLE)
-    held = sheet.sheet_holes(requirements)  # P1267: the holes of the sheet's own plan, taken only for a step with the same words
-    return PageWiring([(step.number, wiring_steps.with_holes(step.words, held[step.number][1] if step.number in held and held[step.number][0] == step.words else None))
-                       for step in data.steps], [item._asdict() for item in data.before_power.items],
-                      list(data.before_power.records), None, data.parts)
+    holes = sheet.step_holes(requirements, read)  # P1267: the plan the sheet and show-layout use
+    return PageWiring([(step.number, wiring_steps.with_holes(step.words, holes.get(step.number) if holes else None)) for step in data.steps], [item._asdict() for item in data.before_power.items],
+                      list(data.before_power.records), None, data.parts, picture_note(project))
 
 
 def kept_parts(project):

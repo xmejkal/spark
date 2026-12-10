@@ -752,7 +752,8 @@ class TheWiringTest(unittest.TestCase):
 
     def test_the_page_shows_exactly_the_steps_the_data_holds_in_order(self):
         self.assertTrue(self.data.steps)
-        self.assertEqual([(int(step["attrs"]["value"]), "".join(step["words"])) for step in self.parsed.steps],
+        # P1267: a step the drawing places ends with its holes (`Holes: ...`), which the data's own words do not hold
+        self.assertEqual([(int(step["attrs"]["value"]), re.sub(r" Holes: [^.]*\.$", "", "".join(step["words"]))) for step in self.parsed.steps],
                          [(step.number, step.words) for step in self.data.steps])
 
     def test_the_before_power_heading_and_lines_come_before_the_first_step(self):

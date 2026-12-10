@@ -12,7 +12,6 @@ import contextlib
 import errno
 import json
 import os
-import re
 from pathlib import Path
 
 from spark.design import built_circuit
@@ -135,13 +134,14 @@ def _parts_table(board, design_parts, resistors, supplies, have):
     """The parts rows as Markdown table rows, with the legend."""
     cell = lambda text: " |" if text is None else " %s |" % text  # noqa: E731  a blank cell is one space between its bars
     return ["| qty | part | for | have |", "| --- | --- | --- | --- |"] + [
-        "|" + "".join(cell(text) for text in row) for row in parts_rows(board, design_parts, resistors, supplies, have)] + ["", LEGEND]
+        "|%s %s |%s%s" % (cell(row.qty), row.part, cell(row.for_), cell(row.have))  # a part with no name prints as `None`, as it always did
+        for row in parts_rows(board, design_parts, resistors, supplies, have)] + ["", LEGEND]
 
 
 def page_parts(rows):
     """The parts to get as the page lists them (P1267): the breadboard and wires first, then each part and resistor as
-    `qty × name`; no supply row, no `for` column."""
-    return [BREADBOARD_AND_WIRES] + ["%d × %s" % (row.qty, row.part) for row in rows if row.qty]
+    `qty × name`; no supply row, no `for` column, and no part that has no name."""
+    return [BREADBOARD_AND_WIRES] + ["%d × %s" % (row.qty, row.part) for row in rows if row.qty and row.part]
 
 
 def _supplies(circuit, parts):
@@ -181,20 +181,15 @@ def wiring_data(requirements_path, circuit_path=None, read=None):
                       page_parts(parts_rows(read.built.board, parts, read.resistors, supplies, None)))
 
 
-#: A step line of the sheet's "Steps" list: its number, its words and the holes' words that `wiring_steps.with_holes` added.
-STEP_LINE = re.compile(r"(\d+)\. (.*?)(?: Holes: (.*)\.)?")
-
-
-def sheet_holes(requirements_path):
-    """{step number: (the step's words, its holes' words or None)} of the "Steps" list of the sheet the project holds (P1267):
-    the holes the sheet's own plan gave, with the person's moves, so that the page plans nothing again. {} when there is no
-    sheet. A caller takes a step's holes only when its words are the ones it has: any other sheet is stale."""
+def step_holes(requirements_path, read):
+    """The `drawing.StepHoles` of `read` planned as the next build in the project plans it (`planned_layout.plan_in`: the
+    person's moves, edits and wiring record), which is what the sheet, show-layout, `--web` and the MCP server give (P1267);
+    None when the plan stopped or cannot be made, so that a page is written with its steps and no holes. It writes nothing."""
     try:
-        text = (Path(requirements_path).resolve().parent / SHEET).read_text(encoding="utf-8")
-    except (OSError, ValueError):
-        return {}
-    found = (STEP_LINE.fullmatch(line) for line in text.partition("### Steps")[2].partition("\n###")[0].splitlines())
-    return {int(one[1]): (one[2], one[3]) for one in found if one}
+        planned = planned_layout.plan_in(read, Path(requirements_path).resolve().parent).planned
+    except Exception:  # noqa: BLE001  a broken breadboard.json or layout record: the steps stand, with no holes
+        return None
+    return drawing.StepHoles.of(planned.layout, read.steps) if planned.layout else None
 
 
 def holds_parts(path):
