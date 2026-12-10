@@ -37,7 +37,7 @@
  },
  {
   "file": "scripts/spark/firmware/firmware_check.py",
-  "name": "P1744: the no-tests note comes back (test_check_firmware.test_no_tests_folder_is_a_note_and_no_finding)",
+  "name": "P1744: the no-tests note comes back (test_check_firmware.test_no_tests_folder_is_said_once_and_no_finding)",
   "find": "lines=self.module_lines(modules) + kept_lines,\n",
   "replace": "lines=self.module_lines(modules) + kept_lines, notes=[{\"subject\": \"tests\", \"sentence\": \"no tests\"}] if tests.state == NONE_RECORDED else None,\n"
  },

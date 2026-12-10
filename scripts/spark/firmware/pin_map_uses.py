@@ -45,7 +45,7 @@ NO_MAP_MANY = PIN_MAP_PATH + " is not there, and %d uses need it, first %s:%d"
 LINE_PREFIX = "pin map: "
 #: The page's words (P1744), each (singular, plural): how many names the firmware uses, and how many the map holds beyond them.
 HEADING_ON_PAGE = ("Firmware uses %d pin name", "Firmware uses %d pin names")
-UNUSED_ON_PAGE = ("%d other name in " + PIN_MAP, "%d other names in " + PIN_MAP)
+UNUSED_ON_PAGE = ("%d other pin name in " + PIN_MAP, "%d other pin names in " + PIN_MAP)
 
 Place = collections.namedtuple("Place", "file line form")
 

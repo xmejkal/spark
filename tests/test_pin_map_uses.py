@@ -246,11 +246,11 @@ class ThePageWordsTest(unittest.TestCase):
         pins = "".join("N%d = %d\n" % (each, each) for each in range(8))
         words = read({"main.py": "import pins\nx = pins.N0\ny = pins.N1\n"}, pins=pins).page_words()
         self.assertEqual(words["unused_names"], ["N%d" % each for each in range(2, 8)])
-        self.assertEqual(words["unused_on_page"], "6 other names in pins.py")
+        self.assertEqual(words["unused_on_page"], "6 other pin names in pins.py")
 
     def test_one_unused_name_is_singular(self):
         self.assertEqual(read({"main.py": "import pins\nx = pins.LED\n"}, pins="LED = 1\nB = 2\n").page_words()["unused_on_page"],
-                         "1 other name in pins.py")
+                         "1 other pin name in pins.py")
 
     def test_with_every_name_used_there_is_no_unused_word(self):
         self.assertEqual(set(read({"main.py": "import pins\nx = pins.LED\n"}).page_words()), {"heading_on_page"})

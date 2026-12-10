@@ -63,7 +63,7 @@ test("P1744: the pin block says the heading once, marks the 2 used names and fol
   expect(used.children.map((c) => c.className)).toEqual(["found", "found"]);
   const fold = pins.find("unused")[0];
   expect(fold.name).toBe("details");
-  expect(fold.children[0].textContent).toBe("5 other names in pins.py");
+  expect(fold.children[0].textContent).toBe("5 other pin names in pins.py");
   expect(fold.children[1].children.length).toBe(5);
   expect(pins.children.map((c) => c.name)).toEqual(["h3", "p", "ul", "details"]); // no count line like "2 used"
   expect(flagged(p)).toEqual([]);

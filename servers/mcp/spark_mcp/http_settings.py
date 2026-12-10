@@ -74,6 +74,21 @@ class HttpTransportSettings:
         """The address a `--web` start opens: the token in the fragment, which a browser sends to no server, log or Referer."""
         return "http://%s/#%s" % (self._netloc(), token)
 
+    def web_start_line(self, token, shown, opened, url_file=None):
+        """`(line, stops)`, the start line of `--web` and whether the start stops with 2 (P1819). The address carries its token only when `shown`
+        (stderr is a terminal), as --online shows its URL, so no agent's transcript keeps it; with `url_file` it is written there instead and never shown;
+        else the line holds the address alone and says whether the browser opened with the token. Nothing can reach the page when it did not: the start stops."""
+        if url_file is not None:
+            return "spark in a browser: open the address in %s. It holds this start's token and is private to you. Ctrl-C stops the server." % url_file, False
+        if shown:
+            return "spark in a browser: %s (the token in it is this start's; Ctrl-C stops the server)" % self.web_url(token), False
+        bare = self.web_url(token).partition("#")[0]
+        if opened:
+            return ("spark in a browser: %s opened in your browser with this start's token, which is not shown here, so no transcript keeps it "
+                    "(Ctrl-C stops the server)" % bare), False
+        return ("spark in a browser: the browser did not open %s, and the token is shown only in a terminal: start --web in your own terminal, "
+                "or add --url-file PATH and open the address in that file" % bare), True
+
 
 class WebProject:
     """The one project of a `--web` start (P1687): `folder`, resolved once (None with no `--project`), and `refusal()`, the one sentence

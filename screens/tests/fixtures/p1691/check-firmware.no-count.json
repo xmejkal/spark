@@ -56,7 +56,7 @@
     "ONBOARD_LED",
     "ONBOARD_LED_ON"
    ],
-   "unused": "5 other names in pins.py"
+   "unused": "5 other pin names in pins.py"
   },
   "statuses": {
    "imports": "ok",

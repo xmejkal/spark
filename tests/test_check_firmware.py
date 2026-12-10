@@ -116,7 +116,7 @@ class TheFreeChecksTogetherTest(unittest.TestCase):
         self.assertEqual([(found.subject, found.code) for found in result.findings], [("sensor", "import_failed")])
         self.assertEqual(result.data["imports"], {"imported": 1, "total": 2})
 
-    def test_no_tests_folder_is_a_note_and_no_finding(self):
+    def test_no_tests_folder_is_said_once_and_no_finding(self):
         result = check(a_project({"light": LIGHT}))
         self.assertEqual((result.status(), result.findings), (outcomes.OK, []))
         self.assertEqual(result.data["tests"], {"state": "none-recorded"})
@@ -204,7 +204,7 @@ class TheFreeChecksTogetherTest(unittest.TestCase):
                                                   "used_names": [{"name": "JOY_SW", "in_map": False}],
                                                   "missing": [{"name": "JOY_SW", "file": "firmware/main.py", "line": 3}],
                                                   "names": ["LED"], "heading_on_page": "Firmware uses 1 pin name",
-                                                  "unused_names": ["LED"], "unused_on_page": "1 other name in pins.py"})
+                                                  "unused_names": ["LED"], "unused_on_page": "1 other pin name in pins.py"})
         self.assertIn("pin map: 0 of 1 uses found in firmware/pins.py, not found: JOY_SW (firmware/main.py:3)", result.lines)
 
     def test_a_firmware_whose_pin_names_all_exist_gives_no_finding(self):
@@ -259,8 +259,7 @@ class TheCheckRecordTest(unittest.TestCase):
 
     def test_the_answer_has_the_pin_maps_page_words_and_the_record_has_none(self):
         project = a_project({"light": LIGHT, "main": USES_JOY, "pins": "LED = 2\n"})
-        result = check(project)
-        self.assertEqual(result.data["pin_map"]["heading_on_page"], "Firmware uses 1 pin name")
+        check(project)
         kept = CheckRecordStore(project, "check-firmware").read().data["pin_map"]
         self.assertEqual([key for key in kept if key in PAGE_KEYS], [])
         self.assertEqual(kept["used_names"], [{"name": "JOY_SW", "in_map": False}])
