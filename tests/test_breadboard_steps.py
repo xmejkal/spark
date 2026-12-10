@@ -143,6 +143,28 @@ class TheDiagramTest(unittest.TestCase):
         self.assertTrue(drawn.startswith("```mermaid\nflowchart LR\n") and drawn.endswith("\n```"))
 
 
+class TheDisplayNamesTest(unittest.TestCase):
+    """P1267: a step says a part by its real name, `part_records.short_name_of`; `short_names` stays the key."""
+
+    def test_the_record_s_name_names_the_part_where_the_key_stays_the_component_name(self):
+        part = {"id": "led-red-5mm", "name": "Kingbright L-7113ID 5 mm red LED"}
+        self.assertEqual(board_components.display_names([part]), {"LedRed5mm": "Kingbright L-7113ID 5 mm red LED"})
+        self.assertEqual(board_components.short_names([part]), {"LedRed5mm": "LedRed5mm"})
+
+    def test_the_short_name_wins_over_the_name(self):
+        self.assertEqual(board_components.display_names([{"id": "epaper-2in9", "short_name": "e-paper", "name": "Long"}]),
+                         {"Epaper2in9": "e-paper"})
+
+    def test_the_instance_wins(self):
+        part = {"id": "epaper-2in9", "name": "Long", "_instance": "Screen"}
+        self.assertEqual(board_components.display_names([part]), {"Screen": "Screen"})
+
+    def test_two_parts_of_one_name_keep_their_component_names(self):
+        parts = [{"id": "epaper-2in9", "name": "screen"}, {"id": "oled-1in3", "name": "screen"}, {"id": "led-red", "name": "led"}]
+        self.assertEqual(board_components.display_names(parts),
+                         {"Epaper2in9": "Epaper2in9", "Oled1in3": "Oled1in3", "LedRed": "led"})
+
+
 class TheShortNamesTest(unittest.TestCase):
     """P945: a step and a line before power call a part by a short name: the instance name the requirements give, else
     the record's short_name when no other part is called the same, else the component name."""
