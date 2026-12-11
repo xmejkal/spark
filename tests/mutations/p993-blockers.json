@@ -12,7 +12,7 @@
   "replace": "PROBLEMS"
  },
  {
-  "file": "scripts/spark/flow/parts_reader.py",
+  "file": "scripts/spark/flow/phase_readers.py",
   "name": "P993: every need set aside counts as all picked (test_flow.TheBlockersTest)",
   "find": "    return bool(open_needs) and all(",
   "replace": "    return all("
@@ -24,7 +24,7 @@
   "replace": "NO_NEW_PICK_MESSAGE % (\"\", "
  },
  {
-  "file": "scripts/spark/flow/parts_reader.py",
+  "file": "scripts/spark/flow/phase_readers.py",
   "name": "P993: a pick that owes a fact is said by its id and the rule's sentence, not by its name (test_flow.TheBlockersTest, test_flow_page.TheCommandTest)",
   "find": "] if owed\n                 else problem_lines",
   "replace": "] if False\n                 else problem_lines"

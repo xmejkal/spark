@@ -1,11 +1,11 @@
 """The Parts phase's reader (P976, P993): the pick offers of each need and the lines that say what the picks leave out."""
 
 from spark.breadboard import sheet
-from spark.design import need_requirements, needs
+from spark.design import needs
 from spark.flow import flow_codes, offer_steps
 from spark.flow.phase_readers import Offer, PartsNeed, PhaseReader, makes_stale, problem_lines, without_needs
 from spark.flow.pick_notes import candidate_label, is_plausible, own_part_of, part_words, pick_id_of, pick_notes
-from spark.records import record_kind, store
+from spark.records import store
 from spark.core.outcomes import OK, PROBLEMS
 
 # --- MVP ---
@@ -22,15 +22,6 @@ def reserve_sentence(need, candidate):
     if owned == "many":
         return flow_codes.RESERVE_MANY_MESSAGE % (label, need)
     return flow_codes.RESERVE_MESSAGE % (owned, label, need) if owned else flow_codes.TO_GET_MESSAGE
-
-
-def is_listed(project):
-    """True when the project is on the person's list, False when it is not, None when the list cannot be read: then the
-    build's history sentence is left out and the build is still offered."""
-    try:
-        return store.find_listed_name(project) is not None
-    except store.StoreError:
-        return None
 
 
 def other_pick_sentence(plan, need, problems):
@@ -123,57 +114,6 @@ def pick_need(key):
     puts each pick in its need's row, and the key's format keeps this one owner."""
     rest = key.partition(":")[2]
     return rest.split(":", 1)[0] if flow_codes.kind_of(key) == flow_codes.PICK and ":" in rest else None
-
-
-def counted(listed):
-    """The needs that count for the parts (P977): each with a pick, and each the person did not set aside. `listed` are
-    needs as `needs.read` or `needs.match` gives them; the guide reads the same rule."""
-    return [need for need in listed if need.get("pick") or not need.get("aside")]
-
-
-def is_all_picked(listed):
-    """True when some need counts and each that counts has a pick (P993): the parts phase is done, so what refuses the
-    parts list is the requirements phase's own problem."""
-    open_needs = counted(listed)
-    return bool(open_needs) and all(need.get("pick") for need in open_needs)
-
-
-def owed_facts(plan, key):
-    """The facts the record of the part pick `key` owes that the circuit needs (P993), as the parts list's rule reads
-    them; [] when spark has no readable record of it."""
-    path = plan.paths.get(("part", key))
-    record = record_kind._parse(path) if path else None
-    return need_requirements.blocking_facts(record_kind.owes(record)) if isinstance(record, dict) else []
-
-
-def named_pick(plan, key):
-    """A part pick as a person reads it: “<name>” for <needs>, or “<name>” when no need's pick is that record. `key` is a
-    part record's id (the parts list's part picks), so only the needs that pick that part count (P1141)."""
-    named, by = "“%s”" % plan.name_of(key), ", ".join(plan.picked_for(key, "part"))
-    return flow_codes.PICKED_BY % (named, by) if by else named
-
-
-def no_stance_lines(project, unsimulated):
-    """One warning line per part pick the parts list takes that spark cannot simulate yet (P996), or none."""
-    plan = needs.PickPlan(project) if unsimulated else None
-    return [flow_codes.NO_STANCE_MESSAGE % named_pick(plan, key) for key, _how in unsimulated]
-
-
-def blocker_lines(project, problems):
-    """The parts list's problems as the person reads them (P993): a pick that owes a fact by its name, the needs that pick
-    it and what it owes, in plain words; any other as its own line (`problem_lines`). The record decides, never the
-    rule's sentence: a part pick whose record owes a fact the circuit needs has that one problem from the rule."""
-    plan, said = needs.PickPlan(project), []
-    for problem in problems:
-        owed = owed_facts(plan, problem["subject"])
-        said += ([flow_codes.OWED_MESSAGE % (named_pick(plan, problem["subject"]), ", ".join(owed))] if owed
-                 else problem_lines([problem]))
-    return said
-
-
-def set_aside(listed):
-    """The needs the person set aside (P977), picked or not: a picked one still counts as picked."""
-    return [need for need in listed if need.get("aside")]
 
 
 class PartsReader(PhaseReader):

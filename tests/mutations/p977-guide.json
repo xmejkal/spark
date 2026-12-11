@@ -30,7 +30,7 @@
   "replace": "+ \"\""
  },
  {
-  "file": "scripts/spark/flow/parts_reader.py",
+  "file": "scripts/spark/flow/phase_readers.py",
   "name": "a need set aside with no pick still counts as open (P977)",
   "find": "    return [need for need in listed if need.get(\"pick\") or not need.get(\"aside\")]",
   "replace": "    return list(listed)"
