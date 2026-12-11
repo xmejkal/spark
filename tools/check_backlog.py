@@ -88,8 +88,9 @@ RELEASE_SLICE = "v0.11 The LED on the breadboard"
 #: commit that adds its number and quotes his yes.
 #: Joined on the PO's yes in spark-main's question dialog, 2026-12-11: P1872 #2685 at 07:31 Prague ("v0.11 (Recommended)"
 #: to "P1872: ... Which release?") and P1900 #2723 at 07:45 Prague ("v0.11 (Recommended)" to "Your ask is card P1900
-#: #2723 ... Which release should it go in?"). 15 cards.
-RELEASE_CARDS = frozenset({2643, 1597, 2607, 637, 75, 2287, 482, 1258, 2028, 1904, 2448, 2657, 2679, 2685, 2723})
+#: #2723 ... Which release should it go in?"), and P1901 #2725 at 07:48 Prague ("v0.11 (Recommended)" to "Which release for
+#: the shopping list?"). 16 cards.
+RELEASE_CARDS = frozenset({2643, 1597, 2607, 637, 75, 2287, 482, 1258, 2028, 1904, 2448, 2657, 2679, 2685, 2723, 2725})
 #: What problems() says of the open cards on the release's slice that the PO did not pick (P1837, #2628: the list changed
 #: on his word there: #1647 out, #2634 in, #2448 left for another project). A card joins only by a commit that adds its number and quotes his yes.
 RELEASE_HOLDS = ('the slice "%s" holds %d card(s) the PO did not pick (%s) — move each to a later slice, '
