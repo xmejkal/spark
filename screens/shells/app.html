@@ -31,13 +31,15 @@
 <div id="stage3d" hidden>
   <div id="view3d">
     <div id="canvas3d" data-label="The breadboard in 3D. Drag to turn it."></div>
-    <div id="tools3d" role="group" aria-label="Turn the board">
+    <div id="tools3d" role="group" aria-label="Turn and zoom the board">
       <button type="button" id="left3d">Turn left</button>
       <button type="button" id="right3d">Turn right</button>
+      <button type="button" id="nearer3d">Zoom in</button>
+      <button type="button" id="farther3d">Zoom out</button>
       <button type="button" id="above3d">From above</button>
       <button type="button" id="reset3d">Reset view</button>
     </div>
-    <p id="caption3d" data-turn="Drag to turn it, scroll to zoom." data-unknown="Flat, as 3D knows no shape for it: {parts}." data-assumed="Assumed, as the 2D sheet says: the family of {parts}." data-guesses="The wire arcs and the board size are guesses."></p>
+    <p id="caption3d" data-turn="Drag to turn it, scroll or use Zoom in and Zoom out to zoom." data-unknown="Flat, as 3D knows no shape for it: {parts}." data-assumed="Assumed, as the 2D sheet says: the family of {parts}." data-guesses="The wire arcs and the board size are guesses."></p>
   </div>
   <div id="no3d" role="status" hidden>
     <p>3D is not available here. This window cannot draw it. The 2D view shows the same layout.</p>

@@ -6,12 +6,13 @@ import type { Preview } from "./envelope";
 import type { Scene } from "./scene";
 import type { Renderer3d } from "./viewer_3d";
 
-// How far Turn left and Turn right turn the board, in degrees: a look, no size.
+// How far Turn left and Turn right turn the board, in degrees, and how much nearer Zoom in brings it: a look, no size.
 const TURN_DEGREES = 30;
+const ZOOM_STEP = 0.8;
 
 interface Button {
-  disabled: boolean;
   onclick: ((ev: never) => unknown) | null; // `never`, so a real HTMLButtonElement fits and a plain object does too (faces.ts)
+  focus(): void;
   setAttribute(name: string, value: string): void;
   getAttribute(name: string): string | null;
 }
@@ -36,20 +37,25 @@ export interface Switch3d {
   right: Button;
   above: Button;
   reset: Button;
+  nearer: Button;
+  farther: Button;
 }
 
-// The caption's words, the shell's (#caption3d's data-*): how to turn it, the parts that lie flat because 3D knows no shape for them, the
-// parts whose family spark assumed (as the 2D sheet says), and what is still a guess. A sentence with no part is left out.
+// The caption's words, the shell's (#caption3d's data-*): how to turn and zoom it, the parts that lie flat because 3D knows no shape for them, the
+// parts whose family spark assumed (as the 2D sheet says), and what is still a guess. A sentence with no part is left out. Each part goes by
+// the sheet's name for it; the dev board lies flat in every 3D view, so the flat sentence leaves it out.
 export interface CaptionWords {
   turn?: string;
   unknown?: string; // with {parts}
   assumed?: string; // with {parts}
   guesses?: string;
 }
+// The dev board's part id in every layout (circuit_ends.py THE_BOARD).
+const THE_BOARD = "board";
 export function captionOf(board: Board3d, words: CaptionWords): string {
-  const listed = (sentence: string | undefined, ids: string[]) => (ids.length && sentence ? sentence.replace("{parts}", ids.join(", ")) : "");
-  const flat = board.parts.filter((part) => !part.look).map((part) => part.id);
-  const assumed = board.parts.filter((part) => part.look && part.assumed).map((part) => part.id);
+  const listed = (sentence: string | undefined, names: string[]) => (names.length && sentence ? sentence.replace("{parts}", names.join(", ")) : "");
+  const flat = board.parts.filter((part) => !part.look && part.id !== THE_BOARD).map((part) => part.name);
+  const assumed = board.parts.filter((part) => part.look && part.assumed).map((part) => part.name);
   return [words.turn, listed(words.unknown, flat), listed(words.assumed, assumed), words.guesses].filter(Boolean).join(" ");
 }
 
@@ -59,6 +65,12 @@ const press = (parts: Switch3d, on: boolean): void => {
   parts.on.setAttribute("aria-pressed", String(on));
   parts.off.setAttribute("aria-pressed", String(!on));
 };
+
+// The no-3D state in place of the view: a window with no WebGL2, a plate the browser refused, or a context lost while it showed (screen.ts).
+export function cannot3d(parts: Pick<Switch3d, "view" | "none">): void {
+  parts.view.hidden = true;
+  parts.none.hidden = false;
+}
 
 // Back to 2D: the 3D board is cleared (when it was on) and the page shows its 2D parts again. A refusal calls it too (screen.ts).
 export function leave3d(parts: Switch3d, renderer: Renderer3d): void {
@@ -83,16 +95,12 @@ export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | n
   const was = pressed(parts.on);
   const why = preview ? parts.control.dataset.preview : drawable ? undefined : parts.control.dataset.breadboardOnly;
   parts.control.hidden = false;
-  parts.on.disabled = why !== undefined;
-  parts.on.setAttribute("aria-disabled", String(why !== undefined));
+  parts.on.setAttribute("aria-disabled", String(why !== undefined)); // aria-disabled only: 3D stays in the tab order and says why it is off
   parts.reason.hidden = why === undefined;
   parts.reason.textContent = why ?? "";
 
   const flat = (): void => leave3d(parts, renderer);
-  const cannot = (): void => {
-    parts.view.hidden = true;
-    parts.none.hidden = false;
-  };
+  const cannot = (): void => cannot3d(parts);
   const deep = async (): Promise<void> => {
     press(parts, true);
     parts.body.setAttribute("data-view3d", "on");
@@ -106,13 +114,18 @@ export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | n
       cannot(); // a browser that taints the plate's canvas (Safari, not checked) or a lost context
     }
   };
-  parts.on.onclick = () => (parts.on.disabled ? undefined : deep());
+  parts.on.onclick = () => (parts.on.getAttribute("aria-disabled") === "true" ? undefined : deep());
   parts.off.onclick = flat;
-  parts.back.onclick = flat;
+  parts.back.onclick = () => {
+    flat();
+    parts.off.focus(); // Show 2D hides itself, so the focus goes to the 2D button, the switch's own
+  };
   parts.left.onclick = () => renderer.turn(TURN_DEGREES);
   parts.right.onclick = () => renderer.turn(-TURN_DEGREES);
   parts.above.onclick = () => renderer.fromAbove();
   parts.reset.onclick = () => renderer.reset();
+  parts.nearer.onclick = () => renderer.zoom(ZOOM_STEP);
+  parts.farther.onclick = () => renderer.zoom(1 / ZOOM_STEP);
   if (was && why === undefined) void deep();
   else if (was) flat();
 }

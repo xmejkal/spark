@@ -21,6 +21,7 @@ export interface Wire3d {
 export type Look3d = { kind: "led"; lens: string } | { kind: "resistor"; bands: string[] } | { kind: "button" };
 export interface Part3d {
   id: string;
+  name: string; // the sheet's caption of it (the record's name, or its id where it has none), as the 2D sheet names it
   pins: [number, number][]; // mm, as a wire's ends
   look: Look3d | null; // null: no family, or one that 3D has no shape for, so it lies flat in the plate
   assumed: boolean; // spark chose its family (the circuit's resistor), as the 2D sheet says
@@ -70,6 +71,14 @@ export function lookOf(family: Family | undefined): Look3d | null {
 const coloursOf = (svg: string): Map<number, string> =>
   new Map([...svg.matchAll(/<g class="wire" data-step="(\d+)">.*?<circle [^>]*fill="([^"]+)"/g)].map((m) => [Number(m[1]), m[2]]));
 
+// shortcut: a part's name is its caption on the sheet (part_captions.py `PartCaption.words`); upgrade when the scene carries the name.
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+const captionsOf = (svg: string): Map<string, string> =>
+  new Map([...svg.matchAll(/<text ([^>]*)>([^<]*)<\/text>/g)].flatMap(([, attrs, words]) => {
+    const id = /\bclass="caption"/.test(attrs) ? attrs.match(/\bdata-part="([^"]+)"/)?.[1] : undefined;
+    return id ? [[id, words.replace(/&(amp|lt|gt|quot|apos);/g, (_, name: string) => ENTITIES[name])] as [string, string]] : [];
+  }));
+
 // The board that the 3D view draws, or null for a scene that it does not draw: not a breadboard, or no view_box, holes or picture.
 export function board3dOf(scene: Scene): Board3d | null {
   if (scene.surface.kind !== "breadboard" || !scene.view_box || !scene.holes || !scene.svg) return null;
@@ -81,6 +90,7 @@ export function board3dOf(scene: Scene): Board3d | null {
     return [(place[0] - x) / PX_PER_MM, (place[1] - y) / PX_PER_MM];
   };
   const colours = coloursOf(scene.svg);
+  const names = captionsOf(scene.svg);
   const wires = (scene.joins ?? []).map((join) => ({
     step: join.step,
     from: mm(join.holes[0]),
@@ -89,6 +99,7 @@ export function board3dOf(scene: Scene): Board3d | null {
   }));
   const parts = (scene.parts ?? []).map((part) => ({
     id: part.id,
+    name: names.get(part.id) ?? part.id,
     pins: part.pins.map((pin) => mm(pin.hole)),
     look: part.pins.length >= 2 ? lookOf(part.family) : null, // a shape stands on two pins or more
     assumed: part.family?.assumed === true,

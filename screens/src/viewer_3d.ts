@@ -17,6 +17,9 @@ const TEXTURE_SCALE = 4;
 const MAX_TEXTURE_PX = 4096;
 const SIDES = 0xe9e6da; // the board's plastic, the trial's ABS
 const NO_COLOUR = "#7a7a7a"; // a wire whose colour the sheet does not show
+const FILL = 1.08; // how much room the camera's first look leaves round the board: a look, no size
+const NEAREST_MM = 10;
+const FARTHEST_MM = 2000;
 
 // The 3D view's renderer, the seam that switch_3d.ts wires: three.js today, a GLB view of export-board's file later (3D-2).
 export interface Renderer3d {
@@ -24,6 +27,7 @@ export interface Renderer3d {
   turn(degrees: number): void;
   fromAbove(): void;
   reset(): void;
+  zoom(factor: number): void; // under 1 nearer, over 1 farther
   clear(): void;
 }
 
@@ -61,12 +65,12 @@ export function buildParts(board: Board3d): Group {
 }
 
 // The plate: the scene's picture with no wires and no pills (every g[data-step]) and without the parts drawn as shapes (`shaped`, their
-// ids), drawn into a canvas. The picture goes in only through parseSvg.
+// ids): their bodies, pin dots and captions, every [data-part] of theirs. Drawn into a canvas; the picture goes in only through parseSvg.
 export async function plateOf(scene: Scene, doc: Document = document, shaped: string[] = []): Promise<Texture> {
   const parsed = parseSvg(scene.svg ?? "");
   if (typeof parsed === "string") throw new Error("The scene's picture is " + parsed + ".");
   for (const wire of [...parsed.querySelectorAll("g[data-step]")]) wire.remove();
-  for (const part of [...parsed.querySelectorAll("g.part[data-part]")]) if (shaped.includes(part.getAttribute("data-part") ?? "")) part.remove();
+  for (const part of [...parsed.querySelectorAll("[data-part]")]) if (shaped.includes(part.getAttribute("data-part") ?? "")) part.remove();
   const text = new XMLSerializer().serializeToString(parsed);
   const image = new Image();
   image.setAttribute("src", "data:image/svg+xml;charset=utf-8," + encodeURIComponent(text)); // the CSP's img-src data: admits it
@@ -83,23 +87,25 @@ export async function plateOf(scene: Scene, doc: Document = document, shaped: st
 }
 
 // three.js in the page: one WebGLRenderer for the page's life (a redraw makes no new context), drawn on each turn of the controls only.
-// Nothing animates, so a person who asks for reduced motion sees no motion.
+// Nothing animates, so a person who asks for reduced motion sees no motion. `lost` is called when the browser takes the context away.
 export class ThreeBoardRenderer implements Renderer3d {
   private readonly renderer: WebGLRenderer;
   private readonly world = new World();
   private readonly camera = new PerspectiveCamera(35, 1.5, 1, 5000);
   private readonly controls: OrbitControls;
   private board: Group | null = null;
+  private shown = 0; // the number of the newest show or clear: an older show that ends after it adds nothing
 
-  constructor(private readonly holder: HTMLElement, label: string) {
+  constructor(private readonly holder: HTMLElement, label: string, lost: () => void) {
     this.renderer = new WebGLRenderer({ antialias: true });
     this.renderer.shadowMap.enabled = true;
     const canvas = this.renderer.domElement;
     canvas.setAttribute("role", "img");
     canvas.setAttribute("aria-label", label);
     holder.replaceChildren(canvas);
+    canvas.addEventListener("webglcontextlost", lost);
     this.world.background = new Color(0xdedcd6);
-    this.world.add(new HemisphereLight(0xffffff, 0x8a8578, 2));
+    this.world.add(new HemisphereLight(0xffffff, 0x8a8578, 1.2));
     const sun = new DirectionalLight(0xffffff, 1.5);
     sun.position.set(-60, 160, -40);
     sun.castShadow = true;
@@ -112,8 +118,11 @@ export class ThreeBoardRenderer implements Renderer3d {
   async show(scene: Scene): Promise<void> {
     const board = board3dOf(scene);
     if (!board) throw new Error("The 3D view draws a breadboard only.");
+    const mine = ++this.shown;
     const plate = await plateOf(scene, this.holder.ownerDocument, board.parts.filter((part) => part.look).map((part) => part.id));
-    this.clear();
+    if (mine !== this.shown) return plate.dispose(); // a newer show or a clear came while the plate was drawn
+    plate.anisotropy = this.renderer.capabilities.getMaxAnisotropy(); // the plate's text stays sharp at a low look
+    this.remove();
     this.board = buildBoard(board, plate);
     this.board.add(buildParts(board));
     this.world.add(this.board);
@@ -121,7 +130,7 @@ export class ThreeBoardRenderer implements Renderer3d {
     const sun = this.world.children.find((child): child is DirectionalLight => child instanceof DirectionalLight);
     if (sun) Object.assign(sun.shadow.camera, { left: -w, right: w, top: d, bottom: -d });
     this.controls.target.set(w / 2, 0, d / 2);
-    this.camera.position.set(w / 2, Math.max(w, d) * 0.9, d / 2 + Math.max(w, d) * 1.1); // from the front, above: the sheet's way up stays far
+    this.camera.position.set(w / 2, 0, d / 2).add(this.firstLook(w, d)); // from the front, above: the sheet's way up stays far
     this.controls.update();
     this.controls.saveState();
     this.fit();
@@ -147,7 +156,29 @@ export class ThreeBoardRenderer implements Renderer3d {
     this.controls.reset();
   }
 
+  zoom(factor: number): void {
+    const target = this.controls.target;
+    const offset = this.camera.position.clone().sub(target);
+    offset.setLength(Math.min(FARTHEST_MM, Math.max(NEAREST_MM, offset.length() * factor)));
+    this.camera.position.copy(target).add(offset);
+    this.controls.update();
+  }
+
   clear(): void {
+    this.shown++;
+    this.remove();
+  }
+
+  // The camera's first place from the board's middle: from the front and above, as near as lets the whole board fill the 3:2 frame.
+  private firstLook(w: number, d: number): Vector3 {
+    const way = new Vector3(0, 0.9, 1.1).normalize();
+    const tall = Math.tan((this.camera.fov * Math.PI) / 360);
+    const across = (w / 2) / (tall * 1.5); // the frame is 3:2
+    const deep = ((d / 2) * way.y + BOARD_THICKNESS_MM) / tall; // the board's depth, foreshortened by the look's slope
+    return way.multiplyScalar(Math.max(across, deep) * FILL);
+  }
+
+  private remove(): void {
     if (!this.board) return;
     this.world.remove(this.board);
     this.board.traverse((child) => {

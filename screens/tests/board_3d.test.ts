@@ -54,6 +54,14 @@ describe("the parts' looks (P1889 step 6)", () => {
     expect(looks.board).toBeNull();
   });
 
+  test("each part is named as the sheet names it: its caption, the record's name or its id, entities read", () => {
+    const names = Object.fromEntries(board3dOf(xiao)!.parts.map((part) => [part.id, part.name]));
+    expect(names).toEqual({ board: "Seeed Studio XIAO ESP32-C6", TactileButton: "6x6 mm tactile push button", LedRed5mm: "Kingbright L-7113ID 5 mm red LED", R1: "R1" });
+    const svg = xiao.svg!.replace(">6x6 mm tactile push button<", ">A &amp; B button<").replace(/<text [^>]*data-part="R1"[^>]*>R1<\/text>/, "");
+    const renamed = Object.fromEntries(board3dOf({ ...xiao, svg })!.parts.map((part) => [part.id, part.name]));
+    expect([renamed.TactileButton, renamed.R1]).toEqual(["A & B button", "R1"]);
+  });
+
   test("only the value resistor's family is assumed", () => {
     expect(board3dOf(xiao)!.parts.filter((part) => part.assumed).map((part) => part.id)).toEqual(["R1"]);
   });

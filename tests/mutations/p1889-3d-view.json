@@ -50,7 +50,55 @@
  {
   "file": "tools/check_commit.py",
   "name": "P1889: no three in screens/node_modules does not stop the gate (test_check_commit: without three installed, could not run)",
-  "find": "    if holds and which(\"bun\") is not None and not ((modules or ROOT / \"screens\" / \"node_modules\") / \"three\").is_dir():",
+  "find": "    if not ((modules or ROOT / \"screens\" / \"node_modules\") / \"three\").is_dir():",
   "replace": "    if False:"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1889 review: a full or quick run without bun is let through (test_check_commit: without bun a full or quick run could not run either)",
+  "find": "    if word == story_tests.RUN_STORY and SCREENS_TEST not in story.modules:",
+  "replace": "    if story is None or SCREENS_TEST not in story.modules:"
+ },
+ {
+  "file": "scripts/spark/layout/json_scene.py",
+  "name": "P1889 review: a record that is no dict reaches the family rule (test_json_scene: a record that is no dict is no record)",
+  "find": "        record = record if isinstance(record, dict) else None  # as picture_makers.MadePartPictures does: a broken record is no record",
+  "replace": "        record = record"
+ },
+ {
+  "file": "screens/src/board_3d.ts",
+  "name": "P1889 review: a part goes by its bare id (board_3d.test.ts: each part is named as the sheet names it)",
+  "find": "    name: names.get(part.id) ?? part.id,",
+  "replace": "    name: part.id,"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P1889 review: the caption calls the dev board flat (switch_3d.test.ts: the caption names ... never the dev board)",
+  "find": "!part.look && part.id !== THE_BOARD)",
+  "replace": "!part.look)"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P1889 review: Show 2D leaves the focus on a hidden button (switch_3d.test.ts: Show 2D goes back, the focus on the 2D button)",
+  "find": "    parts.off.focus();",
+  "replace": "    void 0;"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P1889 review: a greyed 3D draws on a press (switch_3d.test.ts: a greyed 3D is aria-disabled only; its press does nothing)",
+  "find": "  parts.on.onclick = () => (parts.on.getAttribute(\"aria-disabled\") === \"true\" ? undefined : deep());",
+  "replace": "  parts.on.onclick = () => deep();"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P1889 review: Zoom out zooms in (switch_3d.test.ts: its tools turn and zoom the camera)",
+  "find": "  parts.farther.onclick = () => renderer.zoom(1 / ZOOM_STEP);",
+  "replace": "  parts.farther.onclick = () => renderer.zoom(ZOOM_STEP);"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P1889 review: a lost context leaves the view in place (switch_3d.test.ts: a context lost puts the no-3D state in place)",
+  "find": "  parts.none.hidden = false;\n}",
+  "replace": "}"
  }
 ]

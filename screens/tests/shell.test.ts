@@ -353,10 +353,10 @@ for (const name of ["app.html", "page.html"]) {
     expect(row).toMatch(/data-view3d="off" aria-pressed="true">2D</);
     expect(row).toMatch(/data-view3d="on" aria-pressed="false"[^>]*>3D</);
     expect(html.indexOf('id="sheet"')).toBeLessThan(html.indexOf('id="stage3d"'));
-    for (const [id, words] of [["left3d", "Turn left"], ["right3d", "Turn right"], ["above3d", "From above"], ["reset3d", "Reset view"], ["back3d", "Show 2D"]]) {
+    for (const [id, words] of [["left3d", "Turn left"], ["right3d", "Turn right"], ["above3d", "From above"], ["reset3d", "Reset view"], ["nearer3d", "Zoom in"], ["farther3d", "Zoom out"], ["back3d", "Show 2D"]]) {
       expect(html).toContain(`id="${id}">${words}</button>`);
     }
-    expect(html).toContain('<p id="caption3d" data-turn="Drag to turn it, scroll to zoom." data-unknown="Flat, as 3D knows no shape for it: {parts}." data-assumed="Assumed, as the 2D sheet says: the family of {parts}." data-guesses="The wire arcs and the board size are guesses."></p>');
+    expect(html).toContain('<p id="caption3d" data-turn="Drag to turn it, scroll or use Zoom in and Zoom out to zoom." data-unknown="Flat, as 3D knows no shape for it: {parts}." data-assumed="Assumed, as the 2D sheet says: the family of {parts}." data-guesses="The wire arcs and the board size are guesses."></p>');
     expect(html).toContain("3D is not available here. This window cannot draw it. The 2D view shows the same layout.");
     expect(html).toMatch(/<div id="stage3d" hidden>/);
     expect(html).toMatch(/<div id="no3d" role="status" hidden>/);
@@ -366,4 +366,7 @@ test("P1889: with 3D on, the board's 2D parts hide, and the switch shares the fa
   expect(css).toContain('body[data-view3d="on"] :is(#sheet, #words, #step, #strip, #readout, #pickbar, #changes, #moves, nav, #history, #faces) { display: none; }');
   expect(css).toMatch(/#switch3d \{ display: inline-flex; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; \}/);
   expect(css).toMatch(/#stage3d button \{ min-height: 44px; min-width: 44px;/);
+  // aria-disabled, never disabled: a greyed 3D stays in the tab order, so a keyboard reaches it and its reason
+  expect(css).toContain('#switch3d button[aria-disabled="true"], #switch3d button[aria-disabled="true"]:hover { background: #F6F5F1; color: #9AA0A8; cursor: default; }');
+  expect(css).not.toContain("#switch3d button:disabled");
 });
