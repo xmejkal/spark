@@ -31,7 +31,7 @@ const shell = () => {
     reason: box(),
     stage: box(),
     view: box(),
-    caption: { ...box(), dataset: { turn: "Turn.", unknown: "Flat: {parts}.", assumed: "Assumed: {parts}.", guesses: "Guesses." } },
+    caption: { ...box(), dataset: { turn: "Turn.", unknown: "Flat: {parts}.", assumed: "Assumed: {parts}.", flatBoard: "Board flat.", flatWires: "Wires flat." } },
     none: box(),
     back: button(),
     left: button(),
@@ -72,6 +72,9 @@ const press = async (b: Button) => {
 };
 const wire = (parts: ReturnType<typeof shell>, scene: Scene, shown: Preview | null, renderer: Renderer3d, canDraw = true) =>
   wireSwitch3d(parts as unknown as Switch3d, scene, shown, renderer, () => canDraw, view);
+// the scene's own view of the step, for a scene other than the fixture
+const wireOwn = (parts: ReturnType<typeof shell>, scene: Scene) =>
+  wireSwitch3d(parts as unknown as Switch3d, scene, null, fake().renderer, () => true, () => ({ step: step3dAt(scene, at, false, 9), picture: {} as Element, line: `Step ${at} of 9` }));
 
 describe("wireSwitch3d", () => {
   test("a breadboard with no preview shows the switch, both buttons free", () => {
@@ -162,10 +165,42 @@ describe("wireSwitch3d", () => {
   test("P1889 step 6: the caption names only what is still flat and what spark assumed, by the sheet's names, never the dev board", () => {
     const parts = shell();
     wire(parts, breadboard, null, fake().renderer);
-    expect(parts.caption.textContent).toBe("Turn. Assumed: R1. Guesses.");
+    expect(parts.caption.textContent).toBe("Turn. Assumed: R1. Board flat. Wires flat.");
     const unshaped = { ...breadboard, parts: breadboard.parts!.map((part) => (part.id === "TactileButton" ? { ...part, family: undefined } : part)) };
     wire(parts, unshaped, null, fake().renderer);
-    expect(parts.caption.textContent).toBe("Turn. Flat: 6x6 mm tactile push button. Assumed: R1. Guesses.");
+    expect(parts.caption.textContent).toBe("Turn. Flat: 6x6 mm tactile push button. Assumed: R1. Board flat. Wires flat.");
+  });
+});
+
+describe("the caption says what lies flat (P1891)", () => {
+  test("a layout with no jumper has no wire sentence, before a step and at the last", async () => {
+    const bare = { ...breadboard, joins: [] };
+    const parts = shell();
+    wireOwn(parts, bare);
+    expect(parts.caption.textContent).toBe("Turn. Assumed: R1. Board flat.");
+    at = 9;
+    await press(parts.on);
+    expect(parts.caption.textContent).toBe("Turn. Assumed: R1. Board flat.");
+    at = 3;
+  });
+
+  test("step 1 has the board sentence and no wire sentence; the first jumper's step has both", async () => {
+    const parts = shell();
+    const follow = wire(parts, breadboard, null, fake().renderer);
+    at = 1;
+    await press(parts.on);
+    expect(parts.caption.textContent).toBe("Turn. Board flat.");
+    at = 5;
+    follow();
+    await settle();
+    expect(parts.caption.textContent).toBe("Turn. Assumed: R1. Board flat. Wires flat.");
+    at = 3;
+  });
+
+  test("a scene that gives the board a thickness has no board sentence", () => {
+    const parts = shell();
+    wire(parts, { ...breadboard, surface: { ...breadboard.surface, thickness_mm: 2.5 } }, null, fake().renderer);
+    expect(parts.caption.textContent).toBe("Turn. Assumed: R1. Wires flat.");
   });
 });
 
@@ -249,7 +284,7 @@ describe("the 3D view follows the step (P1948)", () => {
     at = 2;
     wire(flat, unshaped, null, fake().renderer);
     await press(flat.on);
-    expect(flat.caption.textContent).toBe("Turn. Flat: 6x6 mm tactile push button. Guesses.");
+    expect(flat.caption.textContent).toBe("Turn. Flat: 6x6 mm tactile push button. Board flat.");
     at = 3;
   });
 
