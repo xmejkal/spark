@@ -311,7 +311,7 @@ def a_store_with_a_drawer():
 
 class TheMatchReadsThePicksTest(unittest.TestCase):
     """P1141 (#1676), the PO's P829 walk: after a pick, --match says how many pieces the project holds and which needs pick
-    each candidate, and --needs says each need's pick. `free` keeps its meaning: free to this project (P403)."""
+    each candidate, and --needs says each need's pick. `free` is what no project holds, this one too (P1869)."""
 
     def setUp(self):
         self.home, self.project = a_store_with_a_drawer(), Path(tempfile.mkdtemp()) / "plant-alarm"
@@ -345,10 +345,10 @@ class TheMatchReadsThePicksTest(unittest.TestCase):
         run(["--pick", str(self.project), "soil=x-soil", "wet=x-soil", "alarm=speaker"])
         found = self.candidates()
         soil, speaker = found["soil"][("x-soil", "part")], found["alarm"][("speaker", None)]
-        self.assertEqual((soil["owned"], soil["free"], soil["held_here"], soil["picked_for"]), (8, 8, 2, ["soil", "wet"]))
+        self.assertEqual((soil["owned"], soil["free"], soil["held_here"], soil["picked_for"]), (8, 6, 2, ["soil", "wet"]))
         self.assertEqual((speaker["held_here"], speaker["picked_for"]), (1, ["alarm"]))
         line = next(line for line in self.text("--match") if "x-soil (catalog)" in line)
-        self.assertIn("  free 8 (2 held by this project)  owes ", line)
+        self.assertIn("  free 6 (2 held by this project)  owes ", line)
         self.assertTrue(line.endswith("  [picked for soil, wet]"), line)
 
     def test_one_board_for_three_needs_is_one_piece_held_and_each_need_is_named(self):
@@ -359,9 +359,9 @@ class TheMatchReadsThePicksTest(unittest.TestCase):
         run(["--pick", str(self.project), "board=xiao-esp32-c6", "light=xiao-esp32-c6", "blink=xiao-esp32-c6"])
         xiao = self.candidates()["light"][("xiao-esp32-c6", "board")]
         self.assertEqual((xiao["owned"], xiao["free"], xiao["held_by"], xiao["held_here"], xiao["picked_for"]),
-                         (1, 1, [], 1, ["board", "light", "blink"]))
+                         (1, 0, [], 1, ["board", "light", "blink"]))
         line = next(line for line in self.text("--match") if "xiao-esp32-c6 (library)" in line)
-        self.assertIn("free 1 (1 held by this project)  [picked for board, light, blink]", line)
+        self.assertIn("free 0 (1 held by this project)  [picked for board, light, blink]", line)
 
     def test_the_pieces_held_here_come_before_the_other_holders(self):
         # the PR lens: "free 3, held by alarm2 (1 held by this project)" read as the other project's hold
@@ -370,7 +370,21 @@ class TheMatchReadsThePicksTest(unittest.TestCase):
         self.with_needs([{"id": "board", "does": "compute", "what": "microcontroller"}])
         run(["--pick", str(self.project), "board=xiao-esp32-c6"])
         line = next(line for line in self.text("--match") if "xiao-esp32-c6 (library)" in line)
-        self.assertIn("free 2 (1 held by this project), held by door-bell  [picked for board]", line)
+        self.assertIn("free 1 (1 held by this project), held by door-bell  [picked for board]", line)
+
+    def test_a_picked_part_that_you_do_not_own_says_to_get_and_one_that_you_own_does_not(self):
+        # P1869: a count of 0 is a part to get; a part at 0 that no need picks gains no key, and the text line says it in the owned column
+        (self.home / "drawer" / "probe.json").write_text(json.dumps({"schema": 1, "label": "soil probe", "count": 0, "is": {"part": "x-soil"}}))
+        (self.home / "drawer" / "spare.json").write_text(json.dumps({"schema": 1, "label": "a spare speaker", "count": 0,
+                                                                     "function": [{"does": "sound", "what": "speaker"}]}))
+        self.with_needs([{"id": "soil", "does": "sense", "what": "soil-moisture"}, {"id": "alarm", "does": "sound", "what": "speaker"}])
+        run(["--pick", str(self.project), "soil=x-soil", "alarm=speaker"])
+        found = self.candidates()
+        self.assertTrue(found["soil"][("x-soil", "part")]["to_get"])
+        self.assertNotIn("to_get", found["alarm"][("speaker", None)])
+        self.assertNotIn("to_get", found["alarm"][("spare", None)])
+        line = next(line for line in self.text("--match") if "x-soil (catalog)" in line)
+        self.assertTrue(line.lstrip().startswith("to get"), line)
 
     def test_a_many_count_a_hold_with_no_pick_and_a_part_nobody_holds(self):
         (self.home / "drawer" / "buttons.json").write_text(json.dumps({"schema": 1, "label": "a bag of buttons", "count": "many",
@@ -668,12 +682,12 @@ class TheMatcherTest(unittest.TestCase):
                 found = self.power_candidates(does, what)
                 self.assertFalse(found and found["what_matches"], found)
 
-    def test_a_board_picked_for_the_mcu_need_and_offered_for_light_is_free_and_held_by_nobody(self):
+    def test_a_board_picked_for_the_mcu_need_and_offered_for_light_is_held_by_nobody_but_this_project(self):
         (self.home / "projects.json").write_text(json.dumps({"plant-alarm": str(self.project.resolve())}))
         (self.home / "drawer" / "xiao.json").write_text(json.dumps({
             "schema": 1, "label": "XIAO", "count": 1, "is": {"board": "xiao-esp32-c6"}, "used_in": {"plant-alarm": 1}}))
         xiao = self.light()["xiao-esp32-c6"]
-        self.assertEqual((xiao["owned"], xiao["free"], xiao["held_by"]), (1, 1, []))
+        self.assertEqual((xiao["owned"], xiao["free"], xiao["held_by"]), (1, 0, []))
     # --- end MVP ---
 
     # --- MVP --- P403: --match names who holds the stock that is not free
@@ -709,7 +723,7 @@ class TheMatcherTest(unittest.TestCase):
             "schema": 1, "label": "XIAO", "count": 1, "is": {"board": "xiao-esp32-c6"}, "used_in": {own: 1}}))
         self.assertEqual(self.xiao()["held_by"], [])
         self.assertNotIn(", held by", self.board_text())  # P1141: the line says the project's own piece in its own words
-        self.assertIn("free 1 (1 held by this project)", self.board_text())
+        self.assertIn("free 0 (1 held by this project)", self.board_text())
 
     def test_a_holder_name_with_a_newline_shows_a_question_mark_in_the_match_text(self):
         self.hold_the_xiao("reaction\ngame")
@@ -744,20 +758,20 @@ class TheMatcherTest(unittest.TestCase):
                  if c["id"] == "half-board"]
         self.assertEqual(found, [True])
 
-    def test_a_project_s_own_reservation_is_free_to_it(self):
+    def test_a_project_s_own_hold_is_not_free_and_the_candidate_says_held_here(self):
         (self.home / "projects.json").write_text(json.dumps({"plant-alarm": str(self.project.resolve())}))
         (self.home / "drawer" / "probe.json").write_text(json.dumps({"schema": 1, "label": "soil probe", "count": 8, "is": {"part": "x-soil"},
                                                                     "used_in": {"plant-alarm": 1, "smartbin-local": 2}}))
         soil = [c for c in self.alone({"id": "soil", "does": "sense", "what": "soil-moisture"})["candidates"] if c["id"] == "x-soil"][0]
-        self.assertEqual((soil["owned"], soil["free"]), (8, 6), "what plant-alarm holds is free to it; what the bin holds is not")
+        self.assertEqual((soil["owned"], soil["free"], soil["held_here"]), (8, 5, 1), "what plant-alarm and the bin hold is not free")
 
-    def test_a_project_s_own_reservation_is_free_to_it_on_an_entry_with_no_record_too(self):
+    def test_a_project_s_own_hold_is_not_free_on_an_entry_with_no_record_too(self):
         (self.home / "projects.json").write_text(json.dumps({"plant-alarm": str(self.project.resolve())}))
         (self.home / "drawer" / "buzzers.json").write_text(json.dumps({"schema": 1, "label": "piezo buzzers", "count": 3,
                                                                       "function": [{"does": "sound", "what": "alarm"}],
                                                                       "used_in": {"plant-alarm": 1, "smartbin-local": 1}}))
         buzzers = [c for c in self.alone({"id": "alarm", "does": "sound", "what": "alarm"})["candidates"] if c["entry"] == "buzzers"][0]
-        self.assertEqual((buzzers["owned"], buzzers["free"]), (3, 2), "one held by plant-alarm is free to it; one held by the bin is not")
+        self.assertEqual((buzzers["owned"], buzzers["free"], buzzers["held_here"]), (3, 1, 1), "one held by plant-alarm and one by the bin are not free")
 
     def test_a_project_is_found_on_the_list_by_its_folder_however_the_path_is_spelled(self):
         """Another project is listed first; the list names the folder through a link, or the question does."""
@@ -771,7 +785,7 @@ class TheMatcherTest(unittest.TestCase):
                 (self.home / "projects.json").write_text(json.dumps({"smartbin-local": tempfile.mkdtemp(), "plant-alarm": str(listed)}))
                 said, _ = run(["--match", str(asked)])
                 soil = [c for c in said["data"]["needs"][0]["candidates"] if c["id"] == "x-soil"][0]
-                self.assertEqual((soil["owned"], soil["free"]), (8, 6))
+                self.assertEqual((soil["owned"], soil["held_here"]), (8, 1))
 
     def test_a_candidate_is_said_whole_and_only_for_the_need_s_verb(self):
         self.catalog({"id": "y-combo", "name": "A combo board", "function": [{"does": "sense", "what": "temperature"},
@@ -1414,12 +1428,12 @@ class ThePicksTest(unittest.TestCase):
                          '  would set probe: used_in null → {"plant-alarm": 1}\n  soil: x-soil\n'
                          "  would list plant-alarm on your projects\n  would write to your history: 1 reused\n")
 
-    def test_a_pick_puts_the_project_on_the_list_so_what_it_reserved_stays_free_to_it(self):
+    def test_a_pick_puts_the_project_on_the_list_so_what_it_reserved_is_held_here(self):
         run(["--pick", str(self.project), "soil=x-soil"])
         self.assertEqual(json.loads((self.home / "projects.json").read_text()), {"plant-alarm": str(self.project.resolve())})
         said, _ = run(["--match", str(self.project)])
         soil = [c for c in said["data"]["needs"][0]["candidates"] if c["id"] == "x-soil"][0]
-        self.assertEqual((said["data"]["needs"][0]["need"], soil["owned"], soil["free"]), ("soil", 8, 8))
+        self.assertEqual((said["data"]["needs"][0]["need"], soil["owned"], soil["free"]), ("soil", 8, 7))
 
     def test_a_need_the_pick_does_not_name_keeps_its_pick_and_its_reservation(self):
         run(["--pick", str(self.project), "soil=x-soil"])
@@ -1940,6 +1954,12 @@ class TheBoardsLimitsNoteTest(unittest.TestCase):
         self.own("seen", "x-seen")
         self.assertEqual(self.pick("press=xiao-esp32-c6"),
                          {"board xiao-esp32-c6 for press": self.NO_PIN + " " + self.OTHER.replace("tactile-button", "x-seen")})
+
+    def test_the_other_choice_still_names_an_owned_part_that_this_project_holds(self):
+        # P1869: free is what no project holds, so a part that only this project holds has a free of 0 and `held_here` keeps it nameable
+        (self.home / "drawer" / "buttons.json").write_text(json.dumps({"schema": 1, "label": "a bag of buttons", "count": 3,
+                                                                       "is": {"part": "tactile-button"}, "used_in": {"plant-alarm": 3}}))
+        self.assertEqual(self.pick("press=xiao-esp32-c6"), {"board xiao-esp32-c6 for press": self.NO_PIN + " " + self.OTHER})
 
     def test_a_part_with_no_wokwi_model_is_not_the_other_choice_and_is_not_counted_as_held_or_free(self):
         self.hold_the_bag_of_buttons()

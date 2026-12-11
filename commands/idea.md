@@ -98,11 +98,11 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --step '<project>' S
 ${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --match '<project>'
 ```
 
-Owned candidates come first, each with how many are owned and **free** (a part another project holds is not free,
-and the line says `free N, held by <project>`, the other projects that hold any of it; `held_by` in `--json` has them raw;
+Owned candidates come first, each with how many are owned and **free** (a part any project holds is not free, this one too;
+the line says `free N, held by <project>`, the other projects that hold any of it; `held_by` in `--json` has them raw;
 when the person wants that part here, offer `parts.py --move-hold <that project> <project> <need>=<id>`, plan first;
 what this project already holds and picks reads `(M held by this project)` and `[picked for <needs>]`, P1141),
-"maybe owned" when the person was not sure, what it does, and what it **owes**: a pick owing a `footprint`, a
+a pick you do not own has `to_get` and reads `to get` where the count would be, "maybe owned" when the person was not sure, what it does, and what it **owes**: a pick owing a `footprint`, a
 `pin_order`, its `pin_order_proof` or a `simulation` stance (a Wokwi stand-in, or `{"skip": "why"}`) is taken, but
 `--requirements` writes nothing until that is filled (C, below); one owing only its outline (`body_mm`) is written and
 laid out at a declared placeholder size. `[other words]`
