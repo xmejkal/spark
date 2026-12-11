@@ -9,6 +9,7 @@ import json
 from collections import namedtuple
 from pathlib import Path
 
+from spark.build import project_setup
 from spark.build.build_record import BUILD_RECORD_FILE, BuildRecordStore, earlier_dist, sha256_of
 from spark.build.stages import BUILD, SIMULATION
 from spark.breadboard import sheet
@@ -303,6 +304,7 @@ def build_effect(project):
     else:
         said = [flow_codes.BUILD_MESSAGE, flow_codes.REPLACE_MESSAGE, flow_codes.BUILD_REFUSED_MESSAGE, flow_codes.NO_TOOL_MESSAGE]
         said += [flow_codes.BUILT_HISTORY_MESSAGE] if is_listed(project) else []
+        said += [flow_codes.RAILS_MESSAGE] if project_setup.has_no_rails(project) else []  # P1872: what keep_rails writes
     return " ".join(said + [flow_codes.NO_SIMULATION_MESSAGE])
 
 
