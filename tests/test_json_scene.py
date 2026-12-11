@@ -145,6 +145,11 @@ class ThePartsFamilyTest(unittest.TestCase):
         self.assertNotIn("assumed", self.scene_part({"family": {"id": "tactile-button-6mm", "parameters": {}}})["family"])
         self.assertNotIn("family", self.scene_part(None, {}))
 
+    def test_a_record_that_is_no_dict_is_no_record_as_the_2d_picture_reads_it(self):
+        """The 2D picture reads a broken record as none (picture_makers.MadePartPictures), so a part with a value is the assumed resistor."""
+        self.assertEqual(self.scene_part("led", {"value": "330"})["family"],
+                         {"id": "resistor-axial-quarter-watt", "parameters": {"ohms": "330"}, "assumed": True})
+
     def test_a_kind_with_no_family_rule_writes_no_key(self):
         self.assertNotIn("family", render()["parts"][0])
 

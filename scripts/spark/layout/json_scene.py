@@ -55,7 +55,9 @@ class JsonScene:
     def _family(self, part):
         """P1889: a part's `family` key, {"id", "parameters"} and `"assumed": true` for a family that spark chose, from `family(record,
         attrs)` (the kind's: `picture_makers.family_of`, the 2D picture's own rule), or None for a part with none or a kind with no rule."""
-        choice = self.family(getattr(part, "record", None), getattr(part, "attrs", None)) if self.family else None
+        record = getattr(part, "record", None)
+        record = record if isinstance(record, dict) else None  # as picture_makers.MadePartPictures does: a broken record is no record
+        choice = self.family(record, getattr(part, "attrs", None)) if self.family else None
         if choice is None:
             return None
         return {"id": choice.family, "parameters": dict(choice.parameters), **({"assumed": True} if choice.assumed else {})}
