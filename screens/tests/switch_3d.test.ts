@@ -279,3 +279,11 @@ test("P1949: a press of the step view calls paint() only, never render() (it wou
   expect(source).toContain("wireFocus(focusParts, storageOf(doc), () => paint())");
   expect(source).not.toContain("() => render()");
 });
+
+test("P1949: paint() passes the view to drawVeil and to the 3D view, and the renderer lights with the view's dim", () => {
+  const dir = join(import.meta.dir, "..", "src");
+  const screen = readFileSync(join(dir, "screen.ts"), "utf8");
+  expect(screen).toContain('words.dataset.unsafe ?? "", !wholeBoard());');
+  expect(screen).toContain("dim: !wholeBoard(),");
+  expect(readFileSync(join(dir, "viewer_3d.ts"), "utf8")).toContain("light(board, view.step, view.dim);");
+});

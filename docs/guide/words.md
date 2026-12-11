@@ -195,7 +195,7 @@ Words for a pick in the App ([P1483](https://github.com/xmejkal/spark/issues/211
 
 | Word | Means | It is not | Where |
 |---|---|---|---|
-| veil | the App's light layer over a breadboard's picture that leaves open what the step is about ([P1549](https://github.com/xmejkal/spark/issues/2206)). The App's own word; Python writes none | a mask or a hide of the rest | `screens/src/step_veil.ts` |
+| veil | the App's light layer over a breadboard's picture that leaves open what the step is about ([P1549](https://github.com/xmejkal/spark/issues/2206)). The App's own word; Python writes none | a mask or a hide of the rest | `screens/src/step_veil.ts`; the person's choice between this step (veiled) and the whole board (not) is `screens/src/view_focus.ts` (P1949) |
 | step holes | the scene's `steps[].holes`, and the `Holes:` that ends each step in the sheet, the scene's `words` and the page | a hole name (`spotlight.holes`, `joins[].holes`) | `spark.breadboard.wiring_steps.with_holes` |
 | spotlight | the scene's `steps[].spotlight` `{holes, parts}`: what one step is about, which the veil leaves open | the veil itself | `spark.layout.json_scene.JsonScene` |
 | part link | the scene's `parts[].links`: two pads of a perfboard part that the part joins inside itself (`joined_pins`) when a trail reaches each, drawn as a dotted line on the back face and said in the later trail's step ([P1540](https://github.com/xmejkal/spark/issues/2195)) | a join, a trail or a jumper: it is no solder | `spark.perfboard.part_links.PartLinks` |
