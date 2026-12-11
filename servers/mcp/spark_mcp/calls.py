@@ -74,12 +74,16 @@ APP_SAYS = {
     "undo-layout-edit": APP_WHERE + "the layout after the undo for the person, with what moved marked." + APP_UNSEEN,
     "redo-layout-edit": APP_WHERE + "the layout after the redo for the person, with what moved marked." + APP_UNSEEN,
 }
-#: The dry-only map of `python -m spark_mcp --web` (P1692): the stdio one, and `deploy` too, whose dry run the page serves alone. Its real
-#: run erases and writes the board, and that yes is the person's, in their own terminal. A press in the page is the person's yes for `--web`
-#: only (P1686 decision 1); APP_WRITES still holds the App in Claude.
+#: The dry-only map of every HTTP start (`--web`, `--http`, `--online`; P1692, P1942): the stdio one, and `deploy` too, whose dry run is all
+#: that is served over HTTP. Its real run erases and writes the board, and that yes is the person's, in their own terminal: the look first,
+#: then the deploy with the look's token. A press in the page is the person's yes for `--web` only (P1686 decision 1); APP_WRITES still holds
+#: the App in Claude.
 #: Its dry run is its widest one (`preset`: `no_simulation` true, P1738): the listing keeps `no_simulation`, and its hints say that it reads and runs the compile check
-#: of firmware/, so the page asks first.
-WEB_DRY_ONLY = dict(DRY_ONLY, deploy=DryOnly("erases ALL of the board's flash and writes the image", shlex.join([str(CHECKOUT / "scripts" / "deploy.py"), "--project", "PROJECT"]), (), dict(DRY_RUN_PRESET, no_simulation=True)))
+#: of firmware/ (which compiles the code and runs none of it), so the client asks first.
+HTTP_DRY_ONLY = dict(DRY_ONLY, deploy=DryOnly("erases ALL of the board's flash and writes the image",
+                                              shlex.join([str(CHECKOUT / "scripts" / "look.py"), "--project", "PROJECT"]) + ", then "
+                                              + shlex.join([str(CHECKOUT / "scripts" / "deploy.py"), "--project", "PROJECT", "--token", "TOKEN"]),
+                                              (), dict(DRY_RUN_PRESET, no_simulation=True)))
 APP_MIME = "text/html;profile=mcp-app"
 #: The MCP Apps flat key, deprecated in the spec, which ext-apps 2.1.0 `registerAppTool` still writes beside the nested one and which the claude.ai path needs (P1757).
 LEGACY_URI_KEY = "ui/resourceUri"
@@ -111,7 +115,7 @@ def tool_name(op, preview=False):
 
 
 class WebPolicy:
-    """The `make_policy` of a `--web` start on `project` (P1687, P1690): a WebRunPolicy of ALLOW with WEB_DRY_ONLY, with the start's one
+    """The `make_policy` of a `--web` start on `project` (P1687, P1690): a WebRunPolicy of ALLOW with HTTP_DRY_ONLY, with the start's one
     ProjectWriteLock (P1724), which every runner of the start shares. `slot` is here, beside the factory, for `web_result_of` to give back."""
 
     def __init__(self, project):
@@ -132,11 +136,17 @@ class WebPolicy:
             self._hold(progress)
 
     def __call__(self, *args, **kwargs):
-        return WebRunPolicy(self.project, *args, slot=self.slot, served=ALLOW, **dict(kwargs, dry_only=WEB_DRY_ONLY, not_served={}))
+        return WebRunPolicy(self.project, *args, slot=self.slot, served=ALLOW, **dict(kwargs, dry_only=HTTP_DRY_ONLY, not_served={}))
+
+
+def http_policy(*args, **kwargs):
+    """The `make_policy` of `--http` and `--online` (P1942), for a client over HTTP: McpRunPolicy with the dry-only map of every HTTP start, so
+    `deploy` is its dry run alone there, as on the page. Its other rules are stdio's. `WebPolicy` is the page's, `McpRunPolicy` is stdio's."""
+    return McpRunPolicy(*args, **dict(kwargs, dry_only=HTTP_DRY_ONLY))
 
 
 def policy(preview=False, make_policy=McpRunPolicy):
-    """The RunPolicy of this server, made by the host's `make_policy` (McpRunPolicy, or a `--web` start's `WebPolicy`, P1687): the
+    """The RunPolicy of this server, made by the host's `make_policy` (McpRunPolicy for stdio, `http_policy` for `--http` and `--online`, or a `--web` start's `WebPolicy`, P1687): the
     paths' mask, and `svg` set on the Operations whose tool APP_FOR draws (looked up by the tool's name, kept by the Operation's): of a
     preview policy, the PREVIEWED ones whose preview tool it draws (`needs-set` takes no `svg`). The checkout is for the fix of a relative
     path. A preview policy also presets `dry_run`."""

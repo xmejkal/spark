@@ -6,6 +6,7 @@ import type { Preview } from "./envelope";
 import { wireFaces } from "./faces";
 import { type DragHost, type DragShell, wireDrag } from "./drag_view";
 import { wireTellCopy } from "./tell_copy";
+import { step3dAt } from "./board_3d";
 import { firstStep, joinsAt, lastStep, marksShown, openingStep, UNKEPT_LABEL, stepFrom, stepLine, veilAt, wordsAt, navAt } from "./player";
 import type { Scene } from "./scene";
 import { type ContextSink, pickLine, tellPick, writeReadout } from "./context_sink";
@@ -35,6 +36,7 @@ const renderer3d = (doc: Document): Renderer3d => ({
     });
     return three.show(scene);
   },
+  step: async (view) => void (await three?.step(view)),
   turn: (degrees) => three?.turn(degrees),
   fromAbove: () => three?.fromAbove(),
   reset: () => three?.reset(),
@@ -197,7 +199,14 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   let dragHeld = (): boolean => false; // the drag holds a part: the picker leaves it the arrows
   wireFaces(control, [...control.querySelectorAll<HTMLButtonElement>("button")], mounted, faceWas, (name) => faceChanged(name));
   const switch3d = parts3d(doc);
-  if (switch3d) wireSwitch3d(switch3d, scene, preview, renderer3d(doc), canDraw3d(doc));
+  // P1948: the 3D view follows the step; the view reads the step and the mounted picture as they are when it is drawn
+  const follow3d = switch3d
+    ? wireSwitch3d(switch3d, scene, preview, renderer3d(doc), canDraw3d(doc), () => ({
+        step: step3dAt(scene, n, preview !== null, last),
+        picture: mounted.svg,
+        line: stepLine(n, last, preview !== null && !preview.written),
+      }))
+    : () => {};
   const readout = byId(doc, "readout");
   const label = readout.dataset.label ?? "";
   let line = "";
@@ -263,6 +272,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
     show(mounted, scene, n);
     drawVeil(mounted, scene.holes, veilAt(scene, n, preview !== null, last), n, words.dataset.unsafe ?? ""); // P1549: the veil; a preview's marks show on the last step, which has none
     showPreview(doc, marks, preview, n, last);
+    follow3d(); // after the veil, so the plate is the 2D picture of this step
     picker.refresh();
     stepped();
     writeReadout(readout, shownLine(), null); // a step change leaves no old hover line
@@ -287,7 +297,6 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
     byId(doc, "next").focus?.(); // the button hides itself at step 1
   };
   doc.onkeydown = (e) => {
-    if (doc.getElementById("stage3d")?.hidden === false) return; // in 3D the keys must not step the hidden flat board
     if (e.defaultPrevented || inRadiogroup(e.target)) return; // a held or picked trail takes the arrows (P1636); the arrows inside the radiogroup move the pick, not the step
     if (escapeLooks(e)) looking?.clear(); // P1705: back to all the changes
     if (e.key === "ArrowLeft") go(-1);

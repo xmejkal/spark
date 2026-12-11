@@ -1509,7 +1509,7 @@ class TheStationsTest(unittest.TestCase):
 
     def test_an_idea_with_no_goal_before_now_is_not_done_and_says_not_started(self):
         phases = phases_of(*[(phase, None if phase == "idea" else OK) for phase in PHASES])
-        phases[0] = phases[0]._replace(says=[flow_codes.NO_GOAL_MESSAGE])
+        phases[0] = phases[0]._replace(says=["the brief holds no goal"])
         row = stations_of(phases, PHASES.index("firmware"), set(), None)[0]
         self.assertEqual(row, {"phase": "idea", "place": "later", "note": "not-done"})
         shown = with_words([row], {phase.phase: phase for phase in phases})[0]
@@ -1517,7 +1517,7 @@ class TheStationsTest(unittest.TestCase):
 
     def test_a_brief_that_cannot_be_read_is_not_said_as_not_started(self):
         phases = phases_of(*[(phase, None if phase == "idea" else OK) for phase in PHASES])
-        phases[0] = phases[0]._replace(says=[flow_codes.BRIEF_UNREADABLE % "broken"])
+        phases[0] = phases[0]._replace(says=["the brief cannot be read: broken"])
         self.assertEqual(stations_of(phases, PHASES.index("firmware"), set(), None)[0], {"phase": "idea", "place": "done", "note": None})
 
     def test_a_later_phase_that_is_ok_may_change_and_one_not_ok_has_no_note(self):
