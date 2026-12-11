@@ -59,9 +59,9 @@ These are the PO's standing rules for work on spark itself. Where a decision is 
 - Spark exports facts, never behaviour. It writes only what it derives from a record it holds, and never thresholds,
   timings, state tables or drivers. The conversation writes the firmware ([the firmware decision](docs/archive/2026-10-01-firmware-and-tests.md)).
 - One core, many interfaces. New code is a small class with one job in a library module, and `main()` only parses
-  arguments and prints. Every interface is a thin layer over the core, with no logic of its own. Today the CLI for
-  people and for agents (with `--json`) is the one frontend. The page and spark's skills, commands and agents reach
-  the core through it. Later come an MCP server, a local web server or app, a website, an API and code
+  arguments and prints. Every interface is a thin layer over the core, with no logic of its own. Today the frontends
+  are the CLI, for people and for agents (with `--json`), and the MCP server. The page and spark's skills, commands
+  and agents reach the core through the CLI. Later come an app, a website, an API and code
   callers. An agent prompt never repeats its logic. Each PR keeps every interface current. A page feature with no
   CLI path is not done. The `--help`, the docs and spark's skills, commands and agents name the new command and its
   next step. Help text is written once and reused by each interface. Keep each part ready to add an interface, but
@@ -69,6 +69,14 @@ These are the PO's standing rules for work on spark itself. Where a decision is 
   ([P1254](https://github.com/xmejkal/spark/issues/1812), the PO, 2026-11-26). When a fix touches a script, take
   the small refactor toward this shape if it makes the code simpler
   ([v0.13, #94](https://github.com/xmejkal/spark/issues/94) moves each area onto the core, one PR per area).
+- Stay ready for other devices, and build nothing for them yet. A new action is a core Operation, as above. An answer
+  carries its meaning as data and as the core's words, never only as a picture. A screen learns what the device can do
+  from its host bridge (`screens/src/host_bridge.ts`), which gets a method when a screen first needs one, and never
+  asks whether the device is a phone. No screen calls an AI model itself. A call from a screen or the MCP server names
+  its absolute project folder (the CLI's `--project` still defaults to the current folder). A write from a preview
+  carries its `seen` fingerprint, and the core refuses a stale one (built, P1696). Who made each change goes only
+  into the activity log (planned, [P1762](https://github.com/xmejkal/spark/issues/2504)), never into the layout's edit
+  history (`EditHistory`) ([P1936](https://github.com/xmejkal/spark/issues/2764), the PO, 2026-12-11).
 - Records grow by need. A property enters when a check, a stage or the PO needs it, with its origin. Prefer checks
   that read facts in records to logic written per part ([P94](https://github.com/xmejkal/spark/issues/17)).
 - Free, few and local. Use only free tools, one tool per job, and a local CLI before a web service or an MCP server.
