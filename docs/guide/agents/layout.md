@@ -115,7 +115,7 @@ rest of the plan is routed round them: a jumper that would end in a held hole ta
 exact write, the same values with no `--dry-run` (`needs_yes` false). After a write, `next[0]` is `show-layout` (it reads the layout record, so its picture and data hold the edit at once, and
 spark's MCP server serves it). On a breadboard `next[1]` is the build, which the MCP server serves too (`build-board`, P1534), and `notes` says "show-layout
 draws this edit already; the sheet's files (breadboard.md, breadboard.svg and the Wokwi diagram) are not rebuilt until the
-build runs". On a perfboard no build draws the board (show-layout is all that draws it): `show-layout` is the only next step, there is no such note, and
+build runs". Until that build runs, `flow.py show` says the breadboard is `stale` and names the same build in `next` ([P1413](https://github.com/xmejkal/spark/issues/2028)). On a perfboard no build draws the board (show-layout is all that draws it): `show-layout` is the only next step, there is no such note, and
 the status line leaves out "the next build draws the sheet" (`SurfaceKind.rebuild_notes`). It plans twice, without and with the edit: 0.8 s on walk-c6 and on epaper, and 4.7 to 6.2 s with `--svg`, which makes each plan's scene once (P1573).
 
 `data` holds `scene` (the scene above, with the edit when it stands, else the scene before), `edit` (the values),
