@@ -597,6 +597,14 @@ class TheBeforePowerTest(unittest.TestCase):
                 self.assertEqual(tuple(envelope["data"]), tuple(key for key in ShowLayout.data_keys if key in envelope["data"]))
                 self.assertTrue(held.items)
 
+    def test_the_steps_of_the_answer_are_the_steps_wiring_data_holds(self):
+        # the card's done-when: the answer's steps equal sheet.wiring_data's; the answer's words end with the step's holes (P1267), wiring_data's do not
+        project = self.copy("button-light")
+        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
+            steps = sheet.wiring_data(project / "requirements.json").steps
+        _, envelope = self.shown(project)
+        self.assertEqual([(step["number"], step["words"].partition(" Holes: ")[0]) for step in envelope["data"]["steps"]], [(step.number, step.words) for step in steps])
+
     def test_each_item_holds_the_fields_of_a_before_power_item(self):
         _, envelope = self.shown(self.copy("motor"))
         items = envelope["data"]["before_power"]["items"]

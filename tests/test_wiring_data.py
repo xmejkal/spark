@@ -95,6 +95,13 @@ class TheBeforePowerOfTest(unittest.TestCase):
                 self.assertEqual(data["items"], [dict(item._asdict(), users=list(item.users)) for item in held.items])
                 self.assertEqual(json.loads(json.dumps(data)), data)
 
+    def test_the_motor_s_first_item_is_the_supply_as_a_literal(self):
+        # written from the expected sheet's first before-power line, not from the code's own output
+        with in_store(Path(tempfile.mkdtemp())):
+            first = sheet.before_power_of(planned_layout.read_build(a_copy("motor") / "requirements.json")).as_data()["items"][0]
+        self.assertEqual(first, {"kind": "off-board-supply", "subject": "MOTOR6V", "pin": None, "record": None, "said": None,
+                                 "users": ["JST PH 2-pin power inlet", "L9110S dual motor driver module"]})
+
 
 class TheMotorDataTest(unittest.TestCase):
     """The motor fixture holds every kind, and the tactile button twice, so its host requirements are said once."""
