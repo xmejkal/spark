@@ -771,23 +771,24 @@ class WhatNoRuleExaminedTest(unittest.TestCase):
         return physics_check.run(circuit, {"physics": {"rails": {"V33": {"nominal_volts": 3.3}}}}, None, signals)
 
     def test_a_bus_line_and_an_analogue_input_no_rule_examined_are_named(self):
-        noted = {f.subject: f.detail for f in self._run(self.SIGNALS) if f.severity == physics_check.NOT_EXAMINED}
+        noted = {f.subject: f.detail for f in self._run(self.SIGNALS) if f.severity == "not-examined"}
         self.assertEqual(sorted(noted), ["SOIL", "the I2C bus", "the I2S bus"])
         self.assertIn("I2S_BCLK, I2S_LRC", noted["the I2S bus"])
         self.assertNotIn("LED", " ".join(noted))
 
     def test_a_note_never_changes_the_status(self):
-        kept = lambda found: [f.as_data() for f in found if f.severity != physics_check.NOT_EXAMINED]
+        def kept(found):
+            return [f.as_data() for f in found if f.severity != "not-examined"]
         self.assertEqual(kept(self._run(self.SIGNALS)), kept(self._run(None)))
-        note = physics_check.Finding("not-examined", "SOIL", "d", severity=physics_check.NOT_EXAMINED)
-        self.assertEqual(note.severity, physics_check.NOT_EXAMINED)
+        note = physics_check.Finding("not-examined", "SOIL", "d", severity="not-examined")
+        self.assertEqual(note.severity, "not-examined")
 
     def test_a_bus_that_is_no_text_is_skipped_not_a_crash(self):
         found = self._run([{"name": "X", "bus": ["i2c"], "needs": []}])
-        self.assertEqual([f for f in found if f.severity == physics_check.NOT_EXAMINED], [])
+        self.assertEqual([f for f in found if f.severity == "not-examined"], [])
 
     def test_without_the_records_nothing_is_named(self):
-        self.assertEqual([f for f in self._run(None) if f.severity == physics_check.NOT_EXAMINED], [])
+        self.assertEqual([f for f in self._run(None) if f.severity == "not-examined"], [])
 
 
 class EachRefusalHasItsCodeTest(unittest.TestCase):

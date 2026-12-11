@@ -54,9 +54,8 @@ How physics treats each null today:
 - An absent `i2c_bus_capacitance_pf` key is taken as 50 pF without a word (P107), so never delete a null.
 
 **On a board spark generated, no I²C rise time is checked.** `/spark:init` writes such a bus in its pin form
-(`Vl6180xBreakout.SDA`), and physics checks no rise time on it, even with every I²C field filled. It says nothing
-about it ([P122](https://github.com/xmejkal/spark/issues/56)); `check_all.py --project` names those lines, and every SPI, I2S
-and analogue line, on a physics `?` line (P141). rules-vs-netlist still checks that a pull-up exists and is 1–10 kΩ.
+(`Vl6180xBreakout.SDA`), and physics checks no rise time on it, even with every I²C field filled
+([P122](https://github.com/xmejkal/spark/issues/56)); `check_all.py --project` names it and each SPI, I2S and analogue line on a `?` line (P141). rules-vs-netlist still checks that a pull-up exists and is 1–10 kΩ.
 
 So an `ok` can rest on nulls. Read `unmeasured`, and report every null left in `.spark/rules.json` as unchecked.
 Report the brief's nulls too, which a rerun of `init_project.py` lists: `goal`, `prefer` and `sellers` in `.spark/project.json`. With an empty `must` list, a
