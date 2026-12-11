@@ -1,0 +1,8 @@
+[
+ {
+  "file": "scripts/spark/build/project_init.py",
+  "name": "P1939: init-project runs no project code, so the server serves it on a folder that is not listed (test_mcp_server.TheFirmwareOverMcpTest)",
+  "find": "    runs_project_code = True\n",
+  "replace": "    runs_project_code = False\n"
+ }
+]
