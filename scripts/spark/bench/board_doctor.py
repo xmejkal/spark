@@ -21,7 +21,7 @@ from collections import namedtuple
 from spark.records import board_records
 from spark.records import tool_finder
 from spark.bench.board_console import KIND_BUSY, KIND_READ, LEAVE_CONSOLE, shows_boot
-from spark.bench.board_look import LookStopError, node_name
+from spark.bench.board_look import LookStopError, listed_devices, node_name
 from spark.bench.download_mode import DOWNLOAD_MODE
 from spark.core.text_guards import ValueMessageError, flat_line
 
@@ -100,7 +100,7 @@ class PortListedDoctorProbe(DoctorProbe):
             return CheckResult(self.name, False, "could not list the boards: %s" % cannot, None)
         listed = [board for board in boards if node_name(board.device) == node_name(port)]  # P892: a tty. port is its cu. port
         if not listed:
-            others = ", ".join(board.device for board in boards) or "none"
+            others = listed_devices(boards)
             return CheckResult(self.name, False, "mpremote devs does not list %s (it lists: %s)" % (port, others),
                                NEXT_PLUG_IN)
         return CheckResult(self.name, True, "mpremote devs lists %s, USB serial %s" % (port, listed[0].serial), None)

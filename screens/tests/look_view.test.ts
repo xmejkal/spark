@@ -71,7 +71,7 @@ test("no_port shows its sentence and fix, in the page's findings", async () => {
   open(p);
   await look(p);
   const said = p.root.find("findings")[0].textContent;
-  expect(said).toContain("no board found. Plug it straight into the computer with a data cable");
+  expect(said).toContain("no board found. No USB port is listed (mpremote devs). Plug it straight into the computer with a data cable");
   expect(said).toContain("USB-A to USB-C cable");
 });
 

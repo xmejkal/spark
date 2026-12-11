@@ -115,8 +115,15 @@ TTY_PREFIX, CU_PREFIX = "/dev/tty.", "/dev/cu."
 
 
 def node_name(device):
-    """`device` as the list names it: a macOS /dev/tty.<name> becomes /dev/cu.<name>, the same port (P865, the alias)."""
+    """`device` as the list names it: a macOS /dev/tty.<name> becomes /dev/cu.<name>, the same port (P865, the alias), and
+    a link, as Linux's /dev/serial/by-id/<name>, is the port it points to (P1087)."""
+    device = os.path.realpath(device) if os.path.islink(device) else device
     return CU_PREFIX + device[len(TTY_PREFIX):] if device.startswith(TTY_PREFIX) else device
+
+
+def listed_devices(rows):
+    """The devices of `rows` (Port rows) on one line, or "none": the list that a stop and the doctor name (P1087)."""
+    return ", ".join(row.device for row in rows) or "none"
 
 
 class PortFinder:
@@ -170,11 +177,12 @@ class PortFinder:
         if port:
             named = [each for each in found if node_name(each.device) == node_name(port)]
             if not named:
-                raise LookStopError("no board on %s: mpremote devs does not list it.", port, reason=board_codes.PORT_NOT_LISTED)
+                raise LookStopError("no board on %s: mpremote devs does not list it (it lists: %s).", port, listed_devices(found),
+                                reason=board_codes.PORT_NOT_LISTED)
             return named[0]
         on_usb = boards_of(found)
         if not on_usb:
-            raise LookStopError("no board found. Plug it straight into the computer with a data cable, not a hub that gives power only. "
+            raise LookStopError("no board found. No USB port is listed (mpremote devs). Plug it straight into the computer with a data cable, not a hub that gives power only. "
                            "If the plug is USB-C, turn it around, or use a USB-A to USB-C cable.", reason=board_codes.NO_PORT)
         if len(on_usb) > 1:
             lines = [_listed(board) for board in on_usb]
