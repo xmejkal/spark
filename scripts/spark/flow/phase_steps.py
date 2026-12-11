@@ -107,7 +107,10 @@ def simulate_steps(project, phase, guide=None):
 
 
 def breadboard_steps(project, phase, guide):
-    """The breadboard's step while a rewire is open (`guide.now.changes`, P1270): the free checks, else none."""
+    """The breadboard's step: the build while the sheet is stale (P1413), else the free checks while a rewire is open
+    (`guide.now.changes`, P1270), else none."""
+    if phase.status == flow_codes.STALE:
+        return [build_step(project)]
     return [check_step(project, REWIRE_WHY)] if guide["now"].get("changes") else []
 
 
@@ -135,8 +138,8 @@ def deploy_steps(project, phase, guide):
 
 
 #: The step function of each phase that names one when it holds no offer, each `(project, phase, guide)`: a phase's
-#: step changes in its one entry. The needs name none. The breadboard and the firmware name the free checks, each with its
-#: reason, while a rewire is open or the firmware is out of date; the firmware is written in the chat.
+#: step changes in its one entry. The needs name none. The breadboard names the build while its sheet is stale and the free checks while a
+#: rewire is open, the firmware the free checks while it is out of date; the firmware is written in the chat.
 PHASE_STEPS = {flow_codes.IDEA: idea_steps, flow_codes.PARTS: parts_steps, flow_codes.BREADBOARD: breadboard_steps,
                flow_codes.FIRMWARE: firmware_steps,
                flow_codes.SIMULATE: simulate_steps, flow_codes.DEPLOY: deploy_steps}

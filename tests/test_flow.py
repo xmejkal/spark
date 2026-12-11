@@ -1589,7 +1589,7 @@ class ThePageWordsTest(unittest.TestCase):
     def test_a_sentence_whose_step_is_a_button_on_the_page_points_to_the_button_and_says_no_claude_does_it(self):
         # P1738: the simulate's free steps, the older image, the build, the pin names and the rewire are buttons below the sentence
         for said in (flow_codes.SIMULATE_NOW, flow_codes.SCENARIO_FIRST_NOW, "Your firmware changed after the image. Ask Claude to make the image again, then run the scenario.", flow_codes.SIM_FILES_NOW,
-                     flow_codes.BUILD_NOW, checks_reading.PIN_NAMES_NOW, wired_board.REWIRE_NOW):
+                     flow_codes.BUILD_NOW, checks_reading.PIN_NAMES_NOW, wired_board.REWIRE_NOW, flow_codes.SHEET_STALE_NOW):
             with self.subTest(says=said[:40]):
                 self.assertRegex(page_words.NOW_ON_PAGE[said], "button")
                 self.assertNotIn("Claude", page_words.NOW_ON_PAGE[said])
@@ -4598,6 +4598,7 @@ class TheRewireTest(FlowTest):
         now = self.guide(project)["now"]
         self.assertEqual(now["says"], "The wiring sheet is out of date. Ask Claude to build the board again.")
         self.assertIsNone(now["changes"])
+        self.assertEqual(show(project)[0]["next"][0]["op"], "build-board")  # P1413
 
     def test_changes_is_null_on_every_other_now(self):
         for project in (a_built_project(), a_firmware(a_built_project()), a_project_built_with_no_simulation_now()):
@@ -5475,6 +5476,7 @@ class TheSheetEditsTest(FlowTest):
         written = self.edit(project, "edit", *self.MOVE)
         said, code, breadboard = self.the_breadboard(project)
         self.assertEqual((breadboard, said["data"]["stands_at"]), (("stale", [sheet_reading.EDITS_NOT_DRAWN_MESSAGE]), "breadboard"))
+        self.assertEqual(said["next"][0], written["next"][1])
         self.edit(project, "undo")
         self.assertEqual(self.the_breadboard(project)[2], (None, [flow_codes.SHEET_NOT_JUDGED_MESSAGE]))
 
