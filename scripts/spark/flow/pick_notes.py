@@ -13,8 +13,6 @@ from spark.sourcing import matching
 # --- MVP ---
 #: The verb of the need a board serves (`needs`' board need): a board is a plausible pick for it whatever its words.
 COMPUTE = "compute"
-#: A refused pick's note of this project's own pieces, after `flow_codes.HELD_BY` (the CLI text of `--match` says the same words).
-HELD_HERE = ", %s held by this project"
 
 
 def pick_id_of(candidate):
@@ -44,7 +42,7 @@ def to_get_says(need, entries):
 def held_words(candidate):
     """What a refused pick says of who holds its part: the other projects (`held_by`), then this project's pieces (`held_here`)."""
     others = flow_codes.HELD_BY % ", ".join(candidate["held_by"]) if candidate["held_by"] else ""
-    return others + (HELD_HERE % candidate["held_here"] if candidate.get("held_here") else "")
+    return others + (flow_codes.HELD_HERE_NOTE % candidate["held_here"] if candidate.get("held_here") else "")
 
 
 def own_part_of(need, candidate):

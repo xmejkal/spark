@@ -17,7 +17,8 @@ from spark.firmware import firmware_codes
 from spark.firmware.project_image import DeployError, ProjectImage
 from spark.flow import checks_reading, deploy_reading, flow_codes, offer_steps
 from spark.flow.no_model import skipped_simulation_line, stops_only_for_no_model
-from spark.flow.pick_notes import candidate_label, is_plausible, own_part_of, part_words, pick_id_of, pick_notes, to_get_says, held_words
+from spark.flow.pick_notes import (candidate_label, held_words, is_plausible, own_part_of, part_words, pick_id_of, pick_notes,
+                                    to_get_says)
 from spark.records import record_kind, records_codes, store
 from spark.records.brief import Brief
 from spark.core.errors import CodedMessageError

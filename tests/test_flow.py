@@ -1926,6 +1926,15 @@ class TheReviewRoundTest(FlowTest):
         # P991 review: each refused pick is named with who else holds it
         self.assertIn("Not shown for wet, refused: %s; “A soil probe” (none free, held by other, 1 held by this project).%s" % (HELD, LIST), need_says(said, "wet"))  # P1869 PR 3: the line says this project's piece too
 
+    def test_a_refused_part_that_only_this_project_holds_says_so(self):
+        # P1869 refuter: soil's own pick holds the one piece, so wet's pick finds no room and no other project holds it
+        self.a_part("x-one", {"count": 1, "used_in": {"plant-alarm": 1}})
+        project = with_needs(Path(tempfile.mkdtemp()) / "plant-alarm", [
+            {"id": "soil", "does": "sense", "what": "soil-moisture", "pick": [{"part": "x-one"}]},
+            {"id": "wet", "does": "sense", "what": "soil-moisture"}])
+        said, _ = show(project)
+        self.assertIn("“A soil probe” (none free, 1 held by this project).", " ".join(need_says(said, "wet")))
+
     def test_a_first_pick_frees_a_hold_given_by_hand_and_names_no_old_pick(self):
         (self.home / "drawer" / "many.json").write_text(json.dumps({"schema": 1, "label": "a bag of probes", "count": "many",
                                                                     "is": {"part": "x-many"}, "used_in": {"plant-alarm": 2}}))
