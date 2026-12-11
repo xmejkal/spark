@@ -105,10 +105,10 @@ class ShowLayout(Operation):
     """
 
     name = "show-layout"
-    summary = ("show the layout the next build draws as data: each part's holes and step, each join and each step "
-               "(P1237)")
+    summary = ("show the layout the next build draws as data: each part's holes and step, each join and each step, "
+               "and what to check before power (P1237, P888)")
     details = """With --json, data is the scene of schema 1: schema, surface, surfaces, holes, parts, joins, steps and
-edits (each part edit of .spark/layout-edits.json with kept), history (the counts of layout.py undo and redo), fingerprint (the sha256 of what the scene is drawn from, only on an answer with no finding) and view_box and svg with --svg (docs/guide/agents/layout.md says what each key holds; a breadboard step holds number, words, holes, from and to). A hole's taken_by is
+edits (each part edit of .spark/layout-edits.json with kept), history (the counts of layout.py undo and redo), before_power (what to check before power: items, each with kind, subject, pin, record, said and users, and records, the ids that parts.py --show shows whole; the sheet's "Before you power it", also when the plan stops; edit-layout's scene leaves it out), fingerprint (the sha256 of what the scene is drawn from, only on an answer with no finding) and view_box and svg with --svg (docs/guide/agents/layout.md says what each key holds; a breadboard step holds number, words, holes, from and to). A hole's taken_by is
 {"part": ID}, {"join": STEP} or null; with --holes all, a hole under a body is
 {"part": ID, "body": true}. When the plan stops, holes, parts and joins are null.
 
@@ -124,7 +124,7 @@ and bus-together draw a picture that differs from breadboard.svg. A perfboard re
 --holes all lists every hole, 25 to 56 KB more; --svg adds the picture, 20 to 66 KB (a perfboard's, with both faces, its parts and trails, is 124 KB), and its view_box. A call for
 Claude leaves both out. --holes and --svg change only the --json answer: the text view lists the parts and the joins.
 
-To wire the board, follow the steps in breadboard.md. To change where a part goes, run layout.py edit --dry-run first:
+To wire the board, follow the steps in breadboard.md, and check each before_power item with the person before power. To change where a part goes, run layout.py edit --dry-run first:
 its next is the one write, to .spark/layout-edits.json. --surface perfboard draws a perfboard that layout.py add put in
 that record, for a project built with check_spine.py --keep: each part of the build on its pads, the board first, with one step to lay the perfboard, one for each part and one for each
 solder trail or jumper (the points joined along the pads, each a `bridge` of up to four pads or a `bare-wire`), the same-pins check on the

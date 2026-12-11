@@ -478,6 +478,67 @@
     "fingerprint": {
       "type": "string"
     },
+    "before_power": {
+      "type": "object",
+      "required": [
+        "items",
+        "records"
+      ],
+      "properties": {
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "kind",
+              "subject",
+              "pin",
+              "record",
+              "said",
+              "users"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string"
+              },
+              "subject": {
+                "type": "string"
+              },
+              "pin": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "record": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "said": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "users": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
     "history": {
       "type": "object",
       "required": [
