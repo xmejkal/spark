@@ -1,0 +1,44 @@
+[
+ {
+  "file": "scripts/spark/checks/physics_check.py",
+  "name": "physics names no bus line or analogue input (P141)",
+  "find": "    return findings + check_what_no_rule_examined(signals)",
+  "replace": "    return findings"
+ },
+ {
+  "file": "scripts/spark/checks/physics_check.py",
+  "name": "a signal's bus is never read (P141)",
+  "find": "        if isinstance(signal.get(\"bus\"), str):",
+  "replace": "        if False:"
+ },
+ {
+  "file": "scripts/spark/checks/physics_check.py",
+  "name": "an analogue input is never named (P141)",
+  "find": "if \"adc\" in (signal.get(\"needs\") or ())",
+  "replace": "if False"
+ },
+ {
+  "file": "scripts/spark/checks/physics_check.py",
+  "name": "the severity list lacks not-examined (P141)",
+  "find": "SEVERITIES = (PROBLEM, NEEDS_MEASUREMENT, COULD_NOT_RUN, NOT_EXAMINED)",
+  "replace": "SEVERITIES = (PROBLEM, NEEDS_MEASUREMENT, COULD_NOT_RUN)"
+ },
+ {
+  "file": "scripts/spark/checks/check.py",
+  "name": "check_all leaves the not-examined notes out of the ? lines (P141)",
+  "find": " + of(NOT_EXAMINED)",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/checks/check.py",
+  "name": "check_all hands physics no signals (P141)",
+  "find": "design.signals if design else None",
+  "replace": "None"
+ },
+ {
+  "file": "scripts/spark/checks/physics_check.py",
+  "name": "a bus that is no text is not skipped (P141)",
+  "find": "isinstance(signal.get(\"bus\"), str)",
+  "replace": "True"
+ }
+]
