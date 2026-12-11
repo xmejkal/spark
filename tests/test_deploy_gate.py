@@ -926,7 +926,8 @@ class TheReadyUnknownWordsTest(GateCase):
         fix = self.fix_line(said)
         for words in ("The board's files were not read.", "The board's console printed nothing, so spark did not see `ready`.",
                       "The facts file spark.json was not written.", "it did not flash again and did not erase again",
-                      "2. Press the board's RESET (R, top left, beside the USB-C) once. Left and right as seen with the metal shield"):
+                      "1. Press the board's RESET (R, top left, beside the USB-C) once now, with BOOT not held. Left and right as seen with the metal shield",
+                      "2. Press the board's RESET (R, top left, beside the USB-C) once again. Then run live.py"):
             self.assertIn(words, fix)
         self.assertLess(said.index("store record: "), said.index(fix))
         self.assertLess(said.index(fix), said.index("then, to see it start"))
@@ -1079,10 +1080,11 @@ class TheSleepingFirmwareTest(GateCase):
         self.assertEqual(code, 2)
         fix = self.fix_line(said)
         words = ("If the board was put in download mode with BOOT for this deploy, it still waits there: on this chip over "
-                 "USB-Serial/JTAG, esptool's restart after the write cannot leave that mode, and a press of RESET does. "
-                 "Press RESET now (step 2 below), before you wait, with BOOT not held.")
+                 "USB-Serial/JTAG, esptool's restart after the write cannot leave that mode, and a press of RESET does, "
+                 "as step 1 below says.")
         self.assertIn(words, fix)
         self.assertLess(fix.index(words), fix.index("What spark did not do"))
+        self.assertLess(fix.index("1. Press the board's"), fix.index("Then wait a minute"))
 
     def test_the_boot_entry_is_not_named_off_the_c6_or_off_usb_serial_jtag(self):
         self.unread = self.uncopied = subprocess.CalledProcessError(1, ["mpremote"], "b''\n", SETTLE_STDERR)

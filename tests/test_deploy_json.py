@@ -629,6 +629,14 @@ class DeployJsonTest(JsonCase, GateCase):
         self.assertEqual(said["problems"][0]["code"], "ready_not_seen")
 
     @needs_littlefs
+    def test_a_ready_unknown_off_the_boot_entry_leaves_the_look_to_claude_after_a_minute_P1076(self):
+        self.unread = subprocess.CalledProcessError(1, "mpremote")
+        code, said, _ = self.ready(probe=FakeConsoleProbe(""), devs_text=[self.LISTED, self.MOVED])  # 303a:4001: no BOOT entry
+        look = self.one(code, said, "deploy", "deploy")["next"][0]
+        self.assertNotIn("needs_person", look)
+        self.assertTrue(look["why"].startswith("first: wait a minute"), look["why"])
+
+    @needs_littlefs
     def test_ready_unknown_gives_look_live_and_watch_in_order_and_never_a_second_erase(self):
         # P1022 slice 2: the steps of the fix, in its order; the CLI line and the item's fix are one text
         self.unread = subprocess.CalledProcessError(1, "mpremote")
@@ -638,7 +646,10 @@ class DeployJsonTest(JsonCase, GateCase):
         self.assertEqual([s["op"] for s in said["next"]], ["look", "live", "watch"])
         look, live, watch = said["next"]
         self.assertEqual(said["unchecked"][0]["code"], "ready_unknown")
-        self.assertNotIn("needs_person", look)  # Claude runs the look itself, after a minute
+        # P1076: this fake board is the C6 on 303a:1001, so the BOOT entry is a fact: the person presses RESET before the look
+        self.assertIs(look.get("needs_person"), True)
+        self.assertTrue(look["why"].startswith("first: the person presses RESET once, with BOOT not held"), look["why"])
+        self.assertIn("because, if BOOT put it in download mode, it still waits there", look["why"])  # a condition, not a fact
         self.assertEqual(look["argv"][:4], ["--project", str(self.project.resolve()), "--port", PORT])
         self.assertEqual((live.get("needs_person"), live["argv"][-2:]), (True, ["--code", "print('answer')"]))
         self.assertIs(watch.get("needs_person"), True)  # P1007: mpremote's own open can leave the board deaf, so the person opens it
@@ -806,8 +817,21 @@ class ReadyUnknownFixTest(unittest.TestCase):
     def test_the_boot_entry_is_said_as_a_condition_only_when_the_result_says_so(self):
         fix = self.fix(self.unknown("", keeps_boot_entry=True))
         self.assertIn("If the board was put in download mode with BOOT for this deploy, it still waits there", fix)
-        self.assertLess(fix.index("Press RESET now (step 2 below), before you wait, with BOOT not held."), fix.index("What spark did not do"))
+        self.assertLess(fix.index("and a press of RESET does, as step 1 below says."), fix.index("What spark did not do"))
         self.assertNotIn("download mode with BOOT", self.fix(self.unknown("")))
+
+    def test_a_boot_entry_puts_reset_first_and_the_wait_after_it_P1076(self):
+        xiao = board_records.ButtonPlaces.from_record(json.loads((ROOT / "boards" / "xiao-esp32-c6.json").read_text()))
+        fix = self.fix(self.unknown("", keeps_boot_entry=True), xiao)
+        order = ["What to try, in order: 1. Press the board's", "once now, with BOOT not held", ". Then wait a minute, and run look.py.",
+                 "2. Press the board's"]
+        places = [fix.find(words) for words in order]
+        self.assertNotIn(-1, places, fix)
+        self.assertEqual(places, sorted(places))
+        self.assertNotIn("1. Wait a minute", fix)
+        self.assertNotIn("(step 2 below)", fix)
+        self.assertIn(" once again. Then run live.py", fix)  # step 1 gave the orientation: not read twice
+        self.assertEqual(fix.count("Left and right"), 1, fix)
 
     def test_a_ready_line_before_a_lost_board_is_never_said_unseen(self):
         # the refuter's round 2, A: the firmware printed ready, so "did not start" and "did not see ready" are false

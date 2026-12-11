@@ -1,0 +1,32 @@
+[
+ {
+  "file": "scripts/spark/bench/board_look.py",
+  "name": "P1087: a by-id link is not the port it points to (test_board_look.PortFinderTest.test_a_linux_by_id_link_is_the_port_it_points_to)",
+  "find": "os.path.realpath(device) if os.path.islink(device) else device",
+  "replace": "device"
+ },
+ {
+  "file": "scripts/spark/bench/board_look.py",
+  "name": "P1087: the stop and the doctor name no listed port (test_board_look.PortFinderTest.test_a_port_the_list_does_not_hold_stops_naming_the_ports_it_lists)",
+  "find": "return \", \".join(row.device for row in rows) or \"none\"",
+  "replace": "return \"none\""
+ },
+ {
+  "file": "scripts/spark/bench/board_look.py",
+  "name": "P1087: the no_port stop does not say that the list holds no USB port (test_board_look.PortFinderTest.test_no_board)",
+  "find": "\"no board found. No USB port is listed (mpremote devs). ",
+  "replace": "\"no board found. "
+ },
+ {
+  "file": "scripts/spark/bench/board_envelope.py",
+  "name": "P1076: a BOOT entry keeps the wait as step 1 (test_deploy_json.ReadyUnknownFixTest.test_a_boot_entry_puts_reset_first_and_the_wait_after_it_P1076)",
+  "find": "RESET_FIRST_STEP % (places.reset, places.orientation) if result.keeps_boot_entry else WAIT_FIRST_STEP",
+  "replace": "WAIT_FIRST_STEP"
+ },
+ {
+  "file": "scripts/spark/bench/board_envelope.py",
+  "name": "P1076: the look of `next` needs no person after a BOOT entry (test_deploy_json.DeployJsonTest.test_ready_unknown_gives_look_live_and_watch_in_order_and_never_a_second_erase)",
+  "find": "(UNKNOWN_RESET_LOOK_WHY, True) if result.keeps_boot_entry else",
+  "replace": "(UNKNOWN_LOOK_WHY, None) if True else"
+ }
+]

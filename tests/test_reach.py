@@ -268,7 +268,7 @@ class ASleepingBoardTest(ReachCase):
     def test_a_named_port_not_on_usb_opens_the_fix_with_that_port(self):
         code, _, problems, _ = self.go("--project", str(self.project), "--port", "/dev/cu.usbmodem9")
         lines = problems.splitlines()
-        self.assertEqual((code, lines[0]), (2, "reach.py: no board on /dev/cu.usbmodem9: mpremote devs does not list it."))
+        self.assertEqual((code, lines[0]), (2, "reach.py: no board on /dev/cu.usbmodem9: mpremote devs does not list it (it lists: /dev/cu.usbmodem101)."))
         self.assertTrue(lines[1].startswith("What spark knows: the port you named is not on USB, and the project's firmware"), lines[1])
 
     def doctor_road(self, *argv):
@@ -320,7 +320,7 @@ class ASleepingBoardTest(ReachCase):
     def test_without_a_deepsleep_call_the_stop_is_as_before(self):
         (self.project / "firmware" / "main.py").write_text("import machine\nmachine.lightsleep(1)\n")
         code, _, problems, _ = self.go("--project", str(self.project), devs="mpremote-devs-none.txt")
-        self.assertEqual((code, problems.splitlines()), (2, ["reach.py: no board found. Plug it straight into the computer with a "
+        self.assertEqual((code, problems.splitlines()), (2, ["reach.py: no board found. No USB port is listed (mpremote devs). Plug it straight into the computer with a "
                                                              "data cable, not a hub that gives power only. If the plug is USB-C, "
                                                              "turn it around, or use a USB-A to USB-C cable."]))
 

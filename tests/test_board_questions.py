@@ -249,7 +249,7 @@ class TheThreeAskTest(BoardQuestionCase):
             with self.subTest(argv=argv):
                 code, said, err = self.main(REACH, *argv)
                 self.assertEqual((code, said), (2, ""))
-                self.assertEqual(err.splitlines()[-1], "reach.py: no board on %s: mpremote devs does not list it." % nowhere)
+                self.assertEqual(err.splitlines()[-1], "reach.py: no board on %s: mpremote devs does not list it (it lists: /dev/cu.usbmodem101)." % nowhere)
                 self.assertNotIn("Traceback", err)
                 self.assertNotIn("crashed", err)
                 self.assertEqual((self.replies.asked, self.touched()), ([], []))
@@ -485,6 +485,12 @@ class TheTtyAliasTest(unittest.TestCase):
 
     def finder(self, devs=KEPT_ROW):
         return board_look.PortFinder(found("board-shell"), run=lambda command, **kw: done(devs) if devs is not None else done("", 1))
+
+    def test_a_by_id_link_is_the_port_it_points_to_for_the_console_P1087(self):
+        with tempfile.TemporaryDirectory() as folder:
+            link = os.path.join(folder, "usb-by-id")
+            os.symlink(C6_PORT, link)  # an absolute target, as in test_board_look
+            self.assertTrue(board_start.console_may_be_read(Port(*KEPT_ROW.split(None, 3)), link))
 
     def test_17_the_tty_name_of_a_port_is_its_cu_name(self):
         tty = "/dev/tty.usbmodem101"
