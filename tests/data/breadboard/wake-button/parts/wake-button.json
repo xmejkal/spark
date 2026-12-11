@@ -8,7 +8,7 @@
     {
       "signal": "BUTTON",
       "pin": "A",
-      "direction": "in",
+      "direction": "out",
       "note": "To a GPIO. The other terminal goes to a rail, and WHICH rail decides the polarity — see host_requirements, because on this family of chips it also decides whether the board can wake from sleep at all.",
       "needs": [
         "wake"

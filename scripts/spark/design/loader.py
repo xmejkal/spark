@@ -362,6 +362,18 @@ def signal_name(part, need):
     return need["signal"]
 
 
+def pulled_up(part_list):
+    """The signals whose pull-up the board's internal one does, set by the firmware (P204)."""
+    return {signal_name(part, need) for part in part_list for need in part.get("needs") or []
+            if need.get("pin") in part.get("_firmware_pulls", [])}
+
+
+def directions(part_list):
+    """{signal name: direction} of each need that has one, from the part's side; a need with none gets no entry (P377)."""
+    return {signal_name(part, need): need["direction"] for part in part_list for need in part.get("needs") or []
+            if need.get("direction")}
+
+
 # --- MVP --- (P513, #709): a part's signal pinned from the requirements file, as a cable or a connector fixes it
 def pin_part_signals(signals, sources, own):
     """

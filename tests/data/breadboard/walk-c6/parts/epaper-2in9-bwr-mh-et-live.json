@@ -24,40 +24,40 @@
     {
       "signal": "SCLK",
       "pin": "SCLK",
-      "direction": "out",
+      "direction": "in",
       "bus": "spi"
     },
     {
       "signal": "MOSI",
       "pin": "SDI",
       "printed": "SDI",
-      "direction": "out",
+      "direction": "in",
       "bus": "spi"
     },
     {
       "signal": "EPD_CS",
       "pin": "CS",
-      "direction": "out"
+      "direction": "in"
     },
     {
       "signal": "EPD_DC",
       "pin": "DC",
       "printed": "D/C",
-      "direction": "out",
+      "direction": "in",
       "note": "used with BS1 at L (4-line SPI); at H (3-line, 9-bit SPI) the controller ignores it"
     },
     {
       "signal": "EPD_RST",
       "pin": "RESET",
       "printed": "Reset",
-      "direction": "out",
+      "direction": "in",
       "note": "active low (SSD1675B pin RES#)"
     },
     {
       "signal": "EPD_BUSY",
       "pin": "BUSY",
       "printed": "Busy",
-      "direction": "in",
+      "direction": "out",
       "note": "high while the panel refreshes; wait for low before the next command"
     }
   ],
