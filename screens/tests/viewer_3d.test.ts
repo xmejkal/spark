@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, type QuadraticBezierCurve3, SphereGeometry, TubeGeometry } from "three";
 import { board3dOf, BOARD_THICKNESS_MM, step3dAt, WIRE_RISE_MM } from "../src/board_3d";
 import { sceneOf } from "../src/scene";
-import { RING, VEIL } from "../src/step_veil";
-import { buildBoard, buildParts, DIM_3D, GLOW_3D, labelOf, light, trimPlate } from "../src/viewer_3d";
+import { VEIL } from "../src/step_veil";
+import { buildBoard, buildParts, DIM_3D, labelOf, light, outlined, trimPlate } from "../src/viewer_3d";
 
 const scene = sceneOf(JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light-xiao.scene.json"), "utf8")));
 const board = board3dOf(scene)!;
@@ -105,24 +105,25 @@ describe("light (P1948)", () => {
     expect(tubes(world).map(colourOf)).toEqual(base);
   });
 
-  test("P1949: in Whole board nothing is mixed toward the veil, the lit jumper glows toward the ring colour, and the next dim step puts it back", () => {
+  test("P1949: in Whole board nothing is mixed toward the veil, and the next dim step mixes again and puts the base back after", () => {
     const world = made();
     const base = tubes(world).map(colourOf);
-    const glow = (t: Mesh) => (((t.material as MeshStandardMaterial)).emissive).getHexString();
-    const dark = glow(tubes(world)[1]);
     light(world, step3dAt(scene, 6, false, 9), false);
     expect(tubes(world).map(colourOf)).toEqual(base);
-    expect(glow(tubes(world)[1])).toBe(new Color("#" + dark).lerp(new Color(RING), GLOW_3D).getHexString());
-    expect(glow(tubes(world)[0])).toBe(dark); // a jumper the step does not light does not glow
     light(world, step3dAt(scene, 6, false, 9));
-    expect(glow(tubes(world)[1])).toBe(dark);
     expect(colourOf(tubes(world)[0])).not.toBe(base[0]);
+    light(world, step3dAt(scene, 6, false, 9), false);
+    expect(tubes(world).map(colourOf)).toEqual(base);
   });
 
-  test("P1949: Whole board at a step with no spotlight glows nothing", () => {
+  test("P1949: outlined() names the visible jumpers and parts that the step's spotlight lights, in both views, and nothing without a spotlight", () => {
     const world = made();
-    light(world, step3dAt(scene, 1, false, 9), false);
-    expect(tubes(world).map((t) => ((t.material as MeshStandardMaterial).emissive).getHexString())).toEqual(Array(5).fill("000000"));
+    light(world, step3dAt(scene, 6, false, 9));
+    expect(outlined(world, step3dAt(scene, 6, false, 9)).map((o) => o.userData.step)).toEqual([6]);
+    light(world, step3dAt(scene, 3, false, 9));
+    expect(outlined(world, step3dAt(scene, 3, false, 9)).map((o) => o.userData.part)).toEqual(["LedRed5mm"]);
+    expect(outlined(world, step3dAt(scene, 1, false, 9))).toEqual([]);
+    expect(outlined(world, step3dAt(scene, 9, true, 9))).toEqual([]);
   });
 
   test("one material on two meshes keeps its first base colour", () => {

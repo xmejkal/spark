@@ -4,8 +4,12 @@
 // checked in Chrome, as viewer.ts's mount is.
 import {
   BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial, type Object3D, PerspectiveCamera,
-  QuadraticBezierCurve3, Scene as World, SRGBColorSpace, type Texture, TubeGeometry, Vector3, WebGLRenderer,
+  HalfFloatType, QuadraticBezierCurve3, Scene as World, SRGBColorSpace, type Texture, TubeGeometry, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from "three";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { OutlinePass } from "three/examples/jsm/postprocessing/OutlinePass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { type Board3d, board3dOf, BOARD_THICKNESS_MM, type Step3d, WIRE_RADIUS_MM, WIRE_RISE_MM } from "./board_3d";
 import { shapeOf } from "./part_shapes_3d";
@@ -22,10 +26,18 @@ const NEAREST_MM = 10;
 const FARTHEST_MM = 2000;
 // How far a jumper or a shaped part that the step does not light is mixed toward the veil's colour (P1948). First the veil's own opacity; judged by eye in the browser.
 export const DIM_3D = Number(VEIL_OPACITY);
-// P1949: in the Whole board view nothing is dimmed, and each mesh that the step lights glows: its emissive is mixed toward the ring's colour by this much.
-export const GLOW_3D = 0.35;
 const VEIL_COLOUR = new Color(VEIL);
-const RING_COLOUR = new Color(RING);
+
+// P1949: the jumpers and shaped parts that the step's spotlight lights and the step shows: what the outline goes round, in both views (the effects trial's OutlinePass found them at once at 375 px).
+export function outlined(group: Object3D, step: Step3d): Object3D[] {
+  const found: Object3D[] = [];
+  group.traverse((object) => {
+    const { step: wire, part } = object.userData as { step?: number; part?: string };
+    if (!step.spotlight || !object.visible || (wire === undefined && part === undefined)) return;
+    if (wire !== undefined ? step.spotlight.wires.includes(wire) : step.spotlight.parts.includes(part!)) found.push(object);
+  });
+  return found;
+}
 
 // The 3D view's renderer, the seam that switch_3d.ts wires: three.js today, a GLB view of export-board's file later (3D-2).
 // What the 3D view draws at one step (P1948): the step's parts, jumpers and spotlight, the mounted 2D picture (the plate is its clone) and the step line for the canvas label.
@@ -33,7 +45,7 @@ export interface View3d {
   step: Step3d;
   picture: Element;
   line: string;
-  dim?: boolean; // false in the Whole board view (P1949): no mix toward the veil, the step's own meshes glow; true or absent: as before
+  dim?: boolean; // false in the Whole board view (P1949): no mix toward the veil; true or absent: as before
 }
 export interface Renderer3d {
   show(scene: Scene): Promise<void>; // builds the meshes and keeps the camera for the same board size; draws no plate, which step() does
@@ -101,7 +113,6 @@ export function light(group: Object3D, step: Step3d, dim = true): void {
           material.color.lerp(VEIL_COLOUR, DIM_3D);
           material.emissive.lerp(VEIL_COLOUR, DIM_3D);
         }
-        if (lit && !dim && step.spotlight) material.emissive.lerp(RING_COLOUR, GLOW_3D);
       }
     });
   });
@@ -149,6 +160,8 @@ export class ThreeBoardRenderer implements Renderer3d {
   private size: [number, number] | null = null; // the board's size in mm: a show of the same size keeps the camera
   private box: number[] = [0, 0, 1, 1]; // the scene's view_box: the plate's size
   private shaped: string[] = []; // the parts drawn as shapes, which the plate leaves out
+  private readonly composer: EffectComposer;
+  private readonly outline: OutlinePass;
   private shown = 0; // the number of the newest show, step or clear: an older plate that ends after it is dropped
 
   constructor(private readonly holder: HTMLElement, private readonly label: string, lost: () => void) {
@@ -165,6 +178,15 @@ export class ThreeBoardRenderer implements Renderer3d {
     sun.position.set(-60, 160, -40);
     sun.castShadow = true;
     this.world.add(sun);
+    // P1949: the outline of the step's own meshes. The composer draws only when `draw` runs (on a step, a turn or a size change), as the plain render did: about 30 ms a frame in the trial.
+    this.composer = new EffectComposer(this.renderer, new WebGLRenderTarget(1, 1, { samples: 4, type: HalfFloatType }));
+    this.composer.addPass(new RenderPass(this.world, this.camera));
+    this.outline = new OutlinePass(new Vector2(1, 1), this.world, this.camera);
+    Object.assign(this.outline, { edgeStrength: 10, edgeThickness: 4, edgeGlow: 0 });
+    this.outline.visibleEdgeColor.set(RING);
+    this.outline.hiddenEdgeColor.set(RING);
+    this.composer.addPass(this.outline);
+    this.composer.addPass(new OutputPass());
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.addEventListener("change", () => this.draw());
     new ResizeObserver(() => this.fit()).observe(holder);
@@ -208,6 +230,7 @@ export class ThreeBoardRenderer implements Renderer3d {
     top.color.set(0xffffff);
     top.needsUpdate = true;
     light(board, view.step, view.dim);
+    this.outline.selectedObjects = outlined(board, view.step);
     this.renderer.domElement.setAttribute("aria-label", labelOf(this.label, view.line));
     this.draw();
   }
@@ -267,6 +290,7 @@ export class ThreeBoardRenderer implements Renderer3d {
       }
     });
     this.board = null;
+    this.outline.selectedObjects = [];
     this.size = null;
   }
 
@@ -276,12 +300,15 @@ export class ThreeBoardRenderer implements Renderer3d {
     const height = Math.round(width / 1.5); // the stage's 3:2
     this.renderer.setPixelRatio(this.holder.ownerDocument.defaultView?.devicePixelRatio ?? 1);
     this.renderer.setSize(width, height, false);
+    this.composer.setPixelRatio(this.renderer.getPixelRatio());
+    this.composer.setSize(width, height);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.draw();
   }
 
   private draw(): void {
-    this.renderer.render(this.world, this.camera);
+    if (this.outline.selectedObjects.length > 0) this.composer.render();
+    else this.renderer.render(this.world, this.camera);
   }
 }
