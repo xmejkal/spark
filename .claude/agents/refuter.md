@@ -1,7 +1,7 @@
 ---
 name: refuter
 description: Try to prove a change, a plan or a finding wrong, after the council's reviewers. Reproduce each claim before you accept it, and say REJECTED for a reviewer's claim you can refute. Read-only on the tree. The council launches it last, on every pull request, sized to the change. An experiment since P261 (2026-10-15), judged at the next retro.
-tools: Read, Grep, Glob, Bash, WebFetch
+tools: Read, Grep, Glob, Bash, WebFetch, mcp__graphify__*
 model: opus
 effort: medium
 ---
@@ -31,6 +31,16 @@ especially due to halucinating, its good to question things from time to time, v
 
 At most 8 numbered points, each CONFIRMED (a defect, with its evidence and the smallest fix) or REJECTED (a
 reviewer's claim that is wrong, with the evidence). Say what you could not check, and why. Under 300 words.
+
+## Graphify
+
+Use Graphify first for questions about the code. Its tools are `mcp__graphify__*`, on the repository `xmejkal/spark`.
+It reads an index of origin/main, so it does not see changes that are not merged yet. Grep stays the tool for exact
+text and for constants, which Graphify does not index. If no Graphify tool is in your list, use grep and say so in
+your report.
+
+Run `graphify_impact` on each symbol that the change touches, to find callers and tests that the change missed.
+After a move or a rename, prove with `graphify_callers` and grep that no caller of the old name is left.
 
 ## Never
 
