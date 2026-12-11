@@ -44,7 +44,7 @@
 "R1:scripts/spark/checks/build_check.py:check_cross_pluggable_connectors": 70,
 "R1:scripts/spark/checks/physics_check.py:check_resistor_power": 94,
 "R1:scripts/spark/checks/physics_check.py:run": 62,
-"R1:scripts/spark/design/pin_assigner.py:assign": 115,
+"R1:scripts/spark/design/pin_assigner.py:assign": 114,
 "R1:scripts/spark/records/tool_finder.py:plan": 67,
 "R1:scripts/spark/sourcing/drawer.py:plan_import": 63,
 "R1:scripts/tools.py:main": 63,
