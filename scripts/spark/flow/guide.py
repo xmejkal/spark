@@ -308,9 +308,11 @@ def note_of(phase, place, no_model, breadboard_place, no_picks):
     """The one note of `phase` at `place` (P1119, `flow_codes.NO_PICKS_NOTE` and its kin), or None. Before now, with
     `no_picks` the needs and the parts are not done and the requirements have no picks behind them (P980), and the breadboard
     is unseen while `breadboard_place` is done (a current sheet) or has no sheet. A phase counted as done for no model says
-    so, and a later phase whose status is ok may change. The firmware's own note is `with_start_not_seen`'s (P1106)."""
+    so, and a later phase whose status is ok may change. Before now an idea with no goal is not done (P1965). The firmware's own note is `with_start_not_seen`'s (P1106)."""
     name, done = phase.phase, place == flow_codes.DONE_PLACE
     if done and no_picks and name in (flow_codes.NEEDS, flow_codes.PARTS):
+        return flow_codes.NOT_DONE_NOTE
+    if done and name == flow_codes.IDEA and flow_codes.NO_GOAL_MESSAGE in phase.says:  # not a brief that cannot be read
         return flow_codes.NOT_DONE_NOTE
     if done and no_picks and name == flow_codes.REQUIREMENTS:
         return flow_codes.NO_PICKS_NOTE
@@ -324,7 +326,7 @@ def note_of(phase, place, no_model, breadboard_place, no_picks):
 def stations_of(phases, at, no_model, breadboard_place, no_picks=False):
     """
     The station of each of the `phases` the guide is given, in their order (P1119): `{"phase", "place", "note"}`, with
-    `place_of` and `note_of`. `at` is the index of the now phase, `len(phases)` with none. `no_model` holds the phases
+    `place_of` and `note_of`; a not-done station is later, so no screen draws it as done (P1965). `at` is the index of the now phase, `len(phases)` with none. `no_model` holds the phases
     counted as done for no Wokwi model. `breadboard_place` is where the breadboard stands: NOW_PLACE beside the firmware
     (the two jobs), DONE_PLACE with a current sheet, else None. `no_picks`: no needs are written (`has_no_picks`). Pure: it reads
     no file.
@@ -332,7 +334,8 @@ def stations_of(phases, at, no_model, breadboard_place, no_picks=False):
     stations = []
     for index, phase in enumerate(phases):
         place = place_of(index, phase.phase, at, no_model, breadboard_place)
-        stations.append({"phase": phase.phase, "place": place, "note": note_of(phase, place, no_model, breadboard_place, no_picks)})
+        note = note_of(phase, place, no_model, breadboard_place, no_picks)
+        stations.append({"phase": phase.phase, "place": flow_codes.LATER_PLACE if note == flow_codes.NOT_DONE_NOTE else place, "note": note})
     return stations
 
 
@@ -444,15 +447,20 @@ def station_steps(project, stations):
 def with_words(stations, by_name):
     """The `stations` with the words a screen draws (A5 of P1732), so no screen computes them: `name` (the phase's plain name,
     `flow_codes.PHASE_NAMES`), `shown_mark` (`shown_phase`, so the tick guard holds; "" for a phase the page holds not), `word` (its
-    status word), `note_says` (`note_words`, None for none) and `said` (its place and word, for a screen reader). Pure."""
+    status word), `note_says` (`note_words`, None for none) and `said` (its place and word, for a screen reader). A not-done station shows the
+    not-started mark, its word as `note_says`, which a screen draws under it, and an empty `said`, so a screen reader hears the word once (P1965). Pure."""
     said = []
     for station in stations:
         phase = by_name.get(station["phase"])
         after_stale = station["note"] == flow_codes.AFTER_STALE_NOTE  # its word is the stale one, though its phase's status stays ok (P1741)
         shown = shown_phase({"mark": MARKS[flow_codes.STALE][1] if after_stale else phase.mark, "status": flow_codes.STALE if after_stale else phase.status}) if phase else None
         spoken = [station["place"]] + ([shown.word] if shown else [])  # what a screen reader hears after the name
+        note, heard = note_words(station), flow_codes.STATION_SAID % ", ".join(spoken)
+        if station["note"] == flow_codes.NOT_DONE_NOTE:  # P1965: "later, not started" would read as a step to come
+            shown = ShownPhase(MARKS[flow_codes.NOT_STARTED][1], word_of(flow_codes.NOT_STARTED))
+            note, heard = shown.word, ""
         said.append(dict(station, name=flow_codes.PHASE_NAMES.get(station["phase"], station["phase"]), shown_mark=shown.mark if shown else "",
-                         word=shown.word if shown else word_of(None), note_says=note_words(station), said=flow_codes.STATION_SAID % ", ".join(spoken)))
+                         word=shown.word if shown else word_of(None), note_says=note, said=heard))
     return said
 
 

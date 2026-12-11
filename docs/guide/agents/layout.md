@@ -70,6 +70,8 @@ with `--svg` so are `view_box` and `svg`; the `problems` or `unchecked` item say
 
 `layout.py show --seen FINGERPRINT` (with the same flags that gave the scene) asks again with the `data.fingerprint` that you hold. When nothing the scene is drawn from has changed, `data` is `null`, the status is `ok`, and a note with the code `scene_current` says that the layout is as you hold it. Nothing is planned. Any other `--seen`, an older fingerprint or text that is no fingerprint, gives the whole scene as with no `--seen`, and a record that cannot be read is refused as ever. The viewer App sends it on its own, and the MCP server leaves it out of the tool's listed schema: Claude does not fill it. A `null` here is not "no layout": read `notes`.
 
+When the kept `breadboard.md` is not from the requirements and the layout edits now, a breadboard's answer holds one more note with the code `sheet_stale` (with `sentence_on_page` for the `--web` page), also on the `--seen` path, and `next` holds the build step ([P1966](https://github.com/xmejkal/spark/issues/2799)). The status stays `ok`. The viewer App in Claude Desktop does not draw the note yet.
+
 ## Size
 
 Claude's default call, the taken holes and no picture, is 5.5 to 14.9 KB on the eight of the ten built fixtures of `tests/data/breadboard` that plan (`button-only-xiao` and `led-only-xiao` name a board record the store lacks and answer a 389-byte refusal), measured with `before_power` (P888 adds 2 to 5 KB; P1237 L2 measured it before at 4.8 to 8.3 KB on four fixtures).
