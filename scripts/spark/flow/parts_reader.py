@@ -4,7 +4,8 @@ from spark.breadboard import sheet
 from spark.design import needs
 from spark.flow import flow_codes, offer_steps
 from spark.flow.phase_readers import Offer, PartsNeed, PhaseReader, makes_stale, problem_lines, without_needs
-from spark.flow.pick_notes import candidate_label, is_plausible, own_part_of, part_words, pick_id_of, pick_notes
+from spark.flow.pick_notes import (candidate_label, held_words, is_plausible, own_part_of, part_words, pick_id_of, pick_notes,
+                                    to_get_says)
 from spark.records import store
 from spark.core.outcomes import OK, PROBLEMS
 
@@ -39,10 +40,9 @@ def counted_words(count, words):
 
 def refused_part(candidate):
     """A pick its own part refuses, as the says line names it (P991 review, the PO: "even if taken"): its name, none or
-    too few free, and the other projects that hold it (`held_by`)."""
-    held = flow_codes.HELD_BY % ", ".join(candidate["held_by"]) if candidate["held_by"] else ""
+    too few free, and who holds it: the other projects (`held_by`), then this one (`held_here`)."""
     return flow_codes.REFUSED_PART % (candidate_label(candidate),
-                                      flow_codes.NONE_FREE if candidate["free"] == 0 else flow_codes.TOO_FEW_FREE, held)
+                                      flow_codes.NONE_FREE if candidate["free"] == 0 else flow_codes.TOO_FEW_FREE, held_words(candidate))
 
 
 def left_out_lines(need, more, refused):
@@ -140,6 +140,6 @@ class PartsReader(PhaseReader):
         for need in open_needs:
             offered, lines = need_picks(project, need, plan, listed)
             picks += offered
-            parts.append(PartsNeed(need["need"], picked_names(plan, need), lines))
+            parts.append(PartsNeed(need["need"], picked_names(plan, need), lines + to_get_says(need, plan.entries)))
         return self.phase(status, said, picks, parts)
 # --- end MVP ---

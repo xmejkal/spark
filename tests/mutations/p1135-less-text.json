@@ -2,8 +2,8 @@
  {
   "file": "scripts/spark/breadboard/sheet.py",
   "name": "P1135: a part this project holds reads as in your drawer, not yours (test_flow.ThePartsNeedsTest.test_have_reads_the_drawer_in_the_sheet_s_words)",
-  "find": "    if candidate.get(\"held_here\"):\n        return HAVE_YOURS",
-  "replace": "    if False:\n        return HAVE_YOURS"
+  "find": "    if candidate.get(\"held_here\") and candidate[\"owned\"]:",
+  "replace": "    if False:"
  },
  {
   "file": "scripts/spark/breadboard/sheet.py",
@@ -20,8 +20,8 @@
  {
   "file": "scripts/spark/flow/parts_reader.py",
   "name": "P1135: a need's lines stand in the phase's says again (test_flow.ThePhasesTest, test_flow.OffersPerNeedTest)",
-  "find": "            parts.append(PartsNeed(need[\"need\"], picked_names(plan, need), lines))",
-  "replace": "            parts.append(PartsNeed(need[\"need\"], picked_names(plan, need), lines))\n            said += lines"
+  "find": "            parts.append(PartsNeed(need[\"need\"], picked_names(plan, need), lines + to_get_says(need, plan.entries)))",
+  "replace": "            parts.append(PartsNeed(need[\"need\"], picked_names(plan, need), lines + to_get_says(need, plan.entries)))\n            said += lines"
  },
  {
   "file": "scripts/spark/flow/flow_codes.py",
