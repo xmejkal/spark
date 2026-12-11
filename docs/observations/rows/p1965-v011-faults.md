@@ -1,13 +1,17 @@
 # P1965, P1966, P1967: three faults of the web page: rows
 
-Cards [#2798](https://github.com/xmejkal/spark/issues/2798), [#2799](https://github.com/xmejkal/spark/issues/2799), [#2800](https://github.com/xmejkal/spark/issues/2800).
-Plan written, then reviewed by a refuter (Opus) and a UX lens (Sonnet). Acted, raised and rejected findings only. 2026-12-11.
+Cards: [P1965 #2798](https://github.com/xmejkal/spark/issues/2798), [P1966 #2799](https://github.com/xmejkal/spark/issues/2799)
+and [P1967 #2800](https://github.com/xmejkal/spark/issues/2800). Review of the built branch: a screen lens on Sonnet and
+the refuter on Opus. This file holds the acted, raised and rejected findings only.
 
 | # | claim | source | status | evidence / where it went |
 | --- | --- | --- | --- | --- |
-| 1 | "later, not started" reads as a step to come | refuter, UX lens | acted | a not-done station is said as "not started" |
-| 2 | `kind.read` does not hand over the requirements, and `--seen` runs before it | refuter | acted | `why_sheet_stale` reads `requirements.json` itself |
-| 3 | with no built-from file the planned form raises TypeError | refuter | acted | `(built_from(project) or {})`; a test covers it |
-| 4 | the Claude Desktop App draws no `notes`, so it does not show the stale sheet | refuter | raised | a card of its own, which the coordinator files |
-| 5 | a `vh` cap on the sheet is wrong in the App, whose frame grows with `vh` | refuter | acted | the rule is scoped to `body[data-host="page"]` |
-| 6 | after Keep, the view does not show the stale-sheet note until it is opened again | build, Chrome look | raised | new card (spark-artifact files it) |
+| 1 | the stale note sends the person Home, while "Build the board" stands right under it | lens, refuter | acted | the page sentence names the button under it, and `tests/test_show_layout.py` holds the new words |
+| 2 | "not started" reaches a screen reader alone, so on screen the station looks like a step still to come | lens | acted | `with_words` draws the word under each not-done station, and a screen reader hears it once |
+| 3 | a brief that cannot be read also shows "not started", which hides the fault | refuter | acted | `note_of` asks for the no-goal message, so a brief that cannot be read keeps its own state |
+| 4 | the branch conflicts with main in the built `viewer.html` | refuter | acted | main was merged and `build_app.ts` built the file again |
+| 5 | after Keep the view does not say that the sheet is out of date | refuter | raised | [P1980 #2816](https://github.com/xmejkal/spark/issues/2816). The gap is older than this change |
+| 6 | a changed test weakens a check | refuter | rejected | each changed assertion follows from the fix, and a new test holds the word, the mark and `said` |
+| 7 | the change breaks the layer rule of `layout` | refuter | rejected | `show_layout` imports core, layout and records only, and `test_architecture` passes |
+| 8 | the 55vh rule reaches the MCP App too | refuter | rejected | only the web page gets the class that the rule keys on |
+| 9 | a mutation row is not true | refuter | rejected | each anchor occurs once, and a new test catches each row |
