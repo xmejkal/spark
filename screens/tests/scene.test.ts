@@ -269,7 +269,7 @@ describe("the line for the jumpers not drawn (P1717)", () => {
     const d = answer("button-light-xiao").data;
     expect(d.undrawn).toBeNull();
     expect(readScene(d).undrawn).toBeNull();
-    expect(readScene({ ...d, undrawn: "step 8 still gives its two holes, so wire it from the steps" }).undrawn).toBe("step 8 still gives its two holes, so wire it from the steps");
+    expect(readScene({ ...d, undrawn: "Step 8 still gives its two holes, so wire it from the steps." }).undrawn).toBe("Step 8 still gives its two holes, so wire it from the steps.");
     const { undrawn, ...without } = d;
     expect(readScene(without).undrawn).toBeNull();
   });

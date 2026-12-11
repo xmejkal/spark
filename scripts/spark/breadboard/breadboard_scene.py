@@ -159,7 +159,7 @@ class BreadboardScene(collections.namedtuple("BreadboardScene", "layout marks pa
         return dict(sorted((jumper.jumper.step, jumper.color) for jumper in self.jumpers))
 
     #: P1717: what the line under the picture says of the wires not drawn, filled with their numbers: the steps still give the holes.
-    UNDRAWN_WORDS = ("step %s still gives its two holes, so wire it from the steps", "steps %s still give their holes, so wire them from the steps")
+    UNDRAWN_WORDS = ("Step %s still gives its two holes, so wire it from the steps.", "Steps %s still give their holes, so wire them from the steps.")
 
     def _said(self, fallback, words):
         """`words` (one, many) for the steps whose wire has this fallback, filled with their numbers; None when there is none."""

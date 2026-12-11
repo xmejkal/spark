@@ -12,9 +12,9 @@ half a pitch of a part's body or of a printed letter or number is blocked. A run
 
 `TrackJumperRouter` finds each path with A* (`GridSearch` under `TrackRules`; the weights of `TrackWeights`: cell,
 outside, beside_a_line, bend and cross),
-the jumpers in the order of the lanes (shortest span first, then step), so runs nest, and once more with the undrawn ones first for a jumper with no way (P1717). A wire leaves its hole half a
-pitch along its column to a track, runs on tracks only, and comes into its other hole the same way; it has at most
-`most_bends` bends, shares no piece of a track with another wire, crosses another only at a right angle and at least a
+the jumpers in the order of the lanes (shortest span first, then step), so runs nest, and once more with the undrawn
+ones first for a jumper with no way (P1717). A wire leaves its hole half a pitch along its column to a track, runs
+on tracks only, and comes into its other hole the same way; it has at most `most_bends` bends, shares no piece of a track with another wire, crosses another only at a right angle and at least a
 pitch from a bend or an end of either, keeps `end_clearance_px` from another wire's end (`is_beside_an_end`), and
 lies in a band of at most `band` wires side by side. A jumper with no such path gets one with up to `fallback_bends`
 bends, drawn

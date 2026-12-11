@@ -102,18 +102,47 @@ const undrawnLine = () => {
 };
 test("the undrawn line shows the scene's sentence, and a picture with none hides it", () => {
   const { line, doc } = undrawnLine();
-  showUndrawn(doc, "step 8 still gives its two holes, so wire it from the steps");
-  expect([line.textContent, line.hidden]).toEqual(["step 8 still gives its two holes, so wire it from the steps", false]);
+  showUndrawn(doc, "Step 8 still gives its two holes, so wire it from the steps.");
+  expect([line.textContent, line.hidden]).toEqual(["Step 8 still gives its two holes, so wire it from the steps.", false]);
   showUndrawn(doc, null);
   expect([line.textContent, line.hidden]).toEqual(["", true]);
 });
 test("a refusal leaves the undrawn line as the old picture had it", () => {
   const { line, doc } = undrawnLine();
-  showUndrawn(doc, "step 8 still gives its two holes, so wire it from the steps");
+  showUndrawn(doc, "Step 8 still gives its two holes, so wire it from the steps.");
   const els: Record<string, unknown> = { words: { style: {}, textContent: "", classList: { add: () => {} } }, faces: { hidden: false }, undrawn: line };
   refuse({ getElementById: (id: string) => els[id] ?? null } as unknown as Document, "The hole is taken.");
-  expect([line.textContent, line.hidden]).toEqual(["step 8 still gives its two holes, so wire it from the steps", false]);
+  expect([line.textContent, line.hidden]).toEqual(["Step 8 still gives its two holes, so wire it from the steps.", false]);
 });
 test("a shell with no undrawn line shows none", () => {
-  expect(() => showUndrawn({ getElementById: () => null } as unknown as Document, "step 8 still gives its two holes, so wire it from the steps")).not.toThrow();
+  expect(() => showUndrawn({ getElementById: () => null } as unknown as Document, "Step 8 still gives its two holes, so wire it from the steps.")).not.toThrow();
+});
+
+// P1717: open() itself sets or hides the line. bun has no DOM, so a fake DOMParser and document give mount one empty svg, and the scene has no steps:
+// open() then throws right after the line, which is all this checks (the walk of the steps is checked in Chrome).
+const openedWith = (undrawn: string | null) => {
+  const g = globalThis as unknown as { DOMParser: unknown; document: unknown };
+  const saved = [g.DOMParser, g.document];
+  const svg = { localName: "svg", namespaceURI: "http://www.w3.org/2000/svg", attributes: [], children: [] };
+  const element = { ...svg, hasAttribute: () => true, setAttribute() {}, removeAttribute() {}, getAttribute: () => "", style: {}, querySelectorAll: () => [] };
+  g.DOMParser = class { parseFromString() { return { getElementsByTagName: () => [], documentElement: svg }; } };
+  g.document = { importNode: () => element };
+  const line = { textContent: "stale", hidden: true };
+  const els: Record<string, unknown> = {
+    words: { dataset: {}, classList: { add() {}, remove() {} } }, sheet: { removeAttribute() {}, replaceChildren() {} }, faces: { querySelector: () => null },
+    undrawn: line,
+  };
+  const doc = { getElementById: (id: string) => els[id] ?? null } as unknown as Document;
+  try {
+    expect(() => open({ steps: [], svg: "<svg/>", view_box: null, undrawn, surface: { title: null } } as unknown as Scene, doc)).toThrow("The scene has no steps.");
+  } finally {
+    [g.DOMParser, g.document] = saved;
+  }
+  return line;
+};
+test("open() shows the scene's undrawn sentence, and hides the line for a scene with none", () => {
+  const shown = openedWith("Step 8 still gives its two holes, so wire it from the steps.");
+  expect([shown.textContent, shown.hidden]).toEqual(["Step 8 still gives its two holes, so wire it from the steps.", false]);
+  const none = openedWith(null);
+  expect([none.textContent, none.hidden]).toEqual(["", true]);
 });

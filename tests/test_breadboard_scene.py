@@ -438,9 +438,9 @@ class TheUndrawnWordsTest(unittest.TestCase):
     def test_the_words_follow_the_number_of_undrawn_steps(self):
         for undrawn, words in (
                 ((), None),
-                ((5,), "step 5 still gives its two holes, so wire it from the steps"),
-                ((5, 6), "steps 5 and 6 still give their holes, so wire them from the steps"),
-                ((5, 6, 7), "steps 5, 6 and 7 still give their holes, so wire them from the steps")):
+                ((5,), "Step 5 still gives its two holes, so wire it from the steps."),
+                ((5, 6), "Steps 5 and 6 still give their holes, so wire them from the steps."),
+                ((5, 6, 7), "Steps 5, 6 and 7 still give their holes, so wire them from the steps.")):
             with self.subTest(undrawn=undrawn):
                 self.assertEqual(self.made(undrawn).undrawn_words(), words)
 
