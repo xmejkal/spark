@@ -1,5 +1,5 @@
 #!/bin/sh
-# Run `python -m spark_mcp` from its venv, with the arguments you give: `sh servers/mcp/serve.sh --online`. It prints nothing of its own.
+# Run `python -m spark_mcp` from its venv, with the arguments you give: `sh servers/mcp/serve.sh --online --project <a project>`. It prints nothing of its own.
 set -eu
 
 here=$(cd "$(dirname "$0")" && pwd)

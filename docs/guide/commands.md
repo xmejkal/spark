@@ -223,7 +223,7 @@ you clicked: reload and click again. Claude runs no step itself. Page: [`command
 
 ### `/spark:online`
 
-Starts a tunnel (Tailscale Funnel with a fixed address, or the free localhost.run) and the MCP server in one command, puts the connector URL on your clipboard (never on a
+Starts a tunnel (Tailscale Funnel with a fixed address, or the free localhost.run) and the MCP server on the one project you name in one command, puts the connector URL on your clipboard (never on a
 screen an agent reads) and stops at its time limit or with `--online-stop`. Page: [`commands/online.md`](../../commands/online.md).
 
 ## Skills
