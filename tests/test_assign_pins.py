@@ -843,6 +843,27 @@ class ThePinMapIsAFileTheFirmwareImportsTest(unittest.TestCase):
         self.assertIn("pad %s" % sense["pin"], line)
         self.assertIn(sense["why"], line)
 
+    def test_a_line_says_who_drives_its_signal_right_after_the_pad(self):
+        # P377 (the card's Done-when): the joystick's own value, `out`, is "the part drives it".
+        assignments, _ = pin_assigner.assign(board(), [{"name": "JOY_X", "needs": ["adc"]}])
+        line = next(text_line for text_line in pin_assigner.pin_module(
+            board(), assignments, "r.json", directions={"JOY_X": "out"}).splitlines() if text_line.startswith("JOY_X = "))
+        self.assertRegex(line, r"# pad \S+; the part drives it; ")
+
+    def test_each_direction_has_its_words(self):
+        assignments, _ = pin_assigner.assign(board(), [{"name": "STATUS_LED", "needs": []}])
+        for direction, words in (("in", "the board drives it"), ("out", "the part drives it"),
+                                 ("bidirectional", "the part and the board both drive it")):
+            with self.subTest(direction=direction):
+                self.assertIn("; %s;" % words, pin_assigner.pin_module(
+                    board(), assignments, "r.json", directions={"STATUS_LED": direction}))
+
+    def test_a_signal_with_no_direction_is_written_as_before(self):
+        assignments, _ = pin_assigner.assign(board(), [{"name": "SPARE", "needs": []}])
+        self.assertNotIn("drives", pin_assigner.pin_module(board(), assignments, "r.json", directions={"OTHER": "in"}))
+        self.assertEqual(pin_assigner.pin_module(board(), assignments, "r.json", directions={"OTHER": "in"}),
+                         pin_assigner.pin_module(board(), assignments, "r.json"))
+
     def test_the_pad_named_is_the_one_silkscreened_on_the_board(self):
         # The FireBeetle's key is MOSI and its silkscreen reads MO (physical.pad_aliases): a
         # firmware author holding the board looks for MO.
@@ -1252,6 +1273,14 @@ class TheAssignPinsOperationTest(unittest.TestCase):
         code, _ = TheDocumentedInvocationTest._main(["requirements.json", "--emit-pins", "firmware/pins.py"], root)
         self.assertEqual(code, 0)
         self.assertIn("MOTOR_IA", (root / "firmware" / "pins.py").read_text())
+
+    def test_emit_pins_says_who_drives_a_part_signal(self):
+        # P377: the Operation's `--emit-pins` path (the CLI and the MCP tool) passes the records' directions.
+        root = TheDocumentedInvocationTest._project({"board": "firebeetle2-esp32s3", "parts": ["led-red-5mm"]})
+        code, _ = TheDocumentedInvocationTest._main(["requirements.json", "--emit-pins", "pins.py"], root)
+        self.assertEqual(code, 0)
+        line = next(text for text in (root / "pins.py").read_text().splitlines() if text.startswith("STATUS_LED = "))
+        self.assertIn("; the board drives it;", line)
 
     def test_a_refusal_keeps_the_library_note_before_it(self):
         import json

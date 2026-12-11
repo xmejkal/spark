@@ -469,7 +469,7 @@ def role_note(board, role):
     return "%s: %s" % (role, note.split(". ")[0].rstrip(".")) if note else role
 
 
-def pin_module(board, assignments, source, pulled_up=()):
+def pin_module(board, assignments, source, pulled_up=(), directions=None):
     """
     The pin map as a module the firmware imports (P36), instead of numbers typed by hand.
 
@@ -479,7 +479,8 @@ def pin_module(board, assignments, source, pulled_up=()):
     refused, not mangled: a renamed constant is a pin the firmware silently stops finding. A signal in `pulled_up`
     gets a `<SIGNAL>_PULL = "up"` line: the board's internal pull-up holds it, set by the firmware (P204). A board
     record that names an on-board LED, button, display or battery-level pin adds its lines (`onboard_lines`), so a project with no parts
-    can use them (P236, P353, P389).
+    can use them (P236, P353, P389). A signal in `directions` ({signal: in, out or bidirectional}, the records' own) says
+    who drives its line, from the part's side; one with no record says nothing (P377).
     """
     lines = ["%s from %s" % (PIN_MODULE_HEADER, one_line(source)),
              "# for the %s. Regenerate it; do not edit it." % one_line(board["name"]), ""]
@@ -490,6 +491,8 @@ def pin_module(board, assignments, source, pulled_up=()):
         pad = board_pads.BoardPads.from_record(board).pad_of(entry["pin"])  # --- MVP --- (P512)
         said = ["pad %s" % pad, entry["why"]] + [role_note(board, role)
                                                           for role in entry["roles"]]
+        if directions and entry["signal"] in directions:
+            said.insert(1, DIRECTION_WORDS[directions[entry["signal"]]])
         lines.append("%s = %d  # %s" % (entry["signal"], entry["gpio"], one_line("; ".join(said))))
         if entry["signal"] in pulled_up:
             lines.append('%s%s = "up"  # no resistor: Pin(%s, Pin.IN, Pin.PULL_UP) uses the board\'s internal one'
@@ -558,6 +561,9 @@ def fact_lines(role, name, record):
 #: What follows a signal's name in the line that sets its internal pull-up (P204).
 PULL_SUFFIX = "_PULL"
 
+#: Who drives a signal's line, by the record's `direction`, which is the part's side (P377).
+DIRECTION_WORDS = {"out": "the part drives it", "in": "the board drives it", "bidirectional": "the part and the board both drive it"}
+
 #: How every pin module begins, so a build can tell one spark wrote from a person's own `pins.py` (P196).
 PIN_MODULE_HEADER = "# The pin map: written by spark's assign_pins.py"
 
@@ -574,11 +580,6 @@ def pin_module_for(requirements):
     """
     loaded = loader.load(requirements, None, None)
     assignments, _ = assign(loaded.board, loaded.signals)
-    return PinModuleResult(pin_module(loaded.board, assignments, Path(requirements).name, pulled_up(loaded.parts)),
+    return PinModuleResult(pin_module(loaded.board, assignments, Path(requirements).name, loader.pulled_up(loaded.parts),
+                                      loader.directions(loaded.parts)),
                            missing_facts.list_missing_facts(loaded.board))
-
-
-def pulled_up(part_list):
-    """The signals whose pull-up the board's internal one does, set by the firmware (P204)."""
-    return {loader.signal_name(part, need) for part in part_list for need in part.get("needs") or []
-            if need.get("pin") in part.get("_firmware_pulls", [])}

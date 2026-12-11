@@ -14,7 +14,7 @@ from spark.core.replies import TextFileWriter
 from spark.core.renderers import JsonDocument, JsonEnvelope
 from spark.core.result import Finding, OperationResult
 from spark.design import design_codes, loader
-from spark.design.pin_assigner import ImpossibleError, assign, pin_module, pulled_up, render
+from spark.design.pin_assigner import ImpossibleError, assign, pin_module, render
 from spark.records import board_records
 from spark.records.paths_privacy import paths_privacy
 from spark.sourcing import part_facts
@@ -27,7 +27,7 @@ NOT_SAVED = "could not write the pin map to %s: %s"
 UNVERIFIED_HEADING, UNVERIFIED_LINE, WHY_LINE = "\n  still unverified about these parts:", "    %s.%s", "      %s"
 EMIT_HELP = ("also write the map as a module the firmware imports (P36), with ONBOARD_LED, ONBOARD_BUTTON and ONBOARD_BATTERY_SENSE "
              "for a part on one pin, ONBOARD_<PART>_<LABEL> per label (ONBOARD_BUTTON_S1), ONBOARD_<PART>_<FACT> per fact "
-             "(ONBOARD_DISPLAY_WIDTH) and the _ON levels, when the board record names them")
+             "(ONBOARD_DISPLAY_WIDTH) and the _ON levels, when the board record names them; each line says who drives the signal")
 
 
 class PinMapDocument(JsonDocument):
@@ -79,7 +79,8 @@ class AssignPins(Operation):
             return refused(PROBLEMS, impossible, NOT_PLACED, lines)
         if emit_pins:
             try:
-                module = pin_module(loaded.board, pin_map.assignments, Path(requirements).name, pulled_up(loaded.parts))
+                module = pin_module(loaded.board, pin_map.assignments, Path(requirements).name,
+                                    loader.pulled_up(loaded.parts), loader.directions(loaded.parts))
             except ImpossibleError as impossible:
                 return refused(PROBLEMS, impossible, NOT_WRITTEN, lines)
             try:

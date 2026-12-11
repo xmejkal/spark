@@ -88,16 +88,10 @@ def declared_inputs(part_list):
     """
     Every pin that must not float, as ["Component", "PIN"]: a pin whose level something must hold (`holds_level`).
 
-    `must_not_float` was written `[]` and stayed `[]`, so `compare_design` had no rule to apply
-    and answered that it compared nothing — on the RC car, on the irrigation controller, on every
-    project this tool has ever set up. An empty list and "nobody filled it in" were the same
-    thing on disk.
-
-    A record says which of its pins need holding, and a pin left to float is exactly the defect
-    the rule exists for. `direction` is the part's side (P377), so a button's pin is `out` and
-    still listed, for its own pull-up. Names come from the GENERATOR's own
-    `component_name`, so a rule is keyed by the string that actually reached the netlist — an
-    instance name is not a record id (`59b7a0b`).
+    `must_not_float` was written `[]` and stayed `[]`, so `compare_design` had no rule to apply and answered that it
+    compared nothing. `direction` is the part's side (P377), so a button's pin is `out` and still listed, for its own
+    pull-up. Names come from the GENERATOR's own `component_name`, so a rule is keyed by the string that actually
+    reached the netlist: an instance name is not a record id (`59b7a0b`).
     """
     from spark.design import board_components
     return sorted([board_components.component_name(part), need["pin"]]

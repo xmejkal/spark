@@ -39,9 +39,9 @@
 # The pin map: written by spark's assign_pins.py from requirements.json
 # for the DFRobot FireBeetle 2 ESP32-S3. Regenerate it; do not edit it.
 
-BUTTON = 38  # pad D3; needs nothing special; the cheapest pin left could still pwm, which is spent here; not_wake_capable: outside the RTC domain, so these cannot wake the chip however they are configured
+BUTTON = 38  # pad D3; the part drives it; needs nothing special; the cheapest pin left could still pwm, which is spent here; not_wake_capable: outside the RTC domain, so these cannot wake the chip however they are configured
 BUTTON_PULL = "up"  # no resistor: Pin(BUTTON, Pin.IN, Pin.PULL_UP) uses the board's internal one
-STATUS_LED = 11  # pad A5; needs nothing special; the cheapest pin left could still pwm and wake, which is spent here; adc2_unusable_with_wifi: on ADC2, which shares hardware with the radio
+STATUS_LED = 11  # pad A5; the board drives it; needs nothing special; the cheapest pin left could still pwm and wake, which is spent here; adc2_unusable_with_wifi: on ADC2, which shares hardware with the radio
 ONBOARD_LED = 21  # onboard_led: the on-board user LED, silkscreened D13, lit by a 1: measured on the PO's own DFR0975 on 2026-10-31 (walk 3 rehearsal, P470 #639; revision not recorded, its buttons sat where DFRobot's V1.2 overview shows them), the LED lit while the firmware wrote 1. Usable, but it will blink whatever you put on it
 ONBOARD_LED_ON = 1  # the active level in the board record, the source is on the line above
 ONBOARD_BUTTON = 47  # onboard_button: the on-board user button, silkscreened D14, reads 0 when pressed: measured on the PO's own DFR0975 on 2026-10-31 (walk 3 rehearsal, P470 #639; revision not recorded, its buttons sat where DFRobot's V1.2 overview shows them), it idled at 1 and read 0 while held, with the internal pull-up. The older revision in hardware_revisions reads about 0.7 V pressed, not 0 V. Already has a button on it, and cannot wake the chip from deep sleep
