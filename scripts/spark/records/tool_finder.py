@@ -328,6 +328,52 @@ def find(name, project=None, personal=None, _seen=()):
     return Tool(tool_name, role, entry, command)
 
 
+#: What a MicroPython build must meet to be an interpreter (a role's contract in data/tools.json): the entry that meets it and holds the board's build is the one (P229).
+BUILD_CONTRACT = "micropython-esp32-bin"
+NO_BUILD_HOLDER = "no tool on the tools list holds the MicroPython build %s that the board names; add one from https://micropython.org/download/%s/"
+
+
+def board_build(project):
+    """
+    The MicroPython build the project's board names (its record's `micropython_port`), or None when the project names
+    no board. A named board whose record cannot give its build is a ToolError, never the default build.
+    """
+    requirements = Path(project) / "requirements.json"
+    if not requirements.is_file():
+        return None
+    try:  # its own read (P1024): no board in requirements.json gets the firmware-image default (scripts.md), never the selection's
+        board = json.loads(requirements.read_text()).get("board")
+    except (OSError, ValueError, AttributeError) as cannot:
+        raise ToolError("%s cannot be read, so its board's MicroPython build is not known: %s",
+                        requirements, cannot, code=records_codes.TOOL_MISSING)
+    if not board:
+        return None
+    try:
+        return board_records.get(Path(project), "micropython_port", board)
+    except board_records.BoardError as cannot:
+        first, *rest = str(cannot).split("\n")  # the problem's own lines stay lines; the board's name is a value
+        raise ToolError.of_lines(["the board %s names no MicroPython build that can be read: %s" % (board, first)] + rest, code=cannot.code)
+
+
+def build_holder(build, lists):
+    """The (name, entry) of the tools list that holds the MicroPython `build` and meets the contract, or None."""
+    for name, entry in lists["tools"].items():
+        if entry.get("micropython_port") == build and BUILD_CONTRACT in (entry.get("meets") or []):
+            return name, entry
+    return None
+
+
+def build_entry(project):
+    """
+    The build the project's board names and the tools list's (name, entry) that holds it: (None, None) with no
+    board, (build, None) when no entry holds it.
+    """
+    build = board_build(project) if project else None
+    if not build:
+        return None, None
+    return build, build_holder(build, merged(project))
+
+
 def run_checked(argv, **kw):
     """How spark runs an install command: as given, failing loudly."""
     return subprocess.run(argv, check=True, **kw)

@@ -12,7 +12,7 @@ they are wrong the simulated board boots to a bare REPL with no main.py, which i
 
 Written for the smart bin (its tools/build-flash-image.py) and made general here for backlog
 P31: any project, any file tree. The board's record names its MicroPython build (`micropython_port`), and the tools
-list's entry with that build is the interpreter (P229).
+list's entry with that build is the interpreter (P229). `tool_finder.board_build` and `build_entry` choose it (P1326).
 """
 
 import contextlib
@@ -24,7 +24,7 @@ import tempfile
 from collections import namedtuple
 from pathlib import Path
 
-from spark.records import board_records, folder_walk
+from spark.records import folder_walk
 from spark.core.operation import READS, WRITES
 from spark.core.result import NextStep, Refusal
 from spark.core.text_guards import ValueMessageError, flat_line
@@ -188,29 +188,6 @@ def banner_in(data):
     return found.group().decode("ascii") if found else None
 
 
-def board_build(project):
-    """
-    The MicroPython build the project's board names (its record's `micropython_port`), or None when the project names
-    no board. A named board whose record cannot give its build is a ToolError, never the default build.
-    """
-    requirements = Path(project) / "requirements.json"
-    if not requirements.is_file():
-        return None
-    try:  # its own read (P1024): no board in requirements.json gets the firmware-image default (scripts.md), never the selection's
-        board = json.loads(requirements.read_text()).get("board")
-    except (OSError, ValueError, AttributeError) as cannot:
-        raise tool_finder.ToolError("%s cannot be read, so its board's MicroPython build is not known: %s",
-                                      requirements, cannot, code=firmware_codes.TOOL_MISSING)
-    if not board:
-        return None
-    try:
-        return board_records.get(Path(project), "micropython_port", board)
-    except board_records.BoardError as cannot:
-        first, *rest = str(cannot).split("\n")  # the problem's own lines stay lines; the board's name is a value
-        raise tool_finder.ToolError.of_lines(["the board %s names no MicroPython build that can be read: %s"
-                                                % (board, first)] + rest, code=cannot.code)
-
-
 class Interpreter(namedtuple("Interpreter", "path offset")):
     """Value: the MicroPython build chosen for a project, and where it starts in the flash (P335)."""
 
@@ -226,20 +203,6 @@ def offset_of(entry):
         raise tool_finder.ToolError("the MicroPython build's tools list entry is broken: %s", problem,
                                       code=firmware_codes.TOOL_MISSING)
     return int(entry.get("flash_offset", "0"), 0)
-
-
-def build_entry(project):
-    """
-    The build the project's board names and the tools list's (name, entry) that holds it: (None, None) with no
-    board, (build, None) when no entry holds it.
-    """
-    build = board_build(project) if project else None
-    if not build:
-        return None, None
-    for name, entry in tool_finder.merged(project)["tools"].items():
-        if entry.get("micropython_port") == build and "micropython-esp32-bin" in (entry.get("meets") or []):
-            return build, (name, entry)
-    return build, None
 
 
 #: The CLI a person runs to build the image, two folders up from this module (P685): the build command names it.
@@ -280,7 +243,7 @@ def own_build_hint_for(project, build, name):
         return ""
     entry = {"kind": "download", "file": "<file>", "url": "<url>", "sha256": "<sha256>"}
     if not name:
-        entry.update(micropython_port=build, meets=["micropython-esp32-bin"])
+        entry.update(micropython_port=build, meets=[tool_finder.BUILD_CONTRACT])
     tools_py, where, name = TOOLS_SCRIPT, ["--project", Path(project).resolve()], name or "<name>"
     return OWN_BUILD_HINT % (store.format_rerun_line(tools_py, where + ["--new", "%s=%s" % (name, json.dumps(entry))]),
                              store.format_rerun_line(tools_py, where + ["--install", name]),
@@ -294,7 +257,7 @@ def interpreter_for(given, project=None, find_tool=None):
     firmware-image role's (P82). A board whose build no tool holds is a ToolError, never another chip's build.
     `find_tool` (a name -> tool_finder.Tool) finds the download; the project's tools list when None.
     """
-    build, held = build_entry(project)
+    build, held = tool_finder.build_entry(project)
     find_tool = find_tool or (lambda name: tool_finder.find(name, project))
     if given:
         return Interpreter(Path(given), offset_of(held[1]) if held else 0)
@@ -302,8 +265,7 @@ def interpreter_for(given, project=None, find_tool=None):
         name, entry = held
         return Interpreter(Path(find_tool(name).command[0]), offset_of(entry))
     if build:
-        raise tool_finder.ToolError("no tool on the tools list holds the MicroPython build %s that the board names; "
-                                      "add one from https://micropython.org/download/%s/; or %s", build, build,
+        raise tool_finder.ToolError(tool_finder.NO_BUILD_HOLDER + "; or %s", build, build,
                                       own_build_hint_for(project, build, None), code=firmware_codes.NO_INTERPRETER)
     found = find_tool("firmware-image")
     return Interpreter(Path(found.command[0]), offset_of(found.entry))
