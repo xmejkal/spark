@@ -651,7 +651,7 @@ class AMisspeltSeverityIsNotASilentPassTest(unittest.TestCase):
     P143. Severity was free text, so a rule that wrote "problems" for "problem" vanished: the
     rendered text only walked the three real words, the status counted only the real ones, and
     `check_all` filtered by literal strings. `status: ok`, exit 0, over a finding nobody could see.
-    A finding whose severity is not one of the three is now a could-not-run finding that names the
+    A finding whose severity is not one of the severities is now a could-not-run finding that names the
     rule and the bad word.
     """
 
@@ -683,7 +683,7 @@ class AMisspeltSeverityIsNotASilentPassTest(unittest.TestCase):
         import io
         import json as json_module
         original = physics_check.run
-        physics_check.run = lambda circuit, rules, loads=None: [self._misspelt()]
+        physics_check.run = lambda circuit, rules, loads=None, signals=None: [self._misspelt()]
         try:
             import tempfile
             root = Path(tempfile.mkdtemp())
@@ -739,7 +739,7 @@ class AMisspeltSeverityIsNotASilentPassTest(unittest.TestCase):
         (root / "circuit.json").write_text(json_module.dumps([net("V33")]))
         (root / "rules.json").write_text("{}")
         original = physics_check.run
-        physics_check.run = lambda circuit, rules, loads=None: [self._misspelt()]
+        physics_check.run = lambda circuit, rules, loads=None, signals=None: [self._misspelt()]
         try:
             chosen = next(c for c in check.CHECKS if c.name == "physics")
             result = chosen.run({"circuit": str(root / "circuit.json"),
@@ -757,6 +757,37 @@ class AMisspeltSeverityIsNotASilentPassTest(unittest.TestCase):
         for word in written:
             self.assertIn(word, ("problem", "needs-measurement", "could-not-run"))
 
+
+
+class WhatNoRuleExaminedTest(unittest.TestCase):
+    """P141. A bus line or an analogue input that no physics rule reads is named, so a pass does not read as covering it."""
+
+    SIGNALS = [{"name": "I2S_BCLK", "bus": "i2s", "needs": []}, {"name": "I2S_LRC", "bus": "i2s", "needs": []},
+               {"name": "SDA", "bus": "i2c", "needs": []}, {"name": "SOIL", "bus": None, "needs": ["adc"]},
+               {"name": "LED", "bus": None, "needs": []}]
+
+    def _run(self, signals):
+        circuit = [net("V33"), net("GND")]
+        return physics_check.run(circuit, {"physics": {"rails": {"V33": {"nominal_volts": 3.3}}}}, None, signals)
+
+    def test_a_bus_line_and_an_analogue_input_no_rule_examined_are_named(self):
+        noted = {f.subject: f.detail for f in self._run(self.SIGNALS) if f.severity == physics_check.NOT_EXAMINED}
+        self.assertEqual(sorted(noted), ["SOIL", "the I2C bus", "the I2S bus"])
+        self.assertIn("I2S_BCLK, I2S_LRC", noted["the I2S bus"])
+        self.assertNotIn("LED", " ".join(noted))
+
+    def test_a_note_never_changes_the_status(self):
+        kept = lambda found: [f.as_data() for f in found if f.severity != physics_check.NOT_EXAMINED]
+        self.assertEqual(kept(self._run(self.SIGNALS)), kept(self._run(None)))
+        note = physics_check.Finding("not-examined", "SOIL", "d", severity=physics_check.NOT_EXAMINED)
+        self.assertEqual(note.severity, physics_check.NOT_EXAMINED)
+
+    def test_a_bus_that_is_no_text_is_skipped_not_a_crash(self):
+        found = self._run([{"name": "X", "bus": ["i2c"], "needs": []}])
+        self.assertEqual([f for f in found if f.severity == physics_check.NOT_EXAMINED], [])
+
+    def test_without_the_records_nothing_is_named(self):
+        self.assertEqual([f for f in self._run(None) if f.severity == physics_check.NOT_EXAMINED], [])
 
 
 class EachRefusalHasItsCodeTest(unittest.TestCase):
