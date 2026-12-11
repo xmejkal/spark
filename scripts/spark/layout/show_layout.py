@@ -169,7 +169,8 @@ has its body, its pads a1 to z36, its two rails, each trail dashed and grey and 
         findings, notes = kind.findings(plan), kind.notes(plan)
         shown = SceneFingerprint.unless_finding(fingerprint, findings)
         counts = {"history": edits.history.counts(surface)}
-        scene = in_schema_order(dict(scene, **counts, **({"fingerprint": shown} if shown else {})))  # none over a finding
+        before = kind.before_power(read)  # P888: once, here; an edit's scene does not repeat it
+        scene = in_schema_order(dict(scene, **counts, **({"fingerprint": shown} if shown else {}), **({"before_power": before} if before else {})))  # none over a finding
         lines = write_text_lines(scene) + write_finding_lines(findings, notes)
         return OperationResult(scene, findings, lines=lines, notes=notes or None, assumptions=kind.assumptions(plan))
 # --- end MVP ---
