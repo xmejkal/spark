@@ -267,7 +267,7 @@ FIXTURES = ROOT / "screens" / "tests" / "fixtures" / "p1727"
 
 
 class TheBoardOverMcpTest(ScratchHome):
-    """look and deploy are served whole. No MCP call erases or writes the board without the person's yes: typed in their own terminal
+    """look and deploy are served whole over stdio; over HTTP `deploy` is its dry run alone (P1942, `calls.http_policy`). No MCP call erases or writes the board without the person's yes: typed in their own terminal
     (the answer names the line) or given earlier there as a deploy grant. The relayed yes never opens the erase."""
 
     def setUp(self):
@@ -398,7 +398,8 @@ class TheBoardOverMcpTest(ScratchHome):
                 self.assertNotIn("<store>", text)
 
     def test_a_yes_typed_in_the_server_s_own_terminal_is_never_asked_for(self):
-        """`--http` started in a terminal: stdin and stderr are a tty, and stdin holds a yes. The run never reads it."""
+        """A server started in a terminal (stdio's policy; over `--http` the real deploy is refused first, P1942): stdin and
+        stderr are a tty, and stdin holds a yes. The run never reads it."""
         token = self.token()
         typed = TtyStream("yes\n")
         swapped(self, sys, "stdin", typed)
@@ -427,6 +428,25 @@ class TheBoardOverMcpTest(ScratchHome):
         self.plant_grant()
         self.call("deploy", token=token)
         self.assertEqual(len(self.counter.board_writes()), 2, self.counter.commands)  # the erase, then the write the counter stopped
+
+    def test_over_http_a_planted_grant_erases_nothing_and_the_dry_run_answers_P1942(self):
+        token = self.token()
+        self.plant_grant()
+        before = len(self.counter.commands)
+        for given in ({}, {"dry_run": False}):
+            with self.subTest(given=given):
+                _, structured, is_error = calls.result_of("deploy", dict({"project": str(self.project), "token": token}, **given), calls.http_policy)
+                self.assertTrue(is_error)
+                refusal = structured["unchecked"][0]
+                self.assertEqual(refusal["code"], "bad_argument")
+                self.assertIn("erases ALL of the board's flash", refusal["sentence"])
+                fix = refusal["fix"]  # the look first, then the deploy with the look's token, each by its whole path
+                self.assertRegex(fix, r"scripts/look\.py --project PROJECT, then \S*scripts/deploy\.py --project PROJECT --token TOKEN")
+        self.assertEqual(self.counter.board_writes(), [])
+        self.assertEqual(len(self.counter.commands), before)  # a refusal starts no program
+        _, structured, is_error = calls.result_of("deploy", {"project": str(self.project), "dry_run": True}, calls.http_policy)
+        self.assertEqual(structured["status"], "ok", structured)
+        self.assertEqual(self.counter.board_writes(), [])
 
     def test_a_sigterm_in_the_write_takes_the_interrupt_path_that_records_flash_not_finished(self):
         """Decision 4: Desktop quitting sends the server SIGTERM. With the server's handler, it is the Ctrl-C of P1096."""
