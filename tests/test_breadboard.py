@@ -415,6 +415,19 @@ class WhatYouOwnTest(unittest.TestCase):
         led = next(line for line in text.splitlines() if "L-7113ID" in line and "|" in line)
         self.assertIn("to get", led)
 
+    def test_a_part_this_project_holds_at_a_count_of_0_reads_to_get(self):
+        # P1869: a hold on a part you have none of is no part in hand
+        project, home = a_copy(), Path(tempfile.mkdtemp())
+        (home / "drawer").mkdir()
+        (home / "drawer" / "firebeetle-2-esp32-s3.json").write_text(json.dumps(
+            {"schema": 1, "label": "FireBeetle 2 ESP32-S3", "count": 0, "is": {"board": "firebeetle2-esp32s3"},
+             "used_in": {"button-light": 1}}))
+        (home / "projects.json").write_text(json.dumps({"button-light": str(project)}))
+        with in_store(home):
+            text = sheet.sheet(project / "requirements.json")
+        board = next(line for line in text.splitlines() if "DFRobot FireBeetle 2 ESP32-S3" in line and "|" in line)
+        self.assertIn("to get", board)
+
     def test_owned_but_not_held_here_reads_in_your_drawer_and_a_skipped_entry_is_not_yours(self):
         project, home = a_copy(), Path(tempfile.mkdtemp())
         (home / "drawer").mkdir()

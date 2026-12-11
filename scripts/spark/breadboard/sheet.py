@@ -88,7 +88,7 @@ def _have(requirements_path, record_ids):
         if entry.get("skip"):
             continue
         for record_id in (value for value in target.values() if value in said):
-            if (entry.get("used_in") or {}).get(name):
+            if (entry.get("used_in") or {}).get(name) and entry.get("count", 1):  # P1869: a hold on a count of 0 is to get
                 said[record_id] = HAVE_YOURS
             elif said[record_id] == HAVE_TO_GET and entry.get("count", 1):
                 said[record_id] = HAVE_IN_DRAWER
@@ -97,9 +97,9 @@ def _have(requirements_path, record_ids):
 
 def have_of(candidate):
     """What the person has of a part a need may pick (a row of `needs.match`: its `owned` count and `held_here`), in these
-    have words, as `_have` decides them from the drawer (P1135): yours when this project holds a piece, to get when they
+    have words, as `_have` decides them from the drawer (P1135): yours when this project holds a piece and they own some, to get when they
     own none, else in your drawer, a count of many or unknown too."""
-    if candidate.get("held_here"):
+    if candidate.get("held_here") and candidate["owned"]:  # P1869: as `_have`, a hold on none is to get
         return HAVE_YOURS
     return HAVE_IN_DRAWER if candidate["owned"] else HAVE_TO_GET
 
