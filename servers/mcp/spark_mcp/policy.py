@@ -90,11 +90,12 @@ EFFECTS_META, PROJECT_META, FILLS_META = "spark/effects", "spark/project", "spar
 STAGES_META = "spark/stages"
 #: The `_meta` keys of the page's words for a tool (P1798): the button label of its op (`page_words.label_of`) and `Operation.summary_on_page`.
 LABEL_META, SUMMARY_ON_PAGE_META = "spark/label", "spark/summary_on_page"
-#: A `--web` call whose project place (P1688: the project, `keep`, a list's token 0, `requirements`) is not the start's project: the op and the dest.
-OTHER_PROJECT_SENTENCE = "%s: this page serves the one project its server was started with, and `%s` names another folder"
+#: A call on one project (`--web`, `--http`, `--online`) whose project place (P1688: the project, `keep`, a list's token 0, `requirements`) is not the
+#: start's project: the op and the dest.
+OTHER_PROJECT_SENTENCE = "%s: this server serves the one project it was started with, and `%s` names another folder"
 OTHER_PROJECT_FIX = "call again without `%s`: the server fills in its own project"
-#: A `--web` call with a path, other than the project, that lies outside the project: the op and the dest.
-OUTSIDE_PROJECT_SENTENCE = "%s: `%s` lies outside the project that this page serves"
+#: A call on one project with a path, other than the project, that lies outside the project: the op and the dest.
+OUTSIDE_PROJECT_SENTENCE = "%s: `%s` lies outside the project that this server serves"
 OUTSIDE_PROJECT_FIX = "call again with `%s` inside the project"
 
 def is_project(folder):
@@ -302,13 +303,26 @@ class OneProjectRunPolicy(McpRunPolicy):
                     given[dest] = str(fill)
         return super().values_for(operation, given)
 
+    def _fix_for(self, value):
+        """The fix of a missing or relative `project`: the server fills in its own, so the fix names no folder (P1943)."""
+        return OTHER_PROJECT_FIX % PROJECT_DEST
+
     def why_not(self, operation, given, effects, yes) -> Optional[Finding]:
-        refusal = super().why_not(operation, given, effects, yes)  # first (decision 15), so every guard of the base holds on one project
-        if refusal is not None:
-            return refusal
+        if all(os.path.isabs(value) for _, _, value in operation.paths_of(given)):  # else the base refuses the relative path first, and reads no folder
+            refusal = self._paths_refusal(operation, given, places=True)  # P1943: before the base, whose answer would say what another folder holds
+            if refusal is not None:
+                return refusal
+        refusal = super().why_not(operation, given, effects, yes)  # first (decision 15) of the other guards, so every guard of the base holds on one project
+        return refusal if refusal is not None else self._paths_refusal(operation, given, places=False)
+
+    def _paths_refusal(self, operation, given, places):
+        """The Finding of the first path that this start does not serve, or None: of the project places (`places` true), one that is not
+        exactly its fill, a listed project's too; of the other paths, one outside the project."""
         project_places = self.required_of(operation)
         for dest, _, value in operation.paths_of(given):
-            path = Path(value).resolve()  # absolute: the base refused anything else
+            if (dest in project_places) is not places:
+                continue
+            path = Path(value).resolve()  # absolute: checked above or by the base
             if dest != PROJECT_DEST and not path.is_relative_to(self.project):
                 return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, OUTSIDE_PROJECT_SENTENCE % (operation.name, dest),
                                   OUTSIDE_PROJECT_FIX % dest)
