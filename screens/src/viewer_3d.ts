@@ -17,7 +17,7 @@ const TEXTURE_SCALE = 4;
 const MAX_TEXTURE_PX = 4096;
 const SIDES = 0xe9e6da; // the board's plastic, the trial's ABS
 const NO_COLOUR = "#7a7a7a"; // a wire whose colour the sheet does not show
-const FILL = 1.08; // how much room the camera's first look leaves round the board: a look, no size
+const FILL = 1.05; // how much room the camera's first look leaves round the board: a look, no size
 const NEAREST_MM = 10;
 const FARTHEST_MM = 2000;
 
@@ -173,7 +173,7 @@ export class ThreeBoardRenderer implements Renderer3d {
   private firstLook(w: number, d: number): Vector3 {
     const way = new Vector3(0, 0.9, 1.1).normalize();
     const tall = Math.tan((this.camera.fov * Math.PI) / 360);
-    const across = (w / 2) / (tall * 1.5); // the frame is 3:2
+    const across = (w / 2) / (tall * 1.5) + (d / 2) * way.z; // the frame is 3:2; the board's near edge, half its depth nearer, is the widest
     const deep = ((d / 2) * way.y + BOARD_THICKNESS_MM) / tall; // the board's depth, foreshortened by the look's slope
     return way.multiplyScalar(Math.max(across, deep) * FILL);
   }
