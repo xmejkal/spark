@@ -40,6 +40,7 @@ export function wireFocus(parts: FocusParts, storage: Pick<Storage, "getItem" | 
     } catch {
       remembered = whole; // the page's variable holds it
     }
+    paint(veiled);
     changed();
   };
   parts.step.onclick = () => choose(false);
