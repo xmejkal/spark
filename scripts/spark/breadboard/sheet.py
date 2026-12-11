@@ -68,7 +68,7 @@ Read, _read_build, _drawing_inputs = planned_layout.Read, planned_layout.read_bu
 _plan_layout, PlannedLayout, _plan_once = planned_layout.plan_layout, planned_layout.PlannedLayout, planned_layout.plan_once
 
 
-#: The key of built-from.json that holds the breadboard's layout edits the sheet drew (P1413).
+#: The key of built-from.json that holds the breadboard's layout edits the sheet drew (P1413): `planned_layout.breadboard_edits`.
 BUILT_FROM_EDITS = "layout_edits"
 
 

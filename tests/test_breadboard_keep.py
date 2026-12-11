@@ -418,7 +418,7 @@ class TheBuiltFromEditsTest(unittest.TestCase):
         self.assertEqual(self.recorded(project)[sheet.BUILT_FROM_EDITS],
                          {"parts": [{"part": "TactileButton", "pin": "1.l", "hole": "28t.e", "turn": 90}]})
 
-    def test_no_layout_record_gives_no_parts(self):
+    def test_no_layout_record_records_no_parts(self):
         self.assertEqual(self.recorded(new_project(FULL))[sheet.BUILT_FROM_EDITS], {"parts": []})
 
     def test_a_perfboard_entry_is_not_in_the_record(self):

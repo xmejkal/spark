@@ -5469,7 +5469,7 @@ class TheSheetEditsTest(FlowTest):
         said, code = show(project)
         return said, code, {phase["phase"]: (phase["status"], phase["says"]) for phase in said["data"]["phases"]}["breadboard"]
 
-    def test_an_edit_after_the_build_makes_the_sheet_stale_and_the_next_is_the_edit_s_build_step(self):
+    def test_an_edit_after_the_build_makes_the_sheet_stale_and_its_next_is_the_build_the_edit_names(self):
         from spark.flow import sheet_reading
         project = self.built_with_the_record()
         self.assertEqual(self.the_breadboard(project)[2], (None, [flow_codes.SHEET_NOT_JUDGED_MESSAGE]))
@@ -5477,6 +5477,10 @@ class TheSheetEditsTest(FlowTest):
         said, code, breadboard = self.the_breadboard(project)
         self.assertEqual((breadboard, said["data"]["stands_at"]), (("stale", [sheet_reading.EDITS_NOT_DRAWN_MESSAGE]), "breadboard"))
         self.assertEqual(said["next"][0], written["next"][1])
+
+    def test_an_undo_back_to_the_drawn_edits_makes_the_sheet_current_again(self):
+        project = self.built_with_the_record()
+        self.edit(project, "edit", *self.MOVE)
         self.edit(project, "undo")
         self.assertEqual(self.the_breadboard(project)[2], (None, [flow_codes.SHEET_NOT_JUDGED_MESSAGE]))
 
