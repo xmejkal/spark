@@ -386,6 +386,17 @@ class TheMatchReadsThePicksTest(unittest.TestCase):
         line = next(line for line in self.text("--match") if "x-soil (catalog)" in line)
         self.assertTrue(line.lstrip().startswith("to get"), line)
 
+    def test_a_to_get_line_says_what_this_project_holds_of_it(self):
+        # P1869: the screen says "N held by this project" beside To get, so the text line says it too
+        (self.home / "drawer" / "probe.json").write_text(json.dumps({"schema": 1, "label": "soil probe", "count": 0, "is": {"part": "x-soil"}}))
+        self.with_needs([{"id": "soil", "does": "sense", "what": "soil-moisture"}])
+        run(["--pick", str(self.project), "soil=x-soil"])
+        (self.home / "drawer" / "probe.json").write_text(json.dumps({"schema": 1, "label": "soil probe", "count": 0, "is": {"part": "x-soil"},
+                                                                     "used_in": {"plant-alarm": 1}}))  # a hold the pick did not write
+        (self.home / "projects.json").write_text(json.dumps({"plant-alarm": str(self.project.resolve())}))
+        line = next(line for line in self.text("--match") if "x-soil (catalog)" in line)
+        self.assertIn("to get (1 held by this project)", line)
+
     def test_a_many_count_a_hold_with_no_pick_and_a_part_nobody_holds(self):
         (self.home / "drawer" / "buttons.json").write_text(json.dumps({"schema": 1, "label": "a bag of buttons", "count": "many",
                                                                         "is": {"part": "tactile-button"}, "used_in": {"plant-alarm": 1}}))
@@ -1434,6 +1445,7 @@ class ThePicksTest(unittest.TestCase):
         said, _ = run(["--match", str(self.project)])
         soil = [c for c in said["data"]["needs"][0]["candidates"] if c["id"] == "x-soil"][0]
         self.assertEqual((said["data"]["needs"][0]["need"], soil["owned"], soil["free"]), ("soil", 8, 7))
+        self.assertEqual(soil["held_here"], 1)
 
     def test_a_need_the_pick_does_not_name_keeps_its_pick_and_its_reservation(self):
         run(["--pick", str(self.project), "soil=x-soil"])
