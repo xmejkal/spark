@@ -2341,10 +2341,10 @@ class ThePartsNeedsTest(FlowTest):
     TO_GET = "You have none, so it goes on the list to get."
 
     def pick_lines(self, pick):
-        """The lines of the one need `soil` that picks `pick`, and the parts phase's status (P1869)."""
+        """The lines of the one need `soil` that picks `pick`, but the refused picks' line, and the parts phase's status (P1869)."""
         said, _ = show(with_needs(Path(tempfile.mkdtemp()) / "plant-alarm", [
             {"id": "soil", "does": "sense", "what": "soil-moisture", "pick": [pick]}]))
-        return need_says(said, "soil"), statuses(said)["parts"]
+        return [line for line in need_says(said, "soil") if not line.startswith("Not shown")], statuses(said)["parts"]
 
     def test_a_pick_you_own_none_of_says_to_get_under_its_need_and_the_phase_stays_ok(self):
         self.a_part("x-none", {"count": 0})
