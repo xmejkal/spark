@@ -702,6 +702,15 @@ class ABusWithNoDedicatedPinsGoesAnywhereTest(unittest.TestCase):
         gpio = {a["signal"]: a["gpio"] for a in placed}
         self.assertNotEqual(gpio["A_SDA"], gpio["B_SDA"])
 
+    def test_a_bus_split_onto_two_pins_by_disjoint_needs_says_so(self):
+        signals = [{"name": "A_SDA", "bus": "i2c", "line": "SDA", "needs": ["wake"]},
+                   {"name": "B_SDA", "bus": "i2c", "line": "SDA", "needs": ["adc"]}]
+        placed, _ = pin_assigner.assign(board(), signals)
+        why = next(a["why"] for a in placed if a["signal"] == "B_SDA")
+        self.assertIn("split", why)
+        self.assertIn("A_SDA", why)
+        self.assertNotIn("any pin serves", why)
+
     def test_the_vocabulary_is_the_parts_librarys(self):
         from spark.sourcing import part_rules
         self.assertIs(pin_assigner.BUS_LINES, part_rules.BUSES)

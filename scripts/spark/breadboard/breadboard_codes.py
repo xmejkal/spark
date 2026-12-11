@@ -85,8 +85,8 @@ CODES[JUMPER_HOLES] = JUMPER_HOLES.meaning
 #: A point that joins a ground pin and a pin on another rail (P1610): wired as one point it shorts that supply, so no sheet.
 POWER_JOINED_TO_GROUND = Code(
     "power_joined_to_ground", "one point of the circuit joins a ground pin and a pin on another rail: wired as one point, "
-    "it shorts that supply", "correct the rail of the pin the sentence names in its part or board record (power[].rail, "
-    "power_pads), then build again")
+    "it shorts that supply", "decide which of the two named pins is wrong: the ground pin, or the pin on the other rail. "
+    "Correct that pin's rail in its record (power[].rail, power_pads), then build again")
 CODES[POWER_JOINED_TO_GROUND] = POWER_JOINED_TO_GROUND.meaning
 #: A jumper whose path the router finds none for (P1513, `wire_routing.NO_WAY`): the sheet does not draw it, so the plan says so
 #: as a problem, and an edit that makes one is refused (P1617). The code's fix is the one for a jumper with no part named.

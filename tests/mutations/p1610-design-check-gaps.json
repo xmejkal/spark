@@ -52,5 +52,11 @@
   "name": "a shared pin is reused without its needs",
   "find": "needs <= capability_of(board, first[\"gpio\"])",
   "replace": "True"
+ },
+ {
+  "file": "scripts/spark/design/pin_assigner.py",
+  "name": "a split bus is told as any pin serves",
+  "find": "    if first:\n        return BUS_LINE_SPLIT_WHY",
+  "replace": "    if False:\n        return BUS_LINE_SPLIT_WHY"
  }
 ]

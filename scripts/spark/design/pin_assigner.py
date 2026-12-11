@@ -253,7 +253,8 @@ def board_dedicates_pins_to(board, bus):
 
 
 #: The reason of a bus line that shares the pin of the first device on the same bus, on a board that labels none (P1610).
-MATRIX_LINE_SHARED_WHY = "on the same pin as %s, shared with everything else on the %s bus"
+BUS_LINE_SHARED_WHY = "on the same pin as %s, shared with everything else on the %s bus"
+BUS_LINE_SPLIT_WHY = "the %s bus is split: the pin of %s lacks what this line needs, so it has a pin of its own; "
 #: Value: the pin map `assign` works out. `assignments` holds one dict per placed signal (signal, pin, gpio, why, roles), and
 #: `leftover` the free pins by label. It unpacks as `assignments, leftover`. The pin map as a module the firmware imports is
 #: another thing: `pin_module`'s text, in a PinModuleResult. The board is not the map's, so `render` and `pin_module` take it.
@@ -350,7 +351,7 @@ def assign(board, signals):
         # A shared line (SDA, SCL, SCK, MOSI, MISO) on a bus this board does not label reuses the pin of the bus's first device (P1610)
         first = next((a for a in assignments if bus_holders.get(a["gpio"]) == (signal.get("bus"), signal.get("line"))), None)
         if first and needs <= capability_of(board, first["gpio"]):
-            assignments.append(dict(first, signal=signal["name"], why=MATRIX_LINE_SHARED_WHY % (first["signal"], signal["bus"].upper())))
+            assignments.append(dict(first, signal=signal["name"], why=BUS_LINE_SHARED_WHY % (first["signal"], signal["bus"].upper())))
             continue
         usable = {label: pin for label, pin in available.items()
                   if pin["gpio"] not in taken_gpio and needs <= pin["can"]}
@@ -364,7 +365,7 @@ def assign(board, signals):
         pin = dict(usable[label], free=usable)
         taken_gpio |= joined.holds(label)
         why = _why(needs, pin)
-        why = _any_pin_why(board, signal, why)
+        why = _any_pin_why(board, signal, why, first)
         if signal.get("line") in SHARED_LINES:
             bus_holders[pin["gpio"]] = (signal["bus"], signal["line"])
         assignments.append({
@@ -376,8 +377,10 @@ def assign(board, signals):
     return PinMap(assignments, leftover)
 
 
-def _any_pin_why(board, signal, why):
-    """`why`, with the reason a select or a bus line went to any pin put before it."""
+def _any_pin_why(board, signal, why, first):
+    """`why`, with the reason a select or a bus line went to a pin of its own put before it; `first` is the bus's holder."""
+    if first:
+        return BUS_LINE_SPLIT_WHY % (signal["bus"].upper(), first["signal"]) + why
     if signal.get("line") == "SS" and board_dedicates_pins_to(board, signal.get("bus", "")):
         return "a chip select — every SPI device has its own, and the board's SS pin is taken, so any pin serves; " + why
     if signal.get("bus") and signal.get("line"):

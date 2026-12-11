@@ -395,8 +395,9 @@ def check_i2c_rise_time(board, buses, bus_hz, capacitance_pf):
                     if not (isinstance(ohms, (int, float)) and not isinstance(ohms, bool) and ohms > 0)]
         if unusable:
             findings.append(Finding(
-                "i2c-rise-time", line, "%s has no usable resistance, so the rise time was not checked"
-                % ", ".join(unusable), fix="state the resistor's value in the board", severity=COULD_NOT_RUN))
+                "i2c-rise-time", line, "%s is 0 ohm or has no value, so the rise time was not checked"
+                % ", ".join(unusable), fix="give each named resistor a `resistance` above 0 ohm in the built circuit.json "
+                "(it comes from the design that placed it), then build again", severity=COULD_NOT_RUN))
             continue
         # Parallel pull-ups pull harder, so the effective resistance is what matters.
         effective = 1 / sum(1 / ohms for _, ohms in pullups)
