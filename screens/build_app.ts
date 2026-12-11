@@ -10,7 +10,7 @@ const out = resolve(process.argv[2] ?? join(here, "app"));
 process.chdir(here); // the bundle names each source by its path from the cwd, so the bytes must not depend on it
 const sha = (path: string): string => createHash("sha256").update(readFileSync(join(here, path))).digest("hex");
 
-const built = await Bun.build({ entrypoints: [join(here, "src/app.ts")], target: "browser" });
+const built = await Bun.build({ entrypoints: [join(here, "src/app.ts")], target: "browser", minify: true }); // minified: three fits P1887's 1.5 MB
 if (!built.success) {
   console.error(built.logs.join("\n"));
   process.exit(1);
@@ -36,7 +36,11 @@ writeFileSync(
     .replace("<!--APP_SCRIPT-->", () => "<script>" + script + "</script>"),
 );
 
-const sources = [...readdirSync(join(here, "src")).sort().map((name) => "src/" + name), "shells/app.html", "shells/viewer.css", "../scripts/spark/flow/stations.css", "build_app.ts"];
+const sources = [...readdirSync(join(here, "src")).sort().map((name) => "src/" + name), "shells/app.html", "shells/viewer.css", "../scripts/spark/flow/stations.css", "build_app.ts", "package.json", "bun.lock"];
 const bundle = createHash("sha256").update(readFileSync(join(out, "viewer.html"))).digest("hex");
-const manifest = { bun: Bun.version, bundle, sources: Object.fromEntries(sources.map((path) => [path, sha(path)])), packages: [] };
+// Each dependency the bundle may hold, at the version installed in node_modules (bun install --frozen-lockfile).
+const installed = (name: string) => JSON.parse(readFileSync(join(here, "node_modules", name, "package.json"), "utf8"));
+const pins: Record<string, string> = JSON.parse(readFileSync(join(here, "package.json"), "utf8")).dependencies;
+const packages = Object.keys(pins).sort().map((name) => ({ name, version: installed(name).version, license: installed(name).license }));
+const manifest = { bun: Bun.version, bundle, sources: Object.fromEntries(sources.map((path) => [path, sha(path)])), packages };
 writeFileSync(join(out, "viewer.sources.json"), JSON.stringify(manifest, null, 2) + "\n");

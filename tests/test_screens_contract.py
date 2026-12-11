@@ -205,12 +205,18 @@ class TheAppBundleIsCurrentTest(unittest.TestCase):
 
     def test_the_sources_are_the_ones_the_bundle_was_built_from(self):
         sources = self.manifest()["sources"]
-        on_disk = sorted(["src/" + path.name for path in (SCREENS / "src").iterdir()] + ["shells/app.html", "shells/viewer.css", "../scripts/spark/flow/stations.css", "build_app.ts"])
+        on_disk = sorted(["src/" + path.name for path in (SCREENS / "src").iterdir()] + ["shells/app.html", "shells/viewer.css", "../scripts/spark/flow/stations.css", "build_app.ts", "package.json", "bun.lock"])
         self.assertEqual(sorted(sources), on_disk, "a source was added or removed; rebuild with: %s" % REBUILD)
         for name, digest in sources.items():
             with self.subTest(source=name):
                 self.assertEqual(hashlib.sha256((SCREENS / name).read_bytes()).hexdigest(), digest,
                                  "%s changed after the bundle was built; rebuild with: %s" % (name, REBUILD))
+
+    def test_the_manifest_names_each_package_at_its_pin(self):
+        """P1889: the bundle holds three, so the manifest names each dependency of screens/package.json, at its exact pin, with its license."""
+        pins = json.loads((SCREENS / "package.json").read_text())["dependencies"]
+        self.assertEqual([(each["name"], each["version"]) for each in self.manifest()["packages"]], sorted(pins.items()))
+        self.assertTrue(all(each["license"] for each in self.manifest()["packages"]))
 
     def test_the_app_holds_the_one_stylesheet(self):
         self.assertIn((SCREENS / "shells" / "viewer.css").read_text(), (APP / "viewer.html").read_text())

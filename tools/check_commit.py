@@ -121,11 +121,22 @@ SCREENS_TOOLS = ("bun", "tsc")
 NO_SCREENS_TOOL_LINE = "could not run: the story run holds %s, which runs the viewer's tests with bun and its types with tsc, and %s is not installed"
 
 
-def screens_refusal(story, which=shutil.which):
+#: P1889: the viewer's bundle and tests import three, which git does not carry; a full run and a sweep hold the test too.
+NO_SCREENS_PACKAGES_LINE = ("could not run: the run holds %s, which builds the viewer with three, and screens/node_modules has no three: "
+                            "run bun install --frozen-lockfile in screens/")
+
+
+def screens_refusal(story, which=shutil.which, modules=None):
     """The line that stops the gate when `story` is a story run that holds SCREENS_TEST and `which` (a test's swap) finds
-    one of SCREENS_TOOLS missing, else None."""
+    one of SCREENS_TOOLS missing, else None. With bun found, a run that holds SCREENS_TEST (a story run that names it,
+    a quick run or a full run, `story` None) also stops when `modules` (screens/node_modules, a test's swap) holds no three."""
     missing = [name for name in SCREENS_TOOLS if which(name) is None] if story is not None and SCREENS_TEST in story.modules else []
-    return NO_SCREENS_TOOL_LINE % (SCREENS_TEST, missing[0]) if missing else None
+    if missing:
+        return NO_SCREENS_TOOL_LINE % (SCREENS_TEST, missing[0])
+    holds = story is None or story.run_word() != story_tests.RUN_STORY or SCREENS_TEST in story.modules  # a quick run is the whole suite
+    if holds and which("bun") is not None and not ((modules or ROOT / "screens" / "node_modules") / "three").is_dir():
+        return NO_SCREENS_PACKAGES_LINE % SCREENS_TEST
+    return None
 
 
 #: The test module that starts the MCP server and speaks JSON-RPC to it (P1302): it skips a missing venv, and a skip is no pass.
@@ -256,10 +267,11 @@ def lend_node_modules(tree):
     committed lockfile names. `check_spine` lends `node_modules` to its build directory for exactly
     the same reason.
     """
-    installed = ROOT / "tools" / "circuit-to-wokwi" / "node_modules"
-    borrower = tree / "tools" / "circuit-to-wokwi"
-    if installed.is_dir() and borrower.is_dir() and not (borrower / "node_modules").exists():
-        (borrower / "node_modules").symlink_to(installed)
+    for package in ("tools/circuit-to-wokwi", "screens"):  # screens: three, for the viewer's bundle (P1889)
+        installed = ROOT / package / "node_modules"
+        borrower = tree / package
+        if installed.is_dir() and borrower.is_dir() and not (borrower / "node_modules").exists():
+            (borrower / "node_modules").symlink_to(installed)
 
 
 def code_lines(source):

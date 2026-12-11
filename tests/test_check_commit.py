@@ -212,6 +212,19 @@ class TheGateNeedsBunAndTscForTheViewerTest(unittest.TestCase):
         self.assertIsNone(check_commit.screens_refusal(self.story("test_core"), lambda _name: None))
         self.assertIsNone(check_commit.screens_refusal(None, lambda _name: None), "the full run")
 
+    def test_without_three_installed_every_run_that_holds_the_contract_test_could_not_run(self):
+        """P1889: the bundle's rebuild and the viewer's tests import three from screens/node_modules, which git does not carry."""
+        empty = Path(tempfile.mkdtemp())
+        found = lambda name: "/bin/" + name  # noqa: E731
+        for story in (self.story("test_screens_contract"), None):
+            with self.subTest(full_run=story is None):
+                self.assertEqual(check_commit.screens_refusal(story, found, empty),
+                                 "could not run: the run holds test_screens_contract, which builds the viewer with three, and "
+                                 "screens/node_modules has no three: run bun install --frozen-lockfile in screens/")
+        (empty / "three").mkdir()
+        self.assertIsNone(check_commit.screens_refusal(None, found, empty))
+        self.assertIsNone(check_commit.screens_refusal(self.story("test_core"), found, Path(tempfile.mkdtemp())))
+
 
 class TheGateNeedsTheMcpVenvForTheServerTest(unittest.TestCase):
     """P1302: test_mcp_server skips a missing venv, and a skip is no pass, so a story run that holds it stops."""

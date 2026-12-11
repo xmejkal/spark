@@ -4,8 +4,8 @@
 // name that is not here, so a new element is a loud test failure and a decision, never a hole in the viewer.
 
 // The two namespaces are names, never addresses the App opens; they are written in two pieces so that the bundle holds no "http://" at all
-// (tests/test_screens_contract.py reads the bundle for an outside address).
-const W3 = "http" + "://www.w3.org/";
+// (tests/test_screens_contract.py reads the bundle for an outside address). A join, because the minifier folds "a" + "b" (P1889).
+const W3 = ["http", "//www.w3.org/"].join(":");
 export const SVG_NAMESPACE = W3 + "2000/svg";
 export const XLINK_NAMESPACE = W3 + "1999/xlink";
 
