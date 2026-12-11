@@ -1,0 +1,20 @@
+[
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "an idea with a goal is the not-done one",
+  "find": "name == flow_codes.IDEA and phase.status is None",
+  "replace": "name == flow_codes.IDEA and phase.status is not None"
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "a not-done station keeps the done place",
+  "find": "\"place\": flow_codes.LATER_PLACE if note == flow_codes.NOT_DONE_NOTE else place",
+  "replace": "\"place\": place"
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "a not-done station keeps its done words",
+  "find": "if station[\"note\"] == flow_codes.NOT_DONE_NOTE:  # P1965",
+  "replace": "if False:  # P1965"
+ }
+]
