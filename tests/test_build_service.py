@@ -421,8 +421,9 @@ class ABoardWithNoWokwiPartInTheFullBuildTest(unittest.TestCase):
         stages, requirements = self.rails_project()
         entries = kept_files.keep_all(stages, self.workdir, kept_files.KeepAsked(str(requirements), self.project, None), FakeTscircuitExport())
         (entry,) = self.rules_entries(entries)
-        self.assertEqual((entry["file"], entry["did"], entry["why"]), (str(self.project / ".spark" / "rules.json"), "merged", kept_files.RAILS_WHY % "GND, V33"))
-        self.assertIn("physics.rails", entry["why"])
+        self.assertEqual((entry["file"], entry["did"]), (str(self.project / ".spark" / "rules.json"), "merged"))
+        self.assertTrue(entry["why"].startswith("the power rails (GND, V33) and the other rules named from this build"), entry["why"])
+        self.assertIn("To change them, edit physics.rails", entry["why"])
         self.assertEqual(sorted(json.loads((self.project / ".spark" / "rules.json").read_text())["physics"]["rails"]), ["GND", "V33"])
 
     def test_a_requirements_file_that_would_not_read_is_a_note_in_the_entry(self):
