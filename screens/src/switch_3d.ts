@@ -4,7 +4,7 @@
 import { type Board3d, board3dOf } from "./board_3d";
 import type { Preview } from "./envelope";
 import type { Scene } from "./scene";
-import type { Renderer3d } from "./viewer_3d";
+import type { Renderer3d, View3d } from "./viewer_3d";
 
 // How far Turn left and Turn right turn the board, in degrees, and how much nearer Zoom in brings it: a look, no size.
 const TURN_DEGREES = 30;
@@ -82,8 +82,9 @@ export function leave3d(parts: Switch3d, renderer: Renderer3d): void {
 }
 
 // Wire the switch to a newly drawn scene. A 3D view that was on stays on and draws the new scene, unless this scene has no 3D: then it goes back
-// to 2D. onclick, not addEventListener, so the next wiring replaces the handlers of the last scene.
-export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | null, renderer: Renderer3d, canDraw: () => boolean): void {
+// to 2D. onclick, not addEventListener, so the next wiring replaces the handlers of the last scene. `view` is the step's view now (P1948); the
+// returned `follow` draws it again when the step changes: only with 3D on and its mesh built (never while a show is pending).
+export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | null, renderer: Renderer3d, canDraw: () => boolean, view: () => View3d): () => void {
   let board: Board3d | null;
   try {
     board = board3dOf(scene);
@@ -93,7 +94,7 @@ export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | n
   const drawable = board !== null;
   if (board) parts.caption.textContent = captionOf(board, parts.caption.dataset);
   const was = pressed(parts.on);
-  const why = preview ? parts.control.dataset.preview : drawable ? undefined : parts.control.dataset.breadboardOnly;
+  const why = preview && !preview.written ? parts.control.dataset.preview : drawable ? undefined : parts.control.dataset.breadboardOnly;
   parts.control.hidden = false;
   parts.on.setAttribute("aria-disabled", String(why !== undefined)); // aria-disabled only: 3D stays in the tab order and says why it is off
   parts.reason.hidden = why === undefined;
@@ -101,6 +102,13 @@ export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | n
 
   const flat = (): void => leave3d(parts, renderer);
   const cannot = (): void => cannot3d(parts);
+  let showing = false; // a show is pending: the step is drawn when it ends, once
+  // The step: the caption names only the parts placed by it, then the renderer draws the plate and lights the meshes.
+  const look = async (): Promise<void> => {
+    const now = view();
+    if (board) parts.caption.textContent = captionOf({ ...board, parts: board.parts.filter((part) => now.step.parts.includes(part.id)) }, parts.caption.dataset);
+    await renderer.step(now);
+  };
   const deep = async (): Promise<void> => {
     press(parts, true);
     parts.body.setAttribute("data-view3d", "on");
@@ -109,8 +117,12 @@ export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | n
     parts.none.hidden = true;
     parts.view.hidden = false;
     try {
+      showing = true;
       await renderer.show(scene);
+      showing = false;
+      if (pressed(parts.on)) await look(); // 2D may have been pressed while the show was pending
     } catch {
+      showing = false;
       cannot(); // a browser that taints the plate's canvas (Safari, not checked) or a lost context
     }
   };
@@ -128,4 +140,8 @@ export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | n
   parts.farther.onclick = () => renderer.zoom(1 / ZOOM_STEP);
   if (was && why === undefined) void deep();
   else if (was) flat();
+  return () => {
+    if (!pressed(parts.on) || showing || parts.view.hidden === true) return;
+    look().catch(cannot);
+  };
 }

@@ -4,7 +4,8 @@ import { join } from "node:path";
 import type { Preview } from "../src/envelope";
 import { type Scene, sceneOf } from "../src/scene";
 import { cannot3d, type Switch3d, wireSwitch3d } from "../src/switch_3d";
-import type { Renderer3d } from "../src/viewer_3d";
+import { step3dAt } from "../src/board_3d";
+import type { Renderer3d, View3d } from "../src/viewer_3d";
 
 const fixture = (name: string): Scene =>
   sceneOf(JSON.parse(readFileSync(join(import.meta.dir, "fixtures", name + ".scene.json"), "utf8")));
@@ -41,12 +42,18 @@ const shell = () => {
     farther: button(),
   };
 };
-const fake = (fails = false) => {
+const fake = (fails = false, gate?: Promise<void>) => {
   const calls: string[] = [];
+  const views: View3d[] = [];
   const renderer: Renderer3d = {
     show: async () => {
       calls.push("show");
+      if (gate) await gate;
       if (fails) throw new Error("tainted");
+    },
+    step: async (view) => {
+      calls.push("step");
+      views.push(view);
     },
     turn: (degrees) => void calls.push("turn " + degrees),
     fromAbove: () => void calls.push("fromAbove"),
@@ -54,15 +61,17 @@ const fake = (fails = false) => {
     zoom: (factor) => void calls.push("zoom " + factor),
     clear: () => void calls.push("clear"),
   };
-  return { renderer, calls };
+  return { renderer, calls, views };
 };
+let at = 3; // the step the walk is at
+const view = (): View3d => ({ step: step3dAt(breadboard, at, false, 9), picture: {} as Element, line: `Step ${at} of 9` });
 const settle = () => new Promise((done) => setTimeout(done, 0));
 const press = async (b: Button) => {
   await b.onclick!();
   await settle();
 };
 const wire = (parts: ReturnType<typeof shell>, scene: Scene, shown: Preview | null, renderer: Renderer3d, canDraw = true) =>
-  wireSwitch3d(parts as unknown as Switch3d, scene, shown, renderer, () => canDraw);
+  wireSwitch3d(parts as unknown as Switch3d, scene, shown, renderer, () => canDraw, view);
 
 describe("wireSwitch3d", () => {
   test("a breadboard with no preview shows the switch, both buttons free", () => {
@@ -115,7 +124,7 @@ describe("wireSwitch3d", () => {
     await press(parts.on);
     expect([parts.body.attributes["data-view3d"], parts.stage.hidden, parts.view.hidden, parts.none.hidden, parts.on.attributes["aria-pressed"]]).toEqual(["on", false, false, true, "true"]);
     for (const tool of [parts.left, parts.right, parts.above, parts.reset, parts.nearer, parts.farther]) await press(tool);
-    expect(calls).toEqual(["show", "turn 30", "turn -30", "fromAbove", "reset", "zoom 0.8", "zoom 1.25"]);
+    expect(calls).toEqual(["show", "step", "turn 30", "turn -30", "fromAbove", "reset", "zoom 0.8", "zoom 1.25"]);
   });
 
   test("a renderer that throws shows the no-3D state", async () => {
@@ -131,7 +140,7 @@ describe("wireSwitch3d", () => {
     wire(parts, breadboard, null, renderer);
     await press(parts.on);
     await press(parts.off);
-    expect(calls).toEqual(["show", "clear"]);
+    expect(calls).toEqual(["show", "step", "clear"]);
     expect([parts.body.attributes["data-view3d"], parts.stage.hidden]).toEqual([undefined, true]);
   });
 
@@ -142,11 +151,11 @@ describe("wireSwitch3d", () => {
     await press(parts.on);
     wire(parts, breadboard, null, renderer);
     await settle();
-    expect(calls).toEqual(["show", "show"]);
+    expect(calls).toEqual(["show", "step", "show", "step"]);
     expect(parts.body.attributes["data-view3d"]).toBe("on");
     wire(parts, breadboard, preview, renderer);
     await settle();
-    expect(calls).toEqual(["show", "show", "clear"]);
+    expect(calls).toEqual(["show", "step", "show", "step", "clear"]);
     expect([parts.body.attributes["data-view3d"], greyed(parts.on)]).toEqual([undefined, true]);
   });
 
@@ -160,10 +169,76 @@ describe("wireSwitch3d", () => {
   });
 });
 
-test("while the 3D stage is shown, a key does not step the hidden flat board", () => {
+describe("the 3D view follows the step (P1948)", () => {
+  test("show draws the step's view once; follow draws it again only while 3D is on", async () => {
+    const parts = shell();
+    const { renderer, calls, views } = fake();
+    const follow = wire(parts, breadboard, null, renderer);
+    follow();
+    expect(calls).toEqual([]); // 3D is off
+    await press(parts.on);
+    expect(calls).toEqual(["show", "step"]);
+    at = 6;
+    follow();
+    await settle();
+    expect(calls).toEqual(["show", "step", "step"]);
+    expect(views.map((v) => v.line)).toEqual(["Step 3 of 9", "Step 6 of 9"]);
+    await press(parts.off);
+    follow();
+    expect(calls).toEqual(["show", "step", "step", "clear"]);
+  });
+
+  test("follow does nothing while a show is pending, and the step is drawn once when it ends", async () => {
+    const parts = shell();
+    let open!: () => void;
+    const { renderer, calls } = fake(false, new Promise<void>((done) => (open = done)));
+    const follow = wire(parts, breadboard, null, renderer);
+    const pending = parts.on.onclick!();
+    follow();
+    expect(calls).toEqual(["show"]);
+    open();
+    await pending;
+    expect(calls).toEqual(["show", "step"]);
+  });
+
+  test("a leave of 3D during a pending show draws no step", async () => {
+    const parts = shell();
+    let open!: () => void;
+    const { renderer, calls } = fake(false, new Promise<void>((done) => (open = done)));
+    wire(parts, breadboard, null, renderer);
+    const pending = parts.on.onclick!();
+    await parts.off.onclick!();
+    open();
+    await pending;
+    expect(calls).toEqual(["show", "clear"]);
+  });
+
+  test("a step that fails shows the no-3D state", async () => {
+    const parts = shell();
+    const { renderer } = fake();
+    wire(parts, breadboard, null, { ...renderer, step: async () => Promise.reject(new Error("tainted")) });
+    await press(parts.on);
+    expect([parts.none.hidden, parts.view.hidden]).toEqual([false, true]);
+  });
+
+  test("the caption names only the parts placed by the step", async () => {
+    const unshaped = { ...breadboard, parts: breadboard.parts!.map((part) => ({ ...part, family: undefined })) };
+    const flat = shell();
+    at = 2;
+    wire(flat, unshaped, null, fake().renderer);
+    await press(flat.on);
+    expect(flat.caption.textContent).toBe("Turn. Flat: 6x6 mm tactile push button. Guesses.");
+    at = 3;
+  });
+
+  test("a written preview keeps 3D available: its marks stay in the plate", () => {
+    const parts = shell();
+    wire(parts, breadboard, { ...preview, written: true }, fake().renderer);
+    expect([greyed(parts.on), parts.reason.hidden]).toEqual([false, true]);
+  });
+});
+
+test("in 3D the arrows step the walk: the key handler has no 3D guard", () => {
   const source = readFileSync(join(import.meta.dir, "..", "src", "screen.ts"), "utf8");
-  const handler = source.slice(source.indexOf("doc.onkeydown = (e) =>"));
-  const guard = handler.indexOf('getElementById("stage3d")?.hidden === false) return');
-  expect(guard).toBeGreaterThan(0);
-  expect(guard).toBeLessThan(handler.indexOf("go(-1)"));
+  expect(source.slice(source.indexOf("doc.onkeydown = (e) =>"))).not.toContain("stage3d");
 });
