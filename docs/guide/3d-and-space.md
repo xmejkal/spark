@@ -112,6 +112,9 @@ only as a separate program that the person installed. No vendor file and no mode
 
 ## The order
 
+The releases of 3D are in [the release plan of 2026-12-11](../discovery/2026-12-11-p1197-3d-releases/plan.md). Where it
+differs from the steps below, it holds.
+
 0. **Now, before the MVP walk ends:** this page, and the spike P1551 on the next free slot of the spark lane.
 1. **With the viewers release (P1438 #2060):** the perfboard's goal, cut and fit answer, the mount choice, the
    perfboard that turns in 3D. These need no CAD tool.
@@ -168,6 +171,11 @@ only as a separate program that the person installed. No vendor file and no mode
 | [P1887](https://github.com/xmejkal/spark/issues/2701) | spike: spark's scene in 3D inside Claude Desktop | Idea | 1 |
 | [P1888](https://github.com/xmejkal/spark/issues/2702) | spike: three entries of a shared model store | Idea | 4 |
 | [P1889](https://github.com/xmejkal/spark/issues/2703) | a realistic 3D view of the breadboard and the perfboard | Idea | 1 |
+| [P1890](https://github.com/xmejkal/spark/issues/2707) | spike: a case and a shaped shell from a project's layout | Idea | 3 |
+| [P1891](https://github.com/xmejkal/spark/issues/2708) | the scene's keys for a 3D view | Idea | 1 |
+| [P1892](https://github.com/xmejkal/spark/issues/2709) | one breadboard record for the sheet and the 3D view | Idea | 1 |
+| [P1893](https://github.com/xmejkal/spark/issues/2710) | true 3D shapes for basic parts | Idea | 1 |
+| [P1894](https://github.com/xmejkal/spark/issues/2711) | 3D wires and solder | Idea | 1 |
 | [PR #2129](https://github.com/xmejkal/spark/pull/2129) | P1497's finding: two faces, several boards, a scene ready for 3D | draft | 1 |
 
 ## Keep it current
