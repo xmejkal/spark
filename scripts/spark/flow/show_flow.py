@@ -299,7 +299,7 @@ for a status that is not ok), word (its status word) and note_says (its note's w
 is the now sentence for a screen that draws the step's button, or null when the sentence has none. The core speaks to a chat and a terminal, and the
 `--web` page has neither (P1733): data.guide.now.says_on_page is the now sentence in the page's own words (absent where the page has none yet), and
 data.guide.now.heading_on_page its head with no actor. The `--web` server puts each in the place of its key (`host_words.on_page`); the CLI and stdio keep both
-keys beside the chat's words, and so do data.guide.now.design_checks_on_page and data.guide.no_open_phase_on_page. data.guide.now.open_questions (P1118) names the keys that .spark/research-replies.json holds with no value, and open_questions_on_page says it with no key. flow.py show runs no offer."""
+keys beside the chat's words, and so do data.guide.now.design_checks_on_page and data.guide.no_open_phase_on_page. data.guide.now.open_questions (P1118) names the keys that .spark/research-replies.json holds with no value, and open_questions_on_page says it with no key. A layout edit after the build makes the breadboard stale, and its next step is the build (P1413). flow.py show runs no offer."""
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder (default: here)"), COMMON_ARGUMENTS["json"])
     effects = (READS,)
     data_keys = ("phases", "stands_at", "fingerprint", "guide", "deploy", "name", "title", "stamp", "artifact", "goal")

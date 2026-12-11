@@ -22,7 +22,9 @@ one slipping puts the close at risk. The close ends with the time it was written
 
 The status also shows a view of the release (P1838), from the same board read, with no new query: `next:`, the
 release's done count and open cards, the cards filed since the last close with the bugs found, and the last walk of each
-phase from `walks.jsonl` in the store (P1839 writes it). Each block that cannot run says so alone.
+phase from `walks.jsonl` in the store (P1839 writes it). Each block that cannot run says so alone. Two lines more (P1847):
+`later:`, one line for each version slice after the release's with its open cards, and `gaps:`, the phases whose last walk
+is missing or did not pass; neither says that a phase works.
 """
 
 import argparse
@@ -79,8 +81,15 @@ def age(iso, today):
     return (today - dt.date.fromisoformat(iso[:10])).days
 
 
+#: A P-number and the colon or dash after it (P1847): "P1610: three checks" is cut to "P1610"; a title with no P-number
+#: ("Later: a stranger's first install") is cut only at the dash.
+_P_TITLE = re.compile(r"(P\d+\w*)(?:: | — )")
+
+
 def _short(item):
-    return "%s (#%s)" % (item["content"]["title"].split(" — ")[0], item["content"]["number"])
+    title = item["content"]["title"]
+    found = _P_TITLE.match(title)
+    return "%s (#%s)" % (found.group(1) if found else title.split(" — ")[0], item["content"]["number"])
 
 
 def _flight_marks(item):
@@ -265,10 +274,36 @@ def release_lines(items, today):
     elif left:
         nxt = "next: every open card of the release waits: " + ", ".join(words)
     else:
-        nxt = ("next: every card of %s is Done — the PO walks it from the idea to a blinking LED, then tags it"
+        nxt = ("next: every card of %s is Done — the PO walks it on his bench, then tags it"
                % check_backlog.RELEASE_SLICE)
     return [nxt, "release %s: %d of %d done" % (check_backlog.RELEASE_SLICE, len(release) - len(left), len(release)),
             "  open: " + (", ".join(words) or "nothing")]
+
+
+#: The version at the head of a slice's name, "v0.12 Architecture" (P1847); `match`, never `search`.
+VERSION = re.compile(r"v(\d+)\.(\d+) ")
+
+
+def _version(name):
+    """A slice's version as numbers, (0, 12), or None for a name with no version at its head."""
+    found = VERSION.match(name or "")
+    return tuple(map(int, found.groups())) if found else None
+
+
+def later_lines(items):
+    """
+    One line for each version slice after the release's, in version order (P1847): its open cards, counted as the release
+    block counts them (no epic, no riding task, no Done or dropped card). shortcut: no cap on a line; a release is about
+    ten cards, and a long line is itself the signal.
+    """
+    now = _version(check_backlog.RELEASE_SLICE)
+    later = {}
+    for i in items:
+        version = _version(i.get("slice"))
+        if version and version > now and check_backlog.counts(i) and not _done(i) and not _dropped(i):
+            later.setdefault((version, i["slice"]), []).append(i)
+    return ["  later: %s — %d open: %s" % (name, len(cards), ", ".join(_short(i) for i in cards))
+            for (_, name), cards in sorted(later.items())]
 
 
 #: The most new cards the new line names by number (P1838).
@@ -367,6 +402,28 @@ def walk_lines(last, unreadable):
     return [("  ! " if bad else "  ") + "last walked: " + ", ".join(said)]
 
 
+def gap_lines(last, unreadable):
+    """
+    The gaps (P1847): each phase, in PHASES order, whose last walk is missing or did not pass. A line nobody read keeps
+    the '!' and is said, so 'none' is never said over it; the word 'works' is never used.
+    """
+    gaps = ["%s (never)" % step if step not in last else "%s (%s %s)" % (step, last[step]["result"], last[step]["at"][:10])
+            for step in PHASES if step not in last or last[step]["result"] != "passed"]
+    mark = "  ! " if gaps or unreadable else "  "
+    if not (gaps or unreadable):
+        return [mark + "gaps: none, each phase's last walk passed"]
+    said = "%d line%s unread" % (unreadable, "" if unreadable == 1 else "s")
+    if not gaps:
+        return [mark + "gaps unknown: " + said]
+    return [mark + "gaps, no passed walk: " + ", ".join(gaps) + (", and " + said if unreadable else "")]
+
+
+def _walk_and_gap_lines(walked):
+    """The last walks and the gaps from one read of the walks file."""
+    last, unreadable = walked()
+    return walk_lines(last, unreadable) + gap_lines(last, unreadable)
+
+
 def _block(name, make):
     """make()'s lines, or one '!' line that says this block could not run and why: one block failing hides no other (P1838)."""
     try:
@@ -377,8 +434,9 @@ def _block(name, make):
 
 def view_lines(spark, today, since=None, walked=None):
     """The status view's blocks (P1838): the release, the new cards since `since` (a date), the last walks (last_walks())."""
-    lines = _block("release", lambda: release_lines(spark, today)) + _block("new", lambda: new_lines(spark, since))
-    return lines + (_block("last walked", lambda: walk_lines(*walked())) if walked else [])
+    lines = (_block("release", lambda: release_lines(spark, today)) + _block("later", lambda: later_lines(spark))
+             + _block("new", lambda: new_lines(spark, since)))
+    return lines + (_block("last walked", lambda: _walk_and_gap_lines(walked)) if walked else [])
 
 
 def status_lines(boards, prs, closes, worked, today, bin_why="no bin board was given", disk=None, inflow_and_retro=None,
@@ -775,7 +833,8 @@ STATUS_HELP = ("print the state of both boards: the gate's verdict, the cards in
                "waits on nobody, 'release …: D of N done' with its open cards (the cards of check_backlog.RELEASE_CARDS on the "
                "release's slice), 'filed since <last close>' the cards filed since, the close day included, and the bugs found "
                "among them, and 'last walked' each phase's last walk, read from walks.jsonl in the store: a walk counts once "
-               "its commit is on origin/main. A block that cannot run says '! <block>: could-not-run — <cause>' and hides no "
+               "its commit is on origin/main, and 'gaps' names each phase whose last walk is missing or did not pass (never 'works'; "
+               "'gaps: none' only with no unread line). 'later: <slice> — N open: …' lists the open cards of each later version slice. A block that cannot run says '! <block>: could-not-run — <cause>' and hides no "
                "other. The missing-close '!' line moves above 'next:' when the view shows. "
                "With under 10 GB free in the temp folder's disk, a last line "
                "'disk: low — …' says so. It always exits 0, since a session start must never fail")
