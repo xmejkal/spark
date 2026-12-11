@@ -118,7 +118,7 @@ def shell_refusal(story, which=shutil.which):
 #: The test module that runs the viewer package's bun tests and tsc (P1395): it skips a missing tool, and a skip is no pass.
 SCREENS_TEST = "test_screens_contract"
 SCREENS_TOOLS = ("bun", "tsc")
-NO_SCREENS_TOOL_LINE = "could not run: the story run holds %s, which runs the viewer's tests with bun and its types with tsc, and %s is not installed"
+NO_SCREENS_TOOL_LINE = "could not run: the %s run holds %s, which runs the viewer's tests with bun and its types with tsc, and %s is not installed"
 
 
 #: P1889: the viewer's bundle and tests import three, which git does not carry; a full run and a sweep hold the test too.
@@ -126,15 +126,19 @@ NO_SCREENS_PACKAGES_LINE = ("could not run: the run holds %s, which builds the v
                             "run bun install --frozen-lockfile in screens/")
 
 
-def screens_refusal(story, which=shutil.which, modules=None):
-    """The line that stops the gate when `story` is a story run that holds SCREENS_TEST and `which` (a test's swap) finds
-    one of SCREENS_TOOLS missing, else None. With bun found, a run that holds SCREENS_TEST (a story run that names it,
-    a quick run or a full run, `story` None) also stops when `modules` (screens/node_modules, a test's swap) holds no three."""
-    missing = [name for name in SCREENS_TOOLS if which(name) is None] if story is not None and SCREENS_TEST in story.modules else []
+def screens_refusal(story, which=shutil.which, modules=None, tree=ROOT):
+    """The line that stops the gate when the run holds SCREENS_TEST (a story run that names it, or a quick run or a full run,
+    `story` None, of a `tree` that has it) and `which` (a test's swap) finds one of SCREENS_TOOLS missing, or `modules`
+    (screens/node_modules, a test's swap) holds no three (P1889); else None."""
+    word = RUN_FULL if story is None else story.run_word()
+    if word == story_tests.RUN_STORY and SCREENS_TEST not in story.modules:
+        return None
+    if word != story_tests.RUN_STORY and not (tree / "tests" / (SCREENS_TEST + ".py")).is_file():
+        return None  # a quick run and a full run are the whole suite of the tree
+    missing = [name for name in SCREENS_TOOLS if which(name) is None]
     if missing:
-        return NO_SCREENS_TOOL_LINE % (SCREENS_TEST, missing[0])
-    holds = story is None or story.run_word() != story_tests.RUN_STORY or SCREENS_TEST in story.modules  # a quick run is the whole suite
-    if holds and which("bun") is not None and not ((modules or ROOT / "screens" / "node_modules") / "three").is_dir():
+        return NO_SCREENS_TOOL_LINE % (word, SCREENS_TEST, missing[0])
+    if not ((modules or ROOT / "screens" / "node_modules") / "three").is_dir():
         return NO_SCREENS_PACKAGES_LINE % SCREENS_TEST
     return None
 
@@ -477,7 +481,7 @@ def gate(root, commit, scratch, full=False, which=shutil.which, run=subprocess.r
                 times.run = RUN_FULL if full else story.run_word()
                 compiles = needs_tsc(scratch, changed, full)
                 walking = browser_walk.needs_walk(scratch, changed, full)
-                refused = node_refusal(story, which) or shell_refusal(story, which) or screens_refusal(story, which) or (compiles and tsc_refusal(which, run)) or mcp_refusal(story) or (walking and walker.refusal(scratch, which))
+                refused = node_refusal(story, which) or shell_refusal(story, which) or screens_refusal(story, which, tree=scratch) or (compiles and tsc_refusal(which, run)) or mcp_refusal(story) or (walking and walker.refusal(scratch, which))
                 if refused:
                     print(refused)
                     return EXIT_COULD_NOT_RUN

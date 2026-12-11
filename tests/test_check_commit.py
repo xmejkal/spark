@@ -210,7 +210,17 @@ class TheGateNeedsBunAndTscForTheViewerTest(unittest.TestCase):
     def test_with_both_tools_or_without_the_contract_test_the_story_runs(self):
         self.assertIsNone(check_commit.screens_refusal(self.story("test_screens_contract"), lambda name: "/bin/" + name))
         self.assertIsNone(check_commit.screens_refusal(self.story("test_core"), lambda _name: None))
-        self.assertIsNone(check_commit.screens_refusal(None, lambda _name: None), "the full run")
+
+    def test_without_bun_a_full_or_quick_run_could_not_run_either(self):
+        """P1889: a full run and a quick run hold the contract test, which skips a missing bun, and a skip is no pass."""
+        quick = check_commit.story_tests.StoryTests(("test_core",), check_commit.story_tests.QUICK_RUN, "no story", 10)
+        for story, word in ((None, "full"), (quick, "quick")):
+            with self.subTest(run=word):
+                self.assertEqual(check_commit.screens_refusal(story, lambda name: None if name == "bun" else "/bin/" + name),
+                                 "could not run: the %s run holds test_screens_contract, which runs the viewer's tests with "
+                                 "bun and its types with tsc, and bun is not installed" % word)
+                self.assertIsNone(check_commit.screens_refusal(story, lambda _name: None, tree=Path(tempfile.mkdtemp())),
+                                  "a tree with no contract test: its run does not hold it")
 
     def test_without_three_installed_every_run_that_holds_the_contract_test_could_not_run(self):
         """P1889: the bundle's rebuild and the viewer's tests import three from screens/node_modules, which git does not carry."""
