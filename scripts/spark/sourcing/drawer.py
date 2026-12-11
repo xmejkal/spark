@@ -417,13 +417,9 @@ def listing():
 
 #: The filters of the drawer's listing (P1769): every row owned, the held ones, the ones spark knows (their `is` resolves),
 #: the maybe owned, the skipped and the gone (a count of 0: nothing is deleted, the PO's option A of 2026-12-08). `all` keeps
-#: the skipped rows. Every filter but `gone` leaves the gone rows out, unless a search asks: a search still finds a gone row.
+#: the skipped rows. Every filter but `gone` leaves the gone rows out, unless a search asks or a project still holds the part:
+#: a held part at 0 stays in `all` and `held` (P1869, the PO's delegated choice 1). A search still finds a gone row.
 FILTERS = ("all", "held", "known", "unsure", "skipped", "gone")
-#: The summary of the listing, Python's sentence for every interface (P1769).
-SUMMARY_OWNED = "%d %s you own. Spark knows %d of them, and %d %s held by your projects."
-SUMMARY_FOUND = "%d %s “%s”."
-SUMMARY_NO_MATCH = "No part matches “%s”."
-SUMMARY_EMPTY = "Your drawer is empty. Tell Claude what you own, or bring in your orders with /spark:drawer."
 QUESTION_UNSURE = "Do you own %s? Your drawer says “maybe owned”."
 
 
@@ -445,20 +441,10 @@ class DrawerQuery:
     def select(self, rows):
         found = [row for row in rows if self.matches(row)]
         owned = (lambda row: True) if self.search.split() else (lambda row: row["count"] != 0)  # a search still finds a gone row
-        tests = {name: test if name == "gone" else (lambda row, test=test: owned(row) and test(row)) for name, test in self.TESTS.items()}
+        tests = {name: test if name == "gone" else (lambda row, test=test, keeps=name in ("all", "held"): (owned(row) or keeps and bool(row["holds"])) and test(row))
+                 for name, test in self.TESTS.items()}
         counts = {name: sum(1 for row in found if test(row)) for name, test in tests.items()}
         return [row for row in found if tests[self.filter_by](row)], counts
-
-    def summary(self, rows, counts):
-        """The sentence over the listing: what the drawer holds, or what the search found."""
-        if not rows:
-            return SUMMARY_EMPTY
-        if not self.search.strip():
-            return SUMMARY_OWNED % (counts["all"], "part" if counts["all"] == 1 else "parts", counts["known"], counts["held"],
-                                    "is" if counts["held"] == 1 else "are")
-        if not counts["all"]:
-            return SUMMARY_NO_MATCH % self.search
-        return SUMMARY_FOUND % (counts["all"], "part matches" if counts["all"] == 1 else "parts match", self.search)
 
 
 def question(rows):
