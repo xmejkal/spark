@@ -157,6 +157,13 @@ class TheShowTest(unittest.TestCase):
         self.assertEqual(taken["+30"], None)
         self.assertEqual(data["holes"][0], {"name": "a1", "group": "a1", "at": [20.976, 21.732], "taken_by": {"part": "board"}})
 
+    def test_a_perfboard_names_what_to_check_before_power_as_the_breadboard_does(self):
+        """P888: the items read the design's parts and supplies, never the surface, so the board's key is the build's."""
+        from spark.breadboard import sheet
+        held = sheet.wiring_data(self.project / "requirements.json").before_power
+        self.assertEqual(self.data["before_power"], held.as_data())
+        self.assertTrue(held.items)
+
     def test_the_surface_is_the_one_with_its_record_and_each_part_has_its_step_after_the_perfboard_s(self):
         self.assertEqual(self.data["surface"], {"id": "perfboard", "kind": "perfboard", "record": RECORD_ID, "title": "ProtoBoard Pro (100x75mm)"})
         steps = self.data["steps"]

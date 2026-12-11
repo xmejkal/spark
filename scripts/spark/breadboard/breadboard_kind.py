@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 
 from spark.breadboard import drawing
-from spark.breadboard import planned_layout
+from spark.breadboard import planned_layout, sheet
 from spark.breadboard.breadboard_json_scene import BREADBOARD, BreadboardJsonScene
 from spark.breadboard import wire_routing
 from spark.breadboard.breadboard_codes import JOIN_NO_WAY, join_no_way_words
@@ -97,6 +97,9 @@ class BreadboardSurfaceKind(SurfaceKind):
             return planned_layout.read_build(Path(project) / "requirements.json")
         except planned_layout.REFUSALS as stopped:
             raise planned_layout.refused(stopped) from stopped
+
+    def before_power(self, read):
+        return sheet.before_power_of(read).as_data()
 
     def input_files(self, surface):
         return planned_layout.PLAN_INPUTS

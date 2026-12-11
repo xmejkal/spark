@@ -214,8 +214,8 @@ How to read this page:
 ### layout
 
 - `op:show-layout`
-  - Effects: none, it only reads. Data keys: schema, surface, surfaces, holes, parts, joins, steps, edits, join_edits, view_box, svg, fingerprint, history.
-  - Summary: show the layout the next build draws as data: each part's holes and step, each join and each step (P1237)
+  - Effects: none, it only reads. Data keys: schema, surface, surfaces, holes, parts, joins, steps, edits, join_edits, view_box, svg, fingerprint, before_power, history.
+  - Summary: show the layout the next build draws as data: each part's holes and step, each join and each step, and what to check before power (P1237, P888)
 - `op:edit-layout`
   - Effects: writes. Data keys: scene, edit, changed, tell, written, ways_compared, preview, history, fingerprint.
   - Summary: move or turn one part, or move one join to two other holes (a perfboard's solder trail through one pad), on the project's breadboard or a perfboard, or put a part or join back in spark's place, through the one place check: run with --dry-run first, its next is the exact write (P1237)
