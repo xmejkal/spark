@@ -206,8 +206,6 @@ REFUSED_PICKS_MESSAGE = "Not shown for %s, refused: %s."
 #: A refused pick: its name, "none free" or "too few free", and the other projects that hold it (HELD_BY).
 REFUSED_PART = "“%s” (%s%s)"
 NONE_FREE, TOO_FEW_FREE, HELD_BY = "none free", "too few free", ", held by %s"
-#: A refused pick's note of this project's own pieces, after HELD_BY (`match_needs` has the phrase in parentheses: it cannot import the flow).
-HELD_HERE_NOTE = ", %s held by this project"
 LIST_PICKS_MESSAGE = "Claude can list them with parts.py --match."
 PICK_WORDS = ("pick", "picks")
 #: The says line of a need with candidates and none that holds its words or scores above 0: it gets no offers.
