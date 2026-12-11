@@ -83,7 +83,7 @@ STAGES = ("Idea", "Discovery", "Design", "Ready", "Build", "Review", "Done")
 #: The board's Slice of the release being built (P1838's status reads it; P1837's guard reads it too).
 RELEASE_SLICE = "v0.11 The LED on the breadboard"
 #: The cards of the release, by issue number (the PO, 2026-12-10, on #2642: D6 puts v0.11's cards on the slice; D7 names it; the
-#: list is spark-main's, 13 cards, P1717 #2448, P1854 #2657 and P1870 #2679 among them): a closed card of an earlier release
+#: list is spark-main's, then 13 cards, P1717 #2448, P1854 #2657 and P1870 #2679 among them): a closed card of an earlier release
 #: still on the slice, or a card outside the pick, is no release card. P1837 reads the same set. A card joins only by a
 #: commit that adds its number and quotes his yes.
 #: Joined on the PO's yes in spark-main's question dialog, 2026-12-11: P1872 #2685 at 07:31 Prague ("v0.11 (Recommended)"

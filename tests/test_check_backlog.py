@@ -1073,7 +1073,7 @@ class TheReleaseTest(unittest.TestCase):
     """P1837 (#2628): the release's slice holds only the cards the PO picked. The slice is a literal here, never the constant."""
 
     SLICE = "v0.11 The LED on the breadboard"
-    PICKED = {2643, 1597, 2607, 637, 75, 2287, 482, 1258, 2028, 1904, 2448, 2657, 2679}
+    PICKED = {2643, 1597, 2607, 637, 75, 2287, 482, 1258, 2028, 1904, 2448, 2657, 2679, 2685, 2723}
 
     def on_slice(self, number, status="Idea", **kwargs):
         return item(number, status, slice_=self.SLICE, **kwargs)
@@ -1089,6 +1089,7 @@ class TheReleaseTest(unittest.TestCase):
 
     def test_his_pick_is_pinned(self):
         # The PO, 2026-12-10 on #2642 (D6), and spark-main's list: v0.11's 13 cards, #2448 and #2657 and #2679 among them.
+        # The PO's yes of 2026-12-11 (spark-main's question dialog): #2685 at 07:31 and #2723 at 07:45 join, 15 cards.
         self.assertEqual(check_backlog.RELEASE_CARDS, self.PICKED)
         self.assertEqual(check_backlog.RELEASE_SLICE, self.SLICE)
 
