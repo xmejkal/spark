@@ -2092,7 +2092,7 @@ class TheStationLineTest(unittest.TestCase):
         run_flow("page", "--project", str(project), "--json")
         line = line_of((project / "page.html").read_text(encoding="utf-8"))
         self.assertEqual(re.findall(r'data-phase="([a-z]+)" data-place="now" aria-current="step"', line), ["breadboard", "firmware"])
-        self.assertEqual(re.findall(r'data-phase="([a-z]+)" data-place="later"', line), ["simulate", "deploy"])
+        self.assertEqual(re.findall(r'data-phase="([a-z]+)" data-place="later"', line), ["idea", "needs", "parts", "simulate", "deploy"])
         self.assertIn('<p class="stations-now" aria-hidden="true">Wiring, Firmware</p>', line)
 
 
