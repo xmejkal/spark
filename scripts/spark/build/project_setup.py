@@ -530,4 +530,35 @@ def find_circuit(project):
         if matches:
             return str(matches[0]), None
     return None, None
+
+
+def has_no_rails(project):
+    """Whether `project`'s `.spark/rules.json` is a JSON object that names no rail (`physics.rails` missing, null or `{}`) (P1872)."""
+    try:
+        physics = object_in(Path(project) / ".spark" / "rules.json").get("physics")
+    except (OSError, ValueError):
+        return False
+    return not (physics.get("rails") if isinstance(physics, dict) else None)
+
+
+def seed_rules(project):
+    """
+    What a build does of init's work (P1872): when the rules file names no rail, merge into it what init derives from the
+    one built design and the requirements files in `project` (`merged(was, rules_for(...))`: every stated value stays, an
+    empty list is filled, a `//` note is rewritten). Value: (the rail names it wrote, the notes of `design_in`). Nothing is
+    written, and the value is ([], []), when the file names a rail, is no JSON object or is missing, when no one design
+    or no rail is found. An OSError goes up to the caller.
+    """
+    if not has_no_rails(project):
+        return [], []
+    circuit, _ = find_circuit(Path(project))
+    part_list, notes = design_in(project)
+    derived = rules_for(nets_in(circuit), part_list)
+    rails = sorted(derived["physics"]["rails"])
+    if not rails:
+        return [], []
+    path = Path(project) / ".spark" / "rules.json"
+    TextFileWriter().write(path, json.dumps(merged(object_in(path), derived), indent=2) + "\n")
+    return rails, notes
+
 # --- end MVP ---
