@@ -93,6 +93,19 @@ A true version is one medium story for the viewer, plus the facts (estimate, bel
 part shapes with heights, a record of the breadboard itself, and wire routes as data. It is the idea card
 P1889 #2703.
 
+### Basic parts
+
+![Basic parts as spark's own shapes](pictures/parts-3d.jpg)
+
+The trial drew 20 basic parts with its own code ([script](trial/parts-own.js)) and compared two libraries under one
+light. spark's own shapes covered 20 of 20 and look best, in the judgement of the agent that drew them. They carry
+color bands, markings and a see-through LED. KiCad's library covered 19 and has true shapes with a flat finish. Its
+license is CC-BY-SA 4.0, so spark does not commit converted copies. The jscad-electronics package covered 9 and looks
+plain. The sizes of spark's shapes are partly assumed ([file F](research/f-realism.md)).
+
+The chain for a basic part: spark's own shape, driven by the record's sizes and value, then a maker's file that the
+person fetched, then the person's own KiCad, then the flat drawing marked as unknown.
+
 ## How it fits the system
 
 The one rule: Python computes every number once, and the layout data carries it. The viewer turns numbers into
@@ -209,4 +222,5 @@ Questions for you:
 1. Which license do the shared store's records and own shapes get? Recommended: CC-BY 4.0, with share-alike files in
    their own folder. Spark's PolyForm Noncommercial stops others from commercial reuse of the data.
 2. Does spark ask DFRobot and Seeed in writing to share their STEP and KiCad files? Recommended: yes, after spike 4.
-3. Do you want the 3D breadboard and perfboard built as a story? The idea card is P1889 #2703.
+3. Do you want the 3D breadboard and perfboard built as a story, with good basic parts? The idea card is
+   P1889 #2703.

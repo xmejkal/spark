@@ -3,6 +3,7 @@ import * as THREE from "three"
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js"
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js"
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js"
+import { button as ownButton, led as ownLed, resistor as ownResistor } from "./parts-own.js"
 const MM = 25.4 / 96, P = 2.54
 const V = (x, y, z) => new THREE.Vector3(x, y, z)
 const mat = (color, e = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...e })
@@ -126,45 +127,11 @@ function perfboard(data) {
 // ---- parts: sizes from the datasheets ----
 const centre = pts => [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length]
 const below = (kind) => kind === "breadboard" ? -3.5 : -PB.t - 1.5
-function button(g, pins, foot) { // Omron B3F-1000
-  const [cx, cz] = centre(pins), y = 0.35
-  box(g, 6, 3.1, 6, mat(0x1c1d1f), cx, y + 1.55, cz)
-  box(g, 6, 0.3, 6, metal(0xb9bcc0, { roughness: 0.42 }), cx, y + 3.25, cz)
-  for (const a of [-1, 1]) for (const b of [-1, 1]) cyl(g, 0.45, 0.45, 0.2, mat(0x1c1d1f), cx + a * 2.25, y + 3.45, cz + b * 2.25)
-  cyl(g, 2.05, 2.05, 0.25, mat(0x2b2c2e), cx, y + 3.5, cz)
-  cyl(g, 1.75, 1.75, 0.9, mat(0x232427, { roughness: 0.35 }), cx, y + 3.9, cz)
-  for (const [x, z] of pins) { // flat legs 0.7 x 0.3, out of the body's side and down
-    const sz = Math.sign(z - cz), bx = x - cx > 0 ? cx + 2.25 : cx - 2.25
-    tube(g, [V(bx, y + 1.2, cz + sz * 2.9), V(x, y + 1.1, z - sz * 0.35), V(x, y + 0.3, z), V(x, -0.6, z), V(x, foot, z)], 0.28, LEG, 6)
-  }
-}
-function led(g, pins, foot) { // Kingbright L-7113ID, anode first
-  const [cx, cz] = centre(pins), base = 2, [A, K] = pins
-  const red = new THREE.MeshPhysicalMaterial({ color: 0xe01818, roughness: 0.18, transparent: true, opacity: 0.82, clearcoat: 1, side: THREE.DoubleSide, emissive: 0x300000 })
-  const flat = Math.atan2(K[0] - A[0], K[1] - A[1]) // the rim is flat by K
-  const rim = new THREE.Shape(), cut = Math.acos(2.55 / 2.95); rim.absarc(0, 0, 2.95, cut, Math.PI * 2 - cut)
-  add(g, new THREE.ExtrudeGeometry(rim, { depth: 1, bevelEnabled: false, curveSegments: 40 }).rotateX(-Math.PI / 2), red, cx, base, cz).rotation.y = flat - Math.PI / 2
-  const prof = [[2.5, 1], [2.5, 6.1]]; for (let a = 0; a <= 90; a += 9) prof.push([2.5 * Math.cos(a * Math.PI / 180), 6.1 + 2.5 * Math.sin(a * Math.PI / 180)])
-  add(g, new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(...p)), 40), red, cx, base, cz)
-  const dx = (K[0] - A[0]) / P, dz = (K[1] - A[1]) / P // the lead frame seen through the lens
-  box(g, 1.4, 1.6, 1.4, LEG, cx + dx * 0.6, base + 3.2, cz + dz * 0.6); box(g, 0.7, 1.0, 0.7, LEG, cx - dx * 0.8, base + 3.2, cz - dz * 0.8)
-  for (const [x, z] of pins) { box(g, 0.5, base + 3 - foot, 0.5, LEG, x, (base + 3 + foot) / 2, z) }
-}
-const BANDS = [0xe8760c, 0xe8760c, 0x5b3213, 0xc9a23a] // 330 ohm, 5 %: orange orange brown gold
-function resistor(g, [a, b], foot) { // Yageo CFR-25: 6.3 x 2.4 body, 0.55 lead
-  const [cx, cz] = centre([a, b]), r = new THREE.Group(), L = Math.hypot(b[0] - a[0], b[1] - a[1]), y = 1.3
-  const prof = [[0.28, -3.15], [0.95, -3.1], [1.2, -2.75], [1.2, -1.95], [1.02, -1.55], [1.02, 1.55], [1.2, 1.95], [1.2, 2.75], [0.95, 3.1], [0.28, 3.15]]
-  add(r, new THREE.LatheGeometry(prof.map(p => new THREE.Vector2(...p)), 32).rotateZ(-Math.PI / 2), mat(0xd2b27e, { roughness: 0.45 }))
-  BANDS.forEach((c, i) => { const px = [-2.3, -1.1, -0.1, 2.3][i], rr = Math.abs(px) > 1.7 ? 1.22 : 1.04; add(r, new THREE.CylinderGeometry(rr, rr, 0.55, 32, 1, true).rotateZ(-Math.PI / 2), i === 3 ? metal(c, { roughness: 0.45 }) : mat(c), px) })
-  for (const s of [-1, 1]) {
-    const bend = new THREE.CurvePath(), end = s * L / 2
-    bend.add(new THREE.LineCurve3(V(s * 3.1, 0, 0), V(end - s * 0.9, 0, 0)))
-    bend.add(new THREE.QuadraticBezierCurve3(V(end - s * 0.9, 0, 0), V(end, 0, 0), V(end, -0.9, 0)))
-    bend.add(new THREE.LineCurve3(V(end, -0.9, 0), V(end, foot - y, 0)))
-    add(r, new THREE.TubeGeometry(bend, 80, 0.275, 8), LEG)
-  }
-  r.position.set(cx, y, cz); r.rotation.y = -Math.atan2(b[1] - a[1], b[0] - a[0]); g.add(r)
-}
+function place(g, part, pts, turn) { const [x, z] = centre(pts); part.position.set(x, 0, z); part.rotation.y = turn; part.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true }); g.add(part) }
+const span = (pts, i) => Math.max(...pts.map(p => p[i])) - Math.min(...pts.map(p => p[i]))
+// the long way of a B3F's legs (6.5) goes across the longer span of its holes
+function placeButton(g, pins) { const x = span(pins, 0), z = span(pins, 1), across = x > z; place(g, ownButton(Math.min(x, z) / 2, Math.max(x, z) / 2), pins, across ? Math.PI / 2 : 0) }
+const towards = (a, b) => -Math.atan2(b[1] - a[1], b[0] - a[0])
 function header(g, row, y0, h, kind) { // a 2.54 strip under one row of pins
   const a = row[0], b = row[row.length - 1], along = Math.abs(b[0] - a[0]) > Math.abs(b[1] - a[1]) ? [1, 0] : [0, 1]
   for (const [x, z] of row) {
@@ -308,9 +275,9 @@ async function build(data, kind, { style = "staple", model, how = {} } = {}) {
   for (const part of data.parts) {
     const pins = part.pins.map(p => holes.get(p.hole)), names = part.pins.map(p => p.pin)
     if (part.id === "board") await xiao(g, data, pins, names, kind, model, svg, foot)
-    else if (/Button/.test(part.id)) button(g, pins, foot)
-    else if (/^Led/.test(part.id)) led(g, [pins[names.indexOf("A")], pins[names.indexOf("K")]], foot)
-    else if (/^R\d/.test(part.id)) resistor(g, pins, foot)
+    else if (/Button/.test(part.id)) placeButton(g, pins)
+    else if (/^Led/.test(part.id)) place(g, ownLed(0xe0161a), pins, towards(pins[names.indexOf("A")], pins[names.indexOf("K")]))
+    else if (/^R\d/.test(part.id)) place(g, ownResistor(undefined, Math.hypot(pins[1][0] - pins[0][0], pins[1][1] - pins[0][1])), pins, towards(...pins))
     else throw new Error("no 3D shape for " + part.id)
   }
   if (kind === "breadboard") (style === "staple" ? staples : dupont)(g, routes(svg, at))

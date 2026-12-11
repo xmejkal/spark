@@ -54,3 +54,36 @@ spark's own plan says bare wire for both.
 - Per trail: bridge, bare or insulated wire, and where it is soldered. The scene gives only the kind and the pad names.
 - Heights where wires cross. The prototype guesses them by lifting the later wire.
 - Which leg of a part goes where when legs must be bent, and a socket or soldered-direct choice for a module.
+
+## Basic parts
+
+Only the picture of spark's own shapes is committed ([parts-3d.jpg](../pictures/parts-3d.jpg)). The two library pictures went to the PO.
+The same light for all. For the two libraries one material rule applies: grey and gold are metal, the rest is plastic.
+Owned basic parts in the drawer: the 6x6 buttons and the joystick module. The rest of the list is generic.
+The printed markings (104, 100µF 16V, 1N4007, BC547, NE555P) and the resistor's colours in KiCad and jscad terms are examples, not owner data.
+
+| Source | Of 20 tiles | Looks (my judgement) | Licence | Size |
+|---|---|---|---|---|
+| Own three.js (`parts-own.js`) | 20 | Best: bands, markings, see-through LED, rounded edges, real metal | spark's own | 15 KB of source for all 20 |
+| KiCad 10 library, STEP to GLB | 19 (no joystick; the pot is only a trimmer; no encoder) | True shapes, good connectors and DIP; flat plastic, solid LEDs, no bands or markings | CC-BY-SA 4.0 with a design exception | STEP 20-280 KB a part, GLB 16-240 KB, about 2 MB for these; the whole 3dmodels folder is 3.1 GB, STEP only |
+| jscad-electronics 0.0.159 | 9 | Plain blocks; button and header fine; JST has stray marks; no LED, ceramic or diode through-hole shape that I got to render | MIT, (c) 2024 tscircuit Inc. | no files, shapes are made in code |
+
+KiCad licence: https://www.kicad.org/libraries/license/ - redistributed models keep CC-BY-SA 4.0 and their attribution.
+The exception covers designs made with them, not a copy of the library. So spark should not commit converted GLBs
+(its licence is PolyForm Noncommercial). Converting on the person's machine from their own KiCad is fine, and KiCad stays optional.
+
+Conversion: `build123d.import_step` loses the face colours. Use OpenCascade's XCAF reader and glTF writer
+(a 20 line script in the scratch folder, build123d 0.14.0). The files have z up.
+
+jscad's coverage is what I found by trying footprint names; another name may reach more.
+
+### Recommended chain
+
+1. spark's own shape for the family, driven by the record's sizes and value (colour bands, LED colour, marking). Basic parts always get this.
+2. A maker's 3D file that the person fetched, for a module (as with the XIAO). Kept on their machine.
+3. KiCad from the person's own install, for a package spark has no shape for (connectors, ICs). Never committed.
+4. spark's own drawing as a flat top on a rounded block, marked as "shape unknown".
+
+Not jscad-electronics: it adds a source and looks weaker than our own shapes.
+
+The breadboard pictures now use the own LED, resistor and button.
