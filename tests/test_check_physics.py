@@ -756,7 +756,7 @@ class AMisspeltSeverityIsNotASilentPassTest(unittest.TestCase):
         written = [m.group(2) for m in re.finditer(r"""severity=(["'])(.*?)\1""", source)]
         self.assertTrue(written, "the scan found no call site, so it checks nothing")
         for word in written:
-            self.assertIn(word, physics_check.SEVERITIES)
+            self.assertIn(word, ("problem", "needs-measurement", "could-not-run", "not-examined"))
 
 
 
