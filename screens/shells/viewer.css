@@ -93,7 +93,7 @@ body:has(#moves[data-board="kept"]) #strip[hidden] { display: block; visibility:
 #focus button[aria-disabled="true"], #focus button[aria-disabled="true"]:hover { background: #F6F5F1; color: #9AA0A8; cursor: default; }
 #focus[hidden], #reasonFocus[hidden] { display: none; }
 #reasonFocus { margin: 0; flex-basis: 100%; text-align: right; font: 13px system-ui, sans-serif; color: #5C626B; }
-@media (max-width: 600px) { #focus { margin-right: auto; } #top { row-gap: 0.5rem; } }
+@media (max-width: 600px) { #focus { margin-right: auto; } #reasonFocus { text-align: left; } #top { row-gap: 0.5rem; } }
 #reason3d { margin: 0; flex-basis: 100%; text-align: right; font: 13px system-ui, sans-serif; color: #5C626B; }
 #reason3d[hidden], #stage3d[hidden], #view3d[hidden], #no3d[hidden] { display: none; }
 /* The 3D view replaces the board's 2D parts; the stage holds the canvas, its tools and its caption. */
