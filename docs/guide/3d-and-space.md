@@ -158,6 +158,16 @@ only as a separate program that the person installed. No vendor file and no mode
 | [P1562](https://github.com/xmejkal/spark/issues/2222) | this page | Done with this page's PR | 0 |
 | [P1564](https://github.com/xmejkal/spark/issues/2224) | the Space record | Idea | 6 |
 | [P1565](https://github.com/xmejkal/spark/issues/2225) | the bin retrofit walk | Idea | 6 |
+| [P1873](https://github.com/xmejkal/spark/issues/2687) | spike: boards, modules and parts in 3D ([its finding](../discovery/2026-12-11-p1873-3d-parts/finding.md)) | Review | 0 |
+| [P1881](https://github.com/xmejkal/spark/issues/2695) | spike: the XIAO body in spark's own STEP and GLB | Idea | 2 |
+| [P1882](https://github.com/xmejkal/spark/issues/2696) | spike: which part records export a wrong body or none | Idea | 2 |
+| [P1883](https://github.com/xmejkal/spark/issues/2697) | spike: a complete XIAO from Seeed's board file | Idea | 4 |
+| [P1884](https://github.com/xmejkal/spark/issues/2698) | spike: the maker models held against real boards | Idea | 4 |
+| [P1885](https://github.com/xmejkal/spark/issues/2699) | spike: DFRobot's unopened STEP files | Idea | 4 |
+| [P1886](https://github.com/xmejkal/spark/issues/2700) | spike: a module body from named facts | Idea | 4 |
+| [P1887](https://github.com/xmejkal/spark/issues/2701) | spike: spark's scene in 3D inside Claude Desktop | Idea | 1 |
+| [P1888](https://github.com/xmejkal/spark/issues/2702) | spike: three entries of a shared model store | Idea | 4 |
+| [P1889](https://github.com/xmejkal/spark/issues/2703) | a realistic 3D view of the breadboard and the perfboard | Idea | 1 |
 | [PR #2129](https://github.com/xmejkal/spark/pull/2129) | P1497's finding: two faces, several boards, a scene ready for 3D | draft | 1 |
 
 ## Keep it current

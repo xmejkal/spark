@@ -76,12 +76,22 @@ Panel 1 is a hand run of the pinned tscircuit on a test fixture.
 
 ## Breadboard and perfboard in 3D
 
-A first script drew both boards from `show-layout`'s data of a real project, with no Python change. It took about
-20 minutes ([script](trial/breadboard3d.js)). The heights in it are guesses, and its staple wires cross parts.
+A script drew both boards from `show-layout`'s data of a real project, with no Python change
+([script](trial/breadboard3d.js), [sizes, sources and gaps](research/f-realism.md)). The first rough version took
+about 20 minutes. The second one uses sizes from maker drawings, the wire routes of the breadboard sheet, real hole
+shapes, soldered joints and light. Some sizes are still assumed, and file F lists them.
 
-![The breadboard and the perfboard in 3D](pictures/breadboard-3d.jpg)
+![The breadboard in 3D](pictures/breadboard-3d.jpg)
 
-A true version is one medium story for the viewer, plus the facts (estimate, belief). The facts are the long part.
+![The perfboard in 3D, front and underside](pictures/perfboard-3d.jpg)
+
+The work found that spark's flat breadboard drawing is not true to size, against Pololu's drawing of a 400 point
+board. The outline is 83.8 x 58.8 mm and the real one is 82.1 x 53 mm. The power rails sit about 1 mm too far out
+and 0.85 mm too far along. The owner's board can be another make, so a measurement decides.
+
+A true version is one medium story for the viewer, plus the facts (estimate, belief). The facts are the long part:
+part shapes with heights, a record of the breadboard itself, and wire routes as data. It is the idea card
+P1889 #2703.
 
 ## How it fits the system
 
@@ -179,14 +189,14 @@ board by a hand edit. 29 of 32 FireBeetle pins were within 0.2 mm.
 
 | # | Title | The question | Done when | Needs first | Size |
 |---|---|---|---|---|---|
-| 1 | The XIAO has no body in spark's export → its body sits on its pads | Can spark's generated board carry the body made from Seeed's file, with no hand edit of the export input? | The fixture exports with the XIAO pads within 0.2 mm of the body, in STEP and GLB | nothing | M |
-| 2 | The LED is a pin header → a list of wrong bodies | With writer 0.0.68 or later, which parts of spark's records get a wrong body or none? | A table names each part record with a right, wrong or missing body | nothing | S |
-| 3 | Seeed's board file has no chip model → a complete XIAO with a trusted top height | Which footprints lack a model, and what closes each gap? | Each part taller than 0.5 mm has a body, or is named as a fact to measure | nothing | S |
-| 4 | No model was held against a real board → a verdict per source | How far are Seeed's XIAO and DFRobot's FireBeetle models from your boards? | A table holds your caliper values beside both models, with a verdict per source | your calipers, ten minutes | S |
-| 5 | 11 of DFRobot's 13 STEP files were never opened → a size and a light form for each | Does each file open, how big is it, and does it shrink to a GLB for the viewer? | A table holds file size, outline beside the record, convert time and GLB size per item | nothing | M |
-| 6 | A module with no maker model has only a guess → a body from named facts | Which facts make a body from a record good enough for a case cut-out (DFR0534, L9110S)? | Both bodies are built with no guessed value, and the fact keys are listed | your calipers | S |
-| 7 | A 3D view ran only in a plain page → spark's scene turns in 3D inside Claude Desktop | Does three.js run under the App's security rules, with boxes first and then one GLB? | The scene turns in the App and the web page, and a size limit is written | nothing | S |
-| 8 | No shared store holds a model → three sample entries that an empty folder rebuilds | What is the smallest entry from which another machine gets the same body? | One own shape, one pointer and one open copy are rebuilt with equal outlines | question 1 | S |
+| 1, P1881 #2695 | The XIAO has no body in spark's export → its body sits on its pads | Can spark's generated board carry the body made from Seeed's file, with no hand edit of the export input? | The fixture exports with the XIAO pads within 0.2 mm of the body, in STEP and GLB | nothing | M |
+| 2, P1882 #2696 | The LED is a pin header → a list of wrong bodies | With writer 0.0.68 or later, which parts of spark's records get a wrong body or none? | A table names each part record with a right, wrong or missing body | nothing | S |
+| 3, P1883 #2697 | Seeed's board file has no chip model → a complete XIAO with a trusted top height | Which footprints lack a model, and what closes each gap? | Each part taller than 0.5 mm has a body, or is named as a fact to measure | nothing | S |
+| 4, P1884 #2698 | No model was held against a real board → a verdict per source | How far are Seeed's XIAO and DFRobot's FireBeetle models from your boards? | A table holds your caliper values beside both models, with a verdict per source | your calipers, ten minutes | S |
+| 5, P1885 #2699 | 11 of DFRobot's 13 STEP files were never opened → a size and a light form for each | Does each file open, how big is it, and does it shrink to a GLB for the viewer? | A table holds file size, outline beside the record, convert time and GLB size per item | nothing | M |
+| 6, P1886 #2700 | A module with no maker model has only a guess → a body from named facts | Which facts make a body from a record good enough for a case cut-out (DFR0534, L9110S)? | Both bodies are built with no guessed value, and the fact keys are listed | your calipers | S |
+| 7, P1887 #2701 | A 3D view ran only in a plain page → spark's scene turns in 3D inside Claude Desktop | Does three.js run under the App's security rules, with boxes first and then one GLB? | The scene turns in the App and the web page, and a size limit is written | nothing | S |
+| 8, P1888 #2702 | No shared store holds a model → three sample entries that an empty folder rebuilds | What is the smallest entry from which another machine gets the same body? | One own shape, one pointer and one open copy are rebuilt with equal outlines | question 1 | S |
 
 Run spike 1 first. Every strategy ends at the same joint: a body file must reach the board that spark exports. S2
 showed the joint with a hand edit, and spike 1 makes spark's own board carry it. It needs nothing from you.
@@ -199,4 +209,4 @@ Questions for you:
 1. Which license do the shared store's records and own shapes get? Recommended: CC-BY 4.0, with share-alike files in
    their own folder. Spark's PolyForm Noncommercial stops others from commercial reuse of the data.
 2. Does spark ask DFRobot and Seeed in writing to share their STEP and KiCad files? Recommended: yes, after spike 4.
-3. Do you want the 3D breadboard and perfboard built as a story? It is the topic of the closed P1475 #2104.
+3. Do you want the 3D breadboard and perfboard built as a story? The idea card is P1889 #2703.
