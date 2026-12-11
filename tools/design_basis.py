@@ -59,7 +59,7 @@ def spark_modules():
     if str(ROOT / "scripts") not in sys.path:
         sys.path.insert(0, str(ROOT / "scripts"))
     names = ("flow.flow_codes", "flow.phase_readers", "flow.run_request", "flow.offer_steps", "operation_catalogue",
-             "core.describe_operations", "flow.page_words")
+             "core.describe_operations", "flow.page_words", "flow.show_flow")
     return [importlib.import_module("spark." + name) for name in names]
 
 
@@ -95,8 +95,8 @@ class DesignBasis:
 
     @classmethod
     def of(cls):
-        flow_codes, phase_readers, run_request, _, catalogue, describe, page_words = spark_modules()
-        usual = {reader.PHASE: reader.BY for reader in phase_readers.READERS}
+        flow_codes, phase_readers, run_request, _, catalogue, describe, page_words, show_flow = spark_modules()
+        usual = {reader.PHASE: reader.BY for reader in show_flow.READERS}
         items = [{"key": "phase:" + phase, "phase": phase, "name": flow_codes.PHASE_NAMES.get(phase), "usual_by": usual[phase],
                   "moment": MOMENTS.get(phase, "")} for phase in flow_codes.PHASES]
         items += [{"key": "status:" + slug(status), "status": status, "word": word, "mark": mark}
