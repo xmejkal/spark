@@ -375,14 +375,14 @@ class TheMatchReadsThePicksTest(unittest.TestCase):
     def test_a_picked_part_that_you_do_not_own_says_to_get_and_one_that_you_own_does_not(self):
         # P1869: a count of 0 is a part to get; a part at 0 that no need picks gains no key, and the text line says it in the owned column
         (self.home / "drawer" / "probe.json").write_text(json.dumps({"schema": 1, "label": "soil probe", "count": 0, "is": {"part": "x-soil"}}))
-        (self.home / "drawer" / "spare.json").write_text(json.dumps({"schema": 1, "label": "a spare speaker", "count": 0,
-                                                                     "function": [{"does": "sound", "what": "speaker"}]}))
-        self.with_needs([{"id": "soil", "does": "sense", "what": "soil-moisture"}, {"id": "alarm", "does": "sound", "what": "speaker"}])
+        (self.home / "drawer" / "gas.json").write_text(json.dumps({"schema": 1, "label": "a gas sensor", "count": 0, "is": {"part": "x-other"}}))
+        self.with_needs([{"id": "soil", "does": "sense", "what": "soil-moisture"}, {"id": "alarm", "does": "sound", "what": "speaker"},
+                         {"id": "gas", "does": "sense", "what": "gas"}])
         run(["--pick", str(self.project), "soil=x-soil", "alarm=speaker"])
         found = self.candidates()
         self.assertTrue(found["soil"][("x-soil", "part")]["to_get"])
         self.assertNotIn("to_get", found["alarm"][("speaker", None)])
-        self.assertNotIn("to_get", found["alarm"][("spare", None)])
+        self.assertNotIn("to_get", found["gas"][("x-other", "part")])  # at 0 and picked by no need
         line = next(line for line in self.text("--match") if "x-soil (catalog)" in line)
         self.assertTrue(line.lstrip().startswith("to get"), line)
 
