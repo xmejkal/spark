@@ -375,11 +375,10 @@ def apply(changes):
 
 
 # --- MVP --- P403
-def counts(holding, mine=None):
+def counts(holding):
     """
     (owned, free, unsure) over the live drawer entries (callers pass none said to be dead) — `many` stays many, an entry
-    with no count is owned, count unknown (the PO, 2026-10-06), and what `mine`, the asking project, holds is free to it:
-    only other projects' reservations are not free. Moved here from `offers` by P1769, so the listing gives each entry's free count.
+    with no count is owned, count unknown (the PO, 2026-10-06). Free is what no project holds, whoever asks (P1869). Moved here from `offers` by P1769, so the listing gives each entry's free count.
     """
     unsure = any(entry.get("unsure") for entry in holding)
     if any(entry.get("count") == "many" for entry in holding):
@@ -387,7 +386,7 @@ def counts(holding, mine=None):
     if any("count" not in entry for entry in holding):
         return "unknown", "unknown", unsure
     owned = sum(entry["count"] for entry in holding)
-    held = sum(n for entry in holding for who, n in (entry.get("used_in") or {}).items() if who != mine)
+    held = sum(n for entry in holding for who, n in (entry.get("used_in") or {}).items())
     return owned, max(owned - held, 0), unsure
 
 

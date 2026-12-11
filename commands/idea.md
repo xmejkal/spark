@@ -98,11 +98,11 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --step '<project>' S
 ${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --match '<project>'
 ```
 
-Owned candidates come first, each with how many are owned and **free** (a part another project holds is not free,
-and the line says `free N, held by <project>`, the other projects that hold any of it; `held_by` in `--json` has them raw;
+Owned candidates come first, each with how many are owned and **free** (a part any project holds is not free, this one too;
+the line says `free N, held by <project>`, the other projects that hold any of it; `held_by` in `--json` has them raw;
 when the person wants that part here, offer `parts.py --move-hold <that project> <project> <need>=<id>`, plan first;
 what this project already holds and picks reads `(M held by this project)` and `[picked for <needs>]`, P1141),
-"maybe owned" when the person was not sure, what it does, and what it **owes**: a pick owing a `footprint`, a
+a pick you do not own has `to_get` and reads `to get` where the count would be, "maybe owned" when the person was not sure, what it does, and what it **owes**: a pick owing a `footprint`, a
 `pin_order`, its `pin_order_proof` or a `simulation` stance (a Wokwi stand-in, or `{"skip": "why"}`) is taken, but
 `--requirements` writes nothing until that is filled (C, below); one owing only its outline (`body_mm`) is written and
 laid out at a declared placeholder size. `[other words]`
@@ -178,7 +178,7 @@ the project, one piece per pick, and one board however many needs pick it. A pic
 …"): say so; the person frees it — `--drawer-set` with a file setting that entry's `used_in` without the holder, after a
 dry run — or picks another. A refused write marks each change line `not written:`, and the lines that say "refused" are the problems. Refused with no holder, more were picked than are owned: pick fewer, or correct the count.
 A `board <key> for <need>: ...` note is the same sentence. Only a note that names a pin limit can end with the other choice: the first part the person owns
-with free stock that matches the need and has a Wokwi model, on a header pad, or "Every other part with a Wokwi model for <need> is held by another
+with free stock, or held by this project, that matches the need and has a Wokwi model, on a header pad, or "Every other part with a Wokwi model for <need> is held by another
 project." when all such parts are held. With no such part, it names none. Say it to the person as it is.
 Say "to get" (known, not owned), "maybe owned — check the drawer first", "count unknown", "a board needs a board
 file" and "board <key>: stops at the footprint stage (P121): its board file lacks physical.header" (the pick stands,

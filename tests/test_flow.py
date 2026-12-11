@@ -1924,7 +1924,7 @@ class TheReviewRoundTest(FlowTest):
         # P976: the refused pick is no offer; the says line counts it (x-held is refused too)
         self.assertNotIn("pick:wet:x-two", offers(said, "parts"))
         # P991 review: each refused pick is named with who else holds it
-        self.assertIn("Not shown for wet, refused: %s; “A soil probe” (too few free, held by other).%s" % (HELD, LIST), need_says(said, "wet"))
+        self.assertIn("Not shown for wet, refused: %s; “A soil probe” (none free, held by other).%s" % (HELD, LIST), need_says(said, "wet"))  # P1869: free is what no project holds, this one too
 
     def test_a_first_pick_frees_a_hold_given_by_hand_and_names_no_old_pick(self):
         (self.home / "drawer" / "many.json").write_text(json.dumps({"schema": 1, "label": "a bag of probes", "count": "many",

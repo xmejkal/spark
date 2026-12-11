@@ -21,6 +21,8 @@ NO_NEEDS_SENTENCE = "%s has no needs yet — /spark:idea writes them"
 #: What a candidate's line says of this project (P1141): the pieces it holds, right after the free count and before the
 #: other holders, and the needs that pick it.
 HELD_HERE, PICKED_FOR = " (%s held by this project)", "[picked for %s]"
+#: The owned column of a pick that you do not have (P1869): the sheet's word, `to_get` on the candidate.
+TO_GET = "to get"
 
 
 def own_words(candidate):
@@ -60,7 +62,7 @@ class MatchNeeds(AnswerOperation):
                                                 "  [%s]" % need["mark"] if need["mark"] else "") + ("  [aside]" if need["aside"] else ""))
             for c in need["candidates"]:
                 held_here, picked_for = own_words(c)
-                lines.append("      %-10s %-46s %s" % ("owned %s" % c["owned"] if c["owned"] else "", "%s (%s)" % (c["id"] or c["entry"], c["in"]),
+                lines.append("      %-10s %-46s %s" % ("owned %s" % c["owned"] if c["owned"] else TO_GET + held_here if c.get("to_get") else "", "%s (%s)" % (c["id"] or c["entry"], c["in"]),
                                                       "  ".join(filter(None, [", ".join(c["what"]) + ("" if c["what_matches"] else " [other words]"),
                                                                               ("free %s%s%s" % (c["free"], held_here, ", held by " + ", ".join(map(printable, c["held_by"])) if c["held_by"] else "")) if c["owned"] else "",
                                                                               "owes " + ", ".join(c["owes"]) if c["owes"] else "",
