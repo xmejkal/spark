@@ -1,10 +1,10 @@
-// The 2D / 3D switch over the board (P1889): which drawing of the one scene the page shows. The 3D view draws a breadboard with no move
-// preview (a preview's marks are 2D only); elsewhere the switch stays in sight with 3D greyed out and the shell's reason. No DOM is needed:
+// The 2D / 3D switch over the board (P1889): which drawing of the one scene the page shows. The 3D view draws a breadboard with a kept layout
+// (a written preview's marks stay in the plate, as 2D shows them); for an unkept move and elsewhere the switch stays in sight with 3D greyed out and the shell's reason. No DOM is needed:
 // each part is anything with the few fields used here, and the renderer is a dependency (viewer_3d.ts's Renderer3d).
 import { type Board3d, board3dOf } from "./board_3d";
 import type { Preview } from "./envelope";
 import type { Scene } from "./scene";
-import type { Renderer3d } from "./viewer_3d";
+import type { Renderer3d, View3d } from "./viewer_3d";
 
 // How far Turn left and Turn right turn the board, in degrees, and how much nearer Zoom in brings it: a look, no size.
 const TURN_DEGREES = 30;
@@ -82,8 +82,9 @@ export function leave3d(parts: Switch3d, renderer: Renderer3d): void {
 }
 
 // Wire the switch to a newly drawn scene. A 3D view that was on stays on and draws the new scene, unless this scene has no 3D: then it goes back
-// to 2D. onclick, not addEventListener, so the next wiring replaces the handlers of the last scene.
-export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | null, renderer: Renderer3d, canDraw: () => boolean): void {
+// to 2D. onclick, not addEventListener, so the next wiring replaces the handlers of the last scene. `view` is the step's view now (P1948); the
+// returned `follow` draws it again when the step changes: only with 3D on and its mesh built (never while a show is pending).
+export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | null, renderer: Renderer3d, canDraw: () => boolean, view: () => View3d): () => void {
   let board: Board3d | null;
   try {
     board = board3dOf(scene);
@@ -93,7 +94,7 @@ export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | n
   const drawable = board !== null;
   if (board) parts.caption.textContent = captionOf(board, parts.caption.dataset);
   const was = pressed(parts.on);
-  const why = preview ? parts.control.dataset.preview : drawable ? undefined : parts.control.dataset.breadboardOnly;
+  const why = preview && !preview.written ? parts.control.dataset.preview : drawable ? undefined : parts.control.dataset.breadboardOnly;
   parts.control.hidden = false;
   parts.on.setAttribute("aria-disabled", String(why !== undefined)); // aria-disabled only: 3D stays in the tab order and says why it is off
   parts.reason.hidden = why === undefined;
@@ -101,6 +102,13 @@ export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | n
 
   const flat = (): void => leave3d(parts, renderer);
   const cannot = (): void => cannot3d(parts);
+  let pending = 0; // the shows still pending (a press, a leave and a press again overlap): the step is drawn when each ends, never while one is
+  // The step: the caption names only the parts placed by it, then the renderer draws the plate and lights the meshes.
+  const look = async (): Promise<void> => {
+    const now = view();
+    if (board) parts.caption.textContent = captionOf({ ...board, parts: board.parts.filter((part) => now.step.parts.includes(part.id)) }, parts.caption.dataset);
+    await renderer.step(now);
+  };
   const deep = async (): Promise<void> => {
     press(parts, true);
     parts.body.setAttribute("data-view3d", "on");
@@ -108,8 +116,14 @@ export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | n
     if (!canDraw()) return cannot();
     parts.none.hidden = true;
     parts.view.hidden = false;
+    pending++;
     try {
-      await renderer.show(scene);
+      try {
+        await renderer.show(scene);
+      } finally {
+        pending--;
+      }
+      if (pending === 0 && pressed(parts.on)) await look(); // 2D may have been pressed while the show was pending; the last of overlapping shows draws
     } catch {
       cannot(); // a browser that taints the plate's canvas (Safari, not checked) or a lost context
     }
@@ -128,4 +142,8 @@ export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | n
   parts.farther.onclick = () => renderer.zoom(1 / ZOOM_STEP);
   if (was && why === undefined) void deep();
   else if (was) flat();
+  return () => {
+    if (!pressed(parts.on) || pending > 0 || parts.view.hidden === true) return;
+    look().catch(cannot);
+  };
 }

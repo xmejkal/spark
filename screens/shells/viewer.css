@@ -84,7 +84,15 @@ body:has(#moves[data-board="kept"]) #strip[hidden] { display: block; visibility:
 #reason3d { margin: 0; flex-basis: 100%; text-align: right; font: 13px system-ui, sans-serif; color: #5C626B; }
 #reason3d[hidden], #stage3d[hidden], #view3d[hidden], #no3d[hidden] { display: none; }
 /* The 3D view replaces the board's 2D parts; the stage holds the canvas, its tools and its caption. */
-body[data-view3d="on"] :is(#sheet, #words, #step, #strip, #readout, #pickbar, #changes, #moves, nav, #history, #faces) { display: none; }
+body[data-view3d="on"] :is(#sheet, #strip, #readout, #pickbar, #changes, #moves, #faces) { display: none; }
+/* P1948: the step's words, step line, Back, Next and Undo stay in 3D. The body becomes a flex column and the stage's boxes dissolve into it, so the nav
+   (which stands after the stage in the shell) sits right under the canvas and above the 3D tools, by `order`. */
+body[data-view3d="on"] { display: flex; flex-direction: column; }
+body[data-view3d="on"] :is(#stage3d, #view3d):not([hidden]) { display: contents; } /* not [hidden]: it must not outrank the hidden rules above (the no-3D state) */
+body[data-view3d="on"] #canvas3d { order: 1; }
+body[data-view3d="on"] nav { order: 2; }
+body[data-view3d="on"] :is(#tools3d, #caption3d, #no3d) { order: 3; }
+body[data-view3d="on"] #history { order: 4; }
 #canvas3d canvas { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; background: #DEDCD6; border-radius: 8px; touch-action: none; }
 #tools3d { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 #stage3d button { min-height: 44px; min-width: 44px; padding: 0 14px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
