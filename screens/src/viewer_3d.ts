@@ -3,14 +3,14 @@
 // the plate is the scene's SVG, drawn into a canvas. `buildBoard` needs no WebGL (a bun test runs it); the renderer and the plate are
 // checked in Chrome, as viewer.ts's mount is.
 import {
-  BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial, PerspectiveCamera,
+  BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial, type Object3D, PerspectiveCamera,
   QuadraticBezierCurve3, Scene as World, SRGBColorSpace, type Texture, TubeGeometry, Vector3, WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { type Board3d, board3dOf, BOARD_THICKNESS_MM, WIRE_RADIUS_MM, WIRE_RISE_MM } from "./board_3d";
+import { type Board3d, board3dOf, BOARD_THICKNESS_MM, type Step3d, WIRE_RADIUS_MM, WIRE_RISE_MM } from "./board_3d";
 import { shapeOf } from "./part_shapes_3d";
-import { parseSvg } from "./safe_svg";
 import type { Scene } from "./scene";
+import { VEIL, VEIL_OPACITY } from "./step_veil";
 
 // The plate's canvas pixels per pixel of the scene: sharp text at a near look, at most MAX_TEXTURE_PX on a side.
 const TEXTURE_SCALE = 4;
@@ -20,10 +20,20 @@ const NO_COLOUR = "#7a7a7a"; // a wire whose colour the sheet does not show
 const FILL = 1.05; // how much room the camera's first look leaves round the board: a look, no size
 const NEAREST_MM = 10;
 const FARTHEST_MM = 2000;
+// How far a jumper or a shaped part that the step does not light is mixed toward the veil's colour (P1948). First the veil's own opacity; judged by eye in the browser.
+export const DIM_3D = Number(VEIL_OPACITY);
+const VEIL_COLOUR = new Color(VEIL);
 
 // The 3D view's renderer, the seam that switch_3d.ts wires: three.js today, a GLB view of export-board's file later (3D-2).
+// What the 3D view draws at one step (P1948): the step's parts, jumpers and spotlight, the mounted 2D picture (the plate is its clone) and the step line for the canvas label.
+export interface View3d {
+  step: Step3d;
+  picture: Element;
+  line: string;
+}
 export interface Renderer3d {
-  show(scene: Scene): Promise<void>;
+  show(scene: Scene): Promise<void>; // builds the meshes and keeps the camera for the same board size; draws no plate, which step() does
+  step(view: View3d): Promise<void>; // the plate and the lit meshes of one step; the camera stays
   turn(degrees: number): void;
   fromAbove(): void;
   reset(): void;
@@ -31,12 +41,13 @@ export interface Renderer3d {
   clear(): void;
 }
 
-// The board's meshes: one slab, its top the plate (or plain with none), and one tube per wire. The group's corner is the scene's view_box corner.
+// The board's meshes: one slab, its top the plate (its own material, the plate set later with none), and one tube per wire. The group's corner is the scene's view_box corner.
 export function buildBoard(board: Board3d, plate: Texture | null): Group {
   const group = new Group();
   const [w, d] = board.size;
   const side = new MeshStandardMaterial({ color: SIDES, roughness: 0.6 });
-  const top = plate ? new MeshStandardMaterial({ map: plate, roughness: 0.6 }) : side;
+  const top = new MeshStandardMaterial({ color: plate ? 0xffffff : SIDES, map: plate, roughness: 0.6 });
+  group.userData.top = top;
   // BoxGeometry's faces: +x, -x, +y (the top), -y, +z, -z; the top's uv runs along x and up the sheet, as the picture does
   const slab = new Mesh(new BoxGeometry(w, BOARD_THICKNESS_MM, d), [side, side, top, side, side, side]);
   slab.position.set(w / 2, -BOARD_THICKNESS_MM / 2, d / 2);
@@ -48,6 +59,7 @@ export function buildBoard(board: Board3d, plate: Texture | null): Group {
     const peak = from.clone().add(to).multiplyScalar(0.5).setY(2 * WIRE_RISE_MM); // a quadratic's middle is half its control's height
     const tube = new Mesh(new TubeGeometry(new QuadraticBezierCurve3(from, peak, to), 32, WIRE_RADIUS_MM, 8),
       new MeshStandardMaterial({ color: new Color(wire.colour ?? NO_COLOUR), roughness: 0.5 }));
+    tube.userData.step = wire.step;
     tube.castShadow = true;
     group.add(tube);
   }
@@ -59,24 +71,51 @@ export function buildParts(board: Board3d): Group {
   const group = new Group();
   for (const part of board.parts) {
     const shape = shapeOf(part);
-    if (shape) group.add(shape);
+    if (!shape) continue;
+    shape.userData.part = part.id;
+    group.add(shape);
   }
   return group;
 }
 
-// The plate: the scene's picture with no wires and no pills (every g[data-step]) and without the parts drawn as shapes (`shaped`, their
-// ids): their bodies, pin dots and captions, every [data-part] of theirs. Drawn into a canvas; the picture goes in only through parseSvg.
-export async function plateOf(scene: Scene, doc: Document = document, shaped: string[] = []): Promise<Texture> {
-  const parsed = parseSvg(scene.svg ?? "");
-  if (typeof parsed === "string") throw new Error("The scene's picture is " + parsed + ".");
-  for (const wire of [...parsed.querySelectorAll("g[data-step]")]) wire.remove();
-  for (const part of [...parsed.querySelectorAll("[data-part]")]) if (shaped.includes(part.getAttribute("data-part") ?? "")) part.remove();
-  const text = new XMLSerializer().serializeToString(parsed);
+// What a step shows of each jumper and shaped part (P1948): a tube shows if its step is in `wires`, a shape if its part is in `parts`. With a spotlight, every
+// one that it does not light has its colour mixed toward the veil by DIM_3D; the colour before the mix stays in the material, so a later step puts it back.
+export function light(group: Object3D, step: Step3d): void {
+  group.traverse((object) => {
+    const { step: wire, part } = object.userData as { step?: number; part?: string };
+    if (wire === undefined && part === undefined) return;
+    object.visible = wire !== undefined ? step.wires.includes(wire) : step.parts.includes(part!);
+    const lit = !step.spotlight || (wire !== undefined ? step.spotlight.wires.includes(wire) : step.spotlight.parts.includes(part!));
+    object.traverse((mesh) => {
+      if (!(mesh instanceof Mesh)) return;
+      for (const material of [mesh.material].flat() as MeshStandardMaterial[]) {
+        material.userData.base ??= material.color.clone(); // a material may be on two meshes (the LED's glass): the first save is the base
+        material.color.copy(material.userData.base);
+        if (!lit) material.color.lerp(VEIL_COLOUR, DIM_3D);
+      }
+    });
+  });
+}
+
+// The canvas's label with the step's line after it (P1948), so a screen reader hears the step that the picture is at.
+export const labelOf = (label: string, line: string): string => `${label} ${line}.`;
+
+// The plate: a clone of the mounted 2D picture, which is the step's picture with its veil and rings, with no wires and no pills (every g[data-step]), without the
+// parts drawn as shapes (`shaped`, their ids: their bodies, pin dots and captions, every [data-part] of theirs) and without a pick's ring or a drag's marks, which
+// are 2D only. Hidden elements carry display: none, so the image leaves them out. Drawn into a canvas from a data: image. The picture is the page's own checked mount
+// (`parseSvg` ran in `mount`), so it does not go back through it: `style` and `aria-hidden` are not in the vocabulary.
+export async function plateOf(picture: Element, viewBox: number[], doc: Document = document, shaped: string[] = []): Promise<Texture> {
+  const clone = picture.cloneNode(true) as Element;
+  const [, , w, h] = viewBox;
+  for (const gone of [...clone.querySelectorAll("g[data-step], [data-ring], .drag-marks")]) gone.remove();
+  for (const part of [...clone.querySelectorAll("[data-part]")]) if (shaped.includes(part.getAttribute("data-part") ?? "")) part.remove();
+  clone.setAttribute("width", String(w));
+  clone.setAttribute("height", String(h));
+  clone.removeAttribute("style");
   const image = new Image();
-  image.setAttribute("src", "data:image/svg+xml;charset=utf-8," + encodeURIComponent(text)); // the CSP's img-src data: admits it
+  image.setAttribute("src", "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(clone))); // the CSP's img-src data: admits it
   await image.decode();
-  const [, , w, h] = scene.view_box ?? [0, 0, 1, 1];
-  const scale = Math.min(TEXTURE_SCALE, MAX_TEXTURE_PX / Math.max(w, h));
+  const scale = Math.min(TEXTURE_SCALE, MAX_TEXTURE_PX / Math.max(w, h)); // shortcut: one decode on each step, the newest wins; upgrade if a slow device shows a lag
   const canvas = doc.createElement("canvas");
   canvas.width = Math.round(w * scale);
   canvas.height = Math.round(h * scale);
@@ -94,9 +133,12 @@ export class ThreeBoardRenderer implements Renderer3d {
   private readonly camera = new PerspectiveCamera(35, 1.5, 1, 5000);
   private readonly controls: OrbitControls;
   private board: Group | null = null;
-  private shown = 0; // the number of the newest show or clear: an older show that ends after it adds nothing
+  private size: [number, number] | null = null; // the board's size in mm: a show of the same size keeps the camera
+  private box: number[] = [0, 0, 1, 1]; // the scene's view_box: the plate's size
+  private shaped: string[] = []; // the parts drawn as shapes, which the plate leaves out
+  private shown = 0; // the number of the newest show, step or clear: an older plate that ends after it is dropped
 
-  constructor(private readonly holder: HTMLElement, label: string, lost: () => void) {
+  constructor(private readonly holder: HTMLElement, private readonly label: string, lost: () => void) {
     this.renderer = new WebGLRenderer({ antialias: true });
     this.renderer.shadowMap.enabled = true;
     const canvas = this.renderer.domElement;
@@ -118,22 +160,43 @@ export class ThreeBoardRenderer implements Renderer3d {
   async show(scene: Scene): Promise<void> {
     const board = board3dOf(scene);
     if (!board) throw new Error("The 3D view draws a breadboard only.");
-    const mine = ++this.shown;
-    const plate = await plateOf(scene, this.holder.ownerDocument, board.parts.filter((part) => part.look).map((part) => part.id));
-    if (mine !== this.shown) return plate.dispose(); // a newer show or a clear came while the plate was drawn
-    plate.anisotropy = this.renderer.capabilities.getMaxAnisotropy(); // the plate's text stays sharp at a low look
+    this.shown++;
+    const [w, d] = board.size;
+    const same = this.size !== null && this.size[0] === w && this.size[1] === d; // an Undo or a redraw: the person's look stays
     this.remove();
-    this.board = buildBoard(board, plate);
+    this.box = scene.view_box ?? this.box;
+    this.shaped = board.parts.filter((part) => part.look).map((part) => part.id);
+    this.board = buildBoard(board, null);
     this.board.add(buildParts(board));
     this.world.add(this.board);
-    const [w, d] = board.size;
+    this.size = [w, d];
     const sun = this.world.children.find((child): child is DirectionalLight => child instanceof DirectionalLight);
     if (sun) Object.assign(sun.shadow.camera, { left: -w, right: w, top: d, bottom: -d });
-    this.controls.target.set(w / 2, 0, d / 2);
-    this.camera.position.set(w / 2, 0, d / 2).add(this.firstLook(w, d)); // from the front, above: the sheet's way up stays far
-    this.controls.update();
-    this.controls.saveState();
+    if (!same) {
+      this.controls.target.set(w / 2, 0, d / 2);
+      this.camera.position.set(w / 2, 0, d / 2).add(this.firstLook(w, d)); // from the front, above: the sheet's way up stays far
+      this.controls.update();
+      this.controls.saveState();
+    }
     this.fit();
+  }
+
+  // The plate and the lit meshes of one step; the camera stays. A newer step, show or clear wins over an older plate that ends later.
+  async step(view: View3d): Promise<void> {
+    const board = this.board;
+    if (!board) return;
+    const mine = ++this.shown;
+    const plate = await plateOf(view.picture, this.box, this.holder.ownerDocument, this.shaped);
+    if (mine !== this.shown) return plate.dispose();
+    plate.anisotropy = this.renderer.capabilities.getMaxAnisotropy(); // the plate's text stays sharp at a low look
+    const top = board.userData.top as MeshStandardMaterial;
+    top.map?.dispose();
+    top.map = plate;
+    top.color.set(0xffffff);
+    top.needsUpdate = true;
+    light(board, view.step);
+    this.renderer.domElement.setAttribute("aria-label", labelOf(this.label, view.line));
+    this.draw();
   }
 
   // Turn the board by `degrees` about the up axis through its middle (a positive turn is to the left).
@@ -169,6 +232,7 @@ export class ThreeBoardRenderer implements Renderer3d {
     this.remove();
   }
 
+
   // The camera's first place from the board's middle: from the front and above, as near as lets the whole board fill the 3:2 frame.
   private firstLook(w: number, d: number): Vector3 {
     const way = new Vector3(0, 0.9, 1.1).normalize();
@@ -190,6 +254,7 @@ export class ThreeBoardRenderer implements Renderer3d {
       }
     });
     this.board = null;
+    this.size = null;
   }
 
   private fit(): void {

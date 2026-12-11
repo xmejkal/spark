@@ -1,14 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { BoxGeometry, type Mesh, type QuadraticBezierCurve3, TubeGeometry } from "three";
-import { board3dOf, BOARD_THICKNESS_MM, WIRE_RISE_MM } from "../src/board_3d";
+import { BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, type QuadraticBezierCurve3, SphereGeometry, TubeGeometry } from "three";
+import { board3dOf, BOARD_THICKNESS_MM, step3dAt, WIRE_RISE_MM } from "../src/board_3d";
 import { sceneOf } from "../src/scene";
-import { buildBoard, buildParts } from "../src/viewer_3d";
+import { buildBoard, buildParts, DIM_3D, labelOf, light } from "../src/viewer_3d";
 
 const scene = sceneOf(JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light-xiao.scene.json"), "utf8")));
 const board = board3dOf(scene)!;
 const meshes = (): Mesh[] => buildBoard(board, null).children as Mesh[];
+const colourOf = (mesh: Mesh): string => ((mesh.material as MeshStandardMaterial).color).getHexString();
 
 describe("buildBoard", () => {
   test("one slab and one tube for each wire", () => {
@@ -59,5 +60,66 @@ describe("buildParts (P1889 step 6)", () => {
     const source = readFileSync(join(import.meta.dir, "..", "src", "part_shapes_3d.ts"), "utf8");
     expect(source).not.toContain("fetch(");
     expect(source).not.toContain("Loader");
+  });
+});
+
+describe("light (P1948)", () => {
+  const made = () => {
+    const world = buildBoard(board, null);
+    world.add(buildParts(board));
+    return world;
+  };
+  const tubes = (world: Group) => world.children.filter((c): c is Mesh => c instanceof Mesh && c.geometry instanceof TubeGeometry);
+  const shapes = (world: Group) => world.children.find((c) => c instanceof Group)!.children;
+
+  test("each tube carries its wire's step and each shape its part", () => {
+    const world = made();
+    expect(tubes(world).map((t) => t.userData.step)).toEqual(board.wires.map((w) => w.step));
+    expect(shapes(world).map((s) => s.userData.part).sort()).toEqual(["LedRed5mm", "R1", "TactileButton"]);
+  });
+
+  test("at step 3 the parts placed by then show and no jumper; the LED keeps its colour and the others are mixed toward the veil", () => {
+    const world = made();
+    const led = shapes(world).find((s) => s.userData.part === "LedRed5mm")!;
+    const button = shapes(world).find((s) => s.userData.part === "TactileButton")!;
+    const before = (button.children[0] as Mesh | undefined) ? ((button.children[0] as Mesh).material as MeshStandardMaterial).color.getHexString() : "";
+    light(world, step3dAt(scene, 3, false, 9));
+    expect(tubes(world).map((t) => t.visible)).toEqual([false, false, false, false, false]);
+    expect(shapes(world).map((s) => [s.userData.part, s.visible]).sort()).toEqual([["LedRed5mm", true], ["R1", false], ["TactileButton", true]]);
+    const lens = (led.children[0] as Mesh).material as MeshStandardMaterial;
+    expect(lens.color.getHexString()).toBe(lens.userData.base.getHexString());
+    const dimmed = ((button.children[0] as Mesh).material as MeshStandardMaterial).color.getHexString();
+    expect(dimmed).not.toBe(before);
+  });
+
+  test("at step 6 jumper 6 keeps its colour, jumpers 5 and 6 show and the later ones hide; a later step puts the colours back", () => {
+    const world = made();
+    const base = tubes(world).map(colourOf);
+    light(world, step3dAt(scene, 6, false, 9));
+    expect(tubes(world).map((t) => t.visible)).toEqual([true, true, false, false, false]);
+    expect(colourOf(tubes(world)[1])).toBe(base[1]);
+    const mixed = new Color("#" + base[0]).lerp(new Color("#0B0C0E"), DIM_3D).getHexString();
+    expect(colourOf(tubes(world)[0])).toBe(mixed);
+    light(world, step3dAt(scene, 9, true, 9)); // a preview's last step lights nothing: all colours back
+    expect(tubes(world).map(colourOf)).toEqual(base);
+  });
+
+  test("one material on two meshes keeps its first base colour", () => {
+    const material = new MeshStandardMaterial({ color: "#ff0000" });
+    const group = new Group();
+    group.userData.part = "P";
+    group.add(new Mesh(new SphereGeometry(1), material), new Mesh(new SphereGeometry(1), material));
+    light(group, { parts: ["P"], wires: [], spotlight: { parts: [], wires: [] } });
+    light(group, { parts: ["P"], wires: [], spotlight: { parts: [], wires: [] } });
+    light(group, { parts: ["P"], wires: [], spotlight: null });
+    expect(material.color.getHexString()).toBe("ff0000");
+  });
+
+  test("the canvas label ends with the step line", () => {
+    expect(labelOf("The breadboard in 3D.", "Step 3 of 9")).toBe("The breadboard in 3D. Step 3 of 9.");
+  });
+
+  test("viewer_3d.ts never listens to key events, so the arrows stay the walk's", () => {
+    expect(readFileSync(join(import.meta.dir, "..", "src", "viewer_3d.ts"), "utf8")).not.toContain("listenToKeyEvents");
   });
 });
