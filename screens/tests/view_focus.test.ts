@@ -17,7 +17,7 @@ test("it opens on This step, with Whole board unpressed", () => {
   const p = parts();
   const f = wireFocus(p, fake(), () => {});
   f.paint(true);
-  expect([f.focused(), p.step.a["aria-pressed"], p.whole.a["aria-pressed"], p.control.hidden]).toEqual([false, "true", "false", false]);
+  expect([f.whole(), p.step.a["aria-pressed"], p.whole.a["aria-pressed"], p.control.hidden]).toEqual([false, "true", "false", false]);
 });
 test("a press of Whole board is kept in the storage, tells changed once and paints the buttons", () => {
   const p = parts(), s = fake();
@@ -25,12 +25,12 @@ test("a press of Whole board is kept in the storage, tells changed once and pain
   const f = wireFocus(p, s, () => void told++);
   f.paint(true);
   p.whole.onclick!();
-  expect([f.focused(), told, s.seed[VIEW_KEY], p.whole.a["aria-pressed"], p.step.a["aria-pressed"]]).toEqual([true, 1, "whole", "true", "false"]);
+  expect([f.whole(), told, s.seed[VIEW_KEY], p.whole.a["aria-pressed"], p.step.a["aria-pressed"]]).toEqual([true, 1, "whole", "true", "false"]);
   p.step.onclick!();
-  expect([f.focused(), s.seed[VIEW_KEY]]).toEqual([false, "step"]);
+  expect([f.whole(), s.seed[VIEW_KEY]]).toEqual([false, "step"]);
 });
 test("a new wiring reads the kept choice (a reload, a redraw)", () => {
-  expect(wireFocus(parts(), fake({ [VIEW_KEY]: "whole" }), () => {}).focused()).toBe(true);
+  expect(wireFocus(parts(), fake({ [VIEW_KEY]: "whole" }), () => {}).whole()).toBe(true);
 });
 test("a step with no veil greys both buttons with the shell's reason, and a press does nothing", () => {
   const p = parts();
@@ -39,16 +39,16 @@ test("a step with no veil greys both buttons with the shell's reason, and a pres
   f.paint(false);
   expect([p.step.a["aria-disabled"], p.whole.a["aria-disabled"], p.reason.hidden, p.reason.textContent]).toEqual(["true", "true", false, "Nothing to see yet."]);
   p.whole.onclick!();
-  expect([f.focused(), told]).toEqual([false, 0]);
+  expect([f.whole(), told]).toEqual([false, 0]);
   f.paint(true);
   expect([p.whole.a["aria-disabled"], p.reason.hidden]).toEqual(["false", true]);
 });
 test("a storage that throws leaves the choice for the page's life and breaks nothing", () => {
   const p = parts();
   const f = wireFocus(p, throwing, () => {});
-  expect(f.focused()).toBe(false);
+  expect(f.whole()).toBe(false);
   f.paint(true);
   p.whole.onclick!();
-  expect(f.focused()).toBe(true);
-  expect(wireFocus(p, throwing, () => {}).focused()).toBe(true); // the page's own variable, as the redraw wires again
+  expect(f.whole()).toBe(true);
+  expect(wireFocus(p, throwing, () => {}).whole()).toBe(true); // the page's own variable, as the redraw wires again
 });

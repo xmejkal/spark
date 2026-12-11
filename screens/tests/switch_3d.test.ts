@@ -286,4 +286,6 @@ test("P1949: paint() passes the view to drawVeil and to the 3D view, and the ren
   expect(screen).toContain('words.dataset.unsafe ?? "", !wholeBoard());');
   expect(screen).toContain("dim: !wholeBoard(),");
   expect(readFileSync(join(dir, "viewer_3d.ts"), "utf8")).toContain("light(board, view.step, view.dim);");
+  expect(readFileSync(join(dir, "viewer_3d.ts"), "utf8")).toContain("this.outline.selectedObjects = outlined(board, view.step);"); // P1949: the outline follows the step
+  expect(readFileSync(join(dir, "viewer_3d.ts"), "utf8")).toContain("this.board = null;\n    this.outline.selectedObjects = [];"); // and a cleared board leaves nothing outlined
 });

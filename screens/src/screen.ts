@@ -286,7 +286,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   // P1949: the veil, the 3D view and the step-view group, which a press of its buttons draws again without a step change (no stepped(), no preview strip, no readout)
   const focusParts = partsFocus(doc);
   const focus = focusParts ? wireFocus(focusParts, storageOf(doc), () => paint()) : null;
-  wholeBoard = () => focus?.focused() ?? false;
+  wholeBoard = () => focus?.whole() ?? false;
   function paint(): void {
     const spotlight = veilAt(scene, n, preview !== null, last);
     drawVeil(mounted, scene.holes, spotlight, n, words.dataset.unsafe ?? "", !wholeBoard()); // P1549: the veil; a preview's marks show on the last step, which has none

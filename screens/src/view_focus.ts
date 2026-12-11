@@ -14,9 +14,9 @@ export interface FocusParts {
 export const VIEW_KEY = "spark-step-view";
 let remembered = false; // the choice when the storage throws; lasts for the page's life
 
-export function wireFocus(parts: FocusParts, storage: Pick<Storage, "getItem" | "setItem">, changed: () => void): { focused(): boolean; paint(veiled: boolean): void } {
+export function wireFocus(parts: FocusParts, storage: Pick<Storage, "getItem" | "setItem">, changed: () => void): { whole(): boolean; paint(veiled: boolean): void } {
   let veiled = true;
-  const focused = (): boolean => {
+  const whole = (): boolean => {
     try {
       return storage.getItem(VIEW_KEY) === "whole";
     } catch {
@@ -25,25 +25,25 @@ export function wireFocus(parts: FocusParts, storage: Pick<Storage, "getItem" | 
   };
   const paint = (isVeiled: boolean): void => {
     veiled = isVeiled;
-    const whole = focused();
+    const on = whole();
     parts.control.hidden = false;
-    parts.step.setAttribute("aria-pressed", String(!whole));
-    parts.whole.setAttribute("aria-pressed", String(whole));
+    parts.step.setAttribute("aria-pressed", String(!on));
+    parts.whole.setAttribute("aria-pressed", String(on));
     for (const button of [parts.step, parts.whole]) button.setAttribute("aria-disabled", String(!veiled)); // aria-disabled only: the buttons stay in the tab order and say why they are off
     parts.reason.hidden = veiled;
     parts.reason.textContent = veiled ? "" : parts.control.dataset.noVeil ?? "";
   };
-  const choose = (whole: boolean): void => {
+  const choose = (wanted: boolean): void => {
     if (!veiled) return;
     try {
-      storage.setItem(VIEW_KEY, whole ? "whole" : "step");
+      storage.setItem(VIEW_KEY, wanted ? "whole" : "step");
     } catch {
-      remembered = whole; // the page's variable holds it
+      remembered = wanted; // the page's variable holds it
     }
     paint(veiled);
     changed();
   };
   parts.step.onclick = () => choose(false);
   parts.whole.onclick = () => choose(true);
-  return { focused, paint };
+  return { whole, paint };
 }

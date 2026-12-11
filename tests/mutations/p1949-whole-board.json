@@ -38,7 +38,7 @@
  {
   "file": "screens/src/view_focus.ts",
   "name": "P1949: a storage that throws keeps nothing (view_focus.test.ts: a storage that throws leaves the choice for the page's life)",
-  "find": "      remembered = whole; // the page's variable holds it",
+  "find": "      remembered = wanted; // the page's variable holds it",
   "replace": "      // lost"
  },
  {
@@ -82,5 +82,17 @@
   "name": "P1949: the renderer never passes dim to light (switch_3d.test.ts: the renderer lights with the view's dim)",
   "find": "light(board, view.step, view.dim);",
   "replace": "light(board, view.step);"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1949: the outline does not follow the step (switch_3d.test.ts: viewer_3d.ts sets the outlined meshes on each step)",
+  "find": "    this.outline.selectedObjects = outlined(board, view.step);\n",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1949: a cleared board keeps its old outline (switch_3d.test.ts: clear() empties the outlined meshes)",
+  "find": "    this.outline.selectedObjects = [];\n",
+  "replace": ""
  }
 ]
