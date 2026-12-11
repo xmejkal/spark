@@ -1,0 +1,100 @@
+// The 2D / 3D switch over the board (P1889): which drawing of the one scene the page shows. The 3D view draws a breadboard with no move
+// preview (a preview's marks are 2D only); elsewhere the switch stays in sight with 3D greyed out and the shell's reason. No DOM is needed:
+// each part is anything with the few fields used here, and the renderer is a dependency (viewer_3d.ts's Renderer3d).
+import { board3dOf } from "./board_3d";
+import type { Preview } from "./envelope";
+import type { Scene } from "./scene";
+import type { Renderer3d } from "./viewer_3d";
+
+// How far Turn left and Turn right turn the board, in degrees: a look, no size.
+const TURN_DEGREES = 30;
+
+interface Button {
+  disabled: boolean;
+  onclick: ((ev: never) => unknown) | null; // `never`, so a real HTMLButtonElement fits and a plain object does too (faces.ts)
+  setAttribute(name: string, value: string): void;
+  getAttribute(name: string): string | null;
+}
+interface Box {
+  hidden: boolean | string;
+  textContent: string | null;
+}
+// The shell's parts: the switch (#switch3d, its reasons as data-*), its two buttons, the reason line; the stage (#stage3d) with the view (canvas,
+// tools, caption) and the no-3D state (#no3d) with its Show 2D button; and the body, whose data-view3d="on" hides the 2D parts (viewer.css).
+export interface Switch3d {
+  body: { setAttribute(name: string, value: string): void; removeAttribute(name: string): void };
+  control: { hidden: boolean | string; dataset: { breadboardOnly?: string; preview?: string } };
+  off: Button;
+  on: Button;
+  reason: Box;
+  stage: Box;
+  view: Box;
+  none: Box;
+  back: Button;
+  left: Button;
+  right: Button;
+  above: Button;
+  reset: Button;
+}
+
+const pressed = (b: Button): boolean => b.getAttribute("aria-pressed") === "true";
+
+const press = (parts: Switch3d, on: boolean): void => {
+  parts.on.setAttribute("aria-pressed", String(on));
+  parts.off.setAttribute("aria-pressed", String(!on));
+};
+
+// Back to 2D: the 3D board is cleared (when it was on) and the page shows its 2D parts again. A refusal calls it too (screen.ts).
+export function leave3d(parts: Switch3d, renderer: Renderer3d): void {
+  if (pressed(parts.on)) renderer.clear();
+  press(parts, false);
+  parts.body.removeAttribute("data-view3d");
+  parts.stage.hidden = true;
+  parts.none.hidden = true;
+}
+
+// Wire the switch to a newly drawn scene. A 3D view that was on stays on and draws the new scene, unless this scene has no 3D: then it goes back
+// to 2D. onclick, not addEventListener, so the next wiring replaces the handlers of the last scene.
+export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | null, renderer: Renderer3d, canDraw: () => boolean): void {
+  let drawable: boolean;
+  try {
+    drawable = board3dOf(scene) !== null;
+  } catch {
+    drawable = false; // a join that names no hole: 2D draws what it can, 3D draws nothing
+  }
+  const was = pressed(parts.on);
+  const why = preview ? parts.control.dataset.preview : drawable ? undefined : parts.control.dataset.breadboardOnly;
+  parts.control.hidden = false;
+  parts.on.disabled = why !== undefined;
+  parts.on.setAttribute("aria-disabled", String(why !== undefined));
+  parts.reason.hidden = why === undefined;
+  parts.reason.textContent = why ?? "";
+
+  const flat = (): void => leave3d(parts, renderer);
+  const cannot = (): void => {
+    parts.view.hidden = true;
+    parts.none.hidden = false;
+  };
+  const deep = async (): Promise<void> => {
+    press(parts, true);
+    parts.body.setAttribute("data-view3d", "on");
+    parts.stage.hidden = false;
+    if (!canDraw()) return cannot();
+    parts.none.hidden = true;
+    parts.view.hidden = false;
+    try {
+      await renderer.show(scene);
+    } catch {
+      cannot(); // a browser that taints the plate's canvas (Safari, not checked) or a lost context
+    }
+  };
+  parts.on.onclick = () => (parts.on.disabled ? undefined : deep());
+  parts.off.onclick = flat;
+  parts.back.onclick = flat;
+  parts.left.onclick = () => renderer.turn(TURN_DEGREES);
+  parts.right.onclick = () => renderer.turn(-TURN_DEGREES);
+  parts.above.onclick = () => renderer.fromAbove();
+  parts.reset.onclick = () => renderer.reset();
+  if (was && why === undefined) void deep();
+  else if (was) flat();
+}

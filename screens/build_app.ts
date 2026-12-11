@@ -15,8 +15,13 @@ if (!built.success) {
   console.error(built.logs.join("\n"));
   process.exit(1);
 }
+// The notice of each bundled package (MIT asks for it in every copy), written here so it does not depend on what the minifier keeps.
+const installed = (name: string) => JSON.parse(readFileSync(join(here, "node_modules", name, "package.json"), "utf8"));
+const pins: Record<string, string> = JSON.parse(readFileSync(join(here, "package.json"), "utf8")).dependencies;
+const names = Object.keys(pins).sort();
+const notices = names.map((name) => `/*! ${name} ${installed(name).version}, ${installed(name).license} License:\n${readFileSync(join(here, "node_modules", name, "LICENSE"), "utf8").replace(/\*\//g, "* /")}*/\n`);
 // A "</script" inside the code would end the tag.
-const code = (await built.outputs[0].text()).replace(/<\/script/gi, "<\\/script");
+const code = (notices.join("") + (await built.outputs[0].text())).replace(/<\/script/gi, "<\\/script");
 const shell = readFileSync(join(here, "shells/app.html"), "utf8");
 // The one stylesheet of both shells (the dev page links it), and the published page's station line (P1732), the one file that both draw it from.
 const css = readFileSync(join(here, "shells/viewer.css"), "utf8") + readFileSync(join(here, "../scripts/spark/flow/stations.css"), "utf8");
@@ -38,9 +43,7 @@ writeFileSync(
 
 const sources = [...readdirSync(join(here, "src")).sort().map((name) => "src/" + name), "shells/app.html", "shells/viewer.css", "../scripts/spark/flow/stations.css", "build_app.ts", "package.json", "bun.lock"];
 const bundle = createHash("sha256").update(readFileSync(join(out, "viewer.html"))).digest("hex");
-// Each dependency the bundle may hold, at the version installed in node_modules (bun install --frozen-lockfile).
-const installed = (name: string) => JSON.parse(readFileSync(join(here, "node_modules", name, "package.json"), "utf8"));
-const pins: Record<string, string> = JSON.parse(readFileSync(join(here, "package.json"), "utf8")).dependencies;
-const packages = Object.keys(pins).sort().map((name) => ({ name, version: installed(name).version, license: installed(name).license }));
+// Each dependency the bundle holds, at the version installed in node_modules (bun install --frozen-lockfile).
+const packages = names.map((name) => ({ name, version: installed(name).version, license: installed(name).license }));
 const manifest = { bun: Bun.version, bundle, sources: Object.fromEntries(sources.map((path) => [path, sha(path)])), packages };
 writeFileSync(join(out, "viewer.sources.json"), JSON.stringify(manifest, null, 2) + "\n");

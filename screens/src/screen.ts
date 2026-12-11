@@ -14,10 +14,39 @@ import { inRadiogroup, wirePicker } from "./picker";
 import { type ChangeFocus, escapeLooks, wireChangeList } from "./change_list";
 import { drawMarks } from "./preview_marks";
 import { drawVeil } from "./step_veil";
+import { leave3d, type Switch3d, wireSwitch3d } from "./switch_3d";
+import { type Renderer3d, ThreeBoardRenderer } from "./viewer_3d";
 import { mount, show } from "./viewer";
 import { WordsBox } from "./words_box";
 
 const byId = (doc: Document, id: string): HTMLElement => doc.getElementById(id) as HTMLElement;
+
+// P1889: the one 3D renderer of the page, made on the first press of 3D, so a window that never draws 3D makes no WebGL context.
+let three: ThreeBoardRenderer | null = null;
+const renderer3d = (doc: Document): Renderer3d => ({
+  show: (scene) => {
+    const holder = byId(doc, "canvas3d");
+    three ??= new ThreeBoardRenderer(holder, holder.dataset.label ?? "");
+    return three.show(scene);
+  },
+  turn: (degrees) => three?.turn(degrees),
+  fromAbove: () => three?.fromAbove(),
+  reset: () => three?.reset(),
+  clear: () => three?.clear(),
+});
+// The shell's 3D parts (switch_3d.ts), or null for a shell that has no 3D switch.
+const parts3d = (doc: Document): Switch3d | null => {
+  const control = doc.getElementById("switch3d");
+  if (!control) return null;
+  const button = (selector: string) => control.querySelector(selector) as HTMLButtonElement;
+  const own = (id: string) => byId(doc, id) as HTMLButtonElement;
+  return {
+    body: doc.body, control: control as unknown as Switch3d["control"], off: button('[data-view3d="off"]'), on: button('[data-view3d="on"]'),
+    reason: byId(doc, "reason3d"), stage: byId(doc, "stage3d"), view: byId(doc, "view3d"), none: byId(doc, "no3d"),
+    back: own("back3d"), left: own("left3d"), right: own("right3d"), above: own("above3d"), reset: own("reset3d"),
+  };
+};
+const canDraw3d = (doc: Document) => (): boolean => doc.createElement("canvas").getContext("webgl2") !== null;
 
 // One height for the words box: the tallest step's at the box's width, measured in an offscreen copy of the box, on load
 // and again on each width change.
@@ -160,6 +189,8 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   let dragSays = false; // the readout holds a trail drag's words
   let dragHeld = (): boolean => false; // the drag holds a part: the picker leaves it the arrows
   wireFaces(control, [...control.querySelectorAll<HTMLButtonElement>("button")], mounted, faceWas, (name) => faceChanged(name));
+  const switch3d = parts3d(doc);
+  if (switch3d) wireSwitch3d(switch3d, scene, preview, renderer3d(doc), canDraw3d(doc));
   const readout = byId(doc, "readout");
   const label = readout.dataset.label ?? "";
   let line = "";
@@ -273,6 +304,12 @@ export function refuse(doc: Document, text: string): void {
     if (changes) changes.hidden = true; // no list over a picture that is gone
   }
   byId(doc, "faces").hidden = true; // the old picture, if any, has no control over it
+  const switch3d = parts3d(doc);
+  if (switch3d) {
+    leave3d(switch3d, renderer3d(doc)); // P1889: no 3D board over a refusal either
+    switch3d.control.hidden = true;
+    switch3d.reason.hidden = true;
+  }
   // P1621: the old walk stops, so Back, Next and the arrows draw no step's words over the refusal; a new answer's open() wires them again.
   // The pick and the keyboard drag stay (drag_view.ts, picker.ts own their keys). The focus leaves a Next that is disabled for the words.
   for (const id of ["back", "next", "steps"]) {

@@ -22,10 +22,31 @@
     <button type="button" data-face="front" aria-pressed="false">Front face</button>
     <button type="button" data-face="back" aria-pressed="false">Back face</button>
   </div>
+  <div id="switch3d" role="group" aria-label="View" data-breadboard-only="3D shows a breadboard only, for now." data-preview="3D shows a kept layout. Keep the move or leave it first." hidden>
+    <button type="button" data-view3d="off" aria-pressed="true">2D</button>
+    <button type="button" data-view3d="on" aria-pressed="false" aria-describedby="reason3d">3D</button>
+  </div>
+  <p id="reason3d" hidden></p>
 </header>
 <p id="strip" role="status" hidden></p>
 <p id="words" class="words" aria-live="polite" data-unsafe="Not drawn: the picture holds something spark does not draw (a script, a handler, a link or an element outside spark's own pictures)."></p>
 <div id="sheet" data-pick-label="Pick a part" data-grab-label="Drag to lay this trail through another pad." data-enter-label="Enter to move." data-back-label="Show the back face to move a trail." data-checking-label="Through {pad}, checking" data-failed-label="Could not check this pad: the chat did not pass the call to spark." data-hole-grab-label="Drag a pin or a jumper's end to a hole." data-hole-enter-label="Enter to move the picked part." data-hole-last-label="Go to the last step to move a part." data-hole-again-label="A new move replaces the one shown." data-hole-holding-label="Holding {part} by pin {pin}. Over {hole}: checking. Arrows move it, Enter drops it, Esc puts it back." data-hole-checking-label="Hole {pad}, checking" data-hole-failed-label="Could not check this hole: the chat did not pass the call to spark."></div>
+<div id="stage3d" hidden>
+  <div id="view3d">
+    <div id="canvas3d" data-label="The breadboard in 3D. Drag to turn it."></div>
+    <div id="tools3d" role="group" aria-label="Turn the board">
+      <button type="button" id="left3d">Turn left</button>
+      <button type="button" id="right3d">Turn right</button>
+      <button type="button" id="above3d">From above</button>
+      <button type="button" id="reset3d">Reset view</button>
+    </div>
+    <p id="caption3d">Drag to turn it, scroll to zoom. Parts are flat for now. The wire arcs and the board size are guesses.</p>
+  </div>
+  <div id="no3d" role="status" hidden>
+    <p>3D is not available here. This window cannot draw it. The 2D view shows the same layout.</p>
+    <button type="button" id="back3d">Show 2D</button>
+  </div>
+</div>
 <p id="readout" data-hover-label="Under the pointer" class="label" data-label="Picked" aria-live="polite"></p>
 <div id="pickbar" hidden>
   <button id="tell" type="button" data-failed="Not sent, use Copy">Tell Claude</button>
