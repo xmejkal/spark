@@ -315,6 +315,15 @@ class RepliesStore:
         return {key: Reply(key, entry["value"], FROM_FILE % self.path.name, None, entry.get("note"), entry.get("cites"))
                 for key, entry in entries.items() if entry.get("value") is not None}
 
+    def unanswered_keys(self):
+        """The keys the file holds with no value (a null), in the file's order: what `load` leaves out, by its rule, so the two never disagree
+        (P1118). Not every one is a question a run still asks (a used answer is set back to null by `clear`): the reader that names a question
+        filters. A missing file holds none; one that cannot be read is `_read`'s SparkError."""
+        if not self.path.exists():
+            return []
+        answered = self.load()
+        return [key for key in self._read() if key not in answered]
+
     def clear(self, prefix):
         """Set to null the value of every key that starts with `prefix`, so a reply given ahead answers one run only (P865).
         It writes only when a key had a value. Returns the keys it cleared. A file that cannot be read is `_read`'s SparkError,

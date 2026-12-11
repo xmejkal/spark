@@ -52,7 +52,7 @@
    }
   ],
   "verdict": "The 4 checks that ran found no problem.",
-  "counts": "1 check did not run, and 1 thing could not be measured. They are listed below.",
+  "counts": "1 check did not run, and 1 thing is left open. They are listed below.",
   "written": true
  },
  "problems": [],

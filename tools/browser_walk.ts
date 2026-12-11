@@ -81,6 +81,12 @@ await step("build", "home shows the board files done", async () => {
   await home();
   await expect(/Board files : done, ok/);
 });
+// P1827: the project was set up before its build, so its rails are empty and the physics check could not look. The --web home has no button for init-project yet
+// (flow_view.ts draws a step with no view of its own as a line card), so the walk runs the line project_setup.py gives, "build, then re-run init with --force".
+await step("-", "init again after the build, for the rails", async () => {
+  const again = Bun.spawn(JSON.parse(process.env.INIT_AGAIN ?? "[]"), { stdout: "pipe", stderr: "pipe" });
+  if ((await again.exited) !== 0) throw new Error("init_project --force said: " + (await new Response(again.stderr).text()).slice(-200));
+});
 /** One free step of the home: its button, the yes card, the answer on its screen, then the home again. */
 async function free(phase: string, name: string, button: RegExp, shows: RegExp, then: RegExp) {
   await step(phase, name, async () => {

@@ -37,6 +37,7 @@ from spark.checks.check_design import CheckDesign, record_lines  # noqa: E402
 from spark.core import outcomes  # noqa: E402
 from spark.core.operation import READS, WRITES  # noqa: E402
 from spark.core.zone_time import stamp  # noqa: E402
+from spark.design import power_rails  # noqa: E402
 from spark.flow import checks_reading  # noqa: E402
 from spark.records.check_record import CheckRecordStore  # noqa: E402
 from spark.core.cli import run_operation  # noqa: E402
@@ -684,14 +685,15 @@ class TheRecordsReachPhysicsTest(unittest.TestCase):
 
     def test_the_design_behind_this_circuit_is_the_one_summed(self):
         root, circuit = self._project()
-        loads, _ = check.rail_loads_in(root, circuit)
+        design, _ = check.matched_design_in(root, circuit)
+        loads = power_rails.rail_loads(design.parts, design.board)
         self.assertIn("Soil1.VCC", " ".join(loads["V33"]["missing"]))
         self.assertNotIn("Elsewhere", json.dumps(loads), "the other design is another board")
 
     def test_a_circuit_no_design_explains_is_said_rather_than_summed(self):
         root, _ = self._project()
-        loads, notes = check.rail_loads_in(root, [{"type": "source_component", "name": "X"}])
-        self.assertIsNone(loads)
+        design, notes = check.matched_design_in(root, [{"type": "source_component", "name": "X"}])
+        self.assertIsNone(design)
         self.assertTrue(notes)
 
     def test_physics_names_the_load_nobody_stated(self):
@@ -701,6 +703,18 @@ class TheRecordsReachPhysicsTest(unittest.TestCase):
         result = chosen.run({"circuit": str(root / "circuit.json"), "rules": str(root / "rules.json"),
                             "project": str(root)})
         self.assertIn("Soil1.VCC", json.dumps(result), result)
+
+    def test_physics_names_the_bus_lines_no_rule_examined_on_a_question_line(self):
+        root = Path(tempfile.mkdtemp())
+        shutil.copytree(ROOT / "tests" / "data" / "breadboard" / "epaper", root / "epaper")
+        project = root / "epaper"
+        (project / "rules.json").write_text(json.dumps({"physics": {"rails": {}}}))
+        chosen = next(c for c in check.CHECKS if c.name == "physics")
+        result = chosen.run({"circuit": str(project / "dist" / "board" / "circuit.json"),
+                             "rules": str(project / "rules.json"), "project": str(project)})
+        self.assertTrue(any(line.startswith("the SPI bus: no physics rule examined SCLK, MOSI")
+                            for line in result["unmeasured"]), result)
+        self.assertNotIn("EPD_CS", json.dumps(result["unmeasured"]))
 
 
 class CheckDesignIsAnOperationTest(unittest.TestCase):
@@ -818,8 +832,8 @@ class TheBuildsProjectIsCheckedTest(unittest.TestCase):
         self.assertEqual(inputs["circuit"], str(self.car / "dist" / "board" / "circuit.json"))
 
     def test_the_parts_come_from_the_parent_and_the_requirements_from_the_folder(self):
-        loads, notes = check.rail_loads_in(str(self.car), self.circuit)
-        self.assertIsNotNone(loads, notes)
+        design, notes = check.matched_design_in(str(self.car), self.circuit)
+        self.assertIsNotNone(design, notes)
         self.assertEqual(check.placeholder_components_in(str(self.car)), ((), []))
 
     def test_the_nearest_project_wins(self):
@@ -952,7 +966,7 @@ class TheFolderBoardIsCheckedTest(unittest.TestCase):
         self.assertIsNone(answer["project"])
 
     def test_two_requirements_files_check_both_boards(self):
-        # "the car and its remote": rail_loads_in globs *requirements.json, so the boards do too
+        # "the car and its remote": matched_design_in globs *requirements.json, so the boards do too
         self._requirements(self.project, {"board": "firebeetle2-esp32s3"})
         (self.project / "remote.requirements.json").write_text(json.dumps({"board": "xiao-esp32-c6"}))
         _, answer = self._answer(self.project)
@@ -1330,15 +1344,16 @@ class TheCheckRecordIsWrittenTest(unittest.TestCase):
         self.assertEqual(read.inputs, ["dist/board/circuit.json", ".spark/rules.json", "requirements.json", "boards/",
                                        "spark:boards/xiao-esp32-c6.json"])
         self.assertEqual((answer["written"], answer["not_written"]), (True, None))
-        self.assertEqual(read.data, {})
+        # P1827: this fixture's circuit is [], so buildability, physics and rules-vs-netlist could not look, and the data says so (it was {})
+        self.assertEqual(read.data, {"could_not_look": 3, "first_part": None, "first_check": "buildability"})
         self.assertTrue(read.lines, read)
 
     def test_a_run_with_problems_keeps_the_count_and_the_first_part_P1795(self):
-        from spark.checks.check_design import problem_data
-        self.assertEqual(problem_data([{"check": "a", "status": "ok"}]), {})
-        self.assertEqual(problem_data([{"check": "physics", "problems": ["a", "b"]}, {"check": "rules-vs-netlist", "problems": ["c"], "parts": ["U1"]}]),
+        from spark.checks.check_design import record_data
+        self.assertEqual(record_data([{"check": "a", "status": "ok"}]), {})
+        self.assertEqual(record_data([{"check": "physics", "problems": ["a", "b"]}, {"check": "rules-vs-netlist", "problems": ["c"], "parts": ["U1"]}]),
                          {"problems": 3, "first_part": None, "first_check": "physics"})
-        self.assertEqual(problem_data([{"check": "vendor-truth", "problems": ["a"], "parts": ["xiao"]}]),
+        self.assertEqual(record_data([{"check": "vendor-truth", "problems": ["a"], "parts": ["xiao"]}]),
                          {"problems": 1, "first_part": "xiao", "first_check": "vendor-truth"})
         circuit = [{"type": "source_component", "source_component_id": "c1", "name": "U1", "ftype": "simple_chip"},
                    {"type": "source_port", "source_port_id": "p1", "source_component_id": "c1", "name": "D4"}]
@@ -1346,6 +1361,29 @@ class TheCheckRecordIsWrittenTest(unittest.TestCase):
         (self.project / ".spark" / "rules.json").write_text(json.dumps({"must_not_float": [["U1", "D4"]]}))
         self.run_on(self.project)
         self.assertEqual(self.kept().data, {"problems": 1, "first_part": "U1", "first_check": "rules-vs-netlist"})
+
+    def test_a_run_that_could_not_look_keeps_the_count_and_the_first_part_P1827(self):
+        from spark.checks.check_design import record_data
+        stopped = lambda name, **more: dict({"check": name, "status": "could-not-run", "problems": [], "unchecked": ["x"]}, **more)  # noqa: E731
+        self.assertEqual(record_data([stopped("vendor-truth", unchecked_parts=["b"])]), {"could_not_look": 1, "first_part": "b", "first_check": "vendor-truth"})
+        self.assertEqual(record_data([stopped("physics"), stopped("rules-vs-netlist")]), {"could_not_look": 2, "first_part": None, "first_check": "physics"})
+        self.assertEqual(record_data([stopped("physics"), {"check": "bom", "status": "skipped"}]), {"could_not_look": 1, "first_part": None, "first_check": "physics"})
+        self.assertEqual(record_data([stopped("physics"), {"check": "vendor-truth", "status": "problems", "problems": ["a"], "parts": ["xiao"]}]),
+                         {"problems": 1, "first_part": "xiao", "first_check": "vendor-truth"})
+        self.assertEqual(record_data([{"check": "bom", "status": "ok"}]), {})
+
+    def test_a_board_with_no_cached_header_is_named_in_the_result_and_counted_P1827(self):
+        circuit = [{"type": "source_component", "source_component_id": "c1", "name": "U1", "ftype": "simple_chip"},
+                   {"type": "source_port", "source_port_id": "p1", "source_component_id": "c1", "name": "D4"}]
+        (self.project / "dist" / "board" / "circuit.json").write_text(json.dumps(circuit))
+        board = json.loads((ROOT / "boards" / "xiao-esp32-c6.json").read_text())
+        board["vendor"]["arduino_variant"] = "NOT_A_CACHED_VARIANT"
+        own = self.project / "uncached-board.json"
+        own.write_text(json.dumps(board))
+        _, answer, _ = self.run_on(self.project, "--boards", str(own))
+        vendor = [result for result in answer["results"] if result["check"] == "vendor-truth"][0]
+        self.assertEqual((vendor["status"], vendor["unchecked_parts"]), ("could-not-run", ["uncached-board"]))
+        self.assertEqual(self.kept().data, {"could_not_look": 3, "first_part": "uncached-board", "first_check": "vendor-truth"})  # the vendor check comes first in the run
 
     def test_the_kept_lines_name_each_check_by_what_it_found(self):
         def result(name, status, **found):
@@ -1356,10 +1394,10 @@ class TheCheckRecordIsWrittenTest(unittest.TestCase):
         blind = [result("rules-vs-netlist", "ok"), result("physics", "ok", unchecked=["no rail"]), result("bom", "ok", unmeasured=["a ? line"])]
         self.assertEqual(record_lines(check.findings_of(finding), finding, check.unmeasured_in(finding)),
                          ["rules-vs-netlist found 1 problem(s)", "physics could not look",
-                          "2 check(s) found nothing, resting on 1 unmeasured value(s)", "not asked for: the-order"])
+                          "2 check(s) found nothing, resting on 1 open line(s)", "not asked for: the-order"])
         self.assertEqual(record_lines(check.findings_of(clean), clean, 0), ["2 check(s) found nothing", "not asked for: the-order"])
         self.assertEqual(record_lines(check.findings_of(blind), blind, check.unmeasured_in(blind)),
-                         ["physics could not look", "2 check(s) found nothing, resting on 1 unmeasured value(s)"])
+                         ["physics could not look", "2 check(s) found nothing, resting on 1 open line(s)"])
 
     def test_the_boards_flag_puts_its_own_file_in_the_inputs(self):
         own = self.project / "own-board.json"

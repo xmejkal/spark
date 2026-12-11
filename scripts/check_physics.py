@@ -24,7 +24,7 @@ def main(argv=None):
         description="Check a built board against physics rather than against itself.")
     parser.add_argument("circuit", help="the built netlist, usually dist/board/circuit.json")
     parser.add_argument("--rules", help="JSON naming rails, currents and voltages. Run alone, physics "
-                        "reads no part records, so no resistor clears by the rail-span bound; "
+                        "reads no part records, so no resistor clears by the rail-span bound and no bus line or analogue input is named as not examined; "
                         "check_all --project reads them. A top level that is no object, a value that is no finite number or is below its lowest: exit 2, naming the file")
     parser.add_argument("--json", action="store_true", help="the result as data")
     args = parser.parse_args(argv)
