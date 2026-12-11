@@ -6,12 +6,12 @@ P1197 #1745. Fable 5.2 wrote the synthesis and the architecture section. The res
 and no read source backs.
 
 > **TL;DR**
-> - Spark gets 3D today: a STEP and a GLB of a real board in 5 s. The XIAO has no body, and every part sits under one name.
+> - Spark's pinned tools already make a STEP and a GLB, but no spark command does it. The XIAO has no body in them.
 > - Do not redraw the ESP32 boards. Seeed's own KiCad project gave a XIAO C6 in 1.2 s. DFRobot has STEP for 13 of your items.
 > - A breadboard and a perfboard in 3D are not hard. The layout data already holds every hole, wire and trail.
 > - build123d stays the tool for spark's own shapes. three.js showed every file.
 > - Maker files carry no license. So spark fetches them for one person, and shares pointers, own shapes and open files.
-> - Eight small spikes follow. Run "a kept body file in today's export" first.
+> - Eight small spikes follow. Run "the XIAO body in spark's own export" first.
 
 ## Summary
 
@@ -34,8 +34,9 @@ are missing.
   has the same kernel and takes 1.3 GB. OpenSCAD and Manifold write meshes only. [B](research/b-tools.md)
 - What does KiCad give? Spark's own KiCad export gives a bare board. A maker's KiCad project gives a full board:
   Seeed's XIAO C6 project became a STEP of 1.5 MB with the USB-C in place.
-- Can spark get 3D out of what it has? Yes. A button and LED project gave a STEP of 3.6 MB and a GLB of 554 KB
-  through the pinned tscircuit (CLI 0.1.2113). The XIAO has no body, and the LED is drawn as a pin header.
+- Can spark get 3D out of what it has? Yes, by a hand run. No spark command writes STEP or GLB yet. The button and LED
+  test fixture gave a STEP of 3.6 MB in 5 s and a GLB of 554 KB through the pinned tscircuit (CLI 0.1.2113). Each time
+  was measured once. The XIAO has no body, and the LED is drawn as a pin header.
 - Are the ESP32 sizes in the datasheet? Partly. The XIAO record has the outline and 14 holes. It has no thickness,
   no heights and no USB-C place. The FireBeetle drawing V1.3 gives no height and no connector place.
 - Does Fusion work? It was not run in this spike, because its MCP server did not start. The test of 2026-11-27 stands:
@@ -65,6 +66,8 @@ Each row is tried from left to right. All of it fits the seams that the guide na
 | Sharing | a pointer with a sha256 | an own shape, as numbers | an open file with its license | none |
 
 ![What the trial made](pictures/trial.png)
+
+Panel 1 is a hand run of the pinned tscircuit on a test fixture.
 
 - Seeed's project is not complete. The chip has no model, so the 4.91 mm top is the top of the USB-C.
 - The outline from Seeed's file is 20.96 x 17.78 mm. The record says 21 x 17.8 mm.
@@ -100,8 +103,8 @@ shapes. The viewer and the export then read the same numbers, so the picture and
 | The board kind | `SurfaceKind` | exists | breadboard, perfboard. A stripboard is a third |
 | A wire's route | `JumperRouter` and `JoinRouter` | exists | the routers that exist |
 | The solder style of a trail | the join kind in the layout data | exists | `jumper`, `bare-wire`, `bridge` |
-| The wire kind on a breadboard | a fact on the join, drawn per kind | new | solid-core staple, Dupont jumper. Setting `jumper-kind` (proposed name) |
-| Socket or soldered | P1547 #2204 | carded | headers, soldered |
+| The wire kind on a breadboard | a fact on the join, drawn per kind | new | solid-core staple, Dupont jumper. Setting `breadboard-wire-kind` (proposed name) |
+| Socket or soldered | the mount choice of P1547 #2204 | its card is closed | headers, soldered |
 | A part's body | `PartBodyMaker`, a chain | proposed | a box, a kept file, build123d. Setting `body-makers` |
 | The renderer | `mount` and `show` | one exists | flat SVG, three.js |
 | The shape of a solder joint | one function in the viewer | new | one look, so no seam |
@@ -121,7 +124,8 @@ flowchart LR
 
 - The scene needs new keys: each part's height band, face and footprint, the board's thickness and outline, each
   breadboard wire's route points and its wire kind. P1497 #2128 already proposes height and face.
-- A new board kind is a record and one `SurfaceKind` member. The 3D view then needs no new code.
+- A new board kind is a record and one `SurfaceKind` member. If the scene carries the board's numbers, the 3D view
+  needs no new code (belief). The trial script still picks thickness and color by the board kind.
 - TypeScript keeps the meshes, materials, camera, picking and the look of a wire or a joint. It computes no number
   that a check or a case reads.
 - Python keeps every position, height, route and body, and every file (STEP, GLB, STL). All of it sits behind
@@ -138,7 +142,8 @@ which holds private things: board files named by MAC address, photos and the dra
 | B. Pointer | URL, sha256, placement, a license note | any source, because nothing is copied |
 | C. Open copy | the file, its license text, its author, its URL | KiCad, Espressif and SparkFun (CC-BY-SA 4.0), FreeCAD library (CC-BY 3.0), Adafruit and jscad-electronics (MIT) |
 
-- Pointer only: DFRobot, Seeed, Pololu, GrabCAD and Printables, unless a file states a license that allows more.
+- Pointer only: DFRobot, Pololu, GrabCAD, Printables and Seeed's XIAO project zip, unless a file states a license
+  that allows more. Seeed's own KiCad library is CC-BY-SA 4.0.
 - Not at all: EasyEDA and LCSC models, SnapMagic and the tscircuit registry. GPL code stays out of spark's code.
 - A STEP made from Seeed's KiCad project comes from a file with no license. So it stays with one person.
 - Every entry has a license field from the first day. Form C never enters spark's own repository.
@@ -156,32 +161,35 @@ The guide's page needs these edits:
 2. Job 3: the belief that build123d's labels become STEP product names is now run, and true. Add 1.0 GB and 0.47 s.
 3. Job 4: name the `boardRef` trap.
 4. Job 7: name the version trap of build123d-mcp, and pin the version.
-5. Add P1873 and its spikes to the card table. Six cards in it were closed as not planned on 2026-12-10.
+5. Add P1873 and its spikes to the card table. 18 cards in it were closed as not planned on 2026-12-10.
 
 Not checked:
 
-- No model was held against a real board. Fusion was not run. No new DFRobot file was opened.
+- No model was held against a real board. Fusion was not run. No DFRobot file was opened in this spike.
 - A GLB and WebGL inside Claude Desktop. The peak memory of build123d.
 - The site terms of DFRobot, Seeed and Pololu. The GrabCAD model. The 42 items whose wiki page gave 404.
 - Whether Fusion names the parts of a `kicad-cli` STEP. Its products carry footprint names.
 
 ## The smaller spikes
 
-Each one is a single question. All are for the Idea stage, for you to order.
+Each one is a single question. All are for the Idea stage, for you to order. Two spikes of 2026-11-27 already
+answered parts of this. [S1](../2026-11-26-p1197-3d/spikes/s1-writer.md) got one named product per part from writer
+0.0.68. [S2](../2026-11-26-p1197-3d/spikes/s2-vendor-models.md) placed DFRobot's FireBeetle and amplifier models on a
+board by a hand edit. 29 of 32 FireBeetle pins were within 0.2 mm.
 
 | # | Title | The question | Done when | Needs first | Size |
 |---|---|---|---|---|---|
-| 1 | The XIAO has no body in spark's export → a kept body file sits on its pads | Can a body file kept by sha256 be attached to the part that spark generates for tscircuit? | The fixture exports with the XIAO body within 0.1 mm of its pads, in STEP and GLB | nothing | M |
-| 2 | All parts share one STEP name and the LED is a pin header → one named product per part | Does writer 0.0.68 or later give one product per part, and which parts get a wrong body or none? | The export lists one product per part, and each wrong or missing body by name | nothing | S |
+| 1 | The XIAO has no body in spark's export → its body sits on its pads | Can spark's generated board carry the body made from Seeed's file, with no hand edit of the export input? | The fixture exports with the XIAO pads within 0.2 mm of the body, in STEP and GLB | nothing | M |
+| 2 | The LED is a pin header → a list of wrong bodies | With writer 0.0.68 or later, which parts of spark's records get a wrong body or none? | A table names each part record with a right, wrong or missing body | nothing | S |
 | 3 | Seeed's board file has no chip model → a complete XIAO with a trusted top height | Which footprints lack a model, and what closes each gap? | Each part taller than 0.5 mm has a body, or is named as a fact to measure | nothing | S |
 | 4 | No model was held against a real board → a verdict per source | How far are Seeed's XIAO and DFRobot's FireBeetle models from your boards? | A table holds your caliper values beside both models, with a verdict per source | your calipers, ten minutes | S |
-| 5 | DFRobot's 13 STEP files are unopened → a size and a light form for each | Does each file open, how big is it, and does it shrink to a GLB for the viewer? | A table holds file size, outline beside the record, convert time and GLB size per item | nothing | M |
+| 5 | 11 of DFRobot's 13 STEP files were never opened → a size and a light form for each | Does each file open, how big is it, and does it shrink to a GLB for the viewer? | A table holds file size, outline beside the record, convert time and GLB size per item | nothing | M |
 | 6 | A module with no maker model has only a guess → a body from named facts | Which facts make a body from a record good enough for a case cut-out (DFR0534, L9110S)? | Both bodies are built with no guessed value, and the fact keys are listed | your calipers | S |
 | 7 | A 3D view ran only in a plain page → spark's scene turns in 3D inside Claude Desktop | Does three.js run under the App's security rules, with boxes first and then one GLB? | The scene turns in the App and the web page, and a size limit is written | nothing | S |
 | 8 | No shared store holds a model → three sample entries that an empty folder rebuilds | What is the smallest entry from which another machine gets the same body? | One own shape, one pointer and one open copy are rebuilt with equal outlines | question 1 | S |
 
-Run spike 1 first. Every strategy ends at the same joint: a body file must reach the board that spark exports. It
-needs nothing from you. If the joint fails in tscircuit, build123d assembles the board, and spikes 2 and 7 change.
+Run spike 1 first. Every strategy ends at the same joint: a body file must reach the board that spark exports. S2
+showed the joint with a hand edit, and spike 1 makes spark's own board carry it. It needs nothing from you.
 
 The case trial goes to P1333 #1911 and a Fusion run of a named STEP goes to P203 #163, as comments. The four scene
 keys go to P1497 #2128 as a comment.
