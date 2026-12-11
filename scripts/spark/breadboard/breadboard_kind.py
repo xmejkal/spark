@@ -46,7 +46,7 @@ REBUILD_HEADLINE = ", the next build draws the sheet"
 #: The note of a kept sheet that is out of date (P1966), in the chat's words and the --web page's.
 SHEET_STALE_CODE = "sheet_stale"
 SHEET_STALE = "The wiring sheet is out of date. Build the board again."
-SHEET_STALE_ON_PAGE = "The wiring sheet (breadboard.md) is out of date. Press Home and build the board there."
+SHEET_STALE_ON_PAGE = "The wiring sheet is out of date. Press Build the board."
 
 
 

@@ -338,7 +338,7 @@ class TheStaleSheetNoteTest(unittest.TestCase):
         answer = json.loads(self.shown(project, "--json"))
         self.assertEqual((answer["status"], [note["code"] for note in answer["notes"]]), ("ok", ["sheet_stale"]))
         self.assertEqual([step["op"] for step in answer["next"]], ["build-board"])
-        self.assertIn("Press Home", answer["notes"][0]["sentence_on_page"])
+        self.assertIn("Press Build the board.", answer["notes"][0]["sentence_on_page"])
         self.assertIn(answer["notes"][0]["sentence"], self.shown(project))
 
     def test_a_current_sheet_has_no_note_and_no_next(self):
