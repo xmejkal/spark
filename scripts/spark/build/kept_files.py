@@ -43,6 +43,10 @@ UNCHANGED = "unchanged"
 #: The `did` of a kept entry for a .tsx that is not touched.
 LEFT_ALONE = "left alone"
 NOT_KEPT = "not kept"  # the `did` of a kept entry for a file that could not be kept
+#: The `did` of a kept entry for a file this run did not write, with no earlier one removed.
+NOT_WRITTEN = "not written"
+#: The `did` of a kept entry for an earlier build's file that this run removed.
+REMOVED = "removed"
 #: Why a board is left alone when the replace failed: its first step is the new board, its second the previous version.
 WRITE_FAILED = "spark could not write the new board, so it is left as it was: %s"
 #: Why a board spark wrote and nobody changed is left alone: the build did not finish, so its board is not to be trusted.
@@ -105,7 +109,7 @@ def kept_into(workdir, destination, written=None, finished=True):
         try:
             left = replace_whole(workdir / "dist", destination / "dist")  # an earlier dist/ set aside that stays is named (P1088)
         except OSError as refused:  # a copy that fails midway is a shutil.Error; the entries above stand, so the record holds what spark wrote (P891)
-            return kept + [{"file": str(destination / "dist"), "did": "not kept", "why": str(refused), "line": "not kept: %s — %s" % (destination / "dist", refused)}]
+            return kept + [{"file": str(destination / "dist"), "did": NOT_KEPT, "why": str(refused), "line": "not kept: %s — %s" % (destination / "dist", refused)}]
         kept += [{"file": str(destination / "dist"), "did": WROTE, "why": "this is what every check reads",
                   "line": "wrote %s — this is what every check reads" % (destination / "dist")}] + left
     return kept
@@ -173,7 +177,7 @@ def _kept(workdir, destination, recorded, finished):
     try:
         return kept_into(workdir, destination, BuildRecordStore(destination).written_sha256() if recorded and _is_project(destination) else {}, finished)
     except OSError as refused:
-        return [{"file": str(destination), "did": "not kept", "why": str(refused),
+        return [{"file": str(destination), "did": NOT_KEPT, "why": str(refused),
                  "line": "not kept: %s — %s" % (destination, refused)}]
 
 
@@ -186,7 +190,7 @@ def drop_an_older_build(destination, stages, kept=()):
         return [_left_alone(old, why + ", so it is an earlier build's, which every check reads")]
     shutil.rmtree(old)
     why = "board only: no board was built, and it described an earlier build"
-    return [{"file": str(old), "did": "removed", "why": why, "line": "removed %s: %s" % (old, why)}]
+    return [{"file": str(old), "did": REMOVED, "why": why, "line": "removed %s: %s" % (old, why)}]
 
 
 def keep_breadboard(requirements, destination, stages=(), kept=None):
@@ -209,12 +213,12 @@ def keep_breadboard(requirements, destination, stages=(), kept=None):
         sheet.record_built_from(requirements, Path(destination) / sheet.BUILT_FROM)
         written = sheet.write(requirements, sheet_path, Path(destination) / sheet.CIRCUIT, wired_board.acted_at(Path(requirements).parent))
     except sheet.REFUSALS + (ValueError,) as stopped:
-        return [{"file": str(sheet_path), "did": "not written", "why": str(stopped), "code": sheet.refusal_code(stopped) if isinstance(stopped, sheet.REFUSALS) else build_codes.STAGE_CRASHED,
+        return [{"file": str(sheet_path), "did": NOT_WRITTEN, "why": str(stopped), "code": sheet.refusal_code(stopped) if isinstance(stopped, sheet.REFUSALS) else build_codes.STAGE_CRASHED,
                  "line": "no breadboard sheet: %s" % stopped}] + [
             _left_from_earlier_drawing(path, renderer, "the sheet was not written") for path, renderer in drawings]
     why = "the parts and how to wire them on a breadboard"
-    kept = [{"file": str(written.sheet), "did": "wrote", "why": why, "line": "wrote %s — %s" % (written.sheet, why), **({"since": written.since} if written.since else {})}]
-    kept += [{"file": str(path), "did": "wrote", "why": renderer.PURPOSE_MESSAGE, "line": "wrote %s — %s" % (path, renderer.PURPOSE_MESSAGE),
+    kept = [{"file": str(written.sheet), "did": WROTE, "why": why, "line": "wrote %s — %s" % (written.sheet, why), **({"since": written.since} if written.since else {})}]
+    kept += [{"file": str(path), "did": WROTE, "why": renderer.PURPOSE_MESSAGE, "line": "wrote %s — %s" % (path, renderer.PURPOSE_MESSAGE),
               **({"drawn_from": written.drawn_from} if written.drawn_from else {})} for path, renderer in written.drawings]
     kept += [not_written_entry(one) for one in written.not_written]
     kept += [{"file": str(written.sheet), "did": CHANGED, "code": change.code, "subject": change.name,  # what the person changes on the bench since the last sheet (P300)
@@ -234,7 +238,7 @@ def not_written_entry(one):
     gives again (`drawing.BY_DESIGN`): the agent does not retry, and for `not_drawn_yet` tells the person to wire it by
     hand from the sheet's steps (P691, P783). A part record that lacks the fact adds `record` and the filled `fix` (P945)."""
     known = one.record is not None and isinstance(one.code, codes.Code)
-    return {"file": str(one.path), "did": "not written", "code": one.code, "subject": one.subject,
+    return {"file": str(one.path), "did": NOT_WRITTEN, "code": one.code, "subject": one.subject,
             "expected": one.code in drawing.BY_DESIGN, "why": one.why, "line": "no %s: %s" % (one.renderer.NOUN, one.why),
             **({"record": one.record, "fix": one.code.fix % one.record} if known else {})}
 
@@ -315,7 +319,7 @@ class KeptPictureFiles:
     def _problem(self, path, refused):
         """Note one file that could not be kept, as a kept entry; the sentence is what the page says of its picture."""
         why = "its file cannot be kept (%s)" % (refused.strerror or type(refused).__name__)
-        self.problems.append({"file": str(path), "did": "not kept", "why": why, "line": "not kept: %s (%s)" % (path, why)})
+        self.problems.append({"file": str(path), "did": NOT_KEPT, "why": why, "line": "not kept: %s (%s)" % (path, why)})
         return why
 
 
@@ -349,11 +353,11 @@ def keep_tabbed_page(destination, stages, kept, exporter, flow_page=None):
             title = tabbed_page.page_title(Path(destination).resolve().name)
             page.write_text(tabbed_page.TabbedHtmlPage().text(tabs, title=title), encoding="utf-8")
     except OSError as refused:
-        return {"file": str(page), "did": "not written", "why": str(refused), "line": "no page: %s" % refused}
+        return {"file": str(page), "did": NOT_WRITTEN, "why": str(refused), "line": "no page: %s" % refused}
     except Exception as failed:  # noqa: BLE001  the flow page reads the project's files: whatever they hold, the build ends as it ends
         why = FLOW_PAGE_FAILED % type(failed).__name__
-        return {"file": str(page), "did": "not written", "why": why, "line": "no page: %s" % why}
-    return {"file": str(page), "did": "wrote", "why": why, "line": "wrote %s — %s" % (page, why)}
+        return {"file": str(page), "did": NOT_WRITTEN, "why": why, "line": "no page: %s" % why}
+    return {"file": str(page), "did": WROTE, "why": why, "line": "wrote %s — %s" % (page, why)}
 
 
 def _breadboard_tab(destination, kept):
@@ -372,7 +376,7 @@ def _left_from_earlier_drawing(path, renderer, why, remove=True):
     """`_left_from_earlier` for a drawing, except the one a person edits: breadboard.json is left in place when it holds
     parts, since it may hold their moves, which the next build that finishes keeps where they still fit (P273)."""
     if renderer is sheet.EDITABLE_DRAWING and path.exists() and sheet.holds_parts(path):
-        return {"file": str(path), "did": "left alone", "why": "no %s: %s; it may hold your moves, which the next build "
+        return {"file": str(path), "did": LEFT_ALONE, "why": "no %s: %s; it may hold your moves, which the next build "
                 "keeps where they fit" % (renderer.NOUN, why),
                 "line": "left alone: %s (it may hold your moves; no %s: %s)" % (path, renderer.NOUN, why)}
     return _left_from_earlier(path, renderer.NOUN, why, remove)
@@ -384,9 +388,9 @@ def _left_from_earlier(path, what, why, remove=True):
         return _left_alone(path, why + ", so it is an earlier build's")  # P1093: the witness stays (D6)
     if path.exists():
         path.unlink()
-        return {"file": str(path), "did": "removed", "why": why + ", and it described an earlier build",
+        return {"file": str(path), "did": REMOVED, "why": why + ", and it described an earlier build",
                 "line": "no %s: %s; removed %s, which described an earlier build" % (what, why, path)}
-    return {"file": str(path), "did": "not written", "why": why, "line": "no %s: %s" % (what, why)}
+    return {"file": str(path), "did": NOT_WRITTEN, "why": why, "line": "no %s: %s" % (what, why)}
 
 
 def keep_pins(requirements, destination, finished):
@@ -407,11 +411,11 @@ def keep_pins(requirements, destination, finished):
     except PIN_MAP_REFUSALS as stopped:
         if ours:  # P1109: the firmware imports it; it stays whenever no build finished, even beside a problem build's dist/, as the sheet does (P1093)
             return _left_from_earlier(target, "pin map", "%s; the pin map is from the earlier requirements" % stopped, finished)
-        return {"file": str(target), "did": "not written", "why": str(stopped), "line": "no pin map: %s" % stopped}
+        return {"file": str(target), "did": NOT_WRITTEN, "why": str(stopped), "line": "no pin map: %s" % stopped}
     target.parent.mkdir(parents=True, exist_ok=True)
     store.replace_file(target, module.module)
     why, missing = "the pins the firmware imports", [envelope_item(each) for each in module.missing_facts]
-    return dict({"file": str(target), "did": "wrote", "why": why, "line": "wrote %s — %s%s" % (target, why, "".join(
+    return dict({"file": str(target), "did": WROTE, "why": why, "line": "wrote %s — %s%s" % (target, why, "".join(
         "\n  missing fact: %s. %s" % (item["sentence"], item["fix"]) for item in missing))}, **{"missing_facts": missing} if missing else {})
 
 
@@ -421,7 +425,7 @@ def _kept_pins(requirements, destination, finished):
         return keep_pins(requirements, destination, finished)
     except OSError as refused:
         target = Path(destination) / PIN_MODULE
-        return {"file": str(target), "did": "not written", "why": str(refused), "line": "no pin map: %s" % refused}
+        return {"file": str(target), "did": NOT_WRITTEN, "why": str(refused), "line": "no pin map: %s" % refused}
 
 
 # --- MVP ---
@@ -450,8 +454,8 @@ def keep_build_record(destination, requirements, stages, kept, records=None):
                   DIST_WRITTEN: str(destination / "dist") in {entry["file"] for entry in kept if entry["did"] == WROTE}}
         path = records.write(record)
     except OSError as refused:
-        return [{"file": str(records.path), "did": "not kept", "why": str(refused), "line": "not kept: %s — %s" % (records.path, refused)}]
-    return [{"file": str(path), "did": "wrote", "why": BUILD_RECORD_WHY, "line": "wrote %s — %s" % (path, BUILD_RECORD_WHY)}]
+        return [{"file": str(records.path), "did": NOT_KEPT, "why": str(refused), "line": "not kept: %s — %s" % (records.path, refused)}]
+    return [{"file": str(path), "did": WROTE, "why": BUILD_RECORD_WHY, "line": "wrote %s — %s" % (path, BUILD_RECORD_WHY)}]
 
 
 def _written_sha256(records, kept):
@@ -537,7 +541,7 @@ def keep_simulation(workdir, destination, stages):
             (Path(destination) / sim_project.LIMITS_NOTE).unlink(missing_ok=True)
         shutil.copytree(workdir / "sim", destination, dirs_exist_ok=True)
     except OSError as refused:  # shutil.Error is one
-        return {"file": str(destination), "did": "not kept", "why": str(refused),
+        return {"file": str(destination), "did": NOT_KEPT, "why": str(refused),
                 "line": "not kept: %s — %s" % (destination, refused)}
     why = "the simulation project: diagram.json, wokwi.toml and the chips"
-    return {"file": str(destination), "did": "wrote", "why": why, "line": "wrote %s — %s" % (destination, why)}
+    return {"file": str(destination), "did": WROTE, "why": why, "line": "wrote %s — %s" % (destination, why)}
