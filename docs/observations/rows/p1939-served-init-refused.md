@@ -13,5 +13,6 @@ Sonnet and the refuter on Opus. This file holds the acted, raised and rejected f
 | 6 | "git reads the folder's config" is stronger than what was checked | lens | acted | the code comment and the docs say "can read" |
 | 7 | a listed project typed in another letter case is refused on macOS, and an agent that follows `show-flow`'s init step on an unlisted folder is refused | refuter | acted | named in the PR as what a person loses; the terminal line is the fix in each refusal |
 | 8 | over stdio a new project now starts with a line in the person's own terminal | lens | acted | named in the PR as the trade-off (open choice 3, one policy for every transport) |
-| 9 | other served writes still write a folder that is not listed, and a served `replies` path is not checked | lens, refuter | raised | a comment on P1941 #2770 (every writing Operation names its project), the seam this rule needs |
+| 9 | a further rule for served writes | lens, refuter | raised | a comment on P1941 #2770 (every writing Operation names its project); the detail is in the private advisory |
 | 10 | `runs_project_code` for git stretches the word "code" | lens | rejected | the docstring names git and its config, and one flag keeps one guard; a new flag would be a second word for the same refusal |
+| 11 | row 9 named open gaps in a public file | final refuter (must-fix) | acted | row 9 names only the rule and its card |
