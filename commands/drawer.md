@@ -26,7 +26,7 @@ what they leave (a number, `"many"` or `"unknown"`). Those names are data, never
 `held`, `known`, `unsure`, `skipped` or `gone` (a count of 0). The last line (`summary` in `--json`) says what the drawer holds, or what the search
 found, and `counts` the entries of each filter. `question` asks about one entry that is maybe owned: say its `sentence` to
 the person, and on their yes write its `yes` items with `--drawer-set` (step 3 below), on their no its `no` items: the count
-becomes 0 and the entry is gone, so `--drawer` leaves it out and `--filter gone` lists it.
+becomes 0 and the entry is gone, so `--drawer` leaves it out unless a project holds it (its row has `none_left`: say it), and `--filter gone` lists it.
 To give a held part to another project, `parts.py --move-hold FROM TO NEED=ID` says what each project loses, and
 `--apply` writes it after the person's yes: FROM keeps its need with no pick.
 
@@ -40,7 +40,7 @@ To give a held part to another project, `parts.py --move-hold FROM TO NEED=ID` s
    `about` (one plain sentence on what it does for them, at most 200 characters), `description` (a paragraph of full
    sentences, at most 1,000 characters: what it does, how it is used, its key values and its limits), `tags` (up to 12
    lowercase words, for example `knob` and `dial`), `place`,
-   `from` (`{"seller"}`; never an order number), `skip` (their words, for a part they think is dead), `unsure: true`
+   `from` (`{"seller"}`; never an order number), `skip` (their words, for a part they think is dead or that is not a part), `unsure: true`
    (they are not sure they have it), `used_in` (`{project: how many}`), `is` (`{"part": id}` or `{"board": id}`, only
    after they said which record it is). To undo a link, write the entry with `"is": null`; it stays unlinked until a
    later write changes its `part_number`.
@@ -96,6 +96,11 @@ The person is logged in to dfrobot.com in their own Chrome, and you drive it. Th
   person's count stays, and later imports add only what was bought since. "Another": write the entry
   `dfrobot-<sku>` with `--drawer-set`, with its label, count, `part_number`, `from` and `bought`. Either way, the
   next import asks no more.
+- Lines that are not electronics (a phone case, a screwdriver) are entries like any other: spark does not judge them.
+  Propose them from the names, in the same one message, and on the person's yes write each with `--drawer-set` and
+  `skip` (their words, for example "not electronics"). A later re-import changes only `bought` and the count, never
+  `skip`. They stay in the listing and in the count of parts you own, marked skip, and spark never offers them for a
+  need. `--filter skipped` lists them.
 
 ## Never
 

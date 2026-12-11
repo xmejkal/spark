@@ -768,8 +768,8 @@ def design_checks(project):
 
 class TheNowSaysTheDesignChecksTest(FlowTest):
     """P1341: after an ok build, NOW stays on the firmware (or the simulate or the deploy) and, while no check-design record
-    is current, the guide's `now.design_checks` says that the design checks have not run. A current record of any status
-    keeps it null: the build row says the status."""
+    is current, the guide's `now.design_checks` says that the design checks have not run. A current record of ok keeps it null (the
+    build row says the status); one of problems (P1795) or of could-not-run (P1827) says its count and where."""
 
     AT, kept = TheDesignChecksLineTest.AT, TheDesignChecksLineTest.kept
 
@@ -1924,7 +1924,7 @@ class TheReviewRoundTest(FlowTest):
         # P976: the refused pick is no offer; the says line counts it (x-held is refused too)
         self.assertNotIn("pick:wet:x-two", offers(said, "parts"))
         # P991 review: each refused pick is named with who else holds it
-        self.assertIn("Not shown for wet, refused: %s; “A soil probe” (too few free, held by other).%s" % (HELD, LIST), need_says(said, "wet"))
+        self.assertIn("Not shown for wet, refused: %s; “A soil probe” (none free, held by other).%s" % (HELD, LIST), need_says(said, "wet"))  # P1869: free is what no project holds, this one too
 
     def test_a_first_pick_frees_a_hold_given_by_hand_and_names_no_old_pick(self):
         (self.home / "drawer" / "many.json").write_text(json.dumps({"schema": 1, "label": "a bag of probes", "count": "many",
@@ -3018,6 +3018,102 @@ class TheNextOnlyStepTest(FlowTest):
                 said = show(project)[0]
                 self.assertNotIn("check-design", [step["op"] for step in said["next"]])
                 self.assertEqual(said["data"]["guide"]["now"]["design_checks_on_page"], self.PROBLEM_CHAT)
+
+    BLIND = {"could_not_look": 1, "first_part": "firebeetle2-esp32c6", "first_check": "vendor-truth"}
+    BLIND_CHAT = "1 design check could not look, for firebeetle2-esp32c6, so the design is not fully checked yet. In Claude Code, Claude helps you fix it."
+    BLIND_PAGE = ("1 design check could not look, for firebeetle2-esp32c6, so the design is not fully checked yet. "
+                  "Press Check the design to read why. In Claude Code, Claude helps you fix it.")
+
+    def test_after_a_check_could_not_look_the_design_step_stays_first_and_the_line_names_the_part_P1827(self):
+        project = self.a_designed(a_simulate_now(a_built_project(), "a.scenario.yaml"), "could-not-run", data=self.BLIND)
+        self.assertEqual([step["op"] for step in show(project)[0]["next"]][:2], ["check-design", "check-firmware"])
+        said = self.now_of(project)
+        self.assertEqual((said["design_checks_on_page"], said["design_checks"]), (self.BLIND_PAGE, self.BLIND_CHAT))
+        self.assertNotIn("Press", said["design_checks"])  # the chat holds no page words
+
+    def test_after_a_check_could_not_look_and_passed_free_checks_the_step_is_the_next_P1827(self):
+        project = self.a_designed(self.a_checked(a_simulate_now(a_built_project(), "a.scenario.yaml")), "could-not-run", data=self.BLIND)
+        self.assertEqual([step["op"] for step in show(project)[0]["next"]], ["look", "deploy", "run-scenario"])
+        said = self.now_of(project)
+        self.assertEqual((said["design_checks_on_page"], said["design_checks"]), (self.BLIND_CHAT, self.BLIND_CHAT))
+
+    def test_a_could_not_look_record_on_a_firmware_or_deploy_now_asks_claude_not_the_button_P1827(self):
+        firmware = self.a_designed(a_built_project(), "could-not-run", data=self.BLIND)
+        self.assertEqual(self.now_of(firmware)["phase"], "firmware")
+        self.assertEqual(self.now_of(firmware)["design_checks_on_page"], self.BLIND_CHAT)
+
+    def test_the_could_not_look_line_does_not_say_press_where_the_free_steps_are_not_given_P1827(self):
+        nosim = self.a_designed(a_firmware(a_built_project()), "could-not-run", data=self.BLIND)
+        failed = self.a_designed(a_run(an_image(a_firmware(a_built_project())), "failed"), "could-not-run", data=self.BLIND)
+        for project in (nosim, failed):
+            with self.subTest(project=project):
+                said = show(project)[0]
+                self.assertNotIn("check-design", [step["op"] for step in said["next"]])
+                self.assertEqual(said["data"]["guide"]["now"]["design_checks_on_page"], self.BLIND_CHAT)
+
+    OPEN_CHAT = ("1 question that spark asked may still wait on a reply: project.name (in .spark/research-replies.json). "
+                 "Ask Claude to run the step that asked it again: its answer says who answers it and where.")
+    OPEN_PAGE = "A question that spark asked may still wait on your reply. In Claude Code, Claude runs the step that asked it again and answers it with you."
+
+    def with_replies(self, project, replies):
+        """`project` with a replies file: `replies` is the `replies` object, or the text of a file that is no JSON."""
+        (project / ".spark").mkdir(exist_ok=True)
+        (project / ".spark" / "research-replies.json").write_text(replies if isinstance(replies, str) else json.dumps({"replies": replies}))
+        return project
+
+    def test_a_null_in_the_replies_file_names_its_key_in_the_chat_and_none_on_the_page_P1118(self):
+        now = self.now_of(self.with_replies(a_built_project(), {"project.name": {"value": None, "note": "", "cites": None}}))
+        self.assertEqual((now["open_questions"], now["open_questions_on_page"]), (self.OPEN_CHAT, self.OPEN_PAGE))
+        self.assertNotIn("project.name", now["open_questions_on_page"])
+
+    def test_two_nulls_give_the_plural_and_name_both_P1118(self):
+        now = self.now_of(self.with_replies(a_built_project(), {"project.name": None, "header.soldered": {"value": None}}))
+        self.assertEqual(now["open_questions"], "2 questions that spark asked may still wait on a reply: project.name, header.soldered (in .spark/research-replies.json). "
+                                                "Ask Claude to run the steps that asked them again: each answer says who answers it and where.")
+        self.assertTrue(now["open_questions_on_page"].startswith("Questions that spark asked may still wait on your reply."), now["open_questions_on_page"])
+
+    def test_a_filled_key_and_no_file_give_no_open_question_P1118(self):
+        self.assertNotIn("open_questions", self.now_of(self.with_replies(a_built_project(), {"project.name": "Lamp"})))
+        self.assertNotIn("open_questions", self.now_of(a_built_project()))
+
+    def test_a_replies_file_that_cannot_be_read_says_so_and_is_never_silent_P1118(self):
+        now = self.now_of(self.with_replies(a_built_project(), "{not json"))
+        self.assertEqual(now["open_questions"], "spark's replies file .spark/research-replies.json cannot be read, so a question it asked may wait unseen. Ask Claude to read why.")
+        self.assertNotIn(".spark", now["open_questions_on_page"])
+
+    def test_a_used_removal_answer_and_a_null_name_of_a_named_project_are_no_open_question_P1118(self):
+        # `clear` sets each `requirements.` key back to null after use; init's null `project.name` stays when the name came through --answers
+        used = self.with_replies(a_built_project(), {"requirements.remove_entries.abc": {"value": None}})
+        self.assertNotIn("open_questions", self.now_of(used))
+        named = self.with_replies(a_built_project(), {"project.name": {"value": None}})
+        (named / ".spark" / "project.json").write_text(json.dumps({"name": "Lamp"}))
+        self.assertNotIn("open_questions", self.now_of(named))
+
+    def test_the_text_view_prints_the_open_question_as_its_own_line_and_never_joins_the_now_line_P1118(self):
+        project = self.with_replies(a_built_project(), {"project.name": {"value": None}})
+        lines = lines_of(project)
+        self.assertIn("  " + self.OPEN_CHAT, lines)
+        self.assertNotIn(self.OPEN_CHAT, now_line(project))
+        self.assertNotIn(self.OPEN_CHAT, "\n".join(lines_of(a_built_project())))
+
+    def test_the_page_draws_the_open_question_in_the_now_box_with_the_page_words_and_no_key_P1118(self):
+        project = self.with_replies(a_built_project(), {"project.name": {"value": None}})
+        write_page(project)
+        text = (project / "page.html").read_text()
+        self.assertIn('<p class="open-questions">%s</p>' % html.escape(self.OPEN_PAGE), text)
+        self.assertNotIn("project.name", text.split('class="open-questions"')[1].split("</p>")[0])
+        other = a_built_project()
+        write_page(other)
+        self.assertNotIn('class="open-questions"', (other / "page.html").read_text())
+
+    def test_init_with_ask_name_leaves_a_question_that_show_names_P1118(self):
+        import init_project
+        root = Path(tempfile.mkdtemp())
+        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            code = init_project.main(["--project", str(root), "--ask-name", "--json"])
+        self.assertEqual(code, 2)
+        envelope = show(root)[0]
+        self.assertEqual(envelope["data"]["guide"]["now"]["open_questions"], self.OPEN_CHAT)
 
     def test_the_simulate_now_asks_for_the_button_and_the_other_phases_ask_claude_P1790(self):
         from spark.flow.page_words import DESIGN_PRESS_ON_PAGE

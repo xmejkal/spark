@@ -26,7 +26,7 @@
  {
   "file": "scripts/spark/design/pin_assigner.py",
   "name": "the matrix is not mentioned in the reason",
-  "find": "            why = (\"on the %s bus, which this board routes through its GPIO matrix rather than \"\n                   \"to labelled pins, so any pin serves; \" % signal[\"bus\"].upper()) + why",
-  "replace": "            why = why"
+  "find": "        return (\"on the %s bus, which this board routes through its GPIO matrix rather than \"\n                \"to labelled pins, so any pin serves; \" % signal[\"bus\"].upper()) + why",
+  "replace": "        return why"
  }
 ]

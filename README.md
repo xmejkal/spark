@@ -132,7 +132,7 @@ shows the output of each step and gives each status in full. **works**: it ran e
 
 | step | today | with |
 | --- | --- | --- |
-| [Drawer](docs/guide/journey/drawer.md) | **partly**: the scripts that list and write what you own ran, and `/spark:drawer` raised a count on your words in walk 4, 2026-11-01. The DFRobot import did not run | `/spark:drawer` |
+| [Drawer](docs/guide/journey/drawer.md) | **partly**: the scripts that list and write what you own ran, and `/spark:drawer` raised a count on your words in walk 4, 2026-11-01. The DFRobot import read 106 lines on 2026-10-04 and a re-import changed nothing. AliExpress has no importer | `/spark:drawer` |
 | [Idea](docs/guide/journey/idea.md) | **works**: the conversation took a goal to needs, picks and a requirements file in the P711 walk 3, 2026-11-16, and in the P934 walk with three of four picks clicked on the page, 2026-11-22 | `/spark:idea` |
 | [Research](docs/guide/journey/research.md) | **partly**: the store search (`--need`, owned first), `research.py` (DFRobot wiki docs, geometry questions, 2026-11-11), `--find-documents` (2026-11-21) and `--find-passages` (2026-11-30) run. The parts-researcher ran (walk 4, `/spark:identify`, P934); the part-finder and datasheet-reader did not | `/spark:research`, `/spark:identify` |
 | [Build](docs/guide/journey/build.md) | **works**: a board, sheet, pin map and Wokwi diagram. No Wokwi part: exit 0 (P1207). `layout.py edit` keeps a moved part (P1237) and a perfboard trail (P1552). Perfboard trails, 2 faces (P1385). The App shows and edits the breadboard and the perfboard, 2026-12-06 (P1438, #2372) | `/spark:build`, `layout.py show`, `layout.py edit` |

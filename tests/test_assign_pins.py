@@ -678,6 +678,39 @@ class ABusWithNoDedicatedPinsGoesAnywhereTest(unittest.TestCase):
         with self.assertRaises(pin_assigner.ImpossibleError):
             pin_assigner.assign(board, [{"name": "SDA", "bus": "i2c", "needs": []}])
 
+    def test_two_i2c_devices_on_a_board_with_no_i2c_labels_share_sda_and_scl(self):
+        signals = [{"name": name, "bus": "i2c", "line": name[2:], "needs": []} for name in ("A_SDA", "A_SCL", "B_SDA", "B_SCL")]
+        placed, _ = pin_assigner.assign(board(), signals)
+        gpio = {a["signal"]: a["gpio"] for a in placed}
+        self.assertEqual(gpio["A_SDA"], gpio["B_SDA"])
+        self.assertEqual(gpio["A_SCL"], gpio["B_SCL"])
+        self.assertNotEqual(gpio["A_SDA"], gpio["A_SCL"])
+        self.assertIn("A_SDA", next(a["why"] for a in placed if a["signal"] == "B_SDA"))
+
+    def test_two_spi_devices_on_a_board_with_no_spi_labels_share_sck_and_mosi_and_not_the_select(self):
+        signals = [{"name": "%s_%s" % (device, line), "bus": "spi", "line": line, "needs": []}
+                   for device in ("A", "B") for line in ("SCK", "MOSI", "CS")]
+        placed, _ = pin_assigner.assign(board(), signals)
+        gpio = {a["signal"]: a["gpio"] for a in placed}
+        self.assertEqual((gpio["A_SCK"], gpio["A_MOSI"]), (gpio["B_SCK"], gpio["B_MOSI"]))
+        self.assertEqual(len(set(gpio.values())), 4)
+
+    def test_a_bus_line_does_not_share_a_pin_that_lacks_what_it_needs(self):
+        signals = [{"name": "A_SDA", "bus": "i2c", "line": "SDA", "needs": ["wake"]},
+                   {"name": "B_SDA", "bus": "i2c", "line": "SDA", "needs": ["adc"]}]
+        placed, _ = pin_assigner.assign(board(), signals)
+        gpio = {a["signal"]: a["gpio"] for a in placed}
+        self.assertNotEqual(gpio["A_SDA"], gpio["B_SDA"])
+
+    def test_a_bus_split_onto_two_pins_by_disjoint_needs_says_so(self):
+        signals = [{"name": "A_SDA", "bus": "i2c", "line": "SDA", "needs": ["wake"]},
+                   {"name": "B_SDA", "bus": "i2c", "line": "SDA", "needs": ["adc"]}]
+        placed, _ = pin_assigner.assign(board(), signals)
+        why = next(a["why"] for a in placed if a["signal"] == "B_SDA")
+        self.assertIn("split", why)
+        self.assertIn("A_SDA", why)
+        self.assertNotIn("any pin serves", why)
+
     def test_the_vocabulary_is_the_parts_librarys(self):
         from spark.sourcing import part_rules
         self.assertIs(pin_assigner.BUS_LINES, part_rules.BUSES)
@@ -842,6 +875,27 @@ class ThePinMapIsAFileTheFirmwareImportsTest(unittest.TestCase):
         line = next(text_line for text_line in text.splitlines() if text_line.startswith("SENSE = "))
         self.assertIn("pad %s" % sense["pin"], line)
         self.assertIn(sense["why"], line)
+
+    def test_a_line_says_who_drives_its_signal_right_after_the_pad(self):
+        # P377 (the card's Done-when): the joystick's own value, `out`, is "the part drives it".
+        assignments, _ = pin_assigner.assign(board(), [{"name": "JOY_X", "needs": ["adc"]}])
+        line = next(text_line for text_line in pin_assigner.pin_module(
+            board(), assignments, "r.json", directions={"JOY_X": "out"}).splitlines() if text_line.startswith("JOY_X = "))
+        self.assertRegex(line, r"# pad \S+; the part drives it; ")
+
+    def test_each_direction_has_its_words(self):
+        assignments, _ = pin_assigner.assign(board(), [{"name": "STATUS_LED", "needs": []}])
+        for direction, words in (("in", "the board drives it"), ("out", "the part drives it"),
+                                 ("bidirectional", "the part and the board both drive it")):
+            with self.subTest(direction=direction):
+                self.assertIn("; %s;" % words, pin_assigner.pin_module(
+                    board(), assignments, "r.json", directions={"STATUS_LED": direction}))
+
+    def test_a_signal_with_no_direction_is_written_as_before(self):
+        assignments, _ = pin_assigner.assign(board(), [{"name": "SPARE", "needs": []}])
+        self.assertNotIn("drives", pin_assigner.pin_module(board(), assignments, "r.json", directions={"OTHER": "in"}))
+        self.assertEqual(pin_assigner.pin_module(board(), assignments, "r.json", directions={"OTHER": "in"}),
+                         pin_assigner.pin_module(board(), assignments, "r.json"))
 
     def test_the_pad_named_is_the_one_silkscreened_on_the_board(self):
         # The FireBeetle's key is MOSI and its silkscreen reads MO (physical.pad_aliases): a
@@ -1252,6 +1306,14 @@ class TheAssignPinsOperationTest(unittest.TestCase):
         code, _ = TheDocumentedInvocationTest._main(["requirements.json", "--emit-pins", "firmware/pins.py"], root)
         self.assertEqual(code, 0)
         self.assertIn("MOTOR_IA", (root / "firmware" / "pins.py").read_text())
+
+    def test_emit_pins_says_who_drives_a_part_signal(self):
+        # P377: the Operation's `--emit-pins` path (the CLI and the MCP tool) passes the records' directions.
+        root = TheDocumentedInvocationTest._project({"board": "firebeetle2-esp32s3", "parts": ["led-red-5mm"]})
+        code, _ = TheDocumentedInvocationTest._main(["requirements.json", "--emit-pins", "pins.py"], root)
+        self.assertEqual(code, 0)
+        line = next(text for text in (root / "pins.py").read_text().splitlines() if text.startswith("STATUS_LED = "))
+        self.assertIn("; the board drives it;", line)
 
     def test_a_refusal_keeps_the_library_note_before_it(self):
         import json

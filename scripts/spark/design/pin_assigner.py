@@ -252,6 +252,9 @@ def board_dedicates_pins_to(board, bus):
     return bus in (board.get("pin_roles") or {})
 
 
+#: The reason of a bus line that shares the pin of the first device on the same bus, on a board that labels none (P1610).
+BUS_LINE_SHARED_WHY = "on the same pin as %s, shared with everything else on the %s bus"
+BUS_LINE_SPLIT_WHY = "the %s bus is split: the pin of %s lacks what this line needs, so it has a pin of its own; "
 #: Value: the pin map `assign` works out. `assignments` holds one dict per placed signal (signal, pin, gpio, why, roles), and
 #: `leftover` the free pins by label. It unpacks as `assignments, leftover`. The pin map as a module the firmware imports is
 #: another thing: `pin_module`'s text, in a PinModuleResult. The board is not the map's, so `render` and `pin_module` take it.
@@ -343,11 +346,13 @@ def assign(board, signals):
 
     # Then the rest: hardest to place first, so a scarce pin is never spent on a signal that
     # could have used any pin at all.
-    def difficulty(signal):
-        return -len(set(signal.get("needs", [])))
-
-    for signal in sorted([s for s in to_place if not s.get("pin")], key=difficulty):
+    for signal in sorted([s for s in to_place if not s.get("pin")], key=lambda s: -len(set(s.get("needs", [])))):
         needs = set(signal.get("needs", []))
+        # A shared line (SDA, SCL, SCK, MOSI, MISO) on a bus this board does not label reuses the pin of the bus's first device (P1610)
+        first = next((a for a in assignments if bus_holders.get(a["gpio"]) == (signal.get("bus"), signal.get("line"))), None)
+        if first and needs <= capability_of(board, first["gpio"]):
+            assignments.append(dict(first, signal=signal["name"], why=BUS_LINE_SHARED_WHY % (first["signal"], signal["bus"].upper())))
+            continue
         usable = {label: pin for label, pin in available.items()
                   if pin["gpio"] not in taken_gpio and needs <= pin["can"]}
         if not usable:
@@ -360,12 +365,9 @@ def assign(board, signals):
         pin = dict(usable[label], free=usable)
         taken_gpio |= joined.holds(label)
         why = _why(needs, pin)
-        if signal.get("line") == "SS" and board_dedicates_pins_to(board, signal.get("bus", "")):
-            why = "a chip select — every SPI device has its own, and the board's SS pin is " \
-                  "taken, so any pin serves; " + why
-        elif signal.get("bus") and signal.get("line"):
-            why = ("on the %s bus, which this board routes through its GPIO matrix rather than "
-                   "to labelled pins, so any pin serves; " % signal["bus"].upper()) + why
+        why = _any_pin_why(board, signal, why, first)
+        if signal.get("line") in SHARED_LINES:
+            bus_holders[pin["gpio"]] = (signal["bus"], signal["line"])
         assignments.append({
             "signal": signal["name"], "pin": label, "gpio": pin["gpio"],
             "why": why, "roles": pin["roles"]})
@@ -373,6 +375,18 @@ def assign(board, signals):
     leftover = {label: pin for label, pin in available.items()
                 if pin["gpio"] not in taken_gpio}
     return PinMap(assignments, leftover)
+
+
+def _any_pin_why(board, signal, why, first):
+    """`why`, with the reason a select or a bus line went to a pin of its own put before it; `first` is the bus's holder."""
+    if first:
+        return BUS_LINE_SPLIT_WHY % (signal["bus"].upper(), first["signal"]) + why
+    if signal.get("line") == "SS" and board_dedicates_pins_to(board, signal.get("bus", "")):
+        return "a chip select — every SPI device has its own, and the board's SS pin is taken, so any pin serves; " + why
+    if signal.get("bus") and signal.get("line"):
+        return ("on the %s bus, which this board routes through its GPIO matrix rather than "
+                "to labelled pins, so any pin serves; " % signal["bus"].upper()) + why
+    return why
 
 
 def _why_not_adc(cannot, roles, board, gpio):
@@ -469,7 +483,7 @@ def role_note(board, role):
     return "%s: %s" % (role, note.split(". ")[0].rstrip(".")) if note else role
 
 
-def pin_module(board, assignments, source, pulled_up=()):
+def pin_module(board, assignments, source, pulled_up=(), directions=None):
     """
     The pin map as a module the firmware imports (P36), instead of numbers typed by hand.
 
@@ -479,7 +493,8 @@ def pin_module(board, assignments, source, pulled_up=()):
     refused, not mangled: a renamed constant is a pin the firmware silently stops finding. A signal in `pulled_up`
     gets a `<SIGNAL>_PULL = "up"` line: the board's internal pull-up holds it, set by the firmware (P204). A board
     record that names an on-board LED, button, display or battery-level pin adds its lines (`onboard_lines`), so a project with no parts
-    can use them (P236, P353, P389).
+    can use them (P236, P353, P389). A signal in `directions` ({signal: in, out or bidirectional}, the records' own) says
+    who drives its line, from the part's side; one with no record says nothing (P377).
     """
     lines = ["%s from %s" % (PIN_MODULE_HEADER, one_line(source)),
              "# for the %s. Regenerate it; do not edit it." % one_line(board["name"]), ""]
@@ -490,6 +505,8 @@ def pin_module(board, assignments, source, pulled_up=()):
         pad = board_pads.BoardPads.from_record(board).pad_of(entry["pin"])  # --- MVP --- (P512)
         said = ["pad %s" % pad, entry["why"]] + [role_note(board, role)
                                                           for role in entry["roles"]]
+        if directions and entry["signal"] in directions:
+            said.insert(1, DIRECTION_WORDS[directions[entry["signal"]]])
         lines.append("%s = %d  # %s" % (entry["signal"], entry["gpio"], one_line("; ".join(said))))
         if entry["signal"] in pulled_up:
             lines.append('%s%s = "up"  # no resistor: Pin(%s, Pin.IN, Pin.PULL_UP) uses the board\'s internal one'
@@ -558,6 +575,9 @@ def fact_lines(role, name, record):
 #: What follows a signal's name in the line that sets its internal pull-up (P204).
 PULL_SUFFIX = "_PULL"
 
+#: Who drives a signal's line, by the record's `direction`, which is the part's side (P377).
+DIRECTION_WORDS = {"out": "the part drives it", "in": "the board drives it", "bidirectional": "the part and the board both drive it"}
+
 #: How every pin module begins, so a build can tell one spark wrote from a person's own `pins.py` (P196).
 PIN_MODULE_HEADER = "# The pin map: written by spark's assign_pins.py"
 
@@ -574,11 +594,6 @@ def pin_module_for(requirements):
     """
     loaded = loader.load(requirements, None, None)
     assignments, _ = assign(loaded.board, loaded.signals)
-    return PinModuleResult(pin_module(loaded.board, assignments, Path(requirements).name, pulled_up(loaded.parts)),
+    return PinModuleResult(pin_module(loaded.board, assignments, Path(requirements).name, loader.pulled_up(loaded.parts),
+                                      loader.directions(loaded.parts)),
                            missing_facts.list_missing_facts(loaded.board))
-
-
-def pulled_up(part_list):
-    """The signals whose pull-up the board's internal one does, set by the firmware (P204)."""
-    return {loader.signal_name(part, need) for part in part_list for need in part.get("needs") or []
-            if need.get("pin") in part.get("_firmware_pulls", [])}

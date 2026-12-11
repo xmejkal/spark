@@ -42,7 +42,7 @@ script already covers produces false positives and nothing else.
 
 **Read the three outcomes separately.** `FAIL` is a problem. `????` means a check was given what
 it needs and still could not look, which is not a clean board. `?` lines are things the design
-does not know yet — an unmeasured rail is not a passing rail. The last line counts them (`resting on N ? line(s)`,
+does not know yet, or lines no physics rule examined: an unmeasured rail is not a passing rail. The last line counts them (`resting on N ? line(s)`,
 top-level `unmeasured` in `--json`). Exit 0 with N above 0 is an ok on those lines: report each with the answer.
 
 ## 3. Review the dimensions, in parallel

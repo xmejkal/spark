@@ -29,6 +29,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.checks import build_check, physics_check  # noqa: E402
 from spark.checks import physics_board  # noqa: E402
+from spark.core.outcomes import status_of  # noqa: E402
 import check_physics  # noqa: E402
 
 
@@ -434,12 +435,14 @@ class AnEmptyRulesFileIsNotACleanBoardTest(unittest.TestCase):
 
 
 class I2cRiseTimeTest(unittest.TestCase):
-    def _bus(self, ohms, bus_hz=400_000, capacitance_pf=100):
-        circuit = [net("SDA")]
-        for index, value in enumerate(ohms):
+    def _bus(self, ohms, bus_hz=400_000, capacitance_pf=100, series=()):
+        # A pull-up has its other end on a power net (`rules_check.pull_ups_on`); a series resistor, on a plain one.
+        circuit = [net("SDA"), net("V33", is_power=True), net("DEV")]
+        for index, (value, far) in enumerate([(v, "V33") for v in ohms] + [(v, "DEV") for v in series]):
             name = "Pullup%d" % index
-            circuit += [component(name, "simple_resistor", resistance=value), port(name, "pin1")]
+            circuit += [component(name, "simple_resistor", resistance=value), port(name, "pin1"), port(name, "pin2")]
             circuit += trace("SDA", ["%s.pin1" % name], trace_id="t%d" % index)
+            circuit += trace(far, ["%s.pin2" % name], trace_id="f%d" % index)
         findings = physics_check.run(circuit, {"i2c_buses": ["SDA"], "physics": {
             "i2c_hz": bus_hz, "i2c_bus_capacitance_pf": capacitance_pf, "rails": {}}})
         return [f for f in findings if f.rule == "i2c-rise-time"]
@@ -457,6 +460,17 @@ class I2cRiseTimeTest(unittest.TestCase):
         # Two 4.7k in parallel is 2.35k, which passes where one 4.7k would not.
         self.assertEqual(len(self._bus([4_700])), 1)
         self.assertEqual(self._bus([4_700, 4_700]), [])
+
+    def test_a_series_resistor_does_not_count_as_a_pull_up(self):
+        findings = self._bus([4_700], series=[4_700])
+        self.assertEqual([f.rule for f in findings], ["i2c-rise-time"])
+        self.assertIn("4700 ohm", findings[0].detail)
+
+    def test_a_pull_up_with_no_usable_resistance_is_could_not_run(self):
+        for value in (0, None):
+            findings = self._bus([value])
+            self.assertEqual([f.severity for f in findings], ["could-not-run"], value)
+            self.assertIn("Pullup0", findings[0].detail)
 
 
 
@@ -651,7 +665,7 @@ class AMisspeltSeverityIsNotASilentPassTest(unittest.TestCase):
     P143. Severity was free text, so a rule that wrote "problems" for "problem" vanished: the
     rendered text only walked the three real words, the status counted only the real ones, and
     `check_all` filtered by literal strings. `status: ok`, exit 0, over a finding nobody could see.
-    A finding whose severity is not one of the three is now a could-not-run finding that names the
+    A finding whose severity is not one of the severities is now a could-not-run finding that names the
     rule and the bad word.
     """
 
@@ -683,7 +697,7 @@ class AMisspeltSeverityIsNotASilentPassTest(unittest.TestCase):
         import io
         import json as json_module
         original = physics_check.run
-        physics_check.run = lambda circuit, rules, loads=None: [self._misspelt()]
+        physics_check.run = lambda circuit, rules, loads=None, signals=None: [self._misspelt()]
         try:
             import tempfile
             root = Path(tempfile.mkdtemp())
@@ -739,7 +753,7 @@ class AMisspeltSeverityIsNotASilentPassTest(unittest.TestCase):
         (root / "circuit.json").write_text(json_module.dumps([net("V33")]))
         (root / "rules.json").write_text("{}")
         original = physics_check.run
-        physics_check.run = lambda circuit, rules, loads=None: [self._misspelt()]
+        physics_check.run = lambda circuit, rules, loads=None, signals=None: [self._misspelt()]
         try:
             chosen = next(c for c in check.CHECKS if c.name == "physics")
             result = chosen.run({"circuit": str(root / "circuit.json"),
@@ -749,14 +763,62 @@ class AMisspeltSeverityIsNotASilentPassTest(unittest.TestCase):
         self.assertEqual(result["status"], "could-not-run", result)
         self.assertIn("rail-current", json_module.dumps(result["unchecked"]))
 
-    def test_every_severity_written_at_a_call_site_is_one_of_the_three(self):
+    def test_every_severity_written_at_a_call_site_is_one_of_the_severities(self):
         import re
         source = (ROOT / "scripts" / "spark" / "checks" / "physics_check.py").read_text()
         written = [m.group(2) for m in re.finditer(r"""severity=(["'])(.*?)\1""", source)]
         self.assertTrue(written, "the scan found no call site, so it checks nothing")
         for word in written:
-            self.assertIn(word, ("problem", "needs-measurement", "could-not-run"))
+            self.assertIn(word, ("problem", "needs-measurement", "could-not-run", "not-examined"))
 
+
+
+class WhatNoRuleExaminedTest(unittest.TestCase):
+    """P141. A bus line or an analogue input that no physics rule reads is named, so a pass does not read as covering it."""
+
+    SIGNALS = [{"name": "I2S_BCLK", "bus": "i2s", "needs": []}, {"name": "I2S_LRC", "bus": "i2s", "needs": []},
+               {"name": "SDA", "bus": "i2c", "needs": []}, {"name": "SOIL", "bus": None, "needs": ["adc"]},
+               {"name": "LED", "bus": None, "needs": []}, {"name": "WAKE", "bus": None, "needs": ["wake"]},
+               {"name": "SCL", "bus": "i2c", "needs": []}]
+
+    def _run(self, signals, **rules):
+        circuit = [net("V33"), net("GND")]
+        return physics_check.run(circuit, dict(rules, physics={"rails": {"V33": {"nominal_volts": 3.3}}}), None, signals)
+
+    def test_a_bus_line_and_an_analogue_input_no_rule_examined_are_named(self):
+        noted = {f.subject: f.detail for f in self._run(self.SIGNALS) if f.severity == "not-examined"}
+        self.assertEqual(sorted(noted), ["SOIL", "the I2C bus", "the I2S bus"])
+        self.assertEqual(noted["the I2S bus"], "no physics rule examined I2S_BCLK, I2S_LRC, so a pass says nothing of them")
+        self.assertEqual(noted["SOIL"], "no physics rule examined this analogue input, so a pass says nothing of it")
+        self.assertNotIn("LED", " ".join(noted))
+        self.assertNotIn("WAKE", " ".join(noted))  # a need that is not `adc`
+        self.assertEqual({f.rule for f in self._run(self.SIGNALS) if f.severity == "not-examined"}, {"unexamined-signals"})
+
+    def test_one_bus_line_says_of_it(self):
+        found = self._run([{"name": "SDA", "bus": "i2c", "needs": []}])
+        self.assertIn("examined SDA, so a pass says nothing of it", [f.detail for f in found if f.severity == "not-examined"][0])
+
+    def test_an_i2c_bus_a_rule_reads_is_not_named(self):
+        # check_i2c_rise_time reads `i2c_buses` by net name, so the note would be false for it
+        noted = [f.subject for f in self._run(self.SIGNALS, i2c_buses=["SDA", "SCL"]) if f.severity == "not-examined"]
+        self.assertEqual(sorted(noted), ["SOIL", "the I2S bus"])
+
+    def test_a_note_never_changes_the_status(self):
+        def answered(found):
+            problems = [f for f in found if f.severity == "problem"]
+            unchecked = [f for f in found if f.severity == "could-not-run"]
+            return status_of(problems, unchecked), physics_check.render(
+                {"status": "ok", "design": "d", "findings": [f.as_data() for f in found if f.severity != "not-examined"]})
+        self.assertEqual(answered(self._run(self.SIGNALS)), answered(self._run(None)))
+        noted = physics_check.Finding("unexamined-signals", "SOIL", "d", severity="not-examined")
+        self.assertEqual(noted.severity, "not-examined")  # it does not become could-not-run
+
+    def test_a_bus_that_is_no_text_is_skipped_not_a_crash(self):
+        found = self._run([{"name": "X", "bus": ["i2c"], "needs": []}])
+        self.assertEqual([f for f in found if f.severity == "not-examined"], [])
+
+    def test_without_the_records_nothing_is_named(self):
+        self.assertEqual([f for f in self._run(None) if f.severity == "not-examined"], [])
 
 
 class EachRefusalHasItsCodeTest(unittest.TestCase):

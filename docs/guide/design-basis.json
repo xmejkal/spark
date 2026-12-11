@@ -484,7 +484,7 @@
    "key": "op:drawer",
    "op": "drawer",
    "area": "sourcing",
-   "summary": "what you own: each entry's key, label, count, the record it is, unsure, skip, holds and free; with --json, a page holds at most 20 entries and about 3,400 bytes, and fewer with long labels. `truncated.next` asks for the rest",
+   "summary": "what you own: each entry's key, label, count, the record it is, unsure, skip, holds and free, and none_left on a held part with a count of 0; with --json, a page holds at most 20 entries and about 3,400 bytes, and fewer with long labels. `truncated.next` asks for the rest",
    "effects": [],
    "data_keys": [
     "entries",

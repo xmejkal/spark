@@ -68,7 +68,7 @@
  {
   "file": "screens/src/needs_view.ts",
   "name": "P1689: the free pill shows for words too (needs_view.test, the pill test)",
-  "find": "typeof c.free === \"number\" && typeof c.owned === \"number\" ? { free: c.free, owned: c.owned } : null;",
+  "find": "typeof c.free === \"number\" && typeof c.owned === \"number\" && c.owned > 0 ? { free: c.free, owned: c.owned } : null;",
   "replace": "c.free !== undefined && c.owned !== undefined ? { free: c.free as number, owned: c.owned as number } : null;"
  },
  {

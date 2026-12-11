@@ -64,6 +64,8 @@ class ArchitectureRules(unittest.TestCase):
     test_u1_the_leaves_import_nothing_of_spark_but_a_leaf_of_the_core = rule_test("U1")
     test_c1_a_file_name_is_unique_and_an_exception_name_ends_in_error = rule_test("C1")
     test_c3_an_exit_code_has_no_second_name = rule_test("C3")
+    test_u4_a_library_module_imports_no_operation_module = rule_test("U4")
+    test_c5_an_error_sits_on_coded_message_error = rule_test("C5")
     test_v1_a_value_message_error_is_made_with_a_constant_template = rule_test("V1")
 
     def test_v1_has_no_baseline_entry_so_a_new_raw_site_cannot_be_hidden_in_it(self):
@@ -294,13 +296,47 @@ class PlantedBreachesTest(unittest.TestCase):
                                 'class FineError(Exception):\n    """Error: x."""\n\n\nclass Thing:\n    """Value: x."""\n\n    class Oops(Exception):\n        """Error: x."""\n')})
         self.assertEqual(measure.breaches(root), {
             "C1:scripts/a/dup.py:basename": 1, "C1:scripts/b/dup.py:basename": 1,
-            "C1:scripts/oops.py:Oops": 1, "C1:scripts/oops.py:Sub": 1, "C1:scripts/oops.py:Thing.Oops": 1})
+            "C1:scripts/oops.py:Oops": 1, "C1:scripts/oops.py:Sub": 1, "C1:scripts/oops.py:Thing.Oops": 1,
+            "C5:scripts/oops.py:FineError": 1, "C5:scripts/oops.py:Oops": 1, "C5:scripts/oops.py:Sub": 1,
+            "C5:scripts/oops.py:Thing.Oops": 1})  # P1850: C5 sees these classes, as its output
 
     def test_c3_a_second_name_for_an_exit_code(self):
         root = planted({"scripts/exits.py": (
             "import outcomes\nfrom outcomes import EXIT_PROBLEMS as EXIT_BAD, EXIT_OK as EXIT_OK, EXIT_FOR\n\n"
             "EXIT_THIS = outcomes.EXIT_OK\nEXIT_LOCAL = 3\n")})
         self.assertEqual(measure.breaches(root), {"C3:scripts/exits.py:EXIT_BAD": 1, "C3:scripts/exits.py:EXIT_THIS": 1})
+
+    def test_u4_a_library_module_imports_no_module_that_defines_an_operation(self):
+        root = planted({
+            "scripts/spark/core/operation.py": 'class Operation:\n    """Role: x."""\n',
+            "scripts/spark/a/base_op.py": 'from spark.core.operation import Operation\n\n\nclass Base(Operation):\n    """Role: x."""\n',
+            "scripts/spark/a/do_it.py": 'from spark.a.base_op import Base\n\n\nclass DoIt(Base):\n    """Role: x."""\n',
+            "scripts/spark/a/helper.py": "from spark.a import do_it\n",
+            "scripts/spark/a/lazy.py": "def f():\n    from spark.a.do_it import DoIt\n    return DoIt\n",
+            "scripts/spark/a/uses_core.py": "from spark.core.operation import Argument\n",
+            "scripts/spark/a/other_op.py": 'from spark.a import do_it\nfrom spark.a.base_op import Base\n\n\nclass Other(Base):\n    """Role: x."""\n',
+            "scripts/spark/a/a_operations.py": "from spark.a import do_it\n", "scripts/spark/a/__init__.py": "from spark.a import do_it\n",
+            "scripts/spark/core/catalogue_runner.py": "from spark.a import do_it\n",
+            "scripts/spark/operation_catalogue.py": "from spark.a import do_it\n",
+            "scripts/cli.py": "from spark.a import do_it\n"})
+        found = {k: v for k, v in measure.breaches(root).items() if k.startswith("U4:")}
+        self.assertEqual(found, {"U4:scripts/spark/a/helper.py:imports-do_it": 1, "U4:scripts/spark/a/lazy.py:imports-do_it": 1})
+        self.assertEqual({d.kind for d in measure.compare(found, {}, "U4")}, {measure.NEW})
+
+    def test_c5_an_exception_off_coded_message_error_is_a_breach_and_a_new_one_fails(self):
+        error = '    """Error: x."""\n\n\n'
+        root = planted({
+            "scripts/spark/core/bases.py": ('class ValueMessageError(Exception):\n' + error + 'class CodedMessageError(ValueMessageError):\n' + error
+                                            + 'class SparkError(CodedMessageError):\n' + error),
+            "scripts/x.py": ('class GoodError(SparkError):\n' + error + 'class DeepError(GoodError):\n' + error
+                             + 'class OldError(ValueMessageError):\n' + error + 'class PlainError(Exception):\n' + error
+                             + 'class TakenError(FileExistsError):\n' + error + 'class SubError(PlainError):\n' + error
+                             + 'class Thing:\n    """Value: x."""\n\n    class InnerError(Exception):\n        """Error: x."""\n\n\n'
+                             + 'class NotAnError:\n    """Value: x."""\n')})
+        found = {k: v for k, v in measure.breaches(root).items() if k.startswith("C5:")}
+        self.assertEqual(found, {"C5:scripts/x.py:" + name: 1 for name in
+                                 ("OldError", "PlainError", "SubError", "TakenError", "Thing.InnerError")})
+        self.assertEqual({d.kind for d in measure.compare(found, {}, "C5")}, {measure.NEW})
 
     def test_v1_a_call_of_a_value_message_error_or_a_subclass_with_a_template_that_is_no_constant(self):
         root = planted({"scripts/raises.py": (
@@ -323,7 +359,9 @@ class PlantedBreachesTest(unittest.TestCase):
                             '    if a == 12:\n        raise OneError("%s is bad", **b)\n'
                             '    raise OneError.of_lines([a])\n\n\n'
                             'def say(template, *values):\n    return OneError(template, *values)\n')})
-        self.assertEqual(measure.breaches(root), {"V1:scripts/raises.py:OneError": 6, "V1:scripts/raises.py:TwoError": 3})
+        self.assertEqual(measure.breaches(root), {
+            "C5:scripts/raises.py:OneError": 1, "C5:scripts/raises.py:OtherError": 1, "C5:scripts/raises.py:TwoError": 1,
+            "V1:scripts/raises.py:OneError": 6, "V1:scripts/raises.py:TwoError": 3})  # P1850: C5 sees these classes
 
     def test_v1_only_text_guards_may_hand_a_bare_template_on(self):
         helper = 'def flat_line(template, *values):\n    return ValueMessageError(template, *values)\n'

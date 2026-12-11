@@ -16,15 +16,15 @@ from spark.sourcing import drawer, matching
 DRAWER = "drawer"
 
 
-def row(fit, context, said, mine=None):
+def row(fit, context, said):
     """
     One row of a Fit for `--match`'s candidates and `--need`'s rows: `id` (a record's) or `entry` (a drawer entry with no
     record), then what the caller `said`, then `in` (the layer), `owned` (the drawer count: a number, "many" or "unknown"),
-    `score` and `why`. `context` is `build`'s for the Fit's offer; `mine` is `drawer.counts`'.
+    `score` and `why`. `context` is `build`'s for the Fit's offer.
     """
     record_less = context["record"] is None
     return {"id": None if record_less else fit.offer.key, "entry": fit.offer.key if record_less else None, **said,
-            "in": context["in"], "owned": drawer.counts(context["holding"], mine)[0], "score": fit.score, "why": fit.why}
+            "in": context["in"], "owned": drawer.counts(context["holding"])[0], "score": fit.score, "why": fit.why}
 
 
 def rank_key(row, hits=0):

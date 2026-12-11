@@ -102,7 +102,9 @@ def ready_unknown_fix(result, places, sleeps=sleep_calls.SleepCalls((), ())):
         "files": FILES_READ if result.ready.files_read else FILES_NOT_READ,
         "console": console_words(result.console), "sleep": sleep_words(sleeps, result.own_usb), "facts": facts,
         "keeps_boot_entry": KEEPS_BOOT_ENTRY_WORDS if result.keeps_boot_entry else "",
-        "reset": places.reset, "orientation": places.orientation}
+        "first_step": RESET_FIRST_STEP % (places.reset, places.orientation) if result.keeps_boot_entry else WAIT_FIRST_STEP,
+        # after a BOOT entry step 1 has said where RESET is: step 2 says "again"
+        "reset": places.reset, "orientation": " again" if result.keeps_boot_entry else places.orientation}
 
 
 #: The fix of a look that finds no board while the project's firmware calls deepsleep (P1022 slice 3): an opening for each
@@ -132,7 +134,10 @@ SLEEP_WORDS = ("The project's firmware calls deepsleep (%s). %s The check counts
                "in the first %d s of its start. ")
 KEEPS_BOOT_ENTRY_WORDS = ("If the board was put in download mode with BOOT for this deploy, it still waits there: on this "
                           "chip over USB-Serial/JTAG, esptool's restart after the write cannot leave that mode, and a press "
-                          "of RESET does. Press RESET now (step 2 below), before you wait, with BOOT not held. ")
+                          "of RESET does, as step 1 below says. ")
+#: Step 1 of READY_UNKNOWN's fix (P1076): the wait, or after a BOOT entry the RESET press first, then the wait.
+WAIT_FIRST_STEP = "Wait a minute, then run look.py."
+RESET_FIRST_STEP = "Press the board's %s once now, with BOOT not held%s. Then wait a minute, and run look.py."
 
 
 def asleep_fix(project, reason, places, named):
@@ -301,6 +306,10 @@ def _steps(reached):
 #: Why each step of a ready_unknown deploy whose board did not answer comes, in the fix's order (P1022).
 UNKNOWN_LOOK_WHY = ("first: wait a minute, because a firmware that sleeps at start answers nothing. The look shows whether the "
                     "board is on USB and answers esptool. It restarts the board, and it reads no files and no ready")
+#: The look's why when a BOOT entry is the fact (P1076): the person's RESET press comes before the look.
+UNKNOWN_RESET_LOOK_WHY = ("first: the person presses RESET once, with BOOT not held, because, if BOOT put it in download "
+                          "mode, it still waits there; then wait a minute. The look shows whether the board is on USB and answers esptool. It restarts "
+                          "the board, and it reads no files and no ready")
 UNKNOWN_LIVE_WHY = ("second: the person presses RESET once first. Then live.py asks the board to run one line and says whether "
                     "the board answers. On Espressif's USB-Serial/JTAG it opens the port as quietly as deploy.py's check does. "
                     "It needs a live grant: if it refuses, it prints the grant line the person runs in their own terminal. It "
@@ -324,7 +333,8 @@ def _unknown_steps(result, project, port, evidence):
                                    needs_person=True if stopped else None)]
         return following
     live = ["--project", str(project), "--port", port, "--code", UNKNOWN_LIVE_CODE]
-    return [look_step(project, port, evidence, UNKNOWN_LOOK_WHY),
+    look = (UNKNOWN_RESET_LOOK_WHY, True) if result.keeps_boot_entry else (UNKNOWN_LOOK_WHY, None)
+    return [look_step(project, port, evidence, *look),
             outcomes.add_env(outcomes.step("live", live, UNKNOWN_LIVE_WHY, needs_person=True), store.read_given_env()),
             outcomes.step("watch", list(result.repl_command), UNKNOWN_WATCH_WHY, needs_person=True)]
 

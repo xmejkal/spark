@@ -88,10 +88,12 @@ continuity. **`advisory`**: something the board house will make, but under what 
 0.225 mm ring on a 2 mm-pitch JST PH, over JLCPCB's 0.18 mm minimum and under its 0.25 mm
 recommendation. It was a FAIL until P57, which is how the documented example failed spark's own
 check on a real connector: a recommendation enforced as a limit is a false alarm with a source.
+**`not-examined`** (physics, P141): a bus line (`i2c`, `spi`, `i2s`) or an analogue input (`adc`) of the design that no physics
+rule reads, because every rule reads a named net and the generator wires a signal pin to pin. It is said on a `?` line, so nobody reads a pass as covering it.
 
 ### Severity — a finding's word, not a run's
 
-Each finding of `check_physics` and `check_footprints` carries one: `problem`, `could-not-run`, and one of the two above — `needs-measurement` (physics) or `advisory` (footprints). The three outcomes belong to a whole run and are worked out from them. Severities were free text, so a rule that wrote the run's word `problems` for the finding's `problem` vanished from the text and from `check_all`, and the check answered `ok`, exit 0 (P143). Each check now keeps its list in `SEVERITIES`, and a finding with any other word becomes a `could-not-run` that names its rule and the word.
+Each finding of `check_physics` and `check_footprints` carries one: `problem`, `could-not-run`, and `needs-measurement` or `not-examined` (physics) or `advisory` (footprints). The three outcomes belong to a whole run and are worked out from them. Severities were free text, so a rule that wrote the run's word `problems` for the finding's `problem` vanished from the text and from `check_all`, and the check answered `ok`, exit 0 (P143). Each check now keeps its list in `SEVERITIES`, and a finding with any other word becomes a `could-not-run` that names its rule and the word.
 
 ### Assumption, note — what an answer rests on, and what it says without failing
 

@@ -185,8 +185,9 @@ def walk(tree, run=subprocess.run, firmware=FIRMWARE):
             if not (url_file.is_file() and url_file.read_text().endswith("\n")):  # the url file holds the token: never printed
                 return _could_not("the server did not start: " + (log.read_text().strip().splitlines() or ["no output"])[-1] + REPEAT, began)
             try:
+                again = [sys.executable, str(tree / "scripts" / "init_project.py"), "--project", str(project), "--force", "--json"]
                 walked = run([shutil.which("bun"), str(tree / SCRIPT), str(url_file)], capture_output=True, text=True, timeout=WALK_TIMEOUT,
-                             env=dict(os.environ, SHOTS=str(store.home())))
+                             env=dict(os.environ, SHOTS=str(store.home()), SPARK_HOME=str(scratch / "store"), INIT_AGAIN=json.dumps(again)))
             except subprocess.TimeoutExpired:
                 return _could_not("the walk did not end in %d s" % WALK_TIMEOUT + REPEAT, began)
             return parse(walked.stdout, walked.returncode)._replace(seconds=round(time.monotonic() - began, 1))

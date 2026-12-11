@@ -192,6 +192,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .drawer-step input { width: 4em; padding: 6px 4px; }
 #journey .drawer-held .free { display: block; font-size: 12px; color: #18794E; }
 #journey .drawer-held .free.none { color: #8A8F98; } /* "0 free": nothing is left, so no green */
+#journey .drawer-held .none-left { display: block; font-size: 12px; color: #8A8F98; } /* P1869: the none-left words, small and grey like "0 free" */
 #journey .pill.held { background: #EEF0F3; border-color: #D6D9DE; color: #2B2F36; }
 #journey .pill.unk { border-color: #E3E3E3; color: #8A8F98; }
 #journey .drawer-preview { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0; padding: 10px 14px; border: 2px dashed #8A8F98; border-radius: 8px; background: #FFFFFF; box-shadow: 0 -4px 12px rgba(21, 24, 29, 0.12); } /* stays in view above a long list */

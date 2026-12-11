@@ -114,6 +114,22 @@ class PortFinderTest(LookCase):
         self.assertEqual([p.device for p in ports], [C6_PORT])
         self.assertEqual(ports[0].usb, "303a:1001")
 
+    def test_a_linux_by_id_link_is_the_port_it_points_to(self):
+        """P1087: mpremote lists /dev/ttyACM0; the person names /dev/serial/by-id/<name>, a link to it."""
+        listing = "/dev/ttyACM0 8c:bf:ea:xx:xx:xx 303a:1001 Espressif USB JTAG/serial debug unit\n"
+        finder = board_look.PortFinder(FOUND["board-shell"], lambda argv, **kw: done(listing))
+        with tempfile.TemporaryDirectory() as folder:
+            link = os.path.join(folder, "usb-Espressif_USB_JTAG_serial_debug_unit_8C:BF:EA-if00")
+            os.symlink("/dev/ttyACM0", link)  # an absolute target: udev's ../../ttyACM0 would resolve inside this folder
+            self.assertEqual(finder.require_one_board("reach.py", link).device, "/dev/ttyACM0")
+            self.assertEqual(finder.find_listed("look.py", link).device, "/dev/ttyACM0")
+
+    def test_a_port_the_list_does_not_hold_stops_naming_the_ports_it_lists(self):
+        finder = board_look.PortFinder(FOUND["board-shell"], lambda argv, **kw: done(data("mpremote-devs-two.txt")))
+        with self.assertRaises(board_look.LookStopError) as stop:
+            finder.require_one_board("look.py", "/dev/cu.not-listed")
+        self.assertTrue(str(stop.exception).endswith("(it lists: /dev/cu.usbmodem101, /dev/cu.usbserial-1410)."), str(stop.exception))
+
     def test_a_ch340_board_is_kept_and_its_product_has_spaces(self):
         ports = board_look.PortFinder(FOUND["board-shell"], lambda argv, **kw: done(data("mpremote-devs-two.txt"))).nodes()
         self.assertEqual([(p.device, p.serial, p.product) for p in ports],
@@ -137,7 +153,7 @@ class PortFinderTest(LookCase):
         with self.assertRaises(board_look.LookStopError) as stop:
             listing.require_one_board("look.py", "/dev/cu.not-listed")
         self.assertEqual((str(stop.exception), stop.exception.reason),
-                         ("no board on /dev/cu.not-listed: mpremote devs does not list it.", "port_not_listed"))
+                         ("no board on /dev/cu.not-listed: mpremote devs does not list it (it lists: /dev/cu.usbmodem101).", "port_not_listed"))
 
     def test_one_port_is_required_and_the_stop_names_the_script_that_asked(self):
         none = board_look.PortFinder(FOUND["board-shell"], lambda argv, **kw: done(""))
@@ -189,6 +205,7 @@ class PortFinderTest(LookCase):
         with self.assertRaises(board_look.LookStopError) as stop:
             self.look(devs="mpremote-devs-none.txt")
         self.assertIn("no board found", str(stop.exception))
+        self.assertIn("No USB port is listed (mpremote devs).", str(stop.exception))
         self.assertIn("If the plug is USB-C, turn it around, or use a USB-A to USB-C cable.", str(stop.exception))
 
     def test_one_board_on_two_ports_is_one_board_on_the_port_that_holds_its_serial(self):
@@ -307,10 +324,16 @@ class EsptoolReaderTest(unittest.TestCase):
             reading = board_look.EsptoolReader(FOUND["flasher"], lambda argv, **kw: done(text)).read(C6_PORT)
             self.assertEqual(reading.chip, "esp32s3", first)
 
-    def test_it_runs_flash_id_with_the_hyphen_on_the_port(self):
+    def test_it_runs_flash_id_with_the_resets_after_the_port(self):
         ran = []
         board_look.EsptoolReader(FOUND["flasher"], lambda argv, **kw: ran.append(argv) or done(data("c6-flash-id.txt"))).read(C6_PORT)
-        self.assertEqual(ran, [["/opt/python3", "-m", "esptool", "--port", C6_PORT, "flash-id"]])
+        self.assertEqual(ran, [["/opt/python3", "-m", "esptool", "--port", C6_PORT, "--before", "default-reset", "--after", "hard-reset", "flash-id"]])
+
+    def test_it_asks_esptool_for_its_two_resets_so_no_esptool_variable_leaves_the_board_in_download_mode(self):
+        ran = []
+        board_look.EsptoolReader(FOUND["flasher"], lambda argv, **kw: ran.append(argv) or done(data("c6-flash-id.txt"))).read(C6_PORT)
+        self.assertEqual(ran[0][ran[0].index("--before") + 1], "default-reset")
+        self.assertEqual(ran[0][ran[0].index("--after") + 1], "hard-reset")
 
     def test_another_flasher_than_esptool_is_not_read(self):
         other = tool_finder.Tool("probe-rs", "flasher", {"kind": "binary"}, ["/opt/probe-rs"])

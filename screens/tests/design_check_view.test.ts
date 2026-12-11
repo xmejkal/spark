@@ -11,7 +11,7 @@ import { doc, El } from "./fake_dom";
 const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
 const fixture = (name: string) => JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "p1790", name), "utf8"));
 const WORDS = { refused: "Not passed on.", designStopped: "Stopped.", designRun: "Check the design", designAgain: "Run the checks again", designWaiting: "Waiting", designWritten: "Record kept",
-  designProblem: "Problem:", designFix: "Fix:", designUnchecked: "Could not look:", designUnmeasured: "Could not measure:", designMarkOk: "OK", designMarkSkipped: "Did not run",
+  designProblem: "Problem:", designFix: "Fix:", designUnchecked: "Could not look:", designUnmeasured: "Left open:", designMarkOk: "OK", designMarkSkipped: "Did not run",
   designMarkBlind: "Could not look", designMarkProblem: "Problem", outcomeWritten: "Done. {status}", cancel: "Cancel", yesSays: "{effects}: {project}" };
 const ran = (structured: unknown): RunResult => ({ ok: true, structured: structured as Record<string, unknown>, text: "" });
 
@@ -54,13 +54,13 @@ test("an answer with a skip draws the verdict, the counts and one row for each c
   const p = page(() => ran(fixture("check-design.ok-with-skip.json")));
   await check(p);
   expect(p.root.find("verdict-line")[0].textContent).toBe("The 4 checks that ran found no problem.");
-  expect(p.root.find("counts-line")[0].textContent).toBe("1 check did not run, and 1 thing could not be measured. They are listed below.");
+  expect(p.root.find("counts-line")[0].textContent).toBe("1 check did not run, and 1 thing is left open. They are listed below.");
   expect(p.root.withData("checkRow").map((e) => e.dataset.checkRow)).toEqual(["vendor-truth", "buildability", "the-order", "physics", "rules-vs-netlist"]);
   expect(rowOf(p, "vendor-truth").has("ok")).toBe(true);
   expect(rowOf(p, "vendor-truth").find("says").length).toBe(0); // an ok row has no second line
   expect(rowOf(p, "the-order").has("skipped")).toBe(true);
   expect(rowOf(p, "the-order").find("says")[0].textContent).toBe("Did not run: no fab package yet. It matters when you order a PCB.");
-  expect(said(rowOf(p, "physics").find("unmeasured-line")[0])).toBe("Could not measure: GND: no maximum current stated, so nothing here can be verified");
+  expect(said(rowOf(p, "physics").find("unmeasured-line")[0])).toBe("Left open: GND: no maximum current stated, so nothing here can be verified");
   });
 
 test("a problem shows its fix line from the page form only, and a problem with none shows none", async () => {

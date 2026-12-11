@@ -27,7 +27,7 @@ STRIP = 100
 #: the status that note was written for. A step whose status changes in the table needs a new note here.
 STEPS = [
     ("Drawer", "/spark:drawer", "Say which parts you own.", "Your drawer, kept in your own store.",
-     "Listing and writing entries ran. In walk 4, /spark:drawer raised a count on your words, 2026-11-01. The DFRobot import did not run.", "partly"),
+     "Listing and writing entries ran. In walk 4, /spark:drawer raised a count on your words, 2026-11-01. The DFRobot import read 106 lines on 2026-10-04 and a re-import changed nothing. AliExpress has no importer.", "partly"),
     ("Idea", "/spark:idea", "Describe the gadget in your own words.",
      "Needs matched to your drawer, a part per need, and a requirements file.",
      "The scripts ran from needs to a requirements file. A board offers its own parts for a need, and says what a run cannot test of them. The conversation ran from a goal to a requirements file in the P711 walk 3, 2026-11-16, and in the P934 walk, with three of four picks clicked on the page, 2026-11-22.", "works"),

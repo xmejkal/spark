@@ -56,8 +56,8 @@
  {
   "file": "scripts/spark/checks/check.py",
   "name": "PhysicsCheck keeps no fix (P1790)",
-  "find": "unmeasured=of(NEEDS_MEASUREMENT)), fixes=[f.fix for f in findings if f.severity == PROBLEM])",
-  "replace": "unmeasured=of(NEEDS_MEASUREMENT)), fixes=[])"
+  "find": "unmeasured=of(NEEDS_MEASUREMENT) + of(NOT_EXAMINED)), fixes=[f.fix for f in findings if f.severity == PROBLEM])",
+  "replace": "unmeasured=of(NEEDS_MEASUREMENT) + of(NOT_EXAMINED)), fixes=[])"
  },
  {
   "file": "scripts/spark/checks/check_design.py",

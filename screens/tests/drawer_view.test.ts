@@ -136,6 +136,13 @@ test("\"0 free\" is drawn neutral, any other free count green (Python's free, th
   expect(p.root.find("free").map((e) => [e.textContent, e.className])).toEqual([["0 free", "free none"], ["1 free", "free"]]);
 });
 
+test("a held part with none left shows Python's words on its row, and a row without them shows none (P1869)", async () => {
+  const p = page((op) => (op === "drawer" ? done(drawerOf([row("a", { count: 0, holds: { x: 2 }, free: 0, none_left: "none left, held by x" }), row("b", { holds: { x: 1 }, free: 1 })])) : usual(op)));
+  p.screen.open("drawer", true);
+  await settle();
+  expect(p.root.find("none-left").map((e) => e.textContent)).toEqual(["none left, held by x"]);
+});
+
 test("Change, then Preview, runs drawer-set-preview with the entry and the new count, and the bar shows Python's sentence with Keep", async () => {
   const p = page();
   p.screen.open("drawer", true);

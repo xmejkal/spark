@@ -188,13 +188,13 @@ class ASleepingBoardTest(GrantCase):
 
     def test_a_named_port_not_on_usb_opens_the_fix_with_that_port(self):
         lines = self.stderr("--minutes", "10", "--port", "/dev/cu.usbmodem9")
-        self.assertEqual(lines[0], "grant.py: no board on /dev/cu.usbmodem9: mpremote devs does not list it.")
+        self.assertEqual(lines[0], "grant.py: no board on /dev/cu.usbmodem9: mpremote devs does not list it (it lists: /dev/cu.usbmodem101).")
         self.assertTrue(lines[1].startswith("What spark knows: the port you named is not on USB, and the project's firmware"), lines[1])
 
     def test_without_a_deepsleep_call_the_stop_is_as_before(self):
         (self.project / "firmware" / "main.py").write_text("import machine\nmachine.lightsleep(1)\n")
         self.devs = data("mpremote-devs-none.txt")
-        self.assertEqual(self.stderr("--minutes", "10"), ["grant.py: no board found. Plug it straight into the computer with a data "
+        self.assertEqual(self.stderr("--minutes", "10"), ["grant.py: no board found. No USB port is listed (mpremote devs). Plug it straight into the computer with a data "
                                                           "cable, not a hub that gives power only. If the plug is USB-C, turn it "
                                                           "around, or use a USB-A to USB-C cable."])
 
@@ -202,7 +202,7 @@ class ASleepingBoardTest(GrantCase):
         # the review of #1569, refuter 1: UNPARSED is a fact with no step, so grant.py keeps its old text
         (self.project / "firmware" / "main.py").write_text("import machine\nmachine.deepsleep(1\n")
         self.devs = data("mpremote-devs-none.txt")
-        self.assertEqual(self.stderr("--minutes", "10"), ["grant.py: no board found. Plug it straight into the computer with a data "
+        self.assertEqual(self.stderr("--minutes", "10"), ["grant.py: no board found. No USB port is listed (mpremote devs). Plug it straight into the computer with a data "
                                                           "cable, not a hub that gives power only. If the plug is USB-C, turn it "
                                                           "around, or use a USB-A to USB-C cable."])
 
@@ -373,12 +373,14 @@ class IssueTest(GrantCase):
         self.assertIn("2 boards on USB", err)
         code, _, _ = self.grant("--minutes", "30", "--port", "/dev/cu.usbmodem101", consent=FakeConsent(True))
         self.assertEqual(code, 0)
-        self.assertEqual(self.ran[-1][-3:], ["--port", "/dev/cu.usbmodem101", "flash-id"])
+        ran = self.ran[-1]
+        self.assertEqual(ran[ran.index("--port") + 1], "/dev/cu.usbmodem101")
+        self.assertEqual(ran[-1], "flash-id")
 
     def test_a_port_mpremote_does_not_list_is_refused(self):
         code, _, err = self.grant("--minutes", "30", "--port", "/dev/cu.nothing", consent=FakeConsent(True))
         self.assertEqual(code, 2)
-        self.assertIn("no board on /dev/cu.nothing: mpremote devs does not list it.", err)
+        self.assertIn("no board on /dev/cu.nothing: mpremote devs does not list it (it lists: /dev/cu.usbmodem101).", err)
 
 
 class CheckTest(GrantCase):

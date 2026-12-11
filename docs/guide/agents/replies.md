@@ -29,7 +29,7 @@ it reads the same in every script that asks. `research.py` asks (below), and `lo
 
 ## The replies file
 
-The file is the project's `.spark/research-replies.json`. Run 1 writes it as a template:
+The file is the project's `.spark/research-replies.json`. `flow.py show` names its keys with no value (P1118); to answer them, run the asking step again, as its own answer says. Accepted limit: a research question stays listed ("may still wait") after the person answered it at the terminal in a run with no `--replies`, because only `entry_origin` clears the file. Run 1 writes it as a template:
 
 ```json
 {"replies": {"<key>": {"value": null, "note": "", "cites": {"document": "...", "at": "..."}}}}
@@ -101,7 +101,7 @@ The key is `deploy.read_board.<id>`. A yes to the look's question does not answe
 `next[0]` is the same deploy, with no `--replies`, and `needs_yes`. A replies file never answers the board question (P1785). Ask the person to run that
 step in their own terminal window. It asks the board question there, reads the board (a restart), then the erase asks its own yes, as always. With no
 terminal and no deploy grant, the run stops at that yes, and the person's own run of `data.run_in_terminal` asks the board question once
-more. With the look, such a board restarts three times. A kept board whose USB serial is its MAC, such as a XIAO, is never asked.
+more. With the look, such a board is read three times. A kept board whose USB serial is its MAC, such as a XIAO, is never asked.
 
 ## The question of the grant, reach and live
 
@@ -130,7 +130,7 @@ does not answer. None of the three takes `--replies`, because a replies file nev
 in their own terminal on every run. A typed `no` to the board question is a no: code `answered_no`, exit 2, and nothing touched the board. The grant's own yes is another
 question, asked after its read: a no to it is `answered_no` too, but exit 1, the board did restart, and no grant is kept. A
 list of the boards that fails stops all three, with no question. A
-`/dev/tty.` port is its `/dev/cu.` port. For an open question of reach or live, ask the person in this conversation to run the command in
+`/dev/tty.` port is its `/dev/cu.` port, and, where the link exists, a link such as Linux's `/dev/serial/by-id/<name>` is the port it points to. For an open question of reach or live, ask the person in this conversation to run the command in
 their own terminal window, and tell them the port and that the firmware stops. `reach.py --json` prints one line for an open question only: `reached` false,
 `port`, `product`, `open`, `known_board` and `fix`. Its other stops print nothing on stdout. `live.py --json` adds `open`, `product`
 and `known_board` to its stop line for a stop of the board question only. Both lines hold `fix`, the question's fix (P1055). Live's stop line has `answer` `could-not-run` and

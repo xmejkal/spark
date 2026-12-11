@@ -36,6 +36,7 @@ from spark.design import copper
 from spark.design import fab
 from spark.design.power_rails import GROUND_NETS
 from spark.checks import check_codes
+from spark.checks import rules_check
 # PACKAGE_POWER_W and PROBLEM are build_check's: one table of chip resistor ratings, one severity word (P783)
 from spark.checks.build_check import package_of, PACKAGE_POWER_W, PROBLEM
 from spark.core.outcomes import COULD_NOT_RUN, status_of
@@ -69,8 +70,10 @@ RESISTOR_POWER_DERATING = 2.0
 
 #: The only severities a finding may carry. Free text let "problems" vanish: nothing rendered,
 #: counted or filtered it (P143). `could-not-run` is the outcome word of the same name.
+#: `not-examined` (P141) is a note: no rule reads the signal, and the status never reads it.
 NEEDS_MEASUREMENT = "needs-measurement"
-SEVERITIES = (PROBLEM, NEEDS_MEASUREMENT, COULD_NOT_RUN)
+NOT_EXAMINED = "not-examined"
+SEVERITIES = (PROBLEM, NEEDS_MEASUREMENT, COULD_NOT_RUN, NOT_EXAMINED)
 
 
 class Finding:
@@ -375,7 +378,8 @@ def volts_in(value):
 
 
 def check_i2c_rise_time(board, buses, bus_hz, capacitance_pf):
-    """Can the pull-up actually pull the bus up in the time the bus speed allows?"""
+    """Can the pull-up actually pull the bus up in the time the bus speed allows? A pull-up is a resistor with an end on a
+    power net (`rules_check.pull_ups_on`), so a series resistor does not count."""
     findings = []
     limit_ns = I2C_MAX_RISE_NS.get(bus_hz)
     if limit_ns is None:
@@ -383,16 +387,20 @@ def check_i2c_rise_time(board, buses, bus_hz, capacitance_pf):
                         "no rise-time limit known for %g Hz" % bus_hz, severity="could-not-run")]
 
     for line in buses:
-        pullups = []
-        for component_name in board.components_on(line):
-            component = board.named(component_name)
-            if component and component.get("ftype") == "simple_resistor":
-                pullups.append((component_name, float(component.get("resistance") or 0)))
+        net_id = board.net_named(line)
+        pullups = rules_check.pull_ups_on(board, [net_id] if net_id else [])
         if not pullups:
             continue
+        unusable = [name for name, ohms in pullups
+                    if not (isinstance(ohms, (int, float)) and not isinstance(ohms, bool) and ohms > 0)]
+        if unusable:
+            findings.append(Finding(
+                "i2c-rise-time", line, "%s is 0 ohm or has no value, so the rise time was not checked"
+                % ", ".join(unusable), fix="give each named resistor a `resistance` above 0 ohm in the built circuit.json "
+                "(it comes from the design that placed it), then build again", severity=COULD_NOT_RUN))
+            continue
         # Parallel pull-ups pull harder, so the effective resistance is what matters.
-        conductance = sum(1 / ohms for _, ohms in pullups if ohms)
-        effective = 1 / conductance if conductance else 0
+        effective = 1 / sum(1 / ohms for _, ohms in pullups)
         rise_ns = I2C_RISE_CONSTANT * effective * capacitance_pf * 1e-12 * 1e9
         if rise_ns > limit_ns:
             largest = limit_ns * 1e-9 / (I2C_RISE_CONSTANT * capacitance_pf * 1e-12)
@@ -406,7 +414,26 @@ def check_i2c_rise_time(board, buses, bus_hz, capacitance_pf):
     return findings
 
 
-def run(circuit, rules, loads=None):
+def check_what_no_rule_examined(signals, i2c_buses=()):
+    """
+    The bus lines and analogue inputs of the design that no rule above read (P141).
+
+    Every physics rule reads a net by its name, and spark's generator wires a signal pin to pin
+    (`netlist.py`), so no rule reads a design signal. A signal is named from its part record
+    (`bus`, `adc`), never matched to a net by name, so a pass is not read as covering it. An I2C
+    bus the rules name in `i2c_buses` is read by the rise-time rule, so it is not named.
+    """
+    buses = {}
+    for signal in signals or ():
+        if isinstance(signal.get("bus"), str) and not (signal["bus"] == "i2c" and i2c_buses):
+            buses.setdefault(signal["bus"], []).append(signal["name"])
+    found = [Finding("unexamined-signals", "the %s bus" % bus.upper(), "no physics rule examined %s, so a pass says nothing of %s"
+                     % (", ".join(buses[bus]), "them" if len(buses[bus]) > 1 else "it"), severity=NOT_EXAMINED) for bus in sorted(buses)]
+    return found + [Finding("unexamined-signals", signal["name"], "no physics rule examined this analogue input, so a pass says nothing of it",
+                            severity=NOT_EXAMINED) for signal in signals or () if "adc" in (signal.get("needs") or ())]
+
+
+def run(circuit, rules, loads=None, signals=None):
     """
     Every physics rule, and an honest answer about the ones that could not run.
 
@@ -467,7 +494,7 @@ def run(circuit, rules, loads=None):
             % (" and ".join(sorted(looks_like_a_bus)) or "a bus named in the rules", missing),
             fix="name the bus nets in i2c_buses and put the clock in physics.i2c_hz",
             severity="could-not-run"))
-    return findings
+    return findings + check_what_no_rule_examined(signals, rules.get("i2c_buses"))
 
 
 def render(result):

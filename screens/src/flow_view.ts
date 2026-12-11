@@ -79,6 +79,7 @@ export class FlowView implements ToolView {
       next.append(el("strong", words.homeNext ?? ""), " " + text(now.says));
       box.append(head, next);
       if (text(now.design_checks) !== "") box.append(el("p", text(now.design_checks), "design-checks"));
+      if (text(now.open_questions) !== "") box.append(el("p", text(now.open_questions), "open-questions")); // P1118
       root.append(box);
     }
     if (text(guide.no_open_phase) !== "") root.append(el("p", text(guide.no_open_phase), "no-open-phase"));
