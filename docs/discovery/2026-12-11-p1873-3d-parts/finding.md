@@ -178,7 +178,7 @@ These stand: build123d as the first shape tool. A maker's model first, then fact
 default engine, with KiCad optional. Spark's own viewer with three.js. Fusion never the default. No vendor file in
 the repository. An unknown height is asked and never guessed. 3D comes after the MVP.
 
-The guide's page needs these edits:
+The same PR makes these edits in the guide's page:
 
 1. Add the source "a maker's KiCad project through `kicad-cli`" to job 1.
 2. Job 3: the belief that build123d's labels become STEP product names is now run, and true. Add 1.0 GB and 0.47 s.
