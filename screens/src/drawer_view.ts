@@ -30,6 +30,7 @@ export interface DrawerRow {
   skip: string | null;
   holds: Record<string, number>;
   free: number | string;
+  none_left?: string; // Python's words for a held part with a count of 0 (P1869); the view only prints it
 }
 export interface Question {
   entry: string;
@@ -302,6 +303,7 @@ export class DrawerView implements ToolView {
     const held = el("td", undefined, "drawer-held");
     for (const [project, pieces] of Object.entries(row.holds)) held.append(pill(`${project} ${pieces}`, "held"));
     if (Object.keys(row.holds).length > 0 && typeof row.free === "number") held.append(el("span", label("drawerFree", { free: row.free }), "free" + (row.free === 0 ? " none" : "")));
+    if (row.none_left) held.append(el("span", row.none_left, "none-left"));
     tr.append(part, have, known, held);
     return tr;
   }

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2ewO0omCf3O0kWd0NddKTWNpQ+r8MId2r0dYROMcG4o='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-uDQe4tChp1bnAaE8Hnf3sxEHC/zSwjq+rmiDQpdOShc='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -5392,6 +5392,8 @@ class DrawerView {
       held.append(pill(`${project} ${pieces}`, "held"));
     if (Object.keys(row.holds).length > 0 && typeof row.free === "number")
       held.append(el("span", label("drawerFree", { free: row.free }), "free" + (row.free === 0 ? " none" : "")));
+    if (row.none_left)
+      held.append(el("span", row.none_left, "none-left"));
     tr.append(part, have, known, held);
     return tr;
   }
