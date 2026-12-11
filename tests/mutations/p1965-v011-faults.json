@@ -16,5 +16,29 @@
   "name": "a not-done station keeps its done words",
   "find": "if station[\"note\"] == flow_codes.NOT_DONE_NOTE:  # P1965",
   "replace": "if False:  # P1965"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_kind.py",
+  "name": "a stale sheet gets no note",
+  "find": "if not sheet_reading.why_sheet_stale(project):",
+  "replace": "if True:"
+ },
+ {
+  "file": "scripts/spark/layout/show_layout.py",
+  "name": "a scene the caller holds hides the stale sheet",
+  "find": "notes=[CURRENT_NOTE] + stale,",
+  "replace": "notes=[CURRENT_NOTE],"
+ },
+ {
+  "file": "scripts/spark/flow/sheet_reading.py",
+  "name": "a sheet from other requirements reads as current",
+  "find": "if (built_from(project) or {}).get(\"requirements\") != requirements:",
+  "replace": "if (built_from(project) or {}).get(\"requirements\") == requirements:"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "a drawn ok read keeps its empty line",
+  "find": "if (state.outcome === \"ran\" && state.answer.status === \"ok\"",
+  "replace": "if (false && state.answer.status === \"ok\""
  }
 ]

@@ -245,9 +245,10 @@ export class ToolScreen {
 }
 
 // The line at the top of an answer (P1688 fix pass): the shell's words of the press it answers (`data-outcome-written`, ...) with the
-// answer's own status in `{status}`; null for no answer.
+// answer's own status in `{status}`; null for no answer, and for a drawn answer that only ran ok, whose line says nothing (P1966).
 export function outcomeLine(words: Record<string, string | undefined>, state: ScreenState): string | null {
   if (state.answer === null || state.outcome === null) return null;
+  if (state.outcome === "ran" && state.answer.status === "ok" && state.tool?._meta?.ui?.resourceUri) return null;
   return (wordOf(words, "outcome", state.outcome) ?? "{status}").replace("{status}", wordOf(words, "status", state.answer.status) ?? state.answer.status);
 }
 
