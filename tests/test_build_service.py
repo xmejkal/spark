@@ -417,13 +417,20 @@ class ABoardWithNoWokwiPartInTheFullBuildTest(unittest.TestCase):
     def rules_entries(self, entries):
         return [entry for entry in entries if entry["file"].endswith("rules.json")]
 
-    def test_a_finished_build_into_a_project_with_no_rail_named_names_them_and_says_how_to_undo_it(self):
+    def test_a_finished_build_into_a_project_with_no_rail_named_names_them_and_says_how_to_change_them(self):
         stages, requirements = self.rails_project()
         entries = kept_files.keep_all(stages, self.workdir, kept_files.KeepAsked(str(requirements), self.project, None), FakeTscircuitExport())
         (entry,) = self.rules_entries(entries)
         self.assertEqual((entry["file"], entry["did"], entry["why"]), (str(self.project / ".spark" / "rules.json"), "merged", kept_files.RAILS_WHY % "GND, V33"))
         self.assertIn("physics.rails", entry["why"])
         self.assertEqual(sorted(json.loads((self.project / ".spark" / "rules.json").read_text())["physics"]["rails"]), ["GND", "V33"])
+
+    def test_a_requirements_file_that_would_not_read_is_a_note_in_the_entry(self):
+        stages, requirements = self.rails_project()
+        (self.project / "bad.requirements.json").write_text("{broken")
+        entries = kept_files.keep_all(stages, self.workdir, kept_files.KeepAsked(str(requirements), self.project, None), FakeTscircuitExport())
+        (entry,) = self.rules_entries(entries)
+        self.assertIn("bad.requirements.json could not be read", entry["why"])
 
     def test_a_rules_file_that_names_a_rail_is_not_touched(self):
         stages, requirements = self.rails_project({"physics": {"rails": {"V33": {"max_current_a": 1}}}})

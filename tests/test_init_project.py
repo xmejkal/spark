@@ -1250,6 +1250,8 @@ class TheDryRunTest(unittest.TestCase):
         self.assertEqual((code, [item["code"] for item in envelope["problems"]], envelope["next"]),
                          (1, ["nothing_to_do"], []))
         self.assertEqual(self.tree(self.root), before)
+
+
 class TheBuildSeedsTheRulesTest(unittest.TestCase):
     """P1872: a build names the rails (and fills the empty lists, as init does) when `.spark/rules.json` names no rail."""
 
@@ -1312,6 +1314,17 @@ class TheBuildSeedsTheRulesTest(unittest.TestCase):
             self.rules_file(root).write_text(text)
             self.assertEqual((project_setup.has_no_rails(root), project_setup.seed_rules(root)), (False, ([], [])), text)
             self.assertEqual(self.rules_file(root).read_text(), text)
+
+    def test_a_physics_that_is_no_object_is_left_alone_on_every_build(self):
+        root = self.a_project({"physics": "see the wiki"})
+        before = self.rules_file(root).read_bytes()
+        self.assertEqual((project_setup.has_no_rails(root), project_setup.seed_rules(root)), (False, ([], [])))
+        self.assertEqual(self.rules_file(root).read_bytes(), before)
+
+    def test_a_missing_physics_names_no_rail(self):
+        root = self.a_project({"i2c_buses": []})
+        self.assertTrue(project_setup.has_no_rails(root))
+        self.assertEqual(project_setup.seed_rules(root)[0], ["GND", "V33"])
 
     def test_nets_that_are_all_buses_name_no_rail_and_write_nothing(self):
         root = self.a_project(project_setup.rules_for([], []), nets=("SDA", "SCL"))

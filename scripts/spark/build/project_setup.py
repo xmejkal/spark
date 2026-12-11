@@ -533,12 +533,15 @@ def find_circuit(project):
 
 
 def has_no_rails(project):
-    """Whether `project`'s `.spark/rules.json` is a JSON object that names no rail (`physics.rails` missing, null or `{}`) (P1872)."""
+    """
+    Whether `project`'s `.spark/rules.json` is a JSON object that names no rail (`physics` missing or null, or its `rails`
+    missing, null or `{}`) (P1872). A `physics` that is no object is the person's, so it names a rail as far as a build knows.
+    """
     try:
         physics = object_in(Path(project) / ".spark" / "rules.json").get("physics")
     except (OSError, ValueError):
         return False
-    return not (physics.get("rails") if isinstance(physics, dict) else None)
+    return physics is None or (isinstance(physics, dict) and not physics.get("rails"))
 
 
 def seed_rules(project):

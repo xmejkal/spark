@@ -433,7 +433,7 @@ def _kept_pins(requirements, destination, finished):
 
 #: Why the rules file is merged into: the kept entry's `why`, with the rail names. It names what the merge also does and how to undo it (P1872).
 RAILS_WHY = ("the power rails (%s) and the other rules named from this build, because the file named no rail. Every value you "
-             "stated stays, but a // note is rewritten and a list you emptied is filled again. To undo, take the physics.rails key out of it")
+             "stated stays, but a // note is rewritten and a list you emptied is filled again. To change them, edit physics.rails. A file that names no rail gets them again at the next build")
 
 
 def keep_rails(destination, requirements_file, stages, kept):
