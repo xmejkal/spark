@@ -164,7 +164,7 @@ follows and names each trace on each side (P660). Tell the person: the status st
 build from that file until they delete it or carry this build's pins into it. A `traces not compared` line means the
 file holds a trace that spark does not read, or it cannot be read. With `--json`, each file is listed under `kept`, with what was done to it and
 why. After a build that finished, it also writes `breadboard.md`, new each time: the parts, the resistors they ask
-for, numbered wiring steps (one connection each) and a mermaid diagram of them, by the board's printed labels, the parts' real names and their legs, and what each record says to check before power
+for, numbered wiring steps (one connection each) and a mermaid diagram of them, by the board's printed labels, the parts' real names and their legs, and what each record says to check before power (`layout.py show --json` gives them as `data.before_power`)
 ([P191](https://github.com/xmejkal/spark/issues/143)). Hand it to the person who wires the breadboard. Beside it,
 `breadboard.json` is an example layout of the same steps on a half breadboard (a board with a complete record, such as the FireBeetle 2 ESP32-S3, is drawn from the record on a 63-column breadboard as `breadboard.svg` alone, P412), each jumper in the color of what it carries
 ([P267](https://github.com/xmejkal/spark/issues/300)). The person pastes it into the `diagram.json` of a new project

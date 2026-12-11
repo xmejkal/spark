@@ -177,8 +177,13 @@ def wiring_data(requirements_path, circuit_path=None, read=None):
     read = read or _read_build(requirements_path, circuit_path)
     parts = read.built.parts
     supplies = _supplies(read.circuit, parts)
-    return WiringData(read.steps.numbered(), before_power.BeforePower.of(parts, supplies),
+    return WiringData(read.steps.numbered(), before_power_of(read),
                       page_parts(parts_rows(read.built.board, parts, read.resistors, supplies, None)))
+
+
+def before_power_of(read):
+    """The before_power.BeforePower of one build (`Read`): what the sheet, the page and show-layout (P888) say to check before power."""
+    return before_power.BeforePower.of(read.built.parts, _supplies(read.circuit, read.built.parts))
 
 
 def step_holes(requirements_path, read):

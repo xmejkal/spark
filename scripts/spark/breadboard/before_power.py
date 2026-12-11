@@ -46,6 +46,10 @@ class BeforePower:
         self.items = list(items)
         self.records = list(records)
 
+    def as_data(self):
+        """The JSON form, `{items: [{kind, subject, pin, record, said, users}], records}` (P888): a `users` tuple is a list."""
+        return {"items": [dict(item._asdict(), users=list(item.users)) for item in self.items], "records": self.records}
+
     @classmethod
     def of(cls, design_parts, supplies):
         """From the design's parts and `supplies` ({net: the components on it}): the supplies first, then for each part
