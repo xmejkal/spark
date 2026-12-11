@@ -28,7 +28,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import breadboard  # noqa: E402
 
-from spark.layout.layout_edits import LayoutRecordError  # noqa: E402
+from spark.core.errors import SparkError  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
 from spark.breadboard import wiring_steps  # noqa: E402
 from spark.design import loader  # noqa: E402
@@ -309,8 +309,9 @@ class EachRefusalHasItsCodeTest(unittest.TestCase):
 
     def test_main_catches_exactly_the_errors_that_have_a_code(self):
         # P1237 L3, approved by spark-main: a layout record that cannot be used stops the sheet with its code
+        # P1610: any SparkError under the sheet is a refusal (a layout record's LayoutRecordError, a point that joins ground and power)
         self.assertEqual(set(sheet.REFUSALS),
-                         {sheet.NotBuiltError, loader.DesignError, store.StoreError, OSError, LayoutRecordError})
+                         {sheet.NotBuiltError, loader.DesignError, store.StoreError, OSError, SparkError})
 
 
 class APadIsNamedAsItIsPrintedTest(unittest.TestCase):

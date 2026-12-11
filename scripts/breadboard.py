@@ -41,7 +41,7 @@ wiring-record.json, which it keeps beside the sheet):
 It reads the built circuit (dist/board/circuit.json), the same file every check reads, so the sheet is the board that
 was built. A circuit from a failed build, or from another requirements file, is refused: build again.
 
-Exit 0: the sheet was written; 2: it could not be (nothing built, a stale or failed build, a file it cannot write).
+Exit 0: the sheet was written; 2: it could not be (nothing built, a stale or failed build, a file it cannot write, or a point that joins ground and power).
 """
 
 import argparse

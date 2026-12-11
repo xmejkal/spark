@@ -79,7 +79,8 @@ change only the `--json` answer: the text view lists the parts and the joins.
 - Exit 2, `unchecked`: nothing is built (`not_built` and the other build codes of [the JSON page](json.md)), a part
   spark cannot draw (`no_drawing_fact`, its fix names the research step), an unknown `--surface`
   (`unknown_surface`; on a surface with no entry its fix names `layout.py add`), the requirements, the store or a file cannot be read (`requirements_unusable`,
-  `store_problem`, `file_unusable`), or an argument is wrong.
+  `store_problem`, `file_unusable`), a point that joins a ground pin and a pin of another rail (`power_joined_to_ground`),
+  or an argument is wrong.
 - A move of yours that the next build cannot keep is one `notes` entry: `{subject, code, sentence}`, with the code of
   the sheet's kept moves, such as `pin-off-holes`. It changes no status.
 

@@ -182,7 +182,7 @@ def _candidate(need, fit, context, mine=None):
     """One candidate (§6.2): where it lives and what it owes, what its verb's functions say, its counts and its fit. The
     keys `--need` says too (`id` or `entry`, `in`, `owned`, `score`, `why`) are `offers.row`'s."""
     offer, record = fit.offer, context["record"]
-    _, free, unsure = drawer.counts(context["holding"], mine)
+    _, free, unsure = drawer.counts(context["holding"])
     if record is None:
         said = {"label": context["holding"][0].get("label")}
     else:
@@ -199,7 +199,7 @@ def _candidate(need, fit, context, mine=None):
                 what=sorted({board_records.shown_what(f) for f in offer.functions if f.get("does") == need["does"]}),
                 what_matches=fit.exact, about=offer.about, held_by=drawer.holders_of(context["holding"], mine))
     held_here = drawer.held_here(context["holding"], mine)  # P1141: a key only when this project holds a piece, as `stops_why`
-    return dict(offers.row(fit, context, said, mine), free=free, unsure=unsure, **({"held_here": held_here} if held_here else {}))
+    return dict(offers.row(fit, context, said), free=free, unsure=unsure, **({"held_here": held_here} if held_here else {}))
 
 
 def _rank(need, built, mine=None, matcher=None):
@@ -222,7 +222,7 @@ def candidates(need, known, entries, mine=None, matcher=None, definitions=None):
     The store's candidates for one need (§6.2's code half): every offer the matcher admits, in `_rank`'s order (owned
     first, then a record, then the most condition words, then the best score, then nearest). The matcher is MATCHER's
     unless one is given (P211). Similar enough is the chooser's call. What
-    `mine`, the asking project, holds is free to it. A board candidate gets its `limits` (P397), and a part candidate those of its
+    `mine`, the asking project, only names the pieces it holds. A board candidate gets its `limits` (P397), and a part candidate those of its
     record (`limits_of_part`: a stand-in, a chip's note, a skip; P778); `definitions` is the dict that
     `role_limits` fills, so a caller that matches several needs reads each board's Wokwi definition once.
     """
@@ -257,6 +257,7 @@ def match(project, matcher=None):
         for one in found:  # a key only when a need picks it: each key weighs on the 4 KB page of every candidate
             picked_for = plan.picked_for(one["id"] or one["entry"], one["kind"] or "entry")
             one.update({"picked_for": picked_for} if picked_for else {})
+            one.update({"to_get": True} if picked_for and one["owned"] == 0 else {})  # P1869: the tally's `owned`, a pick you do not have
         matched.append(dict({key: need.get(key) for key in NEED_FIELDS}, need=need["id"], candidates=found))
     return matched, problems
 
@@ -316,13 +317,13 @@ def _other_choice(need, built, mine):
     The sentence that closes a board's limits when a part on a header pad would lift them (P397). It looks only at the
     parts the person owns whose words match the need (score from `matching.MIN_SHOWN`) and whose record has a Wokwi model:
     spark looks in what the person owns first, so a part to get is never named, and a part that matches no word is never
-    named. It names the first with free stock. When each of them is held by another project, it says so. With none, it says
+    named. It names the first with free stock or held by this project. When each of them is held by another project, it says so. With none, it says
     nothing of a choice.
     """
     records = {(offer.kind, offer.key): said["record"] for offer, said in built}
     nameable = [c for c in _rank(need, built, mine) if c["kind"] == "part" and c["score"] >= matching.MIN_SHOWN
                 and c["owned"] != 0 and _holds_wokwi(records[("part", c["id"])])]
-    free = next((c for c in nameable if c["free"] != 0), None)
+    free = next((c for c in nameable if c["free"] != 0 or c.get("held_here")), None)
     if free:
         return OTHER_CHOICE % free["id"]
     return ALL_HELD % need["id"] if nameable else ""
@@ -371,7 +372,7 @@ def plan_holds(name, after, entries, paths={}):
     # a pick of one drawer entry has nowhere else to go: it takes its piece before a pick of a record, which may take another entry
     for (kind, key), pieces in sorted(wanted.items(), key=lambda asked: (asked[0][0] != "entry", asked[0])):
         held = _held({kind: key}, entries, pointing)
-        owned, _, unsure = drawer.counts([entry for _, entry in held], name)
+        owned, _, unsure = drawer.counts([entry for _, entry in held])
         if owned == 0:
             notes.append("%s: to get — known, not owned" % key)
             continue
