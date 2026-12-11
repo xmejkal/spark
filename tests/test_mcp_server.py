@@ -1504,7 +1504,8 @@ class HttpRoundTripTest(unittest.TestCase):
 
     def assert_http_lists_stdio_but_deploy_as_its_dry_run(self, over_http, over_stdio):
         """P1942: over HTTP `deploy` is its dry run alone (`dry_run` const true and required); every other tool is stdio's."""
-        by_name = lambda tools: {tool["name"]: tool for tool in tools}
+        def by_name(tools):
+            return {tool["name"]: tool for tool in tools}
         http, stdio = by_name(over_http), by_name(over_stdio)
         self.assertEqual(set(http), set(stdio))
         self.assertEqual({name: tool for name, tool in http.items() if name != "deploy"}, {name: tool for name, tool in stdio.items() if name != "deploy"})
