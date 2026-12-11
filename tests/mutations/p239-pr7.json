@@ -127,7 +127,7 @@
   "replace": ""
  },
  {
-  "file": "scripts/spark/records/tool_finder.py",
+  "file": "scripts/spark/records/setup_report.py",
   "name": "to_install leaves out a tool below its floor",
   "find": " or versions.too_old(want):",
   "replace": ":"

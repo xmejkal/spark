@@ -18,7 +18,7 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.records import tool_finder  # noqa: E402
+from spark.records import setup_report  # noqa: E402
 
 S3 = "micropython-esp32s3"
 XIAO = "micropython-xiao-esp32c6"
@@ -49,11 +49,11 @@ def present(name):
 
 def rows_of(project, label="firmware-image"):
     nowhere = Path(tempfile.mkdtemp()) / "none.json"
-    return [(state, text) for state, name, text in tool_finder.status(project, nowhere) if name == label]
+    return [(state, text) for state, name, text in setup_report.status(project, nowhere) if name == label]
 
 
 def names_to_install(project):
-    return tool_finder.to_install(project, Path(tempfile.mkdtemp()) / "none.json")
+    return setup_report.to_install(project, Path(tempfile.mkdtemp()) / "none.json")
 
 
 class SetupBoardImageTest(unittest.TestCase):
