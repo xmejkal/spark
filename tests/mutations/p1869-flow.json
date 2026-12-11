@@ -1,0 +1,6 @@
+[
+  {"file": "scripts/spark/flow/pick_notes.py", "name": "P1869: a need whose pick you own says to get too (test_flow.ThePartsNeedsTest.test_a_pick_you_own_says_nothing_of_getting_it)", "find": "return [] if all(needs.owned(", "replace": "return [] if not all(needs.owned("},
+  {"file": "scripts/spark/breadboard/sheet.py", "name": "P1869: a hold on a count of 0 reads yours on the sheet (test_breadboard.WhatYouOwnTest.test_a_part_this_project_holds_at_a_count_of_0_reads_to_get)", "find": ".get(name) and entry.get(\"count\", 1):", "replace": ".get(name):"},
+  {"file": "scripts/spark/breadboard/sheet.py", "name": "P1869: a pick offer of a held part you own none of says yours (test_flow.ThePartsNeedsTest.test_a_held_part_at_0_is_to_get_in_the_pick_offer_as_on_the_sheet)", "find": "candidate.get(\"held_here\") and candidate[\"owned\"]:", "replace": "candidate.get(\"held_here\"):"},
+  {"file": "scripts/spark/flow/pick_notes.py", "name": "P1869: a refused pick does not say this project's own pieces (test_flow.TheReviewRoundTest.test_a_refused_part_that_only_this_project_holds_says_so)", "find": "(HELD_HERE % candidate[\"held_here\"] if candidate.get(\"held_here\") else \"\")", "replace": "\"\""}
+]
