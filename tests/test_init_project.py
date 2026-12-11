@@ -222,6 +222,13 @@ class WithoutABuiltDesignTest(unittest.TestCase):
         rules = json.loads((root / ".spark" / "rules.json").read_text())
         self.assertEqual(rules["physics"]["rails"], {})
 
+    def test_it_says_that_the_build_names_the_rails(self):
+        # P1872: the old line sent a person to run init again
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            init_project.main(["--project", str(Path(tempfile.mkdtemp()))])
+        self.assertIn("\n  no built design found, so the rails are empty: the build names them\n", out.getvalue())
+
     def test_a_directory_that_does_not_exist_is_refused(self):
         self.assertEqual(init_project.main(["--project", "/nonexistent/project"]),
                          init_project.EXIT_COULD_NOT_RUN)

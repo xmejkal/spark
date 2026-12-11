@@ -2,6 +2,7 @@
 The files `check_spine.py --keep DIR` writes into DIR, and what an earlier build left there (P705): the built board,
 the breadboard sheet and its drawings, the page, the pin map and the simulation project, each a kept entry {file, did,
 why, line}. One meaning of `kept_`: what a run keeps between runs, as `kept_moves`' moves are.
+A project's `.spark/rules.json` that names no rail is merged with the rails the build names (`keep_rails`, P1872).
 """
 
 import shutil
