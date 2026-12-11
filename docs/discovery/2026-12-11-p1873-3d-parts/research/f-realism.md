@@ -29,7 +29,7 @@ Breadboard (the 3D uses the real places, and moves the wire ends with them):
 
 Perfboard:
 - Hole places match the record (taken from the maker's layout image, nothing measured on a board).
-- The scene has no mounting holes, no printed text, and no split pad shape.
+- The scene has no mounting holes, printed text or split pads. The prototype draws them from the maker's pictures.
 
 Two things are examples, not spark's plan: the pure solder bridge (step 7) and the yellow insulated wire (step 10).
 spark's own plan says bare wire for both.
