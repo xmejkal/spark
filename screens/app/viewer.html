@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qaFJZImPJYDrNOkD5+CCgzJrAOPNnrFQBxgjPuMW1FY='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3PPWOPnVJkBy08tNhVHt6MWgq+R4i/2eD4mhmfyCJzQ='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -485,6 +485,10 @@ function readScene(value) {
   if (history !== null && history !== undefined && !(isObj(history) && (history.last === null || isStr(history.last)) && (history.redo_last === null || isStr(history.redo_last)) && isInt(history.undo) && isInt(history.redo))) {
     throw new SceneError("The scene's history does not fit schema 1.");
   }
+  const power = value.before_power;
+  if (power !== null && power !== undefined && !(isObj(power) && Array.isArray(power.items) && Array.isArray(power.records))) {
+    throw new SceneError("The scene's before_power does not fit schema 1.");
+  }
   return {
     schema: SCHEMA,
     surface: { ...surface, title: surface.title ?? null },
@@ -498,7 +502,8 @@ function readScene(value) {
     view_box: viewBox ?? null,
     svg: svg ?? null,
     fingerprint: fingerprint ?? null,
-    history: history ?? null
+    history: history ?? null,
+    before_power: power ?? null
   };
 }
 function sceneOf(answer) {
