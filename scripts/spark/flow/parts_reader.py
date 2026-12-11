@@ -3,7 +3,8 @@
 from spark.breadboard import sheet
 from spark.design import needs
 from spark.flow import flow_codes, offer_steps
-from spark.flow.phase_readers import Offer, PartsNeed, PhaseReader, makes_stale, problem_lines, without_needs
+from spark.flow.phase_readers import (Offer, PartsNeed, PhaseReader, counted, makes_stale, problem_lines, set_aside,
+                                      without_needs)
 from spark.flow.pick_notes import (candidate_label, held_words, is_plausible, own_part_of, part_words, pick_id_of, pick_notes,
                                     to_get_says)
 from spark.records import store
