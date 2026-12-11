@@ -34,7 +34,9 @@ export interface Candidate {
   owned?: number | string;
   free?: number | string;
   held_by?: string[];
+  held_here?: number;
   picked_for?: string[] | null;
+  to_get?: boolean;
   why?: string[];
   limits?: string[];
 }
@@ -58,9 +60,9 @@ export const pickLabel = (need: Need, candidates: Candidate[] | undefined): stri
   const key = pickedOf(need);
   return key === null ? null : (candidates ?? []).find((c) => keyOf(c) === key)?.label ?? key;
 };
-// The "{free} of {owned} free" pill is Python's two numbers; with "many" or "unknown" there is none.
+// The "{free} of {owned} free" pill is Python's two numbers; with "many", "unknown" or an owned of 0 (the "To get" pill says it) there is none.
 export const freePill = (c: Candidate): { free: number; owned: number } | null =>
-  typeof c.free === "number" && typeof c.owned === "number" ? { free: c.free, owned: c.owned } : null;
+  typeof c.free === "number" && typeof c.owned === "number" && c.owned > 0 ? { free: c.free, owned: c.owned } : null;
 
 export class NeedsView implements ToolView {
   needs: Need[] = [];
@@ -312,6 +314,8 @@ export class NeedsView implements ToolView {
         if (c.in) pills.append(pill(words["needsIn" + c.in.charAt(0).toUpperCase() + c.in.slice(1)] ?? c.in, c.in === "shelf" ? "dark" : "out"));
         const free = freePill(c);
         if (free !== null) pills.append(pill(label("needsFree", free), "out"));
+        if (c.held_here) pills.append(pill(label("needsHeldHere", { n: c.held_here }), "out"));
+        if (c.to_get) pills.append(pill(label("needsToGet"), "red"));
         if (c.held_by?.length) pills.append(pill(label("needsHeldBy", { x: c.held_by.join(", ") }), "red"));
         if (c.picked_for?.length) pills.append(pill(label("needsPickedFor", { x: c.picked_for.join(", ") }), "grn"));
         card.append(pick, pills);

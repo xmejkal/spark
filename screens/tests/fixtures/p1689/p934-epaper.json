@@ -148,7 +148,7 @@
        "why": [
         "microcontroller: in functions"
        ],
-       "free": 1,
+       "free": 0,
        "unsure": false,
        "held_here": 1,
        "picked_for": [
@@ -425,7 +425,7 @@
         "paper: in functions",
         "display: in tags"
        ],
-       "free": 2,
+       "free": 1,
        "unsure": false,
        "held_here": 1,
        "picked_for": [
@@ -578,7 +578,7 @@
        "owned": 2,
        "score": 0.0,
        "why": [],
-       "free": 1,
+       "free": 0,
        "unsure": false,
        "held_here": 1,
        "picked_for": [
@@ -705,7 +705,7 @@
        "owned": 2,
        "score": 0.0,
        "why": [],
-       "free": 1,
+       "free": 0,
        "unsure": false,
        "held_here": 1,
        "picked_for": [
@@ -986,7 +986,7 @@
        "why": [
         "button: in functions"
        ],
-       "free": 1,
+       "free": 0,
        "unsure": false,
        "held_here": 1,
        "picked_for": [
@@ -1268,7 +1268,7 @@
        "owned": 2,
        "score": 0.0,
        "why": [],
-       "free": 1,
+       "free": 0,
        "unsure": false,
        "held_here": 1,
        "picked_for": [

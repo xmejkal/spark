@@ -192,6 +192,7 @@ test("the free pill is left out for \"many\" and \"unknown\" and shown for two n
   expect(freePill({ id: "m", entry: null, owned: "unknown", free: "unknown" })).toBeNull();
   expect(freePill({ id: "j", entry: null, owned: 2, free: 1 })).toEqual({ free: 1, owned: 2 });
   expect(freePill({ id: "z", entry: null, owned: 1, free: 0 })).toEqual({ free: 0, owned: 1 });
+  expect(freePill({ id: "g", entry: null, owned: 0, free: 0 })).toBeNull(); // P1869: a part to get is not "0 of 0 free"
 });
 
 // P1689 step 4d: the pick, through pickFlow. Every call sends the one value of the plan.
@@ -418,7 +419,7 @@ test("P1731: a refused tally, and a tally of a folder that is not listed (no dat
   }
 });
 
-const WORDS = { refused: "refused", busy: "Running…", needsBusy: "Loading the candidates and the cost line…", needsWorkFold: "What this project cost to make", needsAside: "Aside", needsNoCandidates: "none", home: "Home" };
+const WORDS = { refused: "refused", busy: "Running…", needsBusy: "Loading the candidates and the cost line…", needsWorkFold: "What this project cost to make", needsAside: "Aside", needsNoCandidates: "none", home: "Home", needsToGet: "To get", needsHeldHere: "{n} held by this project", needsFree: "{free} of {owned} free" };
 function painted(script: (op: string, values: Record<string, unknown>, n: number) => RunResult = realScript) {
   const noPicture = (op: string, v: Record<string, unknown>, n: number): RunResult => (op === "make-picture" ? done({ op, status: "problems", data: {} }) : script(op, v, n)); // the fake DOM has no DOMParser
   const runner = new ScriptRunner(noPicture);
@@ -543,4 +544,24 @@ test("P1731: after a written pick the picked need's row holds the kept line (a s
   expect(item.all().some((e) => e.dataset.focus === "need:stick")).toBe(true);
   expect(item.all().map((e) => e.textContent)).not.toContain("Aside"); // the stick's row no longer holds the pill, the others do
   expect(p.root.all().filter((e) => e.textContent === "Aside").length).toBe(2);
+});
+
+// P1869: a picked part that you do not own says "To get" and no "0 of 0 free"; a hold of this project says "{n} held by this project".
+test("P1869: a candidate with to_get draws the To get pill and no free pill, and held_here draws its own pill", async () => {
+  const marked = (op: string, v: Record<string, unknown>, n: number): RunResult => {
+    if (op !== "match" || v.start !== 2) return realScript(op, v, n);
+    const said = JSON.parse(JSON.stringify(real.match2));
+    const stick = said.data.needs[0].candidates[0];
+    Object.assign(stick, { owned: 0, free: 0, to_get: true, held_here: 2 });
+    return done(said);
+  };
+  const p = painted(marked);
+  p.screen.open("needs");
+  await settle();
+  p.view.select("stick");
+  p.repaint();
+  const pills = p.root.find("pills")[0].find("pill").map((e) => e.textContent);
+  expect(pills).toContain("To get");
+  expect(pills).toContain("2 held by this project");
+  expect(pills.filter((t) => t.endsWith(" free"))).toEqual([]);
 });
