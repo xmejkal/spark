@@ -41,7 +41,7 @@ from spark.core import zone_time  # noqa: E402
 from spark.flow.phase_readers import Offer, PartsNeed, Phase, SimulateReader  # noqa: E402
 from spark.breadboard.sheet import have_of  # noqa: E402
 from spark.flow.flow_codes import effect_lines, picked_sentence  # noqa: E402
-from spark.flow import flow_codes  # noqa: E402
+from spark.flow import flow_codes, page_script_words  # noqa: E402
 from spark.flow import flow_page, run_request  # noqa: E402
 from spark.flow import checks_reading, deploy_reading, page_words, wired_board  # noqa: E402
 from spark.breadboard import bench_changes, sheet as sheet_module  # noqa: E402
@@ -5080,8 +5080,8 @@ class TheOfferKindsTableTest(unittest.TestCase):
             flow_codes.OFFER_KINDS = on
 
     def test_the_words_of_a_request_whose_offer_left_the_page_are_those_of_the_sendable_kinds(self):
-        self.assertEqual(set(flow_codes.LAST_REQUEST_KINDS), set(flow_codes.SENDABLE))
-        self.assertEqual(set(flow_codes.RAN_OK_SAYS), set(flow_codes.SENDABLE))
+        self.assertEqual(set(page_script_words.LAST_REQUEST_KINDS), set(flow_codes.SENDABLE))
+        self.assertEqual(set(page_script_words.RAN_OK_SAYS), set(flow_codes.SENDABLE))
 
 
 class TheSecretMaskTest(FlowTest):

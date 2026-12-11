@@ -15,9 +15,8 @@ from collections import namedtuple
 from pathlib import Path
 
 from spark.build import ai_files, build_codes, ignore_list
-from spark.build.project_setup import (NOTHING_TO_DO, PROJECT_TEMPLATE, answers_in, board_differs, boards_offered, design_in,
-                                       find_circuit, nets_in, package_file, rules_for, unanswered_fields, why_board_refused,
-                                       why_project_refused, write, write_brief)
+from spark.build.project_refusals import NOTHING_TO_DO, board_differs, boards_offered, why_board_refused, why_project_refused
+from spark.build.project_setup import PROJECT_TEMPLATE, answers_in, design_in, find_circuit, nets_in, package_file, rules_for, unanswered_fields, write, write_brief
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, RUNS, WRITES, Argument, Operation
 from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
 from spark.core.replies import EITHER, VALUE, Question, RepliesStore, needs_reply_findings

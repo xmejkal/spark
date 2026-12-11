@@ -49,7 +49,7 @@ from spark.build import board_engine  # noqa: E402
 from spark.build import build_codes, build_service  # noqa: E402
 from spark.design import design_codes  # noqa: E402
 from spark.build import requirements_build  # noqa: E402
-from spark.build import kept_files  # noqa: E402
+from spark.build import kept_files, kept_traces  # noqa: E402
 from spark.build import build_board  # noqa: E402
 from spark.core.events import Event  # noqa: E402
 from spark.build.stages import BUILD_STAGES, DESIGN_ERROR, Stage  # noqa: E402
@@ -1435,7 +1435,7 @@ class AKeptBoardWithOtherPinsIsNamedTest(unittest.TestCase):
         # a record's note goes into a {/* */} comment, and one says "see //sources" (the DS3231 RTC's)
         noted = '    {/* see //sources */}\n' + self.BUILT
         self.assertEqual(self.differs(self.kept(self.BUILT, noted)[1]), [])
-        self.assertEqual(kept_files._traces(noted), ([(".Mcu > .D6", ".Amp > .BCLK"), (".Mcu > .GND1", "net.GND")], 0))
+        self.assertEqual(kept_traces._traces(noted), ([(".Mcu > .D6", ".Amp > .BCLK"), (".Mcu > .GND1", "net.GND")], 0))
 
     def test_a_trace_in_a_form_spark_does_not_read_is_not_compared_and_said(self):
         hand_kept = self.BUILT + "    <trace from={`.Mcu > .${MCU.GND}`} to=\"net.GND\" />\n"
