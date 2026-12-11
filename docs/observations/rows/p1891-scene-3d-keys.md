@@ -25,3 +25,8 @@ Card: [P1891 #2708](https://github.com/xmejkal/spark/issues/2708). Reviews of th
 | 19 | rows file row 14 says 8 files; the diff changes 7 fixtures | PR review, refuter | acted | row 14 says 7 |
 | 20 | `scene.ts` refuses a thickness of 0 or less, but `SCENE_SCHEMA` and `scene-1.json` accept any number | PR review, refuter | raised | a comment on P1892 #2709, which writes the first number; Python writes only null today |
 | 21 | no mesh carries `userData.step`, so the jumper branch of `light()` has no caller outside its tests | PR review, refuter | rejected | kept for P1894 #2711, which gives the jumpers a body (the plan council's decision, `Step3d.wires`); the comment above `light()` now says so |
+| 22 | the 2D sheet's note ("no top view ...") is drawn on the 3D plate, tilted and unreadable at 375 px | PR review, lens (Sonnet) | raised | a comment on P1892 #2709, the board's 3D look; the plate is the 2D picture since P1948, so the note is there in both views |
+| 23 | "lies flat" in words.md names only the parts' case | PR review, lens | acted | the row names the part with no shape, the board and the wires |
+| 24 | the caption sits below the buttons, under the fold at 375 px | PR review, lens | raised | the same comment on P1892 #2709 |
+| 25 | the two sentences repeat "thickness is not known" | PR review, lens | raised | the same comment on P1892 #2709, which replaces the board sentence with its number |
+| 26 | `3d-and-space.md` still says the boards lie flat from P1889 | PR review, lens | acted | only the P1891 sentence speaks of it |
