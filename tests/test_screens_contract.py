@@ -42,6 +42,16 @@ APP = SCREENS / "app"
 REBUILD = "bun screens/build_app.ts"
 #: What the bundle may not hold: a source, a link, an import, or a url() that is not a fragment of the same document (`url(#id)`).
 OUTSIDE_ADDRESS = re.compile(r"\bsrc\s*=|\bhref\s*=|@import|url\((?!#)")
+#: P1887's budget for viewer.html, with three in it (docs/discovery/2026-12-11-p1887-app-3d/finding.md).
+VIEWER_MAX_BYTES = 1_500_000
+#: The XML namespace names that three's code holds as string literals: names, never fetched. Only these, exactly, between quotes (P1889).
+NAMESPACE_NAMES = ("http://www.w3.org/1999/xhtml",)
+
+
+def without_namespace_names(text):
+    for name in NAMESPACE_NAMES:
+        text = re.sub(r"(?<=[\"'`])%s(?=[\"'`])" % re.escape(name), "", text)
+    return text
 
 
 def schema_text():
@@ -205,12 +215,18 @@ class TheAppBundleIsCurrentTest(unittest.TestCase):
 
     def test_the_sources_are_the_ones_the_bundle_was_built_from(self):
         sources = self.manifest()["sources"]
-        on_disk = sorted(["src/" + path.name for path in (SCREENS / "src").iterdir()] + ["shells/app.html", "shells/viewer.css", "../scripts/spark/flow/stations.css", "build_app.ts"])
+        on_disk = sorted(["src/" + path.name for path in (SCREENS / "src").iterdir()] + ["shells/app.html", "shells/viewer.css", "../scripts/spark/flow/stations.css", "build_app.ts", "package.json", "bun.lock"])
         self.assertEqual(sorted(sources), on_disk, "a source was added or removed; rebuild with: %s" % REBUILD)
         for name, digest in sources.items():
             with self.subTest(source=name):
                 self.assertEqual(hashlib.sha256((SCREENS / name).read_bytes()).hexdigest(), digest,
                                  "%s changed after the bundle was built; rebuild with: %s" % (name, REBUILD))
+
+    def test_the_manifest_names_each_package_at_its_pin(self):
+        """P1889: the bundle holds three, so the manifest names each dependency of screens/package.json, at its exact pin, with its license."""
+        pins = json.loads((SCREENS / "package.json").read_text())["dependencies"]
+        self.assertEqual([(each["name"], each["version"]) for each in self.manifest()["packages"]], sorted(pins.items()))
+        self.assertTrue(all(each["license"] for each in self.manifest()["packages"]))
 
     def test_the_app_holds_the_one_stylesheet(self):
         self.assertIn((SCREENS / "shells" / "viewer.css").read_text(), (APP / "viewer.html").read_text())
@@ -238,10 +254,28 @@ class TheAppBundleIsCurrentTest(unittest.TestCase):
             with self.subTest(outside):
                 self.assertTrue(OUTSIDE_ADDRESS.findall(outside), outside)
 
+    def test_the_bundle_fits_the_app_s_budget(self):
+        """P1887's budget for the one file the App loads, with three in it."""
+        self.assertLessEqual((APP / "viewer.html").stat().st_size, VIEWER_MAX_BYTES)
+
+    def test_the_bundle_holds_each_package_s_notice(self):
+        html = (APP / "viewer.html").read_text()
+        for each in self.manifest()["packages"]:
+            with self.subTest(package=each["name"]):
+                self.assertIn("/*! %s %s, %s License:\nThe MIT License\n" % (each["name"], each["version"], each["license"]), html)
+
+    def test_the_only_address_like_text_is_the_xhtml_namespace_name(self):
+        """P1889: three names the XHTML namespace, an XML name that a browser never fetches; it is the one let through, exactly."""
+        self.assertEqual(NAMESPACE_NAMES, ("http://www.w3.org/1999/xhtml",))
+        self.assertEqual(without_namespace_names('a="http://www.w3.org/1999/xhtml",b'), 'a="",b')
+        for outside in ('"http://www.w3.org/1999/xhtml/x"', '"http://www.w3.org/1999/xhtmlx"', '"https://www.w3.org/1999/xhtml"', "http://www.w3.org/1999/xhtml"):
+            with self.subTest(outside):
+                self.assertEqual(re.findall(r"https?://", without_namespace_names(outside)), ["http://"] if "https" not in outside else ["https://"])
+
     def test_the_bundle_has_no_outside_address(self):
         html = (APP / "viewer.html").read_text()
         self.assertEqual(OUTSIDE_ADDRESS.findall(html), [])
-        self.assertEqual(re.findall(r"https?://", html), [])
+        self.assertEqual(re.findall(r"https?://", without_namespace_names(html)), [])
         self.assertIn("<script>", html)
         self.assertNotIn("<!--APP_SCRIPT-->", html)
 
@@ -260,6 +294,16 @@ class TheRanksAreOnePlaceTest(unittest.TestCase):
         for name, value in (("RANK_OWN", move_preview.OWN), ("RANK_FITTED", move_preview.FITTED)):
             with self.subTest(name):
                 self.assertEqual(re.findall(r"export const %s = (\d+);" % name, source), [str(value)])
+
+
+class TheUnitIsOnePlaceTest(unittest.TestCase):
+    """P1889: the 3D view turns the scene's px into mm by Python's own unit."""
+
+    def test_the_viewer_s_px_per_mm_is_python_s(self):
+        from spark.breadboard import part_shape
+        source = (SCREENS / "src" / "board_3d.ts").read_text()
+        self.assertEqual(re.findall(r"export const PX_PER_MM = (\d+) / (\d+(?:\.\d+)?);", source), [("96", "25.4")])
+        self.assertEqual(96 / 25.4, part_shape.PX_PER_MM)
 
 
 class ThePackageOwnChecksTest(unittest.TestCase):

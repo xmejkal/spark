@@ -90,7 +90,7 @@
   "replace": "    return len(missing)"
  },
  {
-  "file": "scripts/spark/build/project_setup.py",
+  "file": "scripts/spark/build/project_refusals.py",
   "name": "I1: init writes files before it knows the tools list is readable",
   "find": "        tool_finder.merged(project)\n",
   "replace": "        pass\n"

@@ -6,19 +6,19 @@
   "replace": "BUTTON_WORD = \"offer\""
  },
  {
-  "file": "scripts/spark/flow/flow_codes.py",
+  "file": "scripts/spark/flow/page_script_words.py",
   "name": "P1138: an unknown last request is said with the code word (test_flow_page.ThePersonsWordTest, test_flow_page.ThePageScriptTest)",
   "find": "LAST_REQUEST_OTHER = \"a step this page no longer shows\"",
   "replace": "LAST_REQUEST_OTHER = \"a step this page no longer offers\""
  },
  {
-  "file": "scripts/spark/flow/flow_codes.py",
+  "file": "scripts/spark/flow/page_script_words.py",
   "name": "P1138: the refusal of picks says the code word (test_flow_page.ThePersonsWordTest, test_flow_page.ThePageScriptTest)",
   "find": "Spark cannot save one of these picks now. Reload this page and choose again.",
   "replace": "Spark no longer offers one of these picks. Reload this page."
  },
  {
-  "file": "scripts/spark/flow/flow_codes.py",
+  "file": "scripts/spark/flow/page_script_words.py",
   "name": "P1138: the refusal of a step says the code word (test_flow_page.ThePersonsWordTest, test_flow_page.ThePageScriptTest)",
   "find": "Nothing ran. Spark cannot run this step now. Reload this page to see the steps you can ask for.",
   "replace": "Nothing ran. This button is no longer offered. Reload the page."

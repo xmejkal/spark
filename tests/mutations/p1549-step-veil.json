@@ -32,8 +32,8 @@
  {
   "file": "scripts/spark/breadboard/breadboard_json_scene.py",
   "name": "P1549: the breadboard does not ask for the spotlight (test_breadboard_kind.TheSceneTest.test_each_step_after_the_first_says_what_it_is_about_for_the_veil)",
-  "find": "round_px(hole.y)], spotlight=True)",
-  "replace": "round_px(hole.y)], spotlight=False)"
+  "find": "round_px(hole.y)], spotlight=True, family=picture_makers.family_of)",
+  "replace": "round_px(hole.y)], spotlight=False, family=picture_makers.family_of)"
  }
  ,
  {

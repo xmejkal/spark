@@ -63,8 +63,8 @@ MAY_READ = {
     "storage.OUTSIDE": AGREEMENT + ": with storage.NAMESPACES, against store.PLACES, the store's own places (P1036)",
     "store.PLACES": AGREEMENT + ": the second source that storage.NAMESPACES and storage.OUTSIDE together must equal (P1036)",
     "flow_codes.SENDABLE": PINNED + " (P1134: compared with a literal tuple); and " + AGREEMENT + ": the keys of the two tables of words",
-    "flow_codes.LAST_REQUEST_KINDS": AGREEMENT + " (P1134): its keys against SENDABLE, which the page's words are for",
-    "flow_codes.RAN_OK_SAYS": AGREEMENT + " (P1134): its keys against SENDABLE, which the page's words are for",
+    "page_script_words.LAST_REQUEST_KINDS": AGREEMENT + " (P1134): its keys against SENDABLE, which the page's words are for",
+    "page_script_words.RAN_OK_SAYS": AGREEMENT + " (P1134): its keys against SENDABLE, which the page's words are for",
     "flow_codes.OFFER_KINDS": AGREEMENT + ": its kinds against the design basis's offers, in order, and one row swapped to show the "
                               "basis reads it when it is called; each phase, label, op, from_page and tell is a literal (P1115). "
                               "The flow's table test pins its kinds to a literal list and walks its rows for the rules of a tell (P1122)",
@@ -146,7 +146,7 @@ MAY_READ = {
     "fab.DATA": STRUCTURE, "requirements_build.REFERENCE": STRUCTURE,
     "board_engine.CONVERTER_PATHS": STRUCTURE,
     "project_setup.PROJECT_TEMPLATE": STRUCTURE,
-    "project_setup.NOTHING_TO_DO": "the Refusal under test: its code is compared with a literal, never read as the expectation (P701)",
+    "project_refusals.NOTHING_TO_DO": "the Refusal under test: its code is compared with a literal, never read as the expectation (P701)",
     "wiring_steps.JOIN": "a kind of step, which picks the steps the test counts: vocabulary, not a value",
     "wiring_steps.RESISTOR": "a kind of end, which picks the steps the test counts: vocabulary, not a value",
     "sheet.DRAWING_RENDERERS": STRUCTURE,
@@ -190,6 +190,7 @@ MAY_READ = {
                         "make, each start checked by running them (P1043)",
     "move_preview.OWN": AGREEMENT + ": the rank against the viewer's RANK_OWN in preview_marks.ts (P1705)",
     "move_preview.FITTED": AGREEMENT + ": the rank against the viewer's RANK_FITTED in preview_marks.ts (P1705)",
+    "part_shape.PX_PER_MM": AGREEMENT + ": the scene's unit against the viewer's PX_PER_MM in board_3d.ts (P1889)",
     "flow_codes.CAUSE_WORDS": AGREEMENT + ": its codes against board_log.REASONS, the bench's table of the same codes (P1043-D1, P1092)",
     "board_log.REASONS": AGREEMENT + ": its codes against flow_codes.CAUSE_WORDS, so every reason a board log can hold has the "
                          "flow's words (P1092)",
