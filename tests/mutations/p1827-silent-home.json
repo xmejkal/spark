@@ -1,0 +1,98 @@
+[
+ {
+  "file": "scripts/spark/checks/check_design.py",
+  "name": "P1827: the record keeps no stopped check (test_check_all.TheCheckRecordIsWrittenTest.test_a_run_that_could_not_look_keeps_the_count_and_the_first_part_P1827)",
+  "find": "    blind = [result for result in results if kind_of(result) == \"blind\"]\n    if not blind:",
+  "replace": "    blind = []\n    if not blind:"
+ },
+ {
+  "file": "scripts/spark/checks/check.py",
+  "name": "P1827: vendor-truth names no unchecked board (test_check_all.TheCheckRecordIsWrittenTest.test_a_board_with_no_cached_header_is_named_in_the_result_and_counted_P1827)",
+  "find": "parts=parts, unchecked_parts=unchecked_parts)",
+  "replace": "parts=parts, unchecked_parts=[])"
+ },
+ {
+  "file": "scripts/spark/checks/check_design.py",
+  "name": "P1827: a skipped check counts as one that could not look (test_check_all.TheCheckRecordIsWrittenTest.test_a_run_that_could_not_look_keeps_the_count_and_the_first_part_P1827)",
+  "find": "blind = [result for result in results if kind_of(result) == \"blind\"]",
+  "replace": "blind = [result for result in results if result[\"status\"] != \"ok\"]"
+ },
+ {
+  "file": "scripts/spark/checks/check_design.py",
+  "name": "P1827: the stopped checks win over the problems (test_check_all.TheCheckRecordIsWrittenTest.test_a_run_that_could_not_look_keeps_the_count_and_the_first_part_P1827)",
+  "find": "    found = [result for result in results if result.get(\"problems\")]\n    if found:",
+  "replace": "    blind = [r for r in results if kind_of(r) == \"blind\"]\n    if blind:\n        return {\"could_not_look\": len(blind), \"first_part\": None, \"first_check\": blind[0][\"check\"]}\n    found = [result for result in results if result.get(\"problems\")]\n    if found:"
+ },
+ {
+  "file": "scripts/spark/flow/checks_reading.py",
+  "name": "P1827: NOW says a line only for a record of problems (test_checks_reading.TheDesignNowLineTest.test_one_check_that_could_not_look_names_its_part_P1827)",
+  "find": "check.current and check.status in RECORD_WORDS:",
+  "replace": "check.current and check.status == PROBLEMS:"
+ },
+ {
+  "file": "scripts/spark/flow/checks_reading.py",
+  "name": "P1827: the head of a count says the one-check form whatever the count (test_checks_reading.TheDesignNowLineTest.test_two_checks_that_could_not_look_name_the_first_part_P1827)",
+  "find": "heads[count != 1] % (count, where)",
+  "replace": "heads[0] % (count, where)"
+ },
+ {
+  "file": "scripts/spark/flow/checks_reading.py",
+  "name": "P1827: the design step is not first after a check could not look (test_flow.TheNextOnlyStepTest.test_after_a_check_could_not_look_the_design_step_stays_first_and_the_line_names_the_part_P1827)",
+  "find": "return design.status in (PROBLEMS, COULD_NOT_RUN) and not is_current_ok(firmware_check)",
+  "replace": "return design.status in (PROBLEMS,) and not is_current_ok(firmware_check)"
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1827: a pressed page line gives the Claude ask for a check that could not look (test_flow.TheNextOnlyStepTest.test_after_a_check_could_not_look_the_design_step_stays_first_and_the_line_names_the_part_P1827)",
+  "find": "page_words.DESIGN_BLIND_PRESS_ON_PAGE) if pressed",
+  "replace": "checks_reading.DESIGN_BLIND_ASK_NOW) if pressed"
+ },
+ {
+  "file": "scripts/spark/core/replies.py",
+  "name": "P1118: no unanswered key is named (test_replies.RepliesStoreTest.test_unanswered_keys_are_the_dumped_keys_with_no_value_in_the_file_s_order_P1118)",
+  "find": "        answered = self.load()\n        return [key for key in self._read() if key not in answered]",
+  "replace": "        answered = self.load()\n        return []"
+ },
+ {
+  "file": "scripts/spark/core/replies.py",
+  "name": "P1118: a filled key is unanswered too (test_replies.RepliesStoreTest.test_a_filled_key_is_not_unanswered_and_a_bare_null_is_P1118)",
+  "find": "return [key for key in self._read() if key not in answered]",
+  "replace": "return [key for key in self._read() if True]"
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1118: a replies file that cannot be read gives the line of a question (test_flow.TheNextOnlyStepTest.test_a_replies_file_that_cannot_be_read_says_so_and_is_never_silent_P1118)",
+  "find": "OPEN_QUESTIONS_UNREAD_NOW % REPLIES_FILE",
+  "replace": "OPEN_QUESTIONS_NOW[0] % (1, \"x\", REPLIES_FILE)"
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1118: the page form is dropped (test_flow.TheNextOnlyStepTest.test_a_null_in_the_replies_file_names_its_key_in_the_chat_and_none_on_the_page_P1118)",
+  "find": "\"open_questions_on_page\": page_words.OPEN_QUESTIONS_ON_PAGE[many]}",
+  "replace": "\"open_questions_on_page\": None}"
+ },
+ {
+  "file": "scripts/spark/flow/show_flow.py",
+  "name": "P1118: the text view drops the line (test_flow.TheNextOnlyStepTest.test_the_text_view_prints_the_open_question_as_its_own_line_and_never_joins_the_now_line_P1118)",
+  "find": "    lines += [\"  \" + now[\"open_questions\"]] if now and now.get(\"open_questions\") else []  # P1118: its own line, so a tag stays last\n",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/flow/page_sections.py",
+  "name": "P1118: the page draws no open question (test_flow.TheNextOnlyStepTest.test_the_page_draws_the_open_question_in_the_now_box_with_the_chat_words_P1118)",
+  "find": " + self._now_line(now, \"open_questions_on_page\", \"open-questions\")",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1118: a used removal answer reads as an open question (test_flow.TheNextOnlyStepTest.test_a_used_removal_answer_and_a_null_name_of_a_named_project_are_no_open_question_P1118)",
+  "find": "not key.startswith(entry_origin.KEY_PREFIX) and ",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1118: a null name of a named project reads as an open question (test_flow.TheNextOnlyStepTest.test_a_used_removal_answer_and_a_null_name_of_a_named_project_are_no_open_question_P1118)",
+  "find": "not (key == NAME_KEY and brief.name and not why)",
+  "replace": "True"
+ }
+]

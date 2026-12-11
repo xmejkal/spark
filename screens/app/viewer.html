@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2ewO0omCf3O0kWd0NddKTWNpQ+r8MId2r0dYROMcG4o='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-+PYvGmSxMMfjf4m7h9Yxsy4m2/UCUaRjeFeOWAHziEQ='; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -5669,6 +5669,8 @@ class FlowView {
       box.append(head, next);
       if (text(now.design_checks) !== "")
         box.append(el("p", text(now.design_checks), "design-checks"));
+      if (text(now.open_questions) !== "")
+        box.append(el("p", text(now.open_questions), "open-questions"));
       root.append(box);
     }
     if (text(guide.no_open_phase) !== "")

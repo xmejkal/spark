@@ -105,6 +105,20 @@ test("the home draws the now's own sentence and heading, with no actor and no ch
   expect(texts(p.root).join(" ")).not.toMatch(/by claude|in the chat/);
 });
 
+test("P1118: a now.open_questions is one p.open-questions in the NOW box, after the design checks, and none draws no element", async () => {
+  const now = { phase: "build", says: BUILD_SAYS, heading: "NOW (build)", design_checks: "The design checks found problems.", open_questions: "A question that spark asked may still wait on your reply." };
+  const p = home({ "show-flow": flow([BUILD_STEP], now) });
+  p.screen.open("show-flow");
+  await settle();
+  const box = p.root.find("now")[0];
+  expect(box.children.map((child: any) => child.className)).toEqual(["", "next", "design-checks", "open-questions"]);
+  expect(p.root.find("open-questions")[0].textContent).toBe("A question that spark asked may still wait on your reply.");
+  const none = home({ "show-flow": flow([BUILD_STEP]) });
+  none.screen.open("show-flow");
+  await settle();
+  expect(none.root.find("open-questions")).toEqual([]);
+});
+
 test("the home's button says the step's short label, and the step's own why when it has none", async () => {
   const long = "breadboard.md lists changes under Changes since. Claude runs the free checks.";
   const labelled = home({ "show-flow": flow([{ ...BUILD_STEP, why: long, label: "Run the free checks" }]) });

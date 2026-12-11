@@ -71,8 +71,8 @@ def look_first_step(project, no_simulation):
 
 
 def free_steps(project, fact):
-    """The design checks first (`checks_reading.design_step_first`, P1795): with no current check-design record, and after a problem until the
-    free checks of the firmware pass; then `firmware_free_steps`."""
+    """The design checks first (`checks_reading.design_step_first`, P1795, P1827): with no current check-design record, and after a problem or a check that
+    could not look until the free checks of the firmware pass; then `firmware_free_steps`."""
     first = checks_reading.design_step_first(project, checks_reading.read_firmware_check(project))
     return ([design_step(project, FREE_DESIGN_WHY)] if first else []) + firmware_free_steps(project, fact)
 
