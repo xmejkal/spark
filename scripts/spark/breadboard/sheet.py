@@ -20,6 +20,7 @@ from spark.design import pin_assigner
 from spark.records import board_pads
 from spark.design import loader  # noqa: F401, the tests read sheet.loader since the plan moved to planned_layout (P1237)
 from spark.design import board_components
+from spark.layout.layout_edits import LayoutRecordError
 from spark.sourcing import drawer
 from spark.records import store
 from spark.breadboard import bench_changes
@@ -67,9 +68,18 @@ Read, _read_build, _drawing_inputs = planned_layout.Read, planned_layout.read_bu
 _plan_layout, PlannedLayout, _plan_once = planned_layout.plan_layout, planned_layout.PlannedLayout, planned_layout.plan_once
 
 
+#: The key of built-from.json that holds the breadboard's layout edits the sheet drew (P1413).
+BUILT_FROM_EDITS = "layout_edits"
+
+
 def record_built_from(requirements_path, out):
     """Write what a build that finished was built from; `check_spine --keep` calls it, and the sheet compares it."""
-    Path(out).write_text(json.dumps({"requirements": json.loads(Path(requirements_path).read_text())}, indent=1) + "\n")
+    requirements = json.loads(Path(requirements_path).read_text())  # first: a broken file is still a ValueError
+    try:
+        edits = planned_layout.breadboard_edits(Path(requirements_path).resolve().parent)
+    except LayoutRecordError:
+        edits = None  # the sheet refuses the same record a moment later, so it draws none
+    Path(out).write_text(json.dumps({"requirements": requirements, BUILT_FROM_EDITS: edits}, indent=1) + "\n")
 
 
 #: What the parts table's `have` column says of a part: the words the sheet prints, and the codes `_have` decides on.
