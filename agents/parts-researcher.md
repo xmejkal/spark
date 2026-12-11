@@ -99,7 +99,8 @@ under a name is worse than no record.
 
 - `needs` — what it asks the host for: each signal with its pin on the module, what the pin must
   do (`wake`, `adc`, `pwm`), and its `bus` if it is one (`i2c`, `spi`, `i2s`). The pin assigner eats
-  this.
+  this. `direction` is from the part's side: `out` the part drives the line (a sensor, a button), `in` the board
+  drives it (an LED, a driver's input), `bidirectional` both. `pins.py` says it beside the pin.
 - `power` — every supply pin with `rail` and `direction`: `in` joins a shared rail, `out` drives a
   load and gets its own net. Wrong once, it wired both halves of a bridged amplifier together.
   Each pin also names the fact that states its current, so a rail can be summed against its

@@ -1,0 +1,50 @@
+[
+ {
+  "file": "scripts/spark/design/pin_assigner.py",
+  "name": "pins.py says nothing of who drives a signal",
+  "find": "            said.insert(1, DIRECTION_WORDS[directions[entry[\"signal\"]]])",
+  "replace": "            pass"
+ },
+ {
+  "file": "scripts/spark/design/pin_assigner.py",
+  "name": "a board-driven signal reads as part-driven",
+  "find": "\"in\": \"the board drives it\"",
+  "replace": "\"in\": \"the part drives it\""
+ },
+ {
+  "file": "scripts/spark/design/loader.py",
+  "name": "directions is keyed by the record's signal, not the instance's",
+  "find": "signal_name(part, need): need[\"direction\"]",
+  "replace": "need[\"signal\"]: need[\"direction\"]"
+ },
+ {
+  "file": "scripts/spark/design/pin_assignment.py",
+  "name": "--emit-pins writes no direction",
+  "find": "loader.pulled_up(loaded.parts), loader.directions(loaded.parts))",
+  "replace": "loader.pulled_up(loaded.parts))"
+ },
+ {
+  "file": "scripts/spark/design/pin_assigner.py",
+  "name": "a kept pins.py writes no direction",
+  "find": "loader.pulled_up(loaded.parts),\n                                      loader.directions(loaded.parts)),",
+  "replace": "loader.pulled_up(loaded.parts)),"
+ },
+ {
+  "file": "scripts/spark/build/project_setup.py",
+  "name": "an LED behind its series resistor is seeded as a floating input",
+  "find": "and \"series\" not in hosts",
+  "replace": "and True"
+ },
+ {
+  "file": "scripts/spark/build/project_setup.py",
+  "name": "a pin the record pulls is left off the floating-input list",
+  "find": "bool(hosts & {\"pullup\", \"pulldown\"}) or pin in part.get(\"_firmware_pulls\", [])",
+  "replace": "False"
+ },
+ {
+  "file": "scripts/spark/build/project_setup.py",
+  "name": "a bus line is seeded as a floating input",
+  "find": "if need.get(\"bus\") or not pin:",
+  "replace": "if not pin:"
+ }
+]
