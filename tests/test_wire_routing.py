@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import board_marks, breadboard_scene, drawing, label_measure, sheet, svg_diagram, wire_pills, wire_routing  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
+from spark.layout.layout_codes import join_subject  # noqa: E402
 from spark.layout.surface import Hole  # noqa: E402
 
 DATA = ROOT / "tests" / "data" / "breadboard"
@@ -998,6 +999,67 @@ class TheBusCostsTest(unittest.TestCase):
                                             wire_routing.BUS_TOGETHER_WEIGHTS, True, self.finder)
         self.assertEqual(sorted(routing.bus_cells), [self.bus])
         self.assertEqual(sorted(routing.bus_of), [5, 6, 7, 8, 11, 12])
+
+
+class CountingRouter(wire_routing.TrackJumperRouter):
+    """The track router, counting its routings of one drawing."""
+
+    def __init__(self, rail_crossing=False):
+        super().__init__(rail_crossing)
+        self.routings = 0
+
+    def routing(self, layout, obstacles, first=()):
+        self.routings += 1
+        return super().routing(layout, obstacles, first)
+
+
+class TheRetryTest(unittest.TestCase):
+    """P1717 (#2448): a jumper with no way is routed again, once, with the undrawn jumpers first (rip-up and reroute, P1199's
+    pre-analysis G6 said it was missing)."""
+
+    SCK = "board SCK to e-paper SCLK"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.layout, bodies, _ = routed("epaper-c6-built")
+        cls.obstacles = _obstacles(cls.layout, bodies)
+
+    def undrawn(self, paths):
+        return sorted(step for step, path in paths.items() if path.fallback == wire_routing.NO_WAY)
+
+    def step_of_sck(self):
+        return next(one.step for one in self.layout.jumpers if join_subject(one.ends) == self.SCK)
+
+    def test_the_e_paper_on_the_c6_draws_every_jumper(self):
+        for rail_crossing in (False, True):
+            router = wire_routing.TrackJumperRouter(rail_crossing=rail_crossing)
+            with self.subTest(rail_crossing=rail_crossing):
+                self.assertEqual(self.undrawn(router.routing(self.layout, self.obstacles).paths), [self.step_of_sck()])
+                self.assertEqual(self.undrawn(router.route(self.layout, self.obstacles)), [])
+
+    def test_a_retry_routes_the_undrawn_steps_first(self):
+        router, step = wire_routing.TrackJumperRouter(), self.step_of_sck()
+        self.assertEqual(router.routing(self.layout, self.obstacles, first={step}).paths[step].fallback, "")
+        self.assertEqual(router.routing(self.layout, self.obstacles).paths[step].fallback, wire_routing.NO_WAY)
+
+    def test_a_layout_with_nothing_undrawn_routes_once(self):
+        for fixture in FIXTURES:
+            layout, bodies, routing = routed(fixture)
+            router = CountingRouter()
+            with self.subTest(fixture=fixture):
+                self.assertEqual(router.route(layout, _obstacles(layout, bodies)), routing.paths)
+                self.assertEqual(router.routings, 1)
+
+    def test_a_retry_that_draws_no_more_keeps_the_first_routing(self):
+        """A wall the retry cannot get round (the walled end of TheFallbackTest): the step stays undrawn and the paths are the first routing's."""
+        layout, bodies, _ = routed("button-light-xiao")
+        jumper = next(one for one in layout.jumpers if one.step == 5)
+        wall = BodyBox(jumper.other.x - 12, jumper.other.y - 12, jumper.other.x + 12, jumper.other.y + 12)
+        obstacles, router = _obstacles(layout, bodies + [wall]), CountingRouter()
+        first = router.routing(layout, obstacles).paths
+        router.routings = 0
+        self.assertEqual(router.route(layout, obstacles), first)
+        self.assertEqual((router.routings, self.undrawn(first)), (2, [5]))
 
 
 if __name__ == "__main__":

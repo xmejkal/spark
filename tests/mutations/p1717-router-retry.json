@@ -1,0 +1,5 @@
+[
+ {"file": "scripts/spark/breadboard/wire_routing.py", "name": "P1717: a jumper with no way is never routed again (test_wire_routing.TheRetryTest.test_the_e_paper_on_the_c6_draws_every_jumper)", "find": "        if not left:\n", "replace": "        if True:\n"},
+ {"file": "scripts/spark/breadboard/wire_routing.py", "name": "P1717: the retry keeps the lanes' order and routes no undrawn step first (test_wire_routing.TheRetryTest.test_a_retry_routes_the_undrawn_steps_first)", "find": "order.sort(key=lambda one: one.step not in self.first)", "replace": "order.sort(key=lambda one: False)"},
+ {"file": "scripts/spark/breadboard/wire_routing.py", "name": "P1717: the router never hands the steps to route first to the routing (test_wire_routing.TheRetryTest.test_the_e_paper_on_the_c6_draws_every_jumper)", "find": "{\"first\": frozenset(first)}", "replace": "{\"first\": frozenset()}"}
+]
