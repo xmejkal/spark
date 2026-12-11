@@ -170,7 +170,7 @@ _JOIN_EDIT = {"type": "object", "required": ["ends", "holes", "kept"], "properti
     "kept": {"type": ["boolean", "null"]}}}
 
 #: The one list of the scene's keys, schema 1, as a JSON Schema: `data` of show-layout, and its `data_keys` in this
-#: order (docs/guide/agents/layout.md says what each holds). `view_box` and `svg` come only with `--svg`, `fingerprint` only on an answer with no findings. `edits` came
+#: order (docs/guide/agents/layout.md says what each holds). `view_box`, `svg` and `undrawn` (P1717) come only with `--svg`, `fingerprint` only on an answer with no findings. `edits` came
 #: with the layout record (P1237 L3), `join_edits` with its join edits (L4), and a join's optional `tight` with P1523, a breadboard join's optional `allowed_holes` with P1746, a part's optional `words` with P1483, a part's optional `picture` with P1450 L4 (only with `--svg`), a step's optional `spotlight` with P1549, a breadboard step's optional `holes` with P1267 (its `words` end with them), a part's optional `moves_with` with P1646, a part's optional `links` with P1540, a part's optional `label` with P1537 (a perfboard's, only with `--svg`), a part's optional `family` with P1889 (`assumed` only for a family spark chose), `fingerprint` and `history` with P1579, `before_power` with P888 (show-layout only), so the schema stays 1.
 SCENE_SCHEMA = {
     "type": "object",
@@ -189,6 +189,7 @@ SCENE_SCHEMA = {
         "join_edits": {"type": "array", "items": _JOIN_EDIT},
         "view_box": dict(_NUMBERS, type=["array", "null"], minItems=4, maxItems=4),
         "svg": {"type": ["string", "null"]},
+        "undrawn": {"type": ["string", "null"]},  # P1717: with `svg`, the one sentence for the jumpers not drawn, or null
         "fingerprint": _STRING,
         "before_power": {"type": "object", "required": ["items", "records"], "properties": {  # P888
             "items": {"type": "array", "items": {"type": "object", "required": ["kind", "subject", "pin", "record", "said", "users"], "properties": {

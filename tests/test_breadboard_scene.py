@@ -420,6 +420,34 @@ class TheLeftoversTest(unittest.TestCase):
             self.assertEqual(baseline, row_y)
 
 
+class TheUndrawnWordsTest(unittest.TestCase):
+    """P1717: the line under the picture for the wires not drawn: the steps still give the holes, one sentence, by the same number rule
+    as the note; None when every wire is drawn. The note's own words stay."""
+
+    @staticmethod
+    def made(undrawn):
+        layout = planned("button-light-xiao")
+
+        class Undrawn(wire_routing.JumperRouter):
+            def route(self, layout, obstacles):
+                paths = wire_routing.TrackJumperRouter().route(layout, obstacles)
+                return {step: wire_routing.JumperPath((), 0, wire_routing.NO_WAY) if step in undrawn else path for step, path in paths.items()}
+
+        return breadboard_scene.BreadboardSceneMaker(router=Undrawn()).make(layout)
+
+    def test_the_words_follow_the_number_of_undrawn_steps(self):
+        for undrawn, words in (
+                ((), None),
+                ((5,), "step 5 still gives its two holes, so wire it from the steps"),
+                ((5, 6), "steps 5 and 6 still give their holes, so wire them from the steps"),
+                ((5, 6, 7), "steps 5, 6 and 7 still give their holes, so wire them from the steps")):
+            with self.subTest(undrawn=undrawn):
+                self.assertEqual(self.made(undrawn).undrawn_words(), words)
+
+    def test_the_note_keeps_its_words(self):
+        self.assertEqual(self.made((5, 6)).wire_notes(), ["wires 5 and 6 find no way around the parts and are not drawn"])
+
+
 if __name__ == "__main__":
     if sys.argv[1:] == ["--rough"]:
         print(rough_text(walk_scene()))

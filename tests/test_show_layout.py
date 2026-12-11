@@ -413,7 +413,7 @@ class TheSceneEditsTest(unittest.TestCase):
         data = json.loads(out)["data"]
         self.assertEqual(code, 0)  # an edit not kept is a note, as a move not kept is
         self.assertEqual(data["edits"], [dict(parts[0], kept=True), dict(parts[1], kept=False)])
-        self.assertEqual(tuple(data), tuple(key for key in ShowLayout.data_keys if key not in ("view_box", "svg")))
+        self.assertEqual(tuple(data), tuple(key for key in ShowLayout.data_keys if key not in ("view_box", "svg", "undrawn")))
         self.assertEqual(schema_errors(data, surface_kind.SCENE_SCHEMA), [])
         tactile = next(part for part in data["parts"] if part["id"] == "TactileButton")
         self.assertEqual(tactile["pins"][0], {"pin": "A", "hole": "50t.e", "step": 2})

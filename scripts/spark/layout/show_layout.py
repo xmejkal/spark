@@ -108,7 +108,7 @@ class ShowLayout(Operation):
     summary = ("show the layout the next build draws as data: each part's holes and step, each join and each step, "
                "and what to check before power (P1237, P888)")
     details = """With --json, data is the scene of schema 1: schema, surface, surfaces, holes, parts, joins, steps and
-edits (each part edit of .spark/layout-edits.json with kept), history (the counts of layout.py undo and redo), before_power (what to check before power, as facts: items, each with kind, subject, pin, record, said and users, and records, the ids that parts.py --show shows whole; the client words each item from its kind, and breadboard.md holds the sheet's text; it is there also when the plan stops, and edit-layout's scene leaves it out), fingerprint (the sha256 of what the scene is drawn from, only on an answer with no finding) and view_box and svg with --svg (docs/guide/agents/layout.md says what each key holds; a breadboard step holds number, words, holes, from and to). A hole's taken_by is
+edits (each part edit of .spark/layout-edits.json with kept), history (the counts of layout.py undo and redo), before_power (what to check before power, as facts: items, each with kind, subject, pin, record, said and users, and records, the ids that parts.py --show shows whole; the client words each item from its kind, and breadboard.md holds the sheet's text; it is there also when the plan stops, and edit-layout's scene leaves it out), fingerprint (the sha256 of what the scene is drawn from, only on an answer with no finding) and view_box, svg and undrawn with --svg (undrawn is the one sentence for the jumpers not drawn, or null; docs/guide/agents/layout.md says what each key holds; a breadboard step holds number, words, holes, from and to). A hole's taken_by is
 {"part": ID}, {"join": STEP} or null; with --holes all, a hole under a body is
 {"part": ID, "body": true}. When the plan stops, holes, parts and joins are null.
 
@@ -121,7 +121,7 @@ straight over the other rail's hole in its column, with fewer bends; one-pass, w
 signal wires between the same two parts (a bus on the board) side by side, with power and ground out of the way. The sheet follows the default (breadboard.svg, the Wokwi diagram), so one-pass
 and bus-together draw a picture that differs from breadboard.svg. A perfboard refuses it.
 
---holes all lists every hole, 25 to 56 KB more; --svg adds the picture, 20 to 66 KB (a perfboard's, with both faces, its parts and trails, is 124 KB), and its view_box. A call for
+--holes all lists every hole, 25 to 56 KB more; --svg adds the picture, 20 to 66 KB (a perfboard's, with both faces, its parts and trails, is 124 KB), and its view_box and undrawn. A call for
 Claude leaves both out. --holes and --svg change only the --json answer: the text view lists the parts and the joins.
 
 To wire the board, follow the steps in breadboard.md, and check each before_power item with the person before power. To change where a part goes, run layout.py edit --dry-run first:

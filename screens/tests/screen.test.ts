@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { open, refuse, showPreview, showTitle } from "../src/screen";
+import { open, refuse, showPreview, showTitle, showUndrawn } from "../src/screen";
 import type { Scene } from "../src/scene";
 import type { Preview } from "../src/envelope";
 
@@ -92,4 +92,28 @@ test("the change list shows on the last step of a preview that has groups, and o
   expect(changes.hidden).toBe(true);
   showPreview(doc, null, null, 9, 9);
   expect(changes.hidden).toBe(true);
+});
+
+// P1717: the line under the picture for the jumpers not drawn is the scene's own sentence; a new picture sets or hides it, a refusal leaves it as it is.
+const undrawnLine = () => {
+  const line = { textContent: "", hidden: true };
+  const doc = { getElementById: (id: string) => (id === "undrawn" ? line : null) } as unknown as Document;
+  return { line, doc };
+};
+test("the undrawn line shows the scene's sentence, and a picture with none hides it", () => {
+  const { line, doc } = undrawnLine();
+  showUndrawn(doc, "step 8 still gives its two holes, so wire it from the steps");
+  expect([line.textContent, line.hidden]).toEqual(["step 8 still gives its two holes, so wire it from the steps", false]);
+  showUndrawn(doc, null);
+  expect([line.textContent, line.hidden]).toEqual(["", true]);
+});
+test("a refusal leaves the undrawn line as the old picture had it", () => {
+  const { line, doc } = undrawnLine();
+  showUndrawn(doc, "step 8 still gives its two holes, so wire it from the steps");
+  const els: Record<string, unknown> = { words: { style: {}, textContent: "", classList: { add: () => {} } }, faces: { hidden: false }, undrawn: line };
+  refuse({ getElementById: (id: string) => els[id] ?? null } as unknown as Document, "The hole is taken.");
+  expect([line.textContent, line.hidden]).toEqual(["step 8 still gives its two holes, so wire it from the steps", false]);
+});
+test("a shell with no undrawn line shows none", () => {
+  expect(() => showUndrawn({ getElementById: () => null } as unknown as Document, "step 8 still gives its two holes, so wire it from the steps")).not.toThrow();
 });

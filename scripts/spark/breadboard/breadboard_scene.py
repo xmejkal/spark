@@ -158,15 +158,27 @@ class BreadboardScene(collections.namedtuple("BreadboardScene", "layout marks pa
         """{step number: its wire's colour word}, in step order."""
         return dict(sorted((jumper.jumper.step, jumper.color) for jumper in self.jumpers))
 
+    #: P1717: what the line under the picture says of the wires not drawn, filled with their numbers: the steps still give the holes.
+    UNDRAWN_WORDS = ("step %s still gives its two holes, so wire it from the steps", "steps %s still give their holes, so wire them from the steps")
+
+    def _said(self, fallback, words):
+        """`words` (one, many) for the steps whose wire has this fallback, filled with their numbers; None when there is none."""
+        steps = sorted(jumper.jumper.step for jumper in self.jumpers if jumper.path.fallback == fallback)
+        if steps:
+            numbers = ", ".join(map(str, steps[:-1])) + " and %d" % steps[-1] if len(steps) > 1 else str(steps[0])
+            return words[len(steps) > 1] % numbers
+
     def wire_notes(self):
         """The note's sentences of the wires drawn dashed and of the wires not drawn, each by its step's number."""
         said = []
         for fallback, words in ((wire_routing.BENDS, self.DASHED_NOTE), (wire_routing.NO_WAY, self.NOT_DRAWN_NOTE)):
-            steps = sorted(jumper.jumper.step for jumper in self.jumpers if jumper.path.fallback == fallback)
-            if steps:
-                numbers = ", ".join(map(str, steps[:-1])) + " and %d" % steps[-1] if len(steps) > 1 else str(steps[0])
-                said.append(words[len(steps) > 1] % numbers)
+            if one := self._said(fallback, words):
+                said.append(one)
         return said
+
+    def undrawn_words(self):
+        """The one sentence under the picture for the wires not drawn (P1717), or None when every wire is drawn."""
+        return self._said(wire_routing.NO_WAY, self.UNDRAWN_WORDS)
 
     def notes(self):
         """The note's lines: each part's line that says something, then the wires' sentences in one line."""
