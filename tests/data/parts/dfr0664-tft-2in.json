@@ -17,19 +17,19 @@
     {
       "signal": "SCLK",
       "pin": "SCLK",
-      "direction": "out",
+      "direction": "in",
       "bus": "spi"
     },
     {
       "signal": "MOSI",
       "pin": "MOSI",
-      "direction": "out",
+      "direction": "in",
       "bus": "spi"
     },
     {
       "signal": "MISO",
       "pin": "MISO",
-      "direction": "in",
+      "direction": "out",
       "bus": "spi",
       "optional": true,
       "note": "MISO is shared with the SD card; an ST7789 itself is write-only here"
@@ -37,22 +37,22 @@
     {
       "signal": "TFT_CS",
       "pin": "CS",
-      "direction": "out"
+      "direction": "in"
     },
     {
       "signal": "TFT_DC",
       "pin": "DC",
-      "direction": "out"
+      "direction": "in"
     },
     {
       "signal": "TFT_RST",
       "pin": "RES",
-      "direction": "out"
+      "direction": "in"
     },
     {
       "signal": "TFT_BL",
       "pin": "BL",
-      "direction": "out",
+      "direction": "in",
       "needs": [
         "pwm"
       ],
@@ -62,7 +62,7 @@
     {
       "signal": "SD_CS",
       "pin": "SDCS",
-      "direction": "out",
+      "direction": "in",
       "optional": true,
       "note": "only for the MicroSD slot; on the SPI bus with the display"
     }

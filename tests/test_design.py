@@ -631,7 +631,7 @@ class TheBoardsOwnPullUpTest(unittest.TestCase):
 
     @staticmethod
     def button(wakes=False):
-        need = {"signal": "BUTTON", "pin": "A", "direction": "in", "needs": ["wake"] if wakes else []}
+        need = {"signal": "BUTTON", "pin": "A", "direction": "out", "needs": ["wake"] if wakes else []}
         return {"id": "tactile-button", "needs": [need],
                 "host_parts": [{"kind": "pullup", "pin": "A", "ohms": 10000, "internal_will_do": True, "why": "t"},
                                {"kind": "series", "pin": "A", "ohms": 330, "why": "t"}]}

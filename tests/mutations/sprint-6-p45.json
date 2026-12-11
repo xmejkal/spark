@@ -8,8 +8,8 @@
  {
   "file": "scripts/spark/build/project_setup.py",
   "name": "every pin becomes a floating-input rule, not only the declared inputs",
-  "find": "            if need.get(\"direction\") == \"in\" and need.get(\"pin\"):",
-  "replace": "            if need.get(\"pin\"):"
+  "find": "        or (need.get(\"direction\") == \"in\" and \"series\" not in hosts)",
+  "replace": "        or True"
  },
  {
   "file": "scripts/spark/build/project_setup.py",

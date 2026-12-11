@@ -8,7 +8,7 @@
     {
       "signal": "MP3_TX",
       "pin": "RXD",
-      "direction": "out",
+      "direction": "in",
       "note": "The host TRANSMITS into the module's receive pin. The module's own TXD is deliberately left unwired: nothing reads its replies, and its idle level is not something a 3.3 V pin should be asked to tolerate."
     }
   ],

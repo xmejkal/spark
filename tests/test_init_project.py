@@ -652,6 +652,29 @@ class TheRulesAreSeededFromTheDesignTest(unittest.TestCase):
         self.assertEqual(written["must_not_float"],
                          [["L9110sModule", "AIA"], ["L9110sModule", "AIB"]])
 
+    @staticmethod
+    def _record(part_id):
+        return json.loads((ROOT / "parts" / (part_id + ".json")).read_text())
+
+    def test_a_button_the_record_pulls_up_stays_on_the_list(self):
+        # P377: `direction` is the part's side now, so a button's pin is `out` (the part drives it);
+        # the record's own pull-up still says the line needs holding.
+        from spark.design import board_components
+        button = self._record("tactile-button")
+        self.assertEqual(button["needs"][0]["direction"], "out")
+        self.assertEqual(project_setup.declared_inputs([button]),
+                         [[board_components.component_name(button), "A"]])
+
+    def test_an_led_behind_its_series_resistor_is_not_on_the_list(self):
+        led = self._record("led-red-5mm")
+        self.assertEqual(led["needs"][0]["direction"], "in")
+        self.assertEqual(project_setup.declared_inputs([led]), [])
+
+    def test_a_bus_line_is_left_to_the_bus_rules(self):
+        bus = {"id": "x", "name": "x", "needs": [{"signal": "SCL", "pin": "SCL", "direction": "in", "bus": "i2c"}],
+               "host_parts": [{"kind": "pullup", "pin": "SCL", "ohms": 4700, "why": "x"}]}
+        self.assertEqual(project_setup.declared_inputs([bus]), [])
+
     def test_a_pin_that_is_not_an_input_is_not_one(self):
         # A bidirectional bus line and an interrupt output are not floating-input rules; naming
         # every pin is how a check becomes noise.

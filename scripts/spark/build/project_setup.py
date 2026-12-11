@@ -74,27 +74,34 @@ def design_in(project):
     return part_list, notes
 
 
+def holds_level(part, need):
+    """Whether something must hold this need's pin: the board drives it (`direction` "in") with no series resistor, or its record asks a pull-up or pull-down."""
+    pin = need.get("pin")
+    if need.get("bus") or not pin:  # a bus line is the bus rules' (i2c_lines)
+        return False
+    hosts = {host.get("kind") for host in part.get("host_parts") or [] if host.get("pin") == pin}
+    return bool(hosts & {"pullup", "pulldown"}) or pin in part.get("_firmware_pulls", []) \
+        or (need.get("direction") == "in" and "series" not in hosts)
+
+
 def declared_inputs(part_list):
     """
-    Every input pin the design's own records declare, as ["Component", "PIN"].
+    Every pin that must not float, as ["Component", "PIN"]: a pin whose level something must hold (`holds_level`).
 
     `must_not_float` was written `[]` and stayed `[]`, so `compare_design` had no rule to apply
     and answered that it compared nothing — on the RC car, on the irrigation controller, on every
     project this tool has ever set up. An empty list and "nobody filled it in" were the same
     thing on disk.
 
-    A record already says which of its pins are inputs, and an input that connects to nothing is
-    exactly the defect the rule exists for. Names come from the GENERATOR's own
+    A record says which of its pins need holding, and a pin left to float is exactly the defect
+    the rule exists for. `direction` is the part's side (P377), so a button's pin is `out` and
+    still listed, for its own pull-up. Names come from the GENERATOR's own
     `component_name`, so a rule is keyed by the string that actually reached the netlist — an
     instance name is not a record id (`59b7a0b`).
     """
     from spark.design import board_components
-    pins = []
-    for part in part_list:
-        for need in part.get("needs") or []:
-            if need.get("direction") == "in" and need.get("pin"):
-                pins.append([board_components.component_name(part), need["pin"]])
-    return sorted(pins)
+    return sorted([board_components.component_name(part), need["pin"]]
+                  for part in part_list for need in part.get("needs") or [] if holds_level(part, need))
 
 
 def firmware_pulled(part_list):
