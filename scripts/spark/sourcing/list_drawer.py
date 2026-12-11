@@ -1,6 +1,6 @@
 """
 `parts.py --drawer`: what you own, as an Operation on the core (P726 PR 2). It was `part_handlers._op_drawer`. One line per
-entry: its key (the `entry` `--drawer-set` takes), label, count, the record it is, unsure, skip, who holds how many and what that leaves free (P1769). The text
+entry: its key (the `entry` `--drawer-set` takes), label, count, the record it is, unsure, skip, who holds how many and what that leaves free (P1769), and `none_left` ("none left, held by <project>") on a held part with a count of 0 (P1869). The text
 prints every entry; with --json, a page holds at most 20 entries and about 3,400 bytes, and fewer with long labels. `truncated.next`
 asks for the rest. It writes nothing.
 """
@@ -59,7 +59,7 @@ class ListDrawer(PartOperation):
     name = "drawer"
     data_keys = ('entries', 'counts', 'summary', 'question')
     project_places = ()  # it acts on the store, not on a project
-    arguments = (Argument(("--drawer",), "drawer", bool, "what you own: each entry's key, label, count, the record it is, unsure, skip, holds and free; with --json, a page holds at most 20 entries and about 3,400 bytes, and fewer with long labels. `truncated.next` asks for the rest"),
+    arguments = (Argument(("--drawer",), "drawer", bool, "what you own: each entry's key, label, count, the record it is, unsure, skip, holds and free, and none_left on a held part with a count of 0; with --json, a page holds at most 20 entries and about 3,400 bytes, and fewer with long labels. `truncated.next` asks for the rest"),
                  Argument(("--search",), "search", str, "words that must all be in an entry's label, key or record id (any case)", ""),
                  Argument(("--filter",), "filter_by", str, "which entries: all, held (by a project), known (spark has its record), "
                           "unsure (maybe owned), skipped, or gone (a count of 0, which all and held keep only while a project holds it, and a search finds)", "all", choices=FILTERS),
