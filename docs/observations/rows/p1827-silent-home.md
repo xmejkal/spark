@@ -2,7 +2,7 @@
 
 Cards: [P1827 #2607](https://github.com/xmejkal/spark/issues/2607) and, as its amendment, [P1118 #1647](https://github.com/xmejkal/spark/issues/1647).
 The plan is `~/.local/share/spark/plans/p1827-silent-home.md` with its two refuters' fixes. Rows 1 to 6 are the tests that
-changed on purpose, rows 7 to 10 the mutation rows that moved, rows 11 to 20 where the build differs from the plan and the fix round. This file
+changed on purpose, rows 7 to 10 the mutation rows that moved, rows 11 to 22 where the build differs from the plan and the fix round. This file
 holds the acted, raised and rejected findings only.
 
 | # | claim | source | status | evidence / where it went |
@@ -27,3 +27,5 @@ holds the acted, raised and rejected findings only.
 | 18 | `guide.open_questions_of` and `page_sections._last_line` share names with other functions (`part_facts.open_questions_of`) | lens | acted | renamed `unanswered_questions_of` and `_now_line`; the P1341 and P1827 rows that anchor on `_now_line` are re-anchored; `guide_of`'s docstring lists `design_checks_on_page` and the two open-questions keys |
 | 19 | a shelf board with no cached header keeps Check the design first after a run that could not look | refuter | raised | none today: no such board in `boards/`; a card if one is added |
 | 20 | board A adds "1 more check could not run." when there are problems too | Chrome look | raised | a comment on [P1854 #2657](https://github.com/xmejkal/spark/issues/2657) |
+| 21 | the push hook's browser walk failed at "check the firmware": the home kept Check the design first | hook | acted | cause: `tools/browser_walk.py:168` sets the project up with `init_project` before the build, so `.spark/rules.json` has no rails and the physics check gives could-not-run (`physics_check.py:442`, "rails-not-stated"); the record now keeps the home on Check the design (the plan's rule), and the walk looked for the firmware button on the home. The core is right: the check screen draws the firmware button after the run, so the person goes on from it. `tools/browser_walk.ts` presses it there (`free(..., stay)`); `python3 tools/browser_walk.py` passes |
+| 22 | a person who sets a project up before the build meets the same blind physics check, and pressing Check the design again cannot change it | hook | raised | a comment on [P1827 #2607](https://github.com/xmejkal/spark/issues/2607): the home keeps Check the design first until the free checks pass; whether it should step aside once the person has read why is the PO's choice of board A |

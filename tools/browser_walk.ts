@@ -81,18 +81,18 @@ await step("build", "home shows the board files done", async () => {
   await home();
   await expect(/Board files : done, ok/);
 });
-/** One free step of the home: its button, the yes card, the answer on its screen, then the home again. */
-async function free(phase: string, name: string, button: RegExp, shows: RegExp, then: RegExp) {
+/** One free step of the home: its button, the yes card, the answer on its screen, then the home again, or the same screen when `stay` (the next button is on it). */
+async function free(phase: string, name: string, button: RegExp, shows: RegExp, then: RegExp, stay = false) {
   await step(phase, name, async () => {
     await press(button);
     await yes();
     await expect(shows);
     if (process.env.VERBOSE) console.log("     page:", (await text()).slice(0, 330));
-    await home();
+    if (!stay) await home();
     await expect(then);
   });
 }
-await free("build", "check the design", /^Check the design$/, /\b[3-9]( checks that ran)? found no problem/, /Check the firmware/);
+await free("build", "check the design", /^Check the design$/, /\b[3-9]( checks that ran)? found no problem/, /Check the firmware/, true);  // P1827: the project is set up before its build, so the physics check has no rails and could not look; the home keeps Check the design first, and the screen's button goes on
 await free("firmware", "check the firmware", /^Check the firmware$/, /spark answers: ok[\s\S]*2 of 2 imported[\s\S]*Firmware uses 2 pin names/, /Make the image/);
 await free("firmware", "make the flash image", /^Make the image$/, /flash-with-firmware\.bin/, /Look at the board/);
 // The look reads a board on USB and restarts it. The walk stops at its yes card and never presses yes.
