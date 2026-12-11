@@ -44,7 +44,7 @@
  {
   "file": "scripts/spark/breadboard/sheet.py",
   "name": "nothing your drawer holds for this project reads yours",
-  "find": "if (entry.get(\"used_in\") or {}).get(name) and entry.get(\"count\", 1):",
+  "find": "if (entry.get(\"used_in\") or {}).get(name):",
   "replace": "if False:"
  },
  {

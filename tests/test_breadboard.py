@@ -428,6 +428,20 @@ class WhatYouOwnTest(unittest.TestCase):
         board = next(line for line in text.splitlines() if "DFRobot FireBeetle 2 ESP32-S3" in line and "|" in line)
         self.assertIn("to get", board)
 
+    def test_one_record_held_at_0_in_one_entry_and_owned_in_another_reads_yours_as_the_pick_offer_does(self):
+        # P1869 refuter: `have_of` says yours for a hold here and some owned, whichever entry holds which
+        project, home = a_copy(), Path(tempfile.mkdtemp())
+        (home / "drawer").mkdir()
+        is_ = {"board": "firebeetle2-esp32s3"}
+        (home / "drawer" / "a-held.json").write_text(json.dumps({"schema": 1, "label": "held", "count": 0, "is": is_,
+                                                                  "used_in": {"button-light": 1}}))
+        (home / "drawer" / "b-owned.json").write_text(json.dumps({"schema": 1, "label": "owned", "count": 3, "is": is_}))
+        (home / "projects.json").write_text(json.dumps({"button-light": str(project)}))
+        with in_store(home):
+            text = sheet.sheet(project / "requirements.json")
+        board = next(line for line in text.splitlines() if "DFRobot FireBeetle 2 ESP32-S3" in line and "|" in line)
+        self.assertIn("yours", board)
+
     def test_owned_but_not_held_here_reads_in_your_drawer_and_a_skipped_entry_is_not_yours(self):
         project, home = a_copy(), Path(tempfile.mkdtemp())
         (home / "drawer").mkdir()

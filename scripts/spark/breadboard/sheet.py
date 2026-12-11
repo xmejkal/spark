@@ -82,17 +82,18 @@ def _have(requirements_path, record_ids):
     name = store.find_listed_name(requirements_path.resolve().parent)
     if not name:
         return None
-    said = {record_id: HAVE_TO_GET for record_id in record_ids}
+    held, owned = set(), set()
     for entry in drawer.entries().values():
         target = entry.get("is") if isinstance(entry.get("is"), dict) else {}
         if entry.get("skip"):
             continue
-        for record_id in (value for value in target.values() if value in said):
-            if (entry.get("used_in") or {}).get(name) and entry.get("count", 1):  # P1869: a hold on a count of 0 is to get
-                said[record_id] = HAVE_YOURS
-            elif said[record_id] == HAVE_TO_GET and entry.get("count", 1):
-                said[record_id] = HAVE_IN_DRAWER
-    return said
+        for record_id in (value for value in target.values() if value in record_ids):
+            if (entry.get("used_in") or {}).get(name):
+                held.add(record_id)
+            if entry.get("count", 1):  # P1869: a hold on a count of 0 is to get; the record's entries count together, as `have_of`
+                owned.add(record_id)
+    return {record_id: (HAVE_YOURS if record_id in held else HAVE_IN_DRAWER) if record_id in owned else HAVE_TO_GET
+            for record_id in record_ids}
 
 
 def have_of(candidate):
