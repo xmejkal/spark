@@ -1007,11 +1007,12 @@ class CountingRouter(wire_routing.TrackJumperRouter):
 
     def __init__(self, rail_crossing=False):
         super().__init__(rail_crossing)
-        self.routings = 0
+        self.routings, self.alone = 0, []
 
-    def routing(self, layout, obstacles, first=()):
+    def routing(self, layout, obstacles, first=(), alone=False):
         self.routings += 1
-        return super().routing(layout, obstacles, first)
+        self.alone.append(alone)
+        return super().routing(layout, obstacles, first, alone)
 
 
 class TheRetryTest(unittest.TestCase):
@@ -1053,16 +1054,23 @@ class TheRetryTest(unittest.TestCase):
                 self.assertEqual(router.route(layout, _obstacles(layout, bodies)), routing.paths)
                 self.assertEqual(router.routings, 1)
 
-    def test_a_retry_that_draws_no_more_keeps_the_first_routing(self):
-        """A wall the retry cannot get round (the walled end of TheFallbackTest): the step stays undrawn and the paths are the first routing's."""
+    def test_a_jumper_with_no_way_even_alone_gets_no_retry(self):
+        """P1958: a wall round a jumper's own end (the walled end of TheFallbackTest): routed alone it finds no way, so no
+        retry runs, the step stays undrawn and the paths are the first routing's."""
         layout, bodies, _ = routed("button-light-xiao")
         jumper = next(one for one in layout.jumpers if one.step == 5)
         wall = BodyBox(jumper.other.x - 12, jumper.other.y - 12, jumper.other.x + 12, jumper.other.y + 12)
         obstacles, router = _obstacles(layout, bodies + [wall]), CountingRouter()
         first = router.routing(layout, obstacles).paths
-        router.routings = 0
+        router.alone = []
         self.assertEqual(router.route(layout, obstacles), first)
-        self.assertEqual((router.routings, self.undrawn(first)), (2, [5]))
+        self.assertEqual((router.alone, self.undrawn(first)), ([False, True], [5]))  # the first routing's twin and the precheck, no retry
+        self.assertEqual(router.undrawn_alone(layout, obstacles, {5}), {5})
+
+    def test_a_jumper_walled_in_only_by_other_wires_finds_a_way_alone(self):
+        """P1958: the e-paper's SCK has no way among the other wires, but one alone, so its retry runs."""
+        step = self.step_of_sck()
+        self.assertEqual(wire_routing.TrackJumperRouter().undrawn_alone(self.layout, self.obstacles, {step}), set())
 
 
 if __name__ == "__main__":
