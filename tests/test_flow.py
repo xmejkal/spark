@@ -139,12 +139,12 @@ def with_needs(project, needs):
     return project
 
 
-def a_built_project(status="ok", stages=None, where=None):
+def a_built_project(status="ok", stages=None, where=None, source=BUILT):
     """A copy of the built fixture with its breadboard sheet and the record of a build that ended in `status`. `stages` are
     the record's {name: status}, in order (None: a board and a build that ended in `status`). `where` is the folder it is
-    made in (None: the temp folder)."""
+    made in (None: the temp folder). `source` is the fixture it copies."""
     project = Path(tempfile.mkdtemp(dir=where)) / "xiao"
-    shutil.copytree(BUILT, project)
+    shutil.copytree(source, project)
     (project / "breadboard.md").write_text("# the sheet\n")
     stages = [{"name": name, "status": ended} for name, ended in (stages or {"board": "ok", "build": status}).items()]
     BuildRecordStore(project, clock=FakeClock()).write({"status": status, "stages": stages, "missing_facts": [],
@@ -5445,6 +5445,66 @@ class TheGateATest(FlowTest):
             with self.subTest(row["says"]):
                 self.assertFalse(re.search(r"\b(open|ok|allowed|ready|permitted)\b", row["says"], re.IGNORECASE), row["says"])
         self.assertEqual(len(said), 4 + len(codes.GATE_A_SAYS))
+
+
+class TheSheetEditsTest(FlowTest):
+    """P1413: a layout edit after the build makes the breadboard stale, and its next step is the build."""
+    MOVE = ["--part", "TactileButton", "--pin", "1.l", "--hole", "50t.e", "--turn", "90"]
+
+    def built_with_the_record(self):
+        """A built project whose built-from names the edits it drew, as a build after P1413 writes it."""
+        project = a_built_project(source=ROOT / "tests" / "data" / "breadboard" / "button-light")
+        sheet_module.record_built_from(project / "requirements.json", project / sheet_module.BUILT_FROM)
+        return project
+
+    def edit(self, project, *argv):
+        import layout
+        with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+            code = layout.main([*argv, "--project", str(project), "--json"])
+        self.assertEqual(code, 0, out.getvalue())
+        return json.loads(out.getvalue())
+
+    def the_breadboard(self, project):
+        said, code = show(project)
+        return said, code, {phase["phase"]: (phase["status"], phase["says"]) for phase in said["data"]["phases"]}["breadboard"]
+
+    def test_an_edit_after_the_build_makes_the_sheet_stale_and_the_next_is_the_edit_s_build_step(self):
+        from spark.flow import sheet_reading
+        project = self.built_with_the_record()
+        self.assertEqual(self.the_breadboard(project)[2], (None, [flow_codes.SHEET_NOT_JUDGED_MESSAGE]))
+        written = self.edit(project, "edit", *self.MOVE)
+        said, code, breadboard = self.the_breadboard(project)
+        self.assertEqual((breadboard, said["data"]["stands_at"]), (("stale", [sheet_reading.EDITS_NOT_DRAWN_MESSAGE]), "breadboard"))
+        self.edit(project, "undo")
+        self.assertEqual(self.the_breadboard(project)[2], (None, [flow_codes.SHEET_NOT_JUDGED_MESSAGE]))
+
+    def test_an_older_build_with_no_record_of_its_edits_is_stale_only_while_the_layout_record_holds_one(self):
+        from spark.flow import sheet_reading
+        project = self.built_with_the_record()
+        (project / sheet_module.BUILT_FROM).write_text(json.dumps({"requirements": json.loads((project / "requirements.json").read_text())}))
+        self.assertEqual(self.the_breadboard(project)[2][0], None)
+        TheGuideTest.with_layout_record(project, TheGuideTest.PERFBOARD_RECORD)
+        self.assertEqual(self.the_breadboard(project)[2][0], None)
+        TheGuideTest.with_layout_record(project, json.dumps({"schema": 1, "surfaces": {"breadboard": {"kind": "breadboard", "parts": []}}}))
+        self.assertEqual(self.the_breadboard(project)[2][0], None)
+        self.edit(project, "edit", *self.MOVE)
+        self.assertEqual(self.the_breadboard(project)[2], ("stale", [sheet_reading.EDITS_NOT_RECORDED_MESSAGE]))
+
+    def test_a_layout_record_that_cannot_be_read_makes_the_breadboard_could_not_run_and_the_command_exit_2(self):
+        project = self.built_with_the_record()
+        before = {name: status for name, (status, _) in table(show(project)[0]).items() if name != "breadboard"}
+        TheGuideTest.with_layout_record(project, "not json")
+        said, code, breadboard = self.the_breadboard(project)
+        self.assertEqual((breadboard[0], code, said["next"]), ("could-not-run", 2, []))
+        self.assertEqual({name: status for name, (status, _) in table(said).items() if name != "breadboard"}, before)
+
+    def test_a_build_that_met_a_broken_record_wrote_null_and_the_moved_aside_record_is_then_stale(self):
+        from spark.flow import sheet_reading
+        project = self.built_with_the_record()
+        TheGuideTest.with_layout_record(project, "not json")
+        sheet_module.record_built_from(project / "requirements.json", project / sheet_module.BUILT_FROM)
+        (project / ".spark" / "layout-edits.json").unlink()
+        self.assertEqual(self.the_breadboard(project)[2], ("stale", [sheet_reading.EDITS_NOT_DRAWN_MESSAGE]))
 
 
 if __name__ == "__main__":
