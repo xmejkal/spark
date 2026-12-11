@@ -1164,6 +1164,21 @@ class TheFirmwareOverMcpTest(ScratchStore):
         self.assertTrue(is_error)
         self.assertEqual(started, [])
 
+    def test_init_project_of_a_folder_not_on_the_list_is_refused_its_dry_run_too_and_lists_nothing_P1939(self):
+        before = store.projects()
+        files = sorted(self.project.rglob("*"))
+        for given in ({"dry_run": True}, {"dry_run": False}, {}):
+            _, structured, is_error = calls.result_of("init-project", {"project": str(self.project), **given})
+            self.assertTrue(is_error, given)
+            self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
+            self.assertIn("/scripts/init_project.py --project", structured["unchecked"][0]["fix"])
+            self.assertEqual(store.projects(), before)
+            self.assertIsNone(store.find_listed_name(self.project))
+            self.assertEqual(sorted(self.project.rglob("*")), files)
+        structured, is_error, started = self.checked({"project": str(self.project)})
+        self.assertTrue(is_error)
+        self.assertEqual(started, [])
+
     def test_a_broken_projects_list_refuses_with_its_own_code_not_a_crash_P1675(self):
         store.place("projects").write_text("{not json")
         structured, is_error, started = self.checked({"project": str(self.project)})

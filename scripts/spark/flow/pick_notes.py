@@ -2,7 +2,7 @@
 A pick's notes (P1180): the plain sentences a person needs by a pick before they choose it, each from one fact of its
 row of `needs.match` or from the parts list's board-file refusal; the first says that a board the person picked has the
 part (P1136). Also a pick's words: a board's own part that serves a need (`own_part_of`), and the part's name with it
-(`part_words`), which a pick's label and its page row both read. The library of the parts reader (`phase_readers`),
+(`part_words`), which a pick's label and its page row both read. The library of the parts reader (`parts_reader`),
 which puts them on the pick's Offer; the page, `flow.py show` and `--json` give them as they are, and none decides again.
 """
 

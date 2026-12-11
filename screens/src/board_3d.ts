@@ -1,5 +1,6 @@
 // The numbers of the 3D view (P1889): a breadboard scene in mm, with no DOM and no three. Python keeps every position; this only turns
 // the scene's px into mm. Nothing that a check, a case or a record reads comes from here.
+import { joinsAt, partsAt, veilAt } from "./player";
 import { type Family, type Scene, SceneError } from "./scene";
 
 // The scene's unit, 96 px to the inch (scripts/spark/breadboard/part_shape.py PX_PER_MM; tests/test_screens_contract.py keeps them equal).
@@ -105,4 +106,17 @@ export function board3dOf(scene: Scene): Board3d | null {
     assumed: part.family?.assumed === true,
   }));
   return { size: [w / PX_PER_MM, h / PX_PER_MM], origin: [x, y], wires, parts };
+}
+
+// What the 3D view shows at step n (P1948): the same parts and jumpers as the 2D view (player.ts, the one walk), and the step's spotlight as the
+// veil draws it: the parts it names, and the jumpers whose step is n. A null spotlight (the first step, a step that opens nothing, a preview's last step) lights nothing.
+export interface Step3d {
+  parts: string[];
+  wires: number[]; // the steps of the shown jumpers, as a Wire3d's `step`
+  spotlight: { parts: string[]; wires: number[] } | null;
+}
+export function step3dAt(scene: Scene, n: number, preview: boolean, last: number): Step3d {
+  const veil = veilAt(scene, n, preview, last);
+  const wires = joinsAt(scene, n);
+  return { parts: partsAt(scene, n), wires, spotlight: veil && { parts: veil.parts, wires: wires.filter((step) => step === n) } };
 }

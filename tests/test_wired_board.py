@@ -36,7 +36,7 @@ from test_run_request import BUTTON_LIGHT, ID, FakeStep  # noqa: E402
 from spark.core import zone_time  # noqa: E402
 from spark.core.cli import HelpText, run_cli  # noqa: E402
 from spark.core.outside import build_bare_outside_world  # noqa: E402
-from spark.flow import checks_reading, phase_readers, wired_board  # noqa: E402
+from spark.flow import checks_reading, parts_reader, phase_readers, wired_board  # noqa: E402
 from spark.firmware.firmware_check import INPUTS  # noqa: E402
 from spark.records.check_record import CheckRecordStore  # noqa: E402
 from spark.flow.fingerprint import fingerprint_of  # noqa: E402
@@ -102,7 +102,7 @@ class NoWitnessTest(WiredTest):
         project = with_needs(a_built_project(), NEEDS)
         (project / "breadboard.md").unlink()
         said, _ = show(project)
-        parts = phase_readers.PartsReader().answer(project)
+        parts = parts_reader.PartsReader().answer(project)
         self.assertEqual(says(said, "parts"), parts.says)
         self.assertEqual(effects(said, "build"), [phase_readers.build_effect(project)])
         self.assertEqual(effects(said, "pick"), [offer.effect for offer in parts.offers])

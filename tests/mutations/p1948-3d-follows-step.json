@@ -1,0 +1,116 @@
+[
+ {
+  "file": "screens/src/board_3d.ts",
+  "name": "P1948: the step's lit jumpers are every shown one (board_3d.test.ts: step 6 lights jumper 6 only)",
+  "find": "wires.filter((step) => step === n)",
+  "replace": "wires"
+ },
+ {
+  "file": "screens/src/board_3d.ts",
+  "name": "P1948: the shown parts are all the scene's parts (board_3d.test.ts: step 3 shows the parts placed by then)",
+  "find": "parts: partsAt(scene, n),",
+  "replace": "parts: (scene.parts ?? []).map((part) => part.id),"
+ },
+ {
+  "file": "screens/src/board_3d.ts",
+  "name": "P1948: a preview does not reach the veil's rule (board_3d.test.ts: a preview's last step lights nothing)",
+  "find": "veilAt(scene, n, preview, last)",
+  "replace": "veilAt(scene, n, false, last)"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1948: every jumper and part shows at every step (viewer_3d.test.ts: step 3 hides the jumpers and a part)",
+  "find": "object.visible = wire !== undefined ? step.wires.includes(wire) : step.parts.includes(part!);",
+  "replace": "object.visible = true;"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1948: no unlit jumper or part is dimmed (viewer_3d.test.ts: step 6 mixes jumper 5 toward the veil)",
+  "find": "          material.color.lerp(VEIL_COLOUR, DIM_3D);",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1948: a material's base colour is saved again at each step (viewer_3d.test.ts: one material on two meshes keeps its first base)",
+  "find": "material.userData.base ??= material.color.clone();",
+  "replace": "material.userData.base = material.color.clone();"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1948: the canvas label leaves out the step line (viewer_3d.test.ts: the canvas label ends with the step line)",
+  "find": "`${label} ${line}.`",
+  "replace": "label"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P1948: follow draws while a show is pending (switch_3d.test.ts: follow does nothing while a show is pending)",
+  "find": "if (!pressed(parts.on) || pending > 0 || parts.view.hidden === true) return;",
+  "replace": "if (!pressed(parts.on) || parts.view.hidden === true) return;"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P1948: a show that ends after 2D was pressed still draws the step (switch_3d.test.ts: a leave of 3D during a pending show draws no step)",
+  "find": "if (pending === 0 && pressed(parts.on)) await look();",
+  "replace": "if (pending === 0) await look();"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P1948: a written preview greys 3D out again (switch_3d.test.ts: a written preview keeps 3D available)",
+  "find": "preview && !preview.written ? parts.control.dataset.preview",
+  "replace": "preview ? parts.control.dataset.preview"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P1948: the caption names every part, not the ones placed by the step (switch_3d.test.ts: the caption names only the parts placed by the step)",
+  "find": "board.parts.filter((part) => now.step.parts.includes(part.id))",
+  "replace": "board.parts"
+ },
+ {
+  "file": "screens/src/screen.ts",
+  "name": "P1948: the screen does not tell the 3D view of a step (switch_3d.test.ts follow tests, screen.test.ts)",
+  "find": "    follow3d(); // after the veil, so the plate is the 2D picture of this step\n",
+  "replace": "\n"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1948 review: the plate keeps a pick's ring and a drag's marks (viewer_3d.test.ts: trimPlate removes the wires, the ring, the marks)",
+  "find": "\"g[data-step], [data-ring], .drag-marks\"",
+  "replace": "\"g[data-step]\""
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1948 review: the plate keeps the shaped parts (viewer_3d.test.ts: trimPlate removes the shaped parts)",
+  "find": "if (shaped.includes(part.getAttribute(\"data-part\") ?? \"\")) part.remove();",
+  "replace": "if (false) part.remove();"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1948 review: a step draws with no board built (no bun test: needs WebGL; the browser look)",
+  "find": "    if (!board) return;\n    const mine = ++this.shown;",
+  "replace": "    const mine = ++this.shown;"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1948 review: the step's counter is taken after its await (no bun test: needs WebGL; the browser look)",
+  "find": "    const mine = ++this.shown;\n    const plate = await",
+  "replace": "    const plate = await"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1948 review: a show of the same board size resets the camera (no bun test: needs WebGL; the browser look)",
+  "find": "    if (!same) {",
+  "replace": "    if (true) {"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1948 review: a lit material keeps its dimmed glow (viewer_3d.test.ts: the glow dims and comes back)",
+  "find": "          material.emissive.lerp(VEIL_COLOUR, DIM_3D);",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P1948 review: a show that ends while another is pending draws the step (switch_3d.test.ts: two overlapping shows)",
+  "find": "if (pending === 0 && pressed(parts.on))",
+  "replace": "if (pressed(parts.on))"
+ }
+]

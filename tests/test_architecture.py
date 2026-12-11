@@ -929,8 +929,8 @@ class TheFlowAreaTest(unittest.TestCase):
     """P825: the flow area's modules live in `scripts/spark/flow/`, its `__init__.py` imports nothing, each module imports
     alone, and `flow_operations.OPERATIONS` maps each op to its Operation. `scripts/` keeps the CLI `flow.py`."""
     FLOW = ROOT / "scripts" / "spark" / "flow"
-    #: The modules of the area, as the map lists them (`docs/guide/map.md`, the flow's rows).
-    MODULES = ["checks_reading", "deploy_reading", "fingerprint", "flow_codes", "flow_operations", "flow_page", "flow_reading", "guide", "list_projects", "next_words", "no_model", "now_follow_up", "offer_steps", "page_script_words", "page_sections", "page_words", "phase_readers", "phase_steps",
+    #: The modules of the area, as the map lists them (`docs/guide/map/flow.md`).
+    MODULES = ["checks_reading", "deploy_reading", "fingerprint", "flow_codes", "flow_operations", "flow_page", "flow_reading", "guide", "list_projects", "next_words", "no_model", "now_follow_up", "offer_steps", "page_script_words", "page_sections", "page_words", "parts_reader", "phase_readers", "phase_steps",
                "pick_notes", "published_page", "request_codes", "run_request", "sheet_reading", "show_flow", "wired_board", "write_flow_page"]
 
     def test_the_area_holds_its_modules_and_scripts_holds_no_copy(self):

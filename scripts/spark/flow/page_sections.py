@@ -12,10 +12,10 @@ from collections import namedtuple
 
 from spark.breadboard import before_power, part_pictures, picture_check
 from spark.breadboard.svg_diagram import PAD_MARKS
-from spark.flow import flow_codes, next_words
+from spark.flow import flow_codes, next_words, parts_reader
 from spark.flow.guide import TICK, ShownPhase, shown_phase, word_of
 from spark.flow.flow_codes import picked_sentence
-from spark.flow.phase_readers import MARKS, pick_need
+from spark.flow.phase_readers import MARKS
 from spark.flow.pick_notes import part_words
 from spark.core.outcomes import PROBLEMS
 from spark.core.zone_time import day_and_time
@@ -444,7 +444,7 @@ class PartsHtmlFold:
         on_now = (sendable_now(page) or {}).get("key")
         by_need = {}
         for offer in (offer for each in page.phases for offer in each["offers"] if flow_codes.is_sendable(offer["key"]) and offer["key"] != on_now):
-            by_need.setdefault(pick_need(offer["key"]), []).append(offer)
+            by_need.setdefault(parts_reader.pick_need(offer["key"]), []).append(offer)
         if phase is None and not by_need:
             return ""
         rows = [self._need(need, by_need.get(need["need"], [])) for need in (phase or {}).get("needs") or []]
@@ -475,7 +475,7 @@ class PartsHtmlFold:
         stands in its Send box and in the developer fold. A pick's row says its part, with a board's own part (`part_words`,
         P1136), and what you have of it, then its notes (P1180), muted, in one line whose id (`note-<key>`) the script's
         radio names."""
-        if pick_need(offer["key"]) is None:
+        if parts_reader.pick_need(offer["key"]) is None:
             return '<li data-key="%s"%s>%s</li>' % (_text(offer["key"]), _makes_stale(offer), _text(offer["label"]))
         line = _note_line(offer) if offer["notes"] else ""
         return '<li data-key="%s"%s>%s%s</li>' % (_text(offer["key"]), _makes_stale(offer), _text(flow_codes.PICK_ROW % (part_words(offer["part"], offer.get("own_part")), offer["have"])), line)
