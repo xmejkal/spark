@@ -171,7 +171,7 @@ _JOIN_EDIT = {"type": "object", "required": ["ends", "holes", "kept"], "properti
 
 #: The one list of the scene's keys, schema 1, as a JSON Schema: `data` of show-layout, and its `data_keys` in this
 #: order (docs/guide/agents/layout.md says what each holds). `view_box` and `svg` come only with `--svg`, `fingerprint` only on an answer with no findings. `edits` came
-#: with the layout record (P1237 L3), `join_edits` with its join edits (L4), and a join's optional `tight` with P1523, a breadboard join's optional `allowed_holes` with P1746, a part's optional `words` with P1483, a part's optional `picture` with P1450 L4 (only with `--svg`), a step's optional `spotlight` with P1549, a breadboard step's optional `holes` with P1267 (its `words` end with them), a part's optional `moves_with` with P1646, a part's optional `links` with P1540, a part's optional `label` with P1537 (a perfboard's, only with `--svg`), a part's optional `family` with P1889 (`assumed` only for a family spark chose), `fingerprint` and `history` with P1579, `before_power` with P888 (show-layout only), so the schema stays 1.
+#: with the layout record (P1237 L3), `join_edits` with its join edits (L4), and a join's optional `tight` with P1523, a breadboard join's optional `allowed_holes` with P1746, a part's optional `words` with P1483, a part's optional `picture` with P1450 L4 (only with `--svg`), a step's optional `spotlight` with P1549, a breadboard step's optional `holes` with P1267 (its `words` end with them), a part's optional `moves_with` with P1646, a part's optional `links` with P1540, a part's optional `label` with P1537 (a perfboard's, only with `--svg`), a surface's optional `thickness_mm` with P1891, a part's optional `family` with P1889 (`assumed` only for a family spark chose), `fingerprint` and `history` with P1579, `before_power` with P888 (show-layout only), so the schema stays 1.
 SCENE_SCHEMA = {
     "type": "object",
     "required": ["schema", "surface", "surfaces", "holes", "parts", "joins", "steps", "edits", "join_edits"],
@@ -179,7 +179,8 @@ SCENE_SCHEMA = {
         "schema": {"const": SCHEMA},
         "surface": {"type": "object", "required": ["id", "kind", "record"],
                     "properties": {"id": _STRING, "kind": _STRING, "record": {"type": ["string", "null"]},
-                                   "title": {"type": ["string", "null"]}}},  # optional: the board's name for a person (P1545)
+                                   "title": {"type": ["string", "null"]},  # optional: the board's name for a person (P1545)
+                                   "thickness_mm": {"type": ["number", "null"]}}},  # optional: the board's thickness in mm, null with no record (P1891)
         "surfaces": {"type": "array", "items": _STRING},
         "holes": {"type": ["array", "null"], "items": _HOLE},
         "parts": {"type": ["array", "null"], "items": _PART},
