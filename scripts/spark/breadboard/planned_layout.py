@@ -3,7 +3,7 @@ The planned layout of one build (P1237, moved from `sheet.py`): the read of the 
 one scene maker and drawings of it. `plan_in(read, folder, edits)` reads the earlier `breadboard.json` and wiring record in
 `folder`, keeps the layout record's part edits (P1237 L3) and join edits (L4, `kept_edits`) and plans as the next build does, so the sheet (`sheet.write`) and `show-layout` (the breadboard's
 `SurfaceKind`) plan in one way. Its refusals carry a code of `breadboard_codes`, or of `design_codes` for a build it
-cannot read (`built_circuit.NotBuiltError`). `sheet.py` keeps the old names as the same objects.
+cannot read (`built_circuit.NotBuiltError`); any SparkError raised under the sheet is one (a layout record, P1237 L3; a point that joins ground and power, P1610). `sheet.py` keeps the old names as the same objects.
 """
 
 import collections
@@ -94,20 +94,20 @@ BREADBOARD = "breadboard"
 #: Each error from outside that stops the sheet, with its code: the errors `main` catches, after a NotBuiltError.
 OUTSIDE_CODES = {loader.DesignError: breadboard_codes.REQUIREMENTS_UNUSABLE, store.StoreError: breadboard_codes.STORE_PROBLEM,
                  OSError: breadboard_codes.FILE_UNUSABLE}
-REFUSALS = (built_circuit.NotBuiltError, *OUTSIDE_CODES) + (layout_edits.LayoutRecordError,)
+REFUSALS = (built_circuit.NotBuiltError, *OUTSIDE_CODES) + (SparkError,)
 
 
 def refusal_code(stopped):
     """Value: the code of one of REFUSALS (breadboard_codes, design_codes for a NotBuiltError, layout_codes for a layout
-    record that cannot be used, P1237 L3): a NotBuiltError's or a LayoutRecordError's own, else its outside error's. It
+    record that cannot be used, P1237 L3; breadboard_codes for a point that joins ground and power, P1610): a NotBuiltError's or a SparkError's own, else its outside error's. It
     never reads the message."""
-    if isinstance(stopped, (built_circuit.NotBuiltError, layout_edits.LayoutRecordError)):
+    if isinstance(stopped, (built_circuit.NotBuiltError, SparkError)):
         return stopped.code
     return next(code for kind, code in OUTSIDE_CODES.items() if isinstance(stopped, kind))
 
 
 def refused(stopped):
-    """The SparkError of one of REFUSALS, with its Code: could-not-run. A SparkError (the layout record's) is given back as
+    """The SparkError of one of REFUSALS, with its Code: could-not-run. A SparkError (the layout record's, a point that joins ground and power) is given back as
     it is, so its filled fix stays. Every surface's kind refuses a build it cannot read with this one."""
     if isinstance(stopped, SparkError):
         return stopped

@@ -20,6 +20,8 @@ decides the wiring again, and a new one needs no change here.
 import collections
 
 from spark.records import board_pads
+from spark.breadboard import breadboard_codes
+from spark.core.errors import SparkError
 from spark.design import circuit_ends
 from spark.design.circuit_ends import BOARD, PART, RESISTOR, THE_BOARD, CircuitEnds, ends_of, natural_key, off_board_supplies, points
 
@@ -134,9 +136,22 @@ def anchor_for(point):
     return RowAnchor(next(end for kind in ANCHOR_ORDER for end in point.ends if end.kind == kind))
 
 
+def refuse_power_joined_to_ground(ends):
+    """Raise a SparkError (`power_joined_to_ground`) naming both pins when one point has an end on the ground rail and an
+    end on another rail: wired as one point, it shorts that supply."""
+    ground = [end for end in ends if end.power_rail == GROUND_RAIL]
+    powered = [end for end in ends if end.power_rail and end.power_rail != GROUND_RAIL]
+    if ground and powered:
+        raise SparkError("one point joins the ground pin %s and the pin %s on the %s rail: wired as one point, it shorts that supply",
+                         ground[0].words, powered[0].words, powered[0].power_rail,
+                         code=breadboard_codes.POWER_JOINED_TO_GROUND)
+
+
 def role_of(ends):
-    """What a point carries, from its ends' rails: ground when one end is on the ground rail, power when one is on
-    another rail, not known when no rail is and a record says nothing of an end, else a signal."""
+    """What a point carries, from its ends' rails: power when one is on another rail, ground when one is on the ground
+    rail, not known when no rail is and a record says nothing of an end, else a signal. A point with a ground end and
+    a power end is refused (`refuse_power_joined_to_ground`)."""
+    refuse_power_joined_to_ground(ends)
     rails = [end.power_rail for end in ends]
     if GROUND_RAIL in rails:
         return GROUND

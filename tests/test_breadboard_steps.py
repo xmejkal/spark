@@ -14,7 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 from spark.breadboard.wiring_steps import (BOARD, PART, RESISTOR, BreadboardSteps, End, MermaidDiagram, NumberedList,  # noqa: E402
                               JumperColors, StepPoint, role_of, wiring)
-from spark.breadboard import bench_changes, drawing, sheet, wiring_steps  # noqa: E402
+from spark.breadboard import bench_changes, drawing, planned_layout, sheet, wiring_steps  # noqa: E402
+from spark.core.errors import SparkError  # noqa: E402
 from spark.records import board_pads  # noqa: E402
 from spark.design import board_components  # noqa: E402
 
@@ -321,6 +322,22 @@ class ThePointRoleTest(unittest.TestCase):
         self.assertEqual(role_of([ends["board GND"], pin("Btn", "A")]), "ground")
         self.assertEqual(role_of([pin("Btn", "A"), ends["e-paper VCC"]]), "power")
         self.assertEqual(role_of([ends["board GND"], pin("Btn", "A")._replace(power_rail=None)]), "ground")
+
+    def test_a_point_with_a_ground_end_and_a_power_end_is_refused_naming_both(self):
+        _, ends = epaper_ends()
+        with self.assertRaises(SparkError) as stopped:
+            role_of([ends["board GND"], ends["e-paper VCC"]])
+        self.assertEqual(stopped.exception.code, "power_joined_to_ground")
+        self.assertIn("board GND", str(stopped.exception))
+        self.assertIn("e-paper VCC", str(stopped.exception))
+
+    def test_the_refusal_reaches_wiring_and_is_one_of_the_sheet_s_refusals(self):
+        read, _ = epaper_ends()
+        record = dict(read.built.parts[0], power=[{"pin": "GND", "rail": "logic", "direction": "in"}])
+        with self.assertRaises(SparkError) as stopped:
+            wiring(read.built.board, read.circuit, [record], read.resistors, sheet.BOARD_COMPONENT)
+        self.assertIsInstance(stopped.exception, planned_layout.REFUSALS)
+        self.assertEqual(planned_layout.refusal_code(stopped.exception), "power_joined_to_ground")
 
     def test_an_end_whose_record_says_nothing_makes_the_role_not_known(self):
         _, ends = epaper_ends()

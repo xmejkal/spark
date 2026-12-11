@@ -82,6 +82,12 @@ CODES[RESISTOR_NOT_EDITABLE] = RESISTOR_NOT_EDITABLE.meaning
 JUMPER_HOLES = Code("jumper_holes", "a jumper edit holds one hole, or more than two: a jumper has two holes",
                     "give two holes, one in each of %(groups)s")
 CODES[JUMPER_HOLES] = JUMPER_HOLES.meaning
+#: A point that joins a ground pin and a pin on another rail (P1610): wired as one point it shorts that supply, so no sheet.
+POWER_JOINED_TO_GROUND = Code(
+    "power_joined_to_ground", "one point of the circuit joins a ground pin and a pin on another rail: wired as one point, "
+    "it shorts that supply", "correct the rail of the pin the sentence names in its part or board record (power[].rail, "
+    "power_pads), then build again")
+CODES[POWER_JOINED_TO_GROUND] = POWER_JOINED_TO_GROUND.meaning
 #: A jumper whose path the router finds none for (P1513, `wire_routing.NO_WAY`): the sheet does not draw it, so the plan says so
 #: as a problem, and an edit that makes one is refused (P1617). The code's fix is the one for a jumper with no part named.
 JOIN_NO_WAY = Code("join_no_way", "a jumper finds no way around the parts and is not drawn",
