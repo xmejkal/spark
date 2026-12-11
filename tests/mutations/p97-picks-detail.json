@@ -272,7 +272,7 @@
  {
   "file": "scripts/spark/design/pick_parts.py",
   "name": "the answer says nothing of what it reserved",
-  "find": "\"reserved\": [{\"entry\": change[\"entry\"], \"used_in\": change[\"now\"][\"used_in\"]} for change in changes],",
+  "find": "\"reserved\": [{\"entry\": change[\"entry\"], \"used_in\": change[\"now\"][\"used_in\"]} for change in holds],",
   "replace": "\"reserved\": [],"
  },
  {

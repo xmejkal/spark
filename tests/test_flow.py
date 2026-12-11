@@ -2748,7 +2748,7 @@ class TheOfferStepTest(FlowTest):
         operations = dict(STEP_OPERATIONS, **{"needs-drop": parts.DropNeedFlag})
         self.assertEqual({key: values_of(operations[step.op](), step.argv) for key, step in steps.items() if key in
                           ("pick:soil:x-many", "build", "needs-drop:soil")},
-                         {"pick:soil:x-many": ({"project_and_picks": [str(whole), "soil=x-many"], "passed_over": NO_PASSED_OVER, "dry_run": False, "seen": None}, False),
+                         {"pick:soil:x-many": ({"project_and_picks": [str(whole), "soil=x-many"], "passed_over": NO_PASSED_OVER, "owned": None, "dry_run": False, "seen": None}, False),
                           "build": ({"requirements": str(whole / "requirements.json"), "keep": whole, "sim_dir": None, "firmware": None}, False),
                           "needs-drop:soil": ({"project_and_need": [str(whole), "soil"], "dry_run": False}, False)})
         self.assertIs(values_of(PickParts(), steps["pick:soil:x-many"].argv)[0]["passed_over"], NO_PASSED_OVER)

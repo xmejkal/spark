@@ -111,11 +111,6 @@ def _without(need, goes):
     return dict(need, pick=kept) if kept else {key: value for key, value in need.items() if key != "pick"}
 
 
-def drawer_after(entries, changes):
-    """The drawer `entries` with each change's `after` laid over its entry, as `drawer.apply` would write it."""
-    return dict(entries, **{change["entry"]: change["after"] for change in changes})
-
-
 def out_of_date(folder):
     """The phases a move makes out of date in the project at `folder`: `STALE_PHASES` when it has requirements.json, else none."""
     return list(STALE_PHASES) if (Path(folder) / REQUIREMENTS).is_file() else []
@@ -191,7 +186,7 @@ class MoveHold(Operation):
         release = release_picks(held.name, held.current, held.entries,
                                 lambda pick: wanted is not None and needs.as_record(pick, held.known, held.entries) == wanted)
         before = self.needs.read(target)
-        picked, changes, events, notes, problems = self.needs.plan_pick(target, [(need, pick_id)], entries=drawer_after(held.entries, release.changes))
+        picked, changes, events, notes, problems = self.needs.plan_pick(target, [(need, pick_id)], entries=drawer.after(held.entries, release.changes))
         sides = (MoveSide(names[0], source, unpicked(held.current, release.after), release.released, out_of_date(source)),
                  MoveSide(names[1], target, unpicked(before, picked), needs.released_holds(changes, names[1]), out_of_date(target)))
         listed = store.find_listed_name(target) is not None
