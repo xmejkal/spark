@@ -90,3 +90,44 @@ the separate store repo, if he allows it.
 - Waveshare, LILYGO, AZ-Delivery, Czech shops; e-paper, VL6180X, INMP441, IP2312, DS3231 generic boards.
 - modules.tscircuit.com did not resolve. The registry was searched once.
 - KiCad third-party libraries beyond the ones above.
+
+## Breadboard, wires, solder
+
+His question, 2026-12-11: models of wires, the breadboard and a soldered perfboard, to find or to create.
+
+Short answer: the rigid things exist (headers, sockets, Dupont housings, a half breadboard, perfboards). Wires and
+solder are not files. They are shapes made by code along a path, and spark must write its own, or take them from an
+Apache or MIT project. perfwire is the nearest example to learn from.
+
+| Thing | What exists | Licence | spark |
+|---|---|---|---|
+| Breadboard 400 | Adafruit `64 Halfsize Breadboard.step`. E https://github.com/adafruit/Adafruit_CAD_Parts | MIT | copy with the notice, or write: a box and a hole grid |
+| Breadboard 830 | none found (Adafruit's list and FreeCAD's list were searched by name) | - | write |
+| Pin headers, female sockets | KiCad `Connector_PinHeader` and `Connector_PinSocket`; FreeCAD library male, right-angle and female 2.54 mm; jscad-electronics `FemaleHeader`, `PinHeader` | CC-BY-SA 4.0; CC-BY 3.0; MIT | copy (FreeCAD or MIT first) |
+| Dupont housings | FreeCAD `dupont-2_54mm-female-conn-1x1` to `1x5` and more. E https://github.com/FreeCAD/FreeCAD-library | CC-BY 3.0 | copy with the author's name |
+| Flexible Dupont jumper | no file; the wire bends. NopSCADlib `wire.scad` draws a cable along a path. E https://github.com/nophead/NopSCADlib | GPL-3.0 | write: a tube on a curve between two housings |
+| Solid-core staple jumper | none found. KiCad `TestPoint_Bridge_*` is a small wire bridge | CC-BY-SA 4.0 | write: a bent cylinder, length from the hole count |
+| Perfboards by size | Adafruit Perma-Proto STEP (quarter, half, full). NopSCADlib perfboards by size, and `veroboard.scad` with track cuts | MIT; GPL-3.0 | write from the perfboard record: pads and holes |
+| Solder joint | NopSCADlib `solder_meniscus` in `utils/pcb_utils.scad`; perfwire draws solder fillets | GPL-3.0; Apache-2.0 | write: a revolved cone profile |
+| Solder bridge | no model found; perfwire has bridges in its plan | Apache-2.0 | write |
+| Bare and insulated wire on a perfboard | perfwire draws wires in its 3D view | Apache-2.0 | write, or take code with its LICENSE and NOTICE |
+
+KiCad's `Connector_Wire` and `Jumper` folders did not answer our listing; they were not checked.
+
+### Tools that draw a built board in 3D
+
+| Tool | What it does | Licence | spark |
+|---|---|---|---|
+| perfwire | One `index.html`, no dependencies. 3D view of a perfboard: parts, bent leads, solder fillets, wires. Perfboard only. Young: made 2026-07, 6 stars, last push 2026-07-08. E https://github.com/KeckuJp/perfwire | Apache-2.0 | may copy code, keep the notice; Apache code stays Apache inside spark. Code not read |
+| DIY Layout Creator | 2D editor for perfboard and stripboard; its README says nothing of 3D. E https://github.com/bancika/diy-layout-creator | GPL-3.0 | no copy; ideas only |
+| VeroRoute | stripboard and perfboard layout, 2D (H). E https://sourceforge.net/projects/veroroute/ | GPL-3.0 | no copy. `samucamg/veroroute-edge` on GitHub is an unrelated AI gateway |
+| NopSCADlib | OpenSCAD renders a perfboard assembly with solder | GPL-3.0 | a person may run it; no code into spark |
+| Fritzing | breadboard view is 2D; no 3D exporter found (H, one search). Its blog tells of IPC-D-356 export for PCB checks only | CC BY-SA parts; app GPL-3.0 (H) | no |
+| KiCad, Blender "pcb3d importer" | 3D of a PCB, not of a breadboard. E https://extensions.blender.org/add-ons/pcb3d-importer/ | not read | no |
+| `RephilStudios/Breadboard-3D` and a few like it | small GitHub projects, 0 stars | none stated | no |
+
+Our reading: write the wires, solder and boards as spark's own shapes from the layout record, which already knows
+every hole and joint. Take rigid housings and headers from FreeCAD or jscad-electronics. This is not legal advice.
+
+Not checked here: no model or demo was opened; perfwire's code; 3D breadboard projects in three.js (GitHub name
+searches found nothing of use); Printables and Thingiverse breadboards.
