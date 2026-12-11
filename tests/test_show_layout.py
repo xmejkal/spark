@@ -603,6 +603,14 @@ class TheBeforePowerTest(unittest.TestCase):
         self.assertEqual({tuple(item) for item in items}, {before_power.BeforePowerItem._fields})
         self.assertIsInstance(items[0]["users"], list)
 
+    def test_the_agents_page_names_the_key_and_each_field_of_an_item(self):
+        # the card asks for the contract to be written down: layout.md's paragraph on `before_power` names items, records and each field
+        page = (ROOT / "docs" / "guide" / "agents" / "layout.md").read_text().splitlines()
+        paragraph = next(line for line in page if line.startswith("`before_power` ("))
+        self.assertTrue(any(line.startswith("| `before_power` |") for line in page))
+        for word in ("items", "records", *before_power.BeforePowerItem._fields):
+            self.assertIn("`%s`" % word, paragraph)
+
     def test_a_fake_kind_with_no_before_power_leaves_the_key_out(self):
         self.assertNotIn("before_power", run(ShowLayout(kind_for=lambda surface: FakeKind())).data)
 
