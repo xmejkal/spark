@@ -317,7 +317,7 @@ def _other_choice(need, built, mine):
     The sentence that closes a board's limits when a part on a header pad would lift them (P397). It looks only at the
     parts the person owns whose words match the need (score from `matching.MIN_SHOWN`) and whose record has a Wokwi model:
     spark looks in what the person owns first, so a part to get is never named, and a part that matches no word is never
-    named. It names the first with free stock. When each of them is held by another project, it says so. With none, it says
+    named. It names the first with free stock or held by this project. When each of them is held by another project, it says so. With none, it says
     nothing of a choice.
     """
     records = {(offer.kind, offer.key): said["record"] for offer, said in built}
