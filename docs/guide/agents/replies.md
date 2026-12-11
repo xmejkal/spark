@@ -29,7 +29,7 @@ it reads the same in every script that asks. `research.py` asks (below), and `lo
 
 ## The replies file
 
-The file is the project's `.spark/research-replies.json`. Run 1 writes it as a template:
+The file is the project's `.spark/research-replies.json`. `flow.py show` names its keys with no value (P1118); to answer them, run the asking step again, as its own answer says. Run 1 writes it as a template:
 
 ```json
 {"replies": {"<key>": {"value": null, "note": "", "cites": {"document": "...", "at": "..."}}}}
