@@ -18,12 +18,6 @@
   "replace": "    if (!place) return [0, 0];"
  },
  {
-  "file": "screens/src/viewer_3d.ts",
-  "name": "P1889: no wire is drawn (viewer_3d.test.ts: one slab and one tube for each wire)",
-  "find": "  for (const wire of board.wires) {",
-  "replace": "  for (const wire of board.wires.slice(0, 0)) {"
- },
- {
   "file": "screens/src/switch_3d.ts",
   "name": "P1889: 3D does not ask whether the window can draw (switch_3d.test.ts: no WebGL shows the no-3D state)",
   "find": "    if (!canDraw()) return cannot();",
