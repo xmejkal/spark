@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, type QuadraticBezierCurve3, SphereGeometry, TubeGeometry } from "three";
 import { board3dOf, BOARD_THICKNESS_MM, step3dAt, WIRE_RISE_MM } from "../src/board_3d";
 import { sceneOf } from "../src/scene";
-import { VEIL } from "../src/step_veil";
-import { buildBoard, buildParts, DIM_3D, labelOf, light, trimPlate } from "../src/viewer_3d";
+import { RING, VEIL } from "../src/step_veil";
+import { buildBoard, buildParts, DIM_3D, GLOW_3D, labelOf, light, trimPlate } from "../src/viewer_3d";
 
 const scene = sceneOf(JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light-xiao.scene.json"), "utf8")));
 const board = board3dOf(scene)!;
@@ -103,6 +103,26 @@ describe("light (P1948)", () => {
     expect(colourOf(tubes(world)[0])).toBe(mixed);
     light(world, step3dAt(scene, 9, true, 9)); // a preview's last step lights nothing: all colours back
     expect(tubes(world).map(colourOf)).toEqual(base);
+  });
+
+  test("P1949: in Whole board nothing is mixed toward the veil, the lit jumper glows toward the ring colour, and the next dim step puts it back", () => {
+    const world = made();
+    const base = tubes(world).map(colourOf);
+    const glow = (t: Mesh) => (((t.material as MeshStandardMaterial)).emissive).getHexString();
+    const dark = glow(tubes(world)[1]);
+    light(world, step3dAt(scene, 6, false, 9), false);
+    expect(tubes(world).map(colourOf)).toEqual(base);
+    expect(glow(tubes(world)[1])).toBe(new Color("#" + dark).lerp(new Color(RING), GLOW_3D).getHexString());
+    expect(glow(tubes(world)[0])).toBe(dark); // a jumper the step does not light does not glow
+    light(world, step3dAt(scene, 6, false, 9));
+    expect(glow(tubes(world)[1])).toBe(dark);
+    expect(colourOf(tubes(world)[0])).not.toBe(base[0]);
+  });
+
+  test("P1949: Whole board at a step with no spotlight glows nothing", () => {
+    const world = made();
+    light(world, step3dAt(scene, 1, false, 9), false);
+    expect(tubes(world).map((t) => ((t.material as MeshStandardMaterial).emissive).getHexString())).toEqual(Array(5).fill("000000"));
   });
 
   test("one material on two meshes keeps its first base colour", () => {

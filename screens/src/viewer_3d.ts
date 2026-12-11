@@ -10,7 +10,7 @@ import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { type Board3d, board3dOf, BOARD_THICKNESS_MM, type Step3d, WIRE_RADIUS_MM, WIRE_RISE_MM } from "./board_3d";
 import { shapeOf } from "./part_shapes_3d";
 import type { Scene } from "./scene";
-import { VEIL, VEIL_OPACITY } from "./step_veil";
+import { RING, VEIL, VEIL_OPACITY } from "./step_veil";
 
 // The plate's canvas pixels per pixel of the scene: sharp text at a near look, at most MAX_TEXTURE_PX on a side.
 const TEXTURE_SCALE = 4;
@@ -22,7 +22,10 @@ const NEAREST_MM = 10;
 const FARTHEST_MM = 2000;
 // How far a jumper or a shaped part that the step does not light is mixed toward the veil's colour (P1948). First the veil's own opacity; judged by eye in the browser.
 export const DIM_3D = Number(VEIL_OPACITY);
+// P1949: in the Whole board view nothing is dimmed, and each mesh that the step lights glows: its emissive is mixed toward the ring's colour by this much.
+export const GLOW_3D = 0.35;
 const VEIL_COLOUR = new Color(VEIL);
+const RING_COLOUR = new Color(RING);
 
 // The 3D view's renderer, the seam that switch_3d.ts wires: three.js today, a GLB view of export-board's file later (3D-2).
 // What the 3D view draws at one step (P1948): the step's parts, jumpers and spotlight, the mounted 2D picture (the plate is its clone) and the step line for the canvas label.
@@ -30,6 +33,7 @@ export interface View3d {
   step: Step3d;
   picture: Element;
   line: string;
+  dim?: boolean; // false in the Whole board view (P1949): no mix toward the veil, the step's own meshes glow; true or absent: as before
 }
 export interface Renderer3d {
   show(scene: Scene): Promise<void>; // builds the meshes and keeps the camera for the same board size; draws no plate, which step() does
@@ -80,7 +84,7 @@ export function buildParts(board: Board3d): Group {
 
 // What a step shows of each jumper and shaped part (P1948): a tube shows if its step is in `wires`, a shape if its part is in `parts`. With a spotlight, every
 // one that it does not light has its colour mixed toward the veil by DIM_3D; the colour before the mix stays in the material, so a later step puts it back.
-export function light(group: Object3D, step: Step3d): void {
+export function light(group: Object3D, step: Step3d, dim = true): void {
   group.traverse((object) => {
     const { step: wire, part } = object.userData as { step?: number; part?: string };
     if (wire === undefined && part === undefined) return;
@@ -93,10 +97,11 @@ export function light(group: Object3D, step: Step3d): void {
         material.userData.glow ??= material.emissive.clone(); // the LED's glass glows: the glow dims with the colour
         material.color.copy(material.userData.base);
         material.emissive.copy(material.userData.glow);
-        if (!lit) {
+        if (!lit && dim) {
           material.color.lerp(VEIL_COLOUR, DIM_3D);
           material.emissive.lerp(VEIL_COLOUR, DIM_3D);
         }
+        if (lit && !dim && step.spotlight) material.emissive.lerp(RING_COLOUR, GLOW_3D);
       }
     });
   });
@@ -202,7 +207,7 @@ export class ThreeBoardRenderer implements Renderer3d {
     top.map = plate;
     top.color.set(0xffffff);
     top.needsUpdate = true;
-    light(board, view.step);
+    light(board, view.step, view.dim);
     this.renderer.domElement.setAttribute("aria-label", labelOf(this.label, view.line));
     this.draw();
   }
