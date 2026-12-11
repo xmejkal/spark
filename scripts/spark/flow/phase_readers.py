@@ -1,7 +1,7 @@
 """
-The readers of the nine phases of a project (P825): each reads the files one stage wrote and says where that phase
-stands, with its sentences and the offers a person or Claude may take next. A library for `show_flow`. Nothing here
-writes, and no offer runs: P829 rebuilds the command from the key.
+The readers of the nine phases of a project but the Parts phase, which is in `parts_reader` (P825): each reads the files
+one stage wrote and says where that phase stands, with its sentences and the offers a person or Claude may take next. A
+library for `show_flow`. Nothing here writes, and no offer runs: P829 rebuilds the command from the key.
 """
 
 import datetime

@@ -177,8 +177,9 @@ class AreaMap:
 def main():
     parser = argparse.ArgumentParser(description="Print the map of the code, or write it to %s and %s/." % (PAGE, AREA_PAGES))
     parser.add_argument("--write", action="store_true", help="write %s and one page per area in %s/ instead of printing" % (PAGE, AREA_PAGES))
+    write = parser.parse_args().write
     pages = AreaMap.of(ROOT).pages()
-    if parser.parse_args().write:
+    if write:
         (ROOT / AREA_PAGES).mkdir(exist_ok=True)
         for page, text in pages.items():
             (ROOT / page).write_text(text)
