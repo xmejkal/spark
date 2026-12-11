@@ -134,6 +134,7 @@ def guide_lines(guide, steps=()):
     lines += [GUIDE_LINE % (flow_codes.LINE_TO_TYPE_LABEL, now["command"])] if now and now.get("command") else []  # P1286
     lines += ["  " + now["no_command"]] if now and now.get("no_command") else []
     lines += ["  " + now["design_checks"]] if now and now.get("design_checks") and not joins_now_line(now_tag(now, steps)) else []
+    lines += ["  " + now["open_questions"]] if now and now.get("open_questions") else []  # P1118: its own line, so a tag stays last
     lines += ["  " + guide["no_open_phase"]] if guide.get("no_open_phase") else []
     lines += [GUIDE_LINE % (flow_codes.TESTED_LABEL, guide["gate_a"]["says"])] if guide.get("gate_a") else []  # P1220: gate A's row
     lines += [GUIDE_LINE % (flow_codes.GUIDE_DONE, ", ".join(guide["done"]))] if guide["done"] else []

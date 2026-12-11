@@ -3089,6 +3089,22 @@ class TheNextOnlyStepTest(FlowTest):
         (named / ".spark" / "project.json").write_text(json.dumps({"name": "Lamp"}))
         self.assertNotIn("open_questions", self.now_of(named))
 
+    def test_the_text_view_prints_the_open_question_as_its_own_line_and_never_joins_the_now_line_P1118(self):
+        project = self.with_replies(a_built_project(), {"project.name": {"value": None}})
+        lines = lines_of(project)
+        self.assertIn("  " + self.OPEN_CHAT, lines)
+        self.assertNotIn(self.OPEN_CHAT, now_line(project))
+        self.assertNotIn(self.OPEN_CHAT, "\n".join(lines_of(a_built_project())))
+
+    def test_the_page_draws_the_open_question_in_the_now_box_with_the_chat_words_P1118(self):
+        project = self.with_replies(a_built_project(), {"project.name": {"value": None}})
+        write_page(project)
+        text = (project / "page.html").read_text()
+        self.assertIn('<p class="open-questions">%s</p>' % html.escape(self.OPEN_CHAT), text)
+        other = a_built_project()
+        write_page(other)
+        self.assertNotIn('class="open-questions"', (other / "page.html").read_text())
+
     def test_init_with_ask_name_leaves_a_question_that_show_names_P1118(self):
         import init_project
         root = Path(tempfile.mkdtemp())

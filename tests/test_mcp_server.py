@@ -2456,11 +2456,12 @@ class WebRunPolicyTest(ScratchStore):
     def test_the_web_home_answer_holds_no_chat_words_in_any_key_the_page_draws_and_a_step_has_a_short_label_P1733(self):
         """P1733: the drawn keys of the home (`now.says`, `now.heading`, `now.design_checks`, `guide.no_open_phase`, each step's `label`) say none of the chat's words."""
         empty = Path(self.store.name) / "empty-home"
-        empty.mkdir()
+        (empty / ".spark").mkdir(parents=True)
+        (empty / ".spark" / "research-replies.json").write_text(json.dumps({"replies": {"project.name": {"value": None}}}))  # P1118: an open question
         for project in (empty, self.project):
             _, flow, _ = calls.result_of("show-flow", {}, make_policy=calls.WebPolicy(str(project)))
             guide = flow["data"]["guide"]
-            drawn = [guide["now"]["says"], guide["now"]["heading"], guide["now"].get("design_checks"), guide["no_open_phase"]] \
+            drawn = [guide["now"]["says"], guide["now"]["heading"], guide["now"].get("design_checks"), guide["now"].get("open_questions"), guide["no_open_phase"]] \
                 + [step.get("label") for step in flow["next"]]
             for words in drawn:
                 for chat in ("Ask Claude", "/spark:", "in the chat", "flow.py", "by claude"):
