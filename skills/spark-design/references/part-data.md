@@ -13,7 +13,7 @@ It is `parts/led-red-5mm.json`, the Kingbright L-7113ID, written from one kept d
 {
   "id": "led-red-5mm", "name": "Kingbright L-7113ID 5 mm red LED", "kind": "indicator",
   "vendor": "kingbright", "sku": "L-7113ID",
-  "needs":  [{"signal": "STATUS_LED", "pin": "A", "direction": "out"}],
+  "needs":  [{"signal": "STATUS_LED", "pin": "A", "direction": "in"}],
   "power":  [{"pin": "K", "rail": "ground", "direction": "in"}],
   "pin_order": ["A", "K"],
   "legs": {"A": "the anode, the longer leg", "K": "the cathode, the shorter leg, by the flat of the rim"},

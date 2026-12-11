@@ -368,6 +368,16 @@ class TheSignalsAreDerivedOnceTest(unittest.TestCase):
         self.assertTrue(any(name.startswith("BTNMODE_") for name in names), names)
         self.assertIn("MOTOR_IA", names)
 
+    def test_each_instance_says_who_drives_its_own_signal(self):
+        # P377: `directions` is keyed by the instance's own signal name, as the assigner knows it.
+        root, path = project(requirements={
+            "board": "firebeetle2-esp32s3",
+            "parts": [{"part": "tactile-button", "name": "OpenLid"}, {"part": "tactile-button", "name": "Mode"}]})
+        self.assertEqual(loader.directions(loader.load(path).parts), {"OPENLID_BUTTON": "out", "MODE_BUTTON": "out"})
+
+    def test_a_need_with_no_direction_gets_no_entry(self):
+        self.assertEqual(loader.directions([{"needs": [{"signal": "X"}, {"signal": "Y", "direction": "in"}]}]), {"Y": "in"})
+
     def test_the_requirements_own_signals_come_last(self):
         root, path = project(requirements={
             "board": "firebeetle2-esp32s3", "parts": ["l9110s-module"],
@@ -631,7 +641,7 @@ class TheBoardsOwnPullUpTest(unittest.TestCase):
 
     @staticmethod
     def button(wakes=False):
-        need = {"signal": "BUTTON", "pin": "A", "direction": "in", "needs": ["wake"] if wakes else []}
+        need = {"signal": "BUTTON", "pin": "A", "direction": "out", "needs": ["wake"] if wakes else []}
         return {"id": "tactile-button", "needs": [need],
                 "host_parts": [{"kind": "pullup", "pin": "A", "ohms": 10000, "internal_will_do": True, "why": "t"},
                                {"kind": "series", "pin": "A", "ohms": 330, "why": "t"}]}

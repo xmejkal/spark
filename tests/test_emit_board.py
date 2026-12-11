@@ -405,7 +405,7 @@ class ManyOfOnePartTest(unittest.TestCase):
     @staticmethod
     def button(instance=None):
         part = {"schema": 1, "id": "tactile-button", "name": "button", "kind": "button",
-                "needs": [{"signal": "BUTTON", "pin": "A", "direction": "in"}],
+                "needs": [{"signal": "BUTTON", "pin": "A", "direction": "out"}],
                 "power": [{"pin": "B", "rail": "ground", "direction": "in"}],
                 "pin_order": ["A", "B"], "pin_order_proof": {"verified": False, "source": "a test fixture"}, "footprint": "pushbutton",
                 "body_mm": {"width": 6, "height": 6, "verified": True, "source": "6x6"}}

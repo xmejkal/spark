@@ -74,27 +74,27 @@ def design_in(project):
     return part_list, notes
 
 
+def holds_level(part, need):
+    """Whether the record asks something to hold this need's pin: a pull-up or pull-down in `host_parts`, or one the firmware sets."""
+    pin = need.get("pin")
+    if need.get("bus") or not pin:  # a bus line is left out; only I2C has a pull rule (i2c_lines), so a pull asked on an SPI or I2S line is dropped
+        return False
+    return any(host.get("pin") == pin and host.get("kind") in ("pullup", "pulldown")
+               for host in part.get("host_parts") or []) or pin in part.get("_firmware_pulls", [])
+
+
 def declared_inputs(part_list):
     """
-    Every input pin the design's own records declare, as ["Component", "PIN"].
+    Every pin that must not float, as ["Component", "PIN"]: a pin whose level something must hold (`holds_level`).
 
-    `must_not_float` was written `[]` and stayed `[]`, so `compare_design` had no rule to apply
-    and answered that it compared nothing — on the RC car, on the irrigation controller, on every
-    project this tool has ever set up. An empty list and "nobody filled it in" were the same
-    thing on disk.
-
-    A record already says which of its pins are inputs, and an input that connects to nothing is
-    exactly the defect the rule exists for. Names come from the GENERATOR's own
-    `component_name`, so a rule is keyed by the string that actually reached the netlist — an
-    instance name is not a record id (`59b7a0b`).
+    `must_not_float` was written `[]` and stayed `[]`, so `compare_design` had no rule to apply and answered that it
+    compared nothing. A pin the board drives needs no resistor, so it is not listed (P377); a button's pin is, for its
+    pull-up, whichever way its `direction` points. Names come from the GENERATOR's own `component_name`, so a rule is keyed by the string that actually
+    reached the netlist: an instance name is not a record id (`59b7a0b`).
     """
     from spark.design import board_components
-    pins = []
-    for part in part_list:
-        for need in part.get("needs") or []:
-            if need.get("direction") == "in" and need.get("pin"):
-                pins.append([board_components.component_name(part), need["pin"]])
-    return sorted(pins)
+    return sorted([board_components.component_name(part), need["pin"]]
+                  for part in part_list for need in part.get("needs") or [] if holds_level(part, need))
 
 
 def firmware_pulled(part_list):
@@ -176,9 +176,9 @@ def rules_for(nets, part_list=()):
         "must_not_float": declared_inputs(part_list),
         "//must_not_float": ('Pins that must never be left floating, as ["Component", "PIN"] '
                              'pairs. An H-bridge input is the usual one: floating, it can turn '
-                             'both halves on. Seeded from every pin the design\'s own part '
-                             'records declare as an input — an empty list means the records '
-                             'declare none, not that nobody filled it in.'),
+                             'both halves on. Seeded from every pin whose part record asks a '
+                             'pull-up or pull-down for it (a pin the board drives is not one) '
+                             '— an empty list means the records ask for none, not that nobody filled it in.'),
         "pulled_by_firmware": firmware_pulled(part_list),
         "//pulled_by_firmware": ('Inputs the board\'s internal pull-up holds, set by the firmware with Pin.PULL_UP, '
                                  'so no resistor is on the board (P204). No netlist shows it, so check_all says it '

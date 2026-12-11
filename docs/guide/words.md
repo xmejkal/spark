@@ -64,6 +64,7 @@ Words for a check's kept answer ([P1209](https://github.com/xmejkal/spark/issues
 | passage index | the one derived SQLite file `<store>/index/passages.sqlite`, rebuilt by `--index-passages`; current when every source file still hashes to what it held, else older ([P1415](https://github.com/xmejkal/spark/issues/2032)). "Index" stands bare only in `index-passages`: git has the word | the records, which stay the truth; "stale" | `sourcing/passage_index.PassageIndexStore` |
 | retriever | one way to search the passage index, by the name `--retriever` takes: `keywords` today, embeddings later | a matcher, which ranks a need's offers | `sourcing/retriever.RETRIEVERS` |
 | pin map, use | the pin map is `firmware/pins.py`; a use is one pin name at one file and line, compared by `PinMapUses` (`pin_map_uses.py`), whose kept data `checks_reading.missing_pin_line` reads | "pin name" (a part's pin), "unseen" | `PinMapUses`, `data.pin_map` |
+| direction | who drives a signal's line, from the part's side (P377): `out` the part, `in` the board, `bidirectional` both. `pins.py` says it in words beside the pad. `power[].direction` is a different thing: `in` joins a rail | the GPIO's mode (`Pin.IN`, `Pin.OUT`), which is the firmware's choice | `loader.directions`, `pin_assigner.DIRECTION_WORDS` |
 | grey | the page's `muted` style of the simulation line, `guide.simulation.grey` | a status | `checks_reading.simulation_of` |
 
 Git's two words for a file differ (P1150). "Held" is `ProjectCommit.held_as_is`: in HEAD and the same on disk. "Tracked" is git's

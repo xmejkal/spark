@@ -10,7 +10,7 @@
     {
       "signal": "STATUS_LED",
       "pin": "A",
-      "direction": "out",
+      "direction": "in",
       "note": "A GPIO drives the anode HIGH through the series resistor in host_parts; the cathode goes to ground, so the LED is lit when the pin is 1. Never connect the anode straight to the pin: with no resistor the only limit is the GPIO's own drive, far past this part's 30 mA DC maximum."
     }
   ],

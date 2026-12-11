@@ -187,7 +187,7 @@ def need_problems(part, validation):
         if not need.get("signal"):
             problems.append("%s has no signal" % where)
         if need.get("direction") not in ("in", "out", "bidirectional", None):
-            problems.append("%s direction is %r; expected in, out or bidirectional" % (where, need.get("direction")))
+            problems.append("%s direction is %r; expected in, out or bidirectional, from the part's side" % (where, need.get("direction")))
         bus = need.get("bus")
         if bus and bus not in BUSES:
             problems.append("%s is on bus %r, which is not a bus this knows: %s" % (where, bus, ", ".join(BUSES)))
