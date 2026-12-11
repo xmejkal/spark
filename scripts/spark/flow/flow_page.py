@@ -22,7 +22,8 @@ from spark.flow.page_sections import (WIRING, DeveloperHtmlFold, FreshHtmlLine, 
                                       PartsHtmlFold, PicturesHtmlFold, StandsAtHtmlLine, StationsHtmlLine, TitleHtmlHeading,
                                       WiringHtmlFold, _text)
 from spark.flow.flow_codes import effect_lines, quoted
-from spark.flow.phase_readers import MARKS, pick_need
+from spark.flow.parts_reader import pick_need
+from spark.flow.phase_readers import MARKS
 from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
 from spark.core.zone_time import MONTHS
 
