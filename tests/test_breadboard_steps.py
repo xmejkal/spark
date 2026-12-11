@@ -336,7 +336,7 @@ class ThePointRoleTest(unittest.TestCase):
         record = dict(read.built.parts[0], power=[{"pin": "GND", "rail": "logic", "direction": "in"}])
         with self.assertRaises(SparkError) as stopped:
             wiring(read.built.board, read.circuit, [record], read.resistors, sheet.BOARD_COMPONENT)
-        self.assertIsInstance(stopped.exception, planned_layout.REFUSALS)
+        self.assertIsInstance(stopped.exception, sheet.REFUSALS)
         self.assertEqual(planned_layout.refusal_code(stopped.exception), "power_joined_to_ground")
 
     def test_an_end_whose_record_says_nothing_makes_the_role_not_known(self):

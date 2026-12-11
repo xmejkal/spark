@@ -48,8 +48,8 @@ How physics treats each null today:
   `volts` fact states the rail.
 - A null `served_by_pour` is read as false.
 - A null `capacitor_chemistry` is derated as unknown (2x).
-- A null `i2c_hz` on a board with an I²C bus named by nets makes physics could-not-run. So does a pull-up of 0 ohm or
-  with no value: a pull-up is a resistor with an end on a power net, as rules-vs-netlist counts it (P1610).
+- A null `i2c_hz` on a board with an I²C bus named by nets makes physics could-not-run.
+- A pull-up of 0 ohm or with no value makes that line could-not-run (P1610).
 - With a bus named by nets that carries a pull-up, a null `i2c_bus_capacitance_pf` crashes `check_physics.py`
   (exit 1; check_all shows physics could-not-run with the TypeError; P107).
 - An absent `i2c_bus_capacitance_pf` key is taken as 50 pF without a word (P107), so never delete a null.
