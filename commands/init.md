@@ -44,9 +44,7 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/init_project.py --project . --board '<id>'
 With such a board it prints the same words after `wrote active.json` (`board <id>: stops at the footprint stage
 (P121): its board file lacks …`) and writes the file all the same.
 
-**After a build, run it again with `--force`:** it names the rails from the built board and keeps every answer
-already in rules.json. Without `--force` it leaves an existing rules.json alone, names no rail, and still prints
-`named N rail(s)` ([P137](https://github.com/xmejkal/spark/issues/71)).
+**After a build:** the build names the rails itself when rules.json names none, so init need not run again ([P1872](https://github.com/xmejkal/spark/issues/2685)). Run it again with `--force` only for a design whose nets changed: it names the rails from the built board and keeps every answer already in rules.json. Without `--force` it leaves an existing rules.json alone, names no rail, and still prints `named N rail(s)` ([P137](https://github.com/xmejkal/spark/issues/71)).
 
 ```
 ${CLAUDE_PLUGIN_ROOT}/scripts/init_project.py --project . --board '<id>' --force

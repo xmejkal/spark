@@ -237,6 +237,8 @@ BUILD_MESSAGE = ("Saves its files in this project: the board file and its footpr
                  "and PCB pictures, the wiring sheet and its record, the breadboard picture, the Wokwi drawing "
                  "breadboard.json when Wokwi has a part for each part drawn, the pin map your firmware imports, the "
                  "simulation files, the build record in .spark/build.json and this page.")
+RAILS_MESSAGE = ("Names the power lines (rails) and the other rules in .spark/rules.json from this board, because it names none "
+                 "yet. You fill in their numbers later.")
 REPLACE_MESSAGE = ("A board file spark wrote is replaced, and the old one is kept in .spark/previous. A board file you "
                    "changed is left alone.")
 #: A refused parts list builds nothing: kept_files keeps the earlier sheet, drawings (P1093) and pin map (P1109).

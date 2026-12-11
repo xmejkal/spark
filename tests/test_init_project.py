@@ -222,6 +222,13 @@ class WithoutABuiltDesignTest(unittest.TestCase):
         rules = json.loads((root / ".spark" / "rules.json").read_text())
         self.assertEqual(rules["physics"]["rails"], {})
 
+    def test_it_says_that_the_build_names_the_rails(self):
+        # P1872: the old line sent a person to run init again
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            init_project.main(["--project", str(Path(tempfile.mkdtemp()))])
+        self.assertIn("\n  no built design found, so the rails are empty: the build names them\n", out.getvalue())
+
     def test_a_directory_that_does_not_exist_is_refused(self):
         self.assertEqual(init_project.main(["--project", "/nonexistent/project"]),
                          init_project.EXIT_COULD_NOT_RUN)
@@ -1243,6 +1250,103 @@ class TheDryRunTest(unittest.TestCase):
         self.assertEqual((code, [item["code"] for item in envelope["problems"]], envelope["next"]),
                          (1, ["nothing_to_do"], []))
         self.assertEqual(self.tree(self.root), before)
+
+
+class TheBuildSeedsTheRulesTest(unittest.TestCase):
+    """P1872: a build names the rails (and fills the empty lists, as init does) when `.spark/rules.json` names no rail."""
+
+    def a_project(self, rules, nets=("GND", "V33", "SDA"), requirements=True):
+        root = a_project(nets)
+        (root / ".spark").mkdir()
+        (root / ".spark" / "rules.json").write_text(json.dumps(rules))
+        if requirements:
+            (root / "a.requirements.json").write_text(json.dumps({"board": "firebeetle2-esp32s3", "parts": ["l9110s-module"]}))
+        return root
+
+    def rules_file(self, root):
+        return root / ".spark" / "rules.json"
+
+    def test_empty_rails_are_named_from_the_nets_and_the_empty_lists_are_filled(self):
+        root = self.a_project(project_setup.rules_for([], []))
+        was = json.loads(self.rules_file(root).read_text())
+        self.assertTrue(project_setup.has_no_rails(root))
+        names, notes = project_setup.seed_rules(root)
+        written = json.loads(self.rules_file(root).read_text())
+        self.assertEqual((names, notes), (["GND", "V33"], []))
+        self.assertEqual(sorted(written["physics"]["rails"]), ["GND", "V33"])
+        self.assertTrue(all(value is None for rail in written["physics"]["rails"].values()
+                            for key, value in rail.items() if not key.startswith("//")))
+        self.assertEqual(written["i2c_buses"], ["SDA"])  # the net SDA is a bus, so it is no rail
+        self.assertEqual(written["must_not_float"], [["L9110sModule", "AIA"], ["L9110sModule", "AIB"]])
+        self.assertEqual(written["physics"].get("i2c_hz"), was["physics"].get("i2c_hz"))
+        self.assertFalse(project_setup.has_no_rails(root))
+
+    def test_a_person_s_values_and_stated_rails_are_kept_and_the_bytes_do_not_change(self):
+        root = self.a_project({"physics": {"rails": {"V33": {"max_current_a": 0.5}}}})
+        before = self.rules_file(root).read_bytes()
+        self.assertEqual((project_setup.has_no_rails(root), project_setup.seed_rules(root)), (False, ([], [])))
+        self.assertEqual(self.rules_file(root).read_bytes(), before)
+
+    def test_a_person_s_value_in_a_file_with_no_rail_is_kept(self):
+        root = self.a_project({"physics": {"rails": {}, "i2c_hz": 400000}, "must_not_float": [["X", "A"]]})
+        project_setup.seed_rules(root)
+        written = json.loads(self.rules_file(root).read_text())
+        self.assertEqual((written["physics"]["i2c_hz"], written["must_not_float"]), (400000, [["X", "A"]]))
+
+    def test_no_rules_file_is_none_and_none_is_made(self):
+        root = a_project()
+        self.assertEqual((project_setup.has_no_rails(root), project_setup.seed_rules(root)), (False, ([], [])))
+        self.assertFalse(self.rules_file(root).exists())
+
+    def test_two_built_designs_seed_nothing(self):
+        root = self.a_project(project_setup.rules_for([], []))
+        (root / "dist" / "board" / "circuit.json").rename(root / "dist" / "a.json")  # the first pattern holds one board, so two in `dist/*/` are the case
+        for name in ("a", "b"):
+            (root / "dist" / name).mkdir()
+            (root / "dist" / name / "circuit.json").write_text(json.dumps([{"type": "source_net", "name": "V5"}]))
+        before = self.rules_file(root).read_bytes()
+        self.assertEqual(project_setup.seed_rules(root), ([], []))
+        self.assertEqual(self.rules_file(root).read_bytes(), before)
+
+    def test_a_rules_file_that_is_no_json_object_is_left_alone(self):
+        for text in ("[1, 2]", "{broken", "3"):
+            root = self.a_project({})
+            self.rules_file(root).write_text(text)
+            self.assertEqual((project_setup.has_no_rails(root), project_setup.seed_rules(root)), (False, ([], [])), text)
+            self.assertEqual(self.rules_file(root).read_text(), text)
+
+    def test_a_physics_that_is_no_object_is_left_alone_on_every_build(self):
+        root = self.a_project({"physics": "see the wiki"})
+        before = self.rules_file(root).read_bytes()
+        self.assertEqual((project_setup.has_no_rails(root), project_setup.seed_rules(root)), (False, ([], [])))
+        self.assertEqual(self.rules_file(root).read_bytes(), before)
+
+    def test_a_missing_physics_names_no_rail(self):
+        root = self.a_project({"i2c_buses": []})
+        self.assertTrue(project_setup.has_no_rails(root))
+        self.assertEqual(project_setup.seed_rules(root)[0], ["GND", "V33"])
+
+    def test_nets_that_are_all_buses_name_no_rail_and_write_nothing(self):
+        root = self.a_project(project_setup.rules_for([], []), nets=("SDA", "SCL"))
+        before = self.rules_file(root).read_bytes()
+        self.assertEqual(project_setup.seed_rules(root), ([], []))
+        self.assertEqual(self.rules_file(root).read_bytes(), before)
+
+    def test_a_requirements_file_that_would_not_read_is_a_note(self):
+        root = self.a_project(project_setup.rules_for([], []), requirements=False)
+        (root / "bad.requirements.json").write_text("{broken")
+        names, notes = project_setup.seed_rules(root)
+        self.assertEqual(names, ["GND", "V33"])
+        self.assertEqual(len(notes), 1)
+        self.assertIn("bad.requirements.json could not be read", notes[0])
+
+    def test_the_physics_check_no_longer_says_the_rails_are_not_stated(self):
+        root = self.a_project(project_setup.rules_for([], []))
+        project_setup.seed_rules(root)
+        circuit = json.loads((root / "dist" / "board" / "circuit.json").read_text())
+        rules = json.loads(self.rules_file(root).read_text())
+        self.assertNotIn("rails-not-stated", [finding.rule for finding in physics_check.run(circuit, rules)])
+
 # --- end MVP ---
 
 

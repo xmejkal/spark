@@ -92,6 +92,11 @@ class SurfaceKind:
         `asked` the board does not hold (P1507, P1566). A kind that searches gives the names, and a kind that does not reads no hole."""
         return []
 
+    def stale(self, project):
+        """(notes, next steps), none here: a kind that keeps no file of its own beside the scene. The breadboard's says when its sheet is out of date,
+        with the build as the next step (P1966)."""
+        return [], []
+
     def moves_not_kept(self, plan):
         """None: a kind whose notes are no move of the person's that it did not keep."""
         return []

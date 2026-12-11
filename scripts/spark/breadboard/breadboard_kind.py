@@ -17,6 +17,8 @@ from spark.core.codes import BAD_ARGUMENT
 from spark.core.errors import SparkError
 from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
 from spark.core.result import Finding
+from spark.flow import sheet_reading
+from spark.flow.offer_steps import build_step
 from spark.layout.layout_codes import join_subject
 from spark.layout.label_placer import LightBox
 from spark.layout.surface_kind import Rebuild, Setting, SurfaceKind
@@ -41,6 +43,10 @@ PLAN_STOPPED_FIX = "wire from the steps in breadboard.md: spark draws no layout 
 NOT_REBUILT = ("show-layout draws this edit already; the sheet's files (breadboard.md, breadboard.svg and the Wokwi "
                "diagram) are not rebuilt until the build runs")
 REBUILD_HEADLINE = ", the next build draws the sheet"
+#: The note of a kept sheet that is out of date (P1966), in the chat's words and the --web page's.
+SHEET_STALE_CODE = "sheet_stale"
+SHEET_STALE = "The wiring sheet is out of date. Build the board again."
+SHEET_STALE_ON_PAGE = "The wiring sheet is out of date. Press Build the board."
 
 
 
@@ -174,6 +180,12 @@ class BreadboardSurfaceKind(SurfaceKind):
     def rebuild_notes(self):
         """The sheet's files are drawn by the next build, not by show-layout."""
         return Rebuild([{"subject": "breadboard.md", "sentence": NOT_REBUILT}], REBUILD_HEADLINE)
+
+    def stale(self, project):
+        if not sheet_reading.why_sheet_stale(project):
+            return [], []
+        return ([{"subject": sheet.SHEET, "code": SHEET_STALE_CODE, "sentence": SHEET_STALE, "sentence_on_page": SHEET_STALE_ON_PAGE}],
+                [build_step(project)])
 
     def moves_not_kept(self, plan):
         """Each of its notes is a move or an edit that a rebuild did not keep."""

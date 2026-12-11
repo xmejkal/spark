@@ -171,13 +171,15 @@ test("only Claude Desktop's bridge has Tell Claude's sendMessage, so the browser
 function fakeDocument(host?: string) {
   const note = { textContent: "the App's words", dataset: { onPage: "the page's words" } as Record<string, string> };
   const journey = { textContent: "", dataset: { scenarioNoneFound: "the App's row", scenarioNoneFoundOnPage: "the page's row", other: "x" } as Record<string, string> };
-  return { note, journey, doc: { body: { dataset: host ? { host } : {} }, querySelectorAll: () => [note, journey] } as any };
+  const classes: string[] = [];
+  return { note, journey, classes, doc: { body: { dataset: host ? { host } : {}, classList: { add: (name: string) => classes.push(name) } }, querySelectorAll: () => [note, journey] } as any };
 }
 
 test("a body marked as a page gets the page's words in each data-on-page element", () => {
-  const { note, doc } = fakeDocument("page");
+  const { note, classes, doc } = fakeDocument("page");
   applyPageWords(doc);
   expect(note.textContent).toBe("the page's words");
+  expect(classes).toEqual(["web-page"]); // P1967: the style rule of the page keys on it
 });
 
 test("a body marked as a page gets each data-<key>-on-page in the place of data-<key>, and no other key changes (P1791)", () => {
