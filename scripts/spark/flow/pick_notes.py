@@ -6,13 +6,15 @@ part (P1136). Also a pick's words: a board's own part that serves a need (`own_p
 which puts them on the pick's Offer; the page, `flow.py show` and `--json` give them as they are, and none decides again.
 """
 
-from spark.design import need_requirements
+from spark.design import need_requirements, needs
 from spark.flow import flow_codes
 from spark.sourcing import matching
 
 # --- MVP ---
 #: The verb of the need a board serves (`needs`' board need): a board is a plausible pick for it whatever its words.
 COMPUTE = "compute"
+#: A refused pick's note of this project's own pieces, after `flow_codes.HELD_BY` (the CLI text of `--match` says the same words).
+HELD_HERE = ", %s held by this project"
 
 
 def pick_id_of(candidate):
@@ -31,6 +33,18 @@ def is_plausible(need, candidate):
     if need["does"] == COMPUTE and candidate["kind"] == "board":
         return True
     return bool(candidate["what_matches"]) or candidate["score"] > 0
+
+
+def to_get_says(need, entries):
+    """The line (TO_GET_MESSAGE) a `need` says when a pick of it is a part the person owns none of (`needs.owned`, the tally's
+    rule, P1869): a record-less drawer entry at 0 too, though the needs screen offers it no candidate; [] when each pick is owned."""
+    return [] if all(needs.owned(pick, entries) for pick in need.get("pick") or []) else [flow_codes.TO_GET_MESSAGE]
+
+
+def held_words(candidate):
+    """What a refused pick says of who holds its part: the other projects (`held_by`), then this project's pieces (`held_here`)."""
+    others = flow_codes.HELD_BY % ", ".join(candidate["held_by"]) if candidate["held_by"] else ""
+    return others + (HELD_HERE % candidate["held_here"] if candidate.get("held_here") else "")
 
 
 def own_part_of(need, candidate):

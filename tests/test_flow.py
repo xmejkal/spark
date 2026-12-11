@@ -1924,7 +1924,7 @@ class TheReviewRoundTest(FlowTest):
         # P976: the refused pick is no offer; the says line counts it (x-held is refused too)
         self.assertNotIn("pick:wet:x-two", offers(said, "parts"))
         # P991 review: each refused pick is named with who else holds it
-        self.assertIn("Not shown for wet, refused: %s; “A soil probe” (none free, held by other).%s" % (HELD, LIST), need_says(said, "wet"))  # P1869: free is what no project holds, this one too
+        self.assertIn("Not shown for wet, refused: %s; “A soil probe” (none free, held by other, 1 held by this project).%s" % (HELD, LIST), need_says(said, "wet"))  # P1869 PR 3: the line says this project's piece too
 
     def test_a_first_pick_frees_a_hold_given_by_hand_and_names_no_old_pick(self):
         (self.home / "drawer" / "many.json").write_text(json.dumps({"schema": 1, "label": "a bag of probes", "count": "many",
@@ -2142,6 +2142,11 @@ class ThePickNotesTest(FlowTest):
     OWED, BROKEN = "Spark needs more facts about it: ask Claude.", "Its record is broken: ask Claude."
     NO_STANCE, UNSURE = "Spark cannot simulate this part yet.", "You may not have it: check your drawer."
 
+    def test_a_refused_pick_names_the_other_holders_then_this_project_s_own_pieces(self):
+        from spark.flow.pick_notes import held_words  # P1869
+        self.assertEqual([held_words({"held_by": by, "held_here": here}) for by, here in (([], 0), (["a", "b"], 0), ([], 2), (["a"], 1))],
+                         ["", ", held by a, b", ", 2 held by this project", ", held by a, 1 held by this project"])
+
     def notes(self, without=(), entry=None, **changed):
         """The notes of the pick of x-led for a light need: spark's red LED in the catalog without the keys `without` and
         with `changed`, owned once by a drawer entry with the fields `entry`, so it is offered first."""
@@ -2332,6 +2337,35 @@ class ThePartsNeedsTest(FlowTest):
         self.assertEqual([have_of({"owned": owned}) for owned in (1, "many", "unknown", 0)],
                          ["in your drawer", "in your drawer", "in your drawer", "to get"])
         self.assertEqual(have_of({"owned": 1, "held_here": 1}), "yours")
+
+    TO_GET = "You have none, so it goes on the list to get."
+
+    def pick_lines(self, pick):
+        """The lines of the one need `soil` that picks `pick`, and the parts phase's status (P1869)."""
+        said, _ = show(with_needs(Path(tempfile.mkdtemp()) / "plant-alarm", [
+            {"id": "soil", "does": "sense", "what": "soil-moisture", "pick": [pick]}]))
+        return need_says(said, "soil"), statuses(said)["parts"]
+
+    def test_a_pick_you_own_none_of_says_to_get_under_its_need_and_the_phase_stays_ok(self):
+        self.a_part("x-none", {"count": 0})
+        self.assertEqual(self.pick_lines({"part": "x-none"}), ([self.TO_GET], "ok"))
+
+    def test_a_pick_you_own_says_nothing_of_getting_it(self):
+        for part in ("x-many", "x-held"):  # many is owned, and so are 3 held by another project
+            lines, status = self.pick_lines({"part": part})
+            self.assertNotIn(self.TO_GET, lines)
+            self.assertEqual(status, "ok")
+
+    def test_a_pick_of_a_drawer_entry_with_no_record_at_0_says_to_get_though_the_needs_screen_offers_none(self):
+        # PR 2's review: offers.py gives no candidate for it, so the needs screen has no `to_get`; the home reads the drawer
+        (self.home / "drawer" / "gone.json").write_text(json.dumps({"schema": 1, "label": "a spent probe", "count": 0,
+                                                                   "function": [{"does": "sense", "what": "soil-moisture"}]}))
+        self.assertEqual(self.pick_lines({"entry": "gone"}), ([self.TO_GET], "ok"))
+
+    def test_a_held_part_at_0_is_to_get_in_the_pick_offer_as_on_the_sheet(self):
+        # P1869 refuter fix 1: held here, owned none: the sheet says to get, so the offer's `have` does too
+        self.assertEqual(have_of({"owned": 0, "held_here": 1}), "to get")
+        self.assertEqual(have_of({"owned": "many", "held_here": 1}), "yours")
 
     def test_each_pick_offer_says_what_you_have_of_its_part_and_any_other_offer_nothing(self):
         self.a_part("x-none")

@@ -17,7 +17,7 @@ from spark.firmware import firmware_codes
 from spark.firmware.project_image import DeployError, ProjectImage
 from spark.flow import checks_reading, deploy_reading, flow_codes, offer_steps
 from spark.flow.no_model import skipped_simulation_line, stops_only_for_no_model
-from spark.flow.pick_notes import candidate_label, is_plausible, own_part_of, part_words, pick_id_of, pick_notes
+from spark.flow.pick_notes import candidate_label, is_plausible, own_part_of, part_words, pick_id_of, pick_notes, to_get_says, held_words
 from spark.records import record_kind, records_codes, store
 from spark.records.brief import Brief
 from spark.core.errors import CodedMessageError
@@ -224,10 +224,9 @@ def counted_words(count, words):
 
 def refused_part(candidate):
     """A pick its own part refuses, as the says line names it (P991 review, the PO: "even if taken"): its name, none or
-    too few free, and the other projects that hold it (`held_by`)."""
-    held = flow_codes.HELD_BY % ", ".join(candidate["held_by"]) if candidate["held_by"] else ""
+    too few free, and who holds it: the other projects (`held_by`), then this one (`held_here`)."""
     return flow_codes.REFUSED_PART % (candidate_label(candidate),
-                                      flow_codes.NONE_FREE if candidate["free"] == 0 else flow_codes.TOO_FEW_FREE, held)
+                                      flow_codes.NONE_FREE if candidate["free"] == 0 else flow_codes.TOO_FEW_FREE, held_words(candidate))
 
 
 def left_out_lines(need, more, refused):
@@ -376,7 +375,7 @@ class PartsReader(PhaseReader):
         for need in open_needs:
             offered, lines = need_picks(project, need, plan, listed)
             picks += offered
-            parts.append(PartsNeed(need["need"], picked_names(plan, need), lines))
+            parts.append(PartsNeed(need["need"], picked_names(plan, need), lines + to_get_says(need, plan.entries)))
         return self.phase(status, said, picks, parts)
 
 

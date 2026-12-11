@@ -123,7 +123,7 @@ the need's plausible candidates in the order of `parts.py --match`: each holds t
 the matcher. A board is plausible for a `compute` need whatever its words. The need's current pick is never offered,
 even when it is stored as the drawer entry of its record. Nor is a pick that the pick itself refuses
 (`needs.PickPlan`): too few of the part are free. One line of the need's `says` (in `needs`) counts the rest and names each refused
-pick, with "none free" or "too few free" and the other projects that hold it (P991's review), such as `Not shown for
+pick, with "none free" or "too few free" and who holds it, other projects and this one (P991, P1869), such as `Not shown for
 board: 3 more picks; refused: “DFRobot FireBeetle 2 ESP32-C6” (none free, held by p934-epaper). Claude can list them
 with parts.py --match.` Two refused picks have "; " between them. A count of 0 is left out.
 A need with candidates and none plausible gets no offers and the line `No pick fits <need> by its words. Ask Claude to
