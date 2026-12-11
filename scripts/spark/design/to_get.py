@@ -1,7 +1,7 @@
 """
 The list to get (P1900, #2723): the picks whose part you own none of (`needs.owned`, the tally's rule), and every sentence
 about them. A pick's preview asks the question of each (`question`); `--pick … --owned N` is its answer "I have N"
-(`owned_pick`). P1901's shopping list reads `picks`.
+(`owned_pick`). P1901's shopping list reads `rows`.
 """
 
 import shlex
@@ -23,14 +23,24 @@ TO_GET_MESSAGE = "You have none yet, so it goes on the list to get. Say when you
 LINE = "To get: %s. On the needs screen, open the need and press “I have this part now” when you have it."
 
 
+def unowned(picks, entries):
+    """The `picks` (each {kind: id}) whose part the drawer `entries` holds none of: the one rule of the list to get."""
+    return [pick for pick in picks if not needs.owned(pick, entries)]
+
+
 def picks(listed, entries):
     """[(need id, pick)] of each pick of the needs `listed` whose part the drawer `entries` holds none of."""
-    return [(need["id"], pick) for need in listed for pick in need.get("pick") or [] if not needs.owned(pick, entries)]
+    return [(need["id"], pick) for need in listed for pick in unowned(need.get("pick") or [], entries)]
 
 
-def line(plan):
-    """LINE naming each part to get of the pick plan `plan` once, by its name; "" with none."""
-    names = dict.fromkeys(plan.name_of(next(iter(pick.values()))) for _, pick in picks(plan.current, plan.entries))
+def rows(plan):
+    """{need, pick, name} of each pick to get of the pick plan `plan`, the part by its name: the tally's `to_get`."""
+    return [{"need": need_id, "pick": pick, "name": plan.name_of(next(iter(pick.values())))} for need_id, pick in picks(plan.current, plan.entries)]
+
+
+def line(getting):
+    """LINE naming each part of the `rows` `getting` once; "" with none."""
+    names = dict.fromkeys(row["name"] for row in getting)
     return LINE % ", ".join(names) if names else ""
 
 

@@ -38,7 +38,8 @@ class TallyCost(AnswerOperation):
         unpicked = [need["id"] for need in listed if not need.get("pick")]  # C-2: the picks are counted against the needs they serve
         reused = [event for event in history if event.get("event") == "reused" and event.get("project") == name]
         from_store = sum(1 for need_id, pick in picks if dict({"event": "reused", "project": name, "need": need_id}, **pick) in reused)
-        getting, getting_line = to_get.picks(listed, plan.entries), to_get.line(plan)  # P1900: the list to get, by the one rule
+        getting = to_get.rows(plan)  # P1900: the list to get, by the one rule, named once
+        getting_line = to_get.line(getting)
         owned = len(picks) - len(getting)
         try:
             counted, unchecked = run_cost.cost([event for event in history if event.get("event") == "step"], name), []
@@ -52,8 +53,7 @@ class TallyCost(AnswerOperation):
                        "picks_line": run_cost.picks_line(len(picks), from_store, owned), "work_line": run_cost.work_line(counted),
                        "gloss": run_cost.gloss(counted), "needs": len(listed), "needs_picked": len(listed) - len(unpicked),
                        "needs_line": needs_said,  # P1731: the page's picks sentence, its work fold and the meter's label
-                       "to_get": [{"need": need_id, "pick": pick, "name": plan.name_of(next(iter(pick.values())))} for need_id, pick in getting],
-                       "to_get_line": getting_line},
+                       "to_get": getting, "to_get_line": getting_line},
                       ["  " + said, "  " + needs_said] + ["  " + glossed for glossed in run_cost.gloss(counted)]
                       + ["  " + item["sentence"] for item in unchecked] + (["  " + unreadable] if unreadable else [])
                       + ([] if built else ["  not built yet — check_spine records it when the chain runs end to end, and a board-only build records none"])

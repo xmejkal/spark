@@ -67,7 +67,7 @@ class OwnedPick:
                 self.refused(pick_id, OWNED_LABEL_TAKEN, printable(item["label"]), change["entry"], pick_id)
             elif change["shelve"]:
                 self.shelving(pick_id, item, change["shelve"][1])
-        self.changes, self.entries = (changes, drawer.after(self.pick_plan.entries, changes)) if not self.problems else ([], self.pick_plan.entries)
+        self.changes, self.entries = (changes, drawer.applied(self.pick_plan.entries, changes)) if not self.problems else ([], self.pick_plan.entries)
         return self
 
     def refused(self, subject, words, *values, fix_with=None):

@@ -365,7 +365,7 @@ def plan_set(items, project=None):
     return changes, questions, problems
 
 
-def after(entries, changes):
+def applied(entries, changes):
     """The drawer `entries` with each change's `after` laid over its entry, as `apply` would write it (P1124, P1900)."""
     return dict(entries, **{change["entry"]: change["after"] for change in changes})
 

@@ -1,4 +1,4 @@
-"""P1900 #2723: the list to get, the picks whose part you own none of (`to_get.picks`), and its line (`to_get.line`)."""
+"""P1900 #2723: the list to get, the picks whose part you own none of (`to_get.picks`), and its rows and line (`to_get.rows`, `to_get.line`)."""
 
 import json
 import os
@@ -39,11 +39,11 @@ class TheListToGetTest(unittest.TestCase):
         self.assertEqual(to_get.picks(plan.current, plan.entries), [("soil", {"part": "x-gas"}), ("air", {"part": "x-gas"})])
 
     def test_line_names_each_part_once_by_its_name(self):
-        self.assertEqual(to_get.line(needs.PickPlan(self.project)), to_get.LINE % "A gas sensor")
+        self.assertEqual(to_get.line(to_get.rows(needs.PickPlan(self.project))), to_get.LINE % "A gas sensor")
 
     def test_line_is_empty_when_every_pick_is_owned(self):
         (self.home / "drawer" / "gas.json").write_text(json.dumps({"schema": 1, "label": "gas", "count": 1, "is": {"part": "x-gas"}}))
-        self.assertEqual(to_get.line(needs.PickPlan(self.project)), "")
+        self.assertEqual(to_get.line(to_get.rows(needs.PickPlan(self.project))), "")
 
 
 if __name__ == "__main__":

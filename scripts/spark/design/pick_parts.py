@@ -32,15 +32,15 @@ OWNED_HELP = ("with --pick of one part you own none of: you have N, the drawer g
 ASK_LINE = "  ask the person: %s — on “I have N”: %s; on “I will order it”: keep the pick as it is"
 
 
-def kept_picks(after, asked, plan, written, asking):
+def kept_picks(after, asked, plan, written, ask_for):
     """The answer's row of each need the pick names: its picks, its "Kept: …" on the page after a write (P1731), and on a
-    preview that answers no question (`asking`, the project, else None) the question of a part you own none of (P1900)."""
+    preview that answers no question (`ask_for`, the project, else None) the question of a part you own none of (P1900)."""
     missing = {}
-    for need_id, pick in to_get.picks(after, plan.entries) if asking else ():
+    for need_id, pick in to_get.picks(after, plan.entries) if ask_for else ():
         missing.setdefault(need_id, pick)
     return [dict({"need": need["id"], "pick": need.get("pick") or []}, **(
         {"says_on_page": PAGE_KEPT_PICK % ", ".join(plan.name_of(next(iter(one.values()))) for one in need["pick"])} if written and need.get("pick") else {}),
-                 **({"owned_question": to_get.question(plan, asking, need["id"], missing[need["id"]])} if need["id"] in missing else {}))
+                 **({"owned_question": to_get.question(plan, ask_for, need["id"], missing[need["id"]])} if need["id"] in missing else {}))
             for need in after if need["id"] in asked]
 
 

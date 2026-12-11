@@ -186,7 +186,7 @@ class MoveHold(Operation):
         release = release_picks(held.name, held.current, held.entries,
                                 lambda pick: wanted is not None and needs.as_record(pick, held.known, held.entries) == wanted)
         before = self.needs.read(target)
-        picked, changes, events, notes, problems = self.needs.plan_pick(target, [(need, pick_id)], entries=drawer.after(held.entries, release.changes))
+        picked, changes, events, notes, problems = self.needs.plan_pick(target, [(need, pick_id)], entries=drawer.applied(held.entries, release.changes))
         sides = (MoveSide(names[0], source, unpicked(held.current, release.after), release.released, out_of_date(source)),
                  MoveSide(names[1], target, unpicked(before, picked), needs.released_holds(changes, names[1]), out_of_date(target)))
         listed = store.find_listed_name(target) is not None

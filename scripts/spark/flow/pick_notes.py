@@ -37,9 +37,9 @@ def is_plausible(need, candidate):
 
 
 def to_get_says(need, entries):
-    """The line (`to_get.TO_GET_MESSAGE`) a `need` says when a pick of it is a part the person owns none of (`to_get.picks`,
+    """The line (`to_get.TO_GET_MESSAGE`) a `need` says when a pick of it is a part the person owns none of (`to_get.unowned`,
     the tally's rule, P1869, P1900): a record-less drawer entry at 0 too, though the needs screen offers it no candidate; [] when each pick is owned."""
-    return [to_get.TO_GET_MESSAGE] if to_get.picks([dict(need, id=need["need"])], entries) else []  # `need` is a row of `needs.match`
+    return [to_get.TO_GET_MESSAGE] if to_get.unowned(need.get("pick") or [], entries) else []
 
 
 def held_words(candidate):
