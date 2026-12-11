@@ -575,7 +575,7 @@ class TheBuildAreaTest(unittest.TestCase):
     BUILD = ROOT / "scripts" / "spark" / "build"
     #: The modules of the area, by the names of its page (`areas/build.md`).
     MODULES = ["ai_files", "board_alone_input", "board_engine", "build_board", "build_codes", "build_operations", "build_record",
-               "build_service", "ignore_list", "kept_files", "kept_traces", "pour_contact", "project_init", "project_setup", "requirements_build",
+               "build_service", "ignore_list", "kept_files", "kept_traces", "pour_contact", "project_init", "project_refusals", "project_setup", "requirements_build",
                "spark_section", "stage_help_table", "stages"]
     #: Each CLI's own top-level functions: `main` alone, since P804 `check_spine.py`'s too (`render` and the keep step moved to
     #: `build_board`). A library function back in a CLI, under any name, fails the check.
