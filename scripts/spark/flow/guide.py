@@ -21,8 +21,10 @@ from spark.flow import checks_reading, deploy_reading, flow_codes, page_words, w
 from spark.flow.no_model import stops_only_for_no_model
 from spark.flow.offer_steps import FREE_CHECK_WHY, add_surface_step, layout_step, needs_step
 from spark.layout.layout_edits import LayoutRecordError, read_layout_edits
+from spark.records.brief import NAME_KEY, Brief
 from spark.flow.phase_readers import MARKS, REQUIREMENTS_FILE, counted, is_built, read_requirements, set_aside
 from spark.core.errors import CodedMessageError
+from spark.core.replies import REPLIES_FILE, RepliesStore
 from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
 
 # --- MVP ---
@@ -36,7 +38,7 @@ NO_IMAGE_FACT = ImageFact(None, None)
 UNREADABLE_FACT = ImageFact(None, firmware_codes.LOG_UNREADABLE)
 #: What the image's runs say that leaves the simulate open: a run failed on it, firmware changed after it, or none ran.
 OPEN_IMAGE_FACTS = (flow_codes.RUN_FAILED, flow_codes.IMAGE_OLDER, flow_codes.IMAGE_UNTESTED)
-#: The now phases after the wiring sheet, where NOW says the design checks' text while no check-design record is current (P1341), or the current one found problems (P1795).
+#: The now phases after the wiring sheet, where NOW says the design checks' text while no check-design record is current (P1341), or the current one found problems (P1795) or could not look (P1827).
 NOWS_WITH_DESIGN_CHECKS = (flow_codes.FIRMWARE, flow_codes.SIMULATE, flow_codes.DEPLOY)
 
 
@@ -65,13 +67,35 @@ def gives_free_steps(phase, fact):
     return phase.status == flow_codes.NOT_STARTED or (phase.status is None and fact != flow_codes.RUN_FAILED)
 
 
-def design_checks_of(project, now, ask=checks_reading.DESIGN_ASK_NOW, fix_ask=checks_reading.DESIGN_FIX_ASK_NOW):
+def design_checks_of(project, now, ask=checks_reading.DESIGN_ASK_NOW, fix_ask=checks_reading.DESIGN_FIX_ASK_NOW, blind_ask=checks_reading.DESIGN_BLIND_ASK_NOW):
     """The guide's `now.design_checks` (P1341): NOW's text of the design checks (`checks_reading.design_now_line`) on a now
     phase of NOWS_WITH_DESIGN_CHECKS, from the last build's record (`is_built`), else None. A breadboard or build now asks
     for a build first. It reads .spark/build.json once more, as `no_model_phases` does, and only on those now phases."""
     if now.phase not in NOWS_WITH_DESIGN_CHECKS:
         return None
-    return checks_reading.design_now_line(project, is_built(readable(BuildRecordStore(project).read, None)), ask, fix_ask)
+    return checks_reading.design_now_line(project, is_built(readable(BuildRecordStore(project).read, None)), ask, fix_ask, blind_ask)
+
+
+#: NOW's line of a question that spark asked and that the replies file may still hold (P1118), by the count: the keys and the file, then where to go on. A
+#: null is the file's fact, not a certain open question (a run clears a used answer, and a name that came by --answers leaves its null): "may still wait".
+OPEN_QUESTIONS_NOW = ("%d question that spark asked may still wait on a reply: %s (in %s). Ask Claude to run the step that asked it again: its answer says who answers it and where.",
+                      "%d questions that spark asked may still wait on a reply: %s (in %s). Ask Claude to run the steps that asked them again: each answer says who answers it and where.")
+OPEN_QUESTIONS_UNREAD_NOW = "spark's replies file %s cannot be read, so a question it asked may wait unseen. Ask Claude to read why."
+
+
+def unanswered_questions_of(project):
+    """`{"open_questions": the line, "open_questions_on_page": its page words}` for the keys that `project`'s replies file holds with no value (P1118,
+    `RepliesStore.unanswered_keys`), without the keys that a used removal answer leaves (`entry_origin.KEY_PREFIX`) and the name's when the brief holds a
+    name (init's own rule); the unread line when the file cannot be read; `{}` for none (the key is then absent, as `design_checks_on_page` is: the tests that pin the whole guide stay as they are). It reads two files and runs nothing."""
+    keys = readable(lambda: RepliesStore.for_project(project).unanswered_keys(), None)
+    if keys is None:
+        return {"open_questions": OPEN_QUESTIONS_UNREAD_NOW % REPLIES_FILE, "open_questions_on_page": page_words.OPEN_QUESTIONS_UNREAD_ON_PAGE}
+    brief, why = Brief.read(project)
+    keys = [key for key in keys if not key.startswith(entry_origin.KEY_PREFIX) and not (key == NAME_KEY and brief.name and not why)]
+    if not keys:
+        return {}
+    many = len(keys) != 1
+    return {"open_questions": OPEN_QUESTIONS_NOW[many] % (len(keys), ", ".join(keys), REPLIES_FILE), "open_questions_on_page": page_words.OPEN_QUESTIONS_ON_PAGE[many]}
 
 
 def with_design_page(project, now, said, fact, firmware_check):
@@ -81,8 +105,8 @@ def with_design_page(project, now, said, fact, firmware_check):
     if said["design_checks"]:
         pressed = now.phase == flow_codes.SIMULATE and fact.fact != flow_codes.NO_SIM_FILES and gives_free_steps(now, fact.fact) \
             and checks_reading.design_step_first(project, firmware_check)
-        said["design_checks_on_page"] = design_checks_of(project, now, *((page_words.DESIGN_PRESS_ON_PAGE, page_words.DESIGN_FIX_PRESS_ON_PAGE) if pressed
-                                                                           else (checks_reading.DESIGN_ASK_ON_PAGE, checks_reading.DESIGN_FIX_ASK_NOW)))
+        said["design_checks_on_page"] = design_checks_of(project, now, *((page_words.DESIGN_PRESS_ON_PAGE, page_words.DESIGN_FIX_PRESS_ON_PAGE, page_words.DESIGN_BLIND_PRESS_ON_PAGE) if pressed
+                                                                           else (checks_reading.DESIGN_ASK_ON_PAGE, checks_reading.DESIGN_FIX_ASK_NOW, checks_reading.DESIGN_BLIND_ASK_NOW)))
     return said
 
 
@@ -492,7 +516,7 @@ def count_beside_sheet(project, now, by_name, steps):
 
 def guide_of(project, phases, steps=count_steps, deploy=None, board=None):
     """What the person does now, what is done, what comes later and what they set aside, from the Phases of `project`:
-    `{"now": {phase, by, says, offer, chat_offer, needs, steps, changes, with_wiring, design_checks}, "stations", "done", "later", "set_aside", "no_simulation", "simulation", "no_open_phase", "wired", "gate_a"}`.
+    `{"now": {phase, by, says, offer, chat_offer, needs, steps, changes, with_wiring, design_checks, design_checks_on_page, open_questions, open_questions_on_page}, "stations", "done", "later", "set_aside", "no_simulation", "simulation", "no_open_phase", "wired", "gate_a"}`. `now.open_questions` names the replies file's unanswered keys (P1118).
     `no_simulation` is the flag's sentence and `simulation` the line show and the page draw (`checks_reading.simulation_of`).
     `stations` places each phase beside the now (`stations_of`, P1119), and `done` and `later` are built from it. `steps` counts the wiring
     sheet's steps. The needs are read once more, by the parts phase's own rule (`counted`, `set_aside`). `deploy` is the
@@ -518,7 +542,7 @@ def guide_of(project, phases, steps=count_steps, deploy=None, board=None):
     written = not (now and now.phase == flow_codes.SIMULATE) or bool(scenario_names(project))
     sentence = with_requirements_now(project, with_rewire_now(with_deploy_now(now_sentence(now, open_needs, fact, count, written), now, deploy), now, changes), now) \
         if now else None
-    said = with_design_page(project, now, dict(now_of(now, sentence, open_needs, count, changes), with_wiring=with_wiring(project, now, by_name, count), design_checks=design_checks_of(project, now)), fact, check) if now else None
+    said = with_design_page(project, now, dict(now_of(now, sentence, open_needs, count, changes), with_wiring=with_wiring(project, now, by_name, count), design_checks=design_checks_of(project, now), **unanswered_questions_of(project)), fact, check) if now else None
     # beside the firmware, the wiring is part of now
     breadboard_place = flow_codes.NOW_PLACE if two_jobs else flow_codes.DONE_PLACE if is_sheet_current(project, by_name) else None
     stations = with_start_not_seen(with_after_stale(stations_of(phases, at, no_model, breadboard_place, has_no_picks(by_name)), phases), deploy_reading.is_start_not_seen(deploy))

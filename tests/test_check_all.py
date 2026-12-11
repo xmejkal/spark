@@ -1344,15 +1344,16 @@ class TheCheckRecordIsWrittenTest(unittest.TestCase):
         self.assertEqual(read.inputs, ["dist/board/circuit.json", ".spark/rules.json", "requirements.json", "boards/",
                                        "spark:boards/xiao-esp32-c6.json"])
         self.assertEqual((answer["written"], answer["not_written"]), (True, None))
-        self.assertEqual(read.data, {})
+        # P1827: this fixture's circuit is [], so buildability, physics and rules-vs-netlist could not look, and the data says so (it was {})
+        self.assertEqual(read.data, {"could_not_look": 3, "first_part": None, "first_check": "buildability"})
         self.assertTrue(read.lines, read)
 
     def test_a_run_with_problems_keeps_the_count_and_the_first_part_P1795(self):
-        from spark.checks.check_design import problem_data
-        self.assertEqual(problem_data([{"check": "a", "status": "ok"}]), {})
-        self.assertEqual(problem_data([{"check": "physics", "problems": ["a", "b"]}, {"check": "rules-vs-netlist", "problems": ["c"], "parts": ["U1"]}]),
+        from spark.checks.check_design import record_data
+        self.assertEqual(record_data([{"check": "a", "status": "ok"}]), {})
+        self.assertEqual(record_data([{"check": "physics", "problems": ["a", "b"]}, {"check": "rules-vs-netlist", "problems": ["c"], "parts": ["U1"]}]),
                          {"problems": 3, "first_part": None, "first_check": "physics"})
-        self.assertEqual(problem_data([{"check": "vendor-truth", "problems": ["a"], "parts": ["xiao"]}]),
+        self.assertEqual(record_data([{"check": "vendor-truth", "problems": ["a"], "parts": ["xiao"]}]),
                          {"problems": 1, "first_part": "xiao", "first_check": "vendor-truth"})
         circuit = [{"type": "source_component", "source_component_id": "c1", "name": "U1", "ftype": "simple_chip"},
                    {"type": "source_port", "source_port_id": "p1", "source_component_id": "c1", "name": "D4"}]
@@ -1360,6 +1361,29 @@ class TheCheckRecordIsWrittenTest(unittest.TestCase):
         (self.project / ".spark" / "rules.json").write_text(json.dumps({"must_not_float": [["U1", "D4"]]}))
         self.run_on(self.project)
         self.assertEqual(self.kept().data, {"problems": 1, "first_part": "U1", "first_check": "rules-vs-netlist"})
+
+    def test_a_run_that_could_not_look_keeps_the_count_and_the_first_part_P1827(self):
+        from spark.checks.check_design import record_data
+        stopped = lambda name, **more: dict({"check": name, "status": "could-not-run", "problems": [], "unchecked": ["x"]}, **more)  # noqa: E731
+        self.assertEqual(record_data([stopped("vendor-truth", unchecked_parts=["b"])]), {"could_not_look": 1, "first_part": "b", "first_check": "vendor-truth"})
+        self.assertEqual(record_data([stopped("physics"), stopped("rules-vs-netlist")]), {"could_not_look": 2, "first_part": None, "first_check": "physics"})
+        self.assertEqual(record_data([stopped("physics"), {"check": "bom", "status": "skipped"}]), {"could_not_look": 1, "first_part": None, "first_check": "physics"})
+        self.assertEqual(record_data([stopped("physics"), {"check": "vendor-truth", "status": "problems", "problems": ["a"], "parts": ["xiao"]}]),
+                         {"problems": 1, "first_part": "xiao", "first_check": "vendor-truth"})
+        self.assertEqual(record_data([{"check": "bom", "status": "ok"}]), {})
+
+    def test_a_board_with_no_cached_header_is_named_in_the_result_and_counted_P1827(self):
+        circuit = [{"type": "source_component", "source_component_id": "c1", "name": "U1", "ftype": "simple_chip"},
+                   {"type": "source_port", "source_port_id": "p1", "source_component_id": "c1", "name": "D4"}]
+        (self.project / "dist" / "board" / "circuit.json").write_text(json.dumps(circuit))
+        board = json.loads((ROOT / "boards" / "xiao-esp32-c6.json").read_text())
+        board["vendor"]["arduino_variant"] = "NOT_A_CACHED_VARIANT"
+        own = self.project / "uncached-board.json"
+        own.write_text(json.dumps(board))
+        _, answer, _ = self.run_on(self.project, "--boards", str(own))
+        vendor = [result for result in answer["results"] if result["check"] == "vendor-truth"][0]
+        self.assertEqual((vendor["status"], vendor["unchecked_parts"]), ("could-not-run", ["uncached-board"]))
+        self.assertEqual(self.kept().data, {"could_not_look": 3, "first_part": "uncached-board", "first_check": "vendor-truth"})  # the vendor check comes first in the run
 
     def test_the_kept_lines_name_each_check_by_what_it_found(self):
         def result(name, status, **found):

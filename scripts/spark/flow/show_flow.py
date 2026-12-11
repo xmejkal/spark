@@ -134,6 +134,7 @@ def guide_lines(guide, steps=()):
     lines += [GUIDE_LINE % (flow_codes.LINE_TO_TYPE_LABEL, now["command"])] if now and now.get("command") else []  # P1286
     lines += ["  " + now["no_command"]] if now and now.get("no_command") else []
     lines += ["  " + now["design_checks"]] if now and now.get("design_checks") and not joins_now_line(now_tag(now, steps)) else []
+    lines += ["  " + now["open_questions"]] if now and now.get("open_questions") else []  # P1118: its own line, so a tag stays last
     lines += ["  " + guide["no_open_phase"]] if guide.get("no_open_phase") else []
     lines += [GUIDE_LINE % (flow_codes.TESTED_LABEL, guide["gate_a"]["says"])] if guide.get("gate_a") else []  # P1220: gate A's row
     lines += [GUIDE_LINE % (flow_codes.GUIDE_DONE, ", ".join(guide["done"]))] if guide["done"] else []
@@ -282,7 +283,7 @@ compute need picked that board (P1136). The text says a pick's notes on a line o
 With listed changes in breadboard.md and no follow-up after the sheet that last changed the list (no board log, no check record of the free checks
 later than it), the breadboard is now, by you and Claude: data.guide.now.changes holds the count of the sheet's own
 "Changes since" lines, and the next step is check-firmware (P1270). A simulate that no run tested names the free step first in next (P1738):
-check-design while no current check-design record exists, or a current one found problems while the free checks have not passed (P1795),
+check-design while no current check-design record exists, or a current one found problems or could not look while the free checks have not passed (P1795, P1827),
 then check-firmware while no current record says ok, then flash-image while the sim/ folder holds no image or firmware/ changed after
 it, then the look with --no-simulation, then deploy --no-simulation --dry-run, which reads, runs the compile check and flashes nothing (it writes no record, so the look comes first). The paid run-scenario step
 comes after it. A deploy ok on the image the project holds now closes the simulate. After the pin names changed since the free checks last
@@ -293,7 +294,7 @@ for a status that is not ok), word (its status word) and note_says (its note's w
 is the now sentence for a screen that draws the step's button, or null when the sentence has none. The core speaks to a chat and a terminal, and the
 `--web` page has neither (P1733): data.guide.now.says_on_page is the now sentence in the page's own words (absent where the page has none yet), and
 data.guide.now.heading_on_page its head with no actor. The `--web` server puts each in the place of its key (`host_words.on_page`); the CLI and stdio keep both
-keys beside the chat's words, and so do data.guide.now.design_checks_on_page and data.guide.no_open_phase_on_page. flow.py show runs no offer."""
+keys beside the chat's words, and so do data.guide.now.design_checks_on_page and data.guide.no_open_phase_on_page. data.guide.now.open_questions (P1118) names the keys that .spark/research-replies.json holds with no value, and open_questions_on_page says it with no key. flow.py show runs no offer."""
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder (default: here)"), COMMON_ARGUMENTS["json"])
     effects = (READS,)
     data_keys = ("phases", "stands_at", "fingerprint", "guide", "deploy", "name", "title", "stamp", "artifact", "goal")

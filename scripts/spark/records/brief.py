@@ -23,6 +23,8 @@ PROBLEM_BAD_JSON, PROBLEM_NOT_OBJECT, PROBLEM_MUST_NOT_LIST = "bad-json", "not-o
 
 
 NAME_LIMIT = 60  # characters a widget title can show
+#: The key of the question that asks the project's name in the replies file (P1616): init-project asks it, and the flow reads it (P1118).
+NAME_KEY = "project.name"
 
 
 def _name(value):
