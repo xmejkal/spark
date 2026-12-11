@@ -265,8 +265,17 @@ test("in 3D the arrows step the walk: the key handler has no 3D guard", () => {
   expect(source.slice(source.indexOf("doc.onkeydown = (e) =>"))).not.toContain("stage3d");
 });
 
-test("render() tells the 3D view of the step after it drew the veil, so the plate is the 2D picture of that step", () => {
+test("paint() tells the 3D view of the step after it drew the veil, so the plate is the 2D picture of that step; render() paints after the preview (P1949)", () => {
   const source = readFileSync(join(import.meta.dir, "..", "src", "screen.ts"), "utf8");
+  const paint = source.slice(source.indexOf("function paint(): void {"), source.indexOf("function render(): void {"));
+  expect(paint.indexOf("follow3d();")).toBeGreaterThan(paint.indexOf("drawVeil(mounted"));
   const render = source.slice(source.indexOf("function render(): void {"));
-  expect(render.indexOf("follow3d();")).toBeGreaterThan(render.indexOf("drawVeil(mounted"));
+  expect(render.indexOf("paint();")).toBeGreaterThan(render.indexOf("showPreview("));
+  expect(render).not.toContain("drawVeil(");
+});
+
+test("P1949: a press of the step view calls paint() only, never render() (it would drop a held drag, hide a refused drop's strip and rewrite the readout)", () => {
+  const source = readFileSync(join(import.meta.dir, "..", "src", "screen.ts"), "utf8");
+  expect(source).toContain("wireFocus(focusParts, storageOf(doc), () => paint())");
+  expect(source).not.toContain("() => render()");
 });

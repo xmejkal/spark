@@ -18,6 +18,7 @@ import { drawVeil } from "./step_veil";
 import { cannot3d, leave3d, type Switch3d, wireSwitch3d } from "./switch_3d";
 import { type Renderer3d, ThreeBoardRenderer } from "./viewer_3d";
 import { mount, show } from "./viewer";
+import { type FocusParts, wireFocus } from "./view_focus";
 import { WordsBox } from "./words_box";
 
 const byId = (doc: Document, id: string): HTMLElement => doc.getElementById(id) as HTMLElement;
@@ -55,6 +56,18 @@ const parts3d = (doc: Document): Switch3d | null => {
     back: own("back3d"), left: own("left3d"), right: own("right3d"), above: own("above3d"), reset: own("reset3d"), nearer: own("nearer3d"), farther: own("farther3d"),
   };
 };
+// P1949: the shell's step-view group (#focus, view_focus.ts), or null for a shell that has none.
+const partsFocus = (doc: Document): FocusParts | null => {
+  const control = doc.getElementById("focus");
+  if (!control) return null;
+  const button = (selector: string) => control.querySelector(selector) as HTMLButtonElement;
+  return { control: control as unknown as FocusParts["control"], step: button('[data-focus="step"]'), whole: button('[data-focus="whole"]'), reason: byId(doc, "reasonFocus") };
+};
+// sessionStorage can throw before it is read (the App's frame): wireFocus holds the throw too, and so does this
+const storageOf = (doc: Document): Pick<Storage, "getItem" | "setItem"> => ({
+  getItem: (key) => (doc.defaultView as Window).sessionStorage.getItem(key),
+  setItem: (key, value) => (doc.defaultView as Window).sessionStorage.setItem(key, value),
+});
 const canDraw3d = (doc: Document) => (): boolean => (webgl2 ??= doc.createElement("canvas").getContext("webgl2") !== null);
 
 // One height for the words box: the tallest step's at the box's width, measured in an offscreen copy of the box, on load
@@ -199,12 +212,14 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   let dragHeld = (): boolean => false; // the drag holds a part: the picker leaves it the arrows
   wireFaces(control, [...control.querySelectorAll<HTMLButtonElement>("button")], mounted, faceWas, (name) => faceChanged(name));
   const switch3d = parts3d(doc);
+  let wholeBoard = (): boolean => false; // P1949: wired below, once paint exists
   // P1948: the 3D view follows the step; the view reads the step and the mounted picture as they are when it is drawn
   const follow3d = switch3d
     ? wireSwitch3d(switch3d, scene, preview, renderer3d(doc), canDraw3d(doc), () => ({
         step: step3dAt(scene, n, preview !== null, last),
         picture: mounted.svg,
         line: stepLine(n, last, preview !== null && !preview.written),
+        dim: !wholeBoard(),
       }))
     : () => {};
   const readout = byId(doc, "readout");
@@ -268,11 +283,20 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
     }
   }
 
+  // P1949: the veil, the 3D view and the step-view group, which a press of its buttons draws again without a step change (no stepped(), no preview strip, no readout)
+  const focusParts = partsFocus(doc);
+  const focus = focusParts ? wireFocus(focusParts, storageOf(doc), () => paint()) : null;
+  wholeBoard = () => focus?.focused() ?? false;
+  function paint(): void {
+    const spotlight = veilAt(scene, n, preview !== null, last);
+    drawVeil(mounted, scene.holes, spotlight, n, words.dataset.unsafe ?? "", !wholeBoard()); // P1549: the veil; a preview's marks show on the last step, which has none
+    focus?.paint(spotlight !== null);
+    follow3d(); // after the veil, so the plate is the 2D picture of this step
+  }
   function render(): void {
     show(mounted, scene, n);
-    drawVeil(mounted, scene.holes, veilAt(scene, n, preview !== null, last), n, words.dataset.unsafe ?? ""); // P1549: the veil; a preview's marks show on the last step, which has none
     showPreview(doc, marks, preview, n, last);
-    follow3d(); // after the veil, so the plate is the 2D picture of this step
+    paint();
     picker.refresh();
     stepped();
     writeReadout(readout, shownLine(), null); // a step change leaves no old hover line
@@ -326,6 +350,10 @@ export function refuse(doc: Document, text: string): void {
     leave3d(switch3d, renderer3d(doc)); // P1889: no 3D board over a refusal either
     switch3d.control.hidden = true;
     switch3d.reason.hidden = true;
+  }
+  for (const id of ["focus", "reasonFocus"]) {
+    const part = doc.getElementById(id);
+    if (part) part.hidden = true; // P1949: the step view has no picture to act on
   }
   // P1621: the old walk stops, so Back, Next and the arrows draw no step's words over the refusal; a new answer's open() wires them again.
   // The pick and the keyboard drag stay (drag_view.ts, picker.ts own their keys). The focus leaves a Next that is disabled for the words.
