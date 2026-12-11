@@ -129,6 +129,24 @@
           "moves_with": {
             "type": "string"
           },
+          "family": {
+            "type": "object",
+            "required": [
+              "id",
+              "parameters"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "parameters": {
+                "type": "object"
+              },
+              "assumed": {
+                "const": true
+              }
+            }
+          },
           "picture": {
             "type": "object",
             "required": [

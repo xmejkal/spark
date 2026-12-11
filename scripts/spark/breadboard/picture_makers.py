@@ -73,10 +73,22 @@ def request_of(record, attrs, family=None):
     `FamilyChoice`). A part with no record and no `family` that holds a `value` is a resistor of the 1/4 W family, which spark
     chose (`assumed`). Raises NotDrawnError as `shape_of` does."""
     shape = shape_of(record) if record else None
-    value = (attrs or {}).get("value")
-    if not record and family is None and value is not None:
-        family = FamilyChoice(FamilyPictureMaker.RESISTOR_FAMILY, {"ohms": value}, assumed=True)
+    if not record and family is None:
+        family = family_of(None, attrs)
     return PictureRequest(record or None, BREADBOARD_TOP, shape, attrs or None, family)
+
+
+def family_of(record, attrs):
+    """The `FamilyChoice` of one part, the one rule that the 2D picture and the scene's `parts[].family` (P1889) both read: a record's
+    own `family` block ({id, parameters}), or None for a record with none or a broken one; for a part with no record that holds a
+    `value`, the 1/4 W resistor family that spark chose (`assumed`); else None."""
+    if record:
+        block = record.get("family") if isinstance(record, dict) else None
+        if isinstance(block, dict) and isinstance(block.get("id"), str) and isinstance(block.get("parameters"), dict):
+            return FamilyChoice(block["id"], block["parameters"])
+        return None
+    value = (attrs or {}).get("value")
+    return FamilyChoice(FamilyPictureMaker.RESISTOR_FAMILY, {"ohms": value}, assumed=True) if value is not None else None
 
 
 class PartPictureMaker:
@@ -242,10 +254,9 @@ class FamilyPictureMaker(PartPictureMaker):
 
     def make(self, request):
         if request.record:
-            block = request.record.get("family") if isinstance(request.record, dict) else None
-            if not (isinstance(block, dict) and isinstance(block.get("id"), str) and isinstance(block.get("parameters"), dict)):
+            choice = family_of(request.record, None)
+            if choice is None:
                 return Decline(self.NAME, "the record names no family", ())
-            choice = FamilyChoice(block["id"], block["parameters"])
         elif request.family:
             choice = request.family
         else:

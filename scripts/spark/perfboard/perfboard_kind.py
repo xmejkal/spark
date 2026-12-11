@@ -9,7 +9,7 @@ import collections
 
 from pathlib import Path
 
-from spark.breadboard import drawing, drawing_match, part_pictures, planned_layout, sheet
+from spark.breadboard import drawing, drawing_match, part_pictures, picture_makers, planned_layout, sheet
 from spark.breadboard.label_measure import PxLabelMeasure
 from spark.breadboard.part_captions import PartCaption
 from spark.breadboard.spacing import BodyBox
@@ -65,7 +65,7 @@ class PerfboardSurfaceKind(SurfaceKind):
         self.planner = planner or PerfboardPlanner()
         self.picture = picture or SvgPerfboardDiagram()
         self.labels = PartLabels(PxLabelMeasure)
-        self.json_scene = JsonScene(lambda hole: [round_px(hole.x), round_px(hole.y)], spotlight=True)
+        self.json_scene = JsonScene(lambda hole: [round_px(hole.x), round_px(hole.y)], spotlight=True, family=picture_makers.family_of)
 
     @classmethod
     def accepts(cls, record):

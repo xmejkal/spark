@@ -1,0 +1,110 @@
+[
+ {
+  "file": "screens/src/board_3d.ts",
+  "name": "P1889: the breadboard guard gives a board for any surface (board_3d.test.ts: the perfboard gives null)",
+  "find": "  if (scene.surface.kind !== \"breadboard\" || !scene.view_box",
+  "replace": "  if (!scene.view_box"
+ },
+ {
+  "file": "screens/src/board_3d.ts",
+  "name": "P1889: the board's size stays in px (board_3d.test.ts: the size in mm)",
+  "find": "  return { size: [w / PX_PER_MM, h / PX_PER_MM],",
+  "replace": "  return { size: [w, h],"
+ },
+ {
+  "file": "screens/src/board_3d.ts",
+  "name": "P1889: a join's missing hole is skipped, not thrown (board_3d.test.ts: the broken hole name throws)",
+  "find": "    if (!place) throw new SceneError(`The scene names hole ${name} for a join or a pin, and its holes do not hold it.`);",
+  "replace": "    if (!place) return [0, 0];"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1889: no wire is drawn (viewer_3d.test.ts: one slab and one tube for each wire)",
+  "find": "  for (const wire of board.wires) {",
+  "replace": "  for (const wire of board.wires.slice(0, 0)) {"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P1889: a move preview does not grey out 3D (switch_3d.test.ts: a perfboard and a move preview keep the switch with 3D greyed out)",
+  "find": "  const why = preview ? parts.control.dataset.preview : drawable",
+  "replace": "  const why = false ? parts.control.dataset.preview : drawable"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P1889: 3D does not ask whether the window can draw (switch_3d.test.ts: no WebGL shows the no-3D state)",
+  "find": "    if (!canDraw()) return cannot();",
+  "replace": "    if (false) return cannot();"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P1889: a redraw forgets that 3D was on (switch_3d.test.ts: a redraw keeps 3D on)",
+  "find": "  const was = pressed(parts.on);",
+  "replace": "  const was = false;"
+ },
+ {
+  "file": "screens/build_app.ts",
+  "name": "P1889: the bundle is not minified (test_screens_contract: a rebuild gives the committed bytes)",
+  "find": "target: \"browser\", minify: true });",
+  "replace": "target: \"browser\" });"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1889: no three in screens/node_modules does not stop the gate (test_check_commit: without three installed, could not run)",
+  "find": "    if not ((modules or ROOT / \"screens\" / \"node_modules\") / \"three\").is_dir():",
+  "replace": "    if False:"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1889 review: a full or quick run without bun is let through (test_check_commit: without bun a full or quick run could not run either)",
+  "find": "    if word == story_tests.RUN_STORY and SCREENS_TEST not in story.modules:",
+  "replace": "    if story is None or SCREENS_TEST not in story.modules:"
+ },
+ {
+  "file": "scripts/spark/layout/json_scene.py",
+  "name": "P1889 review: a record that is no dict reaches the family rule (test_json_scene: a record that is no dict is no record)",
+  "find": "        record = record if isinstance(record, dict) else None  # as picture_makers.MadePartPictures does: a broken record is no record",
+  "replace": "        record = record"
+ },
+ {
+  "file": "screens/src/board_3d.ts",
+  "name": "P1889 review: a part goes by its bare id (board_3d.test.ts: each part is named as the sheet names it)",
+  "find": "    name: names.get(part.id) ?? part.id,",
+  "replace": "    name: part.id,"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P1889 review: the caption calls the dev board flat (switch_3d.test.ts: the caption names ... never the dev board)",
+  "find": "!part.look && part.id !== THE_BOARD)",
+  "replace": "!part.look)"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P1889 review: Show 2D leaves the focus on a hidden button (switch_3d.test.ts: Show 2D goes back, the focus on the 2D button)",
+  "find": "    parts.off.focus();",
+  "replace": "    void 0;"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P1889 review: a greyed 3D draws on a press (switch_3d.test.ts: a greyed 3D is aria-disabled only; its press does nothing)",
+  "find": "  parts.on.onclick = () => (parts.on.getAttribute(\"aria-disabled\") === \"true\" ? undefined : deep());",
+  "replace": "  parts.on.onclick = () => deep();"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P1889 review: Zoom out zooms in (switch_3d.test.ts: its tools turn and zoom the camera)",
+  "find": "  parts.farther.onclick = () => renderer.zoom(1 / ZOOM_STEP);",
+  "replace": "  parts.farther.onclick = () => renderer.zoom(ZOOM_STEP);"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P1889 review: a lost context leaves the view in place (switch_3d.test.ts: a context lost puts the no-3D state in place)",
+  "find": "  parts.none.hidden = false;\n}",
+  "replace": "}"
+ },
+{
+ "file": "screens/src/screen.ts",
+ "name": "P1889: the arrow keys step the hidden board while 3D is on (switch_3d.test.ts: a key does not step the hidden flat board)",
+ "find": "    if (doc.getElementById(\"stage3d\")?.hidden === false) return;",
+ "replace": ""
+}
+]

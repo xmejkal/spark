@@ -2,8 +2,8 @@
  {
   "file": "scripts/spark/perfboard/perfboard_kind.py",
   "name": "P1631: the perfboard's scene asks for no spotlight (test_perfboard_kind.TheShowTest)",
-  "find": "round_px(hole.y)], spotlight=True)",
-  "replace": "round_px(hole.y)])"
+  "find": "round_px(hole.y)], spotlight=True, family=picture_makers.family_of)",
+  "replace": "round_px(hole.y)], family=picture_makers.family_of)"
  },
  {
   "file": "screens/src/step_veil.ts",

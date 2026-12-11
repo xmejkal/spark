@@ -18,6 +18,14 @@ export interface Part {
   moves_with?: string; // the id of the part this one only moves with (a resistor, with the part its leg joins): spark refuses its edit, so it has no grab (P1646)
   words?: string; // what a person reads and Claude is told of the part, as Python wrote it (P1483); a part with none is not pickable
   pins: { pin: string; hole: string; step: number | null }[];
+  family?: Family; // P1889: the family the 2D picture draws it by; a part with none has no key, and the 3D view says it is unknown
+}
+// Which family a part is (data/part-families.json) and its own values, as Python's picture_makers.family_of gives them. `assumed` only when
+// spark chose the family (the circuit's resistor with a value and no record), as the 2D sheet says.
+export interface Family {
+  id: string;
+  parameters: Record<string, unknown>;
+  assumed?: true;
 }
 export interface Join {
   kind: string;
@@ -115,7 +123,8 @@ const okHole = (x: unknown): boolean =>
 const okPin = (x: unknown): boolean => isObj(x) && isStr(x.pin) && isStr(x.hole) && (x.step === null || isInt(x.step));
 const okPart = (x: unknown): boolean =>
   isObj(x) && isStr(x.id) && (x.step === null || isInt(x.step)) && isInt(x.turn) && Array.isArray(x.pins) && x.pins.every(okPin) &&
-  (x.words === undefined || isStr(x.words)) && (x.moves_with === undefined || isStr(x.moves_with));
+  (x.words === undefined || isStr(x.words)) && (x.moves_with === undefined || isStr(x.moves_with)) &&
+  (x.family === undefined || (isObj(x.family) && isStr(x.family.id) && isObj(x.family.parameters) && (x.family.assumed === undefined || x.family.assumed === true)));
 const okJoin = (x: unknown): boolean =>
   isObj(x) && isStr(x.kind) && Array.isArray(x.holes) && Array.isArray(x.ends) && isInt(x.step) &&
   (x.allowed_holes === undefined || (Array.isArray(x.allowed_holes) && x.allowed_holes.every((e) => Array.isArray(e) && e.every(isStr))));

@@ -1,0 +1,12 @@
+{
+  "name": "spark-screens",
+  "private": true,
+  "type": "module",
+  "description": "spark's viewer: the scene's 2D and 3D drawings, bundled into app/viewer.html by build_app.ts.",
+  "dependencies": {
+    "three": "0.179.1"
+  },
+  "devDependencies": {
+    "@types/three": "0.179.0"
+  }
+}
