@@ -48,37 +48,37 @@
   "replace": "    except ZeroDivisionError:\n        return None"
  },
  {
-  "file": "scripts/spark/flow/phase_readers.py",
+  "file": "scripts/spark/flow/parts_reader.py",
   "name": "a part you own none of is said to be used from your drawer (P829 review)",
   "find": "return flow_codes.RESERVE_MESSAGE % (owned, label, need) if owned else flow_codes.TO_GET_MESSAGE",
   "replace": "return flow_codes.RESERVE_MESSAGE % (owned, label, need) if True else flow_codes.TO_GET_MESSAGE"
  },
  {
-  "file": "scripts/spark/flow/phase_readers.py",
+  "file": "scripts/spark/flow/parts_reader.py",
   "name": "a pick on a listed project says it lists the project (P829 review)",
   "find": "said += [] if listed else [flow_codes.LIST_PROJECT_MESSAGE]",
   "replace": "said += [flow_codes.LIST_PROJECT_MESSAGE]"
  },
  {
-  "file": "scripts/spark/flow/phase_readers.py",
+  "file": "scripts/spark/flow/parts_reader.py",
   "name": "a pick the pick's own rule refuses is offered as one that saves (P829 review; P976 moved its anchor: a refused pick is no offer)",
   "find": "        if own:\n            refused.append(candidate)\n        elif problems:",
   "replace": "        if False:\n            refused.append(candidate)\n        elif False:"
  },
  {
-  "file": "scripts/spark/flow/phase_readers.py",
+  "file": "scripts/spark/flow/parts_reader.py",
   "name": "a re-pick does not say it frees the old pick's hold (P829 review)",
   "find": "([flow_codes.FREES_MESSAGE] if of_old else [])",
   "replace": "([])"
  },
  {
-  "file": "scripts/spark/flow/phase_readers.py",
+  "file": "scripts/spark/flow/parts_reader.py",
   "name": "a refusal blames the picked part when another need's pick cannot get its part (P829 review 2)",
   "find": "own = next((problem for problem in problems if problem[\"subject\"] == picked), None)",
   "replace": "own = problems[0]"
  },
  {
-  "file": "scripts/spark/flow/phase_readers.py",
+  "file": "scripts/spark/flow/parts_reader.py",
   "name": "a pick that frees a hold given by hand does not say so (P829 review 2)",
   "find": "([flow_codes.FREES_UNPICKED_MESSAGE] if unpicked else [])",
   "replace": "([])"
