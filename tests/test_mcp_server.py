@@ -1487,18 +1487,28 @@ class HttpRoundTripTest(unittest.TestCase):
             client.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
             return client.request("tools/list")["result"]["tools"], client
 
-    def test_tools_list_over_http_equals_the_list_over_stdio(self):
+    def assert_http_lists_stdio_but_deploy_as_its_dry_run(self, over_http, over_stdio):
+        """P1942: over HTTP `deploy` is its dry run alone (`dry_run` const true and required); every other tool is stdio's."""
+        by_name = lambda tools: {tool["name"]: tool for tool in tools}
+        http, stdio = by_name(over_http), by_name(over_stdio)
+        self.assertEqual(set(http), set(stdio))
+        self.assertEqual({name: tool for name, tool in http.items() if name != "deploy"}, {name: tool for name, tool in stdio.items() if name != "deploy"})
+        schema = http["deploy"]["inputSchema"]
+        self.assertIs(schema["properties"]["dry_run"]["const"], True)
+        self.assertIn("dry_run", schema["required"])
+        self.assertNotIn("const", stdio["deploy"]["inputSchema"]["properties"]["dry_run"])
+
+    def test_tools_list_over_http_equals_the_list_over_stdio_but_deploy_as_its_dry_run(self):
         over_stdio, _ = self.stdio_tools()
         client = HttpClient(self.url, token=self.token)
         client.start_legacy_session()
-        self.assertEqual(client.request("tools/list")["result"]["tools"], over_stdio)
+        self.assert_http_lists_stdio_but_deploy_as_its_dry_run(client.request("tools/list")["result"]["tools"], over_stdio)
 
-    def test_tools_list_on_the_modern_path_equals_the_list_over_stdio(self):
+    def test_tools_list_on_the_modern_path_equals_the_list_over_stdio_but_deploy_as_its_dry_run(self):
         over_stdio, _ = self.stdio_tools()
         client = HttpClient(self.url, token=self.token)
         self.assertIn(MODERN, client.modern_request("server/discover")["result"]["supportedVersions"])
-        tools = client.modern_request("tools/list")["result"]["tools"]
-        self.assertEqual(tools, over_stdio)
+        self.assert_http_lists_stdio_but_deploy_as_its_dry_run(client.modern_request("tools/list")["result"]["tools"], over_stdio)
 
     def test_show_layout_over_http_gives_the_same_structured_content_and_says_the_app_text(self):
         _, stdio = self.stdio_tools()
@@ -1762,7 +1772,7 @@ CALLING_PROBE = """import asyncio, sys
 from types import SimpleNamespace
 from spark_mcp import __main__ as server
 seen = []
-def stub(name, arguments):
+def stub(name, arguments, make_policy=None):
     seen.append(server.calling)
     if sys.argv[1] == "raises":
         raise RuntimeError("boom")
@@ -1796,12 +1806,13 @@ class TheCallingFlagTest(unittest.TestCase):
 
 #: A run of the venv's Python: two `call_tool`s under a web policy at once, with a stubbed `result_of` (plain assignment, rule T2). The
 #: "build-board" call blocks on an Event (5 s at most) until the "needs" call has answered, and each says in which thread it ran. argv[1]
-#: is `web` or `stdio`.
+#: is `web`, `stdio` or `http`.
 WEB_CALL_PROBE = """import asyncio, sys, threading
 from types import SimpleNamespace
 from spark_mcp import __main__ as server
-order, started, answered = [], threading.Event(), threading.Event()
+order, started, answered, given = [], threading.Event(), threading.Event(), []
 def stub(name, arguments, make_policy=server.calls.McpRunPolicy, reporter=None):
+    given.append(make_policy is server.calls.http_policy)
     order.append((name, threading.current_thread() is threading.main_thread()))
     if name == "build-board":
         started.set()
@@ -1810,7 +1821,7 @@ def stub(name, arguments, make_policy=server.calls.McpRunPolicy, reporter=None):
         answered.set()
     return ["x"], {}, False
 server.calls.result_of = stub
-policy = server.calls.WebPolicy("/x") if sys.argv[1] == "web" else server.calls.McpRunPolicy
+policy = {"web": server.calls.WebPolicy("/x"), "stdio": server.calls.McpRunPolicy, "http": server.calls.http_policy}[sys.argv[1]]
 async def both():
     build = asyncio.ensure_future(server.call_tool(None, SimpleNamespace(name="build-board", arguments={}), policy))
     while not started.is_set():
@@ -1818,7 +1829,7 @@ async def both():
     await server.call_tool(None, SimpleNamespace(name="needs", arguments={}), policy)
     await build
 asyncio.run(both())
-print(order)
+print(order, given) if sys.argv[1] == "http" else print(order)
 """
 
 
@@ -1838,6 +1849,10 @@ class TheWebCallTest(unittest.TestCase):
     def test_stdio_s_call_stays_on_the_main_thread(self):
         """With the main thread held by the build, the read cannot answer (the 5 s wait ends first): the order is the build's own, alone."""
         self.assertEqual(self.order_of("stdio"), "[('build-board', True), ('needs', True)]\n")
+
+    def test_http_s_call_stays_on_the_main_thread_with_its_own_policy_P1942(self):
+        """`--http` and `--online` keep stdio's main thread, and `call_tool` hands `result_of` their `http_policy`, not the default."""
+        self.assertEqual(self.order_of("http"), "[('build-board', True), ('needs', True)] [True, True]\n")
 
 
 class WriteSlotTest(ScratchStore):

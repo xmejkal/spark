@@ -36,7 +36,7 @@ RESOURCE_NOT_FOUND = -32002
 
 
 async def list_tools(ctx, params, make_policy=calls.McpRunPolicy):
-    """`make_policy` is the host's: McpRunPolicy for stdio and --http, a `--web` start's `calls.WebPolicy` (P1687)."""
+    """`make_policy` is the host's: McpRunPolicy for stdio, `calls.http_policy` for --http and --online (P1942), a `--web` start's `calls.WebPolicy` (P1687)."""
     return types.ListToolsResult(tools=[types.Tool.model_validate(tool) for tool in calls.listed(make_policy)])
 
 
@@ -45,16 +45,16 @@ calling = False
 
 
 async def call_tool(ctx, params, make_policy=calls.McpRunPolicy):
-    """One call under the host's `make_policy`. Stdio's and --http's call `result_of` with its own default, as before P1687, in the main
-    thread with `calling` set (P1661). A `--web` start runs each call in a worker thread (P1690, decision 13), so a build of 72 s holds
+    """One call under the host's `make_policy`. Stdio's and --http's (and --online's) call `result_of` with their `make_policy`, in the main
+    thread with `calling` set (P1661, P1942). A `--web` start runs each call in a worker thread (P1690, decision 13), so a build of 72 s holds
     no other request: a read answers at once, and `ProjectWriteLock` refuses a second write."""
     global calling
-    if make_policy is not calls.McpRunPolicy:
+    if isinstance(make_policy, calls.WebPolicy):
         texts, envelope, is_error = await anyio.to_thread.run_sync(calls.web_result_of, params.name, params.arguments, make_policy)
     else:
         try:
             calling = True
-            texts, envelope, is_error = calls.result_of(params.name, params.arguments)
+            texts, envelope, is_error = calls.result_of(params.name, params.arguments, make_policy)
         finally:
             calling = False
     return types.CallToolResult(content=[types.TextContent(text=text) for text in texts], structured_content=envelope, is_error=is_error)
@@ -115,7 +115,7 @@ def serve_http(settings, read_token, log_level="warning", announce=True, gracefu
     The access log stays off, because it prints the path. The Authenticator is the seam: OAuth will replace `BearerToken` here.
     `--online` (P1752) passes `announce=False`, because it shows the connector URL itself and only to a terminal, and `graceful_seconds`, the
     time a stop waits for open connections (uvicorn's timeout_graceful_shutdown), because an open event stream would hold it for good."""
-    app = http_app(make_server(), settings, settings.allowed_hosts(), settings.allowed_origins(), streamable_http_path=settings.path)
+    app = http_app(make_server(make_policy=calls.http_policy), settings, settings.allowed_hosts(), settings.allowed_origins(), streamable_http_path=settings.path)
     if announce:
         print("spark MCP, Streamable HTTP. Local URL: %s (token: set)" % settings.local_url(), file=sys.stderr)
         for host in settings.extra_hosts:
@@ -181,7 +181,7 @@ def parser():
     one_job.add_argument("--web", action="store_true", help="serve spark's journey to a browser on 127.0.0.1, for the one project of "
                         "--project: every served tool (%s as their dry runs only), from where the project stands (show-flow) to the board and the "
                         "firmware check; opens http://127.0.0.1:PORT/#TOKEN, with a token made for this start (no Keychain token), shown on stderr only in a "
-                        "terminal (see --url-file)" % " and ".join(sorted(calls.WEB_DRY_ONLY)))
+                        "terminal (see --url-file)" % " and ".join(sorted(calls.HTTP_DRY_ONLY)))
     one_job.add_argument("--online", action="store_true", help="start the tunnel (--tunnel) to the port and "
                         "serve --http behind it, in one process: needs a token (--make-token), puts the connector URL on the clipboard and in a "
                         "0600 file in the store, and shows it on stderr only in a terminal; stops at the time limit, on Ctrl-C, or with --online-stop")
