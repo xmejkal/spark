@@ -158,7 +158,7 @@ class AreaMap:
             lines += ["", "## spark/%s: %s" % (area, about), "| Module | What it does | Tests that import it |", "|---|---|---|"]
             lines += ["| `%s` | %s | %s |" % (file, about.replace("|", "\\|"), tests_cell(tests))
                       for file, about, tests in modules]
-        lines += ["", "## Registries", ""]
+        lines += ["", "## Registries"]
         lines += ["- `%s`: %s" % (label, ", ".join(keys)) for label, keys in self.registries]
         return "\n".join(lines) + "\n"
 # --- end MVP ---

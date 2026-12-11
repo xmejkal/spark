@@ -15,7 +15,7 @@ from spark.breadboard import sheet
 from spark.design import entry_origin, need_requirements, needs, needs_basis
 from spark.firmware import firmware_codes
 from spark.firmware.project_image import DeployError, ProjectImage
-from spark.flow import checks_reading, deploy_reading, flow_codes, offer_steps
+from spark.flow import checks_reading, deploy_reading, flow_codes, offer_steps, sheet_reading
 from spark.flow.no_model import skipped_simulation_line, stops_only_for_no_model
 from spark.flow.pick_notes import (candidate_label, held_words, is_plausible, own_part_of, part_words, pick_id_of, pick_notes,
                                     to_get_says)
@@ -100,11 +100,7 @@ def read_requirements(project):
 def read_built_from(project):
     """The requirements the last finished build was built from (`dist/board/built-from.json`), or None when it recorded none
     or the file cannot be read: either way the sheet is not from the requirements now."""
-    path = Path(project) / sheet.BUILT_FROM
-    try:
-        return json.loads(path.read_text(encoding="utf-8")).get("requirements") if path.is_file() else None
-    except (ValueError, AttributeError):
-        return None
+    return (sheet_reading.built_from(project) or {}).get("requirements")
 
 
 def makes_stale(project, kind):
@@ -503,8 +499,8 @@ class BuildReader(PhaseReader):
 
 
 class BreadboardReader(PhaseReader):
-    """Strategy: the breadboard sheet: stale when the build is, or when the requirements it was built from
-    (`dist/board/built-from.json`) are not the file's now. A current sheet has no status, because spark does not judge
+    """Strategy: the breadboard sheet: stale when the build is, when the requirements it was built from
+    (`dist/board/built-from.json`) are not the file's now, or when its layout edits are not those drawn (P1413). A current sheet has no status, because spark does not judge
     the wiring, and a current build on the board alone has nothing to wire, however its simulation ended (P878)."""
 
     PHASE, BY = flow_codes.BREADBOARD, flow_codes.BY_YOU
@@ -524,6 +520,8 @@ class BreadboardReader(PhaseReader):
             return self.phase(flow_codes.NOT_STARTED, [flow_codes.NO_SHEET_MESSAGE])
         if stale or read_built_from(project) != read_requirements(project):
             return self.phase(flow_codes.STALE, [flow_codes.SHEET_STALE_MESSAGE])
+        if drawn := sheet_reading.why_edits_not_drawn(project):  # P1413: a layout edit after the build
+            return self.phase(flow_codes.STALE, [drawn])
         return self.phase(None, [flow_codes.SHEET_NOT_JUDGED_MESSAGE])
 
 

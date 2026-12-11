@@ -260,6 +260,12 @@ def read_edits(folder):
     return layout_edits.read_layout_edits(folder)
 
 
+def breadboard_edits(folder):
+    """The breadboard's edits as a history row keeps them: what the next sheet draws of the layout record. The build
+    records it and the flow compares it (P1413). It raises LayoutRecordError as `read_edits` does."""
+    return read_edits(folder).state_of(BREADBOARD)
+
+
 def plan_in(read, folder, edits=None):
     """PlannedInFolder: the layout of `read` planned as the next build in `folder` plans it, keeping the person's moves
     of the earlier `breadboard.json` there, reading its wiring record, and keeping the part edits of `edits` (a
