@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { bandsOf, board3dOf, lookOf, PX_PER_MM } from "../src/board_3d";
+import { bandsOf, board3dOf, lookOf, PX_PER_MM, step3dAt } from "../src/board_3d";
 import { type Scene, SceneError, sceneOf } from "../src/scene";
 
 const fixture = (name: string): Scene =>
@@ -79,5 +79,27 @@ describe("the parts' looks (P1889 step 6)", () => {
     expect(lookOf({ id: "xiao-esp32c6", parameters: {} })).toBeNull();
     expect(lookOf({ id: "led-round-5mm", parameters: { lens_color: "ultraviolet" } })).toBeNull();
     expect(lookOf(undefined)).toBeNull();
+  });
+});
+
+describe("step3dAt (P1948)", () => {
+  const at = (n: number, preview = false) => step3dAt(xiao, n, preview, 9);
+
+  test("step 1 shows the board only, with nothing lit", () => {
+    expect(at(1)).toEqual({ parts: ["board"], wires: [], spotlight: null });
+  });
+
+  test("step 3 shows the parts placed by then and lights the LED, no wire", () => {
+    expect(at(3)).toEqual({ parts: ["board", "TactileButton", "LedRed5mm"], wires: [], spotlight: { parts: ["LedRed5mm"], wires: [] } });
+  });
+
+  test("step 6 shows jumpers 5 and 6, lights jumper 6 and no part", () => {
+    expect(at(6)).toEqual({ parts: ["board", "TactileButton", "LedRed5mm", "R1"], wires: [5, 6], spotlight: { parts: [], wires: [6] } });
+  });
+
+  test("the last step shows everything, and a preview's last step lights nothing", () => {
+    expect(at(9).wires).toEqual([5, 6, 7, 8, 9]);
+    expect(at(9).spotlight).toEqual({ parts: [], wires: [9] });
+    expect(at(9, true).spotlight).toBeNull();
   });
 });
