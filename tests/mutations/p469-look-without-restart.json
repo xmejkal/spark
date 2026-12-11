@@ -1,0 +1,14 @@
+[
+ {
+  "file": "scripts/spark/bench/board_look.py",
+  "name": "P469: the look leaves its resets to esptool's settings (test_board_look.EsptoolReaderTest)",
+  "find": "+ self.RESETS + [\"flash-id\"]",
+  "replace": "+ [\"flash-id\"]"
+ },
+ {
+  "file": "scripts/spark/bench/board_look.py",
+  "name": "P469: the look stays in the ROM after its read (test_board_look.EsptoolReaderTest)",
+  "find": "\"--after\", \"hard-reset\"]",
+  "replace": "\"--after\", \"no-reset\"]"
+ }
+]

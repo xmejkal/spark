@@ -45,8 +45,8 @@
  {
   "file": "scripts/spark/bench/board_look.py",
   "name": "the reader leaves the port out of its line",
-  "find": "flasher.build_esptool_prefix(self.flasher_tool, port) + [\"flash-id\"]",
-  "replace": "flasher.build_esptool_prefix(self.flasher_tool) + [\"flash-id\"]"
+  "find": "flasher.build_esptool_prefix(self.flasher_tool, port) + self.RESETS + [\"flash-id\"]",
+  "replace": "flasher.build_esptool_prefix(self.flasher_tool) + self.RESETS + [\"flash-id\"]"
  },
  {
   "file": "scripts/spark/bench/deploy_service.py",
