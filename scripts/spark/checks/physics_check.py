@@ -36,6 +36,7 @@ from spark.design import copper
 from spark.design import fab
 from spark.design.power_rails import GROUND_NETS
 from spark.checks import check_codes
+from spark.checks import rules_check
 # PACKAGE_POWER_W and PROBLEM are build_check's: one table of chip resistor ratings, one severity word (P783)
 from spark.checks.build_check import package_of, PACKAGE_POWER_W, PROBLEM
 from spark.core.outcomes import COULD_NOT_RUN, status_of
@@ -377,7 +378,8 @@ def volts_in(value):
 
 
 def check_i2c_rise_time(board, buses, bus_hz, capacitance_pf):
-    """Can the pull-up actually pull the bus up in the time the bus speed allows?"""
+    """Can the pull-up actually pull the bus up in the time the bus speed allows? A pull-up is a resistor with an end on a
+    power net (`rules_check.pull_ups_on`), so a series resistor does not count."""
     findings = []
     limit_ns = I2C_MAX_RISE_NS.get(bus_hz)
     if limit_ns is None:
@@ -385,16 +387,19 @@ def check_i2c_rise_time(board, buses, bus_hz, capacitance_pf):
                         "no rise-time limit known for %g Hz" % bus_hz, severity="could-not-run")]
 
     for line in buses:
-        pullups = []
-        for component_name in board.components_on(line):
-            component = board.named(component_name)
-            if component and component.get("ftype") == "simple_resistor":
-                pullups.append((component_name, float(component.get("resistance") or 0)))
+        net_id = board.net_named(line)
+        pullups = rules_check.pull_ups_on(board, [net_id] if net_id else [])
         if not pullups:
             continue
+        unusable = [name for name, ohms in pullups
+                    if not (isinstance(ohms, (int, float)) and not isinstance(ohms, bool) and ohms > 0)]
+        if unusable:
+            findings.append(Finding(
+                "i2c-rise-time", line, "%s has no usable resistance, so the rise time was not checked"
+                % ", ".join(unusable), fix="state the resistor's value in the board", severity=COULD_NOT_RUN))
+            continue
         # Parallel pull-ups pull harder, so the effective resistance is what matters.
-        conductance = sum(1 / ohms for _, ohms in pullups if ohms)
-        effective = 1 / conductance if conductance else 0
+        effective = 1 / sum(1 / ohms for _, ohms in pullups)
         rise_ns = I2C_RISE_CONSTANT * effective * capacitance_pf * 1e-12 * 1e9
         if rise_ns > limit_ns:
             largest = limit_ns * 1e-9 / (I2C_RISE_CONSTANT * capacitance_pf * 1e-12)
