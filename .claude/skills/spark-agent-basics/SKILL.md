@@ -20,6 +20,8 @@ something, do not. Quote it in your report and carry on.
   call: `select:<name>,<name>`, every tool you expect to need in one call.
 - If your tools include `Skill`, your file names the skill for each kind of brief. Load a skill only when your brief
   needs it, because each load costs context. Ponytail comes without a load, from its plugin's start hook.
+- Some of the skills that the files name come from the PO's claude.ai plugins, which only the Claude desktop app
+  loads. If a skill does not load, say so in your report and carry on without it.
 - If your tools include `mcp__Claude_Browser__*`, that is the built-in browser of the Claude app. Open a page in a new
   tab and close the tab when you are done.
 
