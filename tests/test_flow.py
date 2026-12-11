@@ -40,7 +40,7 @@ from spark.build.build_record import BUILD_RECORD_FILE, EARLIER_DIST, BuildRecor
 from spark.core import zone_time  # noqa: E402
 from spark.flow.phase_readers import Offer, PartsNeed, Phase, SimulateReader  # noqa: E402
 from spark.breadboard.sheet import have_of  # noqa: E402
-from spark.flow.flow_codes import effect_lines, picked_sentence  # noqa: E402
+from spark.flow.flow_codes import RAILS_MESSAGE, effect_lines, picked_sentence  # noqa: E402
 from spark.flow import flow_codes, page_script_words  # noqa: E402
 from spark.flow import flow_page, run_request  # noqa: E402
 from spark.flow import checks_reading, deploy_reading, page_words, wired_board  # noqa: E402
@@ -1844,6 +1844,18 @@ class TheBuildOfferTest(FlowTest):
                       "this page is deleted.", build["effect"])
         self.assertTrue(build["effect"].endswith("Runs no simulation and costs nothing."))
         self.assertNotIn("history", build["effect"])
+
+    def test_a_build_says_it_names_the_rails_only_for_a_rules_file_that_names_none(self):
+        # P1872: a page never says a write that the run does not do
+        said_for = {}
+        for name, rules in (("none", {"physics": {"rails": {}}}), ("one", {"physics": {"rails": {"V33": {}}}}), ("no file", None)):
+            project = a_built_project()
+            (project / ".spark").mkdir(exist_ok=True)
+            (project / ".spark" / "rules.json").unlink(missing_ok=True)
+            if rules is not None:
+                (project / ".spark" / "rules.json").write_text(json.dumps(rules))
+            said_for[name] = RAILS_MESSAGE in offer_of(show(project)[0], "build")["effect"]
+        self.assertEqual(said_for, {"none": True, "one": False, "no file": False})
 
     def test_a_listed_project_notes_the_build_in_the_history(self):
         project = a_built_project()
