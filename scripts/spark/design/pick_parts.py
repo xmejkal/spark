@@ -29,7 +29,7 @@ PAGE_KEPT_PICK = "Kept: %s"  # P1731: the page's line under a written pick, the 
 OWNED_HELP = ("with --pick of one part you own none of: you have N, the drawer gets a new entry, linked to the part's record, "
               "and the pick holds it (the answer to the question a preview asks)")
 #: The CLI's line of a preview's question, for the agent that relays it to the person (P1900): never answer it for them.
-ASK_LINE = "  ask the person: %s — on “I have N”: %s"
+ASK_LINE = "  ask the person: %s — on “I have N”: %s; on “I will order it”: keep the pick as it is"
 
 
 def kept_picks(after, asked, plan, written, asking):

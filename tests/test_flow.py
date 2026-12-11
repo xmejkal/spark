@@ -2411,7 +2411,7 @@ class ThePartsNeedsTest(FlowTest):
         bare = self.parts_station(with_needs(Path(tempfile.mkdtemp()) / "plant-alarm", [{"id": "soil", "does": "sense", "what": "soil-moisture"}]))
         station = self.parts_station(with_needs(Path(tempfile.mkdtemp()) / "plant-alarm", [
             {"id": "soil", "does": "sense", "what": "soil-moisture", "pick": [{"part": "x-none"}]}]))
-        self.assertEqual(station["note_says"], " ".join(filter(None, (bare["note_says"], to_get.STATION_LINE % "Probe x-none"))))
+        self.assertEqual(station["note_says"], " ".join(filter(None, (bare["note_says"], to_get.LINE % "Probe x-none"))))
         owned = self.parts_station(with_needs(Path(tempfile.mkdtemp()) / "plant-alarm", [
             {"id": "soil", "does": "sense", "what": "soil-moisture", "pick": [{"part": "x-many"}]}]))
         self.assertNotIn("To get", owned["note_says"] or "")

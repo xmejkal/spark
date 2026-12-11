@@ -442,10 +442,10 @@ def station_steps(project, stations):
 
 
 def with_to_get(project, stations):
-    """The `stations` with the Parts station's `note_says` naming each part to get after its own note (P1900, `to_get.STATION_LINE`),
+    """The `stations` with the Parts station's `note_says` naming each part to get after its own note (P1900, `to_get.LINE`),
     so the home and page.html say it; a needs file that cannot be read gives no line (its phase says why)."""
     plan = readable(lambda: needs.PickPlan(project), None)
-    line = to_get.line(plan, to_get.STATION_LINE) if plan else ""
+    line = to_get.line(plan) if plan else ""
     return [dict(station, note_says=" ".join(filter(None, (station["note_says"], line)))) if line and station["phase"] == "parts" else station
             for station in stations]
 

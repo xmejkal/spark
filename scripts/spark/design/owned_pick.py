@@ -17,7 +17,7 @@ from spark.sourcing import drawer
 #: The refusals of `--owned` (the PO's choices 2 and 10 A, and the reviews of the plan), each a sentence and its fix.
 OWNED_ONE_PICK = ("--owned answers for one pick: it was given %d NEED=ID",
                   "run the pick with one NEED=ID and --owned N, and the other picks in a pick of their own")
-OWNED_NONE = ("--owned takes how many you have, 1 or more: %s is not owning",
+OWNED_NONE = ("--owned takes how many you own, 1 or more: got %s",
               "to keep the pick and get the part later, run the same pick without --owned")
 OWNED_TWO_ENTRIES = ("%s is in %d drawer entries (%s), so --owned cannot tell which one you have",
                      "set the count of the one you have: a file holding [{\"entry\": KEY, \"count\": N}], given to --drawer-set <file> after a dry run, then pick it again")

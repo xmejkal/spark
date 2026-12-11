@@ -206,7 +206,7 @@ export class NeedsView implements ToolView {
     }
   }
 
-  // "I have this part now" on a card to get (P1900): the card is chosen and its pick preview opens, which asks how many you have.
+  // "I have this part now" on a card to get (P1900): the card is chosen and its pick preview opens, which asks how many you own.
   async haveThisPartNow(key: string): Promise<void> {
     if (this.busy) return;
     this.chosen = key;

@@ -40,7 +40,6 @@ class TheListToGetTest(unittest.TestCase):
 
     def test_line_names_each_part_once_by_its_name(self):
         self.assertEqual(to_get.line(needs.PickPlan(self.project)), to_get.LINE % "A gas sensor")
-        self.assertEqual(to_get.line(needs.PickPlan(self.project), to_get.STATION_LINE), to_get.STATION_LINE % "A gas sensor")
 
     def test_line_is_empty_when_every_pick_is_owned(self):
         (self.home / "drawer" / "gas.json").write_text(json.dumps({"schema": 1, "label": "gas", "count": 1, "is": {"part": "x-gas"}}))

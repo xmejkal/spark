@@ -20,3 +20,6 @@ are the builder's; the PR's review (the refuter, the lens and the architecture l
 | 12 | the re-anchored rows mutate something else | the PR's refuter, point 6 | rejected | every anchor present once; p1869 row 0, p829 row 8, p97-picks-detail row 45 and P1900 rows 3, 8, 9, 13 were killed |
 | 13 | the card button rule is a bug | the PR's refuter, point 7 | rejected | the button only on the card the need picks follows the plan |
 | 14 | public-repo leaks or stale docs | the PR's refuter, point 8 | rejected | no home path or secret in the diff; `check_docs.py` names nothing missing |
+| 15 | the to-get line says to press a button on "its card", which Claude cannot do and which shows only once the need is open | the PR's lens, 1 and 2 | acted | fixed: one `to_get.LINE` for the tally, the needs page and the home, "On the needs screen, open the need and press …"; `STATION_LINE` and `line`'s `words` went with it |
+| 16 | the question says "own", the box and the refusal "have" | the PR's lens, 4 | acted | fixed: "Say how many you own", and `OWNED_NONE` "--owned takes how many you own, 1 or more: got N" |
+| 17 | the CLI's ask line gives only the "I have N" command | the PR's lens, 5 | acted | fixed: `ASK_LINE` adds "on “I will order it”: keep the pick as it is" |

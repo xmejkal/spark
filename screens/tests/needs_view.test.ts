@@ -420,7 +420,7 @@ test("P1731: a refused tally, and a tally of a folder that is not listed (no dat
 });
 
 const WORDS = { refused: "refused", busy: "Running…", needsBusy: "Loading the candidates and the cost line…", needsWorkFold: "What this project cost to make", needsAside: "Aside", needsNoCandidates: "none", home: "Home", needsToGet: "To get", needsHeldHere: "{n} held by this project", needsFree: "{free} of {owned} free",
-  needsKeep: "Keep this pick", needsOwnedNow: "I have this part now", needsOwnedCount: "How many", needsOwnedYes: "I have it", needsOwnedNo: "I will order it", needsOwnedFew: "Say how many you have: 1 or more." };
+  needsKeep: "Keep this pick", needsOwnedNow: "I have this part now", needsOwnedCount: "How many", needsOwnedYes: "I have it", needsOwnedNo: "I will order it", needsOwnedFew: "Say how many you own: 1 or more." };
 function painted(script: (op: string, values: Record<string, unknown>, n: number) => RunResult = realScript) {
   const noPicture = (op: string, v: Record<string, unknown>, n: number): RunResult => (op === "make-picture" ? done({ op, status: "problems", data: {} }) : script(op, v, n)); // the fake DOM has no DOMParser
   const runner = new ScriptRunner(noPicture);
@@ -568,7 +568,7 @@ test("P1869: a candidate with to_get draws the To get pill and no free pill, and
 });
 
 // P1900: the quick answer at the pick. A preview of a part you own none of asks Python's `owned_question` in the drawer's question box.
-const QUESTION = { need: "stick", part: "joystick-module-mh", sentence: "Do you own Joystick (joystick-module-mh)? Say how many you have, or say you will order it. The board goes on either way.", command: "parts.py --pick P stick=joystick-module-mh --owned N" };
+const QUESTION = { need: "stick", part: "joystick-module-mh", sentence: "Do you own Joystick (joystick-module-mh)? Say how many you own, or say you will order it. The board goes on either way.", command: "parts.py --pick P stick=joystick-module-mh --owned N" };
 const asking = { ...preview, data: { ...preview.data, picks: [{ need: "stick", pick: [{ part: "joystick-module-mh" }], owned_question: QUESTION }] } };
 const owning = { ...preview, data: { ...preview.data, picks: [{ need: "stick", pick: [{ part: "joystick-module-mh" }] }] } };
 const askingScript = (op: string, v: Record<string, unknown>, n: number): RunResult =>
@@ -626,7 +626,7 @@ test("P1900: I have it with 0 or an empty field sends nothing and says why under
     buttonOf(p.root, "owned-yes")!.click();
     await settle();
     expect(p.runner.of("pick-preview").length).toBe(1);
-    expect(p.root.find("owned-few").map((e) => e.textContent)).toEqual(["Say how many you have: 1 or more."]);
+    expect(p.root.find("owned-few").map((e) => e.textContent)).toEqual(["Say how many you own: 1 or more."]);
   }
 });
 
@@ -660,7 +660,7 @@ test("P1900: a card this need keeps to get has I have this part now, which choos
 });
 
 test("P1900: the tally box draws a to_get_line that is not empty, and no empty one", async () => {
-  const LINE = "To get: Joystick. Press “I have this part now” on its card when you have it.";
+  const LINE = "To get: Joystick. On the needs screen, open the need and press “I have this part now” when you have it.";
   const withLine = painted((op, v, n) => (op === "tally" ? done({ ...real.tally, data: { ...real.tally.data, to_get_line: LINE } }) : realScript(op, v, n)));
   withLine.screen.open("needs");
   await settle();
