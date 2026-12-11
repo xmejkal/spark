@@ -4128,7 +4128,8 @@ class TheDeployReaderTest(FlowTest):
 
     def test_a_log_that_lands_between_the_reads_of_one_run_changes_nothing_of_it(self):
         # the review of #1579: the phase, the guide and data.deploy take one DeployState, read once per run
-        from spark.flow.phase_readers import READERS, IdeaReader
+        from spark.flow.phase_readers import IdeaReader
+        from spark.flow.show_flow import READERS
 
         class Lander(IdeaReader):
             PHASE = "lander"

@@ -21,7 +21,8 @@ from spark.design.write_requirements import WriteRequirements
 from spark.flow import flow_codes, offer_steps, request_codes
 from spark.flow.fingerprint import SHORT, fingerprint_of
 from spark.flow.no_model import NO_MODEL_CODES, stops_only_for_no_model
-from spark.flow.phase_readers import MARKS, pick_need
+from spark.flow.parts_reader import pick_need
+from spark.flow.phase_readers import MARKS
 from spark.flow.show_flow import phases_of, privacy_for
 from spark.firmware.project_secrets import ProjectSecrets
 

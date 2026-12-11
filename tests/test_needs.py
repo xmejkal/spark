@@ -439,7 +439,7 @@ class TheMatchReadsThePicksTest(unittest.TestCase):
 
     def test_a_part_named_for_the_parts_list_counts_only_the_needs_that_pick_that_part(self):
         # the fix refuter: a record id equal to another record's drawer entry key named the entry's need too
-        from spark.flow.phase_readers import named_pick
+        from spark.flow.parts_reader import named_pick
         (self.home / "catalog" / "probe.json").write_text(json.dumps({"schema": 1, "id": "probe", "name": "A pH probe", "kind": "sensor",
                                                                       "function": [{"does": "sense", "what": "acidity"}]}))
         self.with_needs([{"id": "soil", "does": "sense", "what": "soil-moisture", "pick": [{"entry": "probe"}]},

@@ -22,7 +22,8 @@ from spark.flow.no_model import stops_only_for_no_model
 from spark.flow.offer_steps import FREE_CHECK_WHY, add_surface_step, layout_step, needs_step
 from spark.layout.layout_edits import LayoutRecordError, read_layout_edits
 from spark.records.brief import NAME_KEY, Brief
-from spark.flow.phase_readers import MARKS, REQUIREMENTS_FILE, counted, is_built, read_requirements, set_aside
+from spark.flow.parts_reader import counted, set_aside
+from spark.flow.phase_readers import MARKS, REQUIREMENTS_FILE, is_built, read_requirements
 from spark.core.errors import CodedMessageError
 from spark.core.replies import REPLIES_FILE, RepliesStore
 from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS

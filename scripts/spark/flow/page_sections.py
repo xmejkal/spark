@@ -15,7 +15,8 @@ from spark.breadboard.svg_diagram import PAD_MARKS
 from spark.flow import flow_codes, next_words
 from spark.flow.guide import TICK, ShownPhase, shown_phase, word_of
 from spark.flow.flow_codes import picked_sentence
-from spark.flow.phase_readers import MARKS, pick_need
+from spark.flow.parts_reader import pick_need
+from spark.flow.phase_readers import MARKS
 from spark.flow.pick_notes import part_words
 from spark.core.outcomes import PROBLEMS
 from spark.core.zone_time import day_and_time

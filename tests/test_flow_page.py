@@ -2380,7 +2380,7 @@ class TheSliceOneOrderTest(unittest.TestCase):
         self.assertEqual(words["refused"][not_offered], "Nothing ran. Spark cannot run this step now. Reload this page to see the steps you can ask for.")
 
     def test_the_need_of_a_pick_offer_s_key(self):
-        from spark.flow.phase_readers import pick_need
+        from spark.flow.parts_reader import pick_need
         self.assertEqual(pick_need("pick:light:led-red-5mm"), "light")
         self.assertEqual(pick_need("pick:light:drawer:7"), "light")
         for key in ("build", "needs-drop:light", "requirements", "pick"):
