@@ -265,8 +265,7 @@ def interpreter_for(given, project=None, find_tool=None):
         name, entry = held
         return Interpreter(Path(find_tool(name).command[0]), offset_of(entry))
     if build:
-        raise tool_finder.ToolError(tool_finder.NO_BUILD_HOLDER + "; or %s", build, build,
-                                      own_build_hint_for(project, build, None), code=firmware_codes.NO_INTERPRETER)
+        raise tool_finder.no_build_holder(build, "; or " + own_build_hint_for(project, build, None), firmware_codes.NO_INTERPRETER)
     found = find_tool("firmware-image")
     return Interpreter(Path(found.command[0]), offset_of(found.entry))
 

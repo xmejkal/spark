@@ -330,7 +330,6 @@ def find(name, project=None, personal=None, _seen=()):
 
 #: What a MicroPython build must meet to be an interpreter (a role's contract in data/tools.json): the entry that meets it and holds the board's build is the one (P229).
 BUILD_CONTRACT = "micropython-esp32-bin"
-NO_BUILD_HOLDER = "no tool on the tools list holds the MicroPython build %s that the board names; add one from https://micropython.org/download/%s/"
 
 
 def board_build(project):
@@ -353,6 +352,12 @@ def board_build(project):
     except board_records.BoardError as cannot:
         first, *rest = str(cannot).split("\n")  # the problem's own lines stay lines; the board's name is a value
         raise ToolError.of_lines(["the board %s names no MicroPython build that can be read: %s" % (board, first)] + rest, code=cannot.code)
+
+
+def no_build_holder(build, then="", code=records_codes.TOOL_MISSING):
+    """The ToolError for a MicroPython `build` that no entry of the tools list holds; `then` goes after its sentence."""
+    return ToolError("no tool on the tools list holds the MicroPython build %s that the board names; add one from "
+                     "https://micropython.org/download/%s/%s", build, build, then, code=code)
 
 
 def build_holder(build, lists):
