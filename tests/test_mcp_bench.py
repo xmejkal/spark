@@ -396,7 +396,8 @@ class TheBoardOverMcpTest(ScratchHome):
                 self.assertNotIn("<store>", text)
 
     def test_a_yes_typed_in_the_server_s_own_terminal_is_never_asked_for(self):
-        """`--http` started in a terminal: stdin and stderr are a tty, and stdin holds a yes. The run never reads it."""
+        """A server started in a terminal (stdio's policy; over `--http` the real deploy is refused first, P1942): stdin and
+        stderr are a tty, and stdin holds a yes. The run never reads it."""
         token = self.token()
         typed = TtyStream("yes\n")
         swapped(self, sys, "stdin", typed)
