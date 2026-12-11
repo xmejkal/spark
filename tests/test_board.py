@@ -1007,14 +1007,15 @@ class TheMoveTest(unittest.TestCase):
         self.assertFalse(board.names_card(148, "#1488 P1021 — x: on no slice of the story map"))
 
     def test_an_unpicked_card_already_on_the_release_slice_does_not_stop_a_picked_card(self):
-        # P1837: the guard names the unpicked #3001 on the board, but that old sentence never refuses the picked #2477's move.
-        boards = boards_of(card(3001, "Idea", slice_="v0.10 The basic journey"), card(2477, "Ready", slice_="v0.10 The basic journey"))
+        # P1837: the guard names the unpicked #3001 on the board, but that old sentence never refuses a picked card's move.
+        slice_, picked = board.check_backlog.RELEASE_SLICE, sorted(board.check_backlog.RELEASE_CARDS)[0]
+        boards = boards_of(card(3001, "Idea", slice_=slice_), card(picked, "Ready", slice_=slice_))
         self.assertTrue(any("#3001" in said and "the PO did not pick" in said for said in board.check_backlog.problems(boards[0][1])))
-        self.assertEqual(self.refusals(boards, 2477, "Build"), [])
+        self.assertEqual(self.refusals(boards, picked, "Build"), [])
 
     def test_the_release_guard_refuses_an_unpicked_card_that_joins_the_slice(self):
         # P1837: an unpicked card that moves onto the release's slice is refused by name.
-        boards = boards_of(card(3001, "Done", slice_="v0.10 The basic journey"))
+        boards = boards_of(card(3001, "Done", slice_=board.check_backlog.RELEASE_SLICE))
         said = self.refusals(boards, 3001, "Idea")
         self.assertEqual(len(said), 1)
         self.assertIn("#3001", said[0])

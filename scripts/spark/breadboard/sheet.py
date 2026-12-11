@@ -20,6 +20,7 @@ from spark.design import pin_assigner
 from spark.records import board_pads
 from spark.design import loader  # noqa: F401, the tests read sheet.loader since the plan moved to planned_layout (P1237)
 from spark.design import board_components
+from spark.layout.layout_edits import LayoutRecordError
 from spark.sourcing import drawer
 from spark.records import store
 from spark.breadboard import bench_changes
@@ -67,9 +68,18 @@ Read, _read_build, _drawing_inputs = planned_layout.Read, planned_layout.read_bu
 _plan_layout, PlannedLayout, _plan_once = planned_layout.plan_layout, planned_layout.PlannedLayout, planned_layout.plan_once
 
 
+#: The key of built-from.json that holds the breadboard's layout edits the sheet drew (P1413): `planned_layout.breadboard_edits`.
+BUILT_FROM_EDITS = "layout_edits"
+
+
 def record_built_from(requirements_path, out):
     """Write what a build that finished was built from; `check_spine --keep` calls it, and the sheet compares it."""
-    Path(out).write_text(json.dumps({"requirements": json.loads(Path(requirements_path).read_text())}, indent=1) + "\n")
+    requirements = json.loads(Path(requirements_path).read_text())  # first: a broken file is still a ValueError
+    try:
+        edits = planned_layout.breadboard_edits(Path(requirements_path).resolve().parent)
+    except LayoutRecordError:
+        edits = None  # the sheet refuses the same record a moment later, so it draws none
+    Path(out).write_text(json.dumps({"requirements": requirements, BUILT_FROM_EDITS: edits}, indent=1) + "\n")
 
 
 #: What the parts table's `have` column says of a part: the words the sheet prints, and the codes `_have` decides on.
@@ -82,24 +92,25 @@ def _have(requirements_path, record_ids):
     name = store.find_listed_name(requirements_path.resolve().parent)
     if not name:
         return None
-    said = {record_id: HAVE_TO_GET for record_id in record_ids}
+    held, owned = set(), set()
     for entry in drawer.entries().values():
         target = entry.get("is") if isinstance(entry.get("is"), dict) else {}
         if entry.get("skip"):
             continue
-        for record_id in (value for value in target.values() if value in said):
+        for record_id in (value for value in target.values() if value in record_ids):
             if (entry.get("used_in") or {}).get(name):
-                said[record_id] = HAVE_YOURS
-            elif said[record_id] == HAVE_TO_GET and entry.get("count", 1):
-                said[record_id] = HAVE_IN_DRAWER
-    return said
+                held.add(record_id)
+            if entry.get("count", 1):  # P1869: a hold on a count of 0 is to get; the record's entries count together, as `have_of`
+                owned.add(record_id)
+    return {record_id: (HAVE_YOURS if record_id in held else HAVE_IN_DRAWER) if record_id in owned else HAVE_TO_GET
+            for record_id in record_ids}
 
 
 def have_of(candidate):
     """What the person has of a part a need may pick (a row of `needs.match`: its `owned` count and `held_here`), in these
-    have words, as `_have` decides them from the drawer (P1135): yours when this project holds a piece, to get when they
+    have words, as `_have` decides them from the drawer (P1135): yours when this project holds a piece and they own some, to get when they
     own none, else in your drawer, a count of many or unknown too."""
-    if candidate.get("held_here"):
+    if candidate.get("held_here") and candidate["owned"]:  # P1869: as `_have`, a hold on none is to get
         return HAVE_YOURS
     return HAVE_IN_DRAWER if candidate["owned"] else HAVE_TO_GET
 

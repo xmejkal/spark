@@ -56,8 +56,8 @@
  {
   "file": "scripts/spark/flow/phase_readers.py",
   "name": "P991: the parts phase does not name the picks (test_flow.RecordFirstOffersTest, test_flow.OffersPerNeedTest, test_flow.ThePhasesTest, test_flow.TheGuideTest)",
-  "find": "picked_names(plan, need), lines))",
-  "replace": "[], lines))"
+  "find": "picked_names(plan, need), lines + to_get_says",
+  "replace": "[], lines + to_get_says"
  },
  {
   "file": "scripts/spark/flow/phase_readers.py",
@@ -78,9 +78,9 @@
   "replace": "    names = str(len(refused))"
  },
  {
-  "file": "scripts/spark/flow/phase_readers.py",
+  "file": "scripts/spark/flow/pick_notes.py",
   "name": "P991 review: a refused pick does not say who holds it (test_flow.RecordFirstOffersTest, test_flow.OffersPerNeedTest)",
-  "find": "    held = flow_codes.HELD_BY % \", \".join(candidate[\"held_by\"]) if candidate[\"held_by\"] else \"\"",
-  "replace": "    held = \"\""
+  "find": "    others = flow_codes.HELD_BY % \", \".join(candidate[\"held_by\"]) if candidate[\"held_by\"] else \"\"",
+  "replace": "    others = \"\""
  }
 ]

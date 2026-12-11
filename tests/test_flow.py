@@ -139,12 +139,12 @@ def with_needs(project, needs):
     return project
 
 
-def a_built_project(status="ok", stages=None, where=None):
+def a_built_project(status="ok", stages=None, where=None, source=BUILT):
     """A copy of the built fixture with its breadboard sheet and the record of a build that ended in `status`. `stages` are
     the record's {name: status}, in order (None: a board and a build that ended in `status`). `where` is the folder it is
-    made in (None: the temp folder)."""
+    made in (None: the temp folder). `source` is the fixture it copies."""
     project = Path(tempfile.mkdtemp(dir=where)) / "xiao"
-    shutil.copytree(BUILT, project)
+    shutil.copytree(source, project)
     (project / "breadboard.md").write_text("# the sheet\n")
     stages = [{"name": name, "status": ended} for name, ended in (stages or {"board": "ok", "build": status}).items()]
     BuildRecordStore(project, clock=FakeClock()).write({"status": status, "stages": stages, "missing_facts": [],
@@ -1589,7 +1589,7 @@ class ThePageWordsTest(unittest.TestCase):
     def test_a_sentence_whose_step_is_a_button_on_the_page_points_to_the_button_and_says_no_claude_does_it(self):
         # P1738: the simulate's free steps, the older image, the build, the pin names and the rewire are buttons below the sentence
         for said in (flow_codes.SIMULATE_NOW, flow_codes.SCENARIO_FIRST_NOW, "Your firmware changed after the image. Ask Claude to make the image again, then run the scenario.", flow_codes.SIM_FILES_NOW,
-                     flow_codes.BUILD_NOW, checks_reading.PIN_NAMES_NOW, wired_board.REWIRE_NOW):
+                     flow_codes.BUILD_NOW, checks_reading.PIN_NAMES_NOW, wired_board.REWIRE_NOW, flow_codes.SHEET_STALE_NOW):
             with self.subTest(says=said[:40]):
                 self.assertRegex(page_words.NOW_ON_PAGE[said], "button")
                 self.assertNotIn("Claude", page_words.NOW_ON_PAGE[said])
@@ -1924,7 +1924,16 @@ class TheReviewRoundTest(FlowTest):
         # P976: the refused pick is no offer; the says line counts it (x-held is refused too)
         self.assertNotIn("pick:wet:x-two", offers(said, "parts"))
         # P991 review: each refused pick is named with who else holds it
-        self.assertIn("Not shown for wet, refused: %s; “A soil probe” (none free, held by other).%s" % (HELD, LIST), need_says(said, "wet"))  # P1869: free is what no project holds, this one too
+        self.assertIn("Not shown for wet, refused: %s; “A soil probe” (none free, held by other, 1 held by this project).%s" % (HELD, LIST), need_says(said, "wet"))  # P1869 PR 3: the line says this project's piece too
+
+    def test_a_refused_part_that_only_this_project_holds_says_so(self):
+        # P1869 refuter: soil's own pick holds the one piece, so wet's pick finds no room and no other project holds it
+        self.a_part("x-one", {"count": 1, "used_in": {"plant-alarm": 1}})
+        project = with_needs(Path(tempfile.mkdtemp()) / "plant-alarm", [
+            {"id": "soil", "does": "sense", "what": "soil-moisture", "pick": [{"part": "x-one"}]},
+            {"id": "wet", "does": "sense", "what": "soil-moisture"}])
+        said, _ = show(project)
+        self.assertIn("“A soil probe” (none free, 1 held by this project).", " ".join(need_says(said, "wet")))
 
     def test_a_first_pick_frees_a_hold_given_by_hand_and_names_no_old_pick(self):
         (self.home / "drawer" / "many.json").write_text(json.dumps({"schema": 1, "label": "a bag of probes", "count": "many",
@@ -2142,6 +2151,11 @@ class ThePickNotesTest(FlowTest):
     OWED, BROKEN = "Spark needs more facts about it: ask Claude.", "Its record is broken: ask Claude."
     NO_STANCE, UNSURE = "Spark cannot simulate this part yet.", "You may not have it: check your drawer."
 
+    def test_a_refused_pick_names_the_other_holders_then_this_project_s_own_pieces(self):
+        from spark.flow.pick_notes import held_words  # P1869
+        self.assertEqual([held_words({"held_by": by, "held_here": here}) for by, here in (([], 0), (["a", "b"], 0), ([], 2), (["a"], 1))],
+                         ["", ", held by a, b", ", 2 held by this project", ", held by a, 1 held by this project"])
+
     def notes(self, without=(), entry=None, **changed):
         """The notes of the pick of x-led for a light need: spark's red LED in the catalog without the keys `without` and
         with `changed`, owned once by a drawer entry with the fields `entry`, so it is offered first."""
@@ -2332,6 +2346,35 @@ class ThePartsNeedsTest(FlowTest):
         self.assertEqual([have_of({"owned": owned}) for owned in (1, "many", "unknown", 0)],
                          ["in your drawer", "in your drawer", "in your drawer", "to get"])
         self.assertEqual(have_of({"owned": 1, "held_here": 1}), "yours")
+
+    TO_GET = "You have none, so it goes on the list to get."
+
+    def pick_lines(self, pick):
+        """The lines of the one need `soil` that picks `pick`, but the refused picks' line, and the parts phase's status (P1869)."""
+        said, _ = show(with_needs(Path(tempfile.mkdtemp()) / "plant-alarm", [
+            {"id": "soil", "does": "sense", "what": "soil-moisture", "pick": [pick]}]))
+        return [line for line in need_says(said, "soil") if not line.startswith("Not shown")], statuses(said)["parts"]
+
+    def test_a_pick_you_own_none_of_says_to_get_under_its_need_and_the_phase_stays_ok(self):
+        self.a_part("x-none", {"count": 0})
+        self.assertEqual(self.pick_lines({"part": "x-none"}), ([self.TO_GET], "ok"))
+
+    def test_a_pick_you_own_says_nothing_of_getting_it(self):
+        for part in ("x-many", "x-held"):  # many is owned, and so are 3 held by another project
+            lines, status = self.pick_lines({"part": part})
+            self.assertNotIn(self.TO_GET, lines)
+            self.assertEqual(status, "ok")
+
+    def test_a_pick_of_a_drawer_entry_with_no_record_at_0_says_to_get_though_the_needs_screen_offers_none(self):
+        # PR 2's review: offers.py gives no candidate for it, so the needs screen has no `to_get`; the home reads the drawer
+        (self.home / "drawer" / "gone.json").write_text(json.dumps({"schema": 1, "label": "a spent probe", "count": 0,
+                                                                   "function": [{"does": "sense", "what": "soil-moisture"}]}))
+        self.assertEqual(self.pick_lines({"entry": "gone"}), ([self.TO_GET], "ok"))
+
+    def test_a_held_part_at_0_is_to_get_in_the_pick_offer_as_on_the_sheet(self):
+        # P1869 refuter fix 1: held here, owned none: the sheet says to get, so the offer's `have` does too
+        self.assertEqual(have_of({"owned": 0, "held_here": 1}), "to get")
+        self.assertEqual(have_of({"owned": "many", "held_here": 1}), "yours")
 
     def test_each_pick_offer_says_what_you_have_of_its_part_and_any_other_offer_nothing(self):
         self.a_part("x-none")
@@ -4598,6 +4641,7 @@ class TheRewireTest(FlowTest):
         now = self.guide(project)["now"]
         self.assertEqual(now["says"], "The wiring sheet is out of date. Ask Claude to build the board again.")
         self.assertIsNone(now["changes"])
+        self.assertEqual(show(project)[0]["next"][0]["op"], "build-board")  # P1413
 
     def test_changes_is_null_on_every_other_now(self):
         for project in (a_built_project(), a_firmware(a_built_project()), a_project_built_with_no_simulation_now()):
@@ -5445,6 +5489,68 @@ class TheGateATest(FlowTest):
             with self.subTest(row["says"]):
                 self.assertFalse(re.search(r"\b(open|ok|allowed|ready|permitted)\b", row["says"], re.IGNORECASE), row["says"])
         self.assertEqual(len(said), 4 + len(codes.GATE_A_SAYS))
+
+
+class TheSheetEditsTest(FlowTest):
+    """P1413: a layout edit after the build makes the breadboard stale, and its next step is the build."""
+    MOVE = ["--part", "TactileButton", "--pin", "1.l", "--hole", "50t.e", "--turn", "90"]
+
+    def built_with_the_record(self):
+        """A built project whose built-from names the edits it drew, as a build after P1413 writes it."""
+        project = a_built_project(source=ROOT / "tests" / "data" / "breadboard" / "button-light")
+        sheet_module.record_built_from(project / "requirements.json", project / sheet_module.BUILT_FROM)
+        return project
+
+    def edit(self, project, *argv):
+        import layout
+        with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+            code = layout.main([*argv, "--project", str(project), "--json"])
+        self.assertEqual(code, 0, out.getvalue())
+        return json.loads(out.getvalue())
+
+    def the_breadboard(self, project):
+        said, code = show(project)
+        return said, code, {phase["phase"]: (phase["status"], phase["says"]) for phase in said["data"]["phases"]}["breadboard"]
+
+    def test_an_edit_after_the_build_makes_the_sheet_stale_and_its_next_is_the_build_the_edit_names(self):
+        project = self.built_with_the_record()
+        self.assertEqual(self.the_breadboard(project)[2], (None, ["breadboard.md, spark does not judge the wiring"]))
+        written = self.edit(project, "edit", *self.MOVE)
+        said, code, breadboard = self.the_breadboard(project)
+        self.assertEqual((breadboard, said["data"]["stands_at"]), (("stale", ["breadboard.md is from other layout edits than .spark/layout-edits.json"]), "breadboard"))
+        self.assertEqual(said["next"][0], written["next"][1])
+
+    def test_an_undo_back_to_the_drawn_edits_makes_the_sheet_current_again(self):
+        project = self.built_with_the_record()
+        self.edit(project, "edit", *self.MOVE)
+        self.edit(project, "undo")
+        self.assertEqual(self.the_breadboard(project)[2], (None, ["breadboard.md, spark does not judge the wiring"]))
+
+    def test_an_older_build_with_no_record_of_its_edits_is_stale_only_while_the_layout_record_holds_one(self):
+        project = self.built_with_the_record()
+        (project / sheet_module.BUILT_FROM).write_text(json.dumps({"requirements": json.loads((project / "requirements.json").read_text())}))
+        self.assertEqual(self.the_breadboard(project)[2][0], None)
+        TheGuideTest.with_layout_record(project, TheGuideTest.PERFBOARD_RECORD)
+        self.assertEqual(self.the_breadboard(project)[2][0], None)
+        TheGuideTest.with_layout_record(project, json.dumps({"schema": 1, "surfaces": {"breadboard": {"kind": "breadboard", "parts": []}}}))
+        self.assertEqual(self.the_breadboard(project)[2][0], None)
+        self.edit(project, "edit", *self.MOVE)
+        self.assertEqual(self.the_breadboard(project)[2], ("stale", ["breadboard.md is from a build that kept no record of its layout edits, and .spark/layout-edits.json holds some"]))
+
+    def test_a_layout_record_that_cannot_be_read_makes_the_breadboard_could_not_run_and_the_command_exit_2(self):
+        project = self.built_with_the_record()
+        before = {name: status for name, (status, _) in table(show(project)[0]).items() if name != "breadboard"}
+        TheGuideTest.with_layout_record(project, "not json")
+        said, code, breadboard = self.the_breadboard(project)
+        self.assertEqual((breadboard[0], code, said["next"]), ("could-not-run", 2, []))
+        self.assertEqual({name: status for name, (status, _) in table(said).items() if name != "breadboard"}, before)
+
+    def test_a_build_that_met_a_broken_record_wrote_null_and_the_moved_aside_record_is_then_stale(self):
+        project = self.built_with_the_record()
+        TheGuideTest.with_layout_record(project, "not json")
+        sheet_module.record_built_from(project / "requirements.json", project / sheet_module.BUILT_FROM)
+        (project / ".spark" / "layout-edits.json").unlink()
+        self.assertEqual(self.the_breadboard(project)[2], ("stale", ["breadboard.md is from other layout edits than .spark/layout-edits.json"]))
 
 
 if __name__ == "__main__":

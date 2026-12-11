@@ -3,7 +3,7 @@ The step of the phase the guide names now when that phase holds no offer (P1034,
 scenario run (or the build, while sim/wokwi.toml is missing), the deploy's look, the brief step of an idea out of date
 after a need was dropped (P1027, slice 2), and a pick for each open need of a parts phase whose offers are not one
 (P1141). `PHASE_STEPS` holds one step function per phase, so a phase's step changes in one entry. The firmware names
-the free checks only while it is out of date (P1270), and the breadboard while a rewire is open: Claude writes
+the free checks only while it is out of date (P1270), and the breadboard while a rewire is open (and the build while its sheet is stale, P1413): Claude writes
 firmware/main.py in the chat. A simulate that no run tested names the free step first (`free_steps`, P1738: the checks, the image or the look with --no-simulation) and the paid scenario runs after it. Each step is next-only for `flow.py`: it shows no button for it, and
 `flow.py run-request` never runs a scenario run or a look (the build is the build phase's own offer step). The scenario
 run's step is the firmware's own (`firmware_scenario.paid_run_step`, op `run-scenario`, P1078). The image fact is
@@ -107,7 +107,10 @@ def simulate_steps(project, phase, guide=None):
 
 
 def breadboard_steps(project, phase, guide):
-    """The breadboard's step while a rewire is open (`guide.now.changes`, P1270): the free checks, else none."""
+    """The breadboard's step: the build while the sheet is stale (P1413), else the free checks while a rewire is open
+    (`guide.now.changes`, P1270), else none."""
+    if phase.status == flow_codes.STALE:
+        return [build_step(project)]
     return [check_step(project, REWIRE_WHY)] if guide["now"].get("changes") else []
 
 
@@ -135,8 +138,8 @@ def deploy_steps(project, phase, guide):
 
 
 #: The step function of each phase that names one when it holds no offer, each `(project, phase, guide)`: a phase's
-#: step changes in its one entry. The needs name none. The breadboard and the firmware name the free checks, each with its
-#: reason, while a rewire is open or the firmware is out of date; the firmware is written in the chat.
+#: step changes in its one entry. The needs name none. The breadboard names the build while its sheet is stale and the free checks while a
+#: rewire is open, the firmware the free checks while it is out of date; the firmware is written in the chat.
 PHASE_STEPS = {flow_codes.IDEA: idea_steps, flow_codes.PARTS: parts_steps, flow_codes.BREADBOARD: breadboard_steps,
                flow_codes.FIRMWARE: firmware_steps,
                flow_codes.SIMULATE: simulate_steps, flow_codes.DEPLOY: deploy_steps}

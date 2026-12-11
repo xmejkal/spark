@@ -43,7 +43,7 @@ NOW_ON_PAGE = {
                                "bring back, then pick a part here."),
     flow_codes.BUILD_PARTIAL_NOW: "The build stopped. " + STOPPED_FIX_ON_PAGE,
     flow_codes.SHEET_NOW: "No wiring sheet yet. %s builds the board." % IN_CLAUDE_CODE,
-    flow_codes.SHEET_STALE_NOW: "The wiring sheet is out of date. %s builds the board again." % IN_CLAUDE_CODE,
+    flow_codes.SHEET_STALE_NOW: "The wiring sheet is out of date. Build the board again. " + flow_codes.USE_BUTTON_SAYS,
     flow_codes.FIRMWARE_NOW: "Claude writes the firmware for this board, in Claude Code. " + flow_codes.THIN_MAIN_RULE,
     flow_codes.TWO_JOBS_NOW: (flow_codes.TWO_JOBS_START + " and get the firmware from Claude, in Claude Code. " + flow_codes.WIRING_UNSEEN_MESSAGE
                               + " " + flow_codes.THIN_MAIN_RULE),

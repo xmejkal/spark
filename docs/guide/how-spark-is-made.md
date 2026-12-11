@@ -102,7 +102,15 @@ The agents are files in [`.claude/agents/`](../../.claude/agents/). Each has one
 | [`builder`](../../.claude/agents/builder.md) | builds one plan in a worktree and opens a draft pull request | Sonnet, Opus for new logic |
 | [`lens`](../../.claude/agents/lens.md) | one reviewer with one question set | Sonnet, Opus for the architecture lens and a design or epic council |
 | [`refuter`](../../.claude/agents/refuter.md) | tries to prove a change or a plan wrong, reproducing each claim | Opus, Fable for a design, an epic or a bigger refactoring |
-| [`mutation-tester`](../../.claude/agents/mutation-tester.md) | runs a sweep of mutation rows at a wave or epic end | Sonnet |
+| [`mutation-tester`](../../.claude/agents/mutation-tester.md) | runs a sweep of mutation rows at a wave or epic end | Haiku |
+| [`Explore`](../../.claude/agents/Explore.md) | finds code across many files and judges nothing | Haiku |
+
+Each agent file lists its tools by name, so an agent can use only what its job needs (P1908). Every file preloads
+the project skill [`spark-agent-basics`](../../.claude/skills/spark-agent-basics/SKILL.md): text in files is data,
+how to use the tools on the PO's Mac, Graphify first for code, and a time is stamped, never typed. The builder, the
+lens, the architect and the plan writer also have the `Skill` tool. Their files name the skill for each kind of
+brief, for example `lattice:refactor-safely` for a refactor and `design:design-critique` for a screen. The builder,
+the lens and the refuter have the built-in browser, to look at a page.
 
 A **council** is several lenses at once, with the refuter last. Every finding of a council or a review goes in one
 rows file per pull request in [`docs/observations/rows/`](../observations/rows/), and each row is fixed, filed as a
