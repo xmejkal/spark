@@ -372,7 +372,7 @@
   "replace": "\"\"))"
  },
  {
-  "file": "scripts/spark/build/project_setup.py",
+  "file": "scripts/spark/build/project_refusals.py",
   "name": "F12: init's Available: offers a board that stops unmarked",
   "find": "    said += [\"%s %s\" % (board_id, stops[board_id]) for board_id in offered if stops[board_id]]",
   "replace": "    said += [board_id for board_id in offered if stops[board_id]]"
