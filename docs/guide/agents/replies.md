@@ -101,7 +101,7 @@ The key is `deploy.read_board.<id>`. A yes to the look's question does not answe
 `next[0]` is the same deploy, with no `--replies`, and `needs_yes`. A replies file never answers the board question (P1785). Ask the person to run that
 step in their own terminal window. It asks the board question there, reads the board (a restart), then the erase asks its own yes, as always. With no
 terminal and no deploy grant, the run stops at that yes, and the person's own run of `data.run_in_terminal` asks the board question once
-more. With the look, such a board restarts three times. A kept board whose USB serial is its MAC, such as a XIAO, is never asked.
+more. With the look, such a board is read three times. A kept board whose USB serial is its MAC, such as a XIAO, is never asked.
 
 ## The question of the grant, reach and live
 

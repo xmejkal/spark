@@ -324,10 +324,16 @@ class EsptoolReaderTest(unittest.TestCase):
             reading = board_look.EsptoolReader(FOUND["flasher"], lambda argv, **kw: done(text)).read(C6_PORT)
             self.assertEqual(reading.chip, "esp32s3", first)
 
-    def test_it_runs_flash_id_with_the_hyphen_on_the_port(self):
+    def test_it_runs_flash_id_with_the_resets_after_the_port(self):
         ran = []
         board_look.EsptoolReader(FOUND["flasher"], lambda argv, **kw: ran.append(argv) or done(data("c6-flash-id.txt"))).read(C6_PORT)
-        self.assertEqual(ran, [["/opt/python3", "-m", "esptool", "--port", C6_PORT, "flash-id"]])
+        self.assertEqual(ran, [["/opt/python3", "-m", "esptool", "--port", C6_PORT, "--before", "default-reset", "--after", "hard-reset", "flash-id"]])
+
+    def test_it_asks_esptool_for_its_two_resets_so_no_esptool_variable_leaves_the_board_in_download_mode(self):
+        ran = []
+        board_look.EsptoolReader(FOUND["flasher"], lambda argv, **kw: ran.append(argv) or done(data("c6-flash-id.txt"))).read(C6_PORT)
+        self.assertEqual(ran[0][ran[0].index("--before") + 1], "default-reset")
+        self.assertEqual(ran[0][ran[0].index("--after") + 1], "hard-reset")
 
     def test_another_flasher_than_esptool_is_not_read(self):
         other = tool_finder.Tool("probe-rs", "flasher", {"kind": "binary"}, ["/opt/probe-rs"])

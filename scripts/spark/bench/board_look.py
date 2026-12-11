@@ -13,7 +13,7 @@ The seams are the readers: `BoardReader` is how a board is read, and `EsptoolRea
     LookReport     the verdict (match, warning or stop), the exit status and the token, as a dict too.
     report_lines   the lines a person reads, for a LookReport, with the MicroPython banner of the image (P779).
 
-A board restarts when esptool reads it. Nothing is erased or written.
+esptool restarts the board twice, into its ROM to read it and out again to run (RESETS). Nothing is erased or written.
 """
 
 import functools
@@ -231,6 +231,10 @@ class BoardReader:
 class EsptoolReader(BoardReader):
     """esptool 5.5.0's `flash-id` output, parsed with anchored lines. A field that does not parse is None."""
 
+    #: Into the ROM to read, and out again: two restarts. The flags override ESPTOOL_BEFORE and ESPTOOL_AFTER (esptool 5.5.0),
+    #: and `--after no-reset` would leave the chip in the ROM, with the program stopped.
+    RESETS = ["--before", "default-reset", "--after", "hard-reset"]
+
     def __init__(self, flasher_tool, run=subprocess.run,
                  boot_hint=flasher.EsptoolFlasher.boot_hint_for(board_records.ButtonPlaces.EMPTY)):
         self.flasher_tool, self.run, self.boot_hint = flasher_tool, run, boot_hint
@@ -239,7 +243,7 @@ class EsptoolReader(BoardReader):
         if self.flasher_tool.name != "esptool":
             raise LookStopError("could not read: the look reads only esptool, and the flasher is %s", self.flasher_tool.name,
                            reason=board_codes.FLASHER_NOT_ESPTOOL)
-        command = flasher.build_esptool_prefix(self.flasher_tool, port) + ["flash-id"]
+        command = flasher.build_esptool_prefix(self.flasher_tool, port) + self.RESETS + ["flash-id"]
         try:
             done = self.run(command, capture_output=True, text=True, timeout=READ_TIMEOUT_S)
         except OSError as cannot:
