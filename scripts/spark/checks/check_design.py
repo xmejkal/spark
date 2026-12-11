@@ -30,7 +30,7 @@ OUTSIDE = NOT_KEPT_SENTENCE % "an input is outside the project, spark and the st
 #: The lines a check record holds (`record_lines`): a check with problems, the checks that could not look, the count
 #: of the checks that found nothing and what it rests on, and the checks not asked for.
 FOUND_LINE, BLIND_LINE = "%s found %s", "%s could not look"
-CLEAN_LINE, RESTING_PART, NOT_ASKED_LINE = "%d check(s) found nothing", "resting on %d unmeasured value(s)", "not asked for: %s"
+CLEAN_LINE, RESTING_PART, NOT_ASKED_LINE = "%d check(s) found nothing", "resting on %d open line(s)", "not asked for: %s"
 #: The characters that make a CONVENTIONS pattern a glob, which names no default input.
 GLOB = frozenset("*?[")
 #: The rule id that starts a problem, "[floating-input] ".
@@ -72,7 +72,7 @@ TAIL_AFTER_PROBLEM = {"clean": "%d found none", "blind": "%d could not look", "s
 TAIL_AFTER_BLIND = dict(TAIL_AFTER_PROBLEM, clean="%d found no problem")
 READ_PROBLEMS = ("Read the problem below, fix it, and run the checks again.", "Read the problems below, fix them, and run the checks again.")
 SKIPPED_COUNT = ("%d check did not run", "%d checks did not run")
-UNMEASURED_COUNT = ("%d thing could not be measured", "%d things could not be measured")
+UNMEASURED_COUNT = ("%d thing is left open", "%d things are left open")
 LISTED = ("It is listed below.", "They are listed below.")
 #: The words of the screen's firmware button (P1790): the step's `why` for Claude, and the button's label after a problem, which `with_page_words`
 #: gives as `firmware_button_on_page`. With no problem the label is the flow's (`STEP_LABEL`).
@@ -118,7 +118,7 @@ def verdict_of(counts):
 
 def counts_of(counts, problems, unmeasured):
     """The second line: how to go on after a problem, else the checks that did not run (the verdict says them after a check that could
-    not look) and the things not measured, and that they are listed below. "" when there is nothing to say."""
+    not look) and the things left open, and that they are listed below. "" when there is nothing to say."""
     if counts[PROBLEMS]:
         return plural(problems, READ_PROBLEMS)
     skipped = counts["skipped"] if not counts["blind"] else 0

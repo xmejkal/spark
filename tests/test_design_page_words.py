@@ -117,7 +117,7 @@ class VerdictTest(unittest.TestCase):
     def test_all_fine_with_a_skip_and_unmeasured(self):
         run = self.of(ok("vendor-truth", unmeasured=["a", "b"]), ok("buildability"), skipped("the-order"), ok("physics", unmeasured=["c"]), ok("rules-vs-netlist"))
         self.assertEqual(run["verdict_on_page"], "The 4 checks that ran found no problem.")
-        self.assertEqual(run["counts_on_page"], "1 check did not run, and 3 things could not be measured. They are listed below.")
+        self.assertEqual(run["counts_on_page"], "1 check did not run, and 3 things are left open. They are listed below.")
 
     def test_one_check_ran_and_no_counts_line_when_nothing_is_left(self):
         run = self.of(ok("physics"))
@@ -125,7 +125,7 @@ class VerdictTest(unittest.TestCase):
         self.assertNotIn("counts_on_page", run)
 
     def test_the_singular_counts(self):
-        self.assertEqual(self.of(ok("physics", unmeasured=["a"]))["counts_on_page"], "1 thing could not be measured. It is listed below.")
+        self.assertEqual(self.of(ok("physics", unmeasured=["a"]))["counts_on_page"], "1 thing is left open. It is listed below.")
         self.assertEqual(self.of(ok("physics"), skipped("the-order"))["counts_on_page"], "1 check did not run. It is listed below.")
         self.assertEqual(self.of(ok("physics"), skipped("the-order"), skipped("buildability"))["counts_on_page"], "2 checks did not run. They are listed below.")
 
@@ -146,7 +146,7 @@ class VerdictTest(unittest.TestCase):
         blind = result("physics", "could-not-run", problems=[], unchecked=["u"])
         run = self.of(blind, ok("vendor-truth", unmeasured=["a", "b"]), ok("buildability", unmeasured=["c"]), ok("rules-vs-netlist"), skipped("the-order"))
         self.assertEqual(run["verdict_on_page"], "1 check could not look. 3 found no problem, and 1 did not run.")
-        self.assertEqual(run["counts_on_page"], "3 things could not be measured. They are listed below.")
+        self.assertEqual(run["counts_on_page"], "3 things are left open. They are listed below.")
 
     def test_an_ok_check_with_unchecked_items_keeps_its_tick_and_the_count_is_the_lines_listed(self):
         run = self.of(ok("vendor-truth"), result("physics", "ok", problems=[], unchecked=["u"], unmeasured=["a", "b"]),
@@ -154,7 +154,7 @@ class VerdictTest(unittest.TestCase):
         self.assertEqual(run["verdict_on_page"], "1 check could not look. 2 found no problem.")
         listed = sum(len(row.get("unmeasured_on_page", [])) for row in run["results"])
         self.assertEqual(listed, 2)
-        self.assertEqual(run["counts_on_page"], "%d things could not be measured. They are listed below." % listed)
+        self.assertEqual(run["counts_on_page"], "%d things are left open. They are listed below." % listed)
 
     def test_the_firmware_button_word_is_there_exactly_after_a_problem(self):
         self.assertNotIn("firmware_button_on_page", self.of(ok("physics")))

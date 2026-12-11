@@ -94,7 +94,7 @@ Every check ends in one of three outcomes, and `check_all` adds a fourth word, `
 
 `!` lines can also appear under `[FAIL]`: a check that found a problem may also have failed to look at something, and
 problems outranks could-not-run. A `?` line is an
-[advisory, or a value that needs measuring](../../../GLOSSARY.md#needs-measurement-and-advisory--findings-that-do-not-change-the-outcome).
+[advisory, a value that needs measuring, or a bus line or analogue input no physics rule examined (P141)](../../../GLOSSARY.md#needs-measurement-and-advisory--findings-that-do-not-change-the-outcome).
 It does not change the outcome. Today the last line ends `, resting on N ? line(s)` when N is above 0: how many `?`
 lines the answer rests on.
 

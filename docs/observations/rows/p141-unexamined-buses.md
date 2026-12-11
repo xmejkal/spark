@@ -1,0 +1,30 @@
+# P141: physics says nothing of the buses and signals no rule examined: rows
+
+Card: [P141 #75](https://github.com/xmejkal/spark/issues/75). The plan (`p141-unexamined-buses.md`) was refuted, and spark-main chose on the
+refuter's fixes (2026-12-10). This file holds the acted, raised and rejected rows only.
+
+| # | claim | source | status | evidence / where it went |
+| --- | --- | --- | --- | --- |
+| 1 | the fake `physics_check.run` lambdas at `test_check_physics.py:686` and `:742` take 3 arguments, and the new call passes 4 | refuter, fix 1 | acted | both take `signals=None`: a signature change that follows the code's, not a test changed to pass |
+| 2 | the page says "could not measure" for a note that no measurement settles | refuter, fix 2; spark-main | acted | `UNMEASURED_COUNT` is "%d thing is left open" / "%d things are left open" and the label is "Left open:"; the four assertions of `test_design_page_words.py`, two of `design_check_view.test.ts`, the p1790 fixture and the bundle follow |
+| 3 | the rename leaves `rail_loads_in` in two comments | refuter, fix 3 | acted | `check.py` and `test_check_all.py` say `matched_design_in` |
+| 4 | the card's value line names `check_physics.py`, which now names nothing alone | refuter, fix 4 | raised | a comment on #75 with the new value line (check_all and check-design, records-matched designs only) before it is called Done |
+| 5 | `test_every_severity_written_at_a_call_site_is_one_of_the_three` scans literals | refuter, fix 5 | acted | the new code writes `severity=NOT_EXAMINED`, never the literal; the docstring "one of the three" is reworded; the test's name still says three, and is left as it is |
+| 6 | rows of `p1790` and `p143` are counted from 0 | refuter, fix 6 | acted | "PhysicsCheck keeps no fix (P1790)" in `p1790-design-checks-screen.json` is re-anchored on the new `unmeasured=` text |
+| 7 | a requirements-level signal's `bus` is not validated | refuter, fix 7 | acted | a bus that is not text is skipped; `test_a_bus_that_is_no_text_is_skipped_not_a_crash` and mutation row 7 |
+| 8 | if P1610's choice 4 is reversed, the I2C note is false | refuter, fix 8 | raised | the PR that reverses it drops `i2c` from the note |
+| 9 | `rail_loads_in` becomes `matched_design_in` (first `design_in`, renamed in the fix round because `project_setup.design_in` exists), which returns the Design | plan | acted | three tests call `matched_design_in`, with `loads` read through `power_rails.rail_loads`, `assertIsNone(design)` and `assertIsNotNone(design, notes)`: the same meaning |
+| 10 | step 1: the red run was not shown | builder | acted | the code came before the test run, so no red was seen for step 1; the tests passed at its commit. From step 2 on, each test was run red first (step 2: `KeyError: 'unmeasured'` and `AttributeError: ... no attribute 'design_in'`; fix 2: 4 failures) |
+| 11 | UART and 1-Wire are not in `part_rules.BUSES` | plan | raised | a comment on parent P133 (#67): records mark UART and 1-Wire lines |
+| 12 | a per-device line (`EPD_CS`) and a plain digital line (`BUTTON`) are not named | plan | rejected | dropped because the record decides, and the card limits itself to buses and analogue inputs |
+| 13 | the record's "resting on %d unmeasured value(s)" now counts not-examined lines | refuter, fix round 1 | acted | `RESTING_PART` is "resting on %d open line(s)"; `test_check_all.py` and `check-all-show-could-not-run.txt` (SPARK_ACCEPT=check-all) follow; `counts_of`'s docstring says "left open"; mutation row 10 |
+| 14 | `json.md` says `unmeasured` holds advisories and measured values only | refuter, fix round 2 | acted | both rows name what no physics rule examined |
+| 15 | `check.design_in` and `project_setup.design_in` are two names | refuter, fix round 3 | acted | `matched_design_in`; no mutation row anchors on the old name |
+| 16 | `"adc" in needs` has no test that a need which is not `adc` is skipped | refuter, fix round 4 | acted | `WAKE` (needs `wake`) is in SIGNALS and is not named; mutation row 8 |
+| 17 | the I2C note is false when `rules.physics.i2c_buses` names the bus in net form | lens, fix round | acted | `run` passes `rules["i2c_buses"]`, and the note leaves i2c out then; `test_an_i2c_bus_a_rule_reads_is_not_named` (red first), mutation row 9 |
+| 18 | the severity scan test's name says three and asserts three words | refuter 5, lens | acted | `..._is_one_of_the_severities` asserts against `physics_check.SEVERITIES`; a name change with a stronger assertion |
+| 19 | never-assume.md: the note shows only when one requirements file matches the circuit, the P122 sentence is split, and `check-design` is named | refuter 6, lens 6 | acted | 3 lines as before, within the budget |
+| 20 | the analogue detail, "of it" for one line, the rule id | lens 2, 3 | acted | "no physics rule examined this analogue input, so a pass says nothing of it"; "of it" for one line; the rule is `unexamined-signals`, the severity stays `not-examined` |
+| 21 | `test_a_note_never_changes_the_status` compared the notes with themselves | lens 4 | acted | it compares the status and the rendered text of a run with and without signals |
+| 22 | Chrome look of ac420c2c8 (spark-artifact, built-in browser, `--web`, 375 and 1280 px, scratch copies) | spark-main | acted | passed: epaper with currents filled shows "Left open: the SPI bus: no physics rule examined SCLK, MOSI, so a pass says nothing of them" and "3 things are left open. They are listed below."; button-light-xiao shows only its older lines under "Left open:", "4 things are left open"; no sideways scroll. Not seen on screen: the I2S line, an analogue line and "1 thing is left open"; the tests pin those words |
+| 23 | epaper and amplifier as shipped end physics as could-not-look (a part current is not stated), and the screen then draws only that reason, so their bus lines show in check_all's text but not on the screen | spark-main, Chrome look | rejected | the plan's own condition: the page lists `unmeasured` only when physics is `ok` or `problems` (`check_design.py:158`), so a could-not-look check shows its reason alone |
