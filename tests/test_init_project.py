@@ -670,6 +670,19 @@ class TheRulesAreSeededFromTheDesignTest(unittest.TestCase):
         self.assertEqual(led["needs"][0]["direction"], "in")
         self.assertEqual(project_setup.declared_inputs([led]), [])
 
+    def test_a_pin_the_board_drives_needs_no_resistor_so_it_is_not_seeded(self):
+        # P377 fix round: the refuter ran rules_check on the e-paper fixture: CS, DC and RESET (`in`, the board
+        # drives them) read "no resistor to a rail". A pin the board drives is not a floating input.
+        from spark.checks import rules_check
+        epaper = json.loads((ROOT / "tests/data/breadboard/epaper/parts/epaper-2in9-bwr-mh-et-live.json").read_text())
+        circuit = json.loads((ROOT / "tests/data/breadboard/epaper/dist/board/circuit.json").read_text())
+        rules = {"must_not_float": project_setup.declared_inputs([epaper])}
+        self.assertEqual([failure.subject for failure in rules_check.run(circuit, rules)
+                          if failure.rule == "floating-input"], [])
+
+    def test_a_module_input_the_board_drives_is_not_seeded_either(self):
+        self.assertEqual(project_setup.declared_inputs([self._record("dfr0534-module")]), [])
+
     def test_a_bus_line_is_left_to_the_bus_rules(self):
         bus = {"id": "x", "name": "x", "needs": [{"signal": "SCL", "pin": "SCL", "direction": "in", "bus": "i2c"}],
                "host_parts": [{"kind": "pullup", "pin": "SCL", "ohms": 4700, "why": "x"}]}

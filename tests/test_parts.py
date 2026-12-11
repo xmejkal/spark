@@ -3616,7 +3616,7 @@ class OwedFactsFilledInTheirHomeTest(unittest.TestCase):
         with in_store(home):
             said, code = run_json(["--fact-set", "x-valve", self.facts({"footprint": "pinrow2"}), "--project", str(other)])
         self.assertEqual((code, said["data"]["shelf_copy"], (home / "shelf" / "x-valve.json").read_text()),
-                         (0, "shelf copy not refreshed: needs[0] direction is 'sideways'; expected in (the board drives it), out (the part drives it) or bidirectional", before))
+                         (0, "shelf copy not refreshed: needs[0] direction is 'sideways'; expected in, out or bidirectional, from the part's side", before))
 
     def test_a_shelf_copy_from_another_project_does_not_follow_this_project_s_record(self):
         home, other = self.a_valve_in_irrigation()

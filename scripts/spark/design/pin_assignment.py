@@ -27,7 +27,7 @@ NOT_SAVED = "could not write the pin map to %s: %s"
 UNVERIFIED_HEADING, UNVERIFIED_LINE, WHY_LINE = "\n  still unverified about these parts:", "    %s.%s", "      %s"
 EMIT_HELP = ("also write the map as a module the firmware imports (P36), with ONBOARD_LED, ONBOARD_BUTTON and ONBOARD_BATTERY_SENSE "
              "for a part on one pin, ONBOARD_<PART>_<LABEL> per label (ONBOARD_BUTTON_S1), ONBOARD_<PART>_<FACT> per fact "
-             "(ONBOARD_DISPLAY_WIDTH) and the _ON levels, when the board record names them; each line says who drives the signal")
+             "(ONBOARD_DISPLAY_WIDTH) and the _ON levels, when the board record names them; each part signal's line says who drives it, from the part's side, when its record says")
 
 
 class PinMapDocument(JsonDocument):

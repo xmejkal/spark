@@ -31,14 +31,14 @@
  },
  {
   "file": "scripts/spark/build/project_setup.py",
-  "name": "an LED behind its series resistor is seeded as a floating input",
-  "find": "and \"series\" not in hosts",
-  "replace": "and True"
+  "name": "a pin the board drives is seeded as a floating input",
+  "find": "    return any(host.get(\"pin\") == pin and host.get(\"kind\") in (\"pullup\", \"pulldown\")",
+  "replace": "    return need.get(\"direction\") == \"in\" or any(host.get(\"pin\") == pin and host.get(\"kind\") in (\"pullup\", \"pulldown\")"
  },
  {
   "file": "scripts/spark/build/project_setup.py",
   "name": "a pin the record pulls is left off the floating-input list",
-  "find": "bool(hosts & {\"pullup\", \"pulldown\"}) or pin in part.get(\"_firmware_pulls\", [])",
+  "find": "any(host.get(\"pin\") == pin and host.get(\"kind\") in (\"pullup\", \"pulldown\")\n               for host in part.get(\"host_parts\") or []) or pin in part.get(\"_firmware_pulls\", [])",
   "replace": "False"
  },
  {
@@ -46,5 +46,11 @@
   "name": "a bus line is seeded as a floating input",
   "find": "if need.get(\"bus\") or not pin:",
   "replace": "if not pin:"
+ },
+ {
+  "file": "scripts/spark/design/pin_assigner.py",
+  "name": "both drive it reads as part-driven",
+  "find": "\"bidirectional\": \"the part and the board both drive it\"",
+  "replace": "\"bidirectional\": \"the part drives it\""
  }
 ]
