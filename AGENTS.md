@@ -69,6 +69,13 @@ These are the PO's standing rules for work on spark itself. Where a decision is 
   ([P1254](https://github.com/xmejkal/spark/issues/1812), the PO, 2026-11-26). When a fix touches a script, take
   the small refactor toward this shape if it makes the code simpler
   ([v0.13, #94](https://github.com/xmejkal/spark/issues/94) moves each area onto the core, one PR per area).
+- Stay ready for other devices, and build nothing for them yet. A new action is a core Operation, as above. An answer
+  carries its meaning as data and as the core's words, never only as a picture. A screen learns what the device can do
+  from its host bridge (`screens/src/host_bridge.ts`), which gets a method when a screen first needs one, and never
+  asks whether the device is a phone. No screen calls an AI model itself. A call from a screen or the MCP server names
+  its absolute project folder (the CLI's `--project` still defaults to the current folder). A write from a preview
+  carries its `seen` fingerprint, and the core refuses a stale one (built, P1696). The next change to the layout's
+  `EditHistory` adds who made each change ([P1936](https://github.com/xmejkal/spark/issues/2764), the PO, 2026-12-11).
 - Records grow by need. A property enters when a check, a stage or the PO needs it, with its origin. Prefer checks
   that read facts in records to logic written per part ([P94](https://github.com/xmejkal/spark/issues/17)).
 - Free, few and local. Use only free tools, one tool per job, and a local CLI before a web service or an MCP server.
