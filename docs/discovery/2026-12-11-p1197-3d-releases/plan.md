@@ -49,7 +49,8 @@ routes, so card 2 names its size constants as temporary, and card 3 removes them
 ## Later steps
 
 - 3D-2: P1881 #2695, the XIAO body in spark's export, runs now. Then reopen P1183 #1727 (`export-board`) and P1185
-  #1729 (the box body). Spikes #2696 to #2700.
+  #1729 (the box body). Spikes #2696 to #2700. The spike
+  #2695 found that tscircuit's STEP drops solids of a maker's body, so `export-board` has to solve that.
 - 3D-3: reopen #1806 and #1807 (`make-case`), the print test #1804, epic P1333 #1911.
 - 3D-4: P1888 #2702, then the shared store, then the PCB in 3D (P203 #163).
 - 3D-5: P1890 #2707.
