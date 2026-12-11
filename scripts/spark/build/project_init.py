@@ -128,6 +128,8 @@ class InitProject(Operation):
                  COMMON_ARGUMENTS["replies"]._replace(help=REPLIES_HELP),
                  COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS, RUNS, WRITES)
+    # P1939: every run, a dry one too, asks git in the folder, and git can read the folder's own config.
+    runs_project_code = True
     data_keys = ("project", "board", "rails", "unanswered", "written", "would_write", "dry_run", "open")
     privacy_for = staticmethod(paths_privacy)
 

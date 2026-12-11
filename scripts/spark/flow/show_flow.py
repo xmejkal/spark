@@ -17,7 +17,9 @@ from spark.flow.published_page import PublishedPageStore
 from spark.flow.wired_board import read_wired, with_wired
 from spark.flow.flow_codes import picked_sentence
 from spark.flow.page_words import page_says
-from spark.flow.phase_readers import MARKS, READERS, DeployReader, pick_need
+from spark.flow.parts_reader import PartsReader, pick_need
+from spark.flow.phase_readers import (MARKS, BreadboardReader, BuildReader, DeployReader, FirmwareReader, IdeaReader, NeedsReader,
+                                       RequirementsReader, SimulateReader)
 from spark.firmware.project_secrets import ProjectSecrets
 from spark.records import store
 from spark.records.brief import Brief
@@ -30,6 +32,9 @@ from spark.core.text_guards import printable
 from spark.core.zone_time import stamp
 
 # --- MVP ---
+#: The readers of the nine phases, in the order of `flow_codes.PHASES`.
+READERS = (IdeaReader(), NeedsReader(), PartsReader(), RequirementsReader(), BuildReader(), BreadboardReader(),
+           FirmwareReader(), SimulateReader(), DeployReader())
 #: One line of the guide, after the phases (P1030): its label, as the page writes it, and its items, comma apart.
 GUIDE_LINE = "  %s: %s"
 #: The NOW line's end: the key of the now offer, whose step `next` holds.

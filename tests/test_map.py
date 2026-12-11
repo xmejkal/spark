@@ -1,4 +1,4 @@
-"""P678: docs/guide/map.md, the page that says where the code is, follows the code."""
+"""P678: docs/guide/map.md and its area pages in docs/guide/map/, the pages that say where the code is, follow the code."""
 
 import ast
 import sys
@@ -55,8 +55,8 @@ class TheMapTest(unittest.TestCase):
         self.root = Path(tempfile.mkdtemp())
         tree(self.root)
         registries = (area_map.Registry("ONLY", "p678_registry", "ONLY", lambda row: row[0]),)
-        found = area_map.AreaMap.of(self.root, registries)
-        self.text, self.registries_text = found.markdown(), found.registries_markdown()
+        self.pages = area_map.AreaMap.of(self.root, registries).pages()
+        self.text = "".join(self.pages.values())
 
     def test_a_module_shows_its_first_docstring_line_and_its_test_file(self):
         self.assertIn("| `one.py` | Does a thing, over two lines. | `tests/test_one.py` |", self.text)
@@ -85,35 +85,40 @@ class TheMapTest(unittest.TestCase):
         self.assertIn("| `demo_cli.py` | `thing` (`spark.demo.one.Thing`) |", self.text)
 
     def test_a_registry_with_one_key_renders_one_row(self):
-        self.assertIn("- `ONLY`: lonely\n", self.registries_text)
+        self.assertIn("- `ONLY`: lonely\n", self.text)
 
-    def test_the_map_links_to_the_page_of_registries_and_holds_none_of_them(self):
-        self.assertIn("(map-registries.md)", self.text)
-        self.assertNotIn("lonely", self.text)
+    def test_each_page_says_that_it_is_generated_and_by_which_command(self):
+        for text in self.pages.values():
+            self.assertIn("python3 tools/map.py --write", text.splitlines()[2])
 
-    def test_the_page_says_that_it_is_generated_and_by_which_command(self):
-        self.assertIn("python3 tools/map.py --write", self.text.splitlines()[2])
+    def test_the_main_page_links_each_area_page_and_the_area_page_holds_its_modules(self):
+        self.assertIn("- [spark/demo](map/demo.md): The demo area.", self.pages[area_map.PAGE])
+        self.assertIn("| `one.py` |", self.pages[area_map.AREA_PAGES + "/demo.md"])
+        self.assertNotIn("| `one.py` |", self.pages[area_map.PAGE])
 
 
 class TheCommittedMapTest(unittest.TestCase):
-    def test_the_committed_page_is_the_one_the_code_gives(self):
-        found = area_map.AreaMap.of(ROOT)
-        self.assertEqual((ROOT / area_map.PAGE).read_text(), found.markdown(),
-                         "docs/guide/map.md is stale: run python3 tools/map.py --write")
-        self.assertEqual((ROOT / area_map.REGISTRIES_PAGE).read_text(), found.registries_markdown(),
-                         "docs/guide/map-registries.md is stale: run python3 tools/map.py --write")
+    def setUp(self):
+        self.pages = area_map.AreaMap.of(ROOT).pages()
+
+    def test_each_committed_page_is_the_one_the_code_gives(self):
+        for page, text in self.pages.items():
+            self.assertEqual((ROOT / page).read_text(), text, "%s is stale: run python3 tools/map.py --write" % page)
+
+    def test_the_area_folder_holds_no_page_the_code_does_not_give(self):
+        committed = {"%s/%s" % (area_map.AREA_PAGES, path.name) for path in (ROOT / area_map.AREA_PAGES).glob("*.md")}
+        self.assertEqual(committed, set(self.pages) - {area_map.PAGE})
 
     def test_each_registry_of_the_code_is_on_the_page(self):
-        text = (ROOT / area_map.REGISTRIES_PAGE).read_text()
+        text = (ROOT / area_map.PAGE).read_text()
         for registry in area_map.REGISTRIES:
             self.assertIn("`%s`" % registry.label, text)
 
-    def test_each_module_of_each_area_is_on_the_page(self):
-        text = (ROOT / area_map.PAGE).read_text()
+    def test_each_module_of_each_area_is_on_its_area_page(self):
         for path in (ROOT / "scripts" / "spark").glob("*/*.py"):
             if path.name != "__init__.py":
-                section = text.partition("## spark/%s:" % path.parent.name)[2].partition("\n## ")[0]
-                self.assertIn("| `%s` |" % path.name, section)
+                text = (ROOT / area_map.AREA_PAGES / ("%s.md" % path.parent.name)).read_text()
+                self.assertIn("| `%s` |" % path.name, text)
 
 
 if __name__ == "__main__":

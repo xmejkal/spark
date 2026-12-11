@@ -30,6 +30,7 @@ from spark.bench import deploy_gate, known_board  # noqa: E402
 from spark.core import outside  # noqa: E402
 from spark.core.events import TerminalReporter  # noqa: E402
 from spark.core.operation import ASKS, resolves_inside  # noqa: E402
+from spark.records import store  # noqa: E402
 
 WRITE_HINTS = {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False}
 
@@ -147,9 +148,10 @@ class TheProjectToolsOverMcpTest(ScratchHome):
         self.assertEqual(structured["status"], "ok")
         self.assertTrue(output.is_file())
 
-    def test_a_dry_run_of_init_project_on_a_copy_of_a_project_writes_nothing(self):
+    def test_a_dry_run_of_init_project_on_a_listed_copy_of_a_project_writes_nothing(self):
         project = self.folder / "p"
         shutil.copytree(GOLDEN, project)
+        store.add_project(project)  # P1939: the server refuses init on a folder that is not listed
         before = tree_of(Path(self.store.name))  # the project and the store (its projects list) both
         _, structured, _ = calls.result_of("init-project", {"project": str(project), "dry_run": True})
         self.assertNotEqual(structured["status"], "could-not-run", structured.get("unchecked"))
