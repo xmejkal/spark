@@ -3096,11 +3096,12 @@ class TheNextOnlyStepTest(FlowTest):
         self.assertNotIn(self.OPEN_CHAT, now_line(project))
         self.assertNotIn(self.OPEN_CHAT, "\n".join(lines_of(a_built_project())))
 
-    def test_the_page_draws_the_open_question_in_the_now_box_with_the_chat_words_P1118(self):
+    def test_the_page_draws_the_open_question_in_the_now_box_with_the_page_words_and_no_key_P1118(self):
         project = self.with_replies(a_built_project(), {"project.name": {"value": None}})
         write_page(project)
         text = (project / "page.html").read_text()
-        self.assertIn('<p class="open-questions">%s</p>' % html.escape(self.OPEN_CHAT), text)
+        self.assertIn('<p class="open-questions">%s</p>' % html.escape(self.OPEN_PAGE), text)
+        self.assertNotIn("project.name", text.split('class="open-questions"')[1].split("</p>")[0])
         other = a_built_project()
         write_page(other)
         self.assertNotIn('class="open-questions"', (other / "page.html").read_text())

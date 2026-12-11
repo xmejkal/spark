@@ -74,7 +74,7 @@
  {
   "file": "scripts/spark/flow/page_sections.py",
   "name": "P1341: the page draws no line of the text (test_flow.TheNowSaysTheDesignChecksTest.test_the_page_draws_the_text_last_in_the_now_box_after_the_ask_block)",
-  "find": " + self._last_line(now, \"design_checks\")",
+  "find": " + self._now_line(now, \"design_checks\", \"design-checks\")",
   "replace": ""
  }
 ]

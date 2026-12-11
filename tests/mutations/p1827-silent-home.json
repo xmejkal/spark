@@ -80,7 +80,7 @@
  {
   "file": "scripts/spark/flow/page_sections.py",
   "name": "P1118: the page draws no open question (test_flow.TheNextOnlyStepTest.test_the_page_draws_the_open_question_in_the_now_box_with_the_chat_words_P1118)",
-  "find": " + self._last_line(now, \"open_questions\")",
+  "find": " + self._now_line(now, \"open_questions_on_page\", \"open-questions\")",
   "replace": ""
  },
  {

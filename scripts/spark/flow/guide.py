@@ -83,7 +83,7 @@ OPEN_QUESTIONS_NOW = ("%d question that spark asked may still wait on a reply: %
 OPEN_QUESTIONS_UNREAD_NOW = "spark's replies file %s cannot be read, so a question it asked may wait unseen. Ask Claude to read why."
 
 
-def open_questions_of(project):
+def unanswered_questions_of(project):
     """`{"open_questions": the line, "open_questions_on_page": its page words}` for the keys that `project`'s replies file holds with no value (P1118,
     `RepliesStore.unanswered_keys`), without the keys that a used removal answer leaves (`entry_origin.KEY_PREFIX`) and the name's when the brief holds a
     name (init's own rule); the unread line when the file cannot be read; `{}` for none (the key is then absent, as `design_checks_on_page` is: the tests that pin the whole guide stay as they are). It reads two files and runs nothing."""
@@ -516,7 +516,7 @@ def count_beside_sheet(project, now, by_name, steps):
 
 def guide_of(project, phases, steps=count_steps, deploy=None, board=None):
     """What the person does now, what is done, what comes later and what they set aside, from the Phases of `project`:
-    `{"now": {phase, by, says, offer, chat_offer, needs, steps, changes, with_wiring, design_checks}, "stations", "done", "later", "set_aside", "no_simulation", "simulation", "no_open_phase", "wired", "gate_a"}`. `now.open_questions` names the replies file's unanswered keys (P1118).
+    `{"now": {phase, by, says, offer, chat_offer, needs, steps, changes, with_wiring, design_checks, design_checks_on_page, open_questions, open_questions_on_page}, "stations", "done", "later", "set_aside", "no_simulation", "simulation", "no_open_phase", "wired", "gate_a"}`. `now.open_questions` names the replies file's unanswered keys (P1118).
     `no_simulation` is the flag's sentence and `simulation` the line show and the page draw (`checks_reading.simulation_of`).
     `stations` places each phase beside the now (`stations_of`, P1119), and `done` and `later` are built from it. `steps` counts the wiring
     sheet's steps. The needs are read once more, by the parts phase's own rule (`counted`, `set_aside`). `deploy` is the
@@ -542,7 +542,7 @@ def guide_of(project, phases, steps=count_steps, deploy=None, board=None):
     written = not (now and now.phase == flow_codes.SIMULATE) or bool(scenario_names(project))
     sentence = with_requirements_now(project, with_rewire_now(with_deploy_now(now_sentence(now, open_needs, fact, count, written), now, deploy), now, changes), now) \
         if now else None
-    said = with_design_page(project, now, dict(now_of(now, sentence, open_needs, count, changes), with_wiring=with_wiring(project, now, by_name, count), design_checks=design_checks_of(project, now), **open_questions_of(project)), fact, check) if now else None
+    said = with_design_page(project, now, dict(now_of(now, sentence, open_needs, count, changes), with_wiring=with_wiring(project, now, by_name, count), design_checks=design_checks_of(project, now), **unanswered_questions_of(project)), fact, check) if now else None
     # beside the firmware, the wiring is part of now
     breadboard_place = flow_codes.NOW_PLACE if two_jobs else flow_codes.DONE_PLACE if is_sheet_current(project, by_name) else None
     stations = with_start_not_seen(with_after_stale(stations_of(phases, at, no_model, breadboard_place, has_no_picks(by_name)), phases), deploy_reading.is_start_not_seen(deploy))

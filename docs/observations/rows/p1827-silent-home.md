@@ -2,7 +2,7 @@
 
 Cards: [P1827 #2607](https://github.com/xmejkal/spark/issues/2607) and, as its amendment, [P1118 #1647](https://github.com/xmejkal/spark/issues/1647).
 The plan is `~/.local/share/spark/plans/p1827-silent-home.md` with its two refuters' fixes. Rows 1 to 6 are the tests that
-changed on purpose, rows 7 to 10 the mutation rows that moved, rows 11 to 15 where the build differs from the plan. This file
+changed on purpose, rows 7 to 10 the mutation rows that moved, rows 11 to 20 where the build differs from the plan and the fix round. This file
 holds the acted, raised and rejected findings only.
 
 | # | claim | source | status | evidence / where it went |
@@ -21,4 +21,9 @@ holds the acted, raised and rejected findings only.
 | 12 | `open_keys` is the plan's name for the reader of the replies file | plan refuter | acted | named `unanswered_keys` (the amendment refuter's fix 1): `load`'s own word, because a null is not always an open question; `open_questions_of` drops the keys under `entry_origin.KEY_PREFIX` and `project.name` when the brief names the project; `NAME_KEY` moved to `records/brief.py` |
 | 13 | the plan said `{"open_questions": None}` when none is open | build | acted | the key is absent instead, as `design_checks_on_page` is: 14 tests that pin the whole guide dict stayed as they are; the new tests assert `assertNotIn` |
 | 14 | the plan said `json.md` holds the show-flow `now` keys | plan | acted | it holds none: the keys are in `flow.md` (line 26 and the `design_checks` paragraph), where `open_questions` is added; `json.md` gets `unchecked_parts`, the new `data` and the fixed `says_on_page` claim |
-| 15 | the Chrome look of the plan (375 px and 1280 px, a real project on the shelf's firebeetle2-esp32c6) | plan | raised | dropped because the builder has no browser step: the coordinator's look before the PR leaves the review; the line has the ink of the NOW box (`--now-ink`), which board A calls grey |
+| 15 | the Chrome look of the plan (375 px and 1280 px) | plan | acted | spark-artifact's look of dc9974171 passed (built-in browser, `--web`, 375 and 1280 px, a firebeetle2-esp32s3 with its header removed in a scratch copy): the check screen says "Could not look", the home line has Press and then none after the free checks, the line is gone after a rerun, and the open questions show one, two and the unreadable-file line; the line has the ink of the NOW box (`--now-ink`), not green and not grey (plan fix 8) |
+| 16 | `page.html` drew the chat line of the open questions, with `project.name` and the file's path | refuter | acted | it draws `open_questions_on_page`, the core's page words with no key and no path (open choice 3 wins over step A3); `test_the_page_draws_the_open_question_in_the_now_box_with_the_page_words_and_no_key_P1118` changed on purpose from the chat line to the page line, and no sentence lives in `page_sections.py` or `flow_view.ts` |
+| 17 | a research question stays listed after the person answered it at the terminal in a run with no `--replies` | refuter | acted | named as an accepted limit in `replies.md` |
+| 18 | `guide.open_questions_of` and `page_sections._last_line` share names with other functions (`part_facts.open_questions_of`) | lens | acted | renamed `unanswered_questions_of` and `_now_line`; the P1341 and P1827 rows that anchor on `_now_line` are re-anchored; `guide_of`'s docstring lists `design_checks_on_page` and the two open-questions keys |
+| 19 | a shelf board with no cached header keeps Check the design first after a run that could not look | refuter | raised | none today: no such board in `boards/`; a card if one is added |
+| 20 | board A adds "1 more check could not run." when there are problems too | Chrome look | raised | a comment on [P1854 #2657](https://github.com/xmejkal/spark/issues/2657) |
