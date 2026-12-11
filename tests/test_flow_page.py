@@ -2069,7 +2069,7 @@ class TheStationLineTest(unittest.TestCase):
         line = line_of(station_page(rows))
         cells = re.findall(r'<li data-phase="([a-z]+)"[^>]*>(.*?)</li>', line)
         notes = {phase: re.findall(r'<span class="note">([^<]*)</span>', inner) for phase, inner in cells}
-        self.assertEqual(notes, {"needs": [], "requirements": ["no needs or picks behind it"], "build": ["no simulation"],
+        self.assertEqual(notes, {"needs": ["not started"], "requirements": ["no needs or picks behind it"], "build": ["no simulation"],
                                  "breadboard": ["spark cannot see it"], "firmware": [], "simulate": ["no Wokwi model of this board"],
                                  "deploy": ["done, may change"]})
         for _phase, inner in cells:  # under the name

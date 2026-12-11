@@ -2,8 +2,8 @@
  {
   "file": "scripts/spark/flow/guide.py",
   "name": "an idea with a goal is the not-done one",
-  "find": "name == flow_codes.IDEA and phase.status is None",
-  "replace": "name == flow_codes.IDEA and phase.status is not None"
+  "find": "name == flow_codes.IDEA and flow_codes.NO_GOAL_MESSAGE in phase.says",
+  "replace": "name == flow_codes.IDEA and phase.status is None"
  },
  {
   "file": "scripts/spark/flow/guide.py",

@@ -14,9 +14,9 @@ wrote page.html: where the project stands, phase by phase, with its pictures: op
 <p class="fresh">This page shows the project as its files last changed, <time>. If you changed or deployed something after that, type /spark:page in the chat.</p>
 <p class="intro">Where this project stands. This page only shows it. To change anything, tell Claude in the chat.</p>
 <ol class="stations" aria-label="Where the project stands">
-<li data-phase="idea" data-place="later"><span class="mark" aria-hidden="true">○</span><span class="name">Idea</span><span class="clip">: not started</span></li>
-<li data-phase="needs" data-place="later"><span class="mark" aria-hidden="true">○</span><span class="name">Needs</span><span class="clip">: not started</span></li>
-<li data-phase="parts" data-place="later"><span class="mark" aria-hidden="true">○</span><span class="name">Parts</span><span class="clip">: not started</span></li>
+<li data-phase="idea" data-place="later"><span class="mark" aria-hidden="true">○</span><span class="name">Idea</span><span class="clip"></span><span class="note">not started</span></li>
+<li data-phase="needs" data-place="later"><span class="mark" aria-hidden="true">○</span><span class="name">Needs</span><span class="clip"></span><span class="note">not started</span></li>
+<li data-phase="parts" data-place="later"><span class="mark" aria-hidden="true">○</span><span class="name">Parts</span><span class="clip"></span><span class="note">not started</span></li>
 <li data-phase="requirements" data-place="done"><span class="mark" aria-hidden="true">·</span><span class="name">Parts list</span><span class="clip">: done, not checked by spark</span><span class="note">no needs or picks behind it</span></li>
 <li data-phase="build" data-place="now" aria-current="step"><span class="mark" aria-hidden="true">○</span><span class="name">Board files</span><span class="clip">: now, not started</span></li>
 <li data-phase="breadboard" data-place="later"><span class="mark" aria-hidden="true">○</span><span class="name">Wiring</span><span class="clip">: later, not started</span></li>

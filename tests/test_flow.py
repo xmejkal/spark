@@ -991,10 +991,11 @@ def stations_said(*rows, said, note_says, step=None, firmware_step=None):
     rows = stations(*rows)
     not_done = {each["phase"]: NOT_STARTED for each in rows if each["note"] == "not-done"}  # P1965
     said = dict(said, **not_done)
+    note_says = dict(note_says, **{phase: word for phase, (_mark, word) in not_done.items()})
     return [dict(each, name=STATION_NAMES[each["phase"]], shown_mark=said.get(each["phase"], NOT_CHECKED)[0],
                  word=said.get(each["phase"], NOT_CHECKED)[1], note_says=note_says.get(each["phase"]),
                  step=step if each["phase"] == "breadboard" else (needs_step_shown() if each["phase"] in ("needs", "parts") else firmware_step if each["phase"] == "firmware" else None),
-                 said=": %s" % NOT_STARTED[1] if each["phase"] in not_done else ": %s, %s" % (each["place"], said.get(each["phase"], NOT_CHECKED)[1]),
+                 said="" if each["phase"] in not_done else ": %s, %s" % (each["place"], said.get(each["phase"], NOT_CHECKED)[1]),
                  **({"note_says_on_page": BUILD_FIRST_ON_PAGE} if note_says.get(each["phase"]) == BUILD_FIRST else {})) for each in rows]  # P1758: the page's caption beside the chat's
 
 
@@ -1508,10 +1509,16 @@ class TheStationsTest(unittest.TestCase):
 
     def test_an_idea_with_no_goal_before_now_is_not_done_and_says_not_started(self):
         phases = phases_of(*[(phase, None if phase == "idea" else OK) for phase in PHASES])
+        phases[0] = phases[0]._replace(says=[flow_codes.NO_GOAL_MESSAGE])
         row = stations_of(phases, PHASES.index("firmware"), set(), None)[0]
         self.assertEqual(row, {"phase": "idea", "place": "later", "note": "not-done"})
         shown = with_words([row], {phase.phase: phase for phase in phases})[0]
-        self.assertEqual((shown["word"], shown["shown_mark"], shown["said"]), ("not started", "\u25cb", ": not started"))
+        self.assertEqual((shown["word"], shown["shown_mark"], shown["note_says"], shown["said"]), ("not started", "\u25cb", "not started", ""))
+
+    def test_a_brief_that_cannot_be_read_is_not_said_as_not_started(self):
+        phases = phases_of(*[(phase, None if phase == "idea" else OK) for phase in PHASES])
+        phases[0] = phases[0]._replace(says=[flow_codes.BRIEF_UNREADABLE % "broken"])
+        self.assertEqual(stations_of(phases, PHASES.index("firmware"), set(), None)[0], {"phase": "idea", "place": "done", "note": None})
 
     def test_a_later_phase_that_is_ok_may_change_and_one_not_ok_has_no_note(self):
         rows = stations_of(phases_of(("one", "not-started"), ("two", OK), ("three", "not-started")), 0, set(), None)
