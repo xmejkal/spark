@@ -28,7 +28,7 @@ body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background:
 #sheet { box-sizing: border-box; background: #ECEAE4; padding: 8px; border-radius: 12px; }
 #sheet svg { max-width: 100%; height: auto; }
 /* P1967: on the --web page the step words, Back and Next stay in the window. Not in the App, whose frame grows with vh. */
-body[data-host="page"] #sheet svg { max-height: 60vh; }
+body[data-host="page"] #sheet svg { max-height: 55vh; }
 #readout.refused { color: #B00020; }
 #sheet:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
 #readout { color: #15181D; font-size: 0.95rem; min-height: 1.4em; margin: 0.5rem 0 0; }
