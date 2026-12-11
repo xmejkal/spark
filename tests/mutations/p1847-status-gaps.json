@@ -1,0 +1,14 @@
+[
+ {"file": "tools/board.py", "name": "P1847: a title with a P-number keeps its colon", "find": "_P_TITLE = re.compile(r\"(P\\d+\\w*)(?:: | — )\")", "replace": "_P_TITLE = re.compile(r\"(P\\d+\\w*)(?: — )\")"},
+ {"file": "tools/board.py", "name": "P1847: a title with no P-number is cut at its colon", "find": "found.group(1) if found else title.split(\" — \")[0]", "replace": "found.group(1) if found else re.split(r\": | — \", title)[0]"},
+ {"file": "tools/board.py", "name": "P1847: a passed phase is a gap", "find": "last[step][\"result\"] != \"passed\"]", "replace": "last[step][\"result\"] == \"passed\"]"},
+ {"file": "tools/board.py", "name": "P1847: an unread line is hidden", "find": "mark = \"  ! \" if gaps or unreadable else \"  \"\n    if not (gaps or unreadable):", "replace": "mark = \"  ! \" if gaps else \"  \"\n    if not gaps:"},
+ {"file": "tools/board.py", "name": "P1847: the bang is always there", "find": "mark = \"  ! \" if gaps or unreadable else \"  \"", "replace": "mark = \"  ! \""},
+ {"file": "tools/board.py", "name": "P1847: the gaps are not shown", "find": "return walk_lines(last, unreadable) + gap_lines(last, unreadable)", "replace": "return walk_lines(last, unreadable)"},
+ {"file": "tools/board.py", "name": "P1847: the release's own slice is later", "find": "version and version > now", "replace": "version and version >= now"},
+ {"file": "tools/board.py", "name": "P1847: versions compare as strings", "find": "tuple(map(int, found.groups()))", "replace": "found.groups()"},
+ {"file": "tools/board.py", "name": "P1847: the later slices come in reverse", "find": "for (_, name), cards in sorted(later.items())]", "replace": "for (_, name), cards in sorted(later.items(), reverse=True)]"},
+ {"file": "tools/board.py", "name": "P1847: an epic is listed in later", "find": "version > now and check_backlog.counts(i) and not _done(i)", "replace": "version > now and not _done(i)"},
+ {"file": "tools/board.py", "name": "P1847: a Done card is listed in later", "find": "check_backlog.counts(i) and not _done(i) and not _dropped(i):\n            later", "replace": "check_backlog.counts(i) and not _dropped(i):\n            later"},
+ {"file": "tools/board.py", "name": "P1847: the later block is not shown", "find": " + _block(\"later\", lambda: later_lines(spark))", "replace": ""}
+]

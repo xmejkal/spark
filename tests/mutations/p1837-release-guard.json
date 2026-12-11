@@ -7,7 +7,7 @@
  {"file": "tools/check_backlog.py", "name": "P1837: the pick is the outside", "find": "not in RELEASE_CARDS]\n", "replace": "in RELEASE_CARDS]\n"},
  {"file": "tools/check_backlog.py", "name": "P1837: the guard says nothing", "find": "    if unpicked:\n", "replace": "    if False:\n"},
  {"file": "tools/check_backlog.py", "name": "P1837: the bin's cards are judged", "find": "unpicked = [e for e in items if", "replace": "unpicked = [e for e in [*items, *bin_cards] if"},
- {"file": "tools/check_backlog.py", "name": "P1837: a card joins without his yes", "find": "2634, 2638, 2651})", "replace": "2634, 2638, 2651, 9999})"},
+ {"file": "tools/check_backlog.py", "name": "P1837: a card joins without his yes", "find": "2685, 2723, 2725})", "replace": "2685, 2723, 2725, 9999})"},
  {"file": "tools/check_backlog.py", "name": "P1837: the count is off by one", "find": "(RELEASE_SLICE, len(unpicked),", "replace": "(RELEASE_SLICE, len(unpicked) - 1,"},
  {"file": "tools/check_backlog.py", "name": "P1837: --help drops the release", "find": "\"release\": RELEASE_SLICE,", "replace": "\"release\": \"\","}
 ]

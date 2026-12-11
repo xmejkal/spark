@@ -1072,8 +1072,8 @@ class TheStageTest(unittest.TestCase):
 class TheReleaseTest(unittest.TestCase):
     """P1837 (#2628): the release's slice holds only the cards the PO picked. The slice is a literal here, never the constant."""
 
-    SLICE = "v0.10 The basic journey"
-    PICKED = {2477, 2480, 2497, 2616, 2482, 2609, 1816, 1826, 2628, 2629, 2630, 2634, 2638, 2651}
+    SLICE = "v0.11 The LED on the breadboard"
+    PICKED = {2643, 1597, 2607, 637, 75, 2287, 482, 1258, 2028, 1904, 2448, 2657, 2679, 2685, 2723, 2725}
 
     def on_slice(self, number, status="Idea", **kwargs):
         return item(number, status, slice_=self.SLICE, **kwargs)
@@ -1088,7 +1088,8 @@ class TheReleaseTest(unittest.TestCase):
         self.assertEqual(check_backlog.problems([self.on_slice(n) for n in sorted(self.PICKED)]), [])
 
     def test_his_pick_is_pinned(self):
-        # The PO, 2026-12-10 on #2628: the frozen ten and the tooling cards; #1647 out, #2634 in, #2448 left (another project).
+        # The PO, 2026-12-10 on #2642 (D6), and spark-main's list: v0.11's 13 cards, #2448 and #2657 and #2679 among them.
+        # The PO's yes of 2026-12-11 (spark-main's question dialog): #2685 at 07:31, #2723 at 07:45 and #2725 at 07:48 join, 16 cards.
         self.assertEqual(check_backlog.RELEASE_CARDS, self.PICKED)
         self.assertEqual(check_backlog.RELEASE_SLICE, self.SLICE)
 
@@ -1096,7 +1097,7 @@ class TheReleaseTest(unittest.TestCase):
         closed = self.on_slice(3004, "Build")
         closed["content"].update(closed=True, state_reason="NOT_PLANNED")
         cards = [self.on_slice(3001, "Done"), self.on_slice(3002, labels=("epic",)),
-                 self.on_slice(3003, labels=("task",), parent=2477), closed]
+                 self.on_slice(3003, labels=("task",), parent=2643), closed]
         self.assertEqual(check_backlog.problems(cards), [])
 
     def test_another_slice_another_repository_and_the_bins_cards_pass(self):
@@ -1139,7 +1140,7 @@ class TheGateSaysWhatItIsTest(unittest.TestCase):
                       "a lane with too many cards that wait on the PO in a working stage: spark 2, sound 2",
                       "in neither its stage nor its lane's flight", "expedite",
                       "Waiting since", "Needed by", "a task with no parent story", "bench",
-                      "v0.10 The basic journey", "the PO did not pick",
+                      "v0.11 The LED on the breadboard", "the PO did not pick",
                       "The stages it knows: Idea, Discovery, Design, Ready, Build, Review, Done",
                       "exit codes:", "0 the limits hold — or could-not-run", "1 a problem",
                       'no project titled "spark"'):
