@@ -15,3 +15,4 @@ P1661's row 4 (`p1661-mcp-bench-tools.md`) that accepted a deploy grant over `--
 | 7 | the map's name: `WEB_DRY_ONLY` serves every HTTP start | council, delegated | acted | renamed `HTTP_DRY_ONLY` with its two older mutation anchors and its words row |
 | 8 | the two HTTP listing tests and `CALLING_PROBE`'s stub premise changed | build | acted | the listing tests assert that every tool but `deploy` equals stdio's, and that HTTP's `deploy` is `const` true and required; the stub takes the policy; no assertion was bent |
 | 9 | `look` stays served whole over HTTP | lens | rejected | the card names `deploy`; a look erases nothing |
+| 10 | the `--http` help did not say that deploy is its dry run there, while `--web`'s did | final refuter | acted | the `--http` help names the dry-only tools from `HTTP_DRY_ONLY` |

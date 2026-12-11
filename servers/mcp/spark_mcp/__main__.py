@@ -177,7 +177,8 @@ def parser():
                                      "Claude Desktop and Claude Code.")
     one_job = built.add_mutually_exclusive_group()
     one_job.add_argument("--http", action="store_true", help="serve Streamable HTTP on 127.0.0.1 instead of stdio, at a secret path that "
-                        "changes on each start and is printed once to stderr, and only with the bearer token (make it with --make-token)")
+                        "changes on each start and is printed once to stderr, and only with the bearer token (make it with --make-token); "
+                        "%s are served as their dry runs only (P1942)" % " and ".join(sorted(calls.HTTP_DRY_ONLY)))
     one_job.add_argument("--web", action="store_true", help="serve spark's journey to a browser on 127.0.0.1, for the one project of "
                         "--project: every served tool (%s as their dry runs only), from where the project stands (show-flow) to the board and the "
                         "firmware check; opens http://127.0.0.1:PORT/#TOKEN, with a token made for this start (no Keychain token), shown on stderr only in a "
