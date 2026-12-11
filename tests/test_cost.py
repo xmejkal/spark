@@ -19,7 +19,6 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import cost  # noqa: E402
 from spark.sourcing import run_cost  # noqa: E402
-from spark.design import to_get  # noqa: E402
 import parts  # noqa: E402
 
 
@@ -146,11 +145,11 @@ class TheCostLineTest(unittest.TestCase):
         (self.home / "drawer" / "lipo.json").write_text(json.dumps({"schema": 1, "label": "1S LiPo", "count": 0}))
         said, code = run(["--tally", str(self.project)])
         self.assertEqual((said["data"]["to_get"], said["data"]["owned"]), ([{"need": "battery", "pick": {"entry": "lipo"}, "name": "1S LiPo"}], 4))
-        self.assertEqual(said["data"]["to_get_line"], to_get.LINE % "1S LiPo")
+        self.assertEqual(said["data"]["to_get_line"], "To get: 1S LiPo. On the needs screen, open the need and press “I have this part now” when you have it.")
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             parts.main(["--tally", str(self.project)])
-        self.assertIn("  " + to_get.LINE % "1S LiPo", out.getvalue())
+        self.assertIn("  " + "To get: 1S LiPo. On the needs screen, open the need and press “I have this part now” when you have it.", out.getvalue())
 
     def test_no_transcript_gives_the_work_half_its_cost_was_not_counted_and_a_gloss_of_two_P1731(self):
         self.step("gone", "2026-10-06T10:00:00+00:00")

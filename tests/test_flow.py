@@ -56,7 +56,7 @@ from spark.flow.fingerprint import fingerprint_of  # noqa: E402
 from spark.flow.pick_notes import own_part_of, pick_notes  # noqa: E402
 from spark.core.cli import run_operation  # noqa: E402
 from spark.core.outcomes import OK, PROBLEMS  # noqa: E402
-from spark.design import needs, to_get  # noqa: E402
+from spark.design import needs  # noqa: E402
 from spark.design.entry_origin import EntryOriginStore  # noqa: E402
 from spark.design.pick_parts import NO_PASSED_OVER, PickParts  # noqa: E402
 from spark.design.write_requirements import WriteRequirements  # noqa: E402
@@ -2411,7 +2411,7 @@ class ThePartsNeedsTest(FlowTest):
         bare = self.parts_station(with_needs(Path(tempfile.mkdtemp()) / "plant-alarm", [{"id": "soil", "does": "sense", "what": "soil-moisture"}]))
         station = self.parts_station(with_needs(Path(tempfile.mkdtemp()) / "plant-alarm", [
             {"id": "soil", "does": "sense", "what": "soil-moisture", "pick": [{"part": "x-none"}]}]))
-        self.assertEqual(station["note_says"], " ".join(filter(None, (bare["note_says"], to_get.LINE % "Probe x-none"))))
+        self.assertEqual(station["note_says"], " ".join(filter(None, (bare["note_says"], "To get: Probe x-none. On the needs screen, open the need and press “I have this part now” when you have it."))))
         owned = self.parts_station(with_needs(Path(tempfile.mkdtemp()) / "plant-alarm", [
             {"id": "soil", "does": "sense", "what": "soil-moisture", "pick": [{"part": "x-many"}]}]))
         self.assertNotIn("To get", owned["note_says"] or "")
