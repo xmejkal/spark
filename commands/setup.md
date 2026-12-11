@@ -24,6 +24,11 @@ means only that spark declares the server and Node is on the PATH. Nothing check
 registered or that it answers ([P112](https://github.com/xmejkal/spark/issues/46)), or the Node version;
 espressif-docs needs Node 20 or newer ([docs/mcp.md](../docs/mcp.md)).
 
+The `firmware-image` row names the MicroPython build that the project's board names in `micropython_port`: for the
+Seeed XIAO ESP32-C6 it is `micropython-xiao-esp32c6`. A project with no board shows the default, the S3 build
+(`micropython-esp32s3`). A board whose build is on no entry is `[????]` with that build's name, and its
+`requirements.json` that cannot be read is `[????]` with the file's sentence.
+
 A Python tool that the running Python does not hold, and that the person's shell finds, reads
 `[ok  ] mpremote 1.29.0, runs with <Python> (found through <executable>)`. Spark found it where the shell finds it and runs
 it with that Python ([P1264](https://github.com/xmejkal/spark/issues/1823)).

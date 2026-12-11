@@ -1,0 +1,20 @@
+# P1326: the setup report names the project's board's MicroPython build: rows
+
+Card: [P1326 #1904](https://github.com/xmejkal/spark/issues/1904). The plan: Opus, then the refuter (Opus), on origin/main
+`95ff40ef9`. The build (Opus) read `0269b4f9b`. This file holds the acted, raised and rejected findings only. A "row" in the
+last column is a row of `tests/mutations/p1326-setup-board-image.json`, counted from 1.
+
+| # | claim | source | status | evidence / where it went |
+| --- | --- | --- | --- | --- |
+| 1 | The verbatim move of `status` gives two new breaches in the baseline (R2 `status`, T1 `os.environ`) | plan, refuter | acted | `tests/architecture_baseline.json` takes both as moved: the two old keys left `tool_finder.py`, the same two came to `setup_report.py` |
+| 2 | A new test file with `mock.patch.object(tool_finder, "DEFAULTS")` would be a new T2 key | plan, refuter | acted | `tests/test_setup_report.py` patches nothing: a `path` entry in the project's `.spark/tools.json` makes the XIAO build missing or present, and a child process runs the real list |
+| 3 | `status` would pass R1 (40 lines) only if `board_tool` returns `(name, problem)` | plan, refuter | acted | `status` is under 40 lines (`tools/measure.py --rules` lists no R1 breach for it) |
+| 4 | The golden project names the S3 board, and its row text would change to `micropython-esp32s3 (micropython-esp32s3)` | plan, refuter | acted | `board_tool` returns None when the board's entry is the role's own, so `find(label)` keeps the row; `test_an_s3_board_keeps_the_role_s_own_row_text` pins it (row 10) |
+| 5 | The mutation rows in the moved text are more than three | plan, refuter | acted | 6 `status` and `to_install` rows, the P229 rows, and p451 follow the moved text; `tools/mutate.py --anchors tests/mutations/*.json` finds every anchor once |
+| 6 | `tests/test_tool_python.py` `test_only_tool_finder_and_versions_import_tool_python` fails after the move, because `setup_report` is the second importer of `tool_python`, and the plan does not name it | build | acted | the test's name and its expected list now hold `setup_report`: the one door is read by the two modules that hold the moved code. Not a change to pass: the list pins who reads the door, and the move added a reader |
+| 7 | `V1` refuses a template that is a name or a `+`, so `NO_BUILD_HOLDER` as a constant string is a new breach | build | acted | `tool_finder.no_build_holder(build, then, code)` holds the sentence once, with a literal template; `interpreter_for` and `board_tool` call it. The plan's constant `NO_BUILD_HOLDER` is not built |
+| 8 | Step 2 before step 3 breaks R1 (601 lines) between the two commits | build | acted | the commits go step 1, step 3 (the report moves out), step 2 (the build lookups move in), step 4 |
+| 9 | The plan's example row text "`micropython-xiao-esp32c6 (micropython-xiao-esp32c6) is not installed`" for a board whose build no entry holds does not match its own step 4, which raises the "no tool holds the build" sentence | build | acted | that sentence is the row: it names `SEEED_XIAO_ESP32C6` and the download page, and test `test_a_board_whose_build_no_entry_holds_is_a_missing_row_with_the_build_s_name` pins it |
+| 10 | `to_install` and `status` read the person's layer (`personal`) for the board's entry, while the image builder reads the project's and the defaults | build | rejected | the report is the person's picture, and a build the person names in their own file is the one `/spark:setup` should install; the image builder's own use of the personal layer is not this card's |
+| 11 | The card's "`--json`" line | plan | rejected | `tools.py --status` has no `--json`, and P1276 #1838 (the setup report as an Operation) was closed `not_planned` on 2026-12-10; the PR fixes the text view only. `setup_report` is the seam that P1276 would wrap |
+| 12 | When the picked entry is turned off, its row reads `missing` with the off sentence, not `off` (the `off` check reads the role's default entry) | build | raised | dropped because no board's build entry is off by default, and the row still names the entry and how to turn it on |
