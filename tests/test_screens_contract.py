@@ -268,6 +268,16 @@ class TheRanksAreOnePlaceTest(unittest.TestCase):
                 self.assertEqual(re.findall(r"export const %s = (\d+);" % name, source), [str(value)])
 
 
+class TheUnitIsOnePlaceTest(unittest.TestCase):
+    """P1889: the 3D view turns the scene's px into mm by Python's own unit."""
+
+    def test_the_viewer_s_px_per_mm_is_python_s(self):
+        from spark.breadboard import part_shape
+        source = (SCREENS / "src" / "board_3d.ts").read_text()
+        self.assertEqual(re.findall(r"export const PX_PER_MM = (\d+) / (\d+(?:\.\d+)?);", source), [("96", "25.4")])
+        self.assertEqual(96 / 25.4, part_shape.PX_PER_MM)
+
+
 class ThePackageOwnChecksTest(unittest.TestCase):
     @unittest.skipUnless(shutil.which("bun"), "bun is not installed; check_commit.screens_refusal stops the gate")
     def test_bun_test_passes(self):
