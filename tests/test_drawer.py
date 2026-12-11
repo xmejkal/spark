@@ -567,18 +567,37 @@ class TheDrawerQueryTest(unittest.TestCase):
         said, _ = run(["--drawer"])
         self.assertTrue(said["data"]["summary"].startswith("5 parts you own."))
 
-    def test_a_gone_row_that_is_held_and_known_leaves_every_filter_but_gone_with_no_search(self):
-        # the review of PR #2534: amp (2, held by alarm), buzz (1), old (0, held by alarm, known) say "1 is held", not "2 are held"
+    def test_a_gone_row_that_is_held_stays_in_all_and_held_but_is_not_counted_as_owned(self):
+        # P1869 #2678 reverses the review of PR #2534 (the PO's delegated choice 1, A1): a held part at 0 stays in All and Held, so the
+        # person sees what a project still holds. The summary stays owned-only: amp (2, held by alarm), buzz (1), old (0, held by alarm, known)
         self.keep("amp", count=2, used_in={"alarm": 1})
         self.keep("buzz")
         self.keep("old", count=0, used_in={"alarm": 1}, **{"is": {"part": "sen0193-soil-moisture"}})
         rows = drawer.listing()
         by = {name: [row["entry"] for row in drawer.DrawerQuery("", name).select(rows)[0]] for name in ("all", "held", "known", "gone")}
-        self.assertEqual(by, {"all": ["amp", "buzz"], "held": ["amp"], "known": [], "gone": ["old"]})
-        self.assertEqual(drawer.DrawerQuery().select(rows)[1], {"all": 2, "held": 1, "known": 0, "unsure": 0, "skipped": 0, "gone": 1})
+        self.assertEqual(by, {"all": ["amp", "buzz", "old"], "held": ["amp", "old"], "known": [], "gone": ["old"]})
+        self.assertEqual(drawer.DrawerQuery().select(rows)[1], {"all": 3, "held": 2, "known": 0, "unsure": 0, "skipped": 0, "gone": 1})
         said, _ = run(["--drawer"])
-        self.assertEqual(said["data"]["summary"], "2 parts you own. Spark knows 0 of them, and 1 is held by your projects.")
+        self.assertEqual(said["data"]["summary"], "2 parts you own. Spark knows 0 of them, and 1 is held by your projects. "
+                                                  "1 part that your projects hold is gone: you have none of it.")
+        self.assertEqual({row["entry"]: row.get("none_left") for row in said["data"]["entries"]}, {"amp": None, "buzz": None, "old": "none left, held by alarm"})
         self.assertEqual([row["entry"] for row in drawer.DrawerQuery("old", "held").select(rows)[0]], ["old"])  # a search still finds it
+
+    def test_gone_rows_with_holds_say_so_in_the_plural_and_a_gone_row_with_no_hold_says_nothing(self):
+        self.keep("amp", count=0, used_in={"alarm": 1, "beta": 2})
+        self.keep("old", count=0, used_in={"alarm": 1})
+        self.keep("burnt", count=0)
+        self.keep("buzz")
+        said, _ = run(["--drawer"])
+        self.assertEqual(said["data"]["summary"], "1 part you own. Spark knows 0 of them, and 0 are held by your projects. "
+                                                  "2 parts that your projects hold are gone: you have none of them.")
+        self.assertEqual({row["entry"]: row.get("none_left") for row in said["data"]["entries"]},
+                         {"amp": "none left, held by alarm, beta", "buzz": None, "old": "none left, held by alarm"})
+
+    def test_a_search_adds_no_gone_sentence(self):
+        self.keep("old", count=0, used_in={"alarm": 1})
+        said, _ = run(["--drawer", "--search", "old"])
+        self.assertEqual(said["data"]["summary"], "1 part matches “old”.")
 
     def test_no_question_with_no_unsure_entry(self):
         self.keep("probe")
