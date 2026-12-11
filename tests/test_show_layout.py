@@ -29,7 +29,7 @@ from spark import operation_catalogue  # noqa: E402
 from spark.core import outcomes  # noqa: E402
 from spark.core.result import Finding  # noqa: E402
 from spark.layout import layout_operations, surface_kind  # noqa: E402
-from spark.breadboard import breadboard_kind, planned_layout, sheet, wire_routing  # noqa: E402
+from spark.breadboard import before_power, breadboard_kind, planned_layout, sheet, wire_routing  # noqa: E402
 from spark.core.codes import BAD_ARGUMENT  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
 from spark.layout.kind_for import SURFACE_KINDS, kind_for, kind_with, surface_of  # noqa: E402
@@ -568,6 +568,86 @@ class TheProjectRecordsAreInputsTest(unittest.TestCase):
         answer = self.show("--seen", seen)
         self.assertEqual((answer["status"], answer["data"]), ("could-not-run", None))
         self.assertNotIn("scene_current", json.dumps(answer))
+
+
+class TheBeforePowerTest(unittest.TestCase):
+    """P888 (#1258): the scene holds `before_power`, the items to check before power and the records, which the sheet prints
+    under "Before you power it": the same value, `wiring_data`'s. A project the plan cannot read gives no scene, so no key."""
+
+    def copy(self, name):
+        project = Path(tempfile.mkdtemp()) / name
+        shutil.copytree(DATA / name, project)
+        return project
+
+    def shown(self, project):
+        code, out, _ = run_cli(["show", "--project", str(project), "--json"])
+        return code, json.loads(out)
+
+    def test_the_scene_holds_what_the_sheet_prints_on_the_two_fixtures(self):
+        for name in ("button-light", "motor"):
+            with self.subTest(fixture=name):
+                project = self.copy(name)
+                with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
+                    held = sheet.wiring_data(project / "requirements.json").before_power
+                code, envelope = self.shown(project)
+                # the motor is not drawn (a drawing fact is missing), so it answers could-not-run, and still names what to check
+                self.assertEqual(code, 0 if name == "button-light" else 2)
+                self.assertEqual(envelope["data"]["before_power"], held.as_data())
+                self.assertEqual(schema_errors(envelope["data"], surface_kind.SCENE_SCHEMA), [])
+                self.assertEqual(tuple(envelope["data"]), tuple(key for key in ShowLayout.data_keys if key in envelope["data"]))
+                self.assertTrue(held.items)
+
+    def test_the_steps_of_the_answer_are_the_steps_wiring_data_holds(self):
+        # the card's done-when: the answer's steps equal sheet.wiring_data's; the answer's words end with the step's holes (P1267), wiring_data's do not
+        project = self.copy("button-light")
+        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
+            steps = sheet.wiring_data(project / "requirements.json").steps
+        _, envelope = self.shown(project)
+        self.assertEqual([(step["number"], step["words"].partition(" Holes: ")[0]) for step in envelope["data"]["steps"]], [(step.number, step.words) for step in steps])
+
+    def test_each_item_holds_the_fields_of_a_before_power_item(self):
+        _, envelope = self.shown(self.copy("motor"))
+        items = envelope["data"]["before_power"]["items"]
+        self.assertEqual({tuple(item) for item in items}, {before_power.BeforePowerItem._fields})
+        self.assertIsInstance(items[0]["users"], list)
+
+    def test_the_agents_page_names_the_key_and_each_field_of_an_item(self):
+        # the card asks for the contract to be written down: layout.md's paragraph on `before_power` names items, records and each field
+        page = (ROOT / "docs" / "guide" / "agents" / "layout.md").read_text().splitlines()
+        paragraph = next(line for line in page if line.startswith("`before_power` ("))
+        self.assertTrue(any(line.startswith("| `before_power` |") for line in page))
+        for word in ("items", "records", *before_power.BeforePowerItem._fields):
+            self.assertIn("`%s`" % word, paragraph)
+
+    def test_a_fake_kind_with_no_before_power_leaves_the_key_out(self):
+        self.assertNotIn("before_power", run(ShowLayout(kind_for=lambda surface: FakeKind())).data)
+
+    def test_a_project_the_build_cannot_be_read_from_refuses_with_its_own_code_and_writes_nothing(self):
+        def no_build(project):
+            shutil.rmtree(project / "dist")
+
+        def unreadable(project):
+            (project / "dist" / "board" / "circuit.json").write_text("{")
+
+        def failed(project):
+            circuit = project / "dist" / "board" / "circuit.json"
+            circuit.write_text(json.dumps(json.loads(circuit.read_text()) + [{"type": "source_trace_error"}]))
+
+        def other_requirements(project):
+            requirements = project / "requirements.json"
+            requirements.write_text(json.dumps(dict(json.loads(requirements.read_text()), changed_since_the_build=True)))
+
+        for code, spoil in (("not_built", no_build), ("build_unreadable", unreadable), ("build_failed", failed),
+                            ("built_from_other_requirements", other_requirements)):
+            with self.subTest(code=code):
+                project = self.copy("button-light")
+                spoil(project)
+                before = {path.relative_to(project): path.read_bytes() for path in project.rglob("*") if path.is_file()}
+                exit_code, envelope = self.shown(project)
+                after = {path.relative_to(project): path.read_bytes() for path in project.rglob("*") if path.is_file()}
+                self.assertEqual((exit_code, envelope["status"], envelope["data"], [item["code"] for item in envelope["unchecked"]]),
+                                 (2, "could-not-run", None, [code]))
+                self.assertEqual(after, before)
 
 
 class TheBreadboardThroughTheCliTest(unittest.TestCase):

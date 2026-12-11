@@ -9,7 +9,7 @@ import collections
 
 from pathlib import Path
 
-from spark.breadboard import drawing, drawing_match, part_pictures, picture_makers, planned_layout
+from spark.breadboard import drawing, drawing_match, part_pictures, picture_makers, planned_layout, sheet
 from spark.breadboard.label_measure import PxLabelMeasure
 from spark.breadboard.part_captions import PartCaption
 from spark.breadboard.spacing import BodyBox
@@ -94,6 +94,9 @@ class PerfboardSurfaceKind(SurfaceKind):
         except planned_layout.REFUSALS as stopped:
             raise planned_layout.refused(stopped) from stopped
         return BoardRead(surface, board, build)
+
+    def before_power(self, read):
+        return sheet.before_power_of(read.build).as_data()
 
     def input_files(self, surface):
         """The plan's files: the build and every layer of part and board records, which holds the board's own record too."""

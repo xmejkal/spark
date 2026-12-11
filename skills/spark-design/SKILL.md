@@ -72,7 +72,7 @@ a rule checklist in the loop. Follow it.
      `idea → parts → pin map → schematic → footprint → build → simulation`, and the stage that
      stopped it. `????` is could-not-run and never a pass; `!!` is a defect in the design. With `--keep .`
      it also writes `breadboard.md`: the parts and how to wire them on a breadboard, which is what the
-     person builds first. Give it to them, with its *Before you power it* lines. For a XIAO ESP32-C6 it
+     person builds first. Give it to them, with its *Before you power it* lines (`layout.py show --project . --json` gives the same lines as `data.before_power`). For a XIAO ESP32-C6 it
      also writes `breadboard.json`, the same steps drawn on a Wokwi breadboard: tell them to paste it
      into a new project on wokwi.com.
 

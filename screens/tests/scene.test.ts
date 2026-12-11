@@ -188,6 +188,21 @@ describe("the fingerprint and the history (P1579)", () => {
   });
 });
 
+describe("what to check before power (P888)", () => {
+  test("a show-layout fixture carries it, read as Python wrote it, and a scene without it reads null", () => {
+    const d = answer("button-light-xiao").data;
+    const scene = readScene(d);
+    expect(scene.before_power?.items.length).toBeGreaterThan(0);
+    expect(scene.before_power).toEqual(d.before_power);
+    const { before_power, ...without } = d;
+    expect(readScene(without).before_power).toBeNull();
+  });
+  test("a before_power with no items list is refused", () => {
+    const d = answer("button-light-xiao").data;
+    expect(() => readScene({ ...d, before_power: { records: [] } })).toThrow("before_power");
+  });
+});
+
 describe("the edits and the record", () => {
   test("a layout's edits are read", () => {
     const d = answer("button-light-xiao").data;

@@ -69,6 +69,19 @@ export interface History {
   undo: number;
   redo: number;
 }
+// What to check before power (P888): the sheet's "Before you power it" as data. Python says each item's words in `said`; this file draws none.
+export interface BeforePowerItem {
+  kind: string;
+  subject: string;
+  pin: string | null;
+  record: string | null;
+  said: string | null;
+  users: string[];
+}
+export interface BeforePower {
+  items: BeforePowerItem[];
+  records: string[];
+}
 export interface Scene {
   schema: typeof SCHEMA;
   surface: { id: string; kind: string; record: string | null; title: string | null };
@@ -83,6 +96,7 @@ export interface Scene {
   svg: string | null;
   fingerprint: string | null; // show-layout's sha256 of what the scene is drawn from (P1579); null in an edit-layout's scene
   history: History | null; // show-layout's counts of undo and redo (P1579); null in an edit-layout's scene
+  before_power: BeforePower | null; // show-layout's items to check before power (P888); null in an edit-layout's scene
 }
 
 export class SceneError extends Error {
@@ -149,6 +163,10 @@ export function readScene(value: unknown): Scene {
   if (history !== null && history !== undefined && !(isObj(history) && (history.last === null || isStr(history.last)) && (history.redo_last === null || isStr(history.redo_last)) && isInt(history.undo) && isInt(history.redo))) {
     throw new SceneError("The scene's history does not fit schema 1.");
   }
+  const power = value.before_power;
+  if (power !== null && power !== undefined && !(isObj(power) && Array.isArray(power.items) && Array.isArray(power.records))) {
+    throw new SceneError("The scene's before_power does not fit schema 1.");
+  }
   return {
     schema: SCHEMA,
     surface: { ...surface, title: surface.title ?? null } as Scene["surface"], // a scene with no title key has none
@@ -163,6 +181,7 @@ export function readScene(value: unknown): Scene {
     svg: (svg ?? null) as string | null,
     fingerprint: (fingerprint ?? null) as string | null,
     history: (history ?? null) as History | null,
+    before_power: (power ?? null) as BeforePower | null,
   };
 }
 
