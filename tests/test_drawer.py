@@ -584,7 +584,7 @@ class TheDrawerQueryTest(unittest.TestCase):
         self.assertEqual([row["entry"] for row in drawer.DrawerQuery("old", "held").select(rows)[0]], ["old"])  # a search still finds it
 
     def test_gone_rows_with_holds_say_so_in_the_plural_and_a_gone_row_with_no_hold_says_nothing(self):
-        self.keep("amp", count=0, used_in={"alarm": 1, "beta": 2})
+        self.keep("amp", count=0, used_in={"beta": 2, "alarm": 1})  # out of order, so a dropped sort shows
         self.keep("old", count=0, used_in={"alarm": 1})
         self.keep("burnt", count=0)
         self.keep("buzz")
@@ -593,6 +593,13 @@ class TheDrawerQueryTest(unittest.TestCase):
                                                   "2 parts that your projects hold are gone: you have none of them.")
         self.assertEqual({row["entry"]: row.get("none_left") for row in said["data"]["entries"]},
                          {"amp": "none left, held by alarm, beta", "buzz": None, "old": "none left, held by alarm"})
+
+    def test_a_held_part_at_0_that_is_skipped_or_maybe_owned_stays_in_all_and_held_only(self):
+        self.keep("skipped", count=0, used_in={"alarm": 1}, skip="dead")
+        self.keep("unsure", count=0, used_in={"alarm": 1}, unsure=True)
+        rows = drawer.listing()
+        by = {name: [row["entry"] for row in drawer.DrawerQuery("", name).select(rows)[0]] for name in ("all", "held", "skipped", "unsure")}
+        self.assertEqual(by, {"all": ["skipped", "unsure"], "held": ["skipped", "unsure"], "skipped": [], "unsure": []})
 
     def test_a_search_adds_no_gone_sentence(self):
         self.keep("old", count=0, used_in={"alarm": 1})
