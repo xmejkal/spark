@@ -77,7 +77,7 @@ class ListDrawer(PartOperation):
         lines = ["  %-28s %-44s %6s  %-38s %s" % (printable(e["entry"]), printable(e["label"])[:44], "?" if e["count"] is None else e["count"],
                                              "%s %s" % next(iter(e["is"].items())) if e["is"] else "—",
                                              "  ".join(filter(None, ["maybe owned — check the drawer" if e["unsure"] else ("skip: %s" % e["skip"] if e["skip"] else ""),
-                                                                   "held by %s; %s free" % (", ".join("%s %s" % (printable(who), n) for who, n in sorted(e["holds"].items())), e["free"]) if e["holds"] else ""])))
+                                                                   "held by %s; %s free" % (", ".join("%s %s" % (printable(who), n) for who, n in sorted(e["holds"].items())), e["free"]) if e["holds"] else "", e.get("none_left", "")])))
                  for e in entries]
         lines.append("  " + said["summary"])
         return Answer(dict({"entries": shown}, **said), lines, truncated=truncated)
