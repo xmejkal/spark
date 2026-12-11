@@ -1,6 +1,6 @@
 {
   "bun": "1.4.2",
-  "bundle": "a0d1cce94019dfe9b9f7279d53e1b9ed83d6490ac053c8bcaf5ec23c17d7f71b",
+  "bundle": "70726ae6961cba311751bc208059ec861249f4c008b3a7f762a5e6adcc428a9e",
   "sources": {
     "src/add_surface_view.ts": "ee7373c1e6808ad5a06f558de4a3e74dcf6721509ffe319d41b8337f2fc2cddf",
     "src/app.ts": "520a3372d5562d01e8e1e907a521ff3ff9582e7e148d6ce560c6fccdcf626534",
@@ -51,7 +51,7 @@
     "src/web_bridge.ts": "21f5931532fb84c1a549ed0960f83c907685ea54c5db2b47aa501075c0a76629",
     "src/words_box.ts": "47528e991008fa10d9159e0949ac9b3b17ca71e050f9913fac48fc8fef1fc41d",
     "src/yes_card.ts": "a0c414dc96a51d509ff18ab9817631b483eea5fd6c89332a3ac8afd4d90796b4",
-    "shells/app.html": "8addaba8cf9265fbe98a79585ae1d7977c7dd30fb5a00a2d9a101660ecb2fc97",
+    "shells/app.html": "b559c09025ca887a61192f839f84912ffb0773b52fd0cd844463496dec0b80e6",
     "shells/viewer.css": "48d3d31846477ee156add9a08112eeb8a0c09de1ea24c45e4fbabfdc52dbb036",
     "../scripts/spark/flow/stations.css": "6e63a2620023a80a2c39cde910cb8a7f8693c8e57895408b66a22c6e6386fdb7",
     "build_app.ts": "3882b02ad1d5e6f92d43a167d0726de50f7d1038b3756d93e0fa5b1d21b411d5"

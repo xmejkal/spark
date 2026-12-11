@@ -72,7 +72,7 @@ TAIL_AFTER_PROBLEM = {"clean": "%d found none", "blind": "%d could not look", "s
 TAIL_AFTER_BLIND = dict(TAIL_AFTER_PROBLEM, clean="%d found no problem")
 READ_PROBLEMS = ("Read the problem below, fix it, and run the checks again.", "Read the problems below, fix them, and run the checks again.")
 SKIPPED_COUNT = ("%d check did not run", "%d checks did not run")
-UNMEASURED_COUNT = ("%d thing could not be measured", "%d things could not be measured")
+UNMEASURED_COUNT = ("%d thing is left open", "%d things are left open")
 LISTED = ("It is listed below.", "They are listed below.")
 #: The words of the screen's firmware button (P1790): the step's `why` for Claude, and the button's label after a problem, which `with_page_words`
 #: gives as `firmware_button_on_page`. With no problem the label is the flow's (`STEP_LABEL`).
