@@ -22,9 +22,9 @@ Opus, two rounds. PR review: one lens on Sonnet and the refuter on Opus (rows 14
 | 15 | a `physics` that is no object (`"see the wiki"`) re-seeds on every build and says it merged rails it never wrote | refuter | acted | `has_no_rails` is False for a `physics` that is no object and not null; test `test_a_physics_that_is_no_object_is_left_alone_on_every_build`, mutation row 11 |
 | 16 | dropping `+ notes` from the entry's `why` fails no test | lens | acted | test `test_a_requirements_file_that_would_not_read_is_a_note_in_the_entry`, mutation row 12; rows 4, 11 and 12 run by hand: caught |
 | 17 | `commands.md` still said init runs again after the first build, with `--force` | lens | acted | it now says the build names the rails when `rules.json` names none |
-| 18 | `json.md:32` and `build.md:45` show the old init line | lens, refuter | dropped | both are recorded runs of 2026-10-05 (spark 0.6.0) under a dated `output:` comment; the plan keeps recorded runs as they were recorded |
-| 19 | the XIAO bullet in `build.md` is re-wrapped | lens | dropped | the join keeps `build.md` within its line budget (209) |
+| 18 | `json.md:32` and `build.md:45` show the old init line | lens, refuter | rejected | both are recorded runs of 2026-10-05 (spark 0.6.0) under a dated `output:` comment; the plan keeps recorded runs as they were recorded |
+| 19 | the XIAO bullet in `build.md` is re-wrapped | lens | rejected | the join keeps `build.md` within its line budget (209) |
 | 20 | no blank lines before `class TheBuildSeedsTheRulesTest` | lens | acted | two blank lines added |
-| 21 | `test_flow.py` should read `flow_codes.RAILS_MESSAGE` through the module | lens | dropped | `test_flow.py` does not import `flow_codes` as a module; the direct import is the file's own form |
-| 22 | `keep_rails` writes the whole rules file but is named for rails | lens | dropped | the plan chose the name beside `keep_pins`; its docstring says it merges the rules file |
+| 21 | `test_flow.py` should read `flow_codes.RAILS_MESSAGE` through the module | lens | rejected | `test_flow.py` does not import `flow_codes` as a module; the direct import is the file's own form |
+| 22 | `keep_rails` writes the whole rules file but is named for rails | lens | rejected | the plan chose the name beside `keep_pins`; its docstring says it merges the rules file |
 | 23 | the walk without `init --force`, three mutation rows, imports and interfaces | refuter | rejected | `tests.test_browser_walk` 28 tests OK; rows 4, 7, 8 caught; `test_architecture` 102 OK; CLI, MCP and `--web` all run `keep_all` |
