@@ -6,7 +6,7 @@ part (P1136). Also a pick's words: a board's own part that serves a need (`own_p
 which puts them on the pick's Offer; the page, `flow.py show` and `--json` give them as they are, and none decides again.
 """
 
-from spark.design import need_requirements, needs
+from spark.design import need_requirements, to_get
 from spark.flow import flow_codes
 from spark.sourcing import matching
 
@@ -37,9 +37,9 @@ def is_plausible(need, candidate):
 
 
 def to_get_says(need, entries):
-    """The line (TO_GET_MESSAGE) a `need` says when a pick of it is a part the person owns none of (`needs.owned`, the tally's
-    rule, P1869): a record-less drawer entry at 0 too, though the needs screen offers it no candidate; [] when each pick is owned."""
-    return [] if all(needs.owned(pick, entries) for pick in need.get("pick") or []) else [flow_codes.TO_GET_MESSAGE]
+    """The line (`to_get.TO_GET_MESSAGE`) a `need` says when a pick of it is a part the person owns none of (`to_get.picks`,
+    the tally's rule, P1869, P1900): a record-less drawer entry at 0 too, though the needs screen offers it no candidate; [] when each pick is owned."""
+    return [to_get.TO_GET_MESSAGE] if to_get.picks([dict(need, id=need["need"])], entries) else []  # `need` is a row of `needs.match`
 
 
 def held_words(candidate):

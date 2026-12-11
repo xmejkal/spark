@@ -11,7 +11,7 @@ from pathlib import Path
 from spark.breadboard import sheet
 from spark.build.build_record import BuildRecordStore
 from spark.core.result import step_dicts
-from spark.design import built_circuit, entry_origin, needs
+from spark.design import built_circuit, entry_origin, needs, to_get
 from spark.firmware import firmware_codes
 from spark.firmware.firmware_check import check_step
 from spark.firmware.project_secrets import FIRMWARE_FOLDER
@@ -436,9 +436,18 @@ def perfboard_station(project, fresh):
 def station_steps(project, stations):
     """The `stations` with their steps (`with_steps`, the Needs and Parts stations' being `needs_step`, P1823, P1257, and the Firmware station's `check_step` once the
     project has a firmware/ folder, P1831: a press with none writes no record) and the Perfboard station (`perfboard_station`), with the build read once (P1770)."""
-    fresh = is_fresh_build(project)
+    fresh, stations = is_fresh_build(project), with_to_get(project, stations)
     firmware_step = step_dicts([check_step(project, FREE_CHECK_WHY)])[0] if (Path(project) / FIRMWARE_FOLDER).is_dir() else None
     return with_steps(stations, layout_step_dict(project) if fresh else None, step_dicts([needs_step(project)])[0], firmware_step), perfboard_station(project, fresh)
+
+
+def with_to_get(project, stations):
+    """The `stations` with the Parts station's `note_says` naming each part to get after its own note (P1900, `to_get.STATION_LINE`),
+    so the home and page.html say it; a needs file that cannot be read gives no line (its phase says why)."""
+    plan = readable(lambda: needs.PickPlan(project), None)
+    line = to_get.line(plan, to_get.STATION_LINE) if plan else ""
+    return [dict(station, note_says=" ".join(filter(None, (station["note_says"], line)))) if line and station["phase"] == "parts" else station
+            for station in stations]
 
 
 def with_words(stations, by_name):
