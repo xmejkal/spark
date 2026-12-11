@@ -34,7 +34,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.checks import physics_check  # noqa: E402
 import init_project  # noqa: E402
-from spark.build import project_setup  # noqa: E402
+from spark.build import project_refusals, project_setup  # noqa: E402
 from spark.records import store  # noqa: E402
 
 
@@ -271,7 +271,7 @@ class AShelfBoardIsOfferedTest(unittest.TestCase):
         (home / "shelf" / "boards" / "x-board.json").write_text(json.dumps(dict(board, id="x-board")))
         root = a_project()
         with mock.patch.dict(os.environ, {"SPARK_HOME": str(home)}):
-            offered = project_setup.boards_offered(root)
+            offered = project_refusals.boards_offered(root)
             refused = need_requirements._board_problems([], ["dfrobot-dfr1117"], root)
         self.assertIn("x-board", offered.split(";")[0].split(", "), offered)
         builds = re.search(r"spark has one that builds for ([^;]*)", str(refused)).group(1)
@@ -401,7 +401,7 @@ class ASelectionThatCannotBeOpenedStopsInitTest(unittest.TestCase):
                 with self.subTest(case=case, argv=argv):
                     root = self.a_broken_selection(case)
                     before = sorted(root.rglob("*"))
-                    refused = project_setup.why_project_refused(root)
+                    refused = project_refusals.why_project_refused(root)
                     self.assertEqual(refused.code, "record_file_broken")
                     self.assertTrue(refused.startswith("init_project.py: %s cannot be read: " % (root / "boards" / "active.json")), refused)
                     home, err = Path(tempfile.mkdtemp()), io.StringIO()
@@ -780,23 +780,23 @@ class EachRefusalOfInitCarriesItsCodeTest(unittest.TestCase):
 
     def test_a_folder_that_is_not_there(self):
         gone = Path(tempfile.mkdtemp()) / "no-such-folder"
-        said = project_setup.why_project_refused(gone)
+        said = project_refusals.why_project_refused(gone)
         self.assertEqual((said.code, said), ("no_project_folder", "no directory at %s" % gone))
 
     def test_a_tools_file_that_cannot_be_read_is_caught_with_its_code(self):
         root = Path(tempfile.mkdtemp())
         (root / ".spark").mkdir()
         (root / ".spark" / "tools.json").write_text("{not json")
-        said = project_setup.why_project_refused(root)
+        said = project_refusals.why_project_refused(root)
         self.assertEqual(said.code, "tools_file_unreadable")
         self.assertTrue(said.startswith("init_project.py: "), said)
-        self.assertIsNone(project_setup.why_project_refused(Path(tempfile.mkdtemp())))
+        self.assertIsNone(project_refusals.why_project_refused(Path(tempfile.mkdtemp())))
 
     def test_a_board_nobody_has(self):
-        said = project_setup.why_board_refused("no-such-board", Path(tempfile.mkdtemp()))
+        said = project_refusals.why_board_refused("no-such-board", Path(tempfile.mkdtemp()))
         self.assertEqual(said.code, "unknown_board")
         self.assertTrue(said.startswith("no board called 'no-such-board'. Available: "), said)
-        self.assertIsNone(project_setup.why_board_refused("firebeetle2-esp32s3", Path(tempfile.mkdtemp())))
+        self.assertIsNone(project_refusals.why_board_refused("firebeetle2-esp32s3", Path(tempfile.mkdtemp())))
 
     def test_two_built_designs_and_nothing_to_do(self):
         root = TwoBuiltDesignsTest._with("dist/car/circuit.json", "dist/remote/circuit.json")
@@ -806,7 +806,7 @@ class EachRefusalOfInitCarriesItsCodeTest(unittest.TestCase):
         one = TwoBuiltDesignsTest._with("dist/car/circuit.json")
         self.assertEqual(project_setup.find_circuit(one), (str(one / "dist/car/circuit.json"), None))
         self.assertEqual(project_setup.find_circuit(Path(tempfile.mkdtemp())), (None, None))
-        self.assertEqual(project_setup.NOTHING_TO_DO.code, "nothing_to_do")
+        self.assertEqual(project_refusals.NOTHING_TO_DO.code, "nothing_to_do")
 
 
 class WhatIsStillOpenTest(unittest.TestCase):

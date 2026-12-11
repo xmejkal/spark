@@ -16,7 +16,7 @@ from collections import namedtuple
 from pathlib import Path
 
 from spark.breadboard.tabbed_page import token_styles
-from spark.flow import flow_codes, request_codes
+from spark.flow import flow_codes, page_script_words, request_codes
 from spark.flow.fingerprint import SHORT
 from spark.flow.page_sections import (WIRING, DeveloperHtmlFold, FreshHtmlLine, GuideHtmlSection, IntroHtmlLine, NotesHtmlSection,
                                       PartsHtmlFold, PicturesHtmlFold, StandsAtHtmlLine, StationsHtmlLine, TitleHtmlHeading,
@@ -79,29 +79,29 @@ def page_words(phases):
     """
     offers = {}
     for offer in (offer for phase in phases for offer in phase["offers"] if flow_codes.is_sendable(offer["key"])):
-        stale = [flow_codes.CONFIRM_STALE % ", ".join(offer["makes_stale"])] if offer["makes_stale"] else []
+        stale = [page_script_words.CONFIRM_STALE % ", ".join(offer["makes_stale"])] if offer["makes_stale"] else []
         offers[offer["key"]] = offer_words(offer, stale)
     keep = {need["need"]: flow_codes.KEEP_PICK % quoted(need["picked"]) for phase in phases for need in phase.get("needs") or []
             if need["picked"]}
     meanings = {str(code): meaning for code, meaning in request_codes.CODES.items()}
     marks = {status: MARKS[status][1] for status in (OK, PROBLEMS, COULD_NOT_RUN)}
-    return {"offers": offers, "keep": keep, "send": flow_codes.SEND, "cancel": flow_codes.CANCEL, "copy": flow_codes.COPY, "copied": flow_codes.COPIED_SAYS, "not_copied": flow_codes.NOT_COPIED_SAYS,
-            "withdraw": flow_codes.WITHDRAW, "command": flow_codes.PAGE_COMMAND, "waiting": flow_codes.WAITING_SAYS,
+    return {"offers": offers, "keep": keep, "send": page_script_words.SEND, "cancel": page_script_words.CANCEL, "copy": page_script_words.COPY, "copied": flow_codes.COPIED_SAYS, "not_copied": flow_codes.NOT_COPIED_SAYS,
+            "withdraw": page_script_words.WITHDRAW, "command": page_script_words.PAGE_COMMAND, "waiting": page_script_words.WAITING_SAYS,
             "copied_line": flow_codes.COPIED_LINE_SAYS,
-            "withdrawn": flow_codes.WITHDRAWN_SAYS, "waiting_for": flow_codes.WAITING_FOR, "last_request": flow_codes.LAST_REQUEST_SAYS,
-            "not_sent": flow_codes.NOT_SENT_SAYS, "not_withdrawn": flow_codes.NOT_WITHDRAWN_SAYS,
-            "intro": flow_codes.PUBLISHED_INTRO, "months": list(MONTHS),
-            "request_kinds": dict(flow_codes.LAST_REQUEST_KINDS), "request_other": flow_codes.LAST_REQUEST_OTHER,
-            "ok": dict(flow_codes.RAN_OK_SAYS), "ran": flow_codes.RAN_OTHER_SAYS, "note": flow_codes.RAN_NOTE_SAYS, "problems": flow_codes.RAN_PROBLEMS_SAYS,
-            "could_not_run": flow_codes.COULD_NOT_RUN_SAYS,
-            "refused": {meanings[name]: said for name, said in flow_codes.REFUSED_SAYS.items()},
-            "refused_picks": {meanings[name]: said for name, said in flow_codes.REFUSED_PICKS.items()},
-            "not_now": flow_codes.NOT_NOW, "picks_said": list(flow_codes.PICKS_SAID), "send_picks": flow_codes.SEND_PICKS,
-            "choose_first": flow_codes.CHOOSE_FIRST, "picks_together": flow_codes.PICKS_TOGETHER_MESSAGE,
-            "waiting_picks": flow_codes.WAITING_PICKS_SAYS, "ok_picks": flow_codes.RAN_OK_PICKS_SAYS,
-            "last_request_picks": flow_codes.LAST_REQUEST_PICKS, "needs_join": flow_codes.NEEDS_JOIN, "label_join": flow_codes.LABEL_JOIN,
-            "no_pick_saved": flow_codes.NO_PICK_SAVED_SAYS,
-            "marks": dict(marks, **{"not-run": flow_codes.NOT_RUN_MARK})}
+            "withdrawn": page_script_words.WITHDRAWN_SAYS, "waiting_for": page_script_words.WAITING_FOR, "last_request": page_script_words.LAST_REQUEST_SAYS,
+            "not_sent": page_script_words.NOT_SENT_SAYS, "not_withdrawn": page_script_words.NOT_WITHDRAWN_SAYS,
+            "intro": page_script_words.PUBLISHED_INTRO, "months": list(MONTHS),
+            "request_kinds": dict(page_script_words.LAST_REQUEST_KINDS), "request_other": page_script_words.LAST_REQUEST_OTHER,
+            "ok": dict(page_script_words.RAN_OK_SAYS), "ran": page_script_words.RAN_OTHER_SAYS, "note": page_script_words.RAN_NOTE_SAYS, "problems": page_script_words.RAN_PROBLEMS_SAYS,
+            "could_not_run": page_script_words.COULD_NOT_RUN_SAYS,
+            "refused": {meanings[name]: said for name, said in page_script_words.REFUSED_SAYS.items()},
+            "refused_picks": {meanings[name]: said for name, said in page_script_words.REFUSED_PICKS.items()},
+            "not_now": page_script_words.NOT_NOW, "picks_said": list(page_script_words.PICKS_SAID), "send_picks": page_script_words.SEND_PICKS,
+            "choose_first": page_script_words.CHOOSE_FIRST, "picks_together": page_script_words.PICKS_TOGETHER_MESSAGE,
+            "waiting_picks": page_script_words.WAITING_PICKS_SAYS, "ok_picks": page_script_words.RAN_OK_PICKS_SAYS,
+            "last_request_picks": page_script_words.LAST_REQUEST_PICKS, "needs_join": page_script_words.NEEDS_JOIN, "label_join": page_script_words.LABEL_JOIN,
+            "no_pick_saved": page_script_words.NO_PICK_SAVED_SAYS,
+            "marks": dict(marks, **{"not-run": page_script_words.NOT_RUN_MARK})}
 
 
 #: The station line's style (P1119): two rows of six above a phone's width (P1808). Each cell's `::before` is the 2px segment that leads to it,
