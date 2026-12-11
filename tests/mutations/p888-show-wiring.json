@@ -1,0 +1,38 @@
+[
+ {
+  "file": "scripts/spark/breadboard/before_power.py",
+  "name": "P888: the before-power data drops the records (test_wiring_data.TheBeforePowerOfTest, test_show_layout.TheBeforePowerTest)",
+  "find": "\"records\": self.records}",
+  "replace": "\"records\": []}"
+ },
+ {
+  "file": "scripts/spark/breadboard/before_power.py",
+  "name": "P888: a supply's users stay a tuple, not a JSON list (test_wiring_data.TheBeforePowerOfTest)",
+  "find": "users=list(item.users)",
+  "replace": "users=item.users"
+ },
+ {
+  "file": "scripts/spark/breadboard/sheet.py",
+  "name": "P888: before_power_of sees no supply from off the board (test_wiring_data.TheDataReadsAsTheSheetTest, the sheet's golden)",
+  "find": "before_power.BeforePower.of(read.built.parts, _supplies(read.circuit, read.built.parts))",
+  "replace": "before_power.BeforePower.of(read.built.parts, {})"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_kind.py",
+  "name": "P888: the breadboard kind gives no before-power items (test_show_layout.TheBeforePowerTest)",
+  "find": "return sheet.before_power_of(read).as_data()",
+  "replace": "return None"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_kind.py",
+  "name": "P888: the perfboard kind gives no before-power items (test_perfboard_kind.TheShowTest)",
+  "find": "return sheet.before_power_of(read.build).as_data()",
+  "replace": "return None"
+ },
+ {
+  "file": "scripts/spark/layout/show_layout.py",
+  "name": "P888: show-layout leaves the before_power key out of its answer (test_show_layout.TheBeforePowerTest)",
+  "find": "**({\"before_power\": before} if before else {})",
+  "replace": "**{}"
+ }
+]
