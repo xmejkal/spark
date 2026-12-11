@@ -90,7 +90,7 @@ export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | n
   try {
     board = board3dOf(scene);
   } catch {
-    board = null; // a join that names no hole: 2D draws what it can, 3D draws nothing
+    board = null; // a part's pin that names no hole: 2D draws what it can, 3D draws nothing
   }
   const drawable = board !== null;
   if (board) parts.caption.textContent = captionOf(board, parts.caption.dataset, (scene.joins ?? []).length > 0);

@@ -70,7 +70,7 @@ export function board3dOf(scene: Scene): Board3d | null {
   const at = new Map(scene.holes.map((hole) => [hole.name, hole.at]));
   const mm = (name: string): [number, number] => {
     const place = at.get(name);
-    if (!place) throw new SceneError(`The scene names hole ${name} for a join or a pin, and its holes do not hold it.`);
+    if (!place) throw new SceneError(`The scene names hole ${name} for a pin, and its holes do not hold it.`);
     return [(place[0] - x) / PX_PER_MM, (place[1] - y) / PX_PER_MM];
   };
   const names = captionsOf(scene.svg);

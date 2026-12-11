@@ -157,3 +157,7 @@ describe("trimPlate (P1948)", () => {
     expect(f.attributes).toEqual({ width: "360", height: "280" });
   });
 });
+
+test("P1891: the board is one plane, so the camera stays above it (no turn shows its undrawn back)", () => {
+  expect(readFileSync(join(import.meta.dir, "..", "src", "viewer_3d.ts"), "utf8")).toContain("this.controls.maxPolarAngle = Math.PI / 2;");
+});

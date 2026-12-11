@@ -66,7 +66,7 @@ export function buildParts(board: Board3d): Group {
   return group;
 }
 
-// What a step shows of each jumper and shaped part (P1948; no jumper has a mesh yet): a tube shows if its step is in `wires`, a shape if its part is in `parts`. With a spotlight, every
+// What a step shows of each jumper and shaped part (P1948; since P1891 the jumpers lie flat in the plate and no mesh carries a step, until P1894 gives them a body): a jumper's mesh shows if its step is in `wires`, a shape if its part is in `parts`. With a spotlight, every
 // one that it does not light has its colour mixed toward the veil by DIM_3D; the colour before the mix stays in the material, so a later step puts it back.
 export function light(group: Object3D, step: Step3d): void {
   group.traverse((object) => {
@@ -149,6 +149,7 @@ export class ThreeBoardRenderer implements Renderer3d {
     sun.castShadow = true;
     this.world.add(sun);
     this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.maxPolarAngle = Math.PI / 2; // P1891: the board is one plane seen from above; under it, it is not drawn and the parts would float
     this.controls.addEventListener("change", () => this.draw());
     new ResizeObserver(() => this.fit()).observe(holder);
   }

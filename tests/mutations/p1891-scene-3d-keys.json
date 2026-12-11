@@ -52,5 +52,11 @@
   "name": "P1891: the step's caption counts every jumper (switch_3d.test.ts: step 1 has no wire sentence)",
   "find": "now.step.wires.length > 0",
   "replace": "(scene.joins ?? []).length > 0"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1891: a turn can go under the one-plane board, where it is not drawn (viewer_3d.test.ts: the camera stays above it)",
+  "find": "    this.controls.maxPolarAngle = Math.PI / 2;",
+  "replace": "    this.controls.maxPolarAngle = Math.PI;"
  }
 ]

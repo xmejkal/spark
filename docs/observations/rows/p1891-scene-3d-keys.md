@@ -17,6 +17,11 @@ Card: [P1891 #2708](https://github.com/xmejkal/spark/issues/2708). Reviews of th
 | 11 | where a module function goes | everyday lens | acted | no new module function: one key in a dict literal |
 | 12 | the plan left two choices open | everyday lens | acted | `firstLook` loses its thickness term; `captionOf` takes `wires` |
 | 13 | the `userData` shapes were vague | everyday lens | acted | one shape remains: `group.userData.top` |
-| 14 | no check that the golden rewrite holds only the new key | everyday lens | acted | the rewrite's JSON was compared with the old one with `thickness_mm` removed: equal in all 8 files |
+| 14 | no check that the golden rewrite holds only the new key | everyday lens | acted | the rewrite's JSON was compared with the old one with `thickness_mm` removed: equal in all 7 changed fixtures |
 | 15 | a non-null `thickness_mm` reaches P1891's view, which draws no slab, and the caption then says nothing | plan writer | raised | P1892 #2709: Python writes only `null` in P1891 (a test pins it); P1892 brings the first number and the slab in one PR |
 | 16 | the plan keeps the broken-hole test, but joins are no longer converted to mm, so it could not throw | builder | acted | the test breaks a part's pin hole instead; same guard, `board_3d.test.ts` |
+| 17 | the board is now one plane drawn on one side; OrbitControls lets a drag go under it, where the board is not drawn and the parts float | PR review, refuter (Opus) | acted | `controls.maxPolarAngle = Math.PI / 2`, a source-text test in `viewer_3d.test.ts` and a mutation row |
+| 18 | two comments still say a join goes through the hole lookup (`switch_3d.ts`, `board_3d.ts`) | PR review, refuter | acted | both now name a part's pin only |
+| 19 | rows file row 14 says 8 files; the diff changes 7 fixtures | PR review, refuter | acted | row 14 says 7 |
+| 20 | `scene.ts` refuses a thickness of 0 or less, but `SCENE_SCHEMA` and `scene-1.json` accept any number | PR review, refuter | raised | a comment on P1892 #2709, which writes the first number; Python writes only null today |
+| 21 | no mesh carries `userData.step`, so the jumper branch of `light()` has no caller outside its tests | PR review, refuter | rejected | kept for P1894 #2711, which gives the jumpers a body (the plan council's decision, `Step3d.wires`); the comment above `light()` now says so |
