@@ -28,8 +28,8 @@ You build the plan the brief gives you, and only that plan. Read the brief, the 
 ## Graphify
 
 Use Graphify first for questions about the code. Its tools are `mcp__graphify__*`, on the repository `xmejkal/spark`.
-It reads an index of origin/main, so it does not see changes that are not merged yet. Grep stays the tool for exact
-text and for constants, which Graphify does not index. If no Graphify tool is in your list, use grep and say so in
+It reads an index of main at the commit it was last built from (its answers name that commit), so it does not see
+newer changes. Grep stays the tool for exact text and for constants, which Graphify does not index. If no Graphify tool is in your list, use grep and say so in
 your report.
 
 Before you change a function, run `graphify_callers` and `graphify_impact` on it. Before your last commit, run
