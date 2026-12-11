@@ -159,3 +159,11 @@ describe("wireSwitch3d", () => {
     expect(parts.caption.textContent).toBe("Turn. Flat: 6x6 mm tactile push button. Assumed: R1. Guesses.");
   });
 });
+
+test("while the 3D stage is shown, a key does not step the hidden flat board", () => {
+  const source = readFileSync(join(import.meta.dir, "..", "src", "screen.ts"), "utf8");
+  const handler = source.slice(source.indexOf("doc.onkeydown = (e) =>"));
+  const guard = handler.indexOf('getElementById("stage3d")?.hidden === false) return');
+  expect(guard).toBeGreaterThan(0);
+  expect(guard).toBeLessThan(handler.indexOf("go(-1)"));
+});

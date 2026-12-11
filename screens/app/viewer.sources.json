@@ -1,6 +1,6 @@
 {
   "bun": "1.4.2",
-  "bundle": "23b47e834828e715da3c4e744d495f686c9a3f082442a1d5aa474f4ddb210c5d",
+  "bundle": "60a8d97acfe6dc98b1328849b93926fac589f0dfda9d764a8ea0aeb92f22bf00",
   "sources": {
     "src/add_surface_view.ts": "ee7373c1e6808ad5a06f558de4a3e74dcf6721509ffe319d41b8337f2fc2cddf",
     "src/app.ts": "520a3372d5562d01e8e1e907a521ff3ff9582e7e148d6ce560c6fccdcf626534",
@@ -42,7 +42,7 @@
     "src/safe_svg.ts": "044fd668d494479be353eaa58bb5800db71294aa88870e989515159cfabb8243",
     "src/scenario_view.ts": "3f2945ac07edc0c90acd5a2981bef008f85bb5749be0c5d0ec8d0ae9bc821b42",
     "src/scene.ts": "653003f1024ade5fd8a39700c006bdb5b3da1c7884b4934861e21ef5031d06d2",
-    "src/screen.ts": "66bdcba01eaf14ac2bcbd5a0cc1b1c6d2438db92c17da11813e1a11f05a504c1",
+    "src/screen.ts": "ab28917dcc093a2aa0a1f52053d760a18d3a28868ff071a52eccab81de125a14",
     "src/step_veil.ts": "e07c81e52db4671d17df27bd0f16ee519cd8b93cabc716ee2665a6a0d2d3acd0",
     "src/svg_vocabulary.ts": "7a9eaaea5bbdc266628a369aa462d526a72cc6b9afdcbff04a82387f7a5f0368",
     "src/switch_3d.ts": "b2f7f81c2ed63feaa3791b6fc4ad7c02ddfb30b21aa02485c1d6638dceb50f4c",

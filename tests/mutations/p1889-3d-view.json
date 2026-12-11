@@ -100,5 +100,11 @@
   "name": "P1889 review: a lost context leaves the view in place (switch_3d.test.ts: a context lost puts the no-3D state in place)",
   "find": "  parts.none.hidden = false;\n}",
   "replace": "}"
- }
+ },
+{
+ "file": "screens/src/screen.ts",
+ "name": "P1889: the arrow keys step the hidden board while 3D is on (switch_3d.test.ts: a key does not step the hidden flat board)",
+ "find": "    if (doc.getElementById(\"stage3d\")?.hidden === false) return;",
+ "replace": ""
+}
 ]

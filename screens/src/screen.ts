@@ -287,6 +287,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
     byId(doc, "next").focus?.(); // the button hides itself at step 1
   };
   doc.onkeydown = (e) => {
+    if (doc.getElementById("stage3d")?.hidden === false) return; // in 3D the keys must not step the hidden flat board
     if (e.defaultPrevented || inRadiogroup(e.target)) return; // a held or picked trail takes the arrows (P1636); the arrows inside the radiogroup move the pick, not the step
     if (escapeLooks(e)) looking?.clear(); // P1705: back to all the changes
     if (e.key === "ArrowLeft") go(-1);
