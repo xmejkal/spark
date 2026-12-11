@@ -133,10 +133,12 @@ class RulesCheck(Check):
 class PhysicsCheck(Check):
     def call(self, inputs):
         from spark.checks import physics_check
-        from spark.checks.physics_check import PROBLEM, NEEDS_MEASUREMENT
+        from spark.checks.physics_check import PROBLEM, NEEDS_MEASUREMENT, NOT_EXAMINED
+        from spark.design import power_rails
         circuit = circuit_of(inputs)
-        loads, notes = rail_loads_in(inputs.get("project"), circuit)
-        findings = physics_check.run(circuit, fab.read_rules(inputs["rules"]), loads)  # --- MVP --- (P455)
+        design, notes = design_in(inputs.get("project"), circuit)
+        loads = power_rails.rail_loads(design.parts, design.board) if design else None
+        findings = physics_check.run(circuit, fab.read_rules(inputs["rules"]), loads, design.signals if design else None)  # --- MVP --- (P455)
 
         def of(severity):
             return ["%s: %s" % (f.subject, f.detail)
@@ -146,7 +148,7 @@ class PhysicsCheck(Check):
         # the rise-time rule unanswerable and the check still printed a tick with no note at all.
         # A rail the records could not be summed for is unchecked, and says why (P52).
         return dict(answer(problems=of(PROBLEM), unchecked=of(COULD_NOT_RUN) + ([] if loads is not None else notes),
-                           unmeasured=of(NEEDS_MEASUREMENT)), fixes=[f.fix for f in findings if f.severity == PROBLEM])
+                           unmeasured=of(NEEDS_MEASUREMENT) + of(NOT_EXAMINED)), fixes=[f.fix for f in findings if f.severity == PROBLEM])
 
 
 def placeholder_components_in(project):
@@ -184,19 +186,18 @@ def placeholder_components_in(project):
     return tuple(sorted(names)), notes
 
 
-def rail_loads_in(project, circuit):
+def design_in(project, circuit):
     """
-    What each rail of THIS circuit carries, summed from the part records (P52), and why not.
+    The design behind THIS circuit, whose records give its rail loads (P52) and signals (P141), and why not.
 
     A project can hold several requirements files — the car and its remote — and `check_all` is
-    handed one circuit. The design summed is the one every one of whose components is in this
-    netlist; none or several is said, not guessed between. Returns (loads or None, notes). With
+    handed one circuit. The design is the one every one of whose components is in this
+    netlist; none or several is said, not guessed between. Returns (Design or None, notes). With
     no project at all nothing was asked of the records, the way `check_physics` alone asks nothing.
     """
     if not project:
         return None, []
     from spark.design import board_components
-    from spark.design import power_rails
     present = {e.get("name") for e in circuit if e.get("type") == "source_component"}
     matched, notes = [], []
     for requirements in sorted(Path(project).glob(board_records.REQUIREMENTS_GLOB)):
@@ -211,7 +212,7 @@ def rail_loads_in(project, circuit):
     if len(matched) != 1:
         return None, notes + ["%d requirements files describe this circuit, so no rail was "
                               "summed from the part records" % len(matched)]
-    return power_rails.rail_loads(matched[0].parts, matched[0].board), notes
+    return matched[0], notes
 
 
 class BuildCheck(Check):
@@ -374,7 +375,7 @@ def first_matches(root, patterns):
 def folder_boards(checked):
     """
     The ids of the folder's boards (P1325), as a list: each `*requirements.json` of the folder names one in its `board`
-    (a folder can hold several, the car and its remote, as `rail_loads_in` reads them), and a file that names none takes
+    (a folder can hold several, the car and its remote, as `design_in` reads them), and a file that names none takes
     the project's board (D35, P988). The build of the folder reads the folder's own file (loader.py:466), so a
     sub-folder's board wins over its project's. Empty when no file and no project names a board. A requirements file
     that cannot be read, or the build refuses (signals, parts), or whose `board` is no text, is a DesignError with its
@@ -560,8 +561,8 @@ def render(results):
 
 def unmeasured_in(results):
     """
-    How many `?` lines the answer rests on (P108): values nobody has measured or verified, and
-    advisories. The PO decided on 2026-10-05 that a null `max_current_a` stays a `?`, so an `ok`
+    How many `?` lines the answer rests on (P108): values nobody has measured or verified,
+    advisories, and what no physics rule examined (P141). The PO decided on 2026-10-05 that a null `max_current_a` stays a `?`, so an `ok`
     may rest on them, and the answer must then say how many. One line can name several figures,
     so this counts lines, and says so. A check that could not look rests nothing on its lines.
     """

@@ -37,6 +37,7 @@ from spark.checks.check_design import CheckDesign, record_lines  # noqa: E402
 from spark.core import outcomes  # noqa: E402
 from spark.core.operation import READS, WRITES  # noqa: E402
 from spark.core.zone_time import stamp  # noqa: E402
+from spark.design import power_rails  # noqa: E402
 from spark.flow import checks_reading  # noqa: E402
 from spark.records.check_record import CheckRecordStore  # noqa: E402
 from spark.core.cli import run_operation  # noqa: E402
@@ -684,14 +685,15 @@ class TheRecordsReachPhysicsTest(unittest.TestCase):
 
     def test_the_design_behind_this_circuit_is_the_one_summed(self):
         root, circuit = self._project()
-        loads, _ = check.rail_loads_in(root, circuit)
+        design, _ = check.design_in(root, circuit)
+        loads = power_rails.rail_loads(design.parts, design.board)
         self.assertIn("Soil1.VCC", " ".join(loads["V33"]["missing"]))
         self.assertNotIn("Elsewhere", json.dumps(loads), "the other design is another board")
 
     def test_a_circuit_no_design_explains_is_said_rather_than_summed(self):
         root, _ = self._project()
-        loads, notes = check.rail_loads_in(root, [{"type": "source_component", "name": "X"}])
-        self.assertIsNone(loads)
+        design, notes = check.design_in(root, [{"type": "source_component", "name": "X"}])
+        self.assertIsNone(design)
         self.assertTrue(notes)
 
     def test_physics_names_the_load_nobody_stated(self):
@@ -701,6 +703,18 @@ class TheRecordsReachPhysicsTest(unittest.TestCase):
         result = chosen.run({"circuit": str(root / "circuit.json"), "rules": str(root / "rules.json"),
                             "project": str(root)})
         self.assertIn("Soil1.VCC", json.dumps(result), result)
+
+    def test_physics_names_the_bus_lines_no_rule_examined_on_a_question_line(self):
+        root = Path(tempfile.mkdtemp())
+        shutil.copytree(ROOT / "tests" / "data" / "breadboard" / "epaper", root / "epaper")
+        project = root / "epaper"
+        (project / "rules.json").write_text(json.dumps({"physics": {"rails": {}}}))
+        chosen = next(c for c in check.CHECKS if c.name == "physics")
+        result = chosen.run({"circuit": str(project / "dist" / "board" / "circuit.json"),
+                             "rules": str(project / "rules.json"), "project": str(project)})
+        self.assertTrue(any(line.startswith("the SPI bus: no physics rule examined SCLK, MOSI")
+                            for line in result["unmeasured"]), result)
+        self.assertNotIn("EPD_CS", json.dumps(result["unmeasured"]))
 
 
 class CheckDesignIsAnOperationTest(unittest.TestCase):
@@ -818,8 +832,8 @@ class TheBuildsProjectIsCheckedTest(unittest.TestCase):
         self.assertEqual(inputs["circuit"], str(self.car / "dist" / "board" / "circuit.json"))
 
     def test_the_parts_come_from_the_parent_and_the_requirements_from_the_folder(self):
-        loads, notes = check.rail_loads_in(str(self.car), self.circuit)
-        self.assertIsNotNone(loads, notes)
+        design, notes = check.design_in(str(self.car), self.circuit)
+        self.assertIsNotNone(design, notes)
         self.assertEqual(check.placeholder_components_in(str(self.car)), ((), []))
 
     def test_the_nearest_project_wins(self):
@@ -952,7 +966,7 @@ class TheFolderBoardIsCheckedTest(unittest.TestCase):
         self.assertIsNone(answer["project"])
 
     def test_two_requirements_files_check_both_boards(self):
-        # "the car and its remote": rail_loads_in globs *requirements.json, so the boards do too
+        # "the car and its remote": design_in globs *requirements.json, so the boards do too
         self._requirements(self.project, {"board": "firebeetle2-esp32s3"})
         (self.project / "remote.requirements.json").write_text(json.dumps({"board": "xiao-esp32-c6"}))
         _, answer = self._answer(self.project)
