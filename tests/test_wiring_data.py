@@ -27,7 +27,7 @@ from fakes import amplifier_alone  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.breadboard import before_power  # noqa: E402
+from spark.breadboard import before_power, planned_layout  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
 import parts  # noqa: E402
 
@@ -77,6 +77,23 @@ class TheDataReadsAsTheSheetTest(unittest.TestCase):
                 steps = re.findall(r"^\d+\. .*$", expected.split("### Steps", 1)[1].split("### Diagram", 1)[0], re.MULTILINE)
                 # the motor is not drawn, so no step has holes; every step of button-light is drawn and has them
                 self.assertEqual(sum(bool(HOLES.search(line)) for line in steps), 0 if name == "motor" else len(steps))
+
+
+class TheBeforePowerOfTest(unittest.TestCase):
+    """P888: `sheet.before_power_of(read)` is the before-power value that `wiring_data` holds, and `as_data()` is its JSON form."""
+
+    def test_it_is_the_value_wiring_data_holds_and_its_data_is_plain_json(self):
+        for name in ("motor", "button-light"):
+            with self.subTest(fixture=name), in_store(Path(tempfile.mkdtemp())):
+                requirements = a_copy(name) / "requirements.json"
+                held = sheet.wiring_data(requirements).before_power
+                found = sheet.before_power_of(planned_layout.read_build(requirements))
+                self.assertEqual((found.items, found.records), (held.items, held.records))
+                data = found.as_data()
+                self.assertEqual(list(data), ["items", "records"])
+                self.assertEqual(data["records"], held.records)
+                self.assertEqual(data["items"], [dict(item._asdict(), users=list(item.users)) for item in held.items])
+                self.assertEqual(json.loads(json.dumps(data)), data)
 
 
 class TheMotorDataTest(unittest.TestCase):
