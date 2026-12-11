@@ -1,5 +1,5 @@
 """
-The words of the flow page's script and of what it says of a request (P829, P1067): the Send, Cancel, Copy and Withdraw
+The words of the published flow page's script (the --web page's NOW sentences are in page_words.py) and of what it says of a request (P829, P1067): the Send, Cancel, Copy and Withdraw
 words, the waiting and last-request lines, the picks' lines and the answers to a request that ran or was refused. They
 are read where flow_page.py builds the script's inert words block. It imports only flow_codes, the offer keys and
 BUTTON_WORD.

@@ -170,8 +170,8 @@ class AreaMap:
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Print the map of the code, or write it to %s." % PAGE)
-    parser.add_argument("--write", action="store_true", help="write %s instead of printing" % PAGE)
+    parser = argparse.ArgumentParser(description="Print the map of the code, or write it to %s and %s." % (PAGE, REGISTRIES_PAGE))
+    parser.add_argument("--write", action="store_true", help="write %s and %s instead of printing" % (PAGE, REGISTRIES_PAGE))
     if parser.parse_args().write:
         found = AreaMap.of(ROOT)
         (ROOT / PAGE).write_text(found.markdown())

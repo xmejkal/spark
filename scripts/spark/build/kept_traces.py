@@ -28,7 +28,7 @@ def _traces(text):
     return read, len(_TRACE_TAG.findall(text)) - len(read)
 
 
-def _compare_traces(kept_file, built_file):
+def compare_traces(kept_file, built_file):
     """
     The kept entry for a .tsx left alone whose traces are not this build's (P660), none when they are the same. A
     pin map that changed after the file was kept leaves it joining the old pins, and a person who wires from it or

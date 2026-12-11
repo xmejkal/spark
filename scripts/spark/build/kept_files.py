@@ -11,7 +11,7 @@ from pathlib import Path
 from spark.build import build_codes
 from spark.build.build_record import DIST_WRITTEN, OWN_FILES, STAGE_IN_THE_WAY, STAGE_SUFFIX, WRITTEN_SHA256, BuildRecordStore, PreviousVersionFiles, StagedFile, StageTakenError, replace_whole, sha256_of
 from spark.build.build_service import verdict
-from spark.build.kept_traces import _compare_traces
+from spark.build.kept_traces import compare_traces
 from spark.build.stages import BUILD, REQUIREMENTS, SIMULATION, skipped_the_build
 from spark.breadboard import drawing, sheet, svg_diagram, tabbed_page
 from spark.design import loader, pin_assigner
@@ -104,7 +104,7 @@ def kept_into(workdir, destination, written=None, finished=True):
             kept += _replaced(source, target, made, written[source.name]) if finished else _unfinished(source, target)
         else:
             kept.append(_left_alone(target, "delete it to have it regenerated"))
-            kept += _compare_traces(target, source)
+            kept += compare_traces(target, source)
     if (workdir / sheet.CIRCUIT).is_file():  # P1088: the build stage's own test of a board that was built
         try:
             left = replace_whole(workdir / "dist", destination / "dist")  # an earlier dist/ set aside that stays is named (P1088)
@@ -122,7 +122,7 @@ def _left_alone(target, why):
 
 def _unfinished(source, target):
     """The kept entries for a board spark wrote and nobody changed, left alone because this build did not finish."""
-    return [_left_alone(target, NOT_FINISHED)] + _compare_traces(target, source)
+    return [_left_alone(target, NOT_FINISHED)] + compare_traces(target, source)
 
 
 def _spark_wrote(target, recorded):
@@ -156,7 +156,7 @@ def _replaced(source, target, made, recorded):
         kept = previous.commit(held)
     except OSError as refused:
         why = STAGE_IN_THE_WAY % refused.filename if isinstance(refused, StageTakenError) else sentence % refused
-        return [_left_alone(target, why)] + _compare_traces(target, source)
+        return [_left_alone(target, why)] + compare_traces(target, source)
     finally:
         board.remove()
         if held:
