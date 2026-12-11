@@ -98,14 +98,14 @@ The fields:
 | --- | --- |
 | `tool` | the script that answered |
 | `status` | the overall outcome |
-| `unmeasured` | how many `?` lines the answer rests on: values nobody has measured or verified, and advisories. An `ok` with a count above 0 is an `ok` on those lines. Added after the runs shown here ([P108](https://github.com/xmejkal/spark/issues/42)) |
+| `unmeasured` | how many `?` lines the answer rests on: values nobody has measured or verified, advisories, and what no physics rule examined (P141). An `ok` with a count above 0 is an `ok` on those lines. Added after the runs shown here ([P108](https://github.com/xmejkal/spark/issues/42)) |
 | `resolved` | display lines: what `--project` found by convention for the circuit, rules, package and boards, or where it looked. A file named by an explicit flag replaces its line, shown as typed with `(given)`. With no `--project`, it is empty |
 | `results[].check` | the check's name; [how it works](../how-it-works.md#the-checks) names its script |
 | `results[].what` | what the check claims |
 | `results[].status` | `ok`, `problems`, `could-not-run` or `skipped` |
 | `results[].problems` | what is wrong |
 | `results[].unchecked` | what it could not look at |
-| `results[].unmeasured` | advisories and values that need measuring; they do not change the outcome |
+| `results[].unmeasured` | advisories, values that need measuring, and bus lines and analogue inputs no physics rule examined (P141); they do not change the outcome |
 | `results[].reason` | why a check was skipped, or why it could not run when an input was ambiguous (two candidates: name one with its flag). Two circuits say "spark handles one board per project today" and name the first one's absolute path for `--circuit`, or one folder per board with its own `parts/` (P223) |
 
 **When a field is absent.** A field with nothing to say may be absent:

@@ -685,14 +685,14 @@ class TheRecordsReachPhysicsTest(unittest.TestCase):
 
     def test_the_design_behind_this_circuit_is_the_one_summed(self):
         root, circuit = self._project()
-        design, _ = check.design_in(root, circuit)
+        design, _ = check.matched_design_in(root, circuit)
         loads = power_rails.rail_loads(design.parts, design.board)
         self.assertIn("Soil1.VCC", " ".join(loads["V33"]["missing"]))
         self.assertNotIn("Elsewhere", json.dumps(loads), "the other design is another board")
 
     def test_a_circuit_no_design_explains_is_said_rather_than_summed(self):
         root, _ = self._project()
-        design, notes = check.design_in(root, [{"type": "source_component", "name": "X"}])
+        design, notes = check.matched_design_in(root, [{"type": "source_component", "name": "X"}])
         self.assertIsNone(design)
         self.assertTrue(notes)
 
@@ -832,7 +832,7 @@ class TheBuildsProjectIsCheckedTest(unittest.TestCase):
         self.assertEqual(inputs["circuit"], str(self.car / "dist" / "board" / "circuit.json"))
 
     def test_the_parts_come_from_the_parent_and_the_requirements_from_the_folder(self):
-        design, notes = check.design_in(str(self.car), self.circuit)
+        design, notes = check.matched_design_in(str(self.car), self.circuit)
         self.assertIsNotNone(design, notes)
         self.assertEqual(check.placeholder_components_in(str(self.car)), ((), []))
 
@@ -966,7 +966,7 @@ class TheFolderBoardIsCheckedTest(unittest.TestCase):
         self.assertIsNone(answer["project"])
 
     def test_two_requirements_files_check_both_boards(self):
-        # "the car and its remote": design_in globs *requirements.json, so the boards do too
+        # "the car and its remote": matched_design_in globs *requirements.json, so the boards do too
         self._requirements(self.project, {"board": "firebeetle2-esp32s3"})
         (self.project / "remote.requirements.json").write_text(json.dumps({"board": "xiao-esp32-c6"}))
         _, answer = self._answer(self.project)
@@ -1370,10 +1370,10 @@ class TheCheckRecordIsWrittenTest(unittest.TestCase):
         blind = [result("rules-vs-netlist", "ok"), result("physics", "ok", unchecked=["no rail"]), result("bom", "ok", unmeasured=["a ? line"])]
         self.assertEqual(record_lines(check.findings_of(finding), finding, check.unmeasured_in(finding)),
                          ["rules-vs-netlist found 1 problem(s)", "physics could not look",
-                          "2 check(s) found nothing, resting on 1 unmeasured value(s)", "not asked for: the-order"])
+                          "2 check(s) found nothing, resting on 1 open line(s)", "not asked for: the-order"])
         self.assertEqual(record_lines(check.findings_of(clean), clean, 0), ["2 check(s) found nothing", "not asked for: the-order"])
         self.assertEqual(record_lines(check.findings_of(blind), blind, check.unmeasured_in(blind)),
-                         ["physics could not look", "2 check(s) found nothing, resting on 1 unmeasured value(s)"])
+                         ["physics could not look", "2 check(s) found nothing, resting on 1 open line(s)"])
 
     def test_the_boards_flag_puts_its_own_file_in_the_inputs(self):
         own = self.project / "own-board.json"

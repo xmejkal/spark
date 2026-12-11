@@ -408,24 +408,23 @@ def check_i2c_rise_time(board, buses, bus_hz, capacitance_pf):
     return findings
 
 
-def check_what_no_rule_examined(signals):
+def check_what_no_rule_examined(signals, i2c_buses=()):
     """
     The bus lines and analogue inputs of the design that no rule above read (P141).
 
     Every physics rule reads a net by its name, and spark's generator wires a signal pin to pin
     (`netlist.py`), so no rule reads a design signal. A signal is named from its part record
-    (`bus`, `adc`), never matched to a net by name, so a pass is not read as covering it.
+    (`bus`, `adc`), never matched to a net by name, so a pass is not read as covering it. An I2C
+    bus the rules name in `i2c_buses` is read by the rise-time rule, so it is not named.
     """
     buses = {}
     for signal in signals or ():
-        if isinstance(signal.get("bus"), str):
+        if isinstance(signal.get("bus"), str) and not (signal["bus"] == "i2c" and i2c_buses):
             buses.setdefault(signal["bus"], []).append(signal["name"])
-    found = [Finding("not-examined", "the %s bus" % bus.upper(),
-                     "no physics rule examined %s, so a pass says nothing of them" % ", ".join(buses[bus]),
-                     severity=NOT_EXAMINED) for bus in sorted(buses)]
-    return found + [Finding("not-examined", signal["name"], "is an analogue input, and no physics rule examined it, "
-                            "so a pass says nothing of it", severity=NOT_EXAMINED)
-                    for signal in signals or () if "adc" in (signal.get("needs") or ())]
+    found = [Finding("unexamined-signals", "the %s bus" % bus.upper(), "no physics rule examined %s, so a pass says nothing of %s"
+                     % (", ".join(buses[bus]), "them" if len(buses[bus]) > 1 else "it"), severity=NOT_EXAMINED) for bus in sorted(buses)]
+    return found + [Finding("unexamined-signals", signal["name"], "no physics rule examined this analogue input, so a pass says nothing of it",
+                            severity=NOT_EXAMINED) for signal in signals or () if "adc" in (signal.get("needs") or ())]
 
 
 def run(circuit, rules, loads=None, signals=None):
@@ -489,7 +488,7 @@ def run(circuit, rules, loads=None, signals=None):
             % (" and ".join(sorted(looks_like_a_bus)) or "a bus named in the rules", missing),
             fix="name the bus nets in i2c_buses and put the clock in physics.i2c_hz",
             severity="could-not-run"))
-    return findings + check_what_no_rule_examined(signals)
+    return findings + check_what_no_rule_examined(signals, rules.get("i2c_buses"))
 
 
 def render(result):

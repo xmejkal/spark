@@ -136,7 +136,7 @@ class PhysicsCheck(Check):
         from spark.checks.physics_check import PROBLEM, NEEDS_MEASUREMENT, NOT_EXAMINED
         from spark.design import power_rails
         circuit = circuit_of(inputs)
-        design, notes = design_in(inputs.get("project"), circuit)
+        design, notes = matched_design_in(inputs.get("project"), circuit)
         loads = power_rails.rail_loads(design.parts, design.board) if design else None
         findings = physics_check.run(circuit, fab.read_rules(inputs["rules"]), loads, design.signals if design else None)  # --- MVP --- (P455)
 
@@ -186,7 +186,7 @@ def placeholder_components_in(project):
     return tuple(sorted(names)), notes
 
 
-def design_in(project, circuit):
+def matched_design_in(project, circuit):
     """
     The design behind THIS circuit, whose records give its rail loads (P52) and signals (P141), and why not.
 
@@ -375,7 +375,7 @@ def first_matches(root, patterns):
 def folder_boards(checked):
     """
     The ids of the folder's boards (P1325), as a list: each `*requirements.json` of the folder names one in its `board`
-    (a folder can hold several, the car and its remote, as `design_in` reads them), and a file that names none takes
+    (a folder can hold several, the car and its remote, as `matched_design_in` reads them), and a file that names none takes
     the project's board (D35, P988). The build of the folder reads the folder's own file (loader.py:466), so a
     sub-folder's board wins over its project's. Empty when no file and no project names a board. A requirements file
     that cannot be read, or the build refuses (signals, parts), or whose `board` is no text, is a DesignError with its

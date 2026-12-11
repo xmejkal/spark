@@ -29,6 +29,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.checks import build_check, physics_check  # noqa: E402
 from spark.checks import physics_board  # noqa: E402
+from spark.core.outcomes import status_of  # noqa: E402
 import check_physics  # noqa: E402
 
 
@@ -749,13 +750,13 @@ class AMisspeltSeverityIsNotASilentPassTest(unittest.TestCase):
         self.assertEqual(result["status"], "could-not-run", result)
         self.assertIn("rail-current", json_module.dumps(result["unchecked"]))
 
-    def test_every_severity_written_at_a_call_site_is_one_of_the_three(self):
+    def test_every_severity_written_at_a_call_site_is_one_of_the_severities(self):
         import re
         source = (ROOT / "scripts" / "spark" / "checks" / "physics_check.py").read_text()
         written = [m.group(2) for m in re.finditer(r"""severity=(["'])(.*?)\1""", source)]
         self.assertTrue(written, "the scan found no call site, so it checks nothing")
         for word in written:
-            self.assertIn(word, ("problem", "needs-measurement", "could-not-run"))
+            self.assertIn(word, physics_check.SEVERITIES)
 
 
 
@@ -764,24 +765,40 @@ class WhatNoRuleExaminedTest(unittest.TestCase):
 
     SIGNALS = [{"name": "I2S_BCLK", "bus": "i2s", "needs": []}, {"name": "I2S_LRC", "bus": "i2s", "needs": []},
                {"name": "SDA", "bus": "i2c", "needs": []}, {"name": "SOIL", "bus": None, "needs": ["adc"]},
-               {"name": "LED", "bus": None, "needs": []}]
+               {"name": "LED", "bus": None, "needs": []}, {"name": "WAKE", "bus": None, "needs": ["wake"]},
+               {"name": "SCL", "bus": "i2c", "needs": []}]
 
-    def _run(self, signals):
+    def _run(self, signals, **rules):
         circuit = [net("V33"), net("GND")]
-        return physics_check.run(circuit, {"physics": {"rails": {"V33": {"nominal_volts": 3.3}}}}, None, signals)
+        return physics_check.run(circuit, dict(rules, physics={"rails": {"V33": {"nominal_volts": 3.3}}}), None, signals)
 
     def test_a_bus_line_and_an_analogue_input_no_rule_examined_are_named(self):
         noted = {f.subject: f.detail for f in self._run(self.SIGNALS) if f.severity == "not-examined"}
         self.assertEqual(sorted(noted), ["SOIL", "the I2C bus", "the I2S bus"])
-        self.assertIn("I2S_BCLK, I2S_LRC", noted["the I2S bus"])
+        self.assertEqual(noted["the I2S bus"], "no physics rule examined I2S_BCLK, I2S_LRC, so a pass says nothing of them")
+        self.assertEqual(noted["SOIL"], "no physics rule examined this analogue input, so a pass says nothing of it")
         self.assertNotIn("LED", " ".join(noted))
+        self.assertNotIn("WAKE", " ".join(noted))  # a need that is not `adc`
+        self.assertEqual({f.rule for f in self._run(self.SIGNALS) if f.severity == "not-examined"}, {"unexamined-signals"})
+
+    def test_one_bus_line_says_of_it(self):
+        found = self._run([{"name": "SDA", "bus": "i2c", "needs": []}])
+        self.assertIn("examined SDA, so a pass says nothing of it", [f.detail for f in found if f.severity == "not-examined"][0])
+
+    def test_an_i2c_bus_a_rule_reads_is_not_named(self):
+        # check_i2c_rise_time reads `i2c_buses` by net name, so the note would be false for it
+        noted = [f.subject for f in self._run(self.SIGNALS, i2c_buses=["SDA", "SCL"]) if f.severity == "not-examined"]
+        self.assertEqual(sorted(noted), ["SOIL", "the I2S bus"])
 
     def test_a_note_never_changes_the_status(self):
-        def kept(found):
-            return [f.as_data() for f in found if f.severity != "not-examined"]
-        self.assertEqual(kept(self._run(self.SIGNALS)), kept(self._run(None)))
-        note = physics_check.Finding("not-examined", "SOIL", "d", severity="not-examined")
-        self.assertEqual(note.severity, "not-examined")
+        def answered(found):
+            problems = [f for f in found if f.severity == "problem"]
+            unchecked = [f for f in found if f.severity == "could-not-run"]
+            return status_of(problems, unchecked), physics_check.render(
+                {"status": "ok", "design": "d", "findings": [f.as_data() for f in found if f.severity != "not-examined"]})
+        self.assertEqual(answered(self._run(self.SIGNALS)), answered(self._run(None)))
+        noted = physics_check.Finding("unexamined-signals", "SOIL", "d", severity="not-examined")
+        self.assertEqual(noted.severity, "not-examined")  # it does not become could-not-run
 
     def test_a_bus_that_is_no_text_is_skipped_not_a_crash(self):
         found = self._run([{"name": "X", "bus": ["i2c"], "needs": []}])

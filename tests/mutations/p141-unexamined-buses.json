@@ -2,13 +2,13 @@
  {
   "file": "scripts/spark/checks/physics_check.py",
   "name": "physics names no bus line or analogue input (P141)",
-  "find": "    return findings + check_what_no_rule_examined(signals)",
+  "find": "    return findings + check_what_no_rule_examined(signals, rules.get(\"i2c_buses\"))",
   "replace": "    return findings"
  },
  {
   "file": "scripts/spark/checks/physics_check.py",
   "name": "a signal's bus is never read (P141)",
-  "find": "        if isinstance(signal.get(\"bus\"), str):",
+  "find": "        if isinstance(signal.get(\"bus\"), str) and not (signal[\"bus\"] == \"i2c\" and i2c_buses):",
   "replace": "        if False:"
  },
  {
@@ -40,5 +40,23 @@
   "name": "a bus that is no text is not skipped (P141)",
   "find": "isinstance(signal.get(\"bus\"), str)",
   "replace": "True"
+ },
+ {
+  "file": "scripts/spark/checks/physics_check.py",
+  "name": "every need names an analogue input (P141)",
+  "find": "if \"adc\" in (signal.get(\"needs\") or ())",
+  "replace": "if signal.get(\"needs\")"
+ },
+ {
+  "file": "scripts/spark/checks/physics_check.py",
+  "name": "an I2C bus a rule reads is named too (P141)",
+  "find": " and not (signal[\"bus\"] == \"i2c\" and i2c_buses)",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/checks/check_design.py",
+  "name": "the record counts open lines as measured values (P141)",
+  "find": "\"resting on %d open line(s)\"",
+  "replace": "\"resting on %d unmeasured value(s)\""
  }
 ]
