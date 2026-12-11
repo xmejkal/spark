@@ -77,7 +77,7 @@ def design_in(project):
 def holds_level(part, need):
     """Whether the record asks something to hold this need's pin: a pull-up or pull-down in `host_parts`, or one the firmware sets."""
     pin = need.get("pin")
-    if need.get("bus") or not pin:  # a bus line is the bus rules' (i2c_lines)
+    if need.get("bus") or not pin:  # a bus line is left out; only I2C has a pull rule (i2c_lines), so a pull asked on an SPI or I2S line is dropped
         return False
     return any(host.get("pin") == pin and host.get("kind") in ("pullup", "pulldown")
                for host in part.get("host_parts") or []) or pin in part.get("_firmware_pulls", [])
