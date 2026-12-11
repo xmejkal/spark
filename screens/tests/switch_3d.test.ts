@@ -242,3 +242,9 @@ test("in 3D the arrows step the walk: the key handler has no 3D guard", () => {
   const source = readFileSync(join(import.meta.dir, "..", "src", "screen.ts"), "utf8");
   expect(source.slice(source.indexOf("doc.onkeydown = (e) =>"))).not.toContain("stage3d");
 });
+
+test("render() tells the 3D view of the step after it drew the veil, so the plate is the 2D picture of that step", () => {
+  const source = readFileSync(join(import.meta.dir, "..", "src", "screen.ts"), "utf8");
+  const render = source.slice(source.indexOf("function render(): void {"));
+  expect(render.indexOf("follow3d();")).toBeGreaterThan(render.indexOf("drawVeil(mounted"));
+});

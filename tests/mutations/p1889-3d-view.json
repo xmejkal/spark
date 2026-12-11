@@ -26,7 +26,7 @@
  {
   "file": "screens/src/switch_3d.ts",
   "name": "P1889: a move preview does not grey out 3D (switch_3d.test.ts: a perfboard and a move preview keep the switch with 3D greyed out)",
-  "find": "  const why = preview ? parts.control.dataset.preview : drawable",
+  "find": "  const why = preview && !preview.written ? parts.control.dataset.preview : drawable",
   "replace": "  const why = false ? parts.control.dataset.preview : drawable"
  },
  {
@@ -100,11 +100,5 @@
   "name": "P1889 review: a lost context leaves the view in place (switch_3d.test.ts: a context lost puts the no-3D state in place)",
   "find": "  parts.none.hidden = false;\n}",
   "replace": "}"
- },
-{
- "file": "screens/src/screen.ts",
- "name": "P1889: the arrow keys step the hidden board while 3D is on (switch_3d.test.ts: a key does not step the hidden flat board)",
- "find": "    if (doc.getElementById(\"stage3d\")?.hidden === false) return;",
- "replace": ""
-}
+ }
 ]
