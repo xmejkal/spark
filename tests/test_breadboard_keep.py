@@ -415,25 +415,25 @@ class TheBuiltFromEditsTest(unittest.TestCase):
     def test_a_part_edit_is_in_the_record(self):
         project = new_project(FULL)
         keep_edits(project, ("TactileButton", "1.l", "28t.e", 90))
-        self.assertEqual(self.recorded(project)[sheet.BUILT_FROM_EDITS],
+        self.assertEqual(self.recorded(project)["layout_edits"],
                          {"parts": [{"part": "TactileButton", "pin": "1.l", "hole": "28t.e", "turn": 90}]})
 
     def test_no_layout_record_records_no_parts(self):
-        self.assertEqual(self.recorded(new_project(FULL))[sheet.BUILT_FROM_EDITS], {"parts": []})
+        self.assertEqual(self.recorded(new_project(FULL))["layout_edits"], {"parts": []})
 
     def test_a_perfboard_entry_is_not_in_the_record(self):
         project = new_project(FULL)
         (project / ".spark").mkdir()
         (project / ".spark" / "layout-edits.json").write_text(json.dumps(
             {"schema": 1, "surfaces": {"perfboard": {"kind": "perfboard", "record": "dfrobot-fit0193", "parts": []}}}))
-        self.assertEqual(self.recorded(project)[sheet.BUILT_FROM_EDITS], {"parts": []})
+        self.assertEqual(self.recorded(project)["layout_edits"], {"parts": []})
 
     def test_a_layout_record_that_is_not_json_gives_null_and_the_requirements_are_still_written(self):
         project = new_project(FULL)
         (project / ".spark").mkdir()
         (project / ".spark" / "layout-edits.json").write_text("not json")
         written = self.recorded(project)
-        self.assertIsNone(written[sheet.BUILT_FROM_EDITS])
+        self.assertIsNone(written["layout_edits"])
         self.assertEqual(written["requirements"], json.loads((project / "requirements.json").read_text()))
 
 

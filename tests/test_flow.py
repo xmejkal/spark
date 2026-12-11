@@ -5470,22 +5470,20 @@ class TheSheetEditsTest(FlowTest):
         return said, code, {phase["phase"]: (phase["status"], phase["says"]) for phase in said["data"]["phases"]}["breadboard"]
 
     def test_an_edit_after_the_build_makes_the_sheet_stale_and_its_next_is_the_build_the_edit_names(self):
-        from spark.flow import sheet_reading
         project = self.built_with_the_record()
-        self.assertEqual(self.the_breadboard(project)[2], (None, [flow_codes.SHEET_NOT_JUDGED_MESSAGE]))
+        self.assertEqual(self.the_breadboard(project)[2], (None, ["breadboard.md, spark does not judge the wiring"]))
         written = self.edit(project, "edit", *self.MOVE)
         said, code, breadboard = self.the_breadboard(project)
-        self.assertEqual((breadboard, said["data"]["stands_at"]), (("stale", [sheet_reading.EDITS_NOT_DRAWN_MESSAGE]), "breadboard"))
+        self.assertEqual((breadboard, said["data"]["stands_at"]), (("stale", ["breadboard.md is from other layout edits than .spark/layout-edits.json"]), "breadboard"))
         self.assertEqual(said["next"][0], written["next"][1])
 
     def test_an_undo_back_to_the_drawn_edits_makes_the_sheet_current_again(self):
         project = self.built_with_the_record()
         self.edit(project, "edit", *self.MOVE)
         self.edit(project, "undo")
-        self.assertEqual(self.the_breadboard(project)[2], (None, [flow_codes.SHEET_NOT_JUDGED_MESSAGE]))
+        self.assertEqual(self.the_breadboard(project)[2], (None, ["breadboard.md, spark does not judge the wiring"]))
 
     def test_an_older_build_with_no_record_of_its_edits_is_stale_only_while_the_layout_record_holds_one(self):
-        from spark.flow import sheet_reading
         project = self.built_with_the_record()
         (project / sheet_module.BUILT_FROM).write_text(json.dumps({"requirements": json.loads((project / "requirements.json").read_text())}))
         self.assertEqual(self.the_breadboard(project)[2][0], None)
@@ -5494,7 +5492,7 @@ class TheSheetEditsTest(FlowTest):
         TheGuideTest.with_layout_record(project, json.dumps({"schema": 1, "surfaces": {"breadboard": {"kind": "breadboard", "parts": []}}}))
         self.assertEqual(self.the_breadboard(project)[2][0], None)
         self.edit(project, "edit", *self.MOVE)
-        self.assertEqual(self.the_breadboard(project)[2], ("stale", [sheet_reading.EDITS_NOT_RECORDED_MESSAGE]))
+        self.assertEqual(self.the_breadboard(project)[2], ("stale", ["breadboard.md is from a build that kept no record of its layout edits, and .spark/layout-edits.json holds some"]))
 
     def test_a_layout_record_that_cannot_be_read_makes_the_breadboard_could_not_run_and_the_command_exit_2(self):
         project = self.built_with_the_record()
@@ -5505,12 +5503,11 @@ class TheSheetEditsTest(FlowTest):
         self.assertEqual({name: status for name, (status, _) in table(said).items() if name != "breadboard"}, before)
 
     def test_a_build_that_met_a_broken_record_wrote_null_and_the_moved_aside_record_is_then_stale(self):
-        from spark.flow import sheet_reading
         project = self.built_with_the_record()
         TheGuideTest.with_layout_record(project, "not json")
         sheet_module.record_built_from(project / "requirements.json", project / sheet_module.BUILT_FROM)
         (project / ".spark" / "layout-edits.json").unlink()
-        self.assertEqual(self.the_breadboard(project)[2], ("stale", [sheet_reading.EDITS_NOT_DRAWN_MESSAGE]))
+        self.assertEqual(self.the_breadboard(project)[2], ("stale", ["breadboard.md is from other layout edits than .spark/layout-edits.json"]))
 
 
 if __name__ == "__main__":
