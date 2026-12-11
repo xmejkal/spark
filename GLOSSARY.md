@@ -553,7 +553,7 @@ makes_stale, and a pick's notes when it has some, as canonical JSON) and the byt
 it, and the page carries its first 12 hex digits as `data-fingerprint`. A missing file counts apart from an empty one.
 No other file of the project changes it, except through an offer: a breadboard.md, a `dist/` or the drawer change an
 offer's makes_stale or effect, and an unsure drawer entry or a store record changes a pick's notes (P1180). **The failure behind it:** a hash of the project's files alone misses the drawer. A pick's
-effect says "You have none, so it goes on the list to get." until the person adds three to the drawer, and then "Uses 1
+effect says "You have none yet, so it goes on the list to get. Say when you have it." until the person adds three to the drawer, and then "Uses 1
 of your 3 …", with no file of the project changed. So the offers count too.
 
 ### Page request

@@ -185,8 +185,8 @@ export class NeedsView implements ToolView {
   // "Pick this": the chosen candidate for the selected need goes to pick's preview on pickFlow. Nothing happens while a call runs.
   async pickThis(): Promise<void> {
     if (this.busy || this.selected === null || this.chosen === null) return;
-    this.kept = null;
     [this.ownedCount, this.ownedFew] = ["1", false];
+    this.kept = null;
     this.pickFlow ??= this.screenFor(() => this.redraw());
     this.pickFlow.open("pick");
     await this.pickFlow.submit({ project_and_picks: `${this.selected}=${this.chosen}` });
