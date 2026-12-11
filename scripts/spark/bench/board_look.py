@@ -13,7 +13,7 @@ The seams are the readers: `BoardReader` is how a board is read, and `EsptoolRea
     LookReport     the verdict (match, warning or stop), the exit status and the token, as a dict too.
     report_lines   the lines a person reads, for a LookReport, with the MicroPython banner of the image (P779).
 
-esptool restarts the board into its ROM to read it and once more after (RESETS). Nothing is erased or written.
+esptool restarts the board twice, into its ROM to read it and out again to run (RESETS). Nothing is erased or written.
 """
 
 import functools

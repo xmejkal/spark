@@ -324,7 +324,7 @@ class EsptoolReaderTest(unittest.TestCase):
             reading = board_look.EsptoolReader(FOUND["flasher"], lambda argv, **kw: done(text)).read(C6_PORT)
             self.assertEqual(reading.chip, "esp32s3", first)
 
-    def test_it_runs_flash_id_with_the_hyphen_on_the_port(self):
+    def test_it_runs_flash_id_with_the_resets_after_the_port(self):
         ran = []
         board_look.EsptoolReader(FOUND["flasher"], lambda argv, **kw: ran.append(argv) or done(data("c6-flash-id.txt"))).read(C6_PORT)
         self.assertEqual(ran, [["/opt/python3", "-m", "esptool", "--port", C6_PORT, "--before", "default-reset", "--after", "hard-reset", "flash-id"]])
