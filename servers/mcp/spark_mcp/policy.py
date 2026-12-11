@@ -244,17 +244,88 @@ class McpRunPolicy(RunPolicy):
         return listed
 
 
-class WebRunPolicy(McpRunPolicy):
-    """Strategy (P1687, P1688): the rules of `python -m spark_mcp --web` over McpRunPolicy's. One project per start, so a page holds no
-    path. Each project place of an Operation (`required_of`) is filled by the server: a list's token 0 gets the project before the page's
-    items (`pick`, `needs-set`), and a single place its value when it is empty or missing (`project` and `keep` the project, `requirements`
-    its requirements.json, the flow's build step's own fact). `why_not` refuses a place that is not exactly that value (after
-    `Path.resolve`, so a subfolder too) and any other path outside the project. `hidden` and `listed_schema` keep the project places out of the
-    listed schema. The other arguments are McpRunPolicy's."""
+class OneProjectRunPolicy(McpRunPolicy):
+    """Strategy (P1687, P1688, P1943): the rules of a start on one project (`--web`, `--http` and `--online`) over McpRunPolicy's. Each project
+    place of an Operation (`required_of`) is filled by the server: a list's token 0 gets the project before the call's items (`pick`,
+    `needs-set`), and a single place its value when it is empty or missing (`project` and `keep` the project, `requirements` its
+    requirements.json, the flow's build step's own fact). `why_not` refuses a place that is not exactly that value (after `Path.resolve`, so a
+    subfolder too) and any other path outside the project. `hidden` and `listed_schema` keep the project places out of the listed schema. The
+    other arguments are McpRunPolicy's."""
+
+    def __init__(self, project, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.project = Path(project).resolve()
+
+    @staticmethod
+    def _is_list(operation, dest):
+        """Whether the project place `dest` is a list whose token 0 is the project (its schema is an array), not the whole value."""
+        return any(takes_many(argument) for argument in operation.arguments if argument.dest == dest)
+
+    def _fills(self, operation):
+        """The Operation's `fills_in` for this start's project: each place, and any path it derives from the project's files."""
+        return operation.fills_in(self.project)
+
+    def _project_place_of(self, operation, dest):
+        """The one path the place `dest` must hold: a list's token 0 is the project, a single place its fill."""
+        fill = self._fills(operation)[dest]
+        return str(fill[0] if self._is_list(operation, dest) else fill)
+
+    def hidden(self, operation):
+        return super().hidden(operation) | {dest for dest in self._fills(operation) if not self._is_list(operation, dest)}
+
+    def listed_schema(self, operation, arguments):
+        """McpRunPolicy's, with a list place's token 0 left out (its first `prefixItems` and `metavar`, one fewer of an integer `nargs`),
+        and no words that ask for an absolute path: the call sends the items only."""
+        listed = super().listed_schema(operation, arguments)
+        for dest in self.required_of(operation):
+            if dest in listed and self._is_list(operation, dest):
+                schema = dict(listed[dest])
+                for key in ("prefixItems", "metavar"):
+                    if isinstance(schema.get(key), (list, tuple)):
+                        schema[key] = list(schema[key][1:])
+                if isinstance(schema.get("nargs"), int):
+                    schema["nargs"] -= 1
+                if isinstance(schema.get("description"), str):
+                    schema["description"] = schema["description"].replace(TILDE_WORDS, "")
+                listed[dest] = schema
+        return listed
+
+    def values_for(self, operation, given):
+        if isinstance(given, dict) and operation is not None:
+            given = dict(given)
+            for dest, fill in self._fills(operation).items():
+                items = given.get(dest)
+                if self._is_list(operation, dest):
+                    if items is None or isinstance(items, list):  # anything else goes on, and the run's own check refuses its type
+                        given[dest] = [str(fill[0])] + list(items or [])
+                elif items in (None, ""):
+                    given[dest] = str(fill)
+        return super().values_for(operation, given)
+
+    def why_not(self, operation, given, effects, yes) -> Optional[Finding]:
+        refusal = super().why_not(operation, given, effects, yes)  # first (decision 15), so every guard of the base holds on one project
+        if refusal is not None:
+            return refusal
+        project_places = self.required_of(operation)
+        for dest, _, value in operation.paths_of(given):
+            path = Path(value).resolve()  # absolute: the base refused anything else
+            if dest != PROJECT_DEST and not path.is_relative_to(self.project):
+                return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, OUTSIDE_PROJECT_SENTENCE % (operation.name, dest),
+                                  OUTSIDE_PROJECT_FIX % dest)
+            if dest in project_places and path != Path(self._project_place_of(operation, dest)).resolve():  # decision 5: exactly, never a subfolder
+                return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, OTHER_PROJECT_SENTENCE % (operation.name, dest),
+                                  OTHER_PROJECT_FIX % dest)
+        return None
+
+
+class WebRunPolicy(OneProjectRunPolicy):
+    """Strategy (P1687, P1688): the page's rules of `python -m spark_mcp --web` over OneProjectRunPolicy's: the `spark/*` `_meta` of each tool, the
+    page's words and step lines (`for_host`), the person's Yes on the page (`replies_of`), the field words and choices of the listing, and the
+    start's write slot. One project per start, so a page holds no path."""
 
     def __init__(self, project, *args, slot=None, served=(), **kwargs):
-        super().__init__(*args, **kwargs)
-        self.project, self.slot, self.served = Path(project).resolve(), slot, tuple(served)  # `served`: the names of the Operations this start lists
+        super().__init__(project, *args, **kwargs)
+        self.slot, self.served = slot, tuple(served)  # `served`: the names of the Operations this start lists
 
     def tool_meta(self, operation, effects):
         """The effects, the project's name and, when the Operation fills a path beyond its project places (flash-image's `files` and `output`), each
@@ -396,26 +467,8 @@ class WebRunPolicy(McpRunPolicy):
         except (KeyError, TypeError, ValueError):  # an op with no script of its own has no line
             return None
 
-    @staticmethod
-    def _is_list(operation, dest):
-        """Whether the project place `dest` is a list whose token 0 is the project (its schema is an array), not the whole value."""
-        return any(takes_many(argument) for argument in operation.arguments if argument.dest == dest)
-
-    def _fills(self, operation):
-        """The Operation's `fills_in` for this start's project: each place, and any path it derives from the project's files."""
-        return operation.fills_in(self.project)
-
-    def _project_place_of(self, operation, dest):
-        """The one path the place `dest` must hold: a list's token 0 is the project, a single place its fill."""
-        fill = self._fills(operation)[dest]
-        return str(fill[0] if self._is_list(operation, dest) else fill)
-
-    def hidden(self, operation):
-        return super().hidden(operation) | {dest for dest in self._fills(operation) if not self._is_list(operation, dest)}
-
     def listed_schema(self, operation, arguments):
-        """McpRunPolicy's, with a list place's token 0 left out (its first `prefixItems` and `metavar`, one fewer of an integer `nargs`),
-        and no words that ask for an absolute path: the page sends the items only."""
+        """OneProjectRunPolicy's, with the page's words of a field and the project's own files as its choices."""
         listed = super().listed_schema(operation, arguments)
         for argument in operation.arguments:  # P1758: the field's words for the page, where the Operation has them
             if argument.help_on_page and argument.dest in listed:
@@ -423,17 +476,6 @@ class WebRunPolicy(McpRunPolicy):
         for dest, values in operation.choices_in(self.project).items():  # the project's own files as choices; none, no `enum`
             if values and dest in listed:
                 listed[dest] = dict(listed[dest], enum=list(values))
-        for dest in self.required_of(operation):
-            if dest in listed and self._is_list(operation, dest):
-                schema = dict(listed[dest])
-                for key in ("prefixItems", "metavar"):
-                    if isinstance(schema.get(key), (list, tuple)):
-                        schema[key] = list(schema[key][1:])
-                if isinstance(schema.get("nargs"), int):
-                    schema["nargs"] -= 1
-                if isinstance(schema.get("description"), str):
-                    schema["description"] = schema["description"].replace(TILDE_WORDS, "")
-                listed[dest] = schema
         return listed
 
     def replies_of(self, given):
@@ -450,28 +492,12 @@ class WebRunPolicy(McpRunPolicy):
             given = dict(given)
             if isinstance(given.get(YES_TO_KEY), str):
                 del given[YES_TO_KEY]  # taken by `replies_of`; any other `yes_to` stays, and the run refuses it
-            for dest, fill in self._fills(operation).items():
-                items = given.get(dest)
-                if self._is_list(operation, dest):
-                    if items is None or isinstance(items, list):  # anything else goes on, and the run's own check refuses its type
-                        given[dest] = [str(fill[0])] + list(items or [])
-                elif items in (None, ""):
-                    given[dest] = str(fill)
         return super().values_for(operation, given)
 
     def why_not(self, operation, given, effects, yes) -> Optional[Finding]:
-        refusal = super().why_not(operation, given, effects, yes)  # first (decision 15), so every guard of the base holds in a browser
+        refusal = super().why_not(operation, given, effects, yes)
         if refusal is not None:
             return refusal
-        project_places = self.required_of(operation)
-        for dest, _, value in operation.paths_of(given):
-            path = Path(value).resolve()  # absolute: the base refused anything else
-            if dest != PROJECT_DEST and not path.is_relative_to(self.project):
-                return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, OUTSIDE_PROJECT_SENTENCE % (operation.name, dest),
-                                  OUTSIDE_PROJECT_FIX % dest)
-            if dest in project_places and path != Path(self._project_place_of(operation, dest)).resolve():  # decision 5: exactly, never a subfolder
-                return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, OTHER_PROJECT_SENTENCE % (operation.name, dest),
-                                  OTHER_PROJECT_FIX % dest)
         if self.slot is not None and not hints_of(effects)["readOnlyHint"] and not self.slot.take():  # a read, a preview and a dry run need no slot
             return Finding.of(outcomes.COULD_NOT_RUN, None, codes.WRITE_RUNNING, str(write_running(operation.name)))
         return None
