@@ -140,8 +140,9 @@ class Operation:
     #: The dests that a frontend serving one project neither lists nor takes (P1534, P1721): it lists none of them, and `step_refusal`
     #: refuses a call that gives one. Empty in the base.
     unset_in_step = ()
-    #: True when a run starts the project's own code (its tests, its imports) as the person (P1675): a frontend that serves it
-    #: to a caller other than the person (the MCP server) runs it only for a project on the store's list.
+    #: True when a run starts the project's own code (its tests, its imports, git, which can read the folder's own config) as
+    #: the person (P1675, P1939): a frontend that serves it to a caller other than the person (the MCP server) runs it only for
+    #: a project on the store's list.
     runs_project_code = False
     #: True when a run puts the project's folder on the store's list as a side effect (P1675), unless it is a dry run: a frontend
     #: that serves it to a caller other than the person refuses it on a folder that is not listed.
