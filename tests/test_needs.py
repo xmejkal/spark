@@ -1877,10 +1877,14 @@ class ThePicksTest(unittest.TestCase):
             self.assertIn("A gas sensor", said["problems"][0]["sentence"])
             self.assertEqual(self.entry("a-gas-sensor"), dict({"schema": 1, "label": "A gas sensor"}, **fields))
 
-    def test_owned_keeps_the_need_s_other_picks(self):
+    def test_owned_picks_what_a_plain_pick_of_the_same_pairs_picks(self):
+        # the review of P1900: the answer does the pick its question came from, so "I have N" and "I will order it" agree
+        run(["--pick", str(self.project), "soil=x-soil"])
+        run(["--pick", str(self.project), "soil=x-other"])
+        plain = self.picks()["soil"]
         run(["--pick", str(self.project), "soil=x-soil"])
         _, code = run(["--pick", str(self.project), "soil=x-other", "--owned", "2"])
-        self.assertEqual((code, self.picks()["soil"]), (0, [{"part": "x-soil"}, {"part": "x-other"}]))
+        self.assertEqual((code, self.picks()["soil"], plain), (0, [{"part": "x-other"}], [{"part": "x-other"}]))
 
     def test_owned_the_preview_of_a_part_you_own_none_of_asks_the_question(self):
         dry, _ = run(["--pick", str(self.project), "soil=x-other", "alarm=speaker", "--dry-run"])

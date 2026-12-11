@@ -41,7 +41,8 @@ class OwnedPick:
         self.changes, self.entries, self.given, self.problems = [], plan.entries, [], []
 
     def plan(self, pairs, count):
-        """Plan `count` owned of the one pick in `pairs` [(need id, id)]; with a `count` of None, the pairs as given."""
+        """Plan `count` owned of the one pick in `pairs` [(need id, id)]. The pick is the pairs as given, as a plain pick's, so
+        "I have N" and "I will order it" give the same picks."""
         self.given = list(pairs)
         if count is None:
             return self
@@ -49,7 +50,8 @@ class OwnedPick:
             return self.refused(None, OWNED_ONE_PICK, len(pairs))
         if count < 1:
             return self.refused(pairs[0][1], OWNED_NONE, count)
-        (need_id, pick_id), pick = pairs[0], self.pick_plan.resolve(pairs[0][1])
+        pick_id = pairs[0][1]
+        pick = self.pick_plan.resolve(pick_id)
         if pick is None:  # `plan_pick` refuses it with its own sentence
             return self
         held = needs.holding(pick, self.pick_plan.entries)
@@ -65,8 +67,6 @@ class OwnedPick:
                 self.refused(pick_id, OWNED_LABEL_TAKEN, printable(item["label"]), change["entry"], pick_id)
             elif change["shelve"]:
                 self.shelving(pick_id, item, change["shelve"][1])
-        current = [(need_id, next(iter(one.values()))) for need in self.pick_plan.current if need["id"] == need_id for one in need.get("pick") or []]
-        self.given = current + ([] if self.pick_plan.is_current(need_id, pick_id) else [(need_id, pick_id)])
         self.changes, self.entries = (changes, drawer.after(self.pick_plan.entries, changes)) if not self.problems else ([], self.pick_plan.entries)
         return self
 
