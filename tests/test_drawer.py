@@ -619,6 +619,12 @@ class TheDrawerQueryTest(unittest.TestCase):
         lines = out.getvalue().splitlines()
         self.assertEqual((len(lines), lines[-1]), (3, "  2 parts match \u201cbeetle\u201d."))
 
+    def test_the_text_line_of_a_held_part_at_0_says_none_left(self):
+        self.keep("old", count=0, used_in={"alarm": 1})
+        with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+            parts.main(["--drawer"])
+        self.assertTrue(out.getvalue().splitlines()[0].endswith("held by alarm 1; 0 free  none left, held by alarm"))
+
     def test_truncated_next_keeps_the_search_and_the_filter(self):
         for n in range(30):
             self.keep("x%02d" % n, label="beetle %02d" % n, used_in={"alarm": 1})
