@@ -435,12 +435,14 @@ class AnEmptyRulesFileIsNotACleanBoardTest(unittest.TestCase):
 
 
 class I2cRiseTimeTest(unittest.TestCase):
-    def _bus(self, ohms, bus_hz=400_000, capacitance_pf=100):
-        circuit = [net("SDA")]
-        for index, value in enumerate(ohms):
+    def _bus(self, ohms, bus_hz=400_000, capacitance_pf=100, series=()):
+        # A pull-up has its other end on a power net (`rules_check.pull_ups_on`); a series resistor, on a plain one.
+        circuit = [net("SDA"), net("V33", is_power=True), net("DEV")]
+        for index, (value, far) in enumerate([(v, "V33") for v in ohms] + [(v, "DEV") for v in series]):
             name = "Pullup%d" % index
-            circuit += [component(name, "simple_resistor", resistance=value), port(name, "pin1")]
+            circuit += [component(name, "simple_resistor", resistance=value), port(name, "pin1"), port(name, "pin2")]
             circuit += trace("SDA", ["%s.pin1" % name], trace_id="t%d" % index)
+            circuit += trace(far, ["%s.pin2" % name], trace_id="f%d" % index)
         findings = physics_check.run(circuit, {"i2c_buses": ["SDA"], "physics": {
             "i2c_hz": bus_hz, "i2c_bus_capacitance_pf": capacitance_pf, "rails": {}}})
         return [f for f in findings if f.rule == "i2c-rise-time"]
@@ -458,6 +460,17 @@ class I2cRiseTimeTest(unittest.TestCase):
         # Two 4.7k in parallel is 2.35k, which passes where one 4.7k would not.
         self.assertEqual(len(self._bus([4_700])), 1)
         self.assertEqual(self._bus([4_700, 4_700]), [])
+
+    def test_a_series_resistor_does_not_count_as_a_pull_up(self):
+        findings = self._bus([4_700], series=[4_700])
+        self.assertEqual([f.rule for f in findings], ["i2c-rise-time"])
+        self.assertIn("4700 ohm", findings[0].detail)
+
+    def test_a_pull_up_with_no_usable_resistance_is_could_not_run(self):
+        for value in (0, None):
+            findings = self._bus([value])
+            self.assertEqual([f.severity for f in findings], ["could-not-run"], value)
+            self.assertIn("Pullup0", findings[0].detail)
 
 
 

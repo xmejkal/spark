@@ -1,0 +1,62 @@
+[
+ {
+  "file": "scripts/spark/checks/physics_check.py",
+  "name": "a series resistor counts as a pull-up",
+  "find": "rules_check.pull_ups_on(board, [net_id] if net_id else [])",
+  "replace": "[(n, float(board.named(n).get(\"resistance\") or 0)) for n in board.components_on(line)\n                   if board.named(n) and board.named(n).get(\"ftype\") == \"simple_resistor\"]"
+ },
+ {
+  "file": "scripts/spark/checks/physics_check.py",
+  "name": "a pull-up with no usable resistance is not reported",
+  "find": "        if unusable:",
+  "replace": "        if False:"
+ },
+ {
+  "file": "scripts/spark/breadboard/wiring_steps.py",
+  "name": "a point of ground and power is not refused",
+  "find": "    if ground and powered:",
+  "replace": "    if False:"
+ },
+ {
+  "file": "scripts/spark/breadboard/wiring_steps.py",
+  "name": "role_of does not refuse",
+  "find": "    refuse_power_joined_to_ground(ends)\n",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/breadboard/planned_layout.py",
+  "name": "the refusal's code is not read",
+  "find": "(built_circuit.NotBuiltError, SparkError)",
+  "replace": "(built_circuit.NotBuiltError,)"
+ },
+ {
+  "file": "scripts/spark/breadboard/planned_layout.py",
+  "name": "a SparkError is no sheet refusal",
+  "find": " + (SparkError,)",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/design/pin_assigner.py",
+  "name": "a bus line on a board with no labels never shares a pin",
+  "find": "        if first and needs <=",
+  "replace": "        if False and needs <="
+ },
+ {
+  "file": "scripts/spark/design/pin_assigner.py",
+  "name": "an any-pin bus line is not remembered as a holder",
+  "find": "            bus_holders[pin[\"gpio\"]] = (signal[\"bus\"], signal[\"line\"])",
+  "replace": "            pass"
+ },
+ {
+  "file": "scripts/spark/design/pin_assigner.py",
+  "name": "a shared pin is reused without its needs",
+  "find": "needs <= capability_of(board, first[\"gpio\"])",
+  "replace": "True"
+ },
+ {
+  "file": "scripts/spark/design/pin_assigner.py",
+  "name": "a split bus is told as any pin serves",
+  "find": "    if first:\n        return BUS_LINE_SPLIT_WHY",
+  "replace": "    if False:\n        return BUS_LINE_SPLIT_WHY"
+ }
+]
