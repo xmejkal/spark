@@ -28,6 +28,7 @@ const shell = () => {
     reason: box(),
     stage: box(),
     view: box(),
+    caption: { ...box(), dataset: { turn: "Turn.", unknown: "Flat: {parts}.", assumed: "Assumed: {parts}.", guesses: "Guesses." } },
     none: box(),
     back: button(),
     left: button(),
@@ -124,5 +125,11 @@ describe("wireSwitch3d", () => {
     await settle();
     expect(calls).toEqual(["show", "show", "clear"]);
     expect([parts.body.attributes["data-view3d"], parts.on.disabled]).toEqual([undefined, true]);
+  });
+
+  test("P1889 step 6: the caption names only what is still flat and what spark assumed", () => {
+    const parts = shell();
+    wire(parts, breadboard, null, fake().renderer);
+    expect(parts.caption.textContent).toBe("Turn. Flat: board. Assumed: R1. Guesses.");
   });
 });

@@ -1,7 +1,7 @@
 // The 2D / 3D switch over the board (P1889): which drawing of the one scene the page shows. The 3D view draws a breadboard with no move
 // preview (a preview's marks are 2D only); elsewhere the switch stays in sight with 3D greyed out and the shell's reason. No DOM is needed:
 // each part is anything with the few fields used here, and the renderer is a dependency (viewer_3d.ts's Renderer3d).
-import { board3dOf } from "./board_3d";
+import { type Board3d, board3dOf } from "./board_3d";
 import type { Preview } from "./envelope";
 import type { Scene } from "./scene";
 import type { Renderer3d } from "./viewer_3d";
@@ -29,12 +29,28 @@ export interface Switch3d {
   reason: Box;
   stage: Box;
   view: Box;
+  caption: Box & { dataset: CaptionWords };
   none: Box;
   back: Button;
   left: Button;
   right: Button;
   above: Button;
   reset: Button;
+}
+
+// The caption's words, the shell's (#caption3d's data-*): how to turn it, the parts that lie flat because 3D knows no shape for them, the
+// parts whose family spark assumed (as the 2D sheet says), and what is still a guess. A sentence with no part is left out.
+export interface CaptionWords {
+  turn?: string;
+  unknown?: string; // with {parts}
+  assumed?: string; // with {parts}
+  guesses?: string;
+}
+export function captionOf(board: Board3d, words: CaptionWords): string {
+  const listed = (sentence: string | undefined, ids: string[]) => (ids.length && sentence ? sentence.replace("{parts}", ids.join(", ")) : "");
+  const flat = board.parts.filter((part) => !part.look).map((part) => part.id);
+  const assumed = board.parts.filter((part) => part.look && part.assumed).map((part) => part.id);
+  return [words.turn, listed(words.unknown, flat), listed(words.assumed, assumed), words.guesses].filter(Boolean).join(" ");
 }
 
 const pressed = (b: Button): boolean => b.getAttribute("aria-pressed") === "true";
@@ -56,12 +72,14 @@ export function leave3d(parts: Switch3d, renderer: Renderer3d): void {
 // Wire the switch to a newly drawn scene. A 3D view that was on stays on and draws the new scene, unless this scene has no 3D: then it goes back
 // to 2D. onclick, not addEventListener, so the next wiring replaces the handlers of the last scene.
 export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | null, renderer: Renderer3d, canDraw: () => boolean): void {
-  let drawable: boolean;
+  let board: Board3d | null;
   try {
-    drawable = board3dOf(scene) !== null;
+    board = board3dOf(scene);
   } catch {
-    drawable = false; // a join that names no hole: 2D draws what it can, 3D draws nothing
+    board = null; // a join that names no hole: 2D draws what it can, 3D draws nothing
   }
+  const drawable = board !== null;
+  if (board) parts.caption.textContent = captionOf(board, parts.caption.dataset);
   const was = pressed(parts.on);
   const why = preview ? parts.control.dataset.preview : drawable ? undefined : parts.control.dataset.breadboardOnly;
   parts.control.hidden = false;

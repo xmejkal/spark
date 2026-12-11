@@ -8,6 +8,7 @@ renderer (`planned_layout`), so the picture is the sheet's `breadboard.svg`.
 
 from spark.breadboard import drawing
 from spark.breadboard import part_pictures
+from spark.breadboard import picture_makers
 from spark.breadboard import planned_layout
 from spark.breadboard import svg_diagram
 from spark.breadboard import wiring_steps
@@ -39,7 +40,7 @@ class BreadboardJsonScene:
     """
 
     def __init__(self, maker=None, picture=None):
-        self.scene = JsonScene(lambda hole: [round_px(hole.x), round_px(hole.y)], spotlight=True)
+        self.scene = JsonScene(lambda hole: [round_px(hole.x), round_px(hole.y)], spotlight=True, family=picture_makers.family_of)
         self.maker = maker or planned_layout.SCENE_MAKER
         self.picture = picture or next(renderer for renderer in planned_layout.DRAWING_RENDERERS
                                        if isinstance(renderer, svg_diagram.SvgBreadboardDiagram))

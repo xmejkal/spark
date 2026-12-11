@@ -47,9 +47,18 @@ class JsonScene:
     a pin of None for a step that puts in every pin of the part.
     """
 
-    def __init__(self, point, spotlight=False):
+    def __init__(self, point, spotlight=False, family=None):
         self.point = point
         self.spotlight = spotlight
+        self.family = family
+
+    def _family(self, part):
+        """P1889: a part's `family` key, {"id", "parameters"} and `"assumed": true` for a family that spark chose, from `family(record,
+        attrs)` (the kind's: `picture_makers.family_of`, the 2D picture's own rule), or None for a part with none or a kind with no rule."""
+        choice = self.family(getattr(part, "record", None), getattr(part, "attrs", None)) if self.family else None
+        if choice is None:
+            return None
+        return {"id": choice.family, "parameters": dict(choice.parameters), **({"assumed": True} if choice.assumed else {})}
 
     def render(self, surface, layout, steps, put_in, all_holes=False):
         data = {"schema": surface_kind.SCHEMA, "surface": surface, "surfaces": [], "holes": None, "parts": None,
@@ -107,6 +116,9 @@ class JsonScene:
                           "words": WORDS_SEPARATOR.join([words, MOVES_WITH_WORDS % (part.id, with_part, with_part)]) if with_part else words})
             if with_part:
                 parts[-1]["moves_with"] = with_part
+            family = self._family(part)  # P1889: only a part with a family carries the key; the viewer says unknown for one with none
+            if family:
+                parts[-1]["family"] = family
         joins = [self._join(join) for join in layout.joins]
         return {"holes": holes, "parts": parts, "joins": joins}
 # --- end MVP ---

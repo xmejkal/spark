@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { BoxGeometry, type Mesh, type QuadraticBezierCurve3, TubeGeometry } from "three";
 import { board3dOf, BOARD_THICKNESS_MM, WIRE_RISE_MM } from "../src/board_3d";
 import { sceneOf } from "../src/scene";
-import { buildBoard } from "../src/viewer_3d";
+import { buildBoard, buildParts } from "../src/viewer_3d";
 
 const scene = sceneOf(JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light-xiao.scene.json"), "utf8")));
 const board = board3dOf(scene)!;
@@ -40,5 +40,24 @@ describe("buildBoard", () => {
       expect(source).not.toContain("fetch(");
       expect(source).not.toContain("Loader");
     }
+  });
+});
+
+describe("buildParts (P1889 step 6)", () => {
+  test("the LED, the button and the resistor stand at the middle of their pins; the XIAO has no shape", () => {
+    const shapes = buildParts(board).children;
+    expect(shapes.map((shape) => shape.name).sort()).toEqual(["LedRed5mm", "R1", "TactileButton"]);
+    for (const shape of shapes) {
+      const pins = board.parts.find((part) => part.id === shape.name)!.pins;
+      expect(shape.position.x).toBeCloseTo(pins.reduce((sum, p) => sum + p[0], 0) / pins.length, 9);
+      expect(shape.position.z).toBeCloseTo(pins.reduce((sum, p) => sum + p[1], 0) / pins.length, 9);
+      expect(shape.position.y).toBe(0);
+    }
+  });
+
+  test("the part shapes fetch nothing and hold no loader", () => {
+    const source = readFileSync(join(import.meta.dir, "..", "src", "part_shapes_3d.ts"), "utf8");
+    expect(source).not.toContain("fetch(");
+    expect(source).not.toContain("Loader");
   });
 });

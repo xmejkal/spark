@@ -42,7 +42,7 @@ const parts3d = (doc: Document): Switch3d | null => {
   const own = (id: string) => byId(doc, id) as HTMLButtonElement;
   return {
     body: doc.body, control: control as unknown as Switch3d["control"], off: button('[data-view3d="off"]'), on: button('[data-view3d="on"]'),
-    reason: byId(doc, "reason3d"), stage: byId(doc, "stage3d"), view: byId(doc, "view3d"), none: byId(doc, "no3d"),
+    reason: byId(doc, "reason3d"), stage: byId(doc, "stage3d"), view: byId(doc, "view3d"), caption: byId(doc, "caption3d"), none: byId(doc, "no3d"),
     back: own("back3d"), left: own("left3d"), right: own("right3d"), above: own("above3d"), reset: own("reset3d"),
   };
 };

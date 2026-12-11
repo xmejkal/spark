@@ -1,0 +1,44 @@
+[
+ {
+  "file": "scripts/spark/layout/json_scene.py",
+  "name": "P1889: no part carries its family (test_json_scene: the LED record's family is the key)",
+  "find": "            if family:\n                parts[-1][\"family\"] = family",
+  "replace": "            if False:\n                parts[-1][\"family\"] = family"
+ },
+ {
+  "file": "scripts/spark/layout/json_scene.py",
+  "name": "P1889: a family spark chose is not marked assumed (test_json_scene: only the value resistor carries assumed)",
+  "find": "**({\"assumed\": True} if choice.assumed else {})",
+  "replace": "**({})"
+ },
+ {
+  "file": "scripts/spark/breadboard/picture_makers.py",
+  "name": "P1889: a broken family block counts as a family (test_json_scene: a broken one has no key)",
+  "find": "        if isinstance(block, dict) and isinstance(block.get(\"id\"), str) and isinstance(block.get(\"parameters\"), dict):",
+  "replace": "        if isinstance(block, dict):"
+ },
+ {
+  "file": "scripts/spark/breadboard/picture_makers.py",
+  "name": "P1889: the value resistor gets no family (test_json_scene: only the value resistor carries assumed)",
+  "find": "    return FamilyChoice(FamilyPictureMaker.RESISTOR_FAMILY, {\"ohms\": value}, assumed=True) if value is not None else None",
+  "replace": "    return None"
+ },
+ {
+  "file": "screens/src/board_3d.ts",
+  "name": "P1889: a resistor's multiplier band is its second digit's (board_3d.test.ts: a value's bands are the colour code)",
+  "find": "  return [CODE[Math.floor(two / 10)], CODE[two % 10], power < 0 ? GOLD : CODE[power], GOLD];",
+  "replace": "  return [CODE[Math.floor(two / 10)], CODE[two % 10], CODE[two % 10], GOLD];"
+ },
+ {
+  "file": "screens/src/board_3d.ts",
+  "name": "P1889: an LED of an unknown colour gets a shape (board_3d.test.ts: a colour it does not know stays flat)",
+  "find": "    return lens ? { kind: \"led\", lens } : null;",
+  "replace": "    return { kind: \"led\", lens: lens ?? \"#888888\" };"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P1889: the caption does not name the assumed parts (switch_3d.test.ts: the caption names what is flat and what spark assumed)",
+  "find": "listed(words.assumed, assumed)",
+  "replace": "\"\""
+ }
+]

@@ -8,6 +8,7 @@ import {
 } from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { type Board3d, board3dOf, BOARD_THICKNESS_MM, WIRE_RADIUS_MM, WIRE_RISE_MM } from "./board_3d";
+import { shapeOf } from "./part_shapes_3d";
 import { parseSvg } from "./safe_svg";
 import type { Scene } from "./scene";
 
@@ -49,11 +50,23 @@ export function buildBoard(board: Board3d, plate: Texture | null): Group {
   return group;
 }
 
-// The plate: the scene's picture with no wires and no pills (every g[data-step]), drawn into a canvas. The picture goes in only through parseSvg.
-export async function plateOf(scene: Scene, doc: Document = document): Promise<Texture> {
+// The parts that have a shape (P1889 step 6, part_shapes_3d.ts), each at its pins; a part with none lies flat in the plate.
+export function buildParts(board: Board3d): Group {
+  const group = new Group();
+  for (const part of board.parts) {
+    const shape = shapeOf(part);
+    if (shape) group.add(shape);
+  }
+  return group;
+}
+
+// The plate: the scene's picture with no wires and no pills (every g[data-step]) and without the parts drawn as shapes (`shaped`, their
+// ids), drawn into a canvas. The picture goes in only through parseSvg.
+export async function plateOf(scene: Scene, doc: Document = document, shaped: string[] = []): Promise<Texture> {
   const parsed = parseSvg(scene.svg ?? "");
   if (typeof parsed === "string") throw new Error("The scene's picture is " + parsed + ".");
   for (const wire of [...parsed.querySelectorAll("g[data-step]")]) wire.remove();
+  for (const part of [...parsed.querySelectorAll("g.part[data-part]")]) if (shaped.includes(part.getAttribute("data-part") ?? "")) part.remove();
   const text = new XMLSerializer().serializeToString(parsed);
   const image = new Image();
   image.setAttribute("src", "data:image/svg+xml;charset=utf-8," + encodeURIComponent(text)); // the CSP's img-src data: admits it
@@ -99,9 +112,10 @@ export class ThreeBoardRenderer implements Renderer3d {
   async show(scene: Scene): Promise<void> {
     const board = board3dOf(scene);
     if (!board) throw new Error("The 3D view draws a breadboard only.");
-    const plate = await plateOf(scene, this.holder.ownerDocument);
+    const plate = await plateOf(scene, this.holder.ownerDocument, board.parts.filter((part) => part.look).map((part) => part.id));
     this.clear();
     this.board = buildBoard(board, plate);
+    this.board.add(buildParts(board));
     this.world.add(this.board);
     const [w, d] = board.size;
     const sun = this.world.children.find((child): child is DirectionalLight => child instanceof DirectionalLight);

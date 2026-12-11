@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { board3dOf, PX_PER_MM } from "../src/board_3d";
+import { bandsOf, board3dOf, lookOf, PX_PER_MM } from "../src/board_3d";
 import { type Scene, SceneError, sceneOf } from "../src/scene";
 
 const fixture = (name: string): Scene =>
@@ -42,5 +42,34 @@ describe("board3dOf", () => {
   test("a join's hole that the scene does not hold throws, never a quiet drop", () => {
     const broken = { ...xiao, joins: xiao.joins!.map((join, i) => (i === 0 ? { ...join, holes: ["99x.z", join.holes[1]] } : join)) };
     expect(() => board3dOf(broken)).toThrow(SceneError);
+  });
+});
+
+describe("the parts' looks (P1889 step 6)", () => {
+  test("the LED, the button and the resistor have a shape from their family; the XIAO stays flat", () => {
+    const looks = Object.fromEntries(board3dOf(xiao)!.parts.map((part) => [part.id, part.look]));
+    expect(looks.LedRed5mm).toEqual({ kind: "led", lens: "#e0161a" });
+    expect(looks.TactileButton).toEqual({ kind: "button" });
+    expect(looks.R1).toEqual({ kind: "resistor", bands: bandsOf("330")! });
+    expect(looks.board).toBeNull();
+  });
+
+  test("only the value resistor's family is assumed", () => {
+    expect(board3dOf(xiao)!.parts.filter((part) => part.assumed).map((part) => part.id)).toEqual(["R1"]);
+  });
+
+  test("a value's bands are the colour code, its tolerance band gold", () => {
+    const [black, brown, red, orange, yellow, violet, gold] = ["#000000", "#993300", "#ff0000", "#ff6600", "#ffff00", "#cc99ff", "#ffcc99"];
+    expect(bandsOf("330")).toEqual([orange, orange, brown, gold]);
+    expect(bandsOf("4.7k")).toEqual([yellow, violet, red, gold]);
+    expect(bandsOf("10k")).toEqual([brown, black, orange, gold]);
+    expect(bandsOf("4.7")).toEqual([yellow, violet, gold, gold]);
+    for (const no of ["", "abc", "0", "330 ohm", 330, null]) expect(bandsOf(no)).toBeNull();
+  });
+
+  test("a family that 3D has no shape for, or a colour it does not know, stays flat", () => {
+    expect(lookOf({ id: "xiao-esp32c6", parameters: {} })).toBeNull();
+    expect(lookOf({ id: "led-round-5mm", parameters: { lens_color: "ultraviolet" } })).toBeNull();
+    expect(lookOf(undefined)).toBeNull();
   });
 });

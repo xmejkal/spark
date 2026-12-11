@@ -118,6 +118,37 @@ class ThePartsWordsTest(unittest.TestCase):
         self.assertEqual(render()["parts"][0]["words"], "R1 \u00b7 1 in a1, 2 in b1")
 
 
+class ThePartsFamilyTest(unittest.TestCase):
+    """P1889: `parts[].family`, the family the 2D picture draws a part by (`picture_makers.family_of`), for the 3D view's shapes."""
+
+    Recorded = collections.namedtuple("Recorded", "id rotate holes covered record attrs")
+
+    def scene_part(self, record, attrs=None):
+        from spark.breadboard.picture_makers import family_of
+        layout = SceneLayout(LAYOUT.surface, [self.Recorded("P", 0, {"1": A}, [], record, attrs)], [])
+        return JsonScene(lambda hole: [hole.x, 0], family=family_of).render(SURFACE, layout, Steps(), PUT_IN)["parts"][0]
+
+    def test_the_led_record_s_family_is_the_key(self):
+        import json
+        led = json.loads((ROOT / "parts" / "led-red-5mm.json").read_text())
+        self.assertEqual(self.scene_part(led)["family"], {"id": "led-round-5mm", "parameters": {"lens_color": "red"}})
+
+    def test_a_record_with_no_family_block_or_a_broken_one_has_no_key(self):
+        for record in ({"name": "A board"}, {"family": {"id": "x"}}, {"family": "led"}):
+            with self.subTest(record=record):
+                self.assertNotIn("family", self.scene_part(record))
+
+    def test_only_the_value_resistor_carries_assumed(self):
+        """The circuit's resistor has no record: spark chose its 1/4 W family, as the 2D sheet says; a recorded part's is its own."""
+        self.assertEqual(self.scene_part(None, {"value": "330"})["family"],
+                         {"id": "resistor-axial-quarter-watt", "parameters": {"ohms": "330"}, "assumed": True})
+        self.assertNotIn("assumed", self.scene_part({"family": {"id": "tactile-button-6mm", "parameters": {}}})["family"])
+        self.assertNotIn("family", self.scene_part(None, {}))
+
+    def test_a_kind_with_no_family_rule_writes_no_key(self):
+        self.assertNotIn("family", render()["parts"][0])
+
+
 class TheSpotlightTest(unittest.TestCase):
     """P1549: `steps[].spotlight`, the holes and parts that one step is about, for the App's veil; never on step 1."""
 
