@@ -373,7 +373,9 @@ class IssueTest(GrantCase):
         self.assertIn("2 boards on USB", err)
         code, _, _ = self.grant("--minutes", "30", "--port", "/dev/cu.usbmodem101", consent=FakeConsent(True))
         self.assertEqual(code, 0)
-        self.assertEqual(self.ran[-1][-3:], ["--port", "/dev/cu.usbmodem101", "flash-id"])
+        ran = self.ran[-1]
+        self.assertEqual(ran[ran.index("--port") + 1], "/dev/cu.usbmodem101")
+        self.assertEqual(ran[-1], "flash-id")
 
     def test_a_port_mpremote_does_not_list_is_refused(self):
         code, _, err = self.grant("--minutes", "30", "--port", "/dev/cu.nothing", consent=FakeConsent(True))
