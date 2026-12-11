@@ -90,8 +90,13 @@ export function light(group: Object3D, step: Step3d): void {
       if (!(mesh instanceof Mesh)) return;
       for (const material of [mesh.material].flat() as MeshStandardMaterial[]) {
         material.userData.base ??= material.color.clone(); // a material may be on two meshes (the LED's glass): the first save is the base
+        material.userData.glow ??= material.emissive.clone(); // the LED's glass glows: the glow dims with the colour
         material.color.copy(material.userData.base);
-        if (!lit) material.color.lerp(VEIL_COLOUR, DIM_3D);
+        material.emissive.copy(material.userData.glow);
+        if (!lit) {
+          material.color.lerp(VEIL_COLOUR, DIM_3D);
+          material.emissive.lerp(VEIL_COLOUR, DIM_3D);
+        }
       }
     });
   });
@@ -104,14 +109,17 @@ export const labelOf = (label: string, line: string): string => `${label} ${line
 // parts drawn as shapes (`shaped`, their ids: their bodies, pin dots and captions, every [data-part] of theirs) and without a pick's ring or a drag's marks, which
 // are 2D only. Hidden elements carry display: none, so the image leaves them out. Drawn into a canvas from a data: image. The picture is the page's own checked mount
 // (`parseSvg` ran in `mount`), so it does not go back through it: `style` and `aria-hidden` are not in the vocabulary.
-export async function plateOf(picture: Element, viewBox: number[], doc: Document = document, shaped: string[] = []): Promise<Texture> {
-  const clone = picture.cloneNode(true) as Element;
-  const [, , w, h] = viewBox;
+export function trimPlate(clone: Element, w: number, h: number, shaped: string[]): Element {
   for (const gone of [...clone.querySelectorAll("g[data-step], [data-ring], .drag-marks")]) gone.remove();
   for (const part of [...clone.querySelectorAll("[data-part]")]) if (shaped.includes(part.getAttribute("data-part") ?? "")) part.remove();
   clone.setAttribute("width", String(w));
   clone.setAttribute("height", String(h));
   clone.removeAttribute("style");
+  return clone;
+}
+export async function plateOf(picture: Element, viewBox: number[], doc: Document = document, shaped: string[] = []): Promise<Texture> {
+  const [, , w, h] = viewBox;
+  const clone = trimPlate(picture.cloneNode(true) as Element, w, h, shaped);
   const image = new Image();
   image.setAttribute("src", "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(clone))); // the CSP's img-src data: admits it
   await image.decode();

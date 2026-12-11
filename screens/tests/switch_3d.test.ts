@@ -201,6 +201,28 @@ describe("the 3D view follows the step (P1948)", () => {
     expect(calls).toEqual(["show", "step"]);
   });
 
+  test("two overlapping shows: follow waits until both ended", async () => {
+    const parts = shell();
+    const gates: (() => void)[] = [];
+    const calls: string[] = [];
+    const renderer: Renderer3d = {
+      ...fake().renderer,
+      show: () => new Promise<void>((done) => void gates.push(done)),
+      step: async () => void calls.push("step"),
+    };
+    const follow = wire(parts, breadboard, null, renderer);
+    const first = parts.on.onclick!();
+    await parts.off.onclick!();
+    const second = parts.on.onclick!();
+    gates[0]();
+    await first;
+    follow();
+    expect(calls).toEqual([]); // the second show is still pending
+    gates[1]();
+    await second;
+    expect(calls).toEqual(["step"]);
+  });
+
   test("a leave of 3D during a pending show draws no step", async () => {
     const parts = shell();
     let open!: () => void;
@@ -231,7 +253,7 @@ describe("the 3D view follows the step (P1948)", () => {
     at = 3;
   });
 
-  test("a written preview keeps 3D available: its marks stay in the plate", () => {
+  test("a written preview does not grey 3D out", () => {
     const parts = shell();
     wire(parts, breadboard, { ...preview, written: true }, fake().renderer);
     expect([greyed(parts.on), parts.reason.hidden]).toEqual([false, true]);

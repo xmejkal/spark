@@ -1,5 +1,5 @@
-// The 2D / 3D switch over the board (P1889): which drawing of the one scene the page shows. The 3D view draws a breadboard with no move
-// preview (a preview's marks are 2D only); elsewhere the switch stays in sight with 3D greyed out and the shell's reason. No DOM is needed:
+// The 2D / 3D switch over the board (P1889): which drawing of the one scene the page shows. The 3D view draws a breadboard with a kept layout
+// (a written preview's marks stay in the plate, as 2D shows them); for an unkept move and elsewhere the switch stays in sight with 3D greyed out and the shell's reason. No DOM is needed:
 // each part is anything with the few fields used here, and the renderer is a dependency (viewer_3d.ts's Renderer3d).
 import { type Board3d, board3dOf } from "./board_3d";
 import type { Preview } from "./envelope";
@@ -102,7 +102,7 @@ export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | n
 
   const flat = (): void => leave3d(parts, renderer);
   const cannot = (): void => cannot3d(parts);
-  let showing = false; // a show is pending: the step is drawn when it ends, once
+  let pending = 0; // the shows still pending (a press, a leave and a press again overlap): the step is drawn when each ends, never while one is
   // The step: the caption names only the parts placed by it, then the renderer draws the plate and lights the meshes.
   const look = async (): Promise<void> => {
     const now = view();
@@ -116,13 +116,15 @@ export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | n
     if (!canDraw()) return cannot();
     parts.none.hidden = true;
     parts.view.hidden = false;
+    pending++;
     try {
-      showing = true;
-      await renderer.show(scene);
-      showing = false;
-      if (pressed(parts.on)) await look(); // 2D may have been pressed while the show was pending
+      try {
+        await renderer.show(scene);
+      } finally {
+        pending--;
+      }
+      if (pending === 0 && pressed(parts.on)) await look(); // 2D may have been pressed while the show was pending; the last of overlapping shows draws
     } catch {
-      showing = false;
       cannot(); // a browser that taints the plate's canvas (Safari, not checked) or a lost context
     }
   };
@@ -141,7 +143,7 @@ export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | n
   if (was && why === undefined) void deep();
   else if (was) flat();
   return () => {
-    if (!pressed(parts.on) || showing || parts.view.hidden === true) return;
+    if (!pressed(parts.on) || pending > 0 || parts.view.hidden === true) return;
     look().catch(cannot);
   };
 }

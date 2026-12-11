@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, type QuadraticBezierCurve3, SphereGeometry, TubeGeometry } from "three";
 import { board3dOf, BOARD_THICKNESS_MM, step3dAt, WIRE_RISE_MM } from "../src/board_3d";
 import { sceneOf } from "../src/scene";
-import { buildBoard, buildParts, DIM_3D, labelOf, light } from "../src/viewer_3d";
+import { VEIL } from "../src/step_veil";
+import { buildBoard, buildParts, DIM_3D, labelOf, light, trimPlate } from "../src/viewer_3d";
 
 const scene = sceneOf(JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light-xiao.scene.json"), "utf8")));
 const board = board3dOf(scene)!;
@@ -82,14 +83,14 @@ describe("light (P1948)", () => {
     const world = made();
     const led = shapes(world).find((s) => s.userData.part === "LedRed5mm")!;
     const button = shapes(world).find((s) => s.userData.part === "TactileButton")!;
-    const before = (button.children[0] as Mesh | undefined) ? ((button.children[0] as Mesh).material as MeshStandardMaterial).color.getHexString() : "";
+    const colour = () => ((button.children[0] as Mesh).material as MeshStandardMaterial).color.getHexString();
+    const before = colour();
     light(world, step3dAt(scene, 3, false, 9));
     expect(tubes(world).map((t) => t.visible)).toEqual([false, false, false, false, false]);
     expect(shapes(world).map((s) => [s.userData.part, s.visible]).sort()).toEqual([["LedRed5mm", true], ["R1", false], ["TactileButton", true]]);
     const lens = (led.children[0] as Mesh).material as MeshStandardMaterial;
     expect(lens.color.getHexString()).toBe(lens.userData.base.getHexString());
-    const dimmed = ((button.children[0] as Mesh).material as MeshStandardMaterial).color.getHexString();
-    expect(dimmed).not.toBe(before);
+    expect(colour()).not.toBe(before);
   });
 
   test("at step 6 jumper 6 keeps its colour, jumpers 5 and 6 show and the later ones hide; a later step puts the colours back", () => {
@@ -98,7 +99,7 @@ describe("light (P1948)", () => {
     light(world, step3dAt(scene, 6, false, 9));
     expect(tubes(world).map((t) => t.visible)).toEqual([true, true, false, false, false]);
     expect(colourOf(tubes(world)[1])).toBe(base[1]);
-    const mixed = new Color("#" + base[0]).lerp(new Color("#0B0C0E"), DIM_3D).getHexString();
+    const mixed = new Color("#" + base[0]).lerp(new Color(VEIL), DIM_3D).getHexString();
     expect(colourOf(tubes(world)[0])).toBe(mixed);
     light(world, step3dAt(scene, 9, true, 9)); // a preview's last step lights nothing: all colours back
     expect(tubes(world).map(colourOf)).toEqual(base);
@@ -115,11 +116,47 @@ describe("light (P1948)", () => {
     expect(material.color.getHexString()).toBe("ff0000");
   });
 
+  test("the glow of a lit-or-not material dims with its colour and comes back", () => {
+    const glass = new MeshStandardMaterial({ color: "#ff0000", emissive: "#ff0000", emissiveIntensity: 0.12 });
+    const group = new Group();
+    group.userData.part = "P";
+    group.add(new Mesh(new SphereGeometry(1), glass));
+    light(group, { parts: ["P"], wires: [], spotlight: { parts: [], wires: [] } });
+    expect(glass.emissive.getHexString()).not.toBe("ff0000");
+    light(group, { parts: ["P"], wires: [], spotlight: null });
+    expect(glass.emissive.getHexString()).toBe("ff0000");
+  });
+
   test("the canvas label ends with the step line", () => {
     expect(labelOf("The breadboard in 3D.", "Step 3 of 9")).toBe("The breadboard in 3D. Step 3 of 9.");
   });
 
   test("viewer_3d.ts never listens to key events, so the arrows stay the walk's", () => {
     expect(readFileSync(join(import.meta.dir, "..", "src", "viewer_3d.ts"), "utf8")).not.toContain("listenToKeyEvents");
+  });
+});
+
+describe("trimPlate (P1948)", () => {
+  // a plain-object element: it answers each selector with the elements the test lists, and keeps what remove() leaves
+  const el = (part?: string) => {
+    const made = { removed: false, remove: () => void (made.removed = true), getAttribute: (n: string) => (n === "data-part" ? part ?? null : null) };
+    return made;
+  };
+  const fake = () => {
+    const wire = el(), ring = el(), marks = el(), shaped = el("LedRed5mm"), flat = el("board");
+    const attributes: Record<string, string> = { style: "height:auto" };
+    const root = {
+      querySelectorAll: (selector: string) => ({ "g[data-step], [data-ring], .drag-marks": [wire, ring, marks], "[data-part]": [shaped, flat] })[selector] ?? [],
+      setAttribute: (n: string, v: string) => void (attributes[n] = v),
+      removeAttribute: (n: string) => void delete attributes[n],
+    };
+    return { root, wire, ring, marks, shaped, flat, attributes };
+  };
+
+  test("it removes the wires, a pick's ring, a drag's marks and the shaped parts, keeps the others, and sets the size", () => {
+    const f = fake();
+    trimPlate(f.root as unknown as Element, 360, 280, ["LedRed5mm"]);
+    expect([f.wire, f.ring, f.marks, f.shaped, f.flat].map((x) => x.removed)).toEqual([true, true, true, true, false]);
+    expect(f.attributes).toEqual({ width: "360", height: "280" });
   });
 });

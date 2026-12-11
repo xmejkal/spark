@@ -88,7 +88,7 @@ body[data-view3d="on"] :is(#sheet, #strip, #readout, #pickbar, #changes, #moves,
 /* P1948: the step's words, step line, Back, Next and Undo stay in 3D. The body becomes a flex column and the stage's boxes dissolve into it, so the nav
    (which stands after the stage in the shell) sits right under the canvas and above the 3D tools, by `order`. */
 body[data-view3d="on"] { display: flex; flex-direction: column; }
-body[data-view3d="on"] :is(#stage3d, #view3d) { display: contents; }
+body[data-view3d="on"] :is(#stage3d, #view3d):not([hidden]) { display: contents; } /* not [hidden]: it must not outrank the hidden rules above (the no-3D state) */
 body[data-view3d="on"] #canvas3d { order: 1; }
 body[data-view3d="on"] nav { order: 2; }
 body[data-view3d="on"] :is(#tools3d, #caption3d, #no3d) { order: 3; }
