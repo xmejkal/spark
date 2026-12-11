@@ -384,10 +384,11 @@ class BreadboardReader(PhaseReader):
             return self.phase(None, [flow_codes.BOARD_ONLY_MESSAGE])
         if not kept:
             return self.phase(flow_codes.NOT_STARTED, [flow_codes.NO_SHEET_MESSAGE])
-        if stale or read_built_from(project) != read_requirements(project):
+        if stale:
             return self.phase(flow_codes.STALE, [flow_codes.SHEET_STALE_MESSAGE])
-        if drawn := sheet_reading.why_edits_not_drawn(project):  # P1413: a layout edit after the build
-            return self.phase(flow_codes.STALE, [drawn])
+        read_requirements(project)  # a file that is no JSON raises here
+        if why := sheet_reading.why_sheet_stale(project):  # P1413: also a layout edit after the build
+            return self.phase(flow_codes.STALE, [why])
         return self.phase(None, [flow_codes.SHEET_NOT_JUDGED_MESSAGE])
 
 
