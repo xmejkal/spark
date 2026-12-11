@@ -96,6 +96,10 @@ The person is logged in to dfrobot.com in their own Chrome, and you drive it. Th
   person's count stays, and later imports add only what was bought since. "Another": write the entry
   `dfrobot-<sku>` with `--drawer-set`, with its label, count, `part_number`, `from` and `bought`. Either way, the
   next import asks no more.
+- A line that is not electronics (a phone case, a screwdriver) is an entry like any other: spark does not judge it.
+  Propose them from the names, in the same one message, and on the person's yes write each with `--drawer-set` and
+  `skip` (their words, for example "not electronics"). A later re-import moves only `bought`, so `skip` stays;
+  `--filter skipped` lists them.
 
 ## Never
 
