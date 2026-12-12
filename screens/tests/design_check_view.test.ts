@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { CheckView } from "../src/check_view";
 import { designBody } from "../src/design_check_view";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
-import { ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
+import { MAKER_MODE, ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
 import { doc, El } from "./fake_dom";
 
 // The fixtures are check-design's answer as the `--web` page gets it, written by tests/test_design_page_words.py from the words of Python.
@@ -25,13 +25,13 @@ class Gate implements OperationRunner {
     return this.answer();
   }
 }
-function page(answer: () => RunResult) {
+function page(answer: () => RunResult, maker = false) {
   const runner = new Gate(answer);
   const root = new El("section");
   root.attached = true;
   root.dataset = { ...WORDS };
   const views: Record<string, ToolView> = { "check-design": new CheckView("check-design", "design", designBody, true) };
-  const screen: ToolScreen = new ToolScreen({ runner, tools, render: (state) => screen.viewFor(state.tool.name).paint(doc, root as unknown as HTMLElement, state, screen, tools), views, draw: () => {}, refused: WORDS.refused });
+  const screen: ToolScreen = new ToolScreen({ runner, tools, render: (state) => screen.viewFor(state.tool.name).paint(doc, root as unknown as HTMLElement, state, screen, tools), views, draw: () => {}, refused: WORDS.refused, mode: maker ? MAKER_MODE : undefined });
   return { runner, root, screen };
 }
 const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
@@ -143,4 +143,23 @@ test("P1758: a running design check says that it runs, in its own words", async 
   void p.screen.yes();
   await settle();
   expect(p.root.find("check-blocks")[0].find("check-working").map((e) => e.textContent)).toEqual(["Checking the design…"]);
+});
+
+// P1854: the verdict is the screen's answer, so the maker's page has no "spark answers" line over it; the developer's keeps it.
+for (const maker of [true, false]) {
+  test(`a verdict ${maker ? "takes the place of the outcome line (maker mode)" : "stands under the outcome line (developer mode)"}`, async () => {
+    const p = page(() => ran(fixture("check-design.did-not-look.json")), maker);
+    await check(p);
+    expect(p.root.find("outcome").length).toBe(maker ? 0 : 1);
+    expect(p.root.find("verdict-box")[0].attrs.get("role")).toBe("status");
+  });
+}
+
+test("an unchecked line is drawn in its page form where Python gave one (P1854)", async () => {
+  const said = fixture("check-design.did-not-look.json");
+  const row = (said.data.results as Array<Record<string, unknown>>).find((one) => one.check === "physics")!;
+  row.unchecked_on_page = ["in page words"];
+  const p = page(() => ran(said), true);
+  await check(p);
+  expect(rowOf(p, "physics").find("unchecked-line").map((e) => e.all().map((x) => x.textContent).join(""))).toEqual(["Could not look: in page words"]);
 });
