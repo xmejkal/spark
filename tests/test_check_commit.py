@@ -804,7 +804,7 @@ class TheFastChecksComeFirstTest(unittest.TestCase):
             "    def test_lint(self): tempfile.mkstemp(prefix='left-')\n")
     SKIPPED = "import unittest\nclass T(unittest.TestCase):\n    @unittest.skip('no ruff')\n    def test_lint(self): pass\n"
 
-    def gate(self, files, *, full=False):
+    def gate(self, files, *, full=False, measuring=None):
         """(exit code, what it printed, the steps kept) for a branch that adds `files` to TheStoryRunTest.MAIN."""
         root = repo_with(TheStoryRunTest.MAIN)
         subprocess.run(["git", "update-ref", "refs/remotes/origin/main", "HEAD"], cwd=str(root), check=True, env=own_env())
@@ -816,7 +816,8 @@ class TheFastChecksComeFirstTest(unittest.TestCase):
         store_dir = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, store_dir, True)
         said = io.StringIO()
-        with mock.patch.dict(os.environ, {"SPARK_HOME": str(store_dir)}), a_good_board(), contextlib.redirect_stdout(said):
+        with mock.patch.dict(os.environ, {"SPARK_HOME": str(store_dir)}), a_good_board(), contextlib.redirect_stdout(said), \
+                mock.patch.object(check_commit, "measure", measuring or check_commit.measure):
             code = check_commit.gate(root, "HEAD", Path(tempfile.mkdtemp()), full=full)
         kept = store_dir / "gate-times.jsonl"
         return code, said.getvalue(), [json.loads(line)["step"] for line in kept.read_text().splitlines()] if kept.is_file() else []
@@ -826,7 +827,7 @@ class TheFastChecksComeFirstTest(unittest.TestCase):
         self.assertEqual(code, check_commit.EXIT_PROBLEMS, said)
         self.assertRegex(said, r"fast checks: Ran 1 tests in [\d.]+ s \(test_lint: the story run leaves them out\) / FAILED \(failures=1\)\n")
         self.assertRegex(said, r"    FAIL: test_lint \(tests\.test_lint\.T\)\n")
-        self.assertIn("  repeat: python3 -m unittest tests.test_lint\n", said)
+        self.assertRegex(said, r"  repeat: python3 -m unittest tests\.test_lint\.T(\.test_lint)?\n")  # 3.10 names the class, 3.11 the test
         self.assertIn("  fast checks: fix these first; the walk and the story run did not start (P1982)\n", said)
         self.assertNotIn("story run:", said)
         self.assertEqual(steps, ["archive", "checks", "rows", "fast", "gate"])
@@ -842,11 +843,12 @@ class TheFastChecksComeFirstTest(unittest.TestCase):
         code, said, _ = self.gate({"tests/test_lint.py": self.GREEN, "docs/note.md": "x\n"})
         self.assertEqual(code, check_commit.EXIT_OK, said)  # test_b would fail if the whole tree ran
         self.assertRegex(said, r"story run: Ran 1 tests in [\d.]+ s \(0 slow tests skipped; 1 of 3 test files; ")
+        self.assertRegex(said, r"fast checks: Ran 1 tests in [\d.]+ s / OK\n")  # nothing was left out of the story run, and the line does not say so
 
     def test_a_quick_run_keeps_its_modules_and_runs_the_fast_check_first(self):
         code, said, steps = self.gate({"tests/test_lint.py": self.GREEN, "tools/new_thing.py": "x = 1\n"})
         self.assertEqual(code, check_commit.EXIT_PROBLEMS, said)  # the quick run reaches test_b's failure
-        self.assertIn("fast checks: Ran 1 tests in", said)
+        self.assertRegex(said, r"fast checks: Ran 1 tests in [\d.]+ s / OK\n")
         self.assertIn("quick run: Ran 3 of 3 tests", said)
         self.assertEqual(steps[:5], ["archive", "checks", "rows", "fast", "suite"])
 
@@ -855,6 +857,7 @@ class TheFastChecksComeFirstTest(unittest.TestCase):
         self.assertEqual(code, check_commit.EXIT_PROBLEMS, said)
         self.assertRegex(said, r"fast checks: Ran 1 tests .* / OK\n")
         self.assertIn("  temp: the suite left 1 entry behind (left-", said)
+        self.assertIn("  repeat: python3 -m unittest tests.test_lint\n", said)
         self.assertNotIn("fix these first", said)
         self.assertEqual(steps, ["archive", "checks", "rows", "fast", "gate"])
 
@@ -870,11 +873,32 @@ class TheFastChecksComeFirstTest(unittest.TestCase):
         self.assertNotIn("fast checks", said)
         self.assertEqual(steps[:4], ["archive", "checks", "rows", "suite"])
 
-    def test_the_repeat_line_falls_back_to_the_fast_checks_when_no_red_line_names_a_module(self):
-        self.assertEqual(check_commit.repeat_line(("test_lint", "test_map"), ["ERROR: test_lint (unittest.loader._FailedTest.test_lint)"]),
+    def test_a_temp_folder_that_cannot_be_listed_is_could_not_run_and_no_fix_line(self):
+        def measuring(tree, **options):
+            if options.get("tests"):
+                return "fast checks: Ran 1 tests in 0.0 s / OK", True, None, []
+            raise AssertionError("the gate went on after a fast check it could not count")
+        code, said, steps = self.gate({"tests/test_lint.py": self.GREEN, "a.py": "def one(): return 1  # a comment\n"}, measuring=measuring)
+        self.assertEqual(code, check_commit.EXIT_COULD_NOT_RUN, said)
+        self.assertIn("could not be counted", said)
+        self.assertNotIn("fix these first", said)
+        self.assertEqual(steps, ["archive", "checks", "rows", "fast", "gate"])
+
+    def test_the_repeat_line_falls_back_to_the_fast_checks_when_no_red_line_names_a_test(self):
+        self.assertEqual(check_commit.repeat_line(("test_lint", "test_map"), ["AssertionError: x"]),
                          "  repeat: python3 -m unittest tests.test_lint tests.test_map")
-        self.assertEqual(check_commit.repeat_line(("test_lint", "test_map"), ["FAIL: a (tests.test_map.T.a)", "FAIL: b (tests.test_map.T.b)"]),
-                         "  repeat: python3 -m unittest tests.test_map")
+
+    def test_the_repeat_line_names_the_whole_dotted_name_of_a_red_test_once(self):
+        red = ["FAIL: a (tests.test_suite_runs.TheSlowMarkTest.test_a)", "AssertionError: 1 != 2",
+               "FAIL: b (tests.test_map.T.b)", "ERROR: c (tests.test_map.T.b)"]
+        self.assertEqual(check_commit.repeat_line(("test_map",), red),
+                         "  repeat: python3 -m unittest tests.test_suite_runs.TheSlowMarkTest.test_a tests.test_map.T.b")
+
+    def test_the_repeat_line_names_a_module_that_did_not_import_in_both_forms(self):
+        self.assertEqual(check_commit.repeat_line(("test_lint", "test_journey"), ["ERROR: test_map (unittest.loader._FailedTest)"]),
+                         "  repeat: python3 -m unittest tests.test_map")  # Python 3.10
+        self.assertEqual(check_commit.repeat_line(("test_lint", "test_journey"), ["ERROR: test_lint (unittest.loader._FailedTest.test_lint)"]),
+                         "  repeat: python3 -m unittest tests.test_lint")  # Python 3.11
 
     def test_the_fast_checks_that_a_tree_has_are_the_ones_it_runs(self):
         tree = Path(tempfile.mkdtemp())

@@ -41,12 +41,13 @@ about 12 s. A push that changes none of it says `walk: not run`. A walk that fou
 walk that ran appends one line per phase to <store>/walks.jsonl, which `tools/board.py status` reads, and its seconds are
 the step `walk`.
 
-The fast checks (P1982): after the rows and before the walk, one `unittest` run of FAST_TESTS, eight tests of seconds that read
+The fast checks (P1982): after the rows and before the walk, one `unittest` run of FAST_TESTS, eight checks of seconds that read
 the tree (ruff, the observation rows, the `@slow` reasons, the journey picture, the doc blocks, the magic strings, the code map and
 test_self_confirmation), about 40 s together. A red one prints its red tests, a `repeat:` line and `fast checks: fix these first`,
 and stops the gate before the walk and the story run (a red push costs 40 s, not the story run's minutes). All eight run, so one
-push shows every red one. A green one prints `fast checks: Ran N tests in S s (<modules>: the story run leaves them out) / OK`,
-and the story run leaves those modules out. A skipped test shows in the verdict, `OK (skipped=N)`: a skipped ruff is no pass.
+push shows every red one (a module with a syntax error stops the runner at once, and only that one is named). A green one prints `fast checks: Ran N tests in S s (<modules>: the story run leaves them out) / OK`,
+and the story run leaves those modules out (the parentheses stay out when it left none). A skipped test shows in the verdict,
+`OK (skipped=N)`, and the gate still exits 0: a skipped ruff is shown, not refused (P2009 #2853 adds the refusal).
 The quick run still runs every test, and `--full` has no fast step: a sweep counts every test once and is never stopped early.
 The seconds are the step `fast`.
 
@@ -104,9 +105,11 @@ FAST_TESTS = ("test_lint", "test_observation_rows", "test_journey", "test_doc_bl
               "test_suite_runs.TheSlowMarkTest.test_every_mark_in_the_suite_names_its_seconds_and_its_date",
               "test_map", "test_self_confirmation")
 RUN_FAST = "fast checks"
-FAST_FIX = "  fast checks: fix these first; the walk and the story run did not start (P1982)"
-#: The module a red test line names, "tests.test_map" in "FAIL: test_x (tests.test_map.T.test_x)".
-RED_MODULE = re.compile(r"\((tests\.\w+)")
+FAST_FIX = "  %s: fix these first; the walk and the story run did not start (P1982)" % RUN_FAST
+#: The dotted name a red test line gives, "tests.test_map.T.test_x" in "FAIL: test_x (tests.test_map.T.test_x)" (3.10: the class).
+RED_NAME = re.compile(r"\((tests\.[\w.]+)\)")
+#: A module that failed to import: 3.10 "ERROR: test_map (unittest.loader._FailedTest)", 3.11 "(unittest.loader._FailedTest.test_map)".
+FAILED_IMPORT = re.compile(r"^(?:FAIL|ERROR): (\w+) \(unittest\.loader\._FailedTest(?:\.\w+)?\)")
 NO_NODE_LINE = "could not run: the story run holds %s, which runs the page script with node, and node is not installed"
 
 
@@ -415,8 +418,10 @@ def fast_tests_in(tree):
 
 
 def repeat_line(tests, red):
-    """The line that repeats the red fast checks: the modules the red lines name, else every fast check that ran."""
-    named = list(dict.fromkeys(match.group(1) for line in red for match in [RED_MODULE.search(line)] if match))
+    """The line that repeats the red fast checks: the tests the red lines name, else every fast check that ran."""
+    names = [("tests." + failed.group(1)) if failed else named.group(1) if named else None
+             for line in red for failed, named in [(FAILED_IMPORT.match(line), RED_NAME.search(line))]]
+    named = list(dict.fromkeys(name for name in names if name))
     return "  repeat: python3 -m unittest " + " ".join(named or ["tests." + name for name in tests])
 
 
@@ -434,7 +439,7 @@ def suite_line(said, run, slow_skipped, scope=None):
     total, seconds = int(ran.group(1)), float(ran.group(2))
     if run == RUN_FAST:
         left_out = " (%s: the story run leaves them out)" % scope if scope else ""
-        return " / ".join(["fast checks: Ran {:,} tests in {:.1f} s{}".format(total, seconds, left_out)] + verdict)
+        return " / ".join(["{}: Ran {:,} tests in {:.1f} s{}".format(RUN_FAST, total, seconds, left_out)] + verdict)
     if run == story_tests.RUN_STORY:
         counted = "Ran {:,} tests in {:.1f} s ({:,} slow {} skipped; {}; the full run is check_commit.py --full)".format(
             total - slow_skipped, seconds, slow_skipped, "test" if slow_skipped == 1 else "tests", scope)
@@ -458,8 +463,9 @@ def measure(tree, full=False, story=None, tests=None):
     run = RUN_FULL if full else story.run_word() if story else story_tests.RUN_QUICK
     what = ["tests.%s" % module for module in story.modules] if run == story_tests.RUN_STORY else ["discover", "-s", "tests"]
     scope = None if story is None else story.scope()
-    if tests:  # the fast checks (P1982): only these, named by the modules the story run then leaves out
-        run, what, scope = RUN_FAST, ["tests.%s" % name for name in tests], ", ".join(name for name in tests if "." not in name)
+    if tests:  # the fast checks (P1982): only these, naming the story's modules that the story run then leaves out, if it keeps others
+        out = [name for name in tests if story and name in story.modules]
+        run, what, scope = RUN_FAST, ["tests.%s" % name for name in tests], ", ".join(out) if story and set(story.modules) - set(out) else ""
     lend_node_modules(tree)
     temp = tempfile.mkdtemp(prefix="spark-commit-temp-")
     try:
@@ -483,7 +489,7 @@ def measure(tree, full=False, story=None, tests=None):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="The mutation rows' anchors, the fast checks (eight tests of seconds, P1982), the browser walk of the --web page when the push changes what it walks (tools/browser_walk.py), then the suite on the tree as committed: the story run by default.")
+    parser = argparse.ArgumentParser(description="The mutation rows' anchors, the fast checks (eight checks of seconds, P1982), the browser walk of the --web page when the push changes what it walks (tools/browser_walk.py), then the suite on the tree as committed: the story run by default.")
     parser.add_argument("commit", nargs="?", default="HEAD", help="the commit to measure (default HEAD)")
     parser.add_argument("--full", action="store_true",
                         help="the full run: every test, the slow ones too; a sweep at the end of a wave or an epic, or when the PO asks")
@@ -539,13 +545,13 @@ def gate(root, commit, scratch, full=False, which=shutil.which, run=subprocess.r
             fast = () if full else fast_tests_in(scratch)  # a sweep runs every test once, and no fast step stops it early
             if fast:  # no step and no line for a tree with none of them
                 with times.step("fast"):
-                    line, fast_ok, fast_left, fast_red = measure(scratch, tests=fast)
+                    line, fast_ok, fast_left, fast_red = measure(scratch, story=story, tests=fast)
                 print("%s as committed, %s" % (short, line))
                 for red in red_shown(fast_red):
                     print("    " + red)
                 if not fast_ok or fast_left != []:
+                    print(repeat_line(fast, fast_red))
                     if not fast_ok:
-                        print(repeat_line(fast, fast_red))
                         print(FAST_FIX)
                     if fast_left != []:  # None: the folder could not be listed, which is no "fix these first"
                         print("  " + temp_line(fast_left))

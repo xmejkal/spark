@@ -49,7 +49,7 @@
  },
  {
   "file": "tools/check_commit.py",
-  "name": "P1982 repeat-no-fallback: the repeat line is empty when no red line names a module (test_check_commit.TheFastChecksComeFirstTest.test_the_repeat_line_falls_back_to_the_fast_checks_when_no_red_line_names_a_module)",
+  "name": "P1982 repeat-no-fallback: the repeat line is empty when no red line names a module (test_check_commit.TheFastChecksComeFirstTest.test_the_repeat_line_falls_back_to_the_fast_checks_when_no_red_line_names_a_test)",
   "find": "or [\"tests.\" + name for name in tests])",
   "replace": "or [])"
  },
@@ -58,5 +58,29 @@
   "name": "P1982 verdict-dropped: the fast line drops its verdict and so its skipped=N (test_check_commit.TheFastChecksComeFirstTest.test_a_skipped_fast_check_shows_its_skip_in_the_line)",
   "find": "left_out)] + verdict)\n    if run == story_tests.RUN_STORY:",
   "replace": "left_out)])\n    if run == story_tests.RUN_STORY:"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1982 repeat-310-form: a module that did not import is not named on Python 3.10 (test_check_commit.TheFastChecksComeFirstTest.test_the_repeat_line_names_a_module_that_did_not_import_in_both_forms)",
+  "find": "_FailedTest(?:\\.\\w+)?\\)\")",
+  "replace": "_FailedTest\\.\\w+\\)\")"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1982 repeat-dotted-cut: the repeat line names a red test's module, not the test (test_check_commit.TheFastChecksComeFirstTest.test_the_repeat_line_names_the_whole_dotted_name_of_a_red_test_once)",
+  "find": "RED_NAME = re.compile(r\"\\((tests\\.[\\w.]+)\\)\")",
+  "replace": "RED_NAME = re.compile(r\"\\((tests\\.\\w+)\")"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1982 fast-unchecked: a temp folder that cannot be listed is a pass (test_check_commit.TheFastChecksComeFirstTest.test_a_temp_folder_that_cannot_be_listed_is_could_not_run_and_no_fix_line)",
+  "find": "unchecked=fast_left is None)]\n                rest",
+  "replace": "unchecked=False)]\n                rest"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1982 fast-line-always-leaves-out: the fast line says the story run leaves modules out when it left none (test_check_commit.TheFastChecksComeFirstTest.test_a_story_made_only_of_fast_modules_keeps_them_and_does_not_run_the_whole_tree)",
+  "find": "if story and set(story.modules) - set(out) else \"\"",
+  "replace": "if story else \"\""
  }
 ]
