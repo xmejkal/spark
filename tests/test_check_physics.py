@@ -16,8 +16,11 @@ not from zero. That is asserted here so it cannot drift back.
     python3 -m unittest discover -s tests
 """
 
+import json
 import math
+import shutil
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -432,6 +435,45 @@ class AnEmptyRulesFileIsNotACleanBoardTest(unittest.TestCase):
         # nags about what is not there is how a check earns a reputation for noise.
         findings = physics_check.run([net("V33")], {"physics": {"rails": {}}})
         self.assertEqual([f for f in findings if f.rule == "i2c-rise-time"], [])
+
+
+class ANamedBusWaitsForItsBusSpeedTest(unittest.TestCase):
+    """
+    P1981: the rules name a bus (`i2c_buses`), and the bus speed or the capacitance is null. The firmware sets the bus
+    speed after the design checks run, so the rise time waits on a `?` line, not on a `could-not-run` that nothing can change.
+    """
+
+    def _run(self, **physics):
+        circuit = [net("SDA"), net("V33", is_power=True),
+                   component("Pullup0", "simple_resistor", resistance=4_700), port("Pullup0", "pin1"), port("Pullup0", "pin2")]
+        circuit += trace("SDA", ["Pullup0.pin1"], trace_id="t0") + trace("V33", ["Pullup0.pin2"], trace_id="f0")
+        findings = physics_check.run(circuit, {"i2c_buses": ["SDA"], "physics": dict({"rails": {}}, **physics)})
+        return [f for f in findings if f.rule == "i2c-rise-time"]
+
+    def test_a_null_bus_speed_and_capacitance_wait_on_a_question_mark_line(self):
+        findings = self._run(i2c_hz=None, i2c_bus_capacitance_pf=None)
+        self.assertEqual([f.severity for f in findings], ["needs-measurement"], findings)
+        for text in ("waits for", "physics.i2c_hz", "physics.i2c_bus_capacitance_pf"):
+            self.assertIn(text, findings[0].detail)
+
+    def test_a_stated_bus_speed_with_a_null_capacitance_waits_for_the_capacitance_only(self):
+        findings = self._run(i2c_hz=400_000, i2c_bus_capacitance_pf=None)
+        self.assertEqual([f.severity for f in findings], ["needs-measurement"], findings)
+        self.assertIn("waits for physics.i2c_bus_capacitance_pf", findings[0].detail)
+        self.assertNotIn("physics.i2c_hz", findings[0].detail)
+
+    def test_the_line_reaches_the_check_as_unmeasured_and_the_status_stays_ok(self):
+        from spark.checks import check
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder, True)
+        (folder / "circuit.json").write_text(json.dumps([net("SDA"), net("V33", is_power=True)]))
+        (folder / "rules.json").write_text(json.dumps(
+            {"i2c_buses": ["SDA"], "physics": {"rails": {"V33": {"nominal_volts": 3.3, "max_current_a": 0.5}}}}))
+        chosen = next(c for c in check.CHECKS if c.name == "physics")
+        result = chosen.run({"circuit": str(folder / "circuit.json"), "rules": str(folder / "rules.json")})
+        self.assertEqual(result["status"], "ok", result)
+        self.assertIn("waits for physics.i2c_hz", json.dumps(result["unmeasured"]), result)
+        self.assertEqual(result["unchecked"], [], result)
 
 
 class I2cRiseTimeTest(unittest.TestCase):

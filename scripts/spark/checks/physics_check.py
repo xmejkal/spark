@@ -479,10 +479,21 @@ def run(circuit, rules, loads=None, signals=None):
     # a check earns a reputation for noise — and the first version of this fix did exactly that,
     # while its own remedy text said an empty list should stop it asking.
     looks_like_a_bus = {name.upper() for name in board.net_names()} & {"SDA", "SCL"}
-    if buses and hertz:
-        findings += check_i2c_rise_time(
-            board, buses, hertz, physics.get("i2c_bus_capacitance_pf", 50))
-    elif buses or looks_like_a_bus:
+    capacitance = physics.get("i2c_bus_capacitance_pf", 50)
+    # The firmware sets the bus speed after the design checks run, so a named bus with a null waits on a `?` line (P1981).
+    waits_for = [name for name, value in (("physics.i2c_hz", hertz), ("physics.i2c_bus_capacitance_pf", capacitance))
+                 if value is None or (name == "physics.i2c_hz" and not value)]
+    if buses and not waits_for:
+        findings += check_i2c_rise_time(board, buses, hertz, capacitance)
+    elif buses:
+        findings.append(Finding(
+            "i2c-rise-time", "the I2C bus",
+            "the rise time waits for %s: the bus speed is the one the firmware sets, and the capacitance comes from the bus "
+            "parts' datasheets and the wiring. A pull-up that is fine at 100 kHz is too weak at 400 kHz"
+            % " and ".join(waits_for),
+            fix="decide the bus speed with the person now, and state each in the rules file (`/spark:init` says how to find "
+                "each). Then run the design checks again", severity=NEEDS_MEASUREMENT))
+    elif looks_like_a_bus:
         missing = " and ".join(
             [name for name, value in (("i2c_buses", buses), ("physics.i2c_hz", hertz))
              if not value])
