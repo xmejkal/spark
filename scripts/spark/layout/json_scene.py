@@ -44,7 +44,8 @@ class JsonScene:
     dict: with a layout of None (the plan stopped), `holes`, `parts` and `joins` are None. With `spotlight` on the Renderer (P1549; the breadboard's and the perfboard's, P1631) each step after the first says what it is about. Only the holes a pin or a
     join takes unless `all_holes`, which lists every hole and marks each hole under a body {"part": ID, "body": true}
     (P1237 L2). `point(hole)` gives a hole's [x, y]; `put_in` is {(part id, pin): the number of the step that puts it in},
-    a pin of None for a step that puts in every pin of the part.
+    a pin of None for a step that puts in every pin of the part. `family()` makes the scene's family rule once per render (P1893:
+    one read of the families file a scene), and the rule gives each part's `FamilyChoice`.
     """
 
     def __init__(self, point, spotlight=False, family=None):
@@ -52,21 +53,28 @@ class JsonScene:
         self.spotlight = spotlight
         self.family = family
 
-    def _family(self, part):
-        """P1889: a part's `family` key, {"id", "parameters"} and `"assumed": true` for a family that spark chose, from `family(record,
-        attrs)` (the kind's: `picture_makers.family_of`, the 2D picture's own rule), or None for a part with none or a kind with no rule."""
+    def _family(self, part, rule):
+        """P1889: a part's `family` key, {"id", "parameters"} and `"assumed": true` for a family that spark chose, and P1893's `sizes` and
+        `conventions` (the family's numbers, for the 3D shapes) when the rule gives them, from `family(record,
+        attrs)`, the rule this scene's `family()` made (the kind's: `picture_makers.scene_family_of`, the 2D picture's own rule with the
+        numbers), or None for a part with none or a kind with no rule."""
         record = getattr(part, "record", None)
         record = record if isinstance(record, dict) else None  # as picture_makers.MadePartPictures does: a broken record is no record
-        choice = self.family(record, getattr(part, "attrs", None)) if self.family else None
+        choice = rule(record, getattr(part, "attrs", None)) if rule else None
         if choice is None:
             return None
-        return {"id": choice.family, "parameters": dict(choice.parameters), **({"assumed": True} if choice.assumed else {})}
+        family = {"id": choice.family, "parameters": dict(choice.parameters), **({"assumed": True} if choice.assumed else {})}
+        if choice.sizes is not None:
+            family["sizes"] = dict(choice.sizes)
+        if choice.conventions is not None:
+            family["conventions"] = dict(choice.conventions)
+        return family
 
     def render(self, surface, layout, steps, put_in, all_holes=False):
         data = {"schema": surface_kind.SCHEMA, "surface": surface, "surfaces": [], "holes": None, "parts": None,
                 "joins": None, "steps": [{"number": step.number, "words": step.words} for step in steps.numbered()]}
         if layout:
-            data.update(self._layout(layout, put_in, all_holes))
+            data.update(self._layout(layout, put_in, all_holes, self.family() if self.family else None))
             if self.spotlight:
                 self._spotlight(data)
         return data
@@ -92,7 +100,7 @@ class JsonScene:
             data["tight"] = [{"hole": hole.name, "beside_hole": beside.name} for hole, beside in join.tight]
         return data
 
-    def _layout(self, layout, put_in, all_holes):
+    def _layout(self, layout, put_in, all_holes, rule):
         """The holes, parts and joins of one layout: a part's pins first claim their holes, then with `all_holes` the
         holes under each body, then each join's."""
         taken = {}
@@ -118,7 +126,7 @@ class JsonScene:
                           "words": WORDS_SEPARATOR.join([words, MOVES_WITH_WORDS % (part.id, with_part, with_part)]) if with_part else words})
             if with_part:
                 parts[-1]["moves_with"] = with_part
-            family = self._family(part)  # P1889: only a part with a family carries the key; the viewer says unknown for one with none
+            family = self._family(part, rule)  # P1889: only a part with a family carries the key; the viewer says unknown for one with none
             if family:
                 parts[-1]["family"] = family
         joins = [self._join(join) for join in layout.joins]

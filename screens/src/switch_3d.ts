@@ -41,12 +41,12 @@ export interface Switch3d {
   farther: Button;
 }
 
-// The caption's words, the shell's (#caption3d's data-*): how to turn and zoom it, the parts that lie flat because 3D knows no shape for them, the
+// The caption's words, the shell's (#caption3d's data-*): how to turn and zoom it, the parts that lie flat because 3D knows no shape or no size for them (P1893), the
 // parts whose family spark assumed (as the 2D sheet says), and what lies flat for want of a size (P1891): the board with no thickness, the wires always. A sentence with no part is left out. Each part goes by
 // the sheet's name for it; the dev board lies flat in every 3D view, so the flat sentence leaves it out.
 export interface CaptionWords {
   turn?: string;
-  unknown?: string; // with {parts}
+  unknown?: string; // with {parts}: a part with no shape here, or whose shape lacks a size
   assumed?: string; // with {parts}
   flatBoard?: string; // when the scene gives the board no thickness or no outline, so it lies flat (P1892)
   flatWires?: string; // when the step shows a wire
@@ -85,7 +85,8 @@ export function leave3d(parts: Switch3d, renderer: Renderer3d): void {
 // Wire the switch to a newly drawn scene. A 3D view that was on stays on and draws the new scene, unless this scene has no 3D: then it goes back
 // to 2D. onclick, not addEventListener, so the next wiring replaces the handlers of the last scene. `view` is the step's view now (P1948); the
 // returned `follow` draws it again when the step changes: only with 3D on and its mesh built (never while a show is pending).
-export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | null, renderer: Renderer3d, canDraw: () => boolean, view: () => View3d): () => void {
+// `switched` is called after the view changed between 2D and 3D (P1953: the pick's ring and the readout are drawn for the view that is on).
+export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | null, renderer: Renderer3d, canDraw: () => boolean, view: () => View3d, switched: () => void = () => {}): () => void {
   let board: Board3d | null;
   try {
     board = board3dOf(scene);
@@ -101,7 +102,10 @@ export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | n
   parts.reason.hidden = why === undefined;
   parts.reason.textContent = why ?? "";
 
-  const flat = (): void => leave3d(parts, renderer);
+  const flat = (): void => {
+    leave3d(parts, renderer);
+    switched();
+  };
   const cannot = (): void => cannot3d(parts);
   let pending = 0; // the shows still pending (a press, a leave and a press again overlap): the step is drawn when each ends, never while one is
   // The step: the caption names only the parts placed by it, then the renderer draws the plate and lights the meshes.
@@ -113,6 +117,7 @@ export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | n
   const deep = async (): Promise<void> => {
     press(parts, true);
     parts.body.setAttribute("data-view3d", "on");
+    switched();
     parts.stage.hidden = false;
     if (!canDraw()) return cannot();
     parts.none.hidden = true;

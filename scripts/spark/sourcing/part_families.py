@@ -6,6 +6,7 @@ come from (a kept file by its sha256, a URL and a version) and the `conventions`
 place) with their reasons.
 
     read_families()  ->  {id: PartFamily};  family_problems(family)  ->  [sentence]
+    family.sizes()  ->  {name: mm or None};  family.conventions_mm()  ->  {name: mm}   (the scene's numbers, P1893)
     record_family_problems(record, families)  ->  [sentence]   (a part record's own `family` block, P1467 F2)
     ResistorColorCode(family.fact("color_code")).bands(330)  ->  ("orange", "orange", "brown")
 
@@ -35,6 +36,23 @@ class PartFamily(collections.namedtuple("PartFamily", "id title drawing paramete
     def fact(self, name):
         """The value of the fact `name`, or None."""
         return provenance.read_value({"facts": self.facts}, "facts", name)
+
+    def sizes(self):
+        """P1893: {name: value} of each `_mm` fact, as the scene's `parts[].family.sizes` carries it: the value of a verified fact
+        that is a number or a list of numbers, else None. A size that nobody verified is never passed on as one."""
+        return {name: fact["value"] if fact.get("verified") is True and is_length(fact.get("value")) else None
+                for name, fact in (self.facts or {}).items() if name.endswith("_mm") and isinstance(fact, dict)}
+
+    def conventions_mm(self):
+        """P1893: {name: value} of each `_mm` convention that is a number or a list of numbers: spark's drawing choices, each
+        with its reason in the file, never a datasheet fact."""
+        return {name: value for name, value in (self.conventions or {}).items() if name.endswith("_mm") and is_length(value)}
+
+
+def is_length(value):
+    """Whether `value` is a number or a list of numbers (a bool is neither)."""
+    values = value if isinstance(value, list) else [value]
+    return bool(values) and all(isinstance(each, (int, float)) and not isinstance(each, bool) for each in values)
 
 
 def read_families_json(path=FAMILIES_FILE):

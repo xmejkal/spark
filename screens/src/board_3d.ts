@@ -5,8 +5,12 @@ import { type Family, type Scene, SceneError } from "./scene";
 
 // The scene's unit, 96 px to the inch (scripts/spark/layout/surface_record.py PX_PER_MM; tests/test_screens_contract.py keeps them equal).
 export const PX_PER_MM = 96 / 25.4;
-// How a part of a known family looks in 3D: its kind of shape and the look its parameters give (P1889 step 6). Looks only, no size.
-export type Look3d = { kind: "led"; lens: string } | { kind: "resistor"; bands: string[] } | { kind: "button" };
+// How a part of a known family looks in 3D: its kind of shape and the look its parameters give (P1889 step 6), and its `lengths` (P1893):
+// the mm its shape is built from, the family's verified sizes and its _mm drawing conventions merged (a size wins over a convention of the
+// same name; test_part_families pins that no family has one).
+export type Lengths = Record<string, number | number[]>;
+type Shape3d = { kind: "led"; lens: string } | { kind: "resistor"; bands: string[] } | { kind: "button" };
+export type Look3d = Shape3d & { lengths: Lengths };
 export interface Part3d {
   id: string;
   name: string; // the sheet's caption of it (the record's name, or its id where it has none), as the 2D sheet names it
@@ -42,9 +46,40 @@ export function bandsOf(ohms: unknown): string[] | null {
   return [CODE[Math.floor(two / 10)], CODE[two % 10], power < 0 ? GOLD : CODE[power], GOLD];
 }
 
-// The 3D look of a family, or null for none or a family with no shape here (the XIAO and every other board stay flat).
+// The names of the lengths each shape is built from (part_shapes_3d.ts), and no number: a part that lacks one lies flat (P1893).
+const NEEDS: Record<Look3d["kind"], string[]> = {
+  led: ["lens_diameter_mm", "flange_diameter_mm", "flange_thickness_mm", "height_mm", "flat_from_center_mm"],
+  resistor: ["body_length_mm", "body_diameter_mm", "lead_diameter_mm", "band_centers_mm", "band_width_mm"],
+  button: ["body_mm", "body_height_mm", "height_mm", "plunger_diameter_mm"],
+};
+
+// The 3D look of a family, or null for none, a family with no shape here (the XIAO and every other board stay flat) or one whose
+// shape lacks a size (P1893): a null size is one that no datasheet verified, and it is never filled. A size of the wrong form, or a
+// pair that no part can have, lies flat too (review R2, A3), so a broken file never draws a wrong shape with no caption.
 export function lookOf(family: Family | undefined): Look3d | null {
-  if (!family) return null;
+  const look = family ? shapeOf(family) : null;
+  if (!look) return null;
+  const lengths = Object.fromEntries(Object.entries({ ...family!.conventions, ...family!.sizes }).filter(([, value]) => value !== null)) as Lengths;
+  return NEEDS[look.kind].every((name) => fitsAs(name, lengths[name], look)) && fitsTogether(look, lengths as Record<string, number>) ? { ...look, lengths } : null;
+}
+
+// A needed number is a finite length above 0; the band centres are a list of finite numbers, one for each band.
+function fitsAs(name: string, value: unknown, look: Shape3d): boolean {
+  if (name === "band_centers_mm") {
+    return Array.isArray(value) && value.length >= (look.kind === "resistor" ? look.bands.length : 0) && value.every((x) => Number.isFinite(x));
+  }
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
+// The pairs a body must hold: the LED's flat inside its flange, and the button's plunger above its body.
+function fitsTogether(look: Shape3d, mm: Record<string, number>): boolean {
+  if (look.kind === "led") return mm.flat_from_center_mm <= mm.flange_diameter_mm / 2;
+  if (look.kind === "button") return mm.height_mm > mm.body_height_mm;
+  return true;
+}
+
+// The kind of shape and the look of a family's parameters, with no size yet.
+function shapeOf(family: Family): Shape3d | null {
   if (family.id === "led-round-5mm") {
     const lens = LENSES[String(family.parameters.lens_color)];
     return lens ? { kind: "led", lens } : null;
@@ -88,6 +123,25 @@ export function board3dOf(scene: Scene): Board3d | null {
   }));
   const body = scene.surface.outline;
   return { size: [w / PX_PER_MM, h / PX_PER_MM], origin: [x, y], thickness: scene.surface.thickness_mm, parts, outline: body && outlineMm(body, x, y) };
+}
+
+// Half a hole pitch: how far from its pins' box a point still hits a flat part. A reach for a pointer, not a size.
+export const REACH_MM = 1.27;
+// The flat part (no shape, `look === null`) that a point `at` (mm from the plate's corner) is on, or null. A flat part has no body in the scene, so it is the box of its pins.
+// shortcut: a flat part is the box of its pins. If the scene gets a part's body (P1893), upgrade it.
+// The smallest box wins where boxes overlap. The step is not asked: Pick.order gates the pick and the hover's words.
+export function flatPartAt(board: Board3d, at: [number, number]): string | null {
+  let found: string | null = null;
+  let area = Infinity;
+  for (const part of board.parts) {
+    if (part.look !== null || part.pins.length === 0) continue;
+    const xs = part.pins.map((pin) => pin[0]);
+    const ys = part.pins.map((pin) => pin[1]);
+    const [x0, x1, y0, y1] = [Math.min(...xs) - REACH_MM, Math.max(...xs) + REACH_MM, Math.min(...ys) - REACH_MM, Math.max(...ys) + REACH_MM];
+    const size = (x1 - x0) * (y1 - y0);
+    if (at[0] >= x0 && at[0] <= x1 && at[1] >= y0 && at[1] <= y1 && size < area) [found, area] = [part.id, size];
+  }
+  return found;
 }
 
 // What the 3D view shows at step n (P1948): the same parts and jumpers as the 2D view (player.ts, the one walk), and the step's spotlight as the

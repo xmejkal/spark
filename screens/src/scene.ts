@@ -26,6 +26,8 @@ export interface Family {
   id: string;
   parameters: Record<string, unknown>;
   assumed?: true;
+  sizes?: Record<string, number | number[] | null>; // P1893: the family's _mm facts, a verified value or null
+  conventions?: Record<string, number | number[]>; // P1893: its _mm drawing choices, spark's own, never a datasheet fact
 }
 export interface Join {
   kind: string;
@@ -123,10 +125,17 @@ const okHole = (x: unknown): boolean =>
   isObj(x) && isStr(x.name) && isStr(x.group) && Array.isArray(x.at) && x.at.length === 2 && x.at.every((n) => typeof n === "number") &&
   (x.taken_by === null || isObj(x.taken_by));
 const okPin = (x: unknown): boolean => isObj(x) && isStr(x.pin) && isStr(x.hole) && (x.step === null || isInt(x.step));
+// P1893: a family's size is a finite number or a list of them; `nulls` lets a size that no datasheet verified be null
+const isLength = (v: unknown): boolean => Number.isFinite(v) || (Array.isArray(v) && v.every((n) => Number.isFinite(n)));
+const okLengths = (v: unknown, nulls: boolean): boolean =>
+  v === undefined || (isObj(v) && Object.values(v).every((n) => (nulls && n === null) || isLength(n)));
+const okFamily = (f: unknown): boolean =>
+  isObj(f) && isStr(f.id) && isObj(f.parameters) && (f.assumed === undefined || f.assumed === true) && okLengths(f.sizes, true) &&
+  okLengths(f.conventions, false);
 const okPart = (x: unknown): boolean =>
   isObj(x) && isStr(x.id) && (x.step === null || isInt(x.step)) && isInt(x.turn) && Array.isArray(x.pins) && x.pins.every(okPin) &&
   (x.words === undefined || isStr(x.words)) && (x.moves_with === undefined || isStr(x.moves_with)) &&
-  (x.family === undefined || (isObj(x.family) && isStr(x.family.id) && isObj(x.family.parameters) && (x.family.assumed === undefined || x.family.assumed === true)));
+  (x.family === undefined || okFamily(x.family));
 const okJoin = (x: unknown): boolean =>
   isObj(x) && isStr(x.kind) && Array.isArray(x.holes) && Array.isArray(x.ends) && isInt(x.step) &&
   (x.allowed_holes === undefined || (Array.isArray(x.allowed_holes) && x.allowed_holes.every((e) => Array.isArray(e) && e.every(isStr))));

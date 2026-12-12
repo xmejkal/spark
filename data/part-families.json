@@ -90,6 +90,16 @@
     "verified": true,
     "source": "l-7113id-ver29a, page 1, Package Dimensions: leads 0.5 (0.02) square"
    },
+   "height_mm": {
+    "value": 8.6,
+    "verified": true,
+    "source": "l-7113id-ver29a, page 1, Package Dimensions, side view: 8.6 (0.339) +/- 0.25 (note 2), from the lens's top to the flange's back, where the leads leave"
+   },
+   "flange_thickness_mm": {
+    "value": 1.0,
+    "verified": true,
+    "source": "l-7113id-ver29a, page 1, Package Dimensions, side view: 1 (0.039) +/- 0.25 (note 2), the flange. The 1.0 Max beside it is the resin on the leads"
+   },
    "flat_side": {
     "value": "cathode",
     "verified": false,
@@ -155,7 +165,9 @@
    "terminal_width_mm": {"value": 0.7, "verified": true, "source": "omron-b3f, page 4, Dimensions, side view: terminal 0.7"},
    "terminal_span_mm": {"value": 7.7, "verified": true, "source": "omron-b3f, page 4, Dimensions, side view: 7.7 +-0.5 over the bent terminals"},
    "joined_pins": {"value": [["1", "2"], ["3", "4"]], "verified": true, "source": "omron-b3f, page 4, Terminal Arrangement/Internal Connections (Top View): 4 top left, 3 top right, 2 bottom left, 1 bottom right. 4 and 3 are joined, 2 and 1 are joined, each pair across the 6.5 mm side"},
-   "plunger_color": {"value": "ivory", "verified": true, "source": "omron-b3f, page 1, List of Models: B3F-1000, plunger color Ivory"}
+   "plunger_color": {"value": "ivory", "verified": true, "source": "omron-b3f, page 1, List of Models: B3F-1000, plunger color Ivory"},
+   "height_mm": {"value": 4.3, "verified": true, "source": "omron-b3f, page 4, Dimensions, 6 x 6 mm Models, B3F-1000, side view: 4.3 +-0.2, from the seat to the plunger's top (B3F-1020 and others are 5)"},
+   "body_height_mm": {"value": 3.4, "verified": true, "source": "omron-b3f, page 4, Dimensions, 6 x 6 mm Models, side view: 3.4 +-0.4 (the page's note: unless otherwise specified), from the seat to the body's top"}
   },
   "conventions": {
    "corner_dimple_from_center_mm": 2.2,

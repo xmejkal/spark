@@ -42,6 +42,11 @@ class TheTactileButtonFamilyTest(unittest.TestCase):
     def test_the_joined_pins_are_4_3_and_2_1(self):
         self.assertEqual(part_families.read_families()[BUTTON].fact("joined_pins"), [["1", "2"], ["3", "4"]])
 
+    def test_its_heights_are_the_b3f_1000_s_side_view(self):
+        """P1893: the 3D view stands the button on these: the plunger's top 4.3 and the body's top 3.4 above the seat."""
+        family = part_families.read_families()[BUTTON]
+        self.assertEqual([family.fact(name) for name in ("height_mm", "body_height_mm")], [4.3, 3.4])
+
 
 class TheButtonRecordsPicturePinsTest(unittest.TestCase):
     """The record's `picture_pin_names` sends each pair that the datasheet joins to a pair that Wokwi's part joins."""
@@ -102,6 +107,10 @@ class TheLedFamilyTest(unittest.TestCase):
         self.assertEqual(facts, [5.0, 5.9, 2.54, 0.5])
         self.assertEqual((self.FAMILY.drawing, sorted(self.FAMILY.parameters)), ("round-led", ["lens_color"]))
 
+    def test_its_heights_are_the_side_view_s(self):
+        """P1893: the 3D view stands the LED on these: 8.6 from the flange's back to the lens's top, the flange 1.0 thick."""
+        self.assertEqual([self.FAMILY.fact(name) for name in ("height_mm", "flange_thickness_mm")], [8.6, 1.0])
+
     def test_the_flat_is_on_the_cathode_and_unverified_with_its_reason(self):
         flat = self.FAMILY.facts["flat_side"]
         self.assertEqual((flat["value"], flat["verified"]), ("cathode", False))
@@ -109,6 +118,43 @@ class TheLedFamilyTest(unittest.TestCase):
 
     def test_its_red_lens_has_three_stops(self):
         self.assertEqual(len(self.FAMILY.conventions["lens_colors"]["red"]["stops"]), 3)
+
+
+class TheFamilySizesTest(unittest.TestCase):
+    """P1893: `sizes()`, a family's `_mm` facts as the scene carries them (a verified value, else None), and
+    `conventions_mm()`, its `_mm` drawing choices, for the 3D view's shapes."""
+
+    FAMILIES = part_families.read_families()
+
+    def test_the_led_s_sizes_are_its_verified_mm_facts(self):
+        self.assertEqual(self.FAMILIES[LED].sizes(), {"lens_diameter_mm": 5.0, "flange_diameter_mm": 5.9, "lead_spacing_mm": 2.54,
+                                                      "lead_size_mm": 0.5, "height_mm": 8.6, "flange_thickness_mm": 1.0})
+
+    def test_the_led_s_conventions_are_its_mm_numbers_only(self):
+        """`lead_opacity` (0.5) is a number whose name does not end in _mm, and `lens_colors` is no number."""
+        self.assertEqual(self.FAMILIES[LED].conventions_mm(), {"flat_from_center_mm": 2.5})
+
+    def test_the_resistor_s_conventions_hold_its_band_places(self):
+        self.assertEqual(self.FAMILIES[RESISTOR].conventions_mm(), {"lead_spacing_mm": 15.24, "band_centers_mm": [-2.5, -1.4, -0.5, 2.175],
+                                                                     "band_width_mm": 0.5, "band_outline_mm": 0.05})
+
+    def test_no_family_names_one_word_as_a_size_and_a_convention(self):
+        """P1893 (review A2): the 3D look merges the two, so a shared name would hide one; none is shared."""
+        self.assertEqual({family_id: sorted(set(family.sizes()) & set(family.conventions_mm())) for family_id, family in self.FAMILIES.items()},
+                         {RESISTOR: [], LED: [], BUTTON: []})
+
+    def test_a_null_fact_stays_a_key_with_none(self):
+        family = _family(lambda block: block["facts"].update(x_mm={"value": None, "verified": False, "source": "yageo-cfr, page 3"}))
+        self.assertIsNone(family.sizes()["x_mm"])
+        self.assertIn("x_mm", family.sizes())
+
+    def test_an_unverified_value_is_never_a_size(self):
+        family = _family(lambda block: block["facts"].update(x_mm={"value": 1.6, "verified": False, "source": "yageo-cfr, page 3"}))
+        self.assertIsNone(family.sizes()["x_mm"])
+
+    def test_a_verified_mm_fact_in_words_is_no_size(self):
+        family = _family(lambda block: block["facts"].update(x_mm={"value": "1.6", "verified": True, "source": "yageo-cfr, page 3"}))
+        self.assertIsNone(family.sizes()["x_mm"])
 
 
 class TheRecordFamilyTest(unittest.TestCase):
