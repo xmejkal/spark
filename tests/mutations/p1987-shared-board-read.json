@@ -20,8 +20,8 @@
  {
   "file": "tools/board.py",
   "name": "P1987: a close says nothing of its cost (test_board.TheWholeBoardTest)",
-  "find": "    code = _close_main(args, today, spent)\n    _say_cost(spent)",
-  "replace": "    code = _close_main(args, today, spent)"
+  "find": "    finally:  # a day-close POST that raised still says what the reads cost\n        _say_cost(spent)",
+  "replace": "    finally:  # a day-close POST that raised still says what the reads cost\n        pass"
  },
  {
   "file": "tools/board.py",
