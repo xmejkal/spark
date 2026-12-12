@@ -124,5 +124,11 @@
   "name": "P1892: a body narrower than its holes is drawn (test_surface_record: a body narrower than the holes stops the plan)",
   "find": "record.width_mm * surface_record.PX_PER_MM < max(xs) - min(xs)",
   "replace": "record.width_mm * surface_record.PX_PER_MM < 0"
+ },
+ {
+  "file": "scripts/spark/records/record_kind.py",
+  "name": "P1892: an unknown part's message offers the boards of holes as parts (test_parts.AnUnknownPartOffersNoBoardOfHolesTest)",
+  "find": "if not but_kinds or kind(path) not in but_kinds)",
+  "replace": ")"
  }
 ]

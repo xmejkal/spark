@@ -4635,5 +4635,19 @@ class AnOwnSocketIsAFactWithItsSourceTest(unittest.TestCase):
         self.assertEqual((code, record["own_socket"]["verified"], "own_socket" in left), (0, True, False), said["problems"])
 
 
+
+class AnUnknownPartOffersNoBoardOfHolesTest(unittest.TestCase):
+    """P1892, the coordinator's decision: a board of holes is a surface, never a part placed on one, so the ids offered for
+    an unknown part leave out every kind of part_facts.BOARDS_OF_HOLES, as ModuleShapeSource.find_shape declines them."""
+
+    def test_the_offered_ids_hold_the_parts_and_no_breadboard_or_perfboard(self):
+        with in_store(Path(tempfile.mkdtemp())), self.assertRaises(part_records.PartError) as refused:
+            part_records.load("no-such-part")
+        offered = str(refused.exception).split("available: ", 1)[1].split(", ")
+        self.assertIn("tactile-button", offered)
+        self.assertNotIn("pololu-4000", offered)
+        self.assertNotIn("dfrobot-fit0193", offered)
+
+
 if __name__ == "__main__":
     unittest.main()
