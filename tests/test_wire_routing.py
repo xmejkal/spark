@@ -346,9 +346,8 @@ class TheWeightsTest(unittest.TestCase):
     def test_a_routing_stops_each_search_at_its_own_budget(self):
         # 5 jumpers, 3 tries each, each stopped after its one state
         routing = self.routing(wire_routing.TrackWeights(budget=1))
-        # P2029: a jumper with no way is searched again past the body, so 30 searches of one state each
         self.assertEqual((routing.expanded, routing.cut_short, {path.fallback for path in routing.paths.values()}),
-                         (30, 30, {"no_way"}))
+                         (15, 15, {"no_way"}))
 
     def test_the_rings_read_the_routing_s_own_clearance(self):
         # at 7.0 px the diagonal cells (6.79 px) join the 4 plus cells, on every on-grid end of the FireBeetle board
