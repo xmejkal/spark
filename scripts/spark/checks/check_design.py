@@ -14,7 +14,7 @@ from spark.checks.checked_folder import CheckedFolder
 from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation
 from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS, SKIPPED
 from spark.core.renderers import JsonDocument
-from spark.core.result import Finding, NextStep, OperationResult
+from spark.core.result import Finding, OperationResult
 from spark.core.text_guards import plural
 from spark.core.zone_time import stamp
 from spark.firmware.firmware_check import check_step
@@ -301,12 +301,6 @@ def record_lines(findings, results, unmeasured):
     clean = [result for result in results if result["check"] not in named and result["status"] != SKIPPED]
     count = ([CLEAN_LINE % len(clean)] if clean else []) + ([RESTING_PART % unmeasured] if unmeasured else [])
     return lines + ([", ".join(count)] if count else []) + ([NOT_ASKED_LINE % ", ".join(skipped)] if skipped else [])
-
-
-def design_step(project, why):
-    """The step that runs the design checks on the whole project (P1790): op check-design, the project made absolute, reads and writes the check
-    record. Claude runs it, so it needs no person and no yes. `why` is the flow's reason."""
-    return NextStep(CheckDesign.name, ["--project", str(Path(project).absolute())], why, (READS, WRITES), False, False)
 
 
 class CheckDesign(Operation):

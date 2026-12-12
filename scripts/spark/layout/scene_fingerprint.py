@@ -2,7 +2,8 @@
 The scene's fingerprint (P1579): the sha256 of what show-layout draws a scene from, so a frontend that holds a scene asks again
 with `--seen FINGERPRINT` and is told the scene is current, with no plan made. The inputs are the layout record (its history
 too), the files that the surface's kind names (`SurfaceKind.input_files`), the kind's name and the view: the surface, the holes, the
-picture and the settings of the run. The kind's files include every layer of part and board records, which the design loader reads (`planned_layout.PLAN_INPUTS`), and the brief, whose name is in the title.
+picture and the settings of the run. The kind's files include every layer of part and board records, which the design loader reads (`planned_layout.PLAN_INPUTS`), the three
+files of spark's data/ that the scene reads (part-families.json, breadboards.json, wokwi-geometry.json, P1893), and the brief, whose name is in the title.
 
     SceneFingerprint.of(project, kind, surface, view, chosen)  ->  a 64-digit hex string, or None when a file cannot be read
     SceneFingerprint.unless_finding(fingerprint, findings)     ->  the fingerprint of an answer with no finding, else None (P1577)

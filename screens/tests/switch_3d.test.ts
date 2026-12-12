@@ -192,6 +192,24 @@ describe("wireSwitch3d", () => {
   });
 });
 
+describe("a part whose size is not known lies flat and says so (P1893)", () => {
+  test("the LED with no height is named in the flat sentence, by the sheet's name", () => {
+    const parts = shell();
+    const unsized = { ...flatBoard, parts: flatBoard.parts!.map((part) =>
+      part.id === "LedRed5mm" ? { ...part, family: { ...part.family!, sizes: { ...part.family!.sizes, height_mm: null } } } : part) };
+    wire(parts, unsized, null, fake().renderer);
+    expect(parts.caption.textContent).toContain("Flat: Kingbright L-7113ID 5 mm red LED.");
+  });
+
+  test("a resistor with three band centres for its four bands lies flat and is named, never drawn wrong (review R2)", () => {
+    const parts = shell();
+    const short = { ...flatBoard, parts: flatBoard.parts!.map((part) =>
+      part.id === "R1" ? { ...part, family: { ...part.family!, conventions: { ...part.family!.conventions, band_centers_mm: [-2.5, -1.4, -0.5] } } } : part) };
+    wire(parts, short, null, fake().renderer);
+    expect(parts.caption.textContent).toBe("Turn. Flat: R1. Board flat. Wires flat.");
+  });
+});
+
 describe("the caption says what lies flat (P1891)", () => {
   test("a layout with no jumper has no wire sentence, before a step and at the last", async () => {
     const bare = { ...flatBoard, joins: [] }; // P1892: on the flat copy

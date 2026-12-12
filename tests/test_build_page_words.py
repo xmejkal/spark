@@ -37,6 +37,13 @@ class StageWordsTest(unittest.TestCase):
         words = stage_words(Stage("simulation", OK, "5 wire(s) in the diagram\n           what it cannot show (3):\n  x: y"))
         self.assertEqual(words, {"detail_on_page": "the simulator's files are written; no simulation ran; things it cannot show: 3"})
 
+    def test_an_ok_simulation_row_keeps_its_notes_P1854(self):
+        detail = ("5 wire(s) in the diagram\n           no serial monitor is wired in the diagram\n           what it cannot show (1):"
+                  "\n             led: no light\n           the kept diagram could not be used\n           converter: one warning")
+        self.assertEqual(stage_words(Stage("simulation", OK, detail))["detail_on_page"],
+                         "the simulator's files are written; no simulation ran; things it cannot show: 1; a test cannot read what the "
+                         "board prints; the kept diagram could not be used; converter: one warning")
+
     def test_a_stopped_stage_gets_the_fallback_alone(self):
         for status in (COULD_NOT_RUN, PROBLEMS):
             self.assertEqual(stage_words(Stage("simulation", status, "no tool", "tool_missing")), FALLBACK)

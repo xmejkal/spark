@@ -473,9 +473,6 @@ SCENARIO_WHY = ("The person runs it in their own terminal, with a Wokwi CI token
                 "minutes, so ask before each run.")
 #: Why the step names the placeholder scenario: no scenario is written yet, so Claude writes it first.
 SCENARIO_FIRST_WHY = "Claude first writes the scenario from the person's words, in place of <name>. " + SCENARIO_WHY
-#: Why the look is the deploy's step (P1034): the person wires and plugs the board in first.
-LOOK_WHY = ("The person wires the breadboard and plugs the board into USB first. The look reads the board, and the board "
-            "restarts while it is read.")
 #: A build that skipped its simulation only because Wokwi has no model of the board (P1207), or an older record that
 #: stopped there alone, is counted as done (the PO, 2026-11-21), and this says why.
 NO_SIMULATION_NOW = "No simulation: Wokwi has no model of this board. You test it on the real board."

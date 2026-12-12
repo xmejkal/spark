@@ -186,7 +186,8 @@ def walk(tree, run=subprocess.run, firmware=FIRMWARE):
             with open(log, "w") as said:
                 server = subprocess.Popen([str(venv.venv_python()), "-m", "spark_mcp", "--web", "--project", str(project), "--port", str(port),
                                            "--url-file", str(url_file), "--log-level", "info"], stdout=said, stderr=said, text=True, cwd=str(tree),
-                                          env=dict(env, PYTHONPATH=str(tree / "servers" / "mcp"), BROWSER="true"), start_new_session=True)
+                                          env=dict(env, PYTHONPATH=os.pathsep.join([str(tree / "servers" / "mcp"), str(tree / "tests" / "fake_modules")]), BROWSER="true"),  # the fakes: the walk never reaches a board on USB
+                                          start_new_session=True)
             for _ in range(START_WAIT * 5):
                 if server.poll() is not None or (url_file.is_file() and url_file.read_text().endswith("\n")):
                     break

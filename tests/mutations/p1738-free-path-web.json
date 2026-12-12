@@ -12,10 +12,10 @@
   "replace": "if checks_reading.is_current_ok("
  },
  {
-  "file": "scripts/spark/flow/phase_steps.py",
+  "file": "scripts/spark/firmware/free_path.py",
   "name": "P1738: an image older than the firmware names no image step (test_flow.TheNextOnlyStepTest.test_an_image_older_than_the_firmware_names_the_image_step_after_a_current_check)",
-  "find": "if not image.is_file() or fact == flow_codes.IMAGE_OLDER:",
-  "replace": "if not image.is_file() or fact == flow_codes.IMAGE_TESTED:"
+  "find": "if not image.is_file() or older:",
+  "replace": "if not image.is_file():"
  },
  {
   "file": "scripts/spark/flow/guide.py",
@@ -90,7 +90,7 @@
   "replace": "this.values = valuesOf(this.schema(), raw);"
  },
  {
-  "file": "scripts/spark/flow/phase_steps.py",
+  "file": "scripts/spark/firmware/free_path.py",
   "name": "P1738: once the checks and the image stand the free steps offer the dry run again, not the look (test_flow.TheNextOnlyStepTest.test_the_free_step_is_the_first_of_the_checks_the_image_and_the_dry_run_that_is_not_done_yet)",
   "find": "    return [look_first_step(project, True),\n            NextStep(",
   "replace": "    return [NextStep("
