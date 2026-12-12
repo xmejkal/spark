@@ -16,6 +16,7 @@ from spark.core.outcomes import COULD_NOT_RUN
 from spark.design import built_circuit
 from spark.design import loader
 from spark.layout import layout_edits, surface_record
+from spark.layout.surface import Surface
 from spark.records import store
 from spark.sourcing import part_facts, part_records
 from spark.breadboard import bench_changes
@@ -153,13 +154,35 @@ def load_drawing_inputs(read):
     geometry, catalog = load_part_inputs(read)
     if geometry.part(catalog[wiring_steps.THE_BOARD].type).get("full_surface"):
         geometry = geometry.with_surface(drawing.BreadboardSurface.load_full())
-    surface = copy.copy(geometry.surface)
-    surface.record = record = record_of(surface.type, read.built.project)
-    xs, ys = [hole.x for hole in surface.holes], [hole.y for hole in surface.holes]
+    board = copy.copy(geometry.surface)
+    board.record = record = record_of(board.type, read.built.project)
+    board = with_record_rails(board)
+    xs, ys = [hole.x for hole in board.holes], [hole.y for hole in board.holes]
     if record and (record.width_mm * surface_record.PX_PER_MM < max(xs) - min(xs)
                    or record.height_mm * surface_record.PX_PER_MM < max(ys) - min(ys)):
         raise surface_record.broken(record.id, "its body_mm is smaller than the span of the holes it is drawn round")
-    return geometry.with_surface(surface), catalog
+    return geometry.with_surface(board), catalog
+
+
+def with_record_rails(board):
+    """The breadboard `board` with its rails where its record puts them (P2029, `rails_mm`): the nearer rail of each pair
+    `rails_from_row_mm` from the outer row of terminal holes (a above, j below), the other one pitch further out. A copy,
+    or `board` itself when its record holds no rails' place. Each rail hole keeps its name, x, group and cell, the cell that
+    Wokwi's px gave it: the router rounds the px itself, and nothing else reads a rail hole's cell (a pin takes only a
+    terminal hole). On the result a rail's row can lie on an odd cell of the router's grid, a track."""
+    if not (board.record and board.record.rails_from_row_mm):
+        return board
+    rail_y = {hole.group: hole.y for hole in board.holes if hole.group in board.rails}
+    outer = {"t": (min(hole.y for hole in board.terminal), -1), "b": (max(hole.y for hole in board.terminal), 1)}
+    moved = {}
+    for side, (row_y, away) in outer.items():
+        pair = sorted((rail for rail in rail_y if rail[0] == side), key=lambda rail: abs(rail_y[rail] - row_y))
+        offset = board.record.rails_from_row_mm * surface_record.PX_PER_MM
+        moved.update({rail: round(row_y + away * (offset + place * board.pitch), 2) for place, rail in enumerate(pair)})
+    copied = copy.copy(board)
+    holes = [hole._replace(y=moved[hole.group]) if hole.group in moved else hole for hole in board.holes]
+    Surface.__init__(copied, holes, pin_holes=board.pin_holes)
+    return copied
 
 
 def record_of(surface_type, project):

@@ -18,11 +18,12 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import suite_temp  # noqa: E402,F401
+import test_wire_routing  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.breadboard import board_marks, label_measure, sheet  # noqa: E402
+from spark.breadboard import board_marks, breadboard_kind, drawing, label_measure, planned_layout, sheet, wire_pills, wire_routing  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
 from spark.layout import surface_record  # noqa: E402
 from spark.sourcing import part_records  # noqa: E402
@@ -122,6 +123,91 @@ class TheProjectsCopyTest(unittest.TestCase):
             sheet._plan_layout(sheet._read_build(folder / "requirements.json"))
         self.assertEqual(refused.exception.code, "surface_record_broken")
         self.assertIn("pololu-4000", str(refused.exception))
+
+
+class TheRailsAndWiresInsideTest(unittest.TestCase):
+    """P2029 (#2876), on the LED project: the rails lie where Pololu's drawing puts them (6.7 mm from rows a and j, then one
+    pitch further), the router's grid ends strictly inside the body, and so no wire leaves the board or covers a rail's line."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.layout, cls.bodies, _ = test_wire_routing.routed("button-light-xiao")
+        cls.surface = cls.layout.geometry.surface
+        cls.marks = board_marks.BoardMarks(cls.surface, board_marks.BoardPalette.load().sizes, label_measure.PxLabelMeasure(7))
+        cls.obstacles = cls.marks.obstacles(cls.bodies)
+        cls.box = cls.marks.box()
+        cls.routings = {member: planned_layout.TRACK_ROUTER_OF[member].routing(cls.layout, cls.obstacles)
+                        for member in planned_layout.TRACK_ROUTINGS}
+
+    def test_the_rails_lie_where_the_drawing_puts_them(self):
+        rails = {hole.group: hole.y for hole in self.surface.holes if hole.group in self.surface.rails}
+        for rail, y in {"tp": 16.08, "tn": 25.68, "bp": 181.92, "bn": 191.52}.items():
+            self.assertAlmostEqual(rails[rail], y, delta=0.01, msg=rail)
+        # derived from 6.7 mm + 2.54 mm and the body centred on the holes, never printed on the drawing: 3.29 mm
+        self.assertAlmostEqual((rails["tp"] - self.box.top) / surface_record.PX_PER_MM, 3.29, delta=0.01)
+        self.assertAlmostEqual((self.box.bottom - rails["bn"]) / surface_record.PX_PER_MM, 3.29, delta=0.01)
+
+    def test_the_rail_holes_keep_their_cells(self):
+        # Wokwi's px gave bp and bn the cells 18 and 19; the move leaves them (the router rounds px itself, and nothing
+        # else reads a rail hole's cell), so a fresh rounding of the moved y (17 and 18) is not what they hold
+        board = drawing.WokwiGeometry.load().surface
+        cells = {hole.name: hole.cell for hole in board.holes}
+        self.assertEqual({hole.name: hole.cell for hole in self.surface.holes}, cells)
+        self.assertEqual({cells["bp.1"][1], cells["bn.1"][1]}, {18, 19})
+
+    def test_the_63_column_board_keeps_its_rails_and_its_reach(self):
+        layout, bodies, routing = test_wire_routing.routed("walk-c6")
+        surface = layout.geometry.surface
+        self.assertIsNone(surface.record)
+        self.assertEqual({hole.group: hole.y for hole in surface.holes if hole.group in surface.rails},
+                         json.loads((ROOT / "data" / "breadboards.json").read_text())["full"]["rails_y"])
+        self.assertLessEqual(routing.grid.low[0], -5)
+
+    def test_every_wire_point_lies_inside_the_body_with_every_routing(self):
+        # the points, not the stroke: a point strictly inside can still have its 2 px under-stroke reach 0.45 px past the edge
+        for member, routing in self.routings.items():
+            for step, path in routing.paths.items():
+                for x, y in path.points:
+                    with self.subTest(member=member, step=step, point=(x, y)):
+                        self.assertTrue(self.box.left < x < self.box.right and self.box.top < y < self.box.bottom)
+
+    def test_no_wire_covers_a_rail_s_line(self):
+        reach = wire_pills.WIRE_SIZES_PX.under_stroke / 2 + board_marks.BoardPalette.load().sizes["rail_line"] / 2
+        for member, routing in self.routings.items():
+            for step, path in routing.paths.items():
+                for (x1, y1), (x2, y2) in test_wire_routing.pieces(path.points):
+                    if y1 != y2:
+                        continue
+                    for rail, _, line_y, left, right in self.marks.rail_lines():
+                        with self.subTest(member=member, step=step, rail=rail):
+                            self.assertFalse(abs(y1 - line_y) < reach and min(x1, x2) < right and max(x1, x2) > left)
+
+    def test_every_rail_hole_s_leg_reaches_a_track(self):
+        # after the move a rail's row lies on an odd cell, a track, so its leg lands one cell off it on an even one; the run
+        # that the wire turns onto from its first piece is on a track nonetheless
+        for member, routing in self.routings.items():
+            for jumper in self.layout.jumpers:
+                path = routing.paths[jumper.step]
+                for hole, corner in ((jumper.one, path.points[1:2]), (jumper.other, path.points[-2:-1])):
+                    if hole.group in self.surface.rails and len(path.points) > 2:
+                        with self.subTest(member=member, step=jumper.step, hole=hole.name):
+                            self.assertEqual(routing.grid.cell(*corner[0])[1] % 2, 1)
+
+    def test_a_wire_with_no_way_inside_is_not_drawn_and_named(self):
+        scene = planned_layout.scene_maker_for(planned_layout.ONE_PASS).make(self.layout)
+        paths = {one.jumper.step: one.path for one in scene.jumpers}
+        self.assertEqual((paths[5].fallback, paths[5].points), (wire_routing.NO_WAY, ()))
+        found = breadboard_kind.NoWayJumpers(scene).findings()
+        self.assertEqual([finding.code for finding in found], ["join_no_way"])
+
+    def test_the_grid_ends_one_cell_inside_the_body(self):
+        grid = self.routings[planned_layout.ONE_PASS].grid
+        for cell, step in ((grid.low, 1), (grid.high, -1)):
+            for axis in (0, 1):
+                inside, past = list(cell), list(cell)
+                past[axis] -= step
+                self.assertFalse(grid.outside(tuple(inside)), cell)
+                self.assertTrue(grid.outside(tuple(past)), cell)
 
 
 if __name__ == "__main__":

@@ -5,8 +5,11 @@ each view draws the scene it made.
 
 The grid (`TrackGrid`) has a cell every half a pitch, from the first column and row a. A hole lies on an even cell. A
 track is an odd line: a horizontal track lies half a pitch off a row of holes, a vertical one half a pitch off a column,
-so two wires on two tracks are one pitch apart. The grid reaches past the board on each side (left of column 1, above
-the top numbers and below the bottom ones), so a wire can go round a part that reaches the board's end. A cell within
+so two wires on two tracks are one pitch apart. A board with a record (P2029) puts its rails where the drawing does,
+and then a rail's row can lie on an odd cell, a track: the leg of a rail hole still lands on a cell one off it, and the
+run it turns onto is a track. The grid reaches past the board on each side (left of column 1, above the top numbers and
+below the bottom ones), so a wire can go round a part that reaches the board's end. On a board with a record it ends
+inside the body instead (P2029): a wire with no way inside is NO_WAY, never drawn off the board. A cell within
 half a pitch of a part's body or of a printed letter or number is blocked. A run beside a rail's line costs
 `beside_a_line` more.
 
@@ -116,7 +119,8 @@ class TrackGrid:
     """
     Value: the half-pitch grid of one drawing. `cell(x, y)` and `point(cell)` turn px into cells and back. `free(cell)`
     is False on a hole, inside a body or a mark grown by half a pitch, or past the grid's extent, which is the board and
-    every body with OUTER_TRACKS tracks round them. `rail_holes` is {cell: the rail's hole} of each hole of a rail, which a
+    every body with OUTER_TRACKS tracks round them, or, on a surface with a record, the cells strictly inside the board's
+    body (P2029). `rail_holes` is {cell: the rail's hole} of each hole of a rail, which a
     rail-crossing wire may pass over. `beside_a_line(cell)` is True within half a pitch of a rail's line,
     and `outside(cell)` off the board's body.
     """
@@ -133,6 +137,9 @@ class TrackGrid:
         reach = (2 * self.OUTER_TRACKS + 1) * self.step
         self.low = self._cells(min(box.left for box in boxes) - reach, min(box.top for box in boxes) - reach, math.floor)
         self.high = self._cells(max(box.right for box in boxes) + reach, max(box.bottom for box in boxes) + reach, math.ceil)
+        if surface.record:
+            self.low = tuple(cell + 1 for cell in self._cells(board.left, board.top, math.floor))
+            self.high = tuple(cell - 1 for cell in self._cells(board.right, board.bottom, math.ceil))
         self.holes = {self.cell(hole.x, hole.y) for hole in surface.holes}
         self.rail_holes = {self.cell(hole.x, hole.y): hole for hole in surface.holes if hole.group in surface.rails}
         self.blocked = set().union(*[self._within(box, self.step) for box in self.bodies + list(marks)])
