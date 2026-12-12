@@ -134,6 +134,8 @@ class TheSlowMarkTest(unittest.TestCase):
             ("test_mutate.py", "TheTiersTest"),
             ("test_needs.py", "test_a_catalog_pick_whose_name_would_end_the_board_s_comment_is_built_with_it_inert"),
             ("test_tabbed_page.py", "test_the_real_tsci_exports_a_circuit"),
+            ("test_wire_routing.py", "test_a_layout_with_nothing_undrawn_routes_once"),
+            ("test_wire_routing.py", "test_the_e_paper_on_the_c6_draws_every_jumper"),
             ("test_xiao_record.py", "TheLibraryXiaoBuildsAButtonAndAnLedTest"),
         ])
         for file, name, reason in marks:

@@ -26,11 +26,17 @@
     <button type="button" data-view3d="off" aria-pressed="true">2D</button>
     <button type="button" data-view3d="on" aria-pressed="false" aria-describedby="reason3d">3D</button>
   </div>
+  <div id="focus" role="group" aria-label="Step view" data-no-veil="This step already shows the whole board." hidden>
+    <button type="button" data-focus="step" aria-pressed="true" aria-describedby="reasonFocus">This step</button>
+    <button type="button" data-focus="whole" aria-pressed="false" aria-describedby="reasonFocus">Whole board</button>
+  </div>
+  <p id="reasonFocus" hidden></p>
   <p id="reason3d" hidden></p>
 </header>
 <p id="strip" role="status" hidden></p>
 <p id="words" class="words" aria-live="polite" data-unsafe="Not drawn: the picture holds something spark does not draw (a script, a handler, a link or an element outside spark's own pictures)."></p>
 <div id="sheet" data-pick-label="Pick a part" data-grab-label="Drag to lay this trail through another pad." data-enter-label="Enter to move." data-back-label="Show the back face to move a trail." data-checking-label="Through {pad}, checking" data-failed-label="Could not check this pad: the chat did not pass the call to spark." data-hole-grab-label="Drag a pin or a jumper's end to a hole." data-hole-enter-label="Enter to move the picked part." data-hole-last-label="Go to the last step to move a part." data-hole-again-label="A new move replaces the one shown." data-hole-holding-label="Holding {part} by pin {pin}. Over {hole}: checking. Arrows move it, Enter drops it, Esc puts it back." data-hole-checking-label="Hole {pad}, checking" data-hole-failed-label="Could not check this hole: the chat did not pass the call to spark."></div>
+<p id="undrawn" hidden></p>
 <div id="stage3d" hidden>
   <div id="view3d">
     <div id="canvas3d" data-label="The breadboard in 3D. Drag to turn it."></div>

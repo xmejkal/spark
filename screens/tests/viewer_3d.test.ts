@@ -5,7 +5,7 @@ import { BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, type QuadraticBe
 import { board3dOf, BOARD_THICKNESS_MM, step3dAt, WIRE_RISE_MM } from "../src/board_3d";
 import { sceneOf } from "../src/scene";
 import { VEIL } from "../src/step_veil";
-import { buildBoard, buildParts, DIM_3D, labelOf, light, trimPlate } from "../src/viewer_3d";
+import { buildBoard, buildParts, DIM_3D, labelOf, light, outlined, trimPlate } from "../src/viewer_3d";
 
 const scene = sceneOf(JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light-xiao.scene.json"), "utf8")));
 const board = board3dOf(scene)!;
@@ -103,6 +103,27 @@ describe("light (P1948)", () => {
     expect(colourOf(tubes(world)[0])).toBe(mixed);
     light(world, step3dAt(scene, 9, true, 9)); // a preview's last step lights nothing: all colours back
     expect(tubes(world).map(colourOf)).toEqual(base);
+  });
+
+  test("P1949: in Whole board nothing is mixed toward the veil, and the next dim step mixes again and puts the base back after", () => {
+    const world = made();
+    const base = tubes(world).map(colourOf);
+    light(world, step3dAt(scene, 6, false, 9), false);
+    expect(tubes(world).map(colourOf)).toEqual(base);
+    light(world, step3dAt(scene, 6, false, 9));
+    expect(colourOf(tubes(world)[0])).not.toBe(base[0]);
+    light(world, step3dAt(scene, 6, false, 9), false);
+    expect(tubes(world).map(colourOf)).toEqual(base);
+  });
+
+  test("P1949: outlined() names the visible jumpers and parts that the step's spotlight lights, in both views, and nothing without a spotlight", () => {
+    const world = made();
+    light(world, step3dAt(scene, 6, false, 9));
+    expect(outlined(world, step3dAt(scene, 6, false, 9)).map((o) => o.userData.step)).toEqual([6]);
+    light(world, step3dAt(scene, 3, false, 9));
+    expect(outlined(world, step3dAt(scene, 3, false, 9)).map((o) => o.userData.part)).toEqual(["LedRed5mm"]);
+    expect(outlined(world, step3dAt(scene, 1, false, 9))).toEqual([]);
+    expect(outlined(world, step3dAt(scene, 9, true, 9))).toEqual([]);
   });
 
   test("one material on two meshes keeps its first base colour", () => {

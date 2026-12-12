@@ -199,6 +199,7 @@ MAY_READ = {
     "planned_layout.TRACK_ROUTER_OF": STRUCTURE + " (P1587: each member's router is the one scene_maker_for hands to the scene maker)",
     "planned_layout.DEFAULT_TRACK_ROUTING": PINNED + " (P1587: the default stays rail-crossing, written as a literal)",
     "breadboard_kind.TRACK_ROUTING_MEANS": AGREEMENT + ": the setting's sentence against each member's name (P1587)",
+    "wire_routing.NO_WAY": STRUCTURE + " (P1717: a stand-in router marks steps undrawn with the router's own marker, so the scene's line is tested for one and for two undrawn steps)",
     "wire_routing.BUS_TOGETHER_WEIGHTS": PINNED + " (P1587: the finding's 4 and 6 as literals, and the router that carries them)",
     "wiring_steps.THE_BOARD": "the name a component has, used to find the board among the parts: vocabulary, not a value",
     "tool_python.TOOL_PYTHONS": "the one finder the code under test reads: a test sets its reader and empties what it kept, and never takes it as its expectation (P1264)",

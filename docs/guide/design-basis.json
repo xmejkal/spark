@@ -854,6 +854,7 @@
     "join_edits",
     "view_box",
     "svg",
+    "undrawn",
     "fingerprint",
     "before_power",
     "history"
