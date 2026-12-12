@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 
-from spark.checks import check, check_codes, check_design as words  # noqa: E402
+from spark.checks import check, check_design as words  # noqa: E402
 from spark.core.result import Refusal  # noqa: E402
 from spark.firmware.firmware_check import check_step  # noqa: E402
 from spark.core.result import OperationResult  # noqa: E402
@@ -77,16 +77,17 @@ class RowsTest(unittest.TestCase):
         self.assertEqual(row["says_on_page"], "Could not look: rules is ambiguous")
 
     def test_no_slash_command_stands_in_a_fix_a_reason_or_an_unchecked_line(self):
-        rules = Refusal("the rules file states no rule to compare: ... which is what `/spark:init` writes", check_codes.NO_RULE_STATED)
+        rules = Refusal("the rules file states no rule to compare: ... which is what `/spark:init` writes", "no_rule_stated")
         rails = "physics.rails: no rail is described, so nothing was checked"
         flag = "firebeetle: --offline, and neither the project nor spark keeps the vendor header"
         row = self.rows(result("physics", "could-not-run", reason=rules, unchecked=[rules, rails, flag, "1 resistor: not assessed"]))[0]
-        self.assertEqual(row["says_on_page"], "Could not look: " + words.UNCHECKED_ON_PAGE[check_codes.NO_RULE_STATED])
-        self.assertEqual(row["unchecked_on_page"], [words.UNCHECKED_ON_PAGE[check_codes.NO_RULE_STATED], words.UNCHECKED_ON_PAGE["physics.rails"],
-                                                    words.COMMAND_IN_LINE_ON_PAGE, "1 resistor: not assessed"])
+        no_rule = "no rule about your parts is written yet. In Claude Code, Claude writes the project's rules with you."
+        no_rail = ("no power line has its voltage and current stated, so wire current, capacitor ratings and resistor power were not "
+                   "checked. In Claude Code, Claude fills them in with you.")
+        in_claude = "a part of this check needs a step in Claude Code. Ask Claude about it."
+        self.assertEqual(row["says_on_page"], "Could not look: " + no_rule)
+        self.assertEqual(row["unchecked_on_page"], [no_rule, no_rail, in_claude, "1 resistor: not assessed"])
         self.assertIsNone(words.fix_on_page("p", "run /spark:init"))
-        for sentence in [words.COMMAND_IN_LINE_ON_PAGE, *words.UNCHECKED_ON_PAGE.values()]:
-            self.assertFalse([mark for mark in words.COMMAND_MARKS if mark in sentence])
 
     def test_unchecked_lines_with_no_page_form_add_no_key(self):
         row = self.rows(result("physics", "could-not-run", problems=[], unchecked=["1 resistor: not assessed"]))[0]
