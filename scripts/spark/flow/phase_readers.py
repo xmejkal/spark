@@ -94,12 +94,6 @@ def read_requirements(project):
         raise store.StoreError("%s is not JSON (%s)", path, broken, code=records_codes.RECORD_FILE_BROKEN)
 
 
-def read_built_from(project):
-    """The requirements the last finished build was built from (`dist/board/built-from.json`), or None when it recorded none
-    or the file cannot be read: either way the sheet is not from the requirements now."""
-    return (sheet_reading.built_from(project) or {}).get("requirements")
-
-
 def makes_stale(project, kind):
     """The phases an offer of `kind` can make out of date in `project`: those of `flow_codes.MAKES_STALE` that hold
     something now (`HELD_FILES`). A phase that holds nothing cannot go out of date."""
