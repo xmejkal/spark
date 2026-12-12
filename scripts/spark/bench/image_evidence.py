@@ -441,7 +441,7 @@ class NoSimulationEvidence(ImageEvidence):
     # --- MVP --- P436: a board record that cannot be read is a sentence (evidence_refuses), not a missing tool
     def _why_board_build_unknown(self, image):
         try:
-            image_builder.board_build(self.project)
+            tool_finder.board_build(self.project)
         except tool_finder.ToolError as cannot:
             return str(cannot_check(image.path.name, cannot))
         return None
@@ -460,7 +460,7 @@ class NoSimulationEvidence(ImageEvidence):
         except (OSError, ValueError) as cannot:  # image_builder's errors, FilesystemError too (P689)
             return str(cannot_check(image.path.name, cannot))
         if held != built:
-            build, entry = image_builder.build_entry(self.project)
+            build, entry = tool_finder.build_entry(self.project)
             own = image_builder.own_build_hint_for(self.project, build, entry and entry[0])
             return text_guards.flat_line("%s " + DOES_NOT_MATCH + " as it is now (firmware/, the board's MicroPython or "
                                          "how spark builds images changed since): " + BUILD_IMAGE_HINT + ("\nOr, %s" if own else ""), image.path.name,

@@ -78,7 +78,7 @@
   "replace": "            if here is not None:"
  },
  {
-  "file": "scripts/spark/records/tool_finder.py",
+  "file": "scripts/spark/records/setup_report.py",
   "name": "I5: status hides a version other than the pin",
   "find": "                                for field, here, pinned in pin_differences(found.entry, found.command))",
   "replace": "                                for field, here, pinned in [])"
