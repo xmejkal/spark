@@ -86,7 +86,6 @@ export class NeedsView implements ToolView {
   private cardShown = false; // the pick preview was on the last paint
   private refocus: string | null = null; // the control to focus on the next paint: after Not now, the card's Pick this
   ownedCount = "1"; // P1900: the question box's How many, as typed; 1 when a preview opens
-  ownedFew = false; // P1900: I have it was pressed with no count of 1 or more
   private boxShown = false; // the question box was on the last paint: its How many is focused when it first shows
 
   // `screenFor` is the journey's own factory of a ToolScreen (app.ts): pickFlow is made by it.
@@ -185,7 +184,7 @@ export class NeedsView implements ToolView {
   // "Pick this": the chosen candidate for the selected need goes to pick's preview on pickFlow. Nothing happens while a call runs.
   async pickThis(): Promise<void> {
     if (this.busy || this.selected === null || this.chosen === null) return;
-    [this.ownedCount, this.ownedFew] = ["1", false];
+    this.ownedCount = "1";
     this.kept = null;
     this.pickFlow ??= this.screenFor(() => this.redraw());
     this.pickFlow.open("pick");
@@ -214,13 +213,10 @@ export class NeedsView implements ToolView {
     await this.pickThis();
   }
 
-  // "I have it" in the question box (P1900): the shown preview again with `owned`, so its Keep writes the drawer entry and the hold. A count that is
-  // not 1 or more sends nothing and says so under the field.
+  // "I have it" in the question box (P1900): the shown preview again with `owned`, so its Keep writes the drawer entry and the hold. The count goes to
+  // Python as typed, turned into a number (text that is none, or empty, as 0), and Python's refusal of a count under 1 is what the page shows.
   async haveIt(): Promise<void> {
-    const count = Number(this.ownedCount);
-    this.ownedFew = this.ownedCount.trim() === "" || !Number.isInteger(count) || count < 1;
-    if (this.ownedFew) return this.redraw();
-    await this.pickFlow?.previewWith({ owned: count });
+    await this.pickFlow?.previewWith({ owned: Number(this.ownedCount) || 0 });
   }
 
   // "Not now": the preview goes, and a late answer of it is dropped (the screen's epoch rises).
@@ -387,7 +383,7 @@ export class NeedsView implements ToolView {
         const field = el("label", label("needsOwnedCount"), "owned-field");
         field.append(count);
         card.append(questionBox(el, text(asked.sentence), field, button(label("needsOwnedYes"), "owned-yes", () => void this.haveIt()),
-          button(label("needsOwnedNo"), "owned-no", () => void this.keep(screen)), ...(this.ownedFew ? [el("p", label("needsOwnedFew"), "owned-few")] : [])));
+          button(label("needsOwnedNo"), "owned-no", () => void this.keep(screen))));
       } else if (flow.stage === "preview") card.append(button(label("needsKeep"), "keep", () => void this.keep(screen), "keep"));
       card.append(button(label("needsNotNow"), "notnow", () => {
         this.refocus = "pick";
