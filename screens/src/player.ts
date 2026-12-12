@@ -71,6 +71,12 @@ export function wordsAt(scene: Scene, n: number): string | null {
   return scene.steps.find((s) => s.number === n)?.words ?? null;
 }
 
+// The words under the picture at step n (P1854): on the last step of a board that was opened and not walked, Python's
+// sentence that the board is complete, else the step's own.
+export function walkWords(scene: Scene, n: number, opened: boolean): string | null {
+  return (opened && n === lastStep(scene) && scene.finished_words) || wordsAt(scene, n);
+}
+
 // The step line above the words: "Step N of M".
 // Only an unkept move (one not kept yet, a preview that is not written) says so, on every step: "Preview · step 9 of 9" (P1504, P1594). A kept move's line is plain.
 export function stepLine(n: number, last: number, preview = false): string {

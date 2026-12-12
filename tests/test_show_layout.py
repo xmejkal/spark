@@ -194,6 +194,43 @@ class TheFingerprintTest(unittest.TestCase):
         self.assertEqual(list(data), [key for key in surface_kind.SCENE_SCHEMA["properties"] if key in data])
         self.assertEqual(schema_errors(data["history"], surface_kind.SCENE_SCHEMA["properties"]["history"]), [])
 
+    def test_a_board_of_more_than_one_step_says_it_is_complete(self):
+        class TwoSteps(FilesKind):
+            def scene(self, read, plan, all_holes, svg):
+                scene = super().scene(read, plan, all_holes, svg)
+                return dict(scene, steps=scene["steps"] + [{"number": 2, "words": "put in Btn"}])
+
+        data = self.shown(TwoSteps())
+        self.assertEqual(data["finished_words"],
+                         "The board is complete: 2 steps. Press Wire it step by step to wire it from step 1.")
+        self.assertEqual(schema_errors(data["finished_words"], surface_kind.SCENE_SCHEMA["properties"]["finished_words"]), [])
+        self.assertNotIn("finished_words", self.shown())  # one step: there is no step by step to press
+        for shell in ("page.html", "app.html"):  # the sentence names the button that both shells show
+            self.assertIn(">Wire it step by step</button>", (ROOT / "screens" / "shells" / shell).read_text())
+
+    def test_a_board_with_a_finding_is_not_called_complete(self):
+        class TwoSteps(FilesKind):
+            def scene(self, read, plan, all_holes, svg):
+                scene = super().scene(read, plan, all_holes, svg)
+                return dict(scene, steps=scene["steps"] + [{"number": 2, "words": "put in Btn"}])
+
+        found = Finding(outcomes.PROBLEMS, "R1 end 1", "not_joined", "R1 end 1 is not joined", "wire it")
+        dropped = {"subject": "LedRed5mm", "code": "pin-off-holes", "sentence": "LedRed5mm: its pin A is not over a hole"}
+        self.assertNotIn("finished_words", self.shown(TwoSteps([found])))
+
+
+        class Dropped(TwoSteps):
+            def moves_not_kept(self, plan):
+                return [dropped]
+
+        class Refused(TwoSteps):
+            def refused_edits(self, plan):
+                return {"LedRed5mm": found}
+
+        self.assertNotIn("finished_words", self.shown(Dropped()))  # a move the plan could not keep
+        self.assertNotIn("finished_words", self.shown(Refused()))  # an edit the plan did not keep
+        self.assertIn("finished_words", self.shown(TwoSteps([], [dropped])))  # a note alone, as a tight pad, leaves it complete
+
     def test_the_same_inputs_give_the_same_fingerprint(self):
         self.assertEqual(self.shown()["fingerprint"], self.shown()["fingerprint"])
 
@@ -484,7 +521,8 @@ class TheSceneEditsTest(unittest.TestCase):
         data = json.loads(out)["data"]
         self.assertEqual(code, 0)  # an edit not kept is a note, as a move not kept is
         self.assertEqual(data["edits"], [dict(parts[0], kept=True), dict(parts[1], kept=False)])
-        self.assertEqual(tuple(data), tuple(key for key in ShowLayout.data_keys if key not in ("view_box", "svg", "undrawn", "body_notes")))
+        left_out = ("view_box", "svg", "undrawn", "body_notes", "finished_words")  # P1854: a board with an edit not kept is not called complete
+        self.assertEqual(tuple(data), tuple(key for key in ShowLayout.data_keys if key not in left_out))
         self.assertEqual(schema_errors(data, surface_kind.SCENE_SCHEMA), [])
         tactile = next(part for part in data["parts"] if part["id"] == "TactileButton")
         self.assertEqual(tactile["pins"][0], {"pin": "A", "hole": "50t.e", "step": 2})

@@ -134,7 +134,8 @@ class TheSceneTest(unittest.TestCase):
         # P1237 L3 (D15): `edits` is a key the top adds to the kind's scene (show_layout.plan_and_scene), and L4 adds `join_edits`;
         # P1579: show-layout's run adds `fingerprint` and `history`, optional keys, so the kind's own scene has neither;
         # P888: it adds `before_power` too, from `kind.before_power(read)`, so an edit's scene never repeats it
-        self.assertEqual(list(self.every), [key for key in surface_kind.SCENE_SCHEMA["properties"] if key not in ("edits", "join_edits", "fingerprint", "history", "before_power")])
+        # P1854: and `finished_words`, so a drag's scene never repeats the sentence
+        self.assertEqual(list(self.every), [key for key in surface_kind.SCENE_SCHEMA["properties"] if key not in ("edits", "join_edits", "fingerprint", "history", "before_power", "finished_words")])
         self.assertEqual(len(self.every["view_box"]), 4)
         self.assertTrue(self.every["svg"].startswith("<svg"))
 

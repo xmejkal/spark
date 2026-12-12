@@ -882,7 +882,8 @@
     "undrawn",
     "fingerprint",
     "before_power",
-    "history"
+    "history",
+    "finished_words"
    ],
    "network": false
   },

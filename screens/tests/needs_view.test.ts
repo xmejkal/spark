@@ -113,7 +113,7 @@ test("a need that match left out holds match's problem, and the candidates are s
   await settle();
   expect(p.view.candidates.get("c")?.[0].id).toBe("x3");
   expect(p.view.candidates.has("b")).toBe(false);
-  expect(p.view.matchFindings.get("b")).toBe("b has no `does`. Set it");
+  expect(p.view.matchFindings.get("b")).toBe("b has no `does`. Set it.");
 });
 
 test("a need whose candidates are empty is held with an empty list, with no words of the view's own", async () => {
@@ -340,7 +340,7 @@ test("F8: a first `needs` call that is refused shows Python's findings and makes
   const p = page((op) => done({ op: "needs", status: "problems", problems: [{ sentence: "the project has no needs file", fix: "write it" }] }));
   p.screen.open("needs");
   await settle();
-  expect(p.screen.state?.answer?.findings).toBe("the project has no needs file. Write it");
+  expect(p.screen.state?.answer?.findings).toBe("the project has no needs file. Write it.");
   expect(p.runner.calls.map((c) => c.op)).toEqual(["needs"]);
 });
 
@@ -627,7 +627,7 @@ test("P1900: I have it with 0, an empty field or text sends the count as a numbe
     buttonOf(p.root, "owned-yes")!.click();
     await settle();
     expect(p.runner.of("pick-preview").map((c) => c.values.owned)).toEqual([undefined, 0]);
-    expect(p.view.pickFlow?.state?.answer?.findings).toBe("--owned takes how many you own, 1 or more: got 0. Run the same pick without --owned");
+    expect(p.view.pickFlow?.state?.answer?.findings).toBe("--owned takes how many you own, 1 or more: got 0. Run the same pick without --owned.");
   }
 });
 

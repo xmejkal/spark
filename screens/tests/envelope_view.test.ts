@@ -17,7 +17,7 @@ const envelope = {
 test("the view holds the status, the findings in Python's words and each data key", () => {
   const view = viewOf(envelope, ["build-board", "show-flow"]);
   expect([view.op, view.status]).toEqual(["show-flow", "problems"]);
-  expect(view.findings).toBe("`does` is one of sense, input. Use one of them");
+  expect(view.findings).toBe("`does` is one of sense, input. Use one of them.");
   expect(view.data.map((row) => row.key)).toEqual(["stands_at", "name", "guide"]);
   expect(view.data[2].value).toEqual({ now: { phase: "build" } });
   expect(view.data[0].text).toBe("build");

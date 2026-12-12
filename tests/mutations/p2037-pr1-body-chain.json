@@ -68,8 +68,8 @@
  {
   "file": "scripts/spark/breadboard/part_bodies.py",
   "name": "P2037: an unknown family gets the button's body (test_part_bodies: a family with no body declines)",
-  "find": "body = FAMILY_BODIES.get(family.get(\"id\"))",
-  "replace": "body = FAMILY_BODIES.get(family.get(\"id\"), FAMILY_BODIES[\"tactile-button-6mm\"] if family else None)"
+  "find": "body = FAMILY_BODIES.get(family.get(\"id\") or \"\")",
+  "replace": "body = FAMILY_BODIES.get(family.get(\"id\") or \"\", FAMILY_BODIES[\"tactile-button-6mm\"] if family else None)"
  },
  {
   "file": "scripts/spark/breadboard/part_bodies.py",

@@ -52,10 +52,10 @@ FAMILY_BODIES = {
         lambda mm: mm["flat_from_center_mm"] <= mm["flange_diameter_mm"] / 2, "its flat lies outside its flange", _lens_wrong),
     "resistor-axial-quarter-watt": FamilyBody(
         ("body_length_mm", "body_diameter_mm", "lead_diameter_mm", "band_centers_mm", "band_width_mm"),
-        lambda mm: True, None, _bands_wrong),
+        lambda _mm: True, None, _bands_wrong),
     "tactile-button-6mm": FamilyBody(
         ("body_mm", "body_height_mm", "height_mm", "plunger_diameter_mm"),
-        lambda mm: mm["height_mm"] > mm["body_height_mm"], "its plunger does not stand above its body", lambda family: None),
+        lambda mm: mm["height_mm"] > mm["body_height_mm"], "its plunger does not stand above its body", lambda _family: None),
 }
 
 
@@ -71,7 +71,7 @@ class PartBodyMaker:
 
     NAME = None
 
-    def make(self, part):
+    def make(self, _part):
         raise NotImplementedError
 
 
@@ -86,7 +86,7 @@ class FamilyBodyMaker(PartBodyMaker):
         family = part.get("family") or {}
         if len(part.get("pins") or ()) < 2:
             return Decline(self.NAME, "it stands on fewer than two pins", ())
-        body = FAMILY_BODIES.get(family.get("id"))
+        body = FAMILY_BODIES.get(family.get("id") or "")
         if body is None:
             return Decline(self.NAME, "the family %s has no body" % family["id"] if family else "the part names no family", ())
         merged = {**(family.get("conventions") or {}), **(family.get("sizes") or {})}
