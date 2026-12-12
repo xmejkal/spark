@@ -1898,6 +1898,8 @@ class ThePicksTest(unittest.TestCase):
         self.assertIn("--pick %s soil=x-other --owned N" % self.project, question["command"])
         text = self.text(["--pick", str(self.project), "soil=x-other", "--dry-run"])
         self.assertIn(question["sentence"], text)
+        [asked] = [one["owned_question"] for one in pick_parts.names_for_page(dry, self.project)["data"]["picks"] if one["need"] == "soil"]
+        self.assertEqual((asked["sentence"].startswith("Do you own A gas sensor? "), asked["command"]), (True, question["command"]))  # P1854: no id on the page
         answered, _ = run(["--pick", str(self.project), "soil=x-other", "--owned", "2", "--dry-run"])
         written, _ = run(["--pick", str(self.project), "soil=x-other"])
         self.assertNotIn("owned_question", json.dumps([answered["data"]["picks"], written["data"]["picks"]]))

@@ -46,5 +46,11 @@
   "name": "P1854: the Parts station with no need says no reason (test_flow.TheGuideTest.test_the_parts_station_holds_the_step_of_needs_once_there_is_a_need_P1823_P1854)",
   "find": "note_says=station[\"note_says\"] or page_words.NO_NEEDS_PARTS_SAYS)",
   "replace": "note_says=station[\"note_says\"])"
+ },
+ {
+  "file": "scripts/spark/design/pick_parts.py",
+  "name": "P1854: the page's question whether you own a part keeps the id (test_needs test_owned_the_preview_of_a_part_you_own_none_of_asks_the_question)",
+  "find": "sentence=question[\"sentence\"].replace(\" (%s)\" % question[\"part\"], \"\", 1)",
+  "replace": "sentence=question[\"sentence\"]"
  }
 ]

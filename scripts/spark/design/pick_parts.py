@@ -67,10 +67,10 @@ def what_a_pick_wrote(name, listed, history, events, new_keys, dry_run):
 
 
 def names_for_page(envelope, project):
-    """A `pick` answer as a page draws it (P1854): in each note, a picked id that stands as a whole token (never inside a path or another name) is the part's name (`PickPlan.name_of`). A host applies it to its own
-    answer: the core's notes keep the ids that Claude and the CLI act on."""
+    """A `pick` answer as a page draws it (P1854): in each note, a picked id that stands as a whole token (never inside a path or another name) is the part's name (`PickPlan.name_of`), and the question whether you
+    own it (`owned_question`, P1900) names it without the id. A host applies it to its own answer: the core keeps the ids that Claude and the CLI act on."""
     data = envelope.get("data")
-    if not isinstance(data, dict) or not data.get("picks") or not envelope.get("notes"):
+    if not isinstance(data, dict) or not data.get("picks"):
         return envelope
     plan = needs.PickPlan(project)
     keys = {key for one in data["picks"] for pick in one.get("pick") or [] for key in pick.values()}
@@ -82,8 +82,14 @@ def names_for_page(envelope, project):
 
     def named(text):
         return token.sub(lambda found: names[found.group(1)], text)
-    notes = [dict(note, **{key: named(note[key]) for key in ("subject", "sentence") if isinstance(note.get(key), str)}) for note in envelope["notes"]]
-    return dict(envelope, notes=notes)
+    notes = [dict(note, **{key: named(note[key]) for key in ("subject", "sentence") if isinstance(note.get(key), str)}) for note in envelope.get("notes") or []]
+
+    def asked(one):
+        question = one.get("owned_question")
+        if not question:
+            return one
+        return dict(one, owned_question=dict(question, sentence=question["sentence"].replace(" (%s)" % question["part"], "", 1)))
+    return dict(envelope, notes=notes, data=dict(data, picks=[asked(one) for one in data["picks"]]))
 
 
 class PickParts(AnswerOperation):
