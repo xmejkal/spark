@@ -42,7 +42,7 @@
     "src/revalidator.ts": "ec592c7f5f2a90e6e85eaaccb0a7f9591927a0bb0d4f00fc33ce873e99d9132a",
     "src/safe_svg.ts": "044fd668d494479be353eaa58bb5800db71294aa88870e989515159cfabb8243",
     "src/scenario_view.ts": "3f2945ac07edc0c90acd5a2981bef008f85bb5749be0c5d0ec8d0ae9bc821b42",
-    "src/scene.ts": "34725ca66e3fa80faa225f03ae0e99cf24f061a84ed81df80ddf9b39cb474193",
+    "src/scene.ts": "ef6565a7b3a7e140eb5340c9b543c915f40df64c949702e8a88ea54d8c463dbd",
     "src/screen.ts": "ec14b6661ae4fbffb8feb55fbd4c199c63683667175e12b5e406d2317f6469db",
     "src/shopping_view.ts": "40b9bea9490ec53f28f6f31e8d7d6b710d2f4d89951413e05376950d0379381d",
     "src/step_veil.ts": "4096a100605a3936ccb5bc24c662cd15df9bd66ae18178c79dbfe0d7bebbe022",
