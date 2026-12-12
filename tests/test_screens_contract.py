@@ -296,6 +296,37 @@ class TheRanksAreOnePlaceTest(unittest.TestCase):
                 self.assertEqual(re.findall(r"export const %s = (\d+);" % name, source), [str(value)])
 
 
+class TheBodyRuleIsOnePlaceTest(unittest.TestCase):
+    """P2037: the core picks each part's body (`part_bodies`); the viewer keeps only the looks of what the core may answer, so the
+    names on both sides are pinned: a family, a lens colour, a band colour or a maker added on one side only fails here."""
+
+    @staticmethod
+    def keys(name):
+        """The keys of the object literal `const <name> ... = { ... }` in board_3d.ts, quoted or not."""
+        source = (SCREENS / "src" / "board_3d.ts").read_text()
+        (body,) = re.findall(r"const %s\b[^{]*= \{([^}]*)\}" % name, source)
+        return re.findall(r"\"?([\w-]+)\"?:", body)
+
+    def test_the_families_with_a_body_are_the_viewer_s_shapes(self):
+        from spark.breadboard import part_bodies
+        self.assertEqual(sorted(self.keys("KINDS")), sorted(part_bodies.FAMILY_BODIES))
+
+    def test_the_lens_colours_are_the_viewer_s_lenses(self):
+        from spark.breadboard import part_bodies
+        self.assertEqual(sorted(self.keys("LENSES")), sorted(part_bodies.LENS_COLORS))
+
+    def test_the_band_colours_are_the_cited_colour_code_s_hexes(self):
+        from spark.sourcing import part_families
+        code = part_families.read_families()["resistor-axial-quarter-watt"].fact("color_code")
+        source = (SCREENS / "src" / "board_3d.ts").read_text()
+        (body,) = re.findall(r"const BAND_COLOURS\b[^{]*= \{([^}]*)\}", source)
+        self.assertEqual(dict(re.findall(r'(\w+): "(#[0-9a-f]{6})"', body)), {name: entry["hex"] for name, entry in code.items()})
+
+    def test_the_makers_are_the_viewer_s_bodies(self):
+        from spark.breadboard import part_bodies
+        self.assertEqual(sorted(self.keys("BODIES")), sorted(maker.NAME for maker in part_bodies.BODY_MAKERS))
+
+
 class TheUnitIsOnePlaceTest(unittest.TestCase):
     """P1889: the 3D view turns the scene's px into mm by Python's own unit."""
 

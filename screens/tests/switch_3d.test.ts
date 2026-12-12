@@ -13,6 +13,12 @@ const breadboard = fixture("button-light-xiao");
 // The half board as it was before P1892: no record, so no thickness and no outline, and the caption says "Board flat."
 const flatBoard: Scene = { ...breadboard, surface: { ...breadboard.surface, thickness_mm: null, outline: null } };
 const perfboard = fixture("button-light.perfboard");
+// P2037: the core's answer that `ids` lie flat: each gets a body no maker gave, and the scene's note names them, in the core's words.
+const flatAs = (scene: Scene, ids: string[]): Scene => ({
+  ...scene,
+  parts: scene.parts!.map((part) => (ids.includes(part.id) ? { ...part, body: { made_by: null, declines: [{ maker: "family", reason: "x", missing: [] }] } } : part)),
+  body_notes: [{ words: "Flat: {parts}.", parts: ids }],
+});
 const preview: Preview = { words: "Moved.", written: false, parts: [], joins: [] };
 
 type Button = { attributes: Record<string, string>; focused: boolean; onclick: (() => unknown) | null; focus(): void; setAttribute(n: string, v: string): void; getAttribute(n: string): string | null };
@@ -33,7 +39,7 @@ const shell = () => {
     reason: box(),
     stage: box(),
     view: box(),
-    caption: { ...box(), dataset: { turn: "Turn.", unknown: "Flat: {parts}.", assumed: "Assumed: {parts}.", flatBoard: "Board flat.", flatWires: "Wires flat." } },
+    caption: { ...box(), dataset: { turn: "Turn.", assumed: "Assumed: {parts}.", flatBoard: "Board flat.", flatWires: "Wires flat." } },
     none: box(),
     back: button(),
     left: button(),
@@ -186,27 +192,25 @@ describe("wireSwitch3d", () => {
     const parts = shell();
     wire(parts, flatBoard, null, fake().renderer); // P1892: on the flat copy; the fixture now has a thickness
     expect(parts.caption.textContent).toBe("Turn. Assumed: R1. Board flat. Wires flat.");
-    const unshaped = { ...flatBoard, parts: flatBoard.parts!.map((part) => (part.id === "TactileButton" ? { ...part, family: undefined } : part)) };
-    wire(parts, unshaped, null, fake().renderer);
+    wire(parts, flatAs(flatBoard, ["TactileButton"]), null, fake().renderer); // P2037: the core says it lies flat
     expect(parts.caption.textContent).toBe("Turn. Flat: 6x6 mm tactile push button. Assumed: R1. Board flat. Wires flat.");
   });
 });
 
 describe("a part whose size is not known lies flat and says so (P1893)", () => {
-  test("the LED with no height is named in the flat sentence, by the sheet's name", () => {
+  test("the LED that the core laid flat is named in the note's words, by the sheet's name (P2037)", () => {
     const parts = shell();
-    const unsized = { ...flatBoard, parts: flatBoard.parts!.map((part) =>
-      part.id === "LedRed5mm" ? { ...part, family: { ...part.family!, sizes: { ...part.family!.sizes, height_mm: null } } } : part) };
-    wire(parts, unsized, null, fake().renderer);
+    wire(parts, flatAs(flatBoard, ["LedRed5mm"]), null, fake().renderer);
     expect(parts.caption.textContent).toContain("Flat: Kingbright L-7113ID 5 mm red LED.");
   });
 
-  test("a resistor with three band centres for its four bands lies flat and is named, never drawn wrong (review R2)", () => {
+  test("a flat resistor is named, never drawn wrong, and only from the step that shows it (P2037)", async () => {
     const parts = shell();
-    const short = { ...flatBoard, parts: flatBoard.parts!.map((part) =>
-      part.id === "R1" ? { ...part, family: { ...part.family!, conventions: { ...part.family!.conventions, band_centers_mm: [-2.5, -1.4, -0.5] } } } : part) };
-    wire(parts, short, null, fake().renderer);
+    wire(parts, flatAs(flatBoard, ["R1"]), null, fake().renderer);
     expect(parts.caption.textContent).toBe("Turn. Flat: R1. Board flat. Wires flat.");
+    at = 3; // R1 goes in at step 4: at step 3 the note names no part, so it is left out
+    await press(parts.on);
+    expect(parts.caption.textContent).not.toContain("Flat:");
   });
 });
 
@@ -325,7 +329,7 @@ describe("the 3D view follows the step (P1948)", () => {
   });
 
   test("the caption names only the parts placed by the step", async () => {
-    const unshaped = { ...flatBoard, parts: flatBoard.parts!.map((part) => ({ ...part, family: undefined })) }; // P1892: on the flat copy
+    const unshaped = flatAs(flatBoard, ["TactileButton", "LedRed5mm", "R1"]); // P1892: on the flat copy; P2037: the core lays them flat
     const flat = shell();
     at = 2;
     wire(flat, unshaped, null, fake().renderer);

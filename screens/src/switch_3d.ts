@@ -41,23 +41,21 @@ export interface Switch3d {
   farther: Button;
 }
 
-// The caption's words, the shell's (#caption3d's data-*): how to turn and zoom it, the parts that lie flat because 3D knows no shape or no size for them (P1893), the
-// parts whose family spark assumed (as the 2D sheet says), and what lies flat for want of a size (P1891): the board with no thickness, the wires always. A sentence with no part is left out. Each part goes by
-// the sheet's name for it; the dev board lies flat in every 3D view, so the flat sentence leaves it out.
+// The caption's words, the shell's (#caption3d's data-*): how to turn and zoom it, the parts whose family spark assumed (as the 2D sheet says),
+// and what lies flat for want of a size (P1891): the board with no thickness, the wires always. The parts that lie flat are named in the core's
+// own words, the scene's body_notes (P2037), which leave out the dev board. A sentence with no part is left out. Each part goes by the sheet's name for it.
 export interface CaptionWords {
   turn?: string;
-  unknown?: string; // with {parts}: a part with no shape here, or whose shape lacks a size
   assumed?: string; // with {parts}
   flatBoard?: string; // when the scene gives the board no thickness or no outline, so it lies flat (P1892)
   flatWires?: string; // when the step shows a wire
 }
-// The dev board's part id in every layout (circuit_ends.py THE_BOARD).
-const THE_BOARD = "board";
 export function captionOf(board: Board3d, words: CaptionWords, wires: boolean): string {
   const listed = (sentence: string | undefined, names: string[]) => (names.length && sentence ? sentence.replace("{parts}", names.join(", ")) : "");
-  const flat = board.parts.filter((part) => !part.look && part.id !== THE_BOARD).map((part) => part.name);
+  const named = (ids: string[]) => board.parts.filter((part) => ids.includes(part.id)).map((part) => part.name); // only the parts shown at the step
+  const flat = board.notes.map((note) => listed(note.words, named(note.parts)));
   const assumed = board.parts.filter((part) => part.look && part.assumed).map((part) => part.name);
-  return [words.turn, listed(words.unknown, flat), listed(words.assumed, assumed), board.thickness === null || board.outline === null ? words.flatBoard : undefined, wires ? words.flatWires : undefined].filter(Boolean).join(" ");
+  return [words.turn, ...flat, listed(words.assumed, assumed), board.thickness === null || board.outline === null ? words.flatBoard : undefined, wires ? words.flatWires : undefined].filter(Boolean).join(" ");
 }
 
 const pressed = (b: Button): boolean => b.getAttribute("aria-pressed") === "true";
