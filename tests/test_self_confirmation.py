@@ -42,6 +42,8 @@ RELATION = ("a relation between tuning numbers (this costs less than that), whic
 PINNED = "pinned to the literal in the same assertion: the literal is the expectation, the name is read to be checked"
 PROPERTY = "a property of the words (they name no op, no script and no Claude beside a press), not their value (P1758)"
 MAY_READ = {
+    "part_facts.BOARDS_OF_HOLES": PINNED + " (test_parts' exempt test); does_something_for_the_board reads it so the "
+                                  "exemption is the code's one list, not a second (P1892)",
     "page_words.NO_OPEN_PHASE_ON_PAGE": PROPERTY + "; and " + PINNED,
     "page_words.BUILD_FIRST_ON_PAGE": PROPERTY,
     "page_words.NO_PERFBOARD_SAYS_ON_PAGE": PROPERTY,
