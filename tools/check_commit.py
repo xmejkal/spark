@@ -36,7 +36,7 @@ before the suite runs. A tree with no page_script.ts, from before P1061, has not
 
 The browser walk (P1839, tools/browser_walk.py): after the rows and before the suite, a push that changes what the walk
 walks (browser_walk.WALKED), at `--full` and on a doubt, walks the free path of the --web page in WebKit on a scratch store,
-about 12 s. A push that changes none of it says `walk: not run`. A walk that found a fault exits 1; one that could not run
+about 13 to 18 s; it presses 3D on the breadboard step, and the walk line quotes that step. A push that changes none of it says `walk: not run`. A walk that found a fault exits 1; one that could not run
 (no bun, MCP venv or MicroPython file, or a server that did not start) exits 2, before the suite, and keeps no record. A
 walk that ran appends one line per phase to <store>/walks.jsonl, which `tools/board.py status` reads, and its seconds are
 the step `walk`.
@@ -569,7 +569,7 @@ def gate(root, commit, scratch, full=False, which=shutil.which, run=subprocess.r
                 if walked.result != browser_walk.PASSED:  # could-not-run, or any word not known: never a pass
                     print("could not run: the browser walk — %s; no walk line is kept" % (walked.why or walked.result))
                     return EXIT_COULD_NOT_RUN
-                print("walk: %d steps passed in %.1f s (%s; WebKit)" % (len(walked.lines), walked.seconds, ", ".join(sorted(walked.phases))))
+                print('walk: %d steps passed in %.1f s (%s; WebKit; 3D: "%s")' % (len(walked.lines), walked.seconds, ", ".join(sorted(walked.phases)), browser_walk.step_3d(walked)))
             elif (scratch / browser_walk.SCRIPT).is_file():  # a tree from before P1839 prints nothing, as the drift check does
                 print("walk: not run — this push changes no file the page, the build or the walk reads")
             with times.step("suite"):
