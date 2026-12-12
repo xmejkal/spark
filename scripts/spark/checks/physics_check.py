@@ -413,11 +413,48 @@ def check_i2c_rise_time(board, buses, bus_hz, capacitance_pf):
     return findings
 
 
+def check_i2c_bus(board, buses, physics):
+    """The I2C bus the rules name, or one that its net names show: the rise time, or what it waits for (P1981)."""
+    hertz = physics.get("i2c_hz")
+    findings = []
+    # Only ask about I2C when there is evidence of some. Nagging a board that has no bus is how
+    # a check earns a reputation for noise — and the first version of this fix did exactly that,
+    # while its own remedy text said an empty list should stop it asking.
+    looks_like_a_bus = {name.upper() for name in board.net_names()} & {"SDA", "SCL"}
+    capacitance = physics.get("i2c_bus_capacitance_pf", 50)
+    # The firmware sets the bus speed after the design checks run, so a named bus with a null waits on a `?` line (P1981).
+    waits_for = [name for name, value in (("physics.i2c_hz", hertz), ("physics.i2c_bus_capacitance_pf", capacitance))
+                 if value is None or (name == "physics.i2c_hz" and not value)]
+    if buses and not waits_for:
+        findings += check_i2c_rise_time(board, buses, hertz, capacitance)
+    elif buses:
+        findings.append(Finding(
+            "i2c-rise-time", "the I2C bus",
+            "the rise time waits for %s: the bus speed is the one the firmware sets, and the capacitance comes from the bus "
+            "parts' datasheets and the wiring. A pull-up that is fine at 100 kHz is too weak at 400 kHz"
+            % " and ".join(waits_for),
+            fix="decide the bus speed with the person now, and state each in the rules file (`/spark:init` says how to find "
+                "each). Then run the design checks again", severity=NEEDS_MEASUREMENT))
+    elif looks_like_a_bus:
+        missing = " and ".join(
+            [name for name, value in (("i2c_buses", buses), ("physics.i2c_hz", hertz))
+             if not value])
+        findings.append(Finding(
+            "i2c-rise-time", "the I2C bus",
+            "this board has %s, but %s is not stated, so the rise time was not checked. A "
+            "pull-up that is fine at 100 kHz is too weak at 400 kHz, and nothing here can tell "
+            "which you are running"
+            % (" and ".join(sorted(looks_like_a_bus)) or "a bus named in the rules", missing),
+            fix="name the bus nets in i2c_buses and put the clock in physics.i2c_hz",
+            severity="could-not-run"))
+    return findings
+
+
 def check_what_no_rule_examined(signals, i2c_buses=()):
     """
     The bus lines and analogue inputs of the design that no rule above read (P141).
 
-    Every physics rule reads a net by its name, and spark's generator wires a signal pin to pin
+    Every physics rule but the I2C rise-time rule reads a net by its name, and spark's generator wires a signal pin to pin
     (`netlist.py`), so no rule reads a design signal. A signal is named from its part record
     (`bus`, `adc`), never matched to a net by name, so a pass is not read as covering it. An I2C
     bus the rules name in `i2c_buses` is read by the rise-time rule, so it is not named.
@@ -473,37 +510,7 @@ def run(circuit, rules, loads=None, signals=None):
                 "and leaves the numbers null, which is where they have stayed.",
             severity="could-not-run"))
 
-    buses, hertz = rules.get("i2c_buses"), physics.get("i2c_hz")
-    # Only ask about I2C when there is evidence of some. Nagging a board that has no bus is how
-    # a check earns a reputation for noise — and the first version of this fix did exactly that,
-    # while its own remedy text said an empty list should stop it asking.
-    looks_like_a_bus = {name.upper() for name in board.net_names()} & {"SDA", "SCL"}
-    capacitance = physics.get("i2c_bus_capacitance_pf", 50)
-    # The firmware sets the bus speed after the design checks run, so a named bus with a null waits on a `?` line (P1981).
-    waits_for = [name for name, value in (("physics.i2c_hz", hertz), ("physics.i2c_bus_capacitance_pf", capacitance))
-                 if value is None or (name == "physics.i2c_hz" and not value)]
-    if buses and not waits_for:
-        findings += check_i2c_rise_time(board, buses, hertz, capacitance)
-    elif buses:
-        findings.append(Finding(
-            "i2c-rise-time", "the I2C bus",
-            "the rise time waits for %s: the bus speed is the one the firmware sets, and the capacitance comes from the bus "
-            "parts' datasheets and the wiring. A pull-up that is fine at 100 kHz is too weak at 400 kHz"
-            % " and ".join(waits_for),
-            fix="decide the bus speed with the person now, and state each in the rules file (`/spark:init` says how to find "
-                "each). Then run the design checks again", severity=NEEDS_MEASUREMENT))
-    elif looks_like_a_bus:
-        missing = " and ".join(
-            [name for name, value in (("i2c_buses", buses), ("physics.i2c_hz", hertz))
-             if not value])
-        findings.append(Finding(
-            "i2c-rise-time", "the I2C bus",
-            "this board has %s, but %s is not stated, so the rise time was not checked. A "
-            "pull-up that is fine at 100 kHz is too weak at 400 kHz, and nothing here can tell "
-            "which you are running"
-            % (" and ".join(sorted(looks_like_a_bus)) or "a bus named in the rules", missing),
-            fix="name the bus nets in i2c_buses and put the clock in physics.i2c_hz",
-            severity="could-not-run"))
+    findings += check_i2c_bus(board, rules.get("i2c_buses"), physics)
     return findings + check_what_no_rule_examined(signals, rules.get("i2c_buses"))
 
 
