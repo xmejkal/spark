@@ -96,7 +96,7 @@ HELP = HelpText("parts.py", "What a part needs, and what is known about it.", ""
 def asked_on_the_core(argv):
     """The Operation `argv` asks for, picked as argparse picks a long option (P726): an item (its text before `=`) that equals
     a flag, else one longer than `--` that is a prefix of exactly one flag (`--need` is a prefix of `--needs`, so the exact
-    match comes first; `--ne` fits several and goes to the describe parser, which refuses it as an unrecognized argument).
+    match comes first; `--ne` fits several and goes to the describe parser, which refuses it as ambiguous and names the flags, `ambiguous_flags`).
     None when `argv` names no operation."""
     for item in argv:
         flag = item.split("=", 1)[0]
@@ -106,6 +106,17 @@ def asked_on_the_core(argv):
         if len(fitting) == 1:
             return OPERATIONS[fitting[0][2:]]
     return None
+
+
+def ambiguous_flags(argv):
+    """The flags of every operation that the first item of `argv` fits as a prefix when it fits more than one (`--sh`:
+    `--show` and `--shopping-list`), else []: argparse's own sentence names them (`on_the_core`)."""
+    for item in argv:
+        flag = item.split("=", 1)[0]
+        fitting = [known for known in FLAGS if known.startswith(flag)] if len(flag) > len("--") and flag not in FLAGS else []
+        if len(fitting) > 1:
+            return fitting
+    return []
 
 
 def operations_epilog():
@@ -123,7 +134,10 @@ def on_the_core(argv):
     lists the operations (P707, P726)."""
     operation = asked_on_the_core(argv)
     if operation in (None, DescribeOperations):
-        return run_cli(HELP._replace(epilog=operations_epilog()), DescribeOperations(OPERATIONS), argv, outside_builder=build_bare_outside_world)
+        describe = DescribeOperations(OPERATIONS)
+        # a prefix of several flags: the parser knows them too, so its refusal is "ambiguous option: --sh could match --show, --shopping-list"
+        describe.arguments = describe.arguments + tuple(Argument((flag,), "ambiguous_" + flag[2:].replace("-", "_"), bool, "") for flag in ambiguous_flags(argv))
+        return run_cli(HELP._replace(epilog=operations_epilog()), describe, argv, outside_builder=build_bare_outside_world)
     return run_cli(HELP, operation(), argv, outside_builder=build_bare_outside_world)
 
 
