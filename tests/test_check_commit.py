@@ -532,7 +532,7 @@ class TheGateWalksTheJourneyTest(unittest.TestCase):
         code, said, steps, walks = self.run_gate({"scripts/a.py": "A = 2\n"})
         self.assertEqual(code, check_commit.EXIT_OK, said)
         self.assertEqual(steps, ["archive", "checks", "rows", "walk", "suite", "size", "board", "gate"])
-        self.assertIn("walk: 9 steps passed in 11.8 s (breadboard, build, firmware; WebKit)", said)
+        self.assertIn("walk: 10 steps passed in 11.8 s (breadboard, build, firmware; WebKit; 3D: \"the 3D view draws, picks a part, follows the step line and gives 2D back\")", said)
         self.assertEqual([line["step"] for line in walks], ["build", "firmware", "breadboard"])
         self.assertTrue(all(line["commit"] and line["note"].startswith(line["commit"]) for line in walks))
 
