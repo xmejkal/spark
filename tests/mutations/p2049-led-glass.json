@@ -10,5 +10,11 @@
   "name": "P2049: draw() drops the outline's ring (switch_3d.test: the ring goes on top)",
   "find": "this.outline.render(this.renderer,",
   "replace": "(() => 0)(this.renderer,"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P2049: fit() never sizes the ring's buffers (switch_3d.test: fit() sizes the ring in device pixels)",
+  "find": "    this.outline.setSize(width * this.renderer.getPixelRatio(), height * this.renderer.getPixelRatio()); // the pass's buffers are in device pixels\n",
+  "replace": ""
  }
 ]

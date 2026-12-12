@@ -377,4 +377,5 @@ test("P2049: draw() renders the world first and the outline's ring on top, and n
   expect(draw.indexOf("this.renderer.render(this.world, this.camera);")).toBeGreaterThan(-1);
   expect(draw.indexOf("this.outline.render(this.renderer,")).toBeGreaterThan(draw.indexOf("this.renderer.render(this.world, this.camera);"));
   expect(source).not.toContain("EffectComposer");
+  expect(source).toContain("this.outline.setSize(width * this.renderer.getPixelRatio(), height * this.renderer.getPixelRatio());"); // fit() sizes the ring's buffers in device pixels
 });
