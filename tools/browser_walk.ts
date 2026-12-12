@@ -1,7 +1,8 @@
 // P1839: walk the free path of spark's --web page with Bun.WebView (built into bun, no install). tools/browser_walk.py runs it.
 // Usage: bun browser_walk.ts URL_FILE   (the file that `--web --url-file` writes; the token is never printed)
 // Prints one line per step, "ok   1.2 s  <phase> | <step>", and exits 1 at the first step that does not show what it expects.
-// The phase is a flow phase the walk records, or "-" for a step that is not recorded. Exit 2: could-not-run.
+// The phase is a flow phase the walk records, or "-" for a step that is not recorded. Exit 2: could-not-run, also for a browser with no WebGL2
+// (BACKEND=chrome, headless, has none), because the breadboard step presses 3D.
 const url = (await Bun.file(process.argv[2]).text()).trim();
 // BACKEND=chrome uses the installed Chrome, headless and apart from the person's own; the default on macOS is the system WebKit.
 const backend = process.env.BACKEND === "chrome" ? ({ backend: { type: "chrome", url: false } } as any) : {};
@@ -110,6 +111,74 @@ await step("breadboard", "the wiring view draws the parts", async () => {
   await press(/Wiring:/);
   await until("a drawing with parts", () => js(`document.querySelectorAll("svg [data-part], svg g.part").length >= 3`), 30_000);
   await expect(/Step \d+ of \d+/);
+  await home();
+});
+// P2017: the 3D view on the breadboard step. It reads only what the page shows: the canvas, the step line, the readout and the switch.
+const steppedTo = (before: string) => js(`document.getElementById("step").textContent !== ${JSON.stringify(before)}`);
+const labelEnds = (line: string) => js(`document.querySelector("#canvas3d canvas")?.getAttribute("aria-label")?.endsWith(" " + ${JSON.stringify(line)} + ".") ?? false`);
+const readout = () => js(`document.getElementById("readout").textContent`) as Promise<string>;
+const PAGE_WORDS = `(() => { const d = document.getElementById("sheet").dataset, r = document.getElementById("readout").dataset; return { grab: d.holeGrabLabel, enter: d.holeEnterLabel, hover: r.hoverLabel, picked: r.label }; })()`;
+// Move over the canvas on a grid until the page names a part under the pointer (its readout says so); null when no point does. The place is the page's own answer, never a pixel.
+const FIND_PART = `(() => {
+  const host = document.getElementById("canvas3d"), canvas = host.querySelector("canvas"), box = canvas.getBoundingClientRect(), says = document.getElementById("readout");
+  const fire = (type, x, y, buttons) => host.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: "mouse", isPrimary: true, buttons, clientX: x, clientY: y, bubbles: true }));
+  for (let j = 1; j < 40; j++) for (let i = 1; i < 60; i++) {
+    const x = box.left + (box.width * i) / 60, y = box.top + (box.height * j) / 40;
+    fire("pointermove", x, y, 0);
+    if (says.textContent.startsWith(says.dataset.hoverLabel)) return [x, y];
+  }
+  return null;
+})()`;
+const CLICK_AT = ([x, y]: number[]) => `(() => {
+  const host = document.getElementById("canvas3d");
+  const fire = (type, buttons, make) => host.dispatchEvent(new make(type, { pointerId: 1, pointerType: "mouse", isPrimary: true, buttons, clientX: ${x}, clientY: ${y}, bubbles: true }));
+  fire("pointerdown", 1, PointerEvent); fire("pointerup", 0, PointerEvent); fire("click", 0, MouseEvent);
+})()`;
+// The number of colours the canvas shows now. The drawing buffer is not kept (no preserveDrawingBuffer), so this reads in the task of a draw.
+const COLOURS = `(() => {
+  const small = document.createElement("canvas"); small.width = small.height = 16;
+  const at = small.getContext("2d"); at.drawImage(document.querySelector("#canvas3d canvas"), 0, 0, 16, 16);
+  const px = at.getImageData(0, 0, 16, 16).data, seen = new Set();
+  for (let i = 0; i < px.length; i += 4) seen.add(px[i] + "," + px[i + 1] + "," + px[i + 2] + "," + px[i + 3]);
+  return seen.size;
+})()`;
+await step("breadboard", "the 3D view draws, picks a part, follows the step line and gives 2D back", async () => {
+  await press(/Wiring:/);
+  await until("a drawing with parts", () => js(`document.querySelectorAll("svg [data-part], svg g.part").length >= 3`), 30_000);
+  await expect(/Step \d+ of \d+/);
+  if (!(await js(`!!document.createElement("canvas").getContext("webgl2")`))) {
+    console.log("could-not-run: this browser has no WebGL2, so the walk cannot draw the 3D view");
+    process.exit(2);
+  }
+  const words = await js(PAGE_WORDS);
+  const why = await js(`document.getElementById("reason3d").textContent`);
+  if (await js(`document.querySelector('#switch3d button[data-view3d="on"]').getAttribute("aria-disabled") === "true"`)) throw new Error(`the 3D button is greyed out: ${why}`);
+  await press(/^3D$/);
+  await until("the 3D view or its no-3D state", () => js(`!document.getElementById("no3d").hidden || !!document.querySelector("#canvas3d canvas")?.getAttribute("aria-label")?.endsWith(".")`));
+  if (await js(`!document.getElementById("no3d").hidden`)) throw new Error(`the page shows its no-3D state in a browser that has WebGL2: ${await js(`document.getElementById("no3d").textContent.trim().replace(/\\s+/g, " ")`)}`);
+  if (!(await js(`document.body.dataset.view3d === "on" && document.getElementById("sheet").offsetParent === null`))) throw new Error("the 3D view did not replace the 2D sheet");
+  const colours = await js(`(() => { document.getElementById("left3d").click(); return ${COLOURS}; })()`);
+  if (colours < 2) throw new Error(`the 3D canvas did not draw: ${colours} colour on the canvas`);
+  const place = await js(FIND_PART);
+  if (place === null) throw new Error("the 3D view names no part under the pointer anywhere on the canvas");
+  await js(CLICK_AT(place));
+  await until("the pick's line in the readout", async () => (await readout()).startsWith(words.picked));
+  if ((await readout()).includes(words.grab)) throw new Error("the readout holds the 2D drag hint in 3D");
+  // Back or Next, whichever is enabled, then the other: each time the step line changes and the canvas's label follows it.
+  const stepTo = async (id: string) => {
+    const before = (await js(`document.getElementById("step").textContent`)) as string;
+    await js(`document.getElementById(${JSON.stringify(id)}).click()`);
+    await until(`the step line to change from "${before}"`, () => steppedTo(before));
+    const line = (await js(`document.getElementById("step").textContent`)) as string;
+    await until("the 3D view to follow the step line", () => labelEnds(line)).catch(() => { throw new Error(`the 3D view did not follow the step line "${line}"`); });
+  };
+  const first = (await js(`!document.getElementById("back").disabled`)) ? "back" : "next";
+  await stepTo(first);
+  await stepTo(first === "back" ? "next" : "back");
+  await press(/^2D$/);
+  await until("2D back", () => js(`document.querySelector('#switch3d button[data-view3d="off"]').getAttribute("aria-pressed") === "true" && document.querySelector('#switch3d button[data-view3d="on"]').getAttribute("aria-pressed") === "false" && !document.body.hasAttribute("data-view3d") && document.getElementById("stage3d").hidden && !!document.getElementById("sheet").offsetParent && document.querySelectorAll("svg [data-part], svg g.part").length >= 3`)).catch(() => { throw new Error("the 2D / 3D switch did not give 2D back"); });
+  // The readout is the 2D view's again: the picked part's line with the enter hint of the drag (the pick stays), none of 3D's.
+  await until("the 2D readout", async () => (await readout()).includes(words.enter)).catch(async () => { throw new Error(`the readout did not give the 2D drag hint back: "${await readout()}"`); });
   await home();
 });
 await step("-", "your drawer opens", async () => {

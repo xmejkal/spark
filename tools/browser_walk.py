@@ -10,9 +10,9 @@ the person's store: only the MCP venv's Python and the one MicroPython file are 
 the server go at the end. The push gate runs the walk (tools/check_commit.py) when the push changes what it walks, and
 appends one line per phase walked to <store>/walks.jsonl, which `tools/board.py status` reads. A walk that could not
 run (no bun, no MCP venv, no MicroPython file, a server that did not start) exits 2 and writes no line: it is not a
-pass. The walk presses 3D on the breadboard step: it draws, follows the step line and gives 2D back. A browser with no
-WebGL2 (headless Chrome, BACKEND=chrome) cannot draw it, so that walk is could-not-run. A failure keeps one picture, <store>/walk-fail.png, overwritten by the next. It never presses yes on a board on
-USB, never simulates and never deploys.
+pass. The walk presses 3D on the breadboard step: it draws, picks a part, follows the step line and gives 2D back. A browser
+with no WebGL2 (headless Chrome, BACKEND=chrome) cannot draw it, so that walk is could-not-run. A failure keeps one picture,
+<store>/walk-fail.png, overwritten by the next. It never presses yes on a board on USB, never simulates and never deploys.
 """
 
 import argparse
