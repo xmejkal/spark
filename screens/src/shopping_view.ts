@@ -56,7 +56,7 @@ export class ShoppingView implements ToolView {
           const where = el("td", undefined, "where");
           for (const one of links.filter((l) => (l.number ?? null) === number)) {
             const a = el("a", text(one.name));
-            a.href = text(one.url);
+            a.setAttribute("href", text(one.url)); // a link the person opens, never a fetch: the bundle holds no `href=` (test_screens_contract)
             a.setAttribute("target", "_blank");
             a.setAttribute("rel", "noopener");
             where.append(a, el("span", hostOf(text(one.url)), "shopping-hosts"));

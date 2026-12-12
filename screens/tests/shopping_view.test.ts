@@ -58,7 +58,7 @@ test("the rows draw with Python's line, a link per seller, both numbers of a boa
   expect(p.root.find("shopping-line")[0].textContent).toBe(LINE);
   expect(p.root.find("shopping-row").map((e) => e.dataset.part)).toEqual(["led", "fb"]);
   const anchors = p.root.all().filter((e) => e.name === "a");
-  expect(anchors.map((a) => (a as unknown as { href: string }).href)).toEqual(["https://www.tme.eu/cz/katalog/?queryPhrase=L-7113ID",
+  expect(anchors.map((a) => a.attrs.get("href"))).toEqual(["https://www.tme.eu/cz/katalog/?queryPhrase=L-7113ID",
     "https://www.gme.cz/vysledky-vyhledavani?q=DFR0975", "https://www.gme.cz/vysledky-vyhledavani?q=DFR1145"]);
   expect(anchors.every((a) => a.attrs.get("target") === "_blank" && a.attrs.get("rel") === "noopener")).toBe(true);
   expect(p.root.find("shopping-number").map((e) => e.textContent)).toEqual(["L-7113ID", "DFR0975", "DFR1145"]);
