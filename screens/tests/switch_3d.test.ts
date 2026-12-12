@@ -10,6 +10,8 @@ import type { Renderer3d, View3d } from "../src/viewer_3d";
 const fixture = (name: string): Scene =>
   sceneOf(JSON.parse(readFileSync(join(import.meta.dir, "fixtures", name + ".scene.json"), "utf8")));
 const breadboard = fixture("button-light-xiao");
+// The half board as it was before P1892: no record, so no thickness and no outline, and the caption says "Board flat."
+const flatBoard: Scene = { ...breadboard, surface: { ...breadboard.surface, thickness_mm: null, outline: null } };
 const perfboard = fixture("button-light.perfboard");
 const preview: Preview = { words: "Moved.", written: false, parts: [], joins: [] };
 
@@ -164,9 +166,9 @@ describe("wireSwitch3d", () => {
 
   test("P1889 step 6: the caption names only what is still flat and what spark assumed, by the sheet's names, never the dev board", () => {
     const parts = shell();
-    wire(parts, breadboard, null, fake().renderer);
+    wire(parts, flatBoard, null, fake().renderer); // P1892: on the flat copy; the fixture now has a thickness
     expect(parts.caption.textContent).toBe("Turn. Assumed: R1. Board flat. Wires flat.");
-    const unshaped = { ...breadboard, parts: breadboard.parts!.map((part) => (part.id === "TactileButton" ? { ...part, family: undefined } : part)) };
+    const unshaped = { ...flatBoard, parts: flatBoard.parts!.map((part) => (part.id === "TactileButton" ? { ...part, family: undefined } : part)) };
     wire(parts, unshaped, null, fake().renderer);
     expect(parts.caption.textContent).toBe("Turn. Flat: 6x6 mm tactile push button. Assumed: R1. Board flat. Wires flat.");
   });
@@ -174,7 +176,7 @@ describe("wireSwitch3d", () => {
 
 describe("the caption says what lies flat (P1891)", () => {
   test("a layout with no jumper has no wire sentence, before a step and at the last", async () => {
-    const bare = { ...breadboard, joins: [] };
+    const bare = { ...flatBoard, joins: [] }; // P1892: on the flat copy
     const parts = shell();
     wireOwn(parts, bare);
     expect(parts.caption.textContent).toBe("Turn. Assumed: R1. Board flat.");
@@ -186,7 +188,7 @@ describe("the caption says what lies flat (P1891)", () => {
 
   test("step 1 has the board sentence and no wire sentence; the first jumper's step has both", async () => {
     const parts = shell();
-    const follow = wire(parts, breadboard, null, fake().renderer);
+    const follow = wire(parts, flatBoard, null, fake().renderer); // P1892: on the flat copy
     at = 1;
     await press(parts.on);
     expect(parts.caption.textContent).toBe("Turn. Board flat.");
@@ -200,6 +202,8 @@ describe("the caption says what lies flat (P1891)", () => {
   test("a scene that gives the board a thickness has no board sentence", () => {
     const parts = shell();
     wire(parts, { ...breadboard, surface: { ...breadboard.surface, thickness_mm: 2.5 } }, null, fake().renderer);
+    expect(parts.caption.textContent).toBe("Turn. Assumed: R1. Wires flat.");
+    wire(parts, breadboard, null, fake().renderer); // P1892: the fixture itself stands on its record's 8.3 mm
     expect(parts.caption.textContent).toBe("Turn. Assumed: R1. Wires flat.");
   });
 });
@@ -279,7 +283,7 @@ describe("the 3D view follows the step (P1948)", () => {
   });
 
   test("the caption names only the parts placed by the step", async () => {
-    const unshaped = { ...breadboard, parts: breadboard.parts!.map((part) => ({ ...part, family: undefined })) };
+    const unshaped = { ...flatBoard, parts: flatBoard.parts!.map((part) => ({ ...part, family: undefined })) }; // P1892: on the flat copy
     const flat = shell();
     at = 2;
     wire(flat, unshaped, null, fake().renderer);

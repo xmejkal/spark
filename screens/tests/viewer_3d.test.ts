@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { Color, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SphereGeometry } from "three";
+import { BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SphereGeometry } from "three";
 import { board3dOf, PX_PER_MM, step3dAt } from "../src/board_3d";
 import { sceneOf } from "../src/scene";
 import { VEIL } from "../src/step_veil";
@@ -9,7 +9,9 @@ import { buildBoard, buildParts, DIM_3D, labelOf, light, outlined, trimPlate } f
 
 const scene = sceneOf(JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light-xiao.scene.json"), "utf8")));
 const board = board3dOf(scene)!;
-const meshes = (): Mesh[] => buildBoard(board, null).children as Mesh[];
+// The half board as it was before P1892: no record, so no thickness and no outline, and it lies flat.
+const flat = board3dOf({ ...scene, surface: { ...scene.surface, thickness_mm: null, outline: null } })!;
+const meshes = (of = flat): Mesh[] => buildBoard(of, null).children as Mesh[];
 const colourOf = (mesh: Mesh): string => ((mesh.material as MeshStandardMaterial).color).getHexString();
 
 describe("buildBoard", () => {
@@ -19,10 +21,37 @@ describe("buildBoard", () => {
     const plane = all[0];
     expect(plane.geometry).toBeInstanceOf(PlaneGeometry);
     const { width, height } = (plane.geometry as PlaneGeometry).parameters;
-    expect([width, height]).toEqual([360 / PX_PER_MM, 280 / PX_PER_MM]);
+    expect([width, height]).toEqual([356.75 / PX_PER_MM, 257.915 / PX_PER_MM]); // P1892: on the flat copy, was 360 x 280
     expect(plane.position.y).toBe(0);
     expect(plane.geometry.getAttribute("normal").getY(0)).toBeCloseTo(1, 9);
     expect(plane.geometry.getAttribute("normal").getZ(0)).toBeCloseTo(0, 9);
+  });
+
+  test("a board with a thickness and an outline stands on a slab of them, its top at y 0, the table 8.3 mm under it (P1892)", () => {
+    const [table, slab] = meshes(board);
+    expect(slab.geometry).toBeInstanceOf(BoxGeometry);
+    const { width, height, depth } = (slab.geometry as BoxGeometry).parameters;
+    expect(width).toBeCloseTo(82.1, 1);
+    expect(height).toBeCloseTo(8.3, 1);
+    expect(depth).toBeCloseTo(53.0, 1);
+    expect(slab.position.y + height / 2).toBeCloseTo(0, 9);
+    expect(table.position.y).toBeCloseTo(-8.3, 9);
+    expect(slab.castShadow).toBe(true);
+  });
+
+  test("the slab's top shows the plate cropped to the outline, and its top is the plate's material (P1892)", () => {
+    const [table, slab] = meshes(board);
+    const materials = slab.material as MeshStandardMaterial[];
+    expect(materials[2]).toBe(table.material as MeshStandardMaterial);
+    expect(materials.filter((material) => material === table.material).length).toBe(1);
+    const uv = slab.geometry.getAttribute("uv");
+    const normal = slab.geometry.getAttribute("normal");
+    const up = [...Array(uv.count).keys()].filter((i) => normal.getY(i) > 0.5);
+    const us = up.map((i) => uv.getX(i)), vs = up.map((i) => uv.getY(i));
+    expect(Math.min(...us)).toBeCloseTo(0.0764, 3);
+    expect(Math.max(...us)).toBeCloseTo(0.9462, 3);
+    expect(Math.min(...vs)).toBeCloseTo(0.1489, 3);
+    expect(Math.max(...vs)).toBeCloseTo(0.9256, 3);
   });
 
   test("the 3D sources fetch nothing and hold no loader (the PO's two conditions for three)", () => {
