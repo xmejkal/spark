@@ -1,5 +1,5 @@
 // The shopping list page (P1901): `shopping-list` as Python's title and line, a table of the parts to get (the count, the name, the maker, each
-// number with its links, the needs), then Python's sentences: what is not on the list, the remarks and the arrival line. Every sentence is
+// number with its links and Python's "one of" over several, each need with its words), then Python's sentences: what is not on the list, the remarks and the arrival line. Every sentence is
 // Python's; the labels are the shell's `data-shopping-*`, and every text goes in by `textContent`. A link opens the seller's search in a new tab;
 // a printed sheet keeps the seller's name and Python's `host` beside it, "LaskaKit (laskakit.cz)" (viewer.css's print rule). Print calls the
 // print function given (the browser's own by default); Back to Needs opens `needs`, as the home's drawer button opens `drawer`.
@@ -38,8 +38,9 @@ export class ShoppingView implements ToolView {
         body.dataset.part = text(row.part);
         const first = el("tr");
         first.append(el("td", String(row.qty ?? ""), "qty"), el("td", text(row.name), "name"), el("td", text(row.maker), "maker"),
-          el("td", (Array.isArray(row.needs) ? row.needs : []).map(String).join(", "), "for"), el("td"));
+          el("td", (Array.isArray(row.for) ? row.for : []).map(String).join(", "), "for"), el("td"));
         body.append(first);
+        if (Array.isArray(row.numbers) && row.numbers.length > 1) body.append(this.wide(el, text(row.numbers_says), "shopping-one-of"));
         if (text(row.by_name_says) !== "") body.append(this.wide(el, text(row.by_name_says), "shopping-by-name"));
         const links = Array.isArray(row.links) ? (row.links as Array<Record<string, unknown>>) : [];
         const numbers = Array.isArray(row.numbers) && row.numbers.length > 0 ? row.numbers.map(String) : [null];
@@ -70,7 +71,7 @@ export class ShoppingView implements ToolView {
     root.append(bar);
   }
 
-  // A row's line under its part, across the whole table: how it is searched.
+  // A row's line under its part, across the whole table: "one of" its numbers, or how it is searched.
   private wide(el: ReturnType<typeof elFor>, said: string, cls: string): HTMLElement {
     const line = el("tr");
     const cell = el("td", said, cls);

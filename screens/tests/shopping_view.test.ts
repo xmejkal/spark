@@ -16,9 +16,10 @@ const LINE = "2 parts you own none of yet. Spark shows no prices: each link open
 const NOT_ON_LIST = "Not on this list: any resistor that the parts need, a breadboard and jumper wires. The breadboard sheet lists them after the build.";
 const link = (seller: string, name: string, host: string, number: string | null, url: string) => ({ seller, name, host, number, url });
 const ROWS = [
-  { part: "led", kind: "part", name: "Red LED", maker: "kingbright", numbers: ["L-7113ID"], qty: 1, needs: ["light"], by_name_says: null,
+  { part: "led", kind: "part", name: "Red LED", maker: "kingbright", numbers: ["L-7113ID"], numbers_says: "L-7113ID", qty: 1, needs: ["light"], for: ["light (indicate status light)"], by_name_says: null,
     links: [link("tme", "TME", "tme.eu", "L-7113ID", "https://www.tme.eu/cz/katalog/?queryPhrase=L-7113ID")] },
-  { part: "fb", kind: "board", name: "FireBeetle", maker: null, numbers: ["DFR0975", "DFR1145"], qty: 1, needs: ["board", "spare"], by_name_says: null,
+  { part: "fb", kind: "board", name: "FireBeetle", maker: null, numbers: ["DFR0975", "DFR1145"], numbers_says: "one of DFR0975, DFR1145", qty: 1, needs: ["board", "spare"],
+    for: ["board (compute microcontroller)", "spare (compute spare board)"], by_name_says: null,
     links: [link("gme", "GME", "gme.cz", "DFR0975", "https://www.gme.cz/vysledky-vyhledavani?q=DFR0975"), link("gme", "GME", "gme.cz", "DFR1145", "https://www.gme.cz/vysledky-vyhledavani?q=DFR1145")] },
 ];
 const answer = (rows: unknown[], line = LINE) => ({ op: "shopping-list", status: "ok", next: [], data: { project: "lamp", title: "Shopping list for lamp", date: "2026-12-12", rows, sellers: ["tme", "gme"], unlinked: [],
@@ -64,6 +65,8 @@ test("the rows draw with Python's title and line, a link per seller with its hos
   expect(p.root.find("shopping-number").map((e) => e.textContent)).toEqual(["L-7113ID", "DFR0975", "DFR1145"]);
   expect(p.root.find("shopping-hosts").map((e) => e.textContent)).toEqual(["(tme.eu)", "(gme.cz)", "(gme.cz)"]); // Python's host: the printed sheet says "TME (tme.eu)"
   expect(p.root.find("shopping-note").length).toBe(0);
+  expect(p.root.find("shopping-one-of").map((e) => e.textContent)).toEqual(["one of DFR0975, DFR1145"]); // Python's words, only over several numbers
+  expect(p.root.find("for").map((e) => e.textContent)).toEqual(["light (indicate status light)", "board (compute microcontroller), spare (compute spare board)"]);
   expect(p.root.find("shopping-not-on-list")[0].textContent).toBe(NOT_ON_LIST);
   expect(p.root.find("shopping-remark").map((e) => e.textContent)).toEqual(["hadex is in your brief, and spark has no search link for it: search for the number there."]);
   expect(p.root.find("shopping-arrival")[0].textContent).toBe("When a part arrives, say so.");

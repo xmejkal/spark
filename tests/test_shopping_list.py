@@ -71,6 +71,7 @@ class TheShoppingListTest(unittest.TestCase):
         self.assertEqual((row["part"], row["name"], row["maker"], row["numbers"], row["qty"], row["needs"], row["by_name_says"]),
                          ("x-led", "Kingbright L-7113ID 5 mm red LED", "kingbright", ["L-7113ID"], 1, ["light"], None))
         self.assertNotIn("by_name", row)
+        self.assertEqual(row["numbers_says"], "L-7113ID")
         self.assertEqual([(link["seller"], link["number"]) for link in row["links"]], [("tme", "L-7113ID"), ("gme", "L-7113ID")])
         self.assertTrue(all(link["url"].endswith("L-7113ID") for link in row["links"]))
         self.assertEqual((said["data"]["title"], said["data"]["line"]), ("Shopping list for lamp", "1 part you own none of yet. Spark shows no prices: "
@@ -83,11 +84,20 @@ class TheShoppingListTest(unittest.TestCase):
         self.assertEqual((row["qty"], row["needs"]), (2, ["light", "warn"]))
         self.assertEqual(row["commands"], ["parts.py --pick %s light=x-led --owned N" % self.project,
                                            "parts.py --pick %s warn=x-led --owned N" % self.project])
+        # the UX lens 4: each need with its own words beside its id, in the data and the text
+        self.assertEqual(row["for"], ["light (indicate x)", "warn (indicate x)"])
+        out = text(["--shopping-list", str(self.project)])
+        self.assertIn("  for light (indicate x), warn (indicate x)\n", out)
+        # the UX lens 3: each row's "I have N" command, one per need, under the row
+        self.assertIn("\n      when it arrives: parts.py --pick %s light=x-led --owned N\n"
+                      "      when it arrives: parts.py --pick %s warn=x-led --owned N\n" % (self.project, self.project), out)
 
     def test_a_board_gives_each_of_its_numbers_its_facts_command_and_links_and_no_maker_from_an_object(self):
         self.needs({"board": [{"board": "firebeetle2-esp32s3"}]})
         (row,) = run(["--shopping-list", str(self.project)])[0]["data"]["rows"]
         self.assertEqual((row["kind"], row["numbers"], row["maker"]), ("board", ["DFR0975", "DFR1145"], None))
+        self.assertEqual(row["numbers_says"], "one of DFR0975, DFR1145")  # the UX lens 2: either number is the board, not both
+        self.assertIn("  1 × DFRobot FireBeetle 2 ESP32-S3  number one of DFR0975, DFR1145  for board (indicate x)\n", text(["--shopping-list", str(self.project)]))
         self.assertEqual(row["facts"], "parts.py --offer firebeetle2-esp32s3 --project %s" % self.project)  # the specification, one step away
         self.assertNotIn("note", row)
         self.assertIn("\n      its facts: parts.py --offer firebeetle2-esp32s3 --project %s\n" % self.project, text(["--shopping-list", str(self.project)]))

@@ -44,6 +44,12 @@ BY_NAME = "no number recorded: searched by its name, which finds many"
 #: The command that shows every fact of a part, its size and specification too (`ShowOffer`), and its text line.
 FACTS = "parts.py --offer %s --project %s"
 FACTS_LINE = "      its facts: %s"
+#: A part with more than one number: any one of them is the part (a board's sku list, P737), so the list says so (the UX lens).
+ONE_OF = "one of %s"
+#: A need on a row: its id and its own words, the verb and what (as the needs page says it).
+FOR = "%s (%s %s)"
+#: Each row's "I have N" command in the text, for when its part arrives (the UX lens).
+ARRIVE_LINE = "      when it arrives: %s"
 #: A part to get whose record cannot be read: said, never searched by its name in silence.
 UNREAD = "%s (for %s): its record cannot be read, so it is not on this list"
 UNREAD_FIX = "parts.py --show %s says what is wrong with the record"
@@ -63,10 +69,10 @@ def _record(plan, part):
     return said if isinstance(said, dict) else None
 
 
-def _row(plan, project, part, picked, name, links, sellers):
+def _row(plan, project, part, picked, name, links, sellers, said):
     """One part to get (`part`, as `as_record` reads a pick), with `picked` the (need id, key as the need stored it) of each
-    need that picks it: its facts from its record, else from its drawer entry's `part_number`, and its links. None when its
-    record cannot be read."""
+    need that picks it, and `said` the words of each need by its id: its facts from its record, else from its drawer entry's
+    `part_number`, and its links. None when its record cannot be read."""
     kind, key = next(iter(part.items()))
     record, entry = _record(plan, part), (plan.entries.get(key) or {}) if kind == "entry" else {}
     if record is None:
@@ -81,7 +87,8 @@ def _row(plan, project, part, picked, name, links, sellers):
     return {"part": key, "kind": kind, "name": name, "maker": maker if isinstance(maker, str) else None, "numbers": numbers,
             "facts": FACTS % (shlex.quote(key), shlex.quote(str(project))),
             "qty": 1 if kind == "board" else len(need_ids),  # a project builds on one board, however many needs pick it (plan_holds, P387)
-            "needs": need_ids, "by_name_says": None if numbers else BY_NAME, "links": found,
+            "numbers_says": (ONE_OF % ", ".join(numbers)) if len(numbers) > 1 else (numbers[0] if numbers else None),
+            "needs": need_ids, "for": [said[need_id] for need_id in need_ids], "by_name_says": None if numbers else BY_NAME, "links": found,
             "commands": [to_get.ANSWER_COMMAND % (shlex.quote(str(project)), need_id, stored) for need_id, stored in picked]}
 
 
@@ -91,13 +98,14 @@ class ShoppingList(namedtuple("ShoppingList", "rows sellers unlinked not_picked 
 
     @classmethod
     def of(cls, plan, project, sellers, links):
+        said = {need["id"]: flat_line(FOR, need["id"], need.get("does"), need.get("what")) for need in plan.current}
         grouped = {}  # one row per part: a pick of a record and a pick of its drawer entry are one part (`as_record`)
         for row in to_get.rows(plan):
             part = needs.as_record(row["pick"], plan.known, plan.entries)
             group = grouped.setdefault(tuple(part.items()), {"part": part, "name": row["name"], "picked": []})
             group["name"] = row["name"] if row["pick"] == part else group["name"]  # the record's own name over an entry's label
             group["picked"].append((row["need"], next(iter(row["pick"].values()))))
-        made = [(group, _row(plan, project, group["part"], group["picked"], group["name"], links, sellers)) for group in grouped.values()]
+        made = [(group, _row(plan, project, group["part"], group["picked"], group["name"], links, sellers, said)) for group in grouped.values()]
         unread = [(next(iter(group["part"].values())), [need_id for need_id, _ in group["picked"]]) for group, row in made if row is None]
         return cls([row for _, row in made if row is not None], list(sellers), links.unlinked(sellers), to_get.unpicked(plan.current), unread)
 
@@ -105,10 +113,10 @@ class ShoppingList(namedtuple("ShoppingList", "rows sellers unlinked not_picked 
 def _row_lines(row):
     """The text of one row: the count, the name, the maker and numbers or the name search, the needs; the note; the links."""
     facts = ", ".join(([flat_line("maker %s", row["maker"])] if row["maker"] else [])
-                      + ([flat_line("number%s %s", "s" if len(row["numbers"]) > 1 else "", ", ".join(row["numbers"]))] if row["numbers"] else [])
+                      + ([flat_line("number %s", row["numbers_says"])] if row["numbers_says"] else [])
                       + ([row["by_name_says"]] if row["by_name_says"] else []))
-    lines = [flat_line("  %s × %s  %s  for %s", row["qty"], row["name"], facts, ", ".join(row["needs"]))]
-    lines += [FACTS_LINE % row["facts"]]
+    lines = [flat_line("  %s × %s  %s  for %s", row["qty"], row["name"], facts, ", ".join(row["for"]))]
+    lines += [FACTS_LINE % row["facts"]] + [ARRIVE_LINE % command for command in row["commands"]]
     return lines + [flat_line("      %s  %s", " ".join(filter(None, (link["seller"], link["number"]))), link["url"]) for link in row["links"]]
 
 
