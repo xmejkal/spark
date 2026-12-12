@@ -45,14 +45,14 @@ from spark.layout.surface_kind import SurfaceKind, SurfaceRef  # noqa: E402
 from spark.records.paths_privacy import paths_privacy  # noqa: E402
 
 DATA = ROOT / "tests" / "data" / "breadboard"
-#: The words of JSON Schema the walker knows: SCENE_SCHEMA uses no other.
-WORDS = {"type", "required", "properties", "items", "enum", "const", "minItems", "maxItems"}
+#: The words of JSON Schema the walker knows: SCENE_SCHEMA uses no other (`exclusiveMinimum` since P1892).
+WORDS = {"type", "required", "properties", "items", "enum", "const", "minItems", "maxItems", "exclusiveMinimum"}
 TYPES = {"object": dict, "array": list, "string": str, "integer": int, "number": (int, float), "boolean": bool,
          "null": type(None)}
 
 
 def schema_errors(value, schema, at="data"):
-    """Each place where `value` breaks `schema`, read with the eight WORDS only; an unknown word is an error too."""
+    """Each place where `value` breaks `schema`, read with the nine WORDS only; an unknown word is an error too."""
     errors = ["%s: the schema word %s is not known" % (at, word) for word in set(schema) - WORDS]
     kinds = schema.get("type")
     if kinds is not None:
@@ -65,6 +65,8 @@ def schema_errors(value, schema, at="data"):
         errors.append("%s: %r is not %r" % (at, value, schema["const"]))
     if "enum" in schema and value not in schema["enum"]:
         errors.append("%s: %r is not one of %r" % (at, value, schema["enum"]))
+    if "exclusiveMinimum" in schema and isinstance(value, (int, float)) and value <= schema["exclusiveMinimum"]:
+        errors.append("%s: %r is not above %r" % (at, value, schema["exclusiveMinimum"]))
     if isinstance(value, dict):
         errors += ["%s: %s is missing" % (at, key) for key in schema.get("required", ()) if key not in value]
         for key, inner in schema.get("properties", {}).items():
@@ -722,6 +724,16 @@ class TheBreadboardThroughTheCliTest(unittest.TestCase):
         board = next(part["picture"] for part in data["parts"] if part["id"] == "board")
         self.assertEqual((board["made_by"], board["likeness"], board["missing"]), ("the PO", "near", []))
         self.assertIn("6954d56a", board["credit"])
+
+    def test_the_walker_refuses_a_number_at_or_below_an_exclusive_minimum(self):
+        # P1892: the walker knows exclusiveMinimum
+        bound = {"type": "number", "exclusiveMinimum": 0}
+        self.assertEqual((schema_errors(0, bound), schema_errors(0.1, bound)), (["data: 0 is not above 0"], []))
+
+    def test_a_real_scene_with_a_thickness_of_0_breaks_the_scene_schema(self):
+        # P1892, row 8's killer (L1): the real SCENE_SCHEMA, not a schema the test wrote
+        broken = dict(self.envelope["data"], surface=dict(self.envelope["data"]["surface"], thickness_mm=0))
+        self.assertEqual(schema_errors(broken, surface_kind.SCENE_SCHEMA), ["data.surface.thickness_mm: 0 is not above 0"])
 
     def test_the_walker_sees_a_broken_answer(self):
         broken = dict(self.envelope["data"], schema=2, joins=[{"kind": "rope", "holes": [], "ends": [], "step": "7"}])

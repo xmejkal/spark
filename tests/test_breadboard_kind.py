@@ -113,7 +113,14 @@ class TheSceneTest(unittest.TestCase):
     def test_the_default_answer_has_the_keys_of_schema_1_and_no_svg(self):
         self.assertEqual(list(self.taken), ["schema", "surface", "surfaces", "holes", "parts", "joins", "steps"])
         self.assertEqual((self.taken["schema"], self.taken["surface"], self.taken["surfaces"]),
-                         (1, {"id": "breadboard", "kind": "breadboard", "record": None, "thickness_mm": None, "title": "Breadboard"}, []))
+                         (1, {"id": "breadboard", "kind": "breadboard", "record": "pololu-4000", "thickness_mm": 8.3, "title": "Breadboard"}, []))
+
+    def test_with_svg_the_surface_says_its_body_as_drawn_and_a_board_with_no_record_says_none(self):
+        # P1892: the half board stands for pololu-4000, so its outline is the record's body in the scene's px
+        for got, want in zip(self.every["surface"]["outline"], [10.05, 3.64, 310.3, 200.31]):
+            self.assertAlmostEqual(got, want, delta=0.01)
+        full = shown(copied("button-light"), svg=True)[0]["surface"]
+        self.assertEqual((full["record"], full["thickness_mm"], full["outline"]), (None, None, None))
 
     def test_each_step_after_the_first_says_what_it_is_about_for_the_veil(self):
         """P1549: a place step holds the part's holes, a jumper step its two end holes; step 1 holds no key."""
