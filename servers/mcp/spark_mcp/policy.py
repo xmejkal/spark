@@ -309,7 +309,7 @@ class OneProjectRunPolicy(McpRunPolicy):
 
     def why_not(self, operation, given, effects, yes) -> Optional[Finding]:
         if all(os.path.isabs(value) for _, _, value in operation.paths_of(given)):  # else the base refuses the relative path first, and reads no folder
-            refusal = self._paths_refusal(operation, given, places=True)  # P1943: before the base, whose answer would say what another folder holds
+            refusal = self._paths_refusal(operation, given, places=True)  # P1943: before the base, so every other folder gets one answer
             if refusal is not None:
                 return refusal
         refusal = super().why_not(operation, given, effects, yes)  # first (decision 15) of the other guards, so every guard of the base holds on one project

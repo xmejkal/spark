@@ -135,7 +135,7 @@ class WebPolicy:
         if self.progress is None or self.progress.snapshot()[1]:
             self._hold(progress)
 
-    def __call__(self, *args, **kwargs):
+    def __call__(self, *args, **kwargs):  # the dry-only map of HttpPolicy too: every HTTP start has one
         return WebRunPolicy(self.project, *args, slot=self.slot, served=ALLOW, **dict(kwargs, dry_only=HTTP_DRY_ONLY, not_served={}))
 
 
@@ -147,7 +147,7 @@ class HttpPolicy:
     def __init__(self, project):
         self.project = project
 
-    def __call__(self, *args, **kwargs):
+    def __call__(self, *args, **kwargs):  # the dry-only map of WebPolicy too: every HTTP start has one
         return OneProjectRunPolicy(self.project, *args, **dict(kwargs, dry_only=HTTP_DRY_ONLY))
 
 
