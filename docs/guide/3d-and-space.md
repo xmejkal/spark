@@ -176,7 +176,7 @@ differs from the steps below, it holds.
 | [P1889](https://github.com/xmejkal/spark/issues/2703) | a realistic 3D view of the breadboard and the perfboard | Build: the breadboard turns, three basic parts as shapes | 1 |
 | [P1890](https://github.com/xmejkal/spark/issues/2707) | spike: a case and a shaped shell from a project's layout | Idea | 3 |
 | [P1891](https://github.com/xmejkal/spark/issues/2708) | the scene's keys for a 3D view | Idea | 1 |
-| [P1892](https://github.com/xmejkal/spark/issues/2709) | one breadboard record for the sheet and the 3D view | Build | 1 |
+| [P1892](https://github.com/xmejkal/spark/issues/2709) | one breadboard record for the sheet and the 3D view | Review | 1 |
 | [P1893](https://github.com/xmejkal/spark/issues/2710) | true 3D shapes for basic parts | Idea | 1 |
 | [P1894](https://github.com/xmejkal/spark/issues/2711) | 3D wires and solder | Idea | 1 |
 | [PR #2129](https://github.com/xmejkal/spark/pull/2129) | P1497's finding: two faces, several boards, a scene ready for 3D | draft | 1 |
