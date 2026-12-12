@@ -263,3 +263,11 @@ Words for a scene that a frontend holds ([P1579](https://github.com/xmejkal/spar
 | `scene_current` | the note code of a show-layout run whose `--seen` is the scene's fingerprint now: `data` is null and the note says the scene you hold is up to date. A held scene is then not drawn again | "current" bare, which is `CheckRecord.current` (a check record's inputs hash to its kept sha256); "unchanged"; "stale" | `layout/show_layout.CURRENT_NOTE` |
 | `sheet_stale` | the note code of a breadboard's show-layout run while the kept `breadboard.md` is not from the requirements and the layout edits now (P1966); the next step is the build | the flow's breadboard status `stale`, which also counts a stale build record; `scene_current`, which is about the scene you hold, not the sheet's files | `breadboard_kind.SHEET_STALE_CODE` |
 | revalidate | the App's second read of show-layout with `seen`, on focus, when the view turns visible and every 3 s: Python answers current or a new scene, and the App compares nothing. `SceneRevalidator` | `refresh` (`picker.refresh()` re-reads which parts a face shows), `watch` (`RequestChannel.watch`, the page script's), `held` (a held join edit) | `screens/src/revalidator.ts` |
+
+Words for buying the parts ([P1901](https://github.com/xmejkal/spark/issues/2725)), in `spark.design` and `spark.sourcing`.
+
+| Word | Means | It is not | Where |
+|---|---|---|---|
+| shopping list | `parts.py --shopping-list`: the parts to get of one project, each with its maker, its numbers and a search link per number and seller of the brief. It has no price and places no order | the parts table of the breadboard sheet (every part of a build), and an order (the drawer's `from` and `bought`) | `show_shopping_list.py` (`ShowShoppingList`, `ShoppingList`) |
+| maker | the record's `vendor` field, the company that makes the part (a drawer entry's `part_number.maker`) | a seller, and the "vendors" of a brief's `prefer` (the makers to research in first, `brief_choices.vendor_order`) | `part_facts.py`, `show_shopping_list.py` |
+| seller | a shop where the person buys, named in the brief's `sellers`, local first, in order. "Where to buy" is only a column head | a maker | `data/sellers.json`, `seller_links.py` (`SellerLinks`) |

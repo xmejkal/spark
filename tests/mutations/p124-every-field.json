@@ -116,7 +116,7 @@
  {
   "file": "scripts/spark/records/record_kind.py",
   "name": "next steps never reach the text",
-  "find": "        lines += [\"  next: parts.py %s — %s\" % (\" \".join(step[\"argv\"]), step[\"why\"]) for step in self.next]",
+  "find": "        lines += [\"  next: %s %s — %s\" % (script_of(step[\"op\"]), \" \".join(renderers.verb_of(step[\"op\"]) + list(step[\"argv\"])), step[\"why\"]) for step in self.next]",
   "replace": "        lines += []"
  },
  {

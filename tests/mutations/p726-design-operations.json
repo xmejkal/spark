@@ -4,7 +4,7 @@
   {"file": "scripts/parts.py", "name": "P726: an ambiguous prefix picks the first flag it fits",
    "find": "        if len(fitting) == 1:", "replace": "        if fitting:"},
   {"file": "scripts/parts.py", "name": "P726: --match=. is not split at the equals sign",
-   "find": "        flag = item.split(\"=\", 1)[0]", "replace": "        flag = item"},
+   "find": "        flag = item.split(\"=\", 1)[0]\n        if flag in FLAGS:", "replace": "        flag = item\n        if flag in FLAGS:"},
   {"file": "scripts/spark/records/answer_operation.py", "name": "P726: a negative --from is paged",
    "find": "        if start is not None and start < 0:", "replace": "        if False:"},
   {"file": "scripts/spark/records/answer_operation.py", "name": "P726: a write holds no lock",

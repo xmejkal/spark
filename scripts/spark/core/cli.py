@@ -300,6 +300,18 @@ def parser_for(text, operation):
     return parser
 
 
+def ambiguous_flags(argv, flags):
+    """The `flags` that the first item of `argv` (its text before `=`) fits as a prefix when it fits more than one and is
+    none of them (`--sh`: `--show` and `--shopping-list`), else []. A CLI that picks its Operation by a flag's prefix adds
+    them to the parser that refuses, so argparse's own sentence names them (P1901)."""
+    for item in argv:
+        flag = item.split("=", 1)[0]
+        fitting = [known for known in flags if known.startswith(flag)] if len(flag) > len("--") and flag not in flags else []
+        if len(fitting) > 1:
+            return fitting
+    return []
+
+
 def values_of(operation, argv, text=None):
     """(the values a CLI passes to `operation.run` for `argv`, and whether it asked for --json): the core's one parse, for
     the CLI and for a step spark runs itself (P1030). `text` is the CLI's HelpText (None: the Operation's name). An Argument

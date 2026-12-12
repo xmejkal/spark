@@ -197,9 +197,8 @@ def numbers(record, record_id):
     and each whole alias; tokens are the whole tokens of its id and aliases that hold a letter and a digit, so a
     word like "button" is never a number.
     """
-    sku = record.get("sku")
     aliases = part_records.aliases(record)
-    stated = {s.lower() for s in (sku if isinstance(sku, list) else [sku]) + aliases if isinstance(s, str)}
+    stated = {s.lower() for s in part_facts.skus(record) + aliases if isinstance(s, str)}
     words = (token for word in [record_id] + aliases for token in re.split(r"[^a-z0-9]+", word.lower()))
     return stated, {w for w in words if re.search(r"[a-z]", w) and re.search(r"\d", w)}
 

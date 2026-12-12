@@ -8,7 +8,7 @@ tool shows them.
 
     {"step": "suite", "s": 372.1, "start": "2026-12-05T21:14:03+01:00", "commit": "2ca8490", "run": "story"}
 
-`step` is archive, checks, drift, rows, suite, size, board, or gate (the whole); `s` is seconds from the monotonic clock;
+`step` is archive, checks, drift, rows, fast (P1982), walk (P1839), suite, size, board, or gate (the whole); `s` is seconds from the monotonic clock;
 `start` is the step's start with the machine's zone; `run` is story, quick or full. A write that fails is told in one
 line and never changes the gate's exit code. The reader prints each step's runs, total and mean seconds and share,
 largest total first, with a bar; a line that does not parse is counted, never dropped in silence.

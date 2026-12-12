@@ -1,0 +1,98 @@
+[
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1982 red-goes-on: a red fast check does not stop the gate (test_check_commit.TheFastChecksComeFirstTest.test_a_red_fast_check_stops_the_gate_before_the_walk_and_the_story_run)",
+  "find": "if not fast_ok or fast_left != []:",
+  "replace": "if False:"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1982 story-keeps-fast: the story run runs the fast modules again (test_check_commit.TheFastChecksComeFirstTest.test_a_green_fast_check_runs_its_module_once_and_the_story_run_leaves_it_out)",
+  "find": "rest = tuple(name for name in story.modules if name not in fast)",
+  "replace": "rest = story.modules"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1982 fast-any-tree: the fast checks name modules the tree does not have (test_check_commit.TheGateKeepsItsStepTimesTest.test_a_clean_gate_keeps_its_steps)",
+  "find": "if (tree / \"tests\" / (name.split(\".\")[0] + \".py\")).is_file())",
+  "replace": "if True)"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1982 fast-line-unnamed: the fast line drops the names of its modules (test_check_commit.TheFastChecksComeFirstTest.test_a_green_fast_check_runs_its_module_once_and_the_story_run_leaves_it_out)",
+  "find": "left_out = \" (%s: the story run leaves them out)\" % scope if scope else \"\"",
+  "replace": "left_out = \"\""
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1982 story-empty-fallback: a story of only fast modules runs the whole tree (test_check_commit.TheFastChecksComeFirstTest.test_a_story_made_only_of_fast_modules_keeps_them_and_does_not_run_the_whole_tree)",
+  "find": "dataclasses.replace(story, modules=rest) if rest else story",
+  "replace": "dataclasses.replace(story, modules=rest)"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1982 fast-left-half: what a fast check leaves in the temp folder does not stop the gate (test_check_commit.TheFastChecksComeFirstTest.test_what_a_fast_check_leaves_in_the_temp_folder_stops_the_gate_without_a_fix_line)",
+  "find": "if not fast_ok or fast_left != []:",
+  "replace": "if not fast_ok:"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1982 fix-line-always: the fix line prints when only the temp folder is wrong (test_check_commit.TheFastChecksComeFirstTest.test_what_a_fast_check_leaves_in_the_temp_folder_stops_the_gate_without_a_fix_line)",
+  "find": "                    if not fast_ok:\n",
+  "replace": "                    if True:\n"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1982 fast-under-full: a sweep runs the fast step and can stop early (test_check_commit.TheFastChecksComeFirstTest.test_the_full_run_has_no_fast_step)",
+  "find": "fast = () if full else fast_tests_in(scratch)",
+  "replace": "fast = fast_tests_in(scratch)"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1982 repeat-no-fallback: the repeat line is empty when no red line names a module (test_check_commit.TheFastChecksComeFirstTest.test_the_repeat_line_falls_back_to_the_fast_checks_when_no_red_line_names_a_test)",
+  "find": "or [\"tests.\" + name for name in tests])",
+  "replace": "or [])"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1982 verdict-dropped: the fast line drops its verdict and so its skipped=N (test_check_commit.TheFastChecksComeFirstTest.test_a_skipped_fast_check_shows_its_skip_in_the_line)",
+  "find": "left_out)] + verdict)\n    if run == story_tests.RUN_STORY:",
+  "replace": "left_out)])\n    if run == story_tests.RUN_STORY:"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1982 repeat-310-form: a module that did not import is not named on Python 3.10 (test_check_commit.TheFastChecksComeFirstTest.test_the_repeat_line_names_a_module_that_did_not_import_in_both_forms)",
+  "find": "_FailedTest(?:\\.\\w+)?\\)\")",
+  "replace": "_FailedTest\\.\\w+\\)\")"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1982 repeat-dotted-cut: the repeat line names a red test's module, not the test (test_check_commit.TheFastChecksComeFirstTest.test_the_repeat_line_names_the_whole_dotted_name_of_a_red_test_once)",
+  "find": "RED_NAME = re.compile(r\"\\((tests\\.[\\w.]+)\\)\")",
+  "replace": "RED_NAME = re.compile(r\"\\((tests\\.\\w+)\")"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1982 fast-unchecked: a temp folder that cannot be listed is a pass (test_check_commit.TheFastChecksComeFirstTest.test_a_temp_folder_that_cannot_be_listed_is_could_not_run_and_no_fix_line)",
+  "find": "unchecked=fast_left is None)]\n                rest",
+  "replace": "unchecked=False)]\n                rest"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1982 fast-line-always-leaves-out: the fast line says the story run leaves modules out when it left none (test_check_commit.TheFastChecksComeFirstTest.test_a_story_made_only_of_fast_modules_keeps_them_and_does_not_run_the_whole_tree)",
+  "find": "if story and set(story.modules) - set(out) else \"\"",
+  "replace": "if story else \"\""
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1982 architecture-not-fast: test_architecture is left out of the fast checks (test_check_commit.TheFastChecksComeFirstTest.test_a_red_architecture_test_stops_the_gate_in_the_fast_step)",
+  "find": "\"test_lint\", \"test_architecture\", \"test_observation_rows\"",
+  "replace": "\"test_lint\", \"test_observation_rows\""
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1982 json-contracts-not-fast: test_json_contracts is left out of the fast checks (test_check_commit.TheFastChecksComeFirstTest.test_a_red_json_contracts_test_stops_the_gate_in_the_fast_step)",
+  "find": "              \"test_json_contracts\", \"test_suite_runs\", \"test_map\"",
+  "replace": "              \"test_suite_runs\", \"test_map\""
+ }
+]

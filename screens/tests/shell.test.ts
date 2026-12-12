@@ -149,6 +149,17 @@ for (const name of ["app.html", "page.html"]) {
 }
 
 // P1689: each label the needs page reads is on the journey's root in app.html (the page's own words, never TypeScript's).
+// P1901: each label the shopping list page reads is on the journey's root too.
+test("app.html holds every data-shopping label that ShoppingView.paint reads", () => {
+  const html = readFileSync(join(import.meta.dir, "..", "shells", "app.html"), "utf8");
+  const source = readFileSync(join(import.meta.dir, "..", "src", "shopping_view.ts"), "utf8");
+  const read = new Set([...source.matchAll(/(?:words\.|")(shopping[A-Z][A-Za-z]+)/g)].map((m) => m[1]));
+  for (const key of ["shoppingPrint", "shoppingBack", "shoppingQty", "shoppingPart", "shoppingMaker", "shoppingFor", "shoppingWhere"]) expect(read.has(key)).toBe(true);
+  for (const key of read) expect(html).toContain("data-" + key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()) + '="');
+  expect(html).toContain('data-needs-shopping="Shopping list (print)"');
+  expect(html).not.toContain("data-shopping-title"); // the title is Python's data, "Shopping list for lamp"
+});
+
 test("app.html holds every data-needs label that NeedsView.paint reads", () => {
   const html = readFileSync(join(import.meta.dir, "..", "shells", "app.html"), "utf8");
   const source = ["needs_view.ts", "part_pictures.ts"].map((name) => readFileSync(join(import.meta.dir, "..", "src", name), "utf8")).join("\n"); // P1690: the picture words moved to part_pictures.ts

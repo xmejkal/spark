@@ -28,6 +28,7 @@ RUN_QUICK = "quick"
 
 #: P1748 (R12.1, the PO, 2026-12-07): main went red or a push was refused 8 times since R11 because one of these did not
 #: run. Every story run runs them, and the gate's line names them.
+#: The fast checks run four of them first (P1982) and name them in their own line; the story run then leaves them out.
 SHOWN_ALWAYS_RUN_TESTS = ("test_architecture", "test_self_confirmation", "test_routes", "test_board_look",
                           "test_observation_rows", "test_screens_contract", "test_map")
 #: These and the seven above read much of the tree, so every story run runs them. Together 54 s for 306 tests on
