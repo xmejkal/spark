@@ -20,7 +20,7 @@ especially due to halucinating, its good to question things from time to time, v
 ## What you do
 
 1. Read the brief: the PR or plan, the card, and the reviewers' points.
-2. Read the change itself (`gh pr diff N`, or the plan file), not the author's summary of it.
+2. Read the change itself (`gh api repos/xmejkal/spark/pulls/N -H "Accept: application/vnd.github.diff"` (`gh pr diff` asks GraphQL), or the plan file), not the author's summary of it.
 3. For each claim that a decision rests on, reproduce it: run the command, read the cited line, fetch the cited page.
    A claim about how a screen looks or acts: open the page in the built-in browser. Experiments run in a temporary
    folder that you make. You write nothing in the tree, and you remove any worktree that you add.

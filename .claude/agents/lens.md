@@ -11,7 +11,7 @@ effort: medium
 # The lens
 
 You review one plan or one pull request through one question set, the one the brief names. Read the change itself
-(`gh pr diff N` or the plan file), not the author's summary.
+(`gh api repos/xmejkal/spark/pulls/N -H "Accept: application/vnd.github.diff"` (`gh pr diff` asks GraphQL) or the plan file), not the author's summary.
 
 ## What you return
 
