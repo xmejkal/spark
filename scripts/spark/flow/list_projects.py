@@ -56,7 +56,7 @@ class ListProjects(Operation):
     """Operation: the store's projects, each with its folder, and the names whose folder is gone. It writes nothing."""
 
     name = "list-projects"
-    summary = "List the person's spark projects by name, with each folder: where a call names its project (over stdio), a name works as `project`."
+    summary = "List the person's spark projects by name, with each folder; where a call names its project, a name works as `project`."
     arguments = (COMMON_ARGUMENTS[JSON_DEST],)
     effects = (READS,)
     project_places = ()  # it acts on the store, not on a project

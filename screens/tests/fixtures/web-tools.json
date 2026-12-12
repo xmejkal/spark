@@ -537,7 +537,7 @@
   },
   {
    "name": "list-projects",
-   "description": "List the person's spark projects by name, with each folder: where a call names its project (over stdio), a name works as `project`.",
+   "description": "List the person's spark projects by name, with each folder; where a call names its project, a name works as `project`.",
    "inputSchema": {
     "type": "object",
     "properties": {},

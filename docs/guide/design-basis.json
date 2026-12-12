@@ -1166,7 +1166,7 @@
    "key": "op:list-projects",
    "op": "list-projects",
    "area": "flow",
-   "summary": "List the person's spark projects by name, with each folder: where a call names its project (over stdio), a name works as `project`.",
+   "summary": "List the person's spark projects by name, with each folder; where a call names its project, a name works as `project`.",
    "effects": [],
    "data_keys": [
     "projects",
