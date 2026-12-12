@@ -1,13 +1,13 @@
 [
  {
-  "file": "scripts/spark/layout/board_record.py",
-  "name": "P1892: a guess fills a missing thickness (test_board_record: a record with no physical gives no thickness)",
+  "file": "scripts/spark/layout/surface_record.py",
+  "name": "P1892: a guess fills a missing thickness (test_surface_record: a record with no physical gives no thickness)",
   "find": "physical.get(\"thickness_mm\")",
   "replace": "physical.get(\"thickness_mm\", 8.3)"
  },
  {
-  "file": "scripts/spark/layout/board_record.py",
-  "name": "P1892: a body of width 0 is read (test_board_record: a body of width 0 is refused with board_record_broken)",
+  "file": "scripts/spark/layout/surface_record.py",
+  "name": "P1892: a body of width 0 is read (test_surface_record: a body of width 0 is refused with surface_record_broken)",
   "find": "width > 0",
   "replace": "width >= 0"
  },
@@ -19,7 +19,7 @@
  },
  {
   "file": "scripts/spark/breadboard/planned_layout.py",
-  "name": "P1892: the project's own copy is not read (test_board_record: a project's copy of width 100 gives a body 377.95 px wide)",
+  "name": "P1892: the project's own copy is not read (test_surface_record: a project's copy of width 100 gives a body 377.95 px wide)",
   "find": "load_or_refuse(record_id, project)",
   "replace": "load_or_refuse(record_id, None)"
  },
@@ -109,8 +109,8 @@
  },
  {
   "file": "scripts/spark/breadboard/planned_layout.py",
-  "name": "P1892: a broken project copy keeps the loader's code (test_board_record: a broken copy stops the plan with board_record_broken)",
-  "find": "raise board_record.broken(record_id, str(stopped)) from stopped",
+  "name": "P1892: a broken project copy keeps the loader's code (test_surface_record: a broken copy stops the plan with surface_record_broken)",
+  "find": "raise surface_record.broken(record_id, str(stopped)) from stopped",
   "replace": "raise"
  }
 ]

@@ -1,5 +1,5 @@
 """
-The facts of a board of holes that come from its part record (P1892, #2709): `BoardRecord`, its body's outline and its
+The facts of a board of holes that come from its part record (P1892, #2709): `SurfaceRecord`, its body's outline and its
 thickness in mm, read from a loaded record and nothing else. The breadboard reads it for the record its drawn surface
 stands for (`data/breadboards.json` `records`); the perfboard moves onto it with P2016 (#2863).
 """
@@ -19,19 +19,19 @@ def _size(value):
 
 
 def broken(record_id, why):
-    """The SparkError of a board record that a surface cannot be drawn from, with its id and the reason."""
-    code = layout_codes.BOARD_RECORD_BROKEN
-    return SparkError("the board record %s cannot be used: %s", record_id, why, code=code,
+    """The SparkError of a surface record that a surface cannot be drawn from, with its id and the reason."""
+    code = layout_codes.SURFACE_RECORD_BROKEN
+    return SparkError("the surface record %s cannot be used: %s", record_id, why, code=code,
                       fix=code.fix % {"record": record_id, "why": why})
 
 
-class BoardRecord(collections.namedtuple("BoardRecord", "id width_mm height_mm thickness_mm")):
+class SurfaceRecord(collections.namedtuple("SurfaceRecord", "id width_mm height_mm thickness_mm")):
     """Value: a board's `id`, its body's `width_mm` and `height_mm` (the record's `body_mm`) and its `thickness_mm`
     (`physical.thickness_mm`, None when the record holds none: never a default)."""
 
     @classmethod
     def of(cls, record):
-        """The BoardRecord of a loaded part record, or `board_record_broken` for a body that is not a number above 0 on
+        """The SurfaceRecord of a loaded part record, or `surface_record_broken` for a body that is not a number above 0 on
         each side, or a thickness that is there but not above 0."""
         body = record.get("body_mm") if isinstance(record.get("body_mm"), dict) else {}
         physical = record.get("physical") if isinstance(record.get("physical"), dict) else {}

@@ -1,8 +1,8 @@
 """
 The breadboard's record (P1892, #2709): the cited body and thickness of Pololu's 400-point board, which spark's drawing of
-Wokwi's half board stands for, and `BoardRecord`, the small value that reads them (scripts/spark/layout/board_record.py).
+Wokwi's half board stands for, and `SurfaceRecord`, the small value that reads them (scripts/spark/layout/surface_record.py).
 
-    python3 -m unittest tests.test_board_record
+    python3 -m unittest tests.test_surface_record
 """
 
 import copy
@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import board_marks, label_measure, sheet  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
-from spark.layout import board_record  # noqa: E402
+from spark.layout import surface_record  # noqa: E402
 from spark.sourcing import part_records  # noqa: E402
 
 XIAO = ROOT / "tests" / "data" / "breadboard" / "button-light-xiao"
@@ -46,7 +46,7 @@ class TheRecordTest(unittest.TestCase):
 
 
 class TheBoardRecordTest(unittest.TestCase):
-    """`BoardRecord.of` reads a loaded record and nothing else: no default, and its own code for a body it cannot use."""
+    """`SurfaceRecord.of` reads a loaded record and nothing else: no default, and its own code for a body it cannot use."""
 
     @classmethod
     def setUpClass(cls):
@@ -54,24 +54,24 @@ class TheBoardRecordTest(unittest.TestCase):
             cls.record = part_records.load("pololu-4000")
 
     def test_it_reads_the_body_and_the_thickness(self):
-        self.assertEqual(board_record.BoardRecord.of(self.record), ("pololu-4000", 82.1, 53.0, 8.3))
+        self.assertEqual(surface_record.SurfaceRecord.of(self.record), ("pololu-4000", 82.1, 53.0, 8.3))
 
     def test_a_record_with_no_physical_gives_no_thickness(self):
         record = {key: value for key, value in self.record.items() if key not in ("physical", "physical_proof")}
-        self.assertIsNone(board_record.BoardRecord.of(record).thickness_mm)
+        self.assertIsNone(surface_record.SurfaceRecord.of(record).thickness_mm)
 
     def test_a_body_of_width_0_is_refused_with_its_own_code(self):
         record = copy.deepcopy(self.record)
         record["body_mm"]["width"] = 0
         with self.assertRaises(SparkError) as refused:
-            board_record.BoardRecord.of(record)
-        self.assertEqual(refused.exception.code, "board_record_broken")
+            surface_record.SurfaceRecord.of(record)
+        self.assertEqual(refused.exception.code, "surface_record_broken")
         self.assertIn("pololu-4000", refused.exception.fix)
 
 
 class TheProjectsCopyTest(unittest.TestCase):
     """The record is loaded with the project, so a copy in the project's parts/ wins with no code (A2), and a copy that
-    cannot be read stops the plan with board_record_broken and the record's id (A3)."""
+    cannot be read stops the plan with surface_record_broken and the record's id (A3)."""
 
     def project_with(self, text):
         folder = Path(tempfile.mkdtemp()) / "button-light-xiao"
@@ -95,7 +95,7 @@ class TheProjectsCopyTest(unittest.TestCase):
         folder = self.project_with("{ not json")
         with in_store(), self.assertRaises(SparkError) as refused:
             sheet._plan_layout(sheet._read_build(folder / "requirements.json"))
-        self.assertEqual(refused.exception.code, "board_record_broken")
+        self.assertEqual(refused.exception.code, "surface_record_broken")
         self.assertIn("pololu-4000", str(refused.exception))
 
 

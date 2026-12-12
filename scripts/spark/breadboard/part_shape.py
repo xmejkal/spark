@@ -24,7 +24,7 @@ from pathlib import Path
 from spark.breadboard import breadboard_scene, drawing
 from spark.breadboard.drawing import NotDrawnError
 from spark.design import footprint_emitter
-from spark.layout.board_record import PX_PER_MM  # noqa: F401 (the one constant, read here by its old name)
+from spark.layout.surface_record import PX_PER_MM  # noqa: F401 (the one constant, read here by its old name)
 #: The name of the source that draws a board from its own record, and the word `part_px["source"]` carries for it.
 RECORD = "record"
 #: The one edge `footprint_emitter.pads` knows to be flush: its pads count from the +y end.

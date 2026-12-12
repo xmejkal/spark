@@ -12,7 +12,7 @@ from pathlib import Path
 
 from spark.breadboard import wire_routing
 from spark.breadboard.drawing import BREADBOARDS_FILE
-from spark.layout.board_record import PX_PER_MM
+from spark.layout.surface_record import PX_PER_MM
 from spark.breadboard.spacing import BodyBox
 
 

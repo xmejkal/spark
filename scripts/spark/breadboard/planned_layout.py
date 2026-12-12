@@ -15,7 +15,7 @@ from spark.core.errors import SparkError
 from spark.core.outcomes import COULD_NOT_RUN
 from spark.design import built_circuit
 from spark.design import loader
-from spark.layout import board_record, layout_edits
+from spark.layout import layout_edits, surface_record
 from spark.records import store
 from spark.sourcing import part_records
 from spark.breadboard import bench_changes
@@ -158,9 +158,9 @@ def load_drawing_inputs(read):
 
 
 def record_of(surface_type, project):
-    """The BoardRecord that a breadboard surface of `surface_type` stands for (data/breadboards.json's `records`), loaded
+    """The SurfaceRecord that a breadboard surface of `surface_type` stands for (data/breadboards.json's `records`), loaded
     from the project's parts/, the shelf or the library; None for a type with no entry. A record that cannot be loaded or
-    read stops the plan with `board_record_broken`, its message naming the record and the cause."""
+    read stops the plan with `surface_record_broken`, its message naming the record and the cause."""
     records = json.loads(Path(drawing.BREADBOARDS_FILE).read_text()).get("records", {})
     record_id = records.get(surface_type)
     if record_id is None:
@@ -168,8 +168,8 @@ def record_of(surface_type, project):
     try:
         record = part_records.load_or_refuse(record_id, project)
     except SparkError as stopped:
-        raise board_record.broken(record_id, str(stopped)) from stopped
-    return board_record.BoardRecord.of(record)
+        raise surface_record.broken(record_id, str(stopped)) from stopped
+    return surface_record.SurfaceRecord.of(record)
 
 
 def plan_layout(read):
