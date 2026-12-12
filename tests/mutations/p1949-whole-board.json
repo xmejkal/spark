@@ -1,0 +1,98 @@
+[
+ {
+  "file": "screens/src/step_veil.ts",
+  "name": "P1949: the veil keeps its rect in the Whole board view (step_veil.test.ts: dim false holds no rect)",
+  "find": "children: dim ? [rect] : []",
+  "replace": "children: [rect]"
+ },
+ {
+  "file": "screens/src/step_veil.ts",
+  "name": "P1949: drawVeil does not pass dim on (step_veil.test.ts: drawVeil with dim false draws no rect)",
+  "find": "place.box, dim);",
+  "replace": "place.box);"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1949: Whole board still mixes the unlit toward the veil (viewer_3d.test.ts: in Whole board nothing is mixed)",
+  "find": "if (!lit && dim) {",
+  "replace": "if (!lit) {"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1949: a step with no spotlight outlines every shown part (viewer_3d.test.ts: outlined() names nothing without a spotlight)",
+  "find": "if (!step.spotlight || !object.visible ||",
+  "replace": "if (!object.visible ||"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1949: every shown jumper and part is outlined (viewer_3d.test.ts: step 6 outlines jumper 6 only)",
+  "find": "if (wire !== undefined ? step.spotlight.wires.includes(wire) : step.spotlight.parts.includes(part!)) found.push(object);",
+  "replace": "found.push(object);"
+ },
+ {
+  "file": "screens/src/view_focus.ts",
+  "name": "P1949: the kept choice is read the wrong way round (view_focus.test.ts: a new wiring reads the kept choice)",
+  "find": "      return storage.getItem(VIEW_KEY) === \"whole\";",
+  "replace": "      return storage.getItem(VIEW_KEY) === \"step\";"
+ },
+ {
+  "file": "screens/src/view_focus.ts",
+  "name": "P1949: a storage that throws keeps nothing (view_focus.test.ts: a storage that throws leaves the choice for the page's life)",
+  "find": "      remembered = wanted; // the page's variable holds it",
+  "replace": "      // lost"
+ },
+ {
+  "file": "screens/src/view_focus.ts",
+  "name": "P1949: a press on a step with no veil changes the choice (view_focus.test.ts: a step with no veil greys both buttons and a press does nothing)",
+  "find": "    if (!veiled) return;\n",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/view_focus.ts",
+  "name": "P1949: a press leaves the buttons as they were (view_focus.test.ts: a press of Whole board ... paints the buttons)",
+  "find": "    paint(veiled);\n    changed();",
+  "replace": "    changed();"
+ },
+ {
+  "file": "screens/src/screen.ts",
+  "name": "P1949: a press runs render(), which drops a held drag and a refused drop's strip (switch_3d.test.ts: a press calls paint() only)",
+  "find": "wireFocus(focusParts, storageOf(doc), () => paint())",
+  "replace": "wireFocus(focusParts, storageOf(doc), () => render())"
+ },
+ {
+  "file": "screens/src/screen.ts",
+  "name": "P1949: paint() always dims (switch_3d.test.ts: paint() passes the view to drawVeil)",
+  "find": "drawVeil(mounted, scene.holes, spotlight, n, words.dataset.unsafe ?? \"\", !wholeBoard());",
+  "replace": "drawVeil(mounted, scene.holes, spotlight, n, words.dataset.unsafe ?? \"\");"
+ },
+ {
+  "file": "screens/src/screen.ts",
+  "name": "P1949: a refusal leaves the step view over a picture that is gone (screen.test.ts: a refusal hides the step view)",
+  "find": "    if (part) part.hidden = true; // P1949",
+  "replace": "    if (part) part.hidden = false; // P1949"
+ },
+ {
+  "file": "screens/src/screen.ts",
+  "name": "P1949: the 3D view is told dim true in Whole board (switch_3d.test.ts: paint() passes the view to drawVeil and to the 3D view)",
+  "find": "        dim: !wholeBoard(),\n",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1949: the renderer never passes dim to light (switch_3d.test.ts: the renderer lights with the view's dim)",
+  "find": "light(board, view.step, view.dim);",
+  "replace": "light(board, view.step);"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1949: the outline does not follow the step (switch_3d.test.ts: viewer_3d.ts sets the outlined meshes on each step)",
+  "find": "    this.outline.selectedObjects = outlined(board, view.step);\n",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1949: a cleared board keeps its old outline (switch_3d.test.ts: clear() empties the outlined meshes)",
+  "find": "    this.outline.selectedObjects = [];\n",
+  "replace": ""
+ }
+]
