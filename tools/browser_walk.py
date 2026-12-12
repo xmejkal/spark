@@ -2,7 +2,7 @@
 """
 The automatic walk (P1839), the browser walk: the free path of spark's --web page, walked in a real WebKit by bun (tools/browser_walk.ts).
 
-    python3 tools/browser_walk.py                                # walk this checkout, print the step lines (about 12 s)
+    python3 tools/browser_walk.py                                # walk this checkout, print the step lines (about 13 to 18 s)
     python3 tools/browser_walk.py record PHASE passed --by NAME  # a walk by a person of a phase, into <store>/walks.jsonl
 
 The walk starts a server on a new empty scratch store and a scratch copy of a button-and-LED project, so it never reads
@@ -10,7 +10,8 @@ the person's store: only the MCP venv's Python and the one MicroPython file are 
 the server go at the end. The push gate runs the walk (tools/check_commit.py) when the push changes what it walks, and
 appends one line per phase walked to <store>/walks.jsonl, which `tools/board.py status` reads. A walk that could not
 run (no bun, no MCP venv, no MicroPython file, a server that did not start) exits 2 and writes no line: it is not a
-pass. A failure keeps one picture, <store>/walk-fail.png, overwritten by the next. It never presses yes on a board on
+pass. The walk presses 3D on the breadboard step: it draws, follows the step line and gives 2D back. A browser with no
+WebGL2 (headless Chrome, BACKEND=chrome) cannot draw it, so that walk is could-not-run. A failure keeps one picture, <store>/walk-fail.png, overwritten by the next. It never presses yes on a board on
 USB, never simulates and never deploys.
 """
 
@@ -86,6 +87,11 @@ def refusal(tree, which=shutil.which, python=venv.venv_python, interpreter=inter
     return None
 
 
+def step_3d(result):
+    """The walked step whose name starts with "the 3D view" (browser_walk.ts), which the gate quotes, else None."""
+    return next((name for _phase, (_result, names) in result.phases.items() for name in names if name.startswith("the 3D view")), None)
+
+
 def parse(stdout, code):
     """The WalkResult of what bun said (its stdout) and its exit code. Exit 0 and every step ok: each phase passed. Exit 1
     with a FAIL line: the phases before it passed and its own failed. Anything else is could-not-run with the last line
@@ -114,7 +120,10 @@ def parse(stdout, code):
     if code == 0 and missing:
         return WalkResult(COULD_NOT_RUN, {}, [line for _f, line in steps], "the walk passed but never reached the phase %s" % ", ".join(missing), None)
     failed = any(result == FAILED for result, _names in phases.values()) or code == 1
-    return WalkResult(FAILED if failed else PASSED, phases, [line for _f, line in steps], why if failed else "", None)
+    walked = WalkResult(FAILED if failed else PASSED, phases, [line for _f, line in steps], why if failed else "", None)
+    if code == 0 and step_3d(walked) is None:
+        return walked._replace(result=COULD_NOT_RUN, phases={}, why="the walk passed but never pressed 3D")
+    return walked
 
 
 def free_port():
