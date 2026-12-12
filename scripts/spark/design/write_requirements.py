@@ -63,6 +63,10 @@ def _gap_lines(problems, no_supply, no_receiver, no_driver):
     return said
 
 
+#: The sentence of the page's parts list (P1854): the build adds parts that no pick names, and the wiring steps say which.
+PARTS_GROW_ON_PAGE = "The build adds the small parts that the design needs, such as the resistor of an LED. The wiring steps name them."
+
+
 class WriteRequirements(AnswerOperation):
     """Operation: `requirements` as parts.py answers it: the file written, or what a dry run would write, and every line of
     what the picks leave off the board, owe, or shelve; a refusal writes nothing (`needs.match`'s problems)."""
@@ -71,7 +75,7 @@ class WriteRequirements(AnswerOperation):
     summary_on_page = ("spark writes requirements.json from the parts you picked, with the board. Press Preview to see what it would "
                        "write. Nothing is written until you press Keep.")
     data_keys = ('path', 'requirements', 'shelved', 'unplaced', 'kept', 'board_was', 'placeholder_outline', 'no_simulation_stance', 'unserved', 'no_supply',
-                 'no_driver', 'no_receiver', 'written', 'unexplained', 'remove_key', 'remove_question_on_page',
+                 'no_driver', 'no_receiver', 'written', 'unexplained', 'remove_key', 'remove_question_on_page', 'part_names', 'parts_grow_on_page',
                  'previous', 'fingerprint')
     arguments = (Argument(("--requirements",), "project", str,
                           "the picks as the project's requirements.json: the board, and every part pick with a record — one that owes only its outline "
@@ -203,7 +207,9 @@ def _with_origin(answer, found, removal, path, reply=None):
     gone = found.unexplained
     key = None if found.problems else gone.key(path.read_bytes() if path.is_file() else b"")
     data = dict(answer.data, unexplained=[] if found.problems else gone.to_dicts(), remove_key=key,
-                remove_question_on_page=REMOVE_QUESTION_ON_PAGE if key else None, previous=removal.previous)
+                remove_question_on_page=REMOVE_QUESTION_ON_PAGE if key else None, previous=removal.previous,
+                part_names=need_requirements.part_names(path.parent, found.content),
+                parts_grow_on_page=PARTS_GROW_ON_PAGE if found.content["parts"] and not found.problems else None)
     count = len(removal.unexplained.removable)
     labels = ", ".join(need_requirements.entry_label(each.shown) for each in removal.unexplained.removable)
     outcome = ["removed %d %s (the previous version is %s)" % (count, "entry" if count == 1 else "entries", removal.previous)] if removal.previous else []

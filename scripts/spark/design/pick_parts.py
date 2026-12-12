@@ -5,6 +5,7 @@ a need that its own part serves says what a run does not test of the part (`note
 reads and hands in (`Argument.payload`).
 """
 
+import re
 from pathlib import Path
 
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
@@ -45,6 +46,24 @@ def what_a_pick_wrote(name, listed, history, events, new_keys, dry_run):
         lines.append("  %s why you passed over %s" % ("would note" if dry_run else "noted", passed) if event in new else
                      "  already noted, not changed: why you passed over %s — your history keeps the first reason" % passed)
     return lines + names_your_entries("needs.json", new_keys, dry_run)
+
+
+def names_for_page(envelope, project):
+    """A `pick` answer as a page draws it (P1854): in each note, a picked id is the part's name (`PickPlan.name_of`). A host applies it to its own
+    answer: the core's notes keep the ids that Claude and the CLI act on."""
+    data = envelope.get("data")
+    if not isinstance(data, dict) or not data.get("picks") or not envelope.get("notes"):
+        return envelope
+    plan = needs.PickPlan(project)
+    keys = {key for one in data["picks"] for pick in one.get("pick") or [] for key in pick.values()}
+    names = {key: plan.name_of(key) for key in keys}
+
+    def named(text):
+        for key in sorted(names, key=len, reverse=True):
+            text = re.sub(r"(?<![\w-])%s(?![\w-])" % re.escape(key), lambda _, key=key: names[key], text)
+        return text
+    notes = [dict(note, **{key: named(note[key]) for key in ("subject", "sentence") if isinstance(note.get(key), str)}) for note in envelope["notes"]]
+    return dict(envelope, notes=notes)
 
 
 class PickParts(AnswerOperation):

@@ -1,0 +1,38 @@
+[
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1854: the Parts station offers the needs screen with no need (test_flow.TheGuideTest.test_the_parts_station_holds_the_step_of_needs_once_there_is_a_need_P1823_P1854)",
+  "find": "if not listed:  # P1854: no need, nothing to pick",
+  "replace": "if False:"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1854: the home keeps the pick with a part still to fill in (test_mcp_server.TheFirmwareOnTheWebTest.test_the_page_gets_the_needs_step_for_a_pick_with_a_part_still_to_fill_in_P1854)",
+  "find": "return dict(envelope, next=[needs_instead(step) if",
+  "replace": "return dict(envelope, next=[step if"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P1854: any pick on the home is the needs step (test_mcp_server.TheFirmwareOnTheWebTest.test_the_page_gets_the_needs_step_for_a_pick_with_a_part_still_to_fill_in_P1854)",
+  "find": "and any(self._is_open_placeholder(str(word)) for word in step.get(\"argv\") or []) else step",
+  "replace": "else step"
+ },
+ {
+  "file": "scripts/spark/design/match_needs.py",
+  "name": "P1854: the page's limits keep the not-kept note (test_needs.TheBoardsLimitsNoteTest.test_the_page_s_limits_of_a_board_leave_out_the_not_kept_note_P1854)",
+  "find": " if board_records.WHY_NOT_KEPT not in one]",
+  "replace": "]"
+ },
+ {
+  "file": "scripts/spark/design/pick_parts.py",
+  "name": "P1854: the page's pick notes keep the id (test_needs.TheBoardsLimitsNoteTest.test_the_page_s_pick_notes_say_the_part_s_name_and_the_core_s_keep_the_id_P1854)",
+  "find": "names = {key: plan.name_of(key) for key in keys}",
+  "replace": "names = {}"
+ },
+ {
+  "file": "scripts/spark/design/write_requirements.py",
+  "name": "P1854: the added-parts sentence is said with no part (test_needs.TheRequirementsFileTest.test_the_answer_names_the_board_and_the_parts_and_says_the_added_parts_only_beside_parts_P1854)",
+  "find": "if found.content[\"parts\"] and not found.problems else None",
+  "replace": "if not found.problems else None"
+ }
+]

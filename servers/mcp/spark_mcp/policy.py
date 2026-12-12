@@ -23,7 +23,10 @@ from spark.core.operation import PROJECT_DEST, resolves_inside, takes_many
 from spark.core.project_lock import write_running
 from spark.core.stage_progress import progress_rows
 from spark.core.host_words import on_page
+from spark.design.match_needs import limits_for_page
+from spark.design.pick_parts import names_for_page
 from spark.flow.list_projects import existing_projects, named_values
+from spark.flow.offer_steps import needs_instead
 from spark.flow.page_words import label_of
 from spark.core.privacy import PROJECT_PLACEHOLDER, STORE_PLACEHOLDER, forms_of
 from spark.core.renderers import SCRIPTS, copy_line, script_of, shell_word
@@ -273,7 +276,7 @@ class WebRunPolicy(McpRunPolicy):
     def for_host(self, envelope, home=None, scripts=SCRIPTS):
         """`envelope` as the page gets it: the core's `<key>_on_page` words in the place of each key (`host_words.on_page`, P1733), over the whole
         answer, and the steps with their lines (`_with_step_lines`). The page chooses no words."""
-        return on_page(self._flagged(self._with_step_lines(envelope, home, scripts)))
+        return on_page(self._flagged(self._with_step_lines(self._for_screen(envelope), home, scripts)))
 
     @staticmethod
     def _answerable(envelope):
@@ -360,6 +363,19 @@ class WebRunPolicy(McpRunPolicy):
         pressable = not step.get("needs_yes") and not any(self._is_open_placeholder(word) for word in words) \
             and (op not in self.dry_only or values.get("dry_run") is True)
         return {"values": values, "pressable": pressable}
+
+    def _for_screen(self, envelope):
+        """`envelope` without what a screen cannot use (P1854), by the area's own function: the home's pick that still holds a `<part>` becomes the
+        needs step, a `match` candidate drops the limit about spark's store, and a `pick`'s notes say the parts' names."""
+        if envelope.get("op") == "match":
+            return limits_for_page(envelope)
+        if envelope.get("op") == "pick":
+            return names_for_page(envelope, self.project)
+        if envelope.get("op") != "show-flow" or not isinstance(envelope.get("next"), list):
+            return envelope
+        return dict(envelope, next=[needs_instead(step) if isinstance(step, dict) and step.get("op") == "pick"
+                                    and any(self._is_open_placeholder(str(word)) for word in step.get("argv") or []) else step
+                                    for step in envelope["next"]])
 
     @staticmethod
     def _is_open_placeholder(word):

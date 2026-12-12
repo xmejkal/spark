@@ -14,8 +14,8 @@
  {
   "file": "servers/mcp/spark_mcp/policy.py",
   "name": "P1733: --web for_host without on_page (test_mcp_server, the P1733 tests)",
-  "find": "return on_page(self._flagged(self._with_step_lines(envelope, home, scripts)))",
-  "replace": "return self._flagged(self._with_step_lines(envelope, home, scripts))"
+  "find": "return on_page(self._flagged(self._with_step_lines(self._for_screen(envelope), home, scripts)))",
+  "replace": "return self._flagged(self._with_step_lines(self._for_screen(envelope), home, scripts))"
  },
  {
   "file": "scripts/spark/flow/page_words.py",

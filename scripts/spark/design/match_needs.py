@@ -8,7 +8,7 @@ ranks with the shelf (P991). It writes nothing.
 
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
 from spark.core.text_guards import flat_line, printable
-from spark.records import store
+from spark.records import board_records, store
 from spark.records.answer_operation import ANSWER_ARGUMENTS, AnswerOperation
 from spark.records.record_kind import Answer, _cannot
 from spark.sourcing import matching
@@ -30,6 +30,20 @@ def own_words(candidate):
     needs whose picks are it (`held_here`, `picked_for`: keys only when there is one), each empty when there is none."""
     return (HELD_HERE % candidate["held_here"] if candidate.get("held_here") else "",
             PICKED_FOR % ", ".join(candidate["picked_for"]) if candidate.get("picked_for") else "")
+
+
+def limits_for_page(envelope):
+    """A `match` answer as a page draws it (P1854): each candidate's `limits` without the note that spark could not compare the board's Wokwi
+    definition (`board_records.WHY_NOT_KEPT`). The page runs no simulation, and that note is about spark's store, so the person can do nothing with
+    it. A host applies it to its own answer, after the core paged it: a second key in the core's answer would weigh on Claude's 4 KB page."""
+    data = envelope.get("data")
+    if not isinstance(data, dict) or not isinstance(data.get("needs"), list):
+        return envelope
+
+    def drawn(candidate):
+        return dict(candidate, limits=[one for one in candidate.get("limits") or [] if board_records.WHY_NOT_KEPT not in one])
+    needed = [dict(need, candidates=[drawn(one) for one in need.get("candidates") or []]) for need in data["needs"]]
+    return dict(envelope, data=dict(data, needs=needed))
 
 
 class MatchNeeds(AnswerOperation):
