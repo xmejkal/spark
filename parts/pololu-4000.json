@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "id": "pololu-4000",
+  "name": "Pololu 400-Point Breadboard with Mounting Holes",
+  "short_name": "400-point breadboard",
+  "kind": "breadboard",
+  "//pin_order": "A breadboard has no pins. It is a board of holes, so it has no pinout and no pin order.",
+  "//": "Pololu's item 4000, trimmed to what spark reads today: the body's outline and its thickness, from Pololu's dimension drawing (P1892 #2709). spark draws Wokwi's half breadboard at this size (data/breadboards.json `records`): it stands for the board, and the PO's own board is not measured. The strip, the gaps, the mounting holes, the channel and the rail places are on the drawing too, and are left out until something reads them. The file named under `documents` is not shipped.",
+  "vendor": "pololu",
+  "sku": "4000",
+  "sources": [
+    "https://www.pololu.com/product/4000",
+    "https://www.pololu.com/file/0J1701/pololu-400pt-breadboard-dimensions.pdf"
+  ],
+  "needs": [],
+  "simulation": {
+    "skip": "a board of holes has no pin to simulate"
+  },
+  "body_mm": {
+    "width": 82.1,
+    "height": 53.0,
+    "verified": true,
+    "source": "https://www.pololu.com/file/0J1701/pololu-400pt-breadboard-dimensions.pdf",
+    "cites": {
+      "document": "pololu-4000-drawing",
+      "at": "page 1, the side and end views"
+    },
+    "note": "'82.1 [3.23]' in the side view and '53.0 [2.09]' in the end view: the body, without the pad, the pegs and the keys (the pegs' 1.6 [0.06] and the dovetail keys stick out of it). spark draws Wokwi's half breadboard at this size; the PO's own board is not measured.",
+    "why_it_matters": "the size of the board the sheet and the 3D view draw"
+  },
+  "physical": {
+    "thickness_mm": 8.3
+  },
+  "physical_proof": {
+    "verified": true,
+    "source": "https://www.pololu.com/file/0J1701/pololu-400pt-breadboard-dimensions.pdf",
+    "cites": {
+      "document": "pololu-4000-drawing",
+      "at": "page 1, the end view"
+    },
+    "note": "'8.3 [0.33]' in the end view runs from the top face to the top of the adhesive pad, the '1.0 [0.04]' with flag 1. Note 1: 'Adhesive pad compresses down to approximately 0.3mm.' So the body without the pad is 8.3 mm thick.",
+    "why_it_matters": "how thick the 3D view draws the board",
+    "not_published": [
+      "header"
+    ]
+  },
+  "documents": {
+    "pololu-4000-drawing": {
+      "url": "https://www.pololu.com/file/0J1701/pololu-400pt-breadboard-dimensions.pdf",
+      "sha256": "9b6553a8ff763c1b3c873d0ff5cc968fe01430f5d9da596348d19d0e65a84403",
+      "file": "pololu-400pt-breadboard-dimensions.pdf",
+      "retrieved": "2026-12-12",
+      "title": "Pololu 400-Point Breadboard with Mounting Holes, item 4000 (dimension drawing)",
+      "version": "drawing date 22 July 2019, dev code sbb01a"
+    }
+  }
+}
