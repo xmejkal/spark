@@ -138,6 +138,11 @@ class TheFamilySizesTest(unittest.TestCase):
         self.assertEqual(self.FAMILIES[RESISTOR].conventions_mm(), {"lead_spacing_mm": 15.24, "band_centers_mm": [-2.5, -1.4, -0.5, 2.175],
                                                                      "band_width_mm": 0.5, "band_outline_mm": 0.05})
 
+    def test_no_family_names_one_word_as_a_size_and_a_convention(self):
+        """P1893 (review A2): the 3D look merges the two, so a shared name would hide one; none is shared."""
+        self.assertEqual({family_id: sorted(set(family.sizes()) & set(family.conventions_mm())) for family_id, family in self.FAMILIES.items()},
+                         {RESISTOR: [], LED: [], BUTTON: []})
+
     def test_a_null_fact_stays_a_key_with_none(self):
         family = _family(lambda block: block["facts"].update(x_mm={"value": None, "verified": False, "source": "yageo-cfr, page 3"}))
         self.assertIsNone(family.sizes()["x_mm"])

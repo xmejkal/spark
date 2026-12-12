@@ -88,5 +88,17 @@
   "name": "P1893: the resistor floats (viewer_3d: its body's axis at 1.2)",
   "find": "const y = mm.body_diameter_mm / 2; // the axis",
   "replace": "const y = 1.3; // the axis"
+ },
+ {
+  "file": "screens/src/board_3d.ts",
+  "name": "P1893: a convention wins over a size of the same name (board_3d.test: a size wins over a convention of the same name)",
+  "find": "{ ...family!.conventions, ...family!.sizes }",
+  "replace": "{ ...family!.sizes, ...family!.conventions }"
+ },
+ {
+  "file": "screens/src/board_3d.ts",
+  "name": "P1893: the resistor's shape does not need its band centres (board_3d.test: one, three or no band centres lie flat)",
+  "find": "\"band_centers_mm\", \"band_width_mm\"]",
+  "replace": "\"band_width_mm\"]"
  }
 ]

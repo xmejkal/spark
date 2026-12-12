@@ -99,6 +99,11 @@ describe("the parts' looks (P1889 step 6)", () => {
     expect(lookWith("LedRed5mm", "conventions", { flat_from_center_mm: 2.95 })!.kind).toBe("led"); // the flat on the rim still fits
   });
 
+  test("P1893 (review A2): a size wins over a convention of the same name; a convention never hides a cited size", () => {
+    const led = xiao.parts!.find((part) => part.id === "LedRed5mm")!.family!;
+    expect(lookOf({ ...led, conventions: { ...led.conventions, height_mm: 99 } })!.lengths.height_mm).toBe(8.6);
+  });
+
   test("P1893 (A7): the LED lists its anode first, so its last pin is the cathode, where the flat is drawn", () => {
     expect(xiao.parts!.find((part) => part.id === "LedRed5mm")!.pins.map((pin) => pin.pin)).toEqual(["A", "K"]);
   });
