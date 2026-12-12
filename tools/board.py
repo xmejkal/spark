@@ -115,7 +115,7 @@ def in_flight(items, today):
     lane's waiting total and not in the flight (a bench session in no total).
     """
     return ["%s %s %d d%s" % (i["status"], _short(i), age(i["status_changed"], today), _flight_marks(i)) for i in items
-            if i.get("status") in check_backlog.IN_FLIGHT and check_backlog.counts(i)]
+            if i.get("status") in check_backlog.IN_FLIGHT and check_backlog.is_open(i) and check_backlog.counts(i)]
 
 
 def too_long_in_stage(items, today):
@@ -295,7 +295,7 @@ def later_lines(items):
     later = {}
     for i in items:
         version = _version(i.get("slice"))
-        if version and version > now and check_backlog.counts(i) and check_backlog.is_open(i) and not _dropped(i):
+        if version and version > now and check_backlog.counts(i) and check_backlog.is_open(i):
             later.setdefault((version, i["slice"]), []).append(i)
     return ["  later: %s — %d open: %s" % (name, len(cards), ", ".join(_short(i) for i in cards))
             for (_, name), cards in sorted(later.items())]

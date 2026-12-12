@@ -428,6 +428,10 @@ class TheBacklogCheckTest(unittest.TestCase):
     def test_eight_in_flight_is_the_cap_and_passes(self):
         self.assertEqual(check_backlog.problems(eight()), [])
 
+    def test_a_closed_card_in_build_takes_no_place_in_the_flight_or_the_stage(self):
+        # P1977's review: a PR that merges with "Closes #N" closes the card while it still stands in Build or Review.
+        self.assertEqual(check_backlog.problems(eight() + [item(9, "Build", closed=True)]), [])
+
     def test_eight_in_flight_is_too_many_even_with_no_stage_over_its_limit(self):
         self.assertEqual(check_backlog.problems(eight() + [item(9, "Build")]),
                          ["In flight (spark) holds 9 (#1, #2, #3, #4, #5, #6, #7, #8, #9) — " + IN_FLIGHT_SAYS])
