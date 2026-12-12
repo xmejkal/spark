@@ -754,8 +754,8 @@ class ThePillsTest(unittest.TestCase):
                                                                                                   obstacles._replace(marks=obstacles.marks + signs))
                 self.assertEqual(sorted(pills), sorted(jumper.step for jumper in layout.jumpers))
                 for step, pill in pills.items():
-                    if not obstacles.board.top < pill.y < obstacles.board.bottom:
-                        continue  # P2029: a pill that finds no place inside the board lies past it, off its wire: P2039 (#2896)
+                    if (fixture, step) == ("button-light-xiao", 7):
+                        continue  # P2029: this pill lies past the board's foot, off its wire: P2039 (https://github.com/xmejkal/spark/issues/2896)
                     box = pill.box()
                     pieces = list(zip(paths[step].points, paths[step].points[1:]))
                     on = [piece for piece in pieces if

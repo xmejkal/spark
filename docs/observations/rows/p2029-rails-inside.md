@@ -41,11 +41,11 @@ on the board's side finds no way to a rail hole's far leg. P2047 must give those
 | 7 | the dashed wires are accepted | council item 7 | acted | on the sheet's router wire 5 is dashed (it bends more than 4 times inside the body; main drew it solid); on one-pass wires 5 and 9 are |
 | 8 | "body", "outline" and `box()` are one thing | council item 8 | acted | `docs/guide/words.md`: the row "outline" says "inside" means strictly within it; a new row "off-board pieces (P2029)" |
 | 9 | P1892's row 23 ("P2029 keeps pills inside") | council item 9 | raised | destination: P2039 [#2896](https://github.com/xmejkal/spark/issues/2896). This PR keeps wires inside the body, not pills: the pill of wire 7 lies below the body (y 209.4) and the view box grows to hold it (257.915 to 324.867 high) |
-| 10 | a comment on #2876 gives today's figures | council item 10 | raised | destination: spark-coordinator posts it; the builder posts nothing |
+| 10 | a comment on #2876 gives today's figures | council item 10 | dropped | dropped because spark-coordinator owns the card's comments and the figures are in this file; the card's comment 7658856387 on #2894 and 7659827061 on #2905 hold what moved |
 | 11 | a router held inside the body refuses moves of the LED's pin A (round 2: four of nine, with the rails moved) | round 2 | acted | choice 3: with the rails at main's place all nine keep their way (`test_each_of_the_nine_moves_of_the_led_s_pin_a_keeps_its_way`); the four refused moves belong to the rail move, P2047 #2905 |
 | 12 | no record: the same routes as today | the plan | acted | the table below |
 | 13 | stroke past the edge | the plan | rejected | dropped because the done sentence names points, not the stroke |
-| 14 | the 3D session's fixtures and merge order | council | raised | destination: spark-coordinator tells the 3D session: whichever of P2029 and P1894a merges later records the fixtures again with `python3 tests/test_screens_contract.py --write` from its own merged tree, never by hand |
+| 14 | the 3D session's fixtures and merge order | council | raised | destination: #2894 (P2037, the viewer draws the key), whose comment 7658856387 names the order: whichever of P2029 and P1894a merges later records the fixtures again with `python3 tests/test_screens_contract.py --write` from its own merged tree, never by hand |
 | 15 | a pill is turned where it was across, and a pill lies past the body | the build | raised | destination: P2039 #2896 (the pills of the LED project: pins below) |
 | 16 | the tests' schema walker did not know `minimum` and `description` | the build | acted | `tests/test_show_layout.py` `WORDS` gains the two (`minimum` is checked, `description` is a note): the schema's new key uses both |
 
@@ -66,15 +66,16 @@ that round 1 or 2 had moved and choice 3 gives back.
 | TS pins (`board_3d`, `scene`, `viewer_3d` tests) | view box `[-17.2, -15.557, 356.75, 257.915]`, `oy` 5.08, uv 0.0764 / 0.9462 / 0.1489 / 0.9256 | `[-9.15, -15.557, 348.699, 324.867]`, `oy` 5.08 (back to main), uv 0.0551 / 0.9449 / 0.3243 / 0.9409 | the picture's view box |
 | `test_breadboard_svg` hole centres, rail y | | back to main (Wokwi's 12.3 ...) | the rails do not move |
 | `test_breadboard_svg.test_the_bytes_are_the_ones_reviewed` | `786ef67dd615...` | `156b26f33a24...` | wires 5 and 9 bend more inside the body |
-| `test_breadboard_svg.test_every_pill_finds_a_free_place_on_every_fixture` | | skips a pill that lies past the body | pill 7 lies at y 209.4, off its wire: P2039 #2896 |
-| `test_wire_pills.test_the_gnd_and_k_pills_of_the_pin_at_11b_i_lie_across` | `(False, False)` | `(True, True)` | the pills of wires 7 and 8 stand turned now: P2039 #2896 |
+| `test_breadboard_svg.test_every_pill_finds_a_free_place_on_every_fixture` | | skips one pill, `("button-light-xiao", 7)` | pill 7 lies at y 209.4, off its wire: P2039 #2896; walk-c6 and epaper pills are checked as on main |
+| `test_wire_pills` 11b.i pills of wires 7 and 8 (renamed `..._stand_turned`, it pinned `..._lie_across`) | `(False, False)` | `(True, True)` | the pills stand turned now; the test pins today's look until P2039 #2896 places them again |
 | `test_wire_routing` xiao fallbacks (wire 7 test) | `{5: "", 6: "", 7: "", 8: "", 9: ""}` | `{5: "bends", 6: "", 7: "", 8: "", 9: "bends"}` | one-pass: wires 5 and 9 need more than 4 bends to stay inside |
 | `test_wire_routing` states and numbers (xiao) | `20983`; `((20, 4, [], 1324), 20983)` | `23993`; `((26, 8, [5, 9], 1423), 23993)` | the same |
 | `TheRailCrossingTest.TABLE` xiao | `("243f220fd6f0", (20, 0), (18, 0), 16997)` | `("d55751256f99", (26, 2), (20, 1), 9681)` | the same, with the member off and on |
 | `RAIL_CROSSING_HASHES` xiao | `a10978762fb1` | `3e7ecb154eb3` | the same |
-| "touches no rail keeps its bends" | equal shape | same dash, bends no more | the XIAO's wire 5 takes 6 bends with the member on and 8 off |
-| `TheFallbackTest` walled end notes | `["wire 5 finds no way around the parts and is not drawn"]` | adds ", wire 9 runs 3 pieces past the board's" and "edge: no track inside" | wire 9 has no track inside the body and runs past the edge: the one case in the suite that pins a positive count |
-| `test_edit_layout`, `test_undo_layout_edit`, `test_breadboard_kind`, `test_breadboard_scene`, `test_wire_pills` inputs | | back to main | no move is refused |
+| "touches no rail keeps its bends" | equal shape for every fixture | equal shape, one explicit exception (xiao, 5): 8 bends off, 6 on | the XIAO's wire 5 takes fewer bends inside the body |
+| `TheFallbackTest` walled end notes | `["wire 5 finds no way around the parts and is not drawn"]` | `["wire 9 bends more than 4 times to go around the parts and is drawn dashed, wire 5 finds no way", "around the parts and is not drawn"]` | wire 9 has an inside way on a later try and stays inside (the dashed sentence is new); wire 5 stays not drawn |
+| `test_edit_layout`, `test_undo_layout_edit`, `test_breadboard_kind`, `test_wire_pills` inputs | | back to main | no move is refused |
+| `test_breadboard_scene.TheUndrawnWordsTest` router | `TrackJumperRouter()` (one-pass) | the sheet's router (`TRACK_ROUTER_OF[DEFAULT_TRACK_ROUTING]`) | one-pass draws wire 9 dashed (it bends more than 4 times to stay inside), which adds a sentence the test's exact list does not hold; the sheet's router draws it solid |
 
 ## No record: the same routes as today
 
@@ -85,13 +86,32 @@ fingerprint of `button-light.scene.json`.
 ## The LED project, `off_board_pieces` per router
 
 On `button-light-xiao`: one-pass `{5: 0, 6: 0, 7: 0, 8: 0, 9: 0}`, rail-crossing (the sheet's default) the same,
-bus-together the same. Wire fallbacks: one-pass `{5: bends, 9: bends}`, the other two `{5: bends}`. No move of the nine
+bus-together the same. Wire fallbacks (after the review fixes): one-pass `{5: bends, 9: bends}`, the other two `{5: bends}`. No move of the nine
 holes is refused.
 
 ## Mutation rows
 
 `tests/mutations/p2029-rails-inside.json`, six rows: the grid keeps its reach past the body, its low end and its high end
-reach one cell past the body, the fallback removed, the fallback taken first, the count always 0. Each was planted by hand once (edit, run the
-named test class, restore, `git status` clean), all six caught. The rail rows of round 1 (rails_mm never read, a 0 accepted,
-the rails do not move, the nearer rail swapped, moves with no record, the record says 7.6, the grid two cells before a rail's
-leg) are in `0888134ab` and `e26c4ffa7`, with the rail move, for P2047. `--anchors` on every rows file is green.
+reach one cell past the body, the second routing never runs, the past-the-edge search runs inside every try, the count
+always 0. Each was planted by hand once (edit, run the named test class, restore, `git status` clean), all six caught
+(the review round planted the last three again on the reworked code: failing tests named in the report). The rail rows of
+round 1 (rails_mm never read, a 0 accepted, the rails do not move, the nearer rail swapped, moves with no record, the record
+says 7.6, the grid two cells before a rail's leg) are in `0888134ab` and `e26c4ffa7`, with the rail move, for P2047.
+`--anchors` on every rows file is green.
+
+## Review round (choice 3): the findings
+
+| # | claim | source | status | evidence / where it went |
+| --- | --- | --- | --- | --- |
+| R1 | the second routing widened every step and tried wide at every try, so a wire with an inside way on a later try left the body | architecture lens 1, PR refuter 1 (confirmed by a probe) | acted | `routing` widens only the steps with NO_WAY, `TrackRouting` searches past the edge only after every inside try, and the first routing stays unless the second draws a wire more; `test_a_wire_with_an_inside_way_on_a_later_try_stays_inside_in_the_second_routing`, `test_a_wire_with_no_way_inside_goes_past_the_edge_and_the_scene_counts_it` (a wall across the body: wires 6 and 9 go past the edge, counts 3 and 4) |
+| R2 | the pill skip hid every pill past the body | PR lens 2, PR refuter 4 | acted | the skip is `("button-light-xiao", 7)` only, with the link |
+| R3 | `..._lie_across` asserts turned | PR lens 1, PR refuter 5 | acted | renamed `..._stand_turned`; the comment and the changed table say it pins today's look until P2039 #2896 |
+| R4 | "touches no rail" relaxed for every fixture | PR lens 3, PR refuter 5 | acted | `assertEqual` for all, one exception (xiao, 5) |
+| R5 | the undrawn-words comment was wrong, and the router change was not in the table | PR lens 4, PR refuter 5 | acted | the comment says one-pass draws wire 9 dashed; the router change is in the changed table. The swap is still needed after R1: one-pass adds the dashed sentence for wire 9 |
+| R6 | the joins row and the schema description | PR lens 5, architecture lens 5 | acted | `layout.md` joins row names `off_board_pieces`; the description says "0 when it runs inside or is not drawn" |
+| R7 | the note's words are router words | PR lens 6, architecture lens 6 | acted | "wire N goes past the board's edge in K places: no room inside"; "past the edge" in the docstrings and words.md; words.md names "off-board supply" (`before_power.OFF_BOARD_SUPPLY`) as a different thing |
+| R8 | "Retry" names the wide routing; `TrackGrid.reach` is `wide`; the scene repeats the inside test | architecture lens 2, 3, 4 | acted | the class is "Routing"; `TrackGrid.wide`; `wire_routing.strictly_in` (public now) is reused by `BreadboardScene.off_board_pieces` |
+| R9 | the docstring was rewrapped on unrelated lines | PR lens 8 | acted | main's wrap, only the new sentences |
+| R10 | findings 10 and 14 had no destination | PR lens 7 | acted | row 10 dropped because, row 14 raised to #2894 |
+| R11 | which test fails for the fallback removed | PR refuter 7 | acted | rows planted again; the report names the failing lines |
+| R12 | the card bodies of #2894 and #2905 should carry the key and the rail move | architecture lens 8 | rejected | dropped because #2894 holds the key in comment 7658856387 and #2905 the rail move in comment 7659827061; the bodies stay unchanged |

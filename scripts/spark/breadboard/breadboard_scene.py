@@ -169,7 +169,7 @@ class BreadboardScene(collections.namedtuple("BreadboardScene", "layout marks pa
             return words[len(steps) > 1] % numbers
 
     #: P2029: what the note says of a wire that runs past the board's edge, for each such wire, then why.
-    OFF_BOARD_NOTE, OFF_BOARD_WHY = "wire %d runs %d piece%s past the board's edge", ": no track inside"
+    OFF_BOARD_NOTE, OFF_BOARD_WHY = "wire %d goes past the board's edge in %d place%s", ": no room inside"
 
     def off_board_pieces(self):
         """{step: the pieces of its drawn path that lie past the board's edge, 0 when none}: a piece with an end that is not
@@ -178,7 +178,7 @@ class BreadboardScene(collections.namedtuple("BreadboardScene", "layout marks pa
         box = self.marks.box()
 
         def inside(point):
-            return not record or box.left < point[0] < box.right and box.top < point[1] < box.bottom
+            return not record or wire_routing.strictly_in(box, point, 0)
 
         return {one.jumper.step: sum(not (inside(a) and inside(b)) for a, b in zip(one.path.points, one.path.points[1:]))
                 for one in self.jumpers}

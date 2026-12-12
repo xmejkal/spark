@@ -419,6 +419,11 @@ def _crossings(points, others):
     return found
 
 
+def outline_of(layout):
+    """The board's body (the outline) of a drawing with a record, as the router has it."""
+    return board_marks.BoardMarks(layout.geometry.surface, board_marks.BoardPalette.load().sizes, label_measure.PxLabelMeasure(7)).box()
+
+
 class TheFallbackTest(unittest.TestCase):
     """A jumper with no way around the parts: never drawn over a part, and the note says so (UX 3.4)."""
 
@@ -440,9 +445,36 @@ class TheFallbackTest(unittest.TestCase):
         # P953 PR 4b: a note line is found by its class, in the grid text's grey
         notes = [text.text for text in root.iter("{http://www.w3.org/2000/svg}text") if text.get("class") == "note"]
         # P953 PR 3: the XIAO has no dashed wire now (its 7 was), so the note names only the walled wire
-        # P2029: wire 9 finds no track inside the board's body, so it runs past the edge, and the note counts its pieces
-        self.assertEqual(notes, ["wire 5 finds no way around the parts and is not drawn, wire 9 runs 3 pieces past the board's",
-                                 "edge: no track inside"])
+        # P2029: wire 9 has a way inside the body on a later try (dashed), so it stays inside and nothing runs past the edge
+        self.assertEqual(notes, ["wire 9 bends more than 4 times to go around the parts and is drawn dashed, wire 5 finds no way",
+                                 "around the parts and is not drawn"])
+        self.assertEqual(routing.paths[9].fallback, "bends")
+        self.assertTrue(all(wire_routing.strictly_in(outline_of(layout), point, 0) for point in routing.paths[9].points))
+
+    def test_a_wire_with_an_inside_way_on_a_later_try_stays_inside_in_the_second_routing(self):
+        layout, bodies, _ = routed("button-light-xiao")
+        jumper = next(one for one in layout.jumpers if one.step == 5)
+        wall = BodyBox(jumper.other.x - 12, jumper.other.y - 12, jumper.other.x + 12, jumper.other.y + 12)
+        again = wire_routing.TrackJumperRouter()._routing(layout, _obstacles(layout, bodies + [wall]), (), False, frozenset({5, 9}))
+        # wire 9 is dashed inside the body (its later try) even when it may go past the edge: the past-the-edge search comes last
+        self.assertEqual(again.paths[9].fallback, "bends")
+        self.assertTrue(all(wire_routing.strictly_in(outline_of(layout), point, 0) for point in again.paths[9].points))
+
+    def test_a_wire_with_no_way_inside_goes_past_the_edge_and_the_scene_counts_it(self):
+        layout, bodies, _ = routed("button-light-xiao")
+        box = outline_of(layout)
+        wall = BodyBox(box.left + 1, 59, box.right - 1, 67)  # across the whole body: only the margin past the edge is open
+        routing = wire_routing.TrackJumperRouter().routing(layout, _obstacles(layout, bodies + [wall]))
+        outside = {step: sum(not wire_routing.strictly_in(box, point, 0) for point in path.points) for step, path in routing.paths.items()}
+        self.assertEqual(({path.fallback for path in routing.paths.values()}, outside), ({""}, {5: 0, 6: 2, 7: 0, 8: 0, 9: 3}))
+
+        class Walled(wire_routing.JumperRouter):
+            def route(self, layout, obstacles):
+                return routing.paths
+
+        scene = breadboard_scene.BreadboardSceneMaker(router=Walled()).make(layout)
+        self.assertEqual(scene.off_board_pieces(), {5: 0, 6: 3, 7: 0, 8: 0, 9: 4})
+        self.assertEqual(scene.wire_notes(), ["wire 6 goes past the board's edge in 3 places, wire 9 goes past the board's edge in 4 places: no room inside"])
 
     def test_a_dashed_wire_is_dashed_in_its_colour_only(self):
         # P953 PR 3: the XIAO has no dashed wire now (its 7 was), so the walk's dashed wire 7 (P1351: wire 6 is solid now) and its solid wire 3
@@ -694,9 +726,10 @@ class TheRailCrossingTest(unittest.TestCase):
                 if rails & {jumper.one.name, jumper.other.name}:
                     continue
                 with self.subTest(fixture=fixture, step=jumper.step):
-                    now, before = shape(routing.paths[jumper.step]), shape(self.off[fixture][2].paths[jumper.step])
-                    self.assertEqual(now[1], before[1])  # P2029: the bends are no more (the XIAO's wire 5 takes 6, not 8)
-                    self.assertLessEqual(now[0], before[0])
+                    expected = shape(self.off[fixture][2].paths[jumper.step])
+                    if (fixture, jumper.step) == ("button-light-xiao", 5):
+                        expected = (6, "bends")  # P2029: 8 bends with the member off, 6 on, as its grid ends inside the body
+                    self.assertEqual(shape(routing.paths[jumper.step]), expected)
 
     def open_cell(self, rail_crossing=True, held=False):
         """(routing, the cell of the walk's bp.7, wire 8's search): the walk with wire 8 to bn.7, a wire 99 that ends on bp.7

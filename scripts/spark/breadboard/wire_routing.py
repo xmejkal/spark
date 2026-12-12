@@ -5,10 +5,10 @@ each view draws the scene it made.
 
 The grid (`TrackGrid`) has a cell every half a pitch, from the first column and row a. A hole lies on an even cell. A
 track is an odd line: a horizontal track lies half a pitch off a row of holes, a vertical one half a pitch off a column,
-so two wires on two tracks are one pitch apart. The grid reaches past the board on each side (left of column 1, above the top numbers and
-below the bottom ones), so a wire can go round a part that reaches the board's end. On a board with a record it ends
-inside the body first (P2029): a wire with no track inside the body is routed again on the grid that reaches past it, and the
-scene says how many of its pieces lie past the board's edge. A cell within
+so two wires on two tracks are one pitch apart. The grid reaches past the board on each side (left of column 1, above
+the top numbers and below the bottom ones), so a wire can go round a part that reaches the board's end. On a board with a
+record it ends inside the body first (P2029), and a wire with no way inside is routed again past the edge, which the scene
+counts. A cell within
 half a pitch of a part's body or of a printed letter or number is blocked. A run beside a rail's line costs
 `beside_a_line` more.
 
@@ -136,7 +136,7 @@ class TrackGrid:
         reach = (2 * self.OUTER_TRACKS + 1) * self.step
         self.low = self._cells(min(box.left for box in boxes) - reach, min(box.top for box in boxes) - reach, math.floor)
         self.high = self._cells(max(box.right for box in boxes) + reach, max(box.bottom for box in boxes) + reach, math.ceil)
-        self.reach = (self.low, self.high)
+        self.wide = (self.low, self.high)  # today's reach, past the body: a wire with no way inside takes it (P2029)
         if surface.record:
             self.low = tuple(cell + 1 for cell in self._cells(board.left, board.top, math.floor))
             self.high = tuple(cell - 1 for cell in self._cells(board.right, board.bottom, math.ceil))
@@ -153,7 +153,7 @@ class TrackGrid:
 
     def within(self, cell, wide=False):
         """True when the cell lies on the grid: inside the body on a board with a record, or with `wide` on today's reach."""
-        (low, high), (u, v) = (self.reach if wide else (self.low, self.high)), cell
+        (low, high), (u, v) = (self.wide if wide else (self.low, self.high)), cell
         return low[0] <= u <= high[0] and low[1] <= v <= high[1]
 
     def free(self, cell, wide=False):
@@ -163,11 +163,11 @@ class TrackGrid:
         return cell in self.lines
 
     def outside(self, cell):
-        return not _strictly_in(self.board, self.point(cell), 0)
+        return not strictly_in(self.board, self.point(cell), 0)
 
     def touches_a_body(self, cell, by):
         """True when the cell lies less than `by` px from a part's body."""
-        return any(_strictly_in(box, self.point(cell), by) for box in self.bodies)
+        return any(strictly_in(box, self.point(cell), by) for box in self.bodies)
 
     def _cells(self, x, y, rounding):
         return rounding((x - self.x0) / self.step), rounding((y - self.y0) / self.step)
@@ -176,10 +176,10 @@ class TrackGrid:
         """The cells less than `by` px from the box."""
         low, high = self._cells(box.left - by, box.top - by, math.floor), self._cells(box.right + by, box.bottom + by, math.ceil)
         return {(u, v) for u in range(low[0], high[0] + 1) for v in range(low[1], high[1] + 1)
-                if _strictly_in(box, self.point((u, v)), by)}
+                if strictly_in(box, self.point((u, v)), by)}
 
 
-def _strictly_in(box, point, by):
+def strictly_in(box, point, by):
     x, y = point
     return box.left - by < x < box.right + by and box.top - by < y < box.bottom + by
 
@@ -291,13 +291,16 @@ class TrackJumperRouter(JumperRouter):
     def routing(self, layout, obstacles, first=(), alone=False):
         """The TrackRouting of one drawing, with the steps in `first` routed before the rest, or only them if `alone`."""
         routing = self._routing(layout, obstacles, first, alone)
-        if any(path.fallback == NO_WAY for path in routing.paths.values()) and layout.geometry.surface.record:
-            # P2029: a wire with no track inside the body may run past it, in a second routing
-            return self._routing(layout, obstacles, first, alone, frozenset(jumper.step for jumper in layout.jumpers))
+        wide = frozenset(step for step, path in routing.paths.items() if path.fallback == NO_WAY)
+        if wide and layout.geometry.surface.record:
+            # P2029: a wire with no way inside the body may go past the edge, in a second routing; it is kept only if it draws a wire more
+            again = self._routing(layout, obstacles, first, alone, wide)
+            if sum(path.fallback == NO_WAY for path in again.paths.values()) < len(wide):
+                return again
         return routing
 
     def _routing(self, layout, obstacles, first, alone, wide=frozenset()):
-        made = type("Retry", (TrackRouting,), {"first": frozenset(first), "alone": alone, "wide": wide}) if first or wide else TrackRouting
+        made = type("Routing", (TrackRouting,), {"first": frozenset(first), "alone": alone, "wide": wide}) if first or wide else TrackRouting
         return made(layout, obstacles, self.weights, rail_crossing=self.rail_crossing, buses=self.buses)
 
     def undrawn_alone(self, layout, obstacles, steps):
@@ -353,8 +356,11 @@ class TrackRouting:
         for most, fallback, close in self.weights.tries():
             for jumper in [one for one in order if one.step not in self.paths]:
                 cells = self._search(self._of(jumper, most, close))
-                if not cells and jumper.step in self.wide:  # P2029: no track inside the body, so one past it, as before
-                    cells = self._search(self._of(jumper, most, close, wide=True))
+                if cells:
+                    self.paths[jumper.step] = self._taken(jumper, cells, fallback)
+        for most, fallback, close in self.weights.tries():  # P2029: a wire with no way inside takes one past the edge, after every inside try
+            for jumper in [one for one in order if one.step in self.wide and one.step not in self.paths]:
+                cells = self._search(self._of(jumper, most, close, wide=True))
                 if cells:
                     self.paths[jumper.step] = self._taken(jumper, cells, fallback)
         for jumper in order:
