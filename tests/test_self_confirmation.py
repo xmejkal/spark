@@ -199,7 +199,7 @@ MAY_READ = {
     "planned_layout.TRACK_ROUTER_OF": STRUCTURE + " (P1587: each member's router is the one scene_maker_for hands to the scene maker)",
     "planned_layout.DEFAULT_TRACK_ROUTING": PINNED + " (P1587: the default stays rail-crossing, written as a literal)",
     "breadboard_kind.TRACK_ROUTING_MEANS": AGREEMENT + ": the setting's sentence against each member's name (P1587)",
-    "wire_routing.NO_WAY": STRUCTURE + " (P1717: a stand-in router marks steps undrawn with the router's own marker, so the scene's line is tested for one and for two undrawn steps)",
+    "test_breadboard_scene.py:wire_routing.NO_WAY": STRUCTURE + " (P1717: a stand-in router marks steps undrawn with the router's own marker, so the scene's line is tested for one and for two undrawn steps)",
     "wire_routing.BUS_TOGETHER_WEIGHTS": PINNED + " (P1587: the finding's 4 and 6 as literals, and the router that carries them)",
     "wiring_steps.THE_BOARD": "the name a component has, used to find the board among the parts: vocabulary, not a value",
     "tool_python.TOOL_PYTHONS": "the one finder the code under test reads: a test sets its reader and empties what it kept, and never takes it as its expectation (P1264)",
@@ -257,12 +257,13 @@ class NoTestConfirmsTheCodeWithItsOwnNumbers(unittest.TestCase):
         unexplained = ["%s:%d %s.%s" % (path.name, line, module, name)
                        for path in sorted((ROOT / "tests").glob("test_*.py"))
                        for module, name, line in constant_reads(path)
-                       if name not in VOCABULARY and "%s.%s" % (module, name) not in MAY_READ]
+                       if name not in VOCABULARY and "%s.%s" % (module, name) not in MAY_READ
+                       and "%s:%s.%s" % (path.name, module, name) not in MAY_READ]  # a key may name its file
         self.assertEqual(unexplained, [], "a test reads the code's own number as its expectation")
 
     def test_every_reason_is_still_needed(self):
-        read = {"%s.%s" % (module, name) for path in (ROOT / "tests").glob("test_*.py")
-                for module, name, _ in constant_reads(path)}
+        read = {key for path in (ROOT / "tests").glob("test_*.py") for module, name, _ in constant_reads(path)
+                for key in ("%s.%s" % (module, name), "%s:%s.%s" % (path.name, module, name))}
         self.assertEqual(sorted(set(MAY_READ) - read), [], "an exception nothing needs any more")
 
 
