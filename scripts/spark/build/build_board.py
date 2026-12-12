@@ -12,11 +12,11 @@ from pathlib import Path
 from spark.bench import board_envelope
 from spark.breadboard import tabbed_page
 from spark.build import build_codes
-from spark.build.build_service import findings_of, verdict
+from spark.build.build_service import LIMITS_HEAD, NO_SERIAL_NOTE, findings_of, verdict
 from spark.build.kept_files import KeepAsked, keep_all, left_off, simulation_dir
 from spark.build.requirements_build import RequirementsBuildService
 from spark.build.stage_help_table import StageHelpTable
-from spark.build.stages import BUILD_STAGES, skipped_the_build
+from spark.build.stages import BUILD, BUILD_STAGES, SIMULATION, skipped_the_build
 from spark.core import outcomes
 from spark.core.operation import ASKS, COMMON_ARGUMENTS, FETCHES, READS, RUNS, WRITES, Argument, Operation
 from spark.core.outcomes import EXIT_OK, EXIT_PROBLEMS, EXIT_COULD_NOT_RUN, OK, PROBLEMS, COULD_NOT_RUN, SKIPPED, STATUS_FOR
@@ -107,20 +107,44 @@ RESEARCH_FIX_ON_PAGE = ("Open Claude Code in this project, paste this line and p
                         "Claude names the token cost before it starts.")
 RESEARCH_LINE = '/spark:research "%s"'
 PLAIN_ID = r"[a-z0-9][a-z0-9._-]*"
+#: An ok row on the page (P1854): no tool version, and the simulation row without its long note. A core that is not the measured one stays said (P51).
+OTHER_CORE_ON_PAGE = "spark has not been tested with this version of the program that builds boards"
+UNKNOWN_CORE_ON_PAGE = "the version of the program that builds boards could not be read"
+SIMULATED_ON_PAGE = "the simulator's files are written; no simulation ran"
+#: What stays of the simulation's long note: that it has limits (P37), and that a test cannot read the board's prints (P190).
+LIMITS_ON_PAGE = "; things it cannot show: %s"
+NO_SERIAL_ON_PAGE = "; a test cannot read what the board prints"
 
 
 def stage_words(stage):
     """
-    The page's words for one stage row (P1743), `{}` for a stage that did not stop: `fix_on_page` for any that stopped, and for
+    The page's words for one stage row (P1743). An ok build or simulation row gets `detail_on_page` (P1854: the tool's version and the
+    simulation's long note are not the person's); any other row that did not stop gets `{}`. `fix_on_page` for any that stopped, and for
     a part with no record also `detail_on_page` and `line_on_page`, the line that researches it. The id goes into a line to paste, so
     an id that is not a plain slug (`PLAIN_ID`: a quote, a space, a newline) gets the fallback. The `--web` server puts these in place of `detail` and `fix`.
     """
+    if stage.status == OK:
+        return ok_words(stage)
     if stage.status not in (PROBLEMS, COULD_NOT_RUN):
         return {}
     if stage.code == design_codes.PART_UNUSABLE and stage.part_id and re.fullmatch(PLAIN_ID, stage.part_id):
         return {"detail_on_page": NO_RECORD_ON_PAGE % stage.part_id, "fix_on_page": RESEARCH_FIX_ON_PAGE,
                 "line_on_page": RESEARCH_LINE % stage.part_id}
     return {"fix_on_page": STOPPED_FIX_ON_PAGE}
+
+
+def ok_words(stage):
+    """`detail_on_page` of an ok stage row, `{}` when the page says its `detail` as it is."""
+    if stage.name == SIMULATION.name:
+        limits = re.search(re.escape(LIMITS_HEAD) + r" \((\d+)\):", stage.detail)
+        return {"detail_on_page": SIMULATED_ON_PAGE + (LIMITS_ON_PAGE % limits[1] if limits else "")
+                + (NO_SERIAL_ON_PAGE if NO_SERIAL_NOTE in stage.detail else "")}
+    if stage.name != BUILD.name:
+        return {}
+    said = stage.detail.replace(", tsci unknown", ", " + UNKNOWN_CORE_ON_PAGE)
+    said = re.sub(r", tsci [^;]*", "", said)
+    said = re.sub(r"the documents were measured on core [^;]*", OTHER_CORE_ON_PAGE, said)
+    return {"detail_on_page": said} if said != stage.detail else {}
 
 
 def said_of(stages, code, requirements, kept):

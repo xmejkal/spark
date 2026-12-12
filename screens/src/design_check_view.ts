@@ -13,6 +13,7 @@ export const designBody: CheckBody = (doc, el, words, answer, blocks) => {
   const verdict = text(valueOf(answer, "verdict"));
   const counts = text(valueOf(answer, "counts"));
   const box = el("div", undefined, "verdict-box"); // P1807: both lines in the one dark box
+  box.setAttribute("role", "status"); // it is the answer's line: the maker's page draws no outcome line (P1854)
   if (verdict !== "") box.append(el("p", verdict, "verdict-line"));
   if (counts !== "") box.append(el("p", counts, "counts-line"));
   if (verdict !== "" || counts !== "") blocks.append(box);
@@ -37,7 +38,7 @@ export const designBody: CheckBody = (doc, el, words, answer, blocks) => {
       lines.append(line(words.designProblem, problem, "problem-line"));
       if (typeof fixes[i] === "string" && fixes[i] !== "") lines.append(line(words.designFix, fixes[i] as string, "fix-line"));
     });
-    for (const item of strings(result.unchecked)) lines.append(line(words.designUnchecked, item, "unchecked-line"));
+    for (const item of strings(result.unchecked_on_page ?? result.unchecked)) lines.append(line(words.designUnchecked, item, "unchecked-line"));
     for (const item of strings(result.unmeasured_on_page)) lines.append(line(words.designUnmeasured, item, "unmeasured-line"));
     if (lines.children.length > 0) row.append(lines);
     list.append(row);

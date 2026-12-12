@@ -22,6 +22,8 @@ const REAL: Timers = { every: (fn, ms) => setInterval(fn, ms), stop: (handle) =>
 
 // The data rows this view draws itself (the others are raw rows that only the developer mode keeps).
 const BY_VIEW = ["stages", "kept", "missing_facts", "unserved", "left_off"];
+// A kept entry's `did` that asks nothing of the person: the maker's page does not list it (P1854).
+const ROUTINE = ["wrote", "replaced", "unchanged"]; // not `merged`: spark changed a file that holds the person's values
 
 export class BuildView implements ToolView {
   private timer: unknown = null;
@@ -158,9 +160,11 @@ export class BuildView implements ToolView {
     const hasFix = (rows: Obj[]) => rows.filter((one) => typeof one.fix === "string");
     const fixed = busy ? [] : hasFix(stages).length > 0 ? hasFix(stages) : hasFix(rowsOf(verdict, "stages"));
     const said = !screen.mode.rawRows && fixed.length > 0;
+    // P1854: the Built chip and the stages are this screen's answer, so the maker's page draws no "spark answers" line over them
+    const stagesShown = !screen.mode.rawRows && stages.length > 0;
     // the generic part: no form, no yes card, no working line and no raw data (this view draws them; the other data rows go last)
     paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: answer && { ...answer, data: [], ...(said ? { findings: null } : {}) },
-      refusal: said && fixed.some((row) => row.code === code) ? null : refusal, outcome: back && answer !== null ? "written" : state.outcome }, screen, tools);
+      refusal: said && fixed.some((row) => row.code === code) ? null : refusal, outcome: stagesShown ? null : back && answer !== null ? "written" : state.outcome }, screen, tools);
 
     const strip = el("div", undefined, "build-strip"); // the same box in the working and the answer states, so nothing jumps
     const button = (content: string, name: string, onClick: () => void, cls: string): HTMLButtonElement => {
@@ -193,6 +197,7 @@ export class BuildView implements ToolView {
       if (verdict !== null) { // the header chip ends as Built or Build failed, in the place of Building… N s (P1700)
         const ok = verdict.status === "ok";
         const header = el("ul", undefined, "stages");
+        header.setAttribute("role", "status");
         header.append(el("li", ok ? words.buildBuilt ?? "Built" : words.buildFailed ?? "Build failed", "verdict " + (ok ? "done" : "failed")));
         strip.append(header);
       }
@@ -254,7 +259,7 @@ export class BuildView implements ToolView {
       root.append(list);
     }
 
-    const kept = rowsOf(answer, "kept");
+    const kept = rowsOf(answer, "kept").filter((entry) => screen.mode.rawRows || !ROUTINE.includes(text(entry.did)));
     if (!busy && kept.length > 0) {
       const list = el("ul", undefined, "kept");
       for (const entry of kept) {

@@ -126,8 +126,23 @@ def counts_of(counts, problems, unmeasured):
     return "%s. %s" % (joined(parts), plural(skipped + unmeasured, LISTED)) if parts else ""
 
 
-#: What marks a fix that names a command: a script or a flag. The page never shows a command (P1790).
-COMMAND_MARKS = (".py", " --")
+#: What marks a line that names a command: a script, a flag or a slash command. The page never shows one (P1790, P1854).
+COMMAND_MARKS = (".py", " --", "/spark:")
+#: How physics_check's line starts when no rail is described; another line about the rails keeps its own words.
+NO_RAIL_LINE = "physics.rails: no rail is described"
+#: The page form of a reason or an unchecked line, by its refusal's code, else by NO_RAIL_LINE (P1854). A line with
+#: no row that names a command says COMMAND_IN_LINE_ON_PAGE.
+UNCHECKED_ON_PAGE = {
+    check_codes.NO_RULE_STATED: "no rule about your parts is written yet. In Claude Code, Claude writes the project's rules with you.",
+    check_codes.NO_CACHED_HEADER: "spark has no copy of this board's pin list yet. In Claude Code, Claude fetches it with you.",
+    NO_RAIL_LINE: "no power line has its voltage and current stated, so wire current, capacitor ratings and resistor power were not "
+                     "checked. In Claude Code, Claude fills them in with you.",
+}
+#: One input and its files in `Check`'s reason for an ambiguous input; what follows the dash is how the CLI chooses.
+AMBIGUOUS_FILES = re.compile(r"\w+ is ambiguous: [^—]+?(?= — )")
+#: After the files of an ambiguous input, in the place of the flag that chooses one.
+PICKS_ONE_ON_PAGE = ". In Claude Code, Claude picks one with you."
+COMMAND_IN_LINE_ON_PAGE = "a part of this check needs a step in Claude Code. Ask Claude about it."
 
 
 def fix_on_page(problem, fix):
@@ -139,15 +154,31 @@ def fix_on_page(problem, fix):
     return FIX_ON_PAGE.get(problem[1:].split("]")[0]) if problem.startswith("[") else None
 
 
+def line_on_page(line):
+    """The page form of a check's own `line` (a reason or an unchecked item): its row in UNCHECKED_ON_PAGE, else the line itself when it
+    names no command."""
+    code = getattr(line, "code", None)
+    if code == check_codes.INPUT_AMBIGUOUS:
+        named = AMBIGUOUS_FILES.findall(line)
+        if named:
+            return "; ".join(named) + PICKS_ONE_ON_PAGE
+    row = UNCHECKED_ON_PAGE.get(NO_RAIL_LINE if line.startswith(NO_RAIL_LINE) else code)
+    if row:
+        board, named, _ = line.partition(": --offline")  # a board's own line names it first, and the page keeps the name
+        return "%s: %s" % (board, row) if named else row
+    return COMMAND_IN_LINE_ON_PAGE if any(mark in line for mark in COMMAND_MARKS) else line
+
+
 def says_of(result, missing):
     """The second line of a row, or None for a row that needs none: why a check did not run (its first `missing` input), or why one could not look."""
     if result["status"] == SKIPPED:
         return DID_NOT_RUN % SKIPPED_ON_PAGE.get(missing[0], GIVEN_NOT_YET % missing[0])
-    return COULD_NOT_LOOK % result["reason"] if result["status"] == COULD_NOT_RUN and result.get("reason") else None
+    return COULD_NOT_LOOK % line_on_page(result["reason"]) if result["status"] == COULD_NOT_RUN and result.get("reason") else None
 
 
 def row_with_words(result, inputs):
-    """A copy of one check's `result` with its page words: `what_on_page`, `says_on_page` when it has one, `problems_on_page` and
+    """A copy of one check's `result` with its page words: `what_on_page`, `says_on_page` when it has one, `unchecked_on_page` when a line
+    has a page form, `problems_on_page` and
     `fixes_on_page` for each problem and `unmeasured_on_page`: the lines the page counts and lists (none for a check that did not run or could not look)."""
     needs = next(each.needs for each in check.CHECKS if each.name == result["check"])
     said = says_of(result, [need for need in needs if not inputs.get(need)])
@@ -155,6 +186,9 @@ def row_with_words(result, inputs):
     if result.get("problems"):
         row["problems_on_page"] = [RULE_ID.sub("", problem) for problem in result["problems"]]  # the page form leaves the rule's id out
         row["fixes_on_page"] = [fix_on_page(problem, fix) for problem, fix in zip(result["problems"], result.get("fixes") or [])]
+    unchecked = [line_on_page(line) for line in result.get("unchecked") or []]
+    if unchecked != (result.get("unchecked") or []):
+        row["unchecked_on_page"] = unchecked
     if result["status"] in (OK, PROBLEMS) and result.get("unmeasured"):
         row["unmeasured_on_page"] = list(result["unmeasured"])
     return row
@@ -198,7 +232,7 @@ or an input outside the project, spark and the store writes none and says why. W
 writes that page again. A result with problems also holds `fixes`, each problem's own fix in the order of `problems` (null for one with none),
 the vendor-truth and rules-vs-netlist results hold `parts`, the part of each problem (null for one with none), the vendor-truth result also holds `unchecked_parts`, the board of each item it did not check (P1827), and the record's `data` holds `problems` (the count), `first_part` and `first_check` after a problem (P1795), or `could_not_look` (the count of the checks that could not look), `first_part` and `first_check` after a run with no problem and a check that could not look (P1827),
 and every answer holds the `--web` page's words beside the chat's, as `*_on_page` keys (P1790: `verdict_on_page`, `counts_on_page` when there is something to count, `firmware_button_on_page` after a problem, and in each result
-`what_on_page`, `says_on_page`, `fixes_on_page`); the MCP and page answer's next step is check-firmware (check_all's own `--json` and text show none)."""
+`what_on_page`, `says_on_page`, `fixes_on_page`, `unchecked_on_page`); the MCP and page answer's next step is check-firmware (check_all's own `--json` and text show none)."""
 
 
 def record_project(checked):

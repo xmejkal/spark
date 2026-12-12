@@ -88,8 +88,10 @@ export class CheckView implements ToolView {
     const answer = given ?? partial; // a could-not-run envelope came as an error: it still holds the data that was read
     // The design screen draws the verdict, the counts and the rows itself: the core's Finding sentences stay for the chat (P1790). A refusal has no rows, so it keeps them.
     const hideFindings = this.prefix === "design" && rowsOf(answer, "results").length > 0;
+    // P1854: a screen with the core's verdict says its own answer, so the maker's page draws no "spark answers" line over it.
+    const verdictShown = !screen.mode.rawRows && text(valueOf(answer, "verdict")) !== "";
     const shown = answer && { ...answer, data: [], findings: hideFindings ? null : answer.findings, steps: this.ownSteps ? [] : answer.steps };
-    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: shown, refusal: partial !== null && given === null ? null : refusal, outcome: given === null && partial !== null ? "ran" : back && answer !== null ? "written" : state.outcome }, screen, tools);
+    paintScreen(doc, root, { ...state, stage: "answer", fields: [], card: null, answer: shown, refusal: partial !== null && given === null ? null : refusal, outcome: verdictShown ? null : given === null && partial !== null ? "ran" : back && answer !== null ? "written" : state.outcome }, screen, tools);
 
     const blocks = el("div", undefined, "check-blocks" + (this.prefix === "check" ? "" : " " + this.prefix)); // one reserved row in the working and the answer states
     blocks.tabIndex = -1;

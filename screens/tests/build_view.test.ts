@@ -687,3 +687,24 @@ test("the then-line comes before the Build again button, after the missing facts
   expect(names.indexOf("missing-facts")).toBeLessThan(names.indexOf("build-then"));
   expect(names.lastIndexOf("build-then")).toBeLessThan(names.indexOf("build-again"));
 });
+
+// P1854: the Built chip and the stages are the screen's answer. The maker's page has no "spark answers" line and lists only the kept files that ask something.
+for (const maker of [true, false]) {
+  test(`after a build, the ${maker ? "maker" : "developer"} page's outcome line and kept files`, async () => {
+    const kept = [...KEPT, { file: "/p/sim", did: "replaced", why: "x" }, { file: "/p/b.json", did: "unchanged", why: "x" }, { file: "/p/r.json", did: "merged", why: "x" }];
+    const p = page(() => answer("ok", STAGES, kept), maker);
+    await ready(p);
+    p.root.find("build-run")[0].click();
+    await settle();
+    expect(p.root.find("outcome").length).toBe(maker ? 0 : 1);
+    expect(p.root.find("kept-row").map((row) => row.dataset.did)).toEqual(maker ? ["not written", "changed", "merged"] : ["wrote", "not written", "changed", "replaced", "unchanged", "merged"]);
+  });
+}
+
+test("a build that kept only routine files draws no list on the maker page (P1854)", async () => {
+  const p = page(() => answer("ok", STAGES, [KEPT[0]]), true);
+  await ready(p);
+  p.root.find("build-run")[0].click();
+  await settle();
+  expect(p.root.find("kept").length).toBe(0);
+});
