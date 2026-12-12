@@ -32,7 +32,6 @@ from spark.design import needs  # noqa: E402
 from spark.design import match_needs  # noqa: E402
 from spark.design import pick_parts  # noqa: E402
 from spark.design import need_requirements  # noqa: E402
-from spark.design import write_requirements  # noqa: E402
 import parts  # noqa: E402
 from spark.records import record_kind  # noqa: E402
 from spark.records import store  # noqa: E402
@@ -2615,7 +2614,7 @@ class TheRequirementsFileTest(unittest.TestCase):
         data = run(["--requirements", str(project), "--dry-run"])[0]["data"]
         self.assertEqual(sorted(data["part_names"]), ["firebeetle2-esp32s3", "led-red-5mm"])
         self.assertTrue(all(name and name != key for key, name in data["part_names"].items()), data["part_names"])
-        self.assertEqual(data["parts_grow_on_page"], write_requirements.PARTS_GROW_ON_PAGE)
+        self.assertEqual(data["parts_grow_on_page"], "The build adds the small parts that the design needs, such as the resistor of an LED. The wiring steps name them.")
         self.picking(project, [self.BOARD])
         self.assertIsNone(run(["--requirements", str(project), "--dry-run"])[0]["data"]["parts_grow_on_page"])
 
