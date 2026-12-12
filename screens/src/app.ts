@@ -20,6 +20,7 @@ import { DeployView } from "./deploy_view";
 import { LookView } from "./look_view";
 import { NeedsView } from "./needs_view";
 import { DrawerView } from "./drawer_view";
+import { ShoppingView } from "./shopping_view";
 import { AddSurfaceView } from "./add_surface_view";
 import { RequirementsView } from "./requirements_view";
 import { FlowView } from "./flow_view";
@@ -101,6 +102,7 @@ async function openJourney(said: unknown): Promise<void> {
   if (!developer) views[HOME_TOOL] = new FlowView();
   views.needs = new NeedsView(screenFor);
   views.drawer = new DrawerView(screenFor); // P1769: the store screen, which the home's "Your drawer" opens
+  views["shopping-list"] = new ShoppingView(); // P1901: the parts to get, to print, which the needs page's Shopping list opens
   const build = new BuildView(undefined, bridge.progress ? () => bridge.progress!() : null); // P1700: only a browser's page has /progress
   views["build-board"] = build;
   views.requirements = new RequirementsView();

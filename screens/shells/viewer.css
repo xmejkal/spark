@@ -364,3 +364,21 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
   #journey .stations>li::before { content: ""; top: 13px; }
   #journey .stations>li:nth-child(4n+1)::before { content: none; }
 }
+/* P1901: the shopping list. A link opens the seller's search; the printed sheet keeps each link's short host instead, and the date. */
+#journey table.shopping-table { width: 100%; border-collapse: collapse; margin: 8px 0; }
+#journey table.shopping-table th { text-align: left; font-size: 12px; font-weight: 600; color: #5B6270; padding: 6px 8px; border-bottom: 1px solid #E3E3E3; }
+#journey table.shopping-table td { padding: 4px 8px; vertical-align: top; }
+#journey tbody.shopping-row { border-bottom: 1px solid #EFEFEF; break-inside: avoid; }
+#journey tbody.shopping-row .name { font-weight: 600; }
+#journey .shopping-links .where a { margin-right: 10px; }
+#journey .shopping-number { font-family: ui-monospace, monospace; }
+#journey .shopping-note, #journey .shopping-by-name { color: #5B6270; font-size: 13px; }
+#journey .shopping-hosts, #journey .print-only { display: none; }
+#journey .shopping-buttons { display: flex; gap: 8px; }
+@media print {
+  #top, #journey .toolbar, #journey .shopping-buttons { display: none !important; }
+  #journey { font-size: 11pt; color: #000; background: #fff; }
+  #journey .print-only { display: block; }
+  #journey .shopping-links .where a { display: none; }
+  #journey .shopping-hosts { display: inline; margin-right: 10px; }
+}

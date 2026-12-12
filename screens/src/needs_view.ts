@@ -290,7 +290,9 @@ export class NeedsView implements ToolView {
           fold.append(el("summary", label("needsWorkFold")), el("p", this.tally.workLine, "tally-work"));
           for (const gloss of this.tally.gloss) fold.append(el("p", gloss, "gloss"));
           box.append(el("p", this.tally.picksLine, "tally"), meter, fold);
-          if (this.tally.toGetLine) box.append(el("p", this.tally.toGetLine, "tally-to-get")); // P1900
+          if (this.tally.toGetLine) { // P1900; P1901: the shopping list, to print, beside the line that names the parts
+            box.append(el("p", this.tally.toGetLine, "tally-to-get"), button(label("needsShopping"), "shopping", () => screen.open("shopping-list", true), "needs-shopping"));
+          }
         } else {
           const wait = el("p", label("needsBusy"), "status");
           wait.setAttribute("role", "status");
