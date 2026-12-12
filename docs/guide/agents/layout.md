@@ -35,7 +35,7 @@ until that build.
 | `fingerprint` | The sha256 (64 hex digits) of what the scene is drawn from (P1579), below. Only on an answer with no finding, and not when a file cannot be read. |
 | `before_power` | `{items, records}` (P888): what to check before power, the sheet's "Before you power it" as data; below. |
 | `history` | `{last, redo_last, undo, redo}` of the shown surface (P1579, P1485, P1629): `last` is the words of the edit that `layout.py undo` would undo, `redo_last` of the edit that `layout.py redo` would bring back (`null` with none), `undo` and `redo` count each side. |
-| `finished_words` | One sentence ([P1854](https://github.com/xmejkal/spark/issues/2657)): the board is complete, how many steps it has and how to wire it from step 1. Only in show-layout's answer and only on a board of more than one step. |
+| `finished_words` | One sentence ([P1854](https://github.com/xmejkal/spark/issues/2657)): the board is complete, how many steps it has and how to wire it from step 1. Only in show-layout's answer, and only on a board of more than one step with no finding. |
 
 `surface.record` is the id of the part record whose facts the surface is drawn from. On a perfboard the person added
 it; on a breadboard spark chose it (`data/breadboards.json` `records`, P1892): `pololu-4000` on Wokwi's half board,

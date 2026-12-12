@@ -101,7 +101,7 @@ export interface Scene {
   fingerprint: string | null; // show-layout's sha256 of what the scene is drawn from (P1579); null in an edit-layout's scene
   history: History | null; // show-layout's counts of undo and redo (P1579); null in an edit-layout's scene
   before_power: BeforePower | null; // show-layout's items to check before power (P888); null in an edit-layout's scene
-  finished_words: string | null; // show-layout's sentence for a board opened on its last step (P1854); null on a board of one step and in an edit-layout's scene
+  finished_words: string | null; // show-layout's sentence for a board opened on its last step (P1854); null on a board of one step or with a finding, and in an edit-layout's scene
 }
 
 export class SceneError extends Error {

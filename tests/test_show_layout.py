@@ -193,6 +193,15 @@ class TheFingerprintTest(unittest.TestCase):
         self.assertEqual(schema_errors(data["finished_words"], surface_kind.SCENE_SCHEMA["properties"]["finished_words"]), [])
         self.assertNotIn("finished_words", self.shown())  # one step: there is no step by step to press
 
+    def test_a_board_with_a_finding_is_not_called_complete(self):
+        class TwoSteps(FilesKind):
+            def scene(self, read, plan, all_holes, svg):
+                scene = super().scene(read, plan, all_holes, svg)
+                return dict(scene, steps=scene["steps"] + [{"number": 2, "words": "put in Btn"}])
+
+        found = Finding(outcomes.PROBLEMS, "R1 end 1", "not_joined", "R1 end 1 is not joined", "wire it")
+        self.assertNotIn("finished_words", self.shown(TwoSteps([found])))
+
     def test_the_same_inputs_give_the_same_fingerprint(self):
         self.assertEqual(self.shown()["fingerprint"], self.shown()["fingerprint"])
 

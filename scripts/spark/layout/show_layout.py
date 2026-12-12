@@ -108,7 +108,7 @@ class ShowLayout(Operation):
     summary = ("show the layout the next build draws as data: each part's holes and step, each join and each step, "
                "and what to check before power (P1237, P888)")
     details = """With --json, data is the scene of schema 1: schema, surface, surfaces, holes, parts, joins, steps and
-edits (each part edit of .spark/layout-edits.json with kept), history (the counts of layout.py undo and redo), finished_words (what a finished board says on its last step, on a board of more than one step), before_power (what to check before power, as facts: items, each with kind, subject, pin, record, said and users, and records, the ids that parts.py --show shows whole; the client words each item from its kind, and breadboard.md holds the sheet's text; it is there also when the plan stops, and edit-layout's scene leaves it out), fingerprint (the sha256 of what the scene is drawn from, only on an answer with no finding) and view_box, svg and undrawn with --svg (undrawn is the one sentence for the jumpers not drawn, or null; docs/guide/agents/layout.md says what each key holds; a breadboard step holds number, words, holes, from and to). A hole's taken_by is
+edits (each part edit of .spark/layout-edits.json with kept), history (the counts of layout.py undo and redo), finished_words (what a finished board says on its last step, on a board of more than one step and no finding), before_power (what to check before power, as facts: items, each with kind, subject, pin, record, said and users, and records, the ids that parts.py --show shows whole; the client words each item from its kind, and breadboard.md holds the sheet's text; it is there also when the plan stops, and edit-layout's scene leaves it out), fingerprint (the sha256 of what the scene is drawn from, only on an answer with no finding) and view_box, svg and undrawn with --svg (undrawn is the one sentence for the jumpers not drawn, or null; docs/guide/agents/layout.md says what each key holds; a breadboard step holds number, words, holes, from and to). A hole's taken_by is
 {"part": ID}, {"join": STEP} or null; with --holes all, a hole under a body is
 {"part": ID, "body": true}. When the plan stops, holes, parts and joins are null.
 
@@ -171,7 +171,7 @@ has its body, its pads a1 to z36, its two rails, each trail dashed and grey and 
         findings, notes = kind.findings(plan), kind.notes(plan) + stale
         shown = SceneFingerprint.unless_finding(fingerprint, findings)
         counts = {"history": edits.history.counts(surface)}
-        if len(scene["steps"]) > 1:  # P1854: with one step there is no "step by step" to press
+        if len(scene["steps"]) > 1 and not findings:  # P1854: one step has no "step by step" to press, and a board with a finding is not complete
             counts["finished_words"] = FINISHED_WORDS % len(scene["steps"])
         before = kind.before_power(read)  # P888: once, here; an edit's scene does not repeat it
         scene = in_schema_order(dict(scene, **counts, **({"fingerprint": shown} if shown else {}), **({"before_power": before} if before else {})))  # none over a finding
