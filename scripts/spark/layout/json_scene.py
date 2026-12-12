@@ -53,14 +53,20 @@ class JsonScene:
         self.family = family
 
     def _family(self, part):
-        """P1889: a part's `family` key, {"id", "parameters"} and `"assumed": true` for a family that spark chose, from `family(record,
+        """P1889: a part's `family` key, {"id", "parameters"} and `"assumed": true` for a family that spark chose, and P1893's `sizes` and
+        `conventions` (the family's numbers, for the 3D shapes) when the rule gives them, from `family(record,
         attrs)` (the kind's: `picture_makers.family_of`, the 2D picture's own rule), or None for a part with none or a kind with no rule."""
         record = getattr(part, "record", None)
         record = record if isinstance(record, dict) else None  # as picture_makers.MadePartPictures does: a broken record is no record
         choice = self.family(record, getattr(part, "attrs", None)) if self.family else None
         if choice is None:
             return None
-        return {"id": choice.family, "parameters": dict(choice.parameters), **({"assumed": True} if choice.assumed else {})}
+        family = {"id": choice.family, "parameters": dict(choice.parameters), **({"assumed": True} if choice.assumed else {})}
+        if choice.sizes is not None:
+            family["sizes"] = dict(choice.sizes)
+        if choice.conventions is not None:
+            family["conventions"] = dict(choice.conventions)
+        return family
 
     def render(self, surface, layout, steps, put_in, all_holes=False):
         data = {"schema": surface_kind.SCHEMA, "surface": surface, "surfaces": [], "holes": None, "parts": None,

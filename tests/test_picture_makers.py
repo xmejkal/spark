@@ -491,9 +491,18 @@ class TheRequestTest(unittest.TestCase):
 
     def test_a_part_with_no_record_and_a_value_asks_for_the_resistor_family_that_spark_chose(self):
         asked = picture_makers.request_of(None, {"value": "330"})
-        self.assertEqual(asked, PictureRequest(None, "breadboard-top", None, {"value": "330"}, picture_makers.FamilyChoice(
-            "resistor-axial-quarter-watt", {"ohms": "330"}, assumed=True)))
+        self.assertEqual(asked._replace(family=None), PictureRequest(None, "breadboard-top", None, {"value": "330"}, None))
+        self.assertEqual(asked.family[:3], ("resistor-axial-quarter-watt", {"ohms": "330"}, True))
         self.assertTrue(asked.family.assumed)
+
+    def test_the_family_carries_its_sizes_and_conventions(self):
+        """P1893: `family_of` fills a family's numbers from the families file, for the scene's `parts[].family`."""
+        choice = picture_makers.family_of(None, {"value": "330"})
+        self.assertEqual((choice.sizes["body_length_mm"], choice.conventions["band_width_mm"]), (6.3, 0.5))
+
+    def test_a_family_the_file_lacks_carries_no_numbers(self):
+        choice = picture_makers.family_of({"family": {"id": "no-such-family", "parameters": {}}}, None)
+        self.assertEqual(choice, picture_makers.FamilyChoice("no-such-family", {}, False, None, None))
 
     def test_no_value_asks_for_no_family(self):
         for attrs in (None, {}, {"other": "1"}):
@@ -759,8 +768,9 @@ class TheFamilyMakerTest(unittest.TestCase):
         maker = PinMaker()
         part = placed_part("wokwi-resistor")._replace(attrs={"value": "330"})
         MadePartPictures(PictureMakerChain([maker])).picture(part)
-        self.assertEqual(maker.requests, [PictureRequest(None, "breadboard-top", None, {"value": "330"}, picture_makers.FamilyChoice(
-            picture_makers.FamilyPictureMaker.RESISTOR_FAMILY, {"ohms": "330"}, assumed=True))])
+        [asked] = maker.requests
+        self.assertEqual(asked._replace(family=None), PictureRequest(None, "breadboard-top", None, {"value": "330"}, None))
+        self.assertEqual(asked.family[:3], (picture_makers.FamilyPictureMaker.RESISTOR_FAMILY, {"ohms": "330"}, True))
 
 
 if __name__ == "__main__":

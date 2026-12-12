@@ -120,6 +120,38 @@ class TheLedFamilyTest(unittest.TestCase):
         self.assertEqual(len(self.FAMILY.conventions["lens_colors"]["red"]["stops"]), 3)
 
 
+class TheFamilySizesTest(unittest.TestCase):
+    """P1893: `sizes()`, a family's `_mm` facts as the scene carries them (a verified value, else None), and
+    `conventions_mm()`, its `_mm` drawing choices, for the 3D view's shapes."""
+
+    FAMILIES = part_families.read_families()
+
+    def test_the_led_s_sizes_are_its_verified_mm_facts(self):
+        self.assertEqual(self.FAMILIES[LED].sizes(), {"lens_diameter_mm": 5.0, "flange_diameter_mm": 5.9, "lead_spacing_mm": 2.54,
+                                                      "lead_size_mm": 0.5, "height_mm": 8.6, "flange_thickness_mm": 1.0})
+
+    def test_the_led_s_conventions_are_its_mm_numbers_only(self):
+        """`lead_opacity` (0.5) is a number whose name does not end in _mm, and `lens_colors` is no number."""
+        self.assertEqual(self.FAMILIES[LED].conventions_mm(), {"flat_from_center_mm": 2.5})
+
+    def test_the_resistor_s_conventions_hold_its_band_places(self):
+        self.assertEqual(self.FAMILIES[RESISTOR].conventions_mm(), {"lead_spacing_mm": 15.24, "band_centers_mm": [-2.5, -1.4, -0.5, 2.175],
+                                                                     "band_width_mm": 0.5, "band_outline_mm": 0.05})
+
+    def test_a_null_fact_stays_a_key_with_none(self):
+        family = _family(lambda block: block["facts"].update(x_mm={"value": None, "verified": False, "source": "yageo-cfr, page 3"}))
+        self.assertIsNone(family.sizes()["x_mm"])
+        self.assertIn("x_mm", family.sizes())
+
+    def test_an_unverified_value_is_never_a_size(self):
+        family = _family(lambda block: block["facts"].update(x_mm={"value": 1.6, "verified": False, "source": "yageo-cfr, page 3"}))
+        self.assertIsNone(family.sizes()["x_mm"])
+
+    def test_a_verified_mm_fact_in_words_is_no_size(self):
+        family = _family(lambda block: block["facts"].update(x_mm={"value": "1.6", "verified": True, "source": "yageo-cfr, page 3"}))
+        self.assertIsNone(family.sizes()["x_mm"])
+
+
 class TheRecordFamilyTest(unittest.TestCase):
     """`record_family_problems`: the sentences of a part record's `family` block."""
     FAMILIES = part_families.read_families()

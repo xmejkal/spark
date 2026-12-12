@@ -82,7 +82,15 @@ def request_of(record, attrs, family=None):
 def family_of(record, attrs):
     """The `FamilyChoice` of one part, the one rule that the 2D picture and the scene's `parts[].family` (P1889) both read: a record's
     own `family` block ({id, parameters}), or None for a record with none or a broken one; for a part with no record that holds a
-    `value`, the 1/4 W resistor family that spark chose (`assumed`); else None."""
+    `value`, the 1/4 W resistor family that spark chose (`assumed`); else None. P1893: it carries the family's `sizes` and
+    `conventions` (`PartFamily.sizes`, `conventions_mm`), read from the families file at each call, or None for a family the file lacks."""
+    choice = _named_family(record, attrs)
+    family = part_families.read_families().get(choice.family) if choice else None
+    return choice._replace(sizes=family.sizes(), conventions=family.conventions_mm()) if family else choice
+
+
+def _named_family(record, attrs):
+    """The `FamilyChoice` that a record's `family` block or a part's `value` names, with no numbers."""
     if record:
         block = record.get("family") if isinstance(record, dict) else None
         if isinstance(block, dict) and isinstance(block.get("id"), str) and isinstance(block.get("parameters"), dict):
@@ -225,8 +233,9 @@ class FeaturesPictureMaker(PartPictureMaker):
 
 #: Value: which family a part is and its own values (P1467 F1): `family` is the id in data/part-families.json, `parameters` the
 #: values the family's drawing needs, for a circuit's 330 ohm resistor {"ohms": "330"}, and whether spark chose the family for a
-#: part that named none (`assumed`, the 1/4 W resistor of a part with a `value`).
-FamilyChoice = collections.namedtuple("FamilyChoice", "family parameters assumed", defaults=(False,))
+#: part that named none (`assumed`, the 1/4 W resistor of a part with a `value`). P1893: `sizes` and `conventions`, the family's numbers
+#: (`PartFamily.sizes`, `conventions_mm`) that `family_of` fills for the scene's 3D shapes, None when nobody filled them.
+FamilyChoice = collections.namedtuple("FamilyChoice", "family parameters assumed sizes conventions", defaults=(False, None, None))
 
 
 class FamilyPictureMaker(PartPictureMaker):
