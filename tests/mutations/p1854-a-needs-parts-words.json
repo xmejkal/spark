@@ -6,15 +6,15 @@
   "replace": "if False:"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "scripts/spark/flow/show_flow.py",
   "name": "P1854: the home keeps the pick with a part still to fill in (test_mcp_server.TheFirmwareOnTheWebTest.test_the_page_gets_the_needs_step_for_a_pick_with_a_part_still_to_fill_in_P1854)",
   "find": "return dict(envelope, next=[needs_instead(step) if",
   "replace": "return dict(envelope, next=[step if"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "scripts/spark/flow/show_flow.py",
   "name": "P1854: any pick on the home is the needs step (test_mcp_server.TheFirmwareOnTheWebTest.test_the_page_gets_the_needs_step_for_a_pick_with_a_part_still_to_fill_in_P1854)",
-  "find": "and any(self._is_open_placeholder(str(word)) for word in step.get(\"argv\") or []) else step",
+  "find": "and any(is_open_placeholder(str(word)) for word in step.get(\"argv\") or []) else step",
   "replace": "else step"
  },
  {
@@ -34,5 +34,17 @@
   "name": "P1854: the added-parts sentence is said with no part (test_needs.TheRequirementsFileTest.test_the_answer_names_the_board_and_the_parts_and_says_the_added_parts_only_beside_parts_P1854)",
   "find": "if found.content[\"parts\"] and not found.problems else None",
   "replace": "if not found.problems else None"
+ },
+ {
+  "file": "scripts/spark/design/pick_parts.py",
+  "name": "P1854: the page's pick notes rewrite an id inside a path (test_needs.TheBoardsLimitsNoteTest.test_the_page_s_pick_notes_rewrite_whole_tokens_only_P1854)",
+  "find": "token = re.compile(r\"(?<![\\w./-])(%s)(?![\\w/-]|\\.\\w)\"",
+  "replace": "token = re.compile(r\"(?<![\\w-])(%s)(?![\\w-])\""
+ },
+ {
+  "file": "scripts/spark/flow/guide.py",
+  "name": "P1854: the Parts station with no need says no reason (test_flow.TheGuideTest.test_the_parts_station_holds_the_step_of_needs_once_there_is_a_need_P1823_P1854)",
+  "find": "note_says=station[\"note_says\"] or page_words.NO_NEEDS_PARTS_SAYS)",
+  "replace": "note_says=station[\"note_says\"])"
  }
 ]

@@ -438,13 +438,14 @@ def perfboard_station(project, fresh):
 
 def station_steps(project, stations, listed):
     """The `stations` with their steps (`with_steps`, the Needs and Parts stations' being `needs_step`, P1823, P1257, the Parts station's only once `listed` holds a
-    need, P1854, and the Firmware station's `check_step` once the project has a firmware/ folder, P1831: a press with none writes no record) and the Perfboard
+    need, P1854, else it says why, and the Firmware station's `check_step` once the project has a firmware/ folder, P1831: a press with none writes no record) and the Perfboard
     station (`perfboard_station`), with the build read once (P1770)."""
     fresh = is_fresh_build(project)
     firmware_step = step_dicts([check_step(project, FREE_CHECK_WHY)])[0] if (Path(project) / FIRMWARE_FOLDER).is_dir() else None
     held = with_steps(stations, layout_step_dict(project) if fresh else None, step_dicts([needs_step(project)])[0], firmware_step)
-    if not listed:  # P1854: no need, nothing to pick
-        held = [dict(station, step=None) if station["phase"] == flow_codes.PARTS else station for station in held]
+    if not listed:  # P1854: no need, nothing to pick, and the station says why (P1823) unless it has a note of its own
+        held = [dict(station, step=None, note_says=station["note_says"] or page_words.NO_NEEDS_PARTS_SAYS) if station["phase"] == flow_codes.PARTS else station
+                for station in held]
     return held, perfboard_station(project, fresh)
 
 

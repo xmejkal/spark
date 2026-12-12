@@ -959,6 +959,7 @@ def stations(*rows):
 WIRING_STEP_WHY = "draw the board with its parts and wires: show-layout reads the layout record"
 BUILD_FIRST = "Build the board first: show-layout draws a fresh build."
 BUILD_FIRST_ON_PAGE = "Build the board first."  # P1758: the page's caption names no script
+NO_NEEDS_PARTS = "No need is written yet, so there is no part to pick."  # P1854: why the Parts station has no press
 
 
 def wiring_step():
@@ -992,6 +993,8 @@ def stations_said(*rows, said, note_says, step=None, firmware_step=None, has_nee
     not_done = {each["phase"]: NOT_STARTED for each in rows if each["note"] == "not-done"}  # P1965
     said = dict(said, **not_done)
     note_says = dict(note_says, **{phase: word for phase, (_mark, word) in not_done.items()})
+    if not has_needs:
+        note_says.setdefault("parts", NO_NEEDS_PARTS)
     return [dict(each, name=STATION_NAMES[each["phase"]], shown_mark=said.get(each["phase"], NOT_CHECKED)[0],
                  word=said.get(each["phase"], NOT_CHECKED)[1], note_says=note_says.get(each["phase"]),
                  step=step if each["phase"] == "breadboard" else (needs_step_shown() if each["phase"] in (("needs", "parts") if has_needs else ("needs",)) else firmware_step if each["phase"] == "firmware" else None),
@@ -1219,7 +1222,7 @@ class TheGuideTest(FlowTest):
 
     def test_the_parts_station_holds_the_step_of_needs_once_there_is_a_need_P1823_P1854(self):
         """P1823: a project with a need gives the Parts station the needs step, and `parts.py --needs` runs on it. P1854: with no need the Parts
-        station has none, and the Needs station keeps its own (P1257)."""
+        station has none and says why (P1823), and the Needs station keeps its own (P1257)."""
         import parts
         empty = Path(tempfile.mkdtemp()) / "empty"
         empty.mkdir()
@@ -1229,6 +1232,7 @@ class TheGuideTest(FlowTest):
             stations = {each["phase"]: each for each in said["data"]["guide"]["stations"]}
             step = stations["needs"]["step"]
             self.assertEqual(stations["parts"]["step"], step if has_needs else None)  # P1257: the Needs station opens the same screen
+            self.assertEqual(stations["parts"]["note_says"] == NO_NEEDS_PARTS, not has_needs)
             self.assertEqual((step["op"], step["argv"], step["effects"], step["needs_yes"], step["why"]),
                              ("needs", ["--needs", "<project>"], ["reads"], False, NEEDS_STEP_SHOWN_WHY))
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
