@@ -1,8 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SphereGeometry } from "three";
-import { board3dOf, PX_PER_MM, step3dAt } from "../src/board_3d";
+import { Box3, BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, type Object3D, PlaneGeometry, SphereGeometry } from "three";
+import { board3dOf, type Lengths, PX_PER_MM, step3dAt } from "../src/board_3d";
+import { button, led, resistor } from "../src/part_shapes_3d";
 import { sceneOf } from "../src/scene";
 import { VEIL } from "../src/step_veil";
 import { buildBoard, buildParts, DIM_3D, labelOf, light, outlined, trimPlate } from "../src/viewer_3d";
@@ -93,6 +94,52 @@ describe("buildParts (P1889 step 6)", () => {
     const source = readFileSync(join(import.meta.dir, "..", "src", "part_shapes_3d.ts"), "utf8");
     expect(source).not.toContain("fetch(");
     expect(source).not.toContain("Loader");
+  });
+});
+
+describe("the shapes from their families' sizes (P1893)", () => {
+  const sizesOf = (id: string): Lengths => board.parts.find((part) => part.id === id)!.look!.sizes;
+  const boxOf = (shape: Object3D) => new Box3().setFromObject(shape);
+  const near = (got: number[], want: number[]) => got.forEach((value, i) => expect(value).toBeCloseTo(want[i], 2));
+  const span = 15.24; // the PO's resistor: six holes, as the planner places it
+
+  test("the LED stands on the face, 8.6 high, 5.9 across, with its flat at 2.5 on its cathode's side", () => {
+    const shape = led("#e0161a", sizesOf("LedRed5mm"));
+    const { min, max } = boxOf(shape);
+    near([min.x, min.y, min.z, max.x, max.y, max.z], [-2.95, 0, -2.95, 2.5, 8.6, 2.95]);
+    const flange = boxOf(shape.children[0]);
+    near([flange.min.y, flange.max.y], [0, 1.0]);
+  });
+
+  test("the resistor's body is 6.3 long and 2.4 across, resting on the face, and its bands sit at the family's centres", () => {
+    const shape = resistor(["#ff6600", "#ff6600", "#993300", "#ffcc99"], span, sizesOf("R1"));
+    const body = boxOf(shape.children[0]);
+    near([body.max.x - body.min.x, body.max.y - body.min.y, body.max.z - body.min.z, (body.min.y + body.max.y) / 2], [6.3, 2.4, 2.4, 1.2]);
+    near(shape.children.slice(1, 5).map((band) => band.position.x), [-2.5, -1.4, -0.5, 2.175]);
+    // the body and both leads reach the face; the bands stand BAND_PROUD over the body, so they dip a hair (0.012) under it
+    near([body.min.y, ...shape.children.slice(5).map((lead) => boxOf(lead).min.y)], [0, 0, 0]);
+  });
+
+  test("the button's body is 6 square and 3.4 high, its plunger's top at 4.3, and it stands square to the grid", () => {
+    const shape = button(sizesOf("TactileButton"));
+    const { min, max } = boxOf(shape);
+    near([min.y, max.y, max.x - min.x, max.z - min.z], [0, 4.3, 6.0, 6.0]);
+    expect(boxOf(shape.children[0]).max.y).toBeCloseTo(3.4, 2);
+    expect(buildParts(board).children.find((part) => part.name === "TactileButton")!.rotation.y).toBe(0);
+  });
+
+  test("every length comes from the sizes: with each size doubled, each shape's box doubles", () => {
+    const doubled = (sizes: Lengths): Lengths =>
+      Object.fromEntries(Object.entries(sizes).map(([name, value]) => [name, Array.isArray(value) ? value.map((v) => 2 * v) : 2 * value]));
+    const made: [string, (sizes: Lengths, wide: number) => Object3D][] = [
+      ["LedRed5mm", (sizes) => led("#e0161a", sizes)],
+      ["R1", (sizes, wide) => resistor(["#ff6600", "#ff6600", "#993300", "#ffcc99"], wide, sizes)],
+      ["TactileButton", (sizes) => button(sizes)],
+    ];
+    for (const [id, make] of made) {
+      const once = boxOf(make(sizesOf(id), span)), twice = boxOf(make(doubled(sizesOf(id)), 2 * span));
+      near([twice.min.x, twice.min.y, twice.min.z, twice.max.x, twice.max.y, twice.max.z], [once.min.x, once.min.y, once.min.z, once.max.x, once.max.y, once.max.z].map((v) => 2 * v));
+    }
   });
 });
 
