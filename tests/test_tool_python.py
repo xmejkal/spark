@@ -27,7 +27,7 @@ from spark.bench import board_look  # noqa: E402
 from spark.bench import deploy_image  # noqa: E402
 from spark.bench import firmware_platform  # noqa: E402
 from spark.bench import look_at_board  # noqa: E402
-from spark.records import tool_finder  # noqa: E402
+from spark.records import setup_report, tool_finder  # noqa: E402
 from spark.records import tool_python  # noqa: E402
 from spark.records import versions  # noqa: E402
 
@@ -265,13 +265,13 @@ class TheToolPythonIsFoundTest(TheVenvTest):
                          % sys.executable)
         self.assertEqual(finder.looked(dict(self.entry(), exe="")), "")
 
-    def test_only_tool_finder_and_versions_import_tool_python(self):
-        """C7: one door. Red: a module outside the two read the finder."""
+    def test_only_tool_finder_setup_report_and_versions_import_tool_python(self):
+        """C7: one door. Red: a module outside the three read the finder (setup_report holds status and to_install, moved from tool_finder, P1326)."""
         importers = sorted(path.stem for path in (ROOT / "scripts").rglob("*.py")
                            if "tool_python" in "".join(line for line in path.read_text().splitlines()
                                                        if line.startswith(("import ", "from ")) or line.startswith("    from "))
                            and path.stem != "tool_python")
-        self.assertEqual(importers, ["tool_finder", "versions"])
+        self.assertEqual(importers, ["setup_report", "tool_finder", "versions"])
 
 
 class TheFinderUsesItTest(TheVenvTest):
@@ -289,7 +289,7 @@ class TheFinderUsesItTest(TheVenvTest):
         return root
 
     def row(self):
-        rows = tool_finder.status(self.project, self.nobody)
+        rows = setup_report.status(self.project, self.nobody)
         return next(row for row in rows if row[1] == "board-shell")
 
     def test_a_tool_found_on_the_path_and_not_in_the_running_python_counts_as_installed(self):
@@ -327,11 +327,11 @@ class TheFinderUsesItTest(TheVenvTest):
         """Red: setup offered to pip install it, into whichever python3 came first."""
         self.path("bare")
         project = self.project_with(dict(ENTRY, exe="p1264-bare"))
-        self.assertNotIn("p1264-tool", tool_finder.to_install(project, self.nobody))
+        self.assertNotIn("p1264-tool", setup_report.to_install(project, self.nobody))
         self.assertIn("is on your PATH (%s)" % self.bare, self.row_of(project)[2])
 
     def row_of(self, project):
-        return next(row for row in tool_finder.status(project, self.nobody) if row[1] == "board-shell")
+        return next(row for row in setup_report.status(project, self.nobody) if row[1] == "board-shell")
 
 
 
@@ -357,10 +357,10 @@ class TheFinderUsesItTest(TheVenvTest):
     def test_to_install_leaves_out_a_tool_found_through_the_path_and_names_one_that_is_not(self):
         """Red: the tool was offered for install."""
         self.path("bin")
-        self.assertNotIn("p1264-tool", tool_finder.to_install(self.project, self.nobody))
+        self.assertNotIn("p1264-tool", setup_report.to_install(self.project, self.nobody))
         self.path("pybin")
         tool_python.TOOL_PYTHONS.forget()
-        self.assertIn("p1264-tool", tool_finder.to_install(self.project, self.nobody))
+        self.assertIn("p1264-tool", setup_report.to_install(self.project, self.nobody))
 
     def test_the_running_python_still_wins_and_runs_no_child(self):
         """Red: the PATH was asked first, and a child ran."""
@@ -434,7 +434,7 @@ class TheLookTheFlashAndTheSetupReportAgreeTest(TheVenvTest):
             board_look.looker(self.platform)
         with self.assertRaises(tool_finder.ToolError) as deployed:
             self.platform.make_shell_command()
-        row = next(row for row in tool_finder.status(self.project, self.project / "absent.json") if row[1] == "board-shell")
+        row = next(row for row in setup_report.status(self.project, self.project / "absent.json") if row[1] == "board-shell")
         self.assertEqual(row[0], "missing")
         self.assertEqual(str(looked.exception), row[2])
         self.assertEqual(str(deployed.exception), row[2])

@@ -18,13 +18,13 @@
   "replace": "        data = node = {}\n"
  },
  {
-  "file": "scripts/spark/records/tool_finder.py",
+  "file": "scripts/spark/records/setup_report.py",
   "name": "an off integration reads as ok",
   "find": "            rows.append((\"off\", label,",
   "replace": "            rows.append((\"ok\", label,"
  },
  {
-  "file": "scripts/spark/records/tool_finder.py",
+  "file": "scripts/spark/records/setup_report.py",
   "name": "an MCP server reads ok with its need missing",
   "find": "                for need in entry.get(\"needs\") or []:\n                    try:\n                        find(need, project, personal)",
   "replace": "                for need in []:\n                    try:\n                        find(need, project, personal)"
@@ -54,7 +54,7 @@
   "replace": ""
  },
  {
-  "file": "scripts/spark/records/tool_finder.py",
+  "file": "scripts/spark/records/setup_report.py",
   "name": "the token row stays after the token is set",
   "find": "        if entry.get(\"needs_account\") and not os.environ.get(entry.get(\"account_env\") or \"\", \"\"):",
   "replace": "        if entry.get(\"needs_account\"):"

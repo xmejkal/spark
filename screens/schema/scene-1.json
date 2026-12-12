@@ -40,6 +40,12 @@
             "string",
             "null"
           ]
+        },
+        "thickness_mm": {
+          "type": [
+            "number",
+            "null"
+          ]
         }
       }
     },

@@ -46,7 +46,7 @@ the `[????]` rows. An `[ok  ]` row of a Python tool names the Python that runs i
   `micropython_port`, and the tools list holds `micropython-esp32` (the original ESP32, which starts at its entry's `flash_offset`, 0x1000), `micropython-esp32s3`, `micropython-esp32c6` and `micropython-xiao-esp32c6`. A board whose build is
   not on the list, or whose record names no build, is could-not-run with the board's or the build's name. So is a
   `requirements.json` that cannot be read. Only a project with no `requirements.json`, or no `board` in it, gets the
-  `firmware-image` default. Never pass another chip's build with `--micropython`.
+  `firmware-image` default. `/spark:setup` names the same entry. Never pass another chip's build with `--micropython`.
 - **The GitHub CLI `gh`, logged in** (`gh auth login`; `gh auth status` shows it), for `check_vendor_pins.py` unless it
   is given `--offline`. With no `gh` on PATH, or a `gh` that cannot run, it answers `header_not_fetched` with the sentence "gh is not installed or cannot run". Relay it to the person; do not install gh yourself.
 - **tscircuit, to build a board.** npm installs it, and it runs on bun (`tsci` starts with `#!/usr/bin/env bun`); bun

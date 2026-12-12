@@ -8,7 +8,8 @@ The tools spark depends on: what is here, what is missing, and the choices. This
     tools.py --use ROLE=TOOL | --pin NAME=VERSION      point a job at another tool; pin a version
 
 A choice is written to the person's file, or to the project's with --project (--personal overrides). The library is
-`spark/records/tool_finder.py` (P719): one merged list of the tools, `find`, `status`, `plan` and `install`; and
+`spark/records/tool_finder.py` (P719): one merged list of the tools, `find`, `plan` and `install`; `spark/records/setup_report.py`
+(P1326): the picture and what it would install (`status`, `to_install`); and
 `spark/records/tool_choices.py` (P783): the choice's file, a tool turned on or off, a tool of the person's own written.
 (Not to be confused with the repository's `tools/` folder, which holds the developers' own tools.)
 """
@@ -23,8 +24,8 @@ from spark.core.errors import CodedMessageError  # noqa: E402
 from spark.core.outcomes import EXIT_OK, EXIT_COULD_NOT_RUN  # noqa: E402
 from spark.core.text_guards import flat_line  # noqa: E402
 from spark.records.tool_choices import choice_file, is_mcp_server, turn_off, turn_on, write_new_tool  # noqa: E402
-from spark.records.tool_finder import (DOWNLOADS, PERSONAL, PROJECT_FILE, install, pin, plan,  # noqa: E402
-                                       status, to_install, use)
+from spark.records.setup_report import status, to_install  # noqa: E402
+from spark.records.tool_finder import DOWNLOADS, PERSONAL, PROJECT_FILE, install, pin, plan, use  # noqa: E402
 
 
 MARKS = {"ok": "[ok  ]", "missing": "[????]", "off": "[off ]", "person": "[!   ]"}

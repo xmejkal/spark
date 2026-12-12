@@ -12,7 +12,7 @@ describe("the scene of button-light-xiao", () => {
   const scene = sceneOf(answer("button-light-xiao"));
   test("schema 1 on a breadboard", () => {
     expect(scene.schema).toBe(1);
-    expect(scene.surface).toEqual({ id: "breadboard", kind: "breadboard", record: null, title: "Breadboard" });
+    expect(scene.surface).toEqual({ id: "breadboard", kind: "breadboard", record: null, thickness_mm: null, title: "Breadboard" });
   });
   test("a scene with no title reads as null, and a title that is not a string is refused", () => {
     const d = answer("button-light-xiao").data;
@@ -87,6 +87,24 @@ describe("the SVG's keys match the scene", () => {
       expect(joins).toEqual(scene.joins!.map((j) => j.step));
     });
   }
+});
+
+describe("the board's thickness (P1891)", () => {
+  const data = (): any => answer("button-light-xiao").data;
+  const withThickness = (t: unknown) => readScene({ ...data(), surface: { ...data().surface, thickness_mm: t } });
+  test("the fixture says null", () => {
+    expect(readScene(data()).surface.thickness_mm).toBeNull();
+  });
+  test("a scene with no key reads as null", () => {
+    const { thickness_mm, ...surface } = data().surface;
+    expect(readScene({ ...data(), surface }).surface.thickness_mm).toBeNull();
+  });
+  test("a number above 0 is read", () => {
+    expect(withThickness(2.5).surface.thickness_mm).toBe(2.5);
+  });
+  test("0, a negative and a text are refused", () => {
+    for (const t of [0, -1, "8"]) expect(() => withThickness(t)).toThrow(SceneError);
+  });
 });
 
 describe("what the reader refuses", () => {

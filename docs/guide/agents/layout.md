@@ -21,7 +21,7 @@ until that build.
 | Key | Holds |
 | --- | --- |
 | `schema` | `1`. A key added later keeps it; a key renamed, removed or given another meaning raises it. |
-| `surface` | `{id, kind, record}`. `id` is the surface's name in the project, `kind` the sort of board; on a breadboard both are `breadboard`, and `record` is `null`. |
+| `surface` | `{id, kind, record, title?, thickness_mm?}`. `id` is the surface's name in the project, `kind` the sort of board; on a breadboard both are `breadboard`, and `record` is `null`. `thickness_mm` (P1891): the board's thickness in mm; `null` (every breadboard today) or absent when no record gives it. |
 | `surfaces` | The project's other surface ids: `breadboard` and each entry of the layout record, but this one. `[]` on a project that has only its breadboard. |
 | `holes` | `[{name, group, at, taken_by}]`. By default only the holes a pin or a join takes; with `--holes all`, every hole. `at` is `[x, y]`, the hole's centre in the picture's px, with or without `view_box`. `taken_by` is `{"part": ID}`, `{"join": STEP}` or `null`, and see below. |
 | `parts` | `[{id, step, turn, words, moves_with?, family?, links?, label?, picture?, pins: [{pin, hole, step}]}]`. `step` is the part's first step; `turn` its turn in degrees. `words` (P1483) is what a person reads and Claude is told of a picked part. Each pin has its own `step`. `picture` comes with `--svg`. |

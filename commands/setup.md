@@ -24,6 +24,11 @@ means only that spark declares the server and Node is on the PATH. Nothing check
 registered or that it answers ([P112](https://github.com/xmejkal/spark/issues/46)), or the Node version;
 espressif-docs needs Node 20 or newer ([docs/mcp.md](../docs/mcp.md)).
 
+The `firmware-image` row names the MicroPython build that the project's board names in `micropython_port`: for the
+Seeed XIAO ESP32-C6 it is `micropython-xiao-esp32c6`. A project with no board shows the default, the S3 build
+(`micropython-esp32s3`). A board whose build is on no entry is `[????]` with that build's name, and its
+`requirements.json` that cannot be read is `[????]` with the file's sentence.
+
 A Python tool that the running Python does not hold, and that the person's shell finds, reads
 `[ok  ] mpremote 1.29.0, runs with <Python> (found through <executable>)`. Spark found it where the shell finds it and runs
 it with that Python ([P1264](https://github.com/xmejkal/spark/issues/1823)).
@@ -34,7 +39,10 @@ If the project has no `package.json`, stop and run `/spark:init` first: without 
 parent folder that has one ([P113](https://github.com/xmejkal/spark/issues/47)). `tools.py` refuses such a line too, and
 the dry run shows it as `cannot:`. A global line, such as `npm install -g bun`, needs no `package.json`.
 
-If anything reads `[????]`, first see exactly what installing them would run:
+Two `[????]` rows install nothing: a board whose build no entry holds, and a `requirements.json` that cannot be
+read. For the first, add an entry to `.spark/tools.json`. For the second, fix `requirements.json`.
+
+If any other row reads `[????]`, first see exactly what installing them would run:
 
 ```
 ${CLAUDE_PLUGIN_ROOT}/scripts/tools.py --install '<name>' '<name>' … --project . --dry-run

@@ -1,17 +1,17 @@
-// The 3D view's three.js renderer (P1889): the board as a slab whose top is the scene's own picture with no wires (the plate), each jumper
-// a tube that arches from hole to hole. One unit is one mm; x runs along the sheet, z down it, y up. Nothing is fetched and nothing loads:
+// The 3D view's three.js renderer (P1889): the board as one flat plane that carries the scene's own picture, wires included (the plate), as no size
+// of the board's thickness or of a wire is in the scene yet (P1891). One unit is one mm; x runs along the sheet, z down it, y up. Nothing is fetched and nothing loads:
 // the plate is the scene's SVG, drawn into a canvas. `buildBoard` needs no WebGL (a bun test runs it); the renderer and the plate are
 // checked in Chrome, as viewer.ts's mount is.
 import {
-  BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial, type Object3D, PerspectiveCamera,
-  HalfFloatType, QuadraticBezierCurve3, Scene as World, SRGBColorSpace, type Texture, TubeGeometry, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
+  CanvasTexture, Color, DirectionalLight, Group, HalfFloatType, HemisphereLight, Mesh, MeshStandardMaterial, type Object3D, PerspectiveCamera,
+  PlaneGeometry, Scene as World, SRGBColorSpace, type Texture, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutlinePass } from "three/examples/jsm/postprocessing/OutlinePass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { type Board3d, board3dOf, BOARD_THICKNESS_MM, type Step3d, WIRE_RADIUS_MM, WIRE_RISE_MM } from "./board_3d";
+import { type Board3d, board3dOf, type Step3d } from "./board_3d";
 import { shapeOf } from "./part_shapes_3d";
 import type { Scene } from "./scene";
 import { RING, VEIL, VEIL_OPACITY } from "./step_veil";
@@ -20,7 +20,6 @@ import { RING, VEIL, VEIL_OPACITY } from "./step_veil";
 const TEXTURE_SCALE = 4;
 const MAX_TEXTURE_PX = 4096;
 const SIDES = 0xe9e6da; // the board's plastic, the trial's ABS
-const NO_COLOUR = "#7a7a7a"; // a wire whose colour the sheet does not show
 const FILL = 1.05; // how much room the camera's first look leaves round the board: a look, no size
 const NEAREST_MM = 10;
 const FARTHEST_MM = 2000;
@@ -57,28 +56,17 @@ export interface Renderer3d {
   clear(): void;
 }
 
-// The board's meshes: one slab, its top the plate (its own material, the plate set later with none), and one tube per wire. The group's corner is the scene's view_box corner.
+// The board's mesh: one flat plane, face up, that carries the plate (its own material, the plate set later with none). The group's corner is the scene's view_box corner.
 export function buildBoard(board: Board3d, plate: Texture | null): Group {
   const group = new Group();
   const [w, d] = board.size;
-  const side = new MeshStandardMaterial({ color: SIDES, roughness: 0.6 });
   const top = new MeshStandardMaterial({ color: plate ? 0xffffff : SIDES, map: plate, roughness: 0.6 });
   group.userData.top = top;
-  // BoxGeometry's faces: +x, -x, +y (the top), -y, +z, -z; the top's uv runs along x and up the sheet, as the picture does
-  const slab = new Mesh(new BoxGeometry(w, BOARD_THICKNESS_MM, d), [side, side, top, side, side, side]);
-  slab.position.set(w / 2, -BOARD_THICKNESS_MM / 2, d / 2);
-  slab.receiveShadow = true;
-  group.add(slab);
-  for (const wire of board.wires) {
-    const from = new Vector3(wire.from[0], 0, wire.from[1]);
-    const to = new Vector3(wire.to[0], 0, wire.to[1]);
-    const peak = from.clone().add(to).multiplyScalar(0.5).setY(2 * WIRE_RISE_MM); // a quadratic's middle is half its control's height
-    const tube = new Mesh(new TubeGeometry(new QuadraticBezierCurve3(from, peak, to), 32, WIRE_RADIUS_MM, 8),
-      new MeshStandardMaterial({ color: new Color(wire.colour ?? NO_COLOUR), roughness: 0.5 }));
-    tube.userData.step = wire.step;
-    tube.castShadow = true;
-    group.add(tube);
-  }
+  // a plane faces +z with its uv up the sheet; turned about x it faces up and its uv runs up the sheet toward -z, as the picture does
+  const board3d = new Mesh(new PlaneGeometry(w, d).rotateX(-Math.PI / 2), top);
+  board3d.position.set(w / 2, 0, d / 2);
+  board3d.receiveShadow = true;
+  group.add(board3d);
   return group;
 }
 
@@ -94,7 +82,7 @@ export function buildParts(board: Board3d): Group {
   return group;
 }
 
-// What a step shows of each jumper and shaped part (P1948): a tube shows if its step is in `wires`, a shape if its part is in `parts`. With a spotlight, every
+// What a step shows of each jumper and shaped part (P1948; since P1891 the jumpers lie flat in the plate and no mesh carries a step, until P1894 gives them a body): a jumper's mesh shows if its step is in `wires`, a shape if its part is in `parts`. With a spotlight, every
 // one that it does not light has its colour mixed toward the veil by DIM_3D; the colour before the mix stays in the material, so a later step puts it back.
 export function light(group: Object3D, step: Step3d, dim = true): void {
   group.traverse((object) => {
@@ -121,12 +109,12 @@ export function light(group: Object3D, step: Step3d, dim = true): void {
 // The canvas's label with the step's line after it (P1948), so a screen reader hears the step that the picture is at.
 export const labelOf = (label: string, line: string): string => `${label} ${line}.`;
 
-// The plate: a clone of the mounted 2D picture, which is the step's picture with its veil and rings, with no wires and no pills (every g[data-step]), without the
+// The plate: a clone of the mounted 2D picture, which is the step's picture with its veil, wires and pills (the 2D walk shows only the step's), without the
 // parts drawn as shapes (`shaped`, their ids: their bodies, pin dots and captions, every [data-part] of theirs) and without a pick's ring or a drag's marks, which
 // are 2D only. Hidden elements carry display: none, so the image leaves them out. Drawn into a canvas from a data: image. The picture is the page's own checked mount
 // (`parseSvg` ran in `mount`), so it does not go back through it: `style` and `aria-hidden` are not in the vocabulary.
 export function trimPlate(clone: Element, w: number, h: number, shaped: string[]): Element {
-  for (const gone of [...clone.querySelectorAll("g[data-step], [data-ring], .drag-marks")]) gone.remove();
+  for (const gone of [...clone.querySelectorAll("[data-ring], .drag-marks")]) gone.remove();
   for (const part of [...clone.querySelectorAll("[data-part]")]) if (shaped.includes(part.getAttribute("data-part") ?? "")) part.remove();
   clone.setAttribute("width", String(w));
   clone.setAttribute("height", String(h));
@@ -188,6 +176,7 @@ export class ThreeBoardRenderer implements Renderer3d {
     this.composer.addPass(this.outline);
     this.composer.addPass(new OutputPass());
     this.controls = new OrbitControls(this.camera, canvas);
+    this.controls.maxPolarAngle = Math.PI / 2; // P1891: the board is one plane seen from above; under it, it is not drawn and the parts would float
     this.controls.addEventListener("change", () => this.draw());
     new ResizeObserver(() => this.fit()).observe(holder);
   }
@@ -274,7 +263,7 @@ export class ThreeBoardRenderer implements Renderer3d {
     const way = new Vector3(0, 0.9, 1.1).normalize();
     const tall = Math.tan((this.camera.fov * Math.PI) / 360);
     const across = (w / 2) / (tall * 1.5) + (d / 2) * way.z; // the frame is 3:2; the board's near edge, half its depth nearer, is the widest
-    const deep = ((d / 2) * way.y + BOARD_THICKNESS_MM) / tall; // the board's depth, foreshortened by the look's slope
+    const deep = ((d / 2) * way.y) / tall; // the board's depth, foreshortened by the look's slope
     return way.multiplyScalar(Math.max(across, deep) * FILL);
   }
 

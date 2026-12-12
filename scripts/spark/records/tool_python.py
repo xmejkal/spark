@@ -176,5 +176,5 @@ class ToolPythonFinder:
                                                            found.executable)
 
 
-#: The one finder that `tool_finder` and `versions` read.
+#: The one finder that `tool_finder`, `setup_report` and `versions` read.
 TOOL_PYTHONS = ToolPythonFinder()

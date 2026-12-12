@@ -7,9 +7,10 @@ entry and field by field, the project winning. Every script asks `find`; nothing
 found in the running Python, else in the Python that its `exe` on the PATH runs (`tool_python`, P1264).
 
 A missing tool is a `ToolMissingError` whose sentence says what installs it. Only `install` installs, for /spark:setup
-once the person has said yes, and never with `sudo`. The choices a person makes are in `tool_choices`, and the CLI
-`scripts/tools.py` is what /spark:setup runs (P719). `ToolFinder(project).find` is the Adapter an area's builder
-(`build_tool_outside_world`, P1078) hands an Operation as `OutsideWorld.find_tool` (P725); the logic stays in `find`.
+once the person has said yes, and never with `sudo`. The choices a person makes are in `tool_choices`, the picture
+/spark:setup shows is in `setup_report` (P1326), and the CLI `scripts/tools.py` is what /spark:setup runs (P719).
+`ToolFinder(project).find` is the Adapter an area's builder (`build_tool_outside_world`, P1078) hands an Operation as
+`OutsideWorld.find_tool` (P725); the logic stays in `find`.
 """
 
 import importlib.util
@@ -327,58 +328,55 @@ def find(name, project=None, personal=None, _seen=()):
     return Tool(tool_name, role, entry, command)
 
 
-def status(project=None, personal=None):
-    """(state, role or name, what to say) for every role and every MCP entry — the picture /spark:setup shows.
+#: What a MicroPython build must meet to be an interpreter (a role's contract in data/tools.json): the entry that meets it and holds the board's build is the one (P229).
+BUILD_CONTRACT = "micropython-esp32-bin"
 
-    state is "ok", "missing", "off" or "person" (something only the person can do: an account, an instrument).
+
+def board_build(project):
     """
-    lists, rows = merged(project, personal), []
-    named = sorted(lists["roles"].items())
-    named += sorted((name, name) for name, entry in lists["tools"].items()
-                    if entry.get("kind") == "mcp" and name not in lists["roles"].values())
-    for label, name in named:
-        entry = lists["tools"].get(name, {})
-        if entry.get("on") is False:
-            rows.append(("off", label, off_sentence(name, project, personal)))
-            continue
-        try:
-            if entry.get("kind") == "mcp":
-                for need in entry.get("needs") or []:
-                    try:
-                        find(need, project, personal)
-                    except ToolError as inner:
-                        raise ToolError("%s needs %s: %s", name, need, inner, code=inner.code)
-                rows.append(("ok", label, "%s (MCP%s)" % (name, ", spark's own" if entry.get("owner") == "spark" else "")))
-            else:
-                found = find(label, project, personal)
-                notes = "".join("; %s %s here, the list pins %s — /spark:setup installs the pinned one"
-                                % (field, here or "unknown", pinned)
-                                for field, here, pinned in pin_differences(found.entry, found.command))
-                rows.append(("ok", label, (tool_python.TOOL_PYTHONS.row(name, found.entry, found.command)
-                                           or "%s — %s" % (name, " ".join(found.command))) + notes))
-        except ToolError as missing:
-            rows.append(("missing", label, str(missing)))
-        if entry.get("needs_account") and not os.environ.get(entry.get("account_env") or "", ""):
-            rows.append(("person", label, "needs " + entry["needs_account"]))
-        if entry.get("needs_hardware"):
-            rows.append(("person", label, "needs " + entry["needs_hardware"]))
-    return rows
+    The MicroPython build the project's board names (its record's `micropython_port`), or None when the project names
+    no board. A named board whose record cannot give its build is a ToolError, never the default build.
+    """
+    requirements = Path(project) / "requirements.json"
+    if not requirements.is_file():
+        return None
+    try:  # its own read (P1024): no board in requirements.json gets the firmware-image default (scripts.md), never the selection's
+        board = json.loads(requirements.read_text()).get("board")
+    except (OSError, ValueError, AttributeError) as cannot:
+        raise ToolError("%s cannot be read, so its board's MicroPython build is not known: %s",
+                        requirements, cannot, code=records_codes.TOOL_MISSING)
+    if not board:
+        return None
+    try:
+        return board_records.get(Path(project), "micropython_port", board)
+    except board_records.BoardError as cannot:
+        first, *rest = str(cannot).split("\n")  # the problem's own lines stay lines; the board's name is a value
+        raise ToolError.of_lines(["the board %s names no MicroPython build that can be read: %s" % (board, first)] + rest, code=cannot.code)
 
 
-def to_install(project=None, personal=None):
-    """The tools /spark:setup would install: each missing tool or missing need of an entry that is on."""
-    lists, names = merged(project, personal), []
-    for name in list(lists["roles"].values()) + [n for n, e in lists["tools"].items() if e.get("kind") == "mcp"]:
-        entry = lists["tools"].get(name, {})
-        if entry.get("on") is False:
-            continue
-        for wanted in list(entry.get("needs") or []) + ([] if entry.get("kind") == "mcp" else [name]):
-            want = lists["tools"].get(wanted)
-            if want is None or entry_problem(want) or wanted in names:
-                continue  # a broken entry is a row in the picture, not something to install
-            if (locate(want, project) is None and not tool_python.TOOL_PYTHONS.unusable(want)) or versions.too_old(want):
-                names.append(wanted)
-    return names
+def no_holder_error(build, then="", code=records_codes.TOOL_MISSING):
+    """The ToolError for a MicroPython `build` that no entry of the tools list holds; `then` goes after its sentence."""
+    return ToolError("no tool on the tools list holds the MicroPython build %s that the board names; add one from "
+                     "https://micropython.org/download/%s/%s", build, build, then, code=code)
+
+
+def build_holder(build, lists):
+    """The (name, entry) of the tools list that holds the MicroPython `build` and meets the contract, or None."""
+    for name, entry in lists["tools"].items():
+        if entry.get("micropython_port") == build and BUILD_CONTRACT in (entry.get("meets") or []):
+            return name, entry
+    return None
+
+
+def build_entry(project):
+    """
+    (build, holder): the build the project's board names and its holder, the tools list's (name, entry) that holds
+    it. (None, None) with no board, (build, None) when no entry holds it.
+    """
+    build = board_build(project) if project else None
+    if not build:
+        return None, None
+    return build, build_holder(build, merged(project))
 
 
 def run_checked(argv, **kw):

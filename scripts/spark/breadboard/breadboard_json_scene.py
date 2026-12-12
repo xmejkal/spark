@@ -73,7 +73,8 @@ class BreadboardJsonScene:
                                      for end in (jumper.one, jumper.other)]
 
     def render(self, layout, steps, all_holes=False, svg=False):
-        surface = {"id": BREADBOARD, "kind": BREADBOARD, "record": None, "title": BREADBOARD.capitalize()}  # a breadboard has no record: its kind names it (P1545)
+        surface = {"id": BREADBOARD, "kind": BREADBOARD, "record": None, "thickness_mm": None,  # no breadboard record holds it (P1892 #2709)
+                   "title": BREADBOARD.capitalize()}  # a breadboard has no record: its kind names it (P1545)
         shape = SceneLayout(layout.geometry.surface, layout.parts, layout.jumpers) if layout else None
         data = self.scene.render(surface, shape, steps, find_put_in_steps(steps) if layout else {}, all_holes)
         if layout:

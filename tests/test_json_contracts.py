@@ -458,7 +458,10 @@ FORWARDED_CODES = {("catalogue_runner.py", "CatalogueRunner._checked", "code"), 
                    # P1419: init's refusals pass on each Refusal's code (project_setup's, build_codes), and two designs find_circuit's
                    ("project_init.py", "refused_answer", "refusal.code"), ("project_init.py", "InitProject._answer", "ambiguous.code"),
                    # P1436: assign-pins' refusals pass on the code of the DesignError or ImpossibleError (design_codes, each pinned by a test)
-                   ("pin_assignment.py", "refused", "error.code")} | FIRMWARE_FORWARDED
+                   ("pin_assignment.py", "refused", "error.code"),
+                   # P1326: moved from firmware's image_builder; board_build passes on the BoardError's records Code, and
+                   # no_holder_error's parameter is each caller's own Code (records TOOL_MISSING, firmware NO_INTERPRETER)
+                   ("tool_finder.py", "board_build", "cannot.code"), ("tool_finder.py", "no_holder_error", "code")} | FIRMWARE_FORWARDED
 
 
 def dotted(node):
