@@ -1299,6 +1299,84 @@ class OneCircuitConventionTest(unittest.TestCase):
         self.assertEqual(check.CONVENTIONS["circuit"], ("folder", list(loader.CIRCUIT_PATHS)))
         self.assertIs(project_setup.CIRCUIT_PATHS, loader.CIRCUIT_PATHS)
 
+class AnI2cBoardWithNoBusSpeedIsCheckedTest(unittest.TestCase):
+    """
+    P1981: a real build of the vl6180x-breakout on the XIAO ESP32-C6 (`tests/data/breadboard/i2c-vl6180x`), with init's own
+    rules (every I2C number null). The firmware sets the bus speed after the design checks run, so the rise time waits on a
+    `?` line and the home goes on to the firmware. With the bus speed and the capacitance stated, the rule reads the pin form (P122).
+    """
+
+    FIXTURE = Path(__file__).resolve().parent / "data" / "breadboard" / "i2c-vl6180x"
+
+    def setUp(self):
+        self.store = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.store, True)
+        patcher = mock.patch.dict(os.environ, {"SPARK_HOME": str(self.store)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.project = Path(tempfile.mkdtemp()) / "project"
+        self.addCleanup(shutil.rmtree, self.project.parent, True)
+        shutil.copytree(self.FIXTURE, self.project)
+        (self.project / ".spark").mkdir()
+
+    def rules(self, **physics):
+        from spark.build import project_setup
+        circuit = json.loads((self.project / "dist" / "board" / "circuit.json").read_text())
+        part = json.loads((Path(__file__).resolve().parent.parent / "parts" / "vl6180x-breakout.json").read_text())
+        rules = project_setup.rules_for([e["name"] for e in circuit if e["type"] == "source_net"], [part])
+        rules["physics"].update(physics)
+        (self.project / ".spark" / "rules.json").write_text(json.dumps(rules))
+
+    def run_on(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            code = check_all.main(["--project", str(self.project), "--json"], outside=FakeOutsideWorld())
+        return code, json.loads(out.getvalue())
+
+    def physics_of(self, answer):
+        return next(c for c in answer["results"] if c["check"] == "physics")
+
+    def test_e1_the_bus_speed_is_a_question_mark_line_and_only_the_missing_vin_current_is_left(self):
+        self.rules()
+        _, answer = self.run_on()
+        physics = self.physics_of(answer)
+        self.assertIn("waits for physics.i2c_hz", json.dumps(physics["unmeasured"]), physics)
+        self.assertEqual(physics["unchecked"],
+                         ["V33: draws at least 354 mA; not stated: Vl6180xBreakout.VIN: names no fact for its current"], physics)
+        self.assertEqual(checks_reading.design_now_line(self.project, True),
+                         '1 design check could not look, for the check "The board obeys physics", so the design is not fully '
+                         'checked yet. In Claude Code, Claude helps you fix it.')  # names the check, not the part: P2027 #2874
+
+    def test_e2_with_a_stated_vin_current_the_home_goes_on(self):
+        # The current below is TEST INPUT that proves the home moves on. It is not a fact about the part.
+        part = json.loads((Path(__file__).resolve().parent.parent / "parts" / "vl6180x-breakout.json").read_text())
+        for entry in part["power"]:
+            if entry["pin"] == "VIN":
+                entry["draws"] = "test_input_current_ma"
+        part["facts"]["test_input_current_ma"] = {"value": 10, "verified": False, "source": "test input, not a fact about the part",
+                                                     "why_it_matters": "test input that proves the home moves on"}
+        part.pop("simulation", None)  # the copy holds no chip files: only the power figure matters here
+        (self.project / "parts").mkdir()
+        (self.project / "parts" / "vl6180x-breakout.json").write_text(json.dumps(part))
+        self.rules()
+        _, answer = self.run_on()
+        physics = self.physics_of(answer)
+        self.assertEqual(physics["status"], "ok", physics)
+        self.assertEqual(physics["unchecked"], [], physics)
+        self.assertIn("waits for physics.i2c_hz", json.dumps(physics["unmeasured"]), physics)
+        self.assertEqual(CheckRecordStore(self.project, "check-design").read().status, "ok")
+        self.assertFalse(checks_reading.design_step_first(self.project, checks_reading.read_firmware_check(self.project)))
+        self.assertIsNone(checks_reading.design_now_line(self.project, True))
+
+    def test_a_stated_bus_speed_and_capacitance_check_the_pull_up_on_a_generated_board(self):
+        # 4.7 kohm at 200 pF rises in 796 ns against the 300 ns that 400 kHz allows (P122's own numbers).
+        self.rules(i2c_hz=400000, i2c_bus_capacitance_pf=200)
+        _, answer = self.run_on()
+        physics = next(c for c in answer["results"] if c["check"] == "physics")
+        self.assertEqual(physics["status"], "problems", physics)
+        self.assertIn("796 ns", json.dumps(physics["problems"]), physics)
+
+
 class TheCheckRecordIsWrittenTest(unittest.TestCase):
     """
     P1255: check-design keeps its answer in the check record `.spark/check-design.json` of the project, over the inputs
