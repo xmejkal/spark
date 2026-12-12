@@ -55,7 +55,7 @@ How physics treats each null today:
 
 **An I²C bus in its pin form is checked once its fields are stated.** `/spark:init` writes such a bus as `Vl6180xBreakout.SDA`. With `i2c_hz`
 and `i2c_bus_capacitance_pf` stated, the rise-time rule reads that line too ([P122](https://github.com/xmejkal/spark/issues/56), P1981); until then it is a `?` line.
-`check_all.py --project` and the `check-design` Operation name it, and each SPI, I2S and analogue line, on a `?` line (P141), when one requirements file matches the circuit. rules-vs-netlist still checks that a pull-up exists and is 1–10 kΩ.
+`check_all.py --project` and the `check-design` Operation name each SPI, I2S and analogue line, on a `?` line (P141), when one requirements file matches the circuit. An I²C bus that `i2c_buses` names is not named there: the rise-time rule reads it. rules-vs-netlist still checks that a pull-up exists and is 1–10 kΩ.
 
 So an `ok` can rest on nulls. Read `unmeasured`, and report every null left in `.spark/rules.json` as unchecked.
 Report the brief's nulls too, which a rerun of `init_project.py` lists: `goal`, `prefer` and `sellers` in `.spark/project.json`. With an empty `must` list, a

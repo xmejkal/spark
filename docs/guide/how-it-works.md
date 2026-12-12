@@ -102,6 +102,7 @@ Each by its name in check_all's answer:
   rail's values from `.spark/rules.json`:
   - With no rail named, it says it could not run.
   - A null `max_current_a` is named on a `?` line that does not change the outcome.
+  - A null `i2c_hz` or `i2c_bus_capacitance_pf` on a bus that `i2c_buses` names is a `?` line too (P1981).
   - A null `nominal_volts` skips the capacitor check without a word
     ([P107](https://github.com/xmejkal/spark/issues/41)). It also stops a resistor with no stated current from
     clearing, unless a supply pad's `volts` fact states the rail.
