@@ -55,6 +55,14 @@ export const elFor = (doc: Document) => <K extends keyof HTMLElementTagNameMap>(
   return made;
 };
 
+// The "Do you own …?" box (P1769, P1900): Python's sentence, then the controls that answer it. The drawer's maybe owned and the needs page's pick
+// draw it, so both screens ask in one look.
+export const questionBox = (el: ReturnType<typeof elFor>, sentence: string, ...controls: HTMLElement[]): HTMLElement => {
+  const box = el("div", undefined, "question");
+  box.append(el("p", sentence), ...controls);
+  return box;
+};
+
 // The parts of a Keep refused as changed since the preview (P1809): a red strip, like any outcome that is not ok, that holds Python's sentence, and under it
 // the fix as a plain muted line when there is one (a preview with no Keep has none).
 export const refusalParts = (el: ReturnType<typeof elFor>, lines: readonly string[]): HTMLElement[] => {

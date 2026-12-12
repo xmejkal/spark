@@ -553,7 +553,7 @@ makes_stale, and a pick's notes when it has some, as canonical JSON) and the byt
 it, and the page carries its first 12 hex digits as `data-fingerprint`. A missing file counts apart from an empty one.
 No other file of the project changes it, except through an offer: a breadboard.md, a `dist/` or the drawer change an
 offer's makes_stale or effect, and an unsure drawer entry or a store record changes a pick's notes (P1180). **The failure behind it:** a hash of the project's files alone misses the drawer. A pick's
-effect says "You have none, so it goes on the list to get." until the person adds three to the drawer, and then "Uses 1
+effect says "You have none yet, so it goes on the list to get. Say when you have it." until the person adds three to the drawer, and then "Uses 1
 of your 3 …", with no file of the project changed. So the offers count too.
 
 ### Page request
@@ -599,9 +599,9 @@ instructions.
 
 ## How the work is run
 
-### Working agreement — ten of them
+### Working agreement — eleven of them
 
-Ten, numbered W1, W2, W3, W6, W8, W13, W14, W15, W16 and W19; beside them three habits, two role rules and two product rules (P146, 2026-10-09;
+Eleven, numbered W1, W2, W3, W6, W8, W13, W14, W15, W16, W19 and W22; beside them the habits, two role rules and two product rules (P146, 2026-10-09;
 [`scrum/WORKING_AGREEMENTS.md`](scrum/WORKING_AGREEMENTS.md), the product rules in
 [`DECISIONS.md`](DECISIONS.md#product-rules)). Not principles adopted in advance. Each one is a **failure that
 happened here**, written down with its evidence so it cannot recur quietly. When one is inconvenient,

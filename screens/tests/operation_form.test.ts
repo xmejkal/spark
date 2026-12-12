@@ -17,7 +17,7 @@ test("needs-set's form is its items as JSON text, labelled by the Operation's ow
 
 test("pick's form is one NEED=ID per line, and its passed-over list is JSON text", () => {
   const fields = fieldsOf(schemaOf("pick-preview"));
-  expect(fields.map((field) => [field.name, field.kind])).toEqual([["project_and_picks", "lines"], ["passed_over", "json"]]);
+  expect(fields.map((field) => [field.name, field.kind])).toEqual([["project_and_picks", "lines"], ["passed_over", "json"], ["owned", "number"]]); // P1900: --owned N
   expect(valuesOf(schemaOf("pick-preview"), { project_and_picks: " light=led-red-5mm\n\nbutton=tactile \n", passed_over: "" })).toEqual({
     project_and_picks: ["light=led-red-5mm", "button=tactile"],
   });

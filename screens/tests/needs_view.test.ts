@@ -419,7 +419,8 @@ test("P1731: a refused tally, and a tally of a folder that is not listed (no dat
   }
 });
 
-const WORDS = { refused: "refused", busy: "Running…", needsBusy: "Loading the candidates and the cost line…", needsWorkFold: "What this project cost to make", needsAside: "Aside", needsNoCandidates: "none", home: "Home", needsToGet: "To get", needsHeldHere: "{n} held by this project", needsFree: "{free} of {owned} free" };
+const WORDS = { refused: "refused", busy: "Running…", needsBusy: "Loading the candidates and the cost line…", needsWorkFold: "What this project cost to make", needsAside: "Aside", needsNoCandidates: "none", home: "Home", needsToGet: "To get", needsHeldHere: "{n} held by this project", needsFree: "{free} of {owned} free",
+  needsKeep: "Keep this pick", needsOwnedNow: "I have this part now", needsOwnedCount: "How many", needsOwnedYes: "I have it", needsOwnedNo: "I will order it", needsOwnedFew: "Say how many you own: 1 or more." };
 function painted(script: (op: string, values: Record<string, unknown>, n: number) => RunResult = realScript) {
   const noPicture = (op: string, v: Record<string, unknown>, n: number): RunResult => (op === "make-picture" ? done({ op, status: "problems", data: {} }) : script(op, v, n)); // the fake DOM has no DOMParser
   const runner = new ScriptRunner(noPicture);
@@ -564,4 +565,108 @@ test("P1869: a candidate with to_get draws the To get pill and no free pill, and
   expect(pills).toContain("To get");
   expect(pills).toContain("2 held by this project");
   expect(pills.filter((t) => t.endsWith(" free"))).toEqual([]);
+});
+
+// P1900: the quick answer at the pick. A preview of a part you own none of asks Python's `owned_question` in the drawer's question box.
+const QUESTION = { need: "stick", part: "joystick-module-mh", sentence: "Do you own Joystick (joystick-module-mh)? Say how many you own, or say you will order it. The board goes on either way.", command: "parts.py --pick P stick=joystick-module-mh --owned N" };
+const asking = { ...preview, data: { ...preview.data, picks: [{ need: "stick", pick: [{ part: "joystick-module-mh" }], owned_question: QUESTION }] } };
+const owning = { ...preview, data: { ...preview.data, picks: [{ need: "stick", pick: [{ part: "joystick-module-mh" }] }] } };
+const askingScript = (op: string, v: Record<string, unknown>, n: number): RunResult =>
+  op === "pick-preview" ? done(v.owned === undefined ? asking : owning) : op === "pick" ? done(written) : realScript(op, v, n);
+const buttonOf = (root: El, focus: string) => root.all().find((e) => e.name === "button" && e.dataset.focus === focus);
+async function asked(script = askingScript) {
+  const p = painted(script);
+  p.screen.open("needs");
+  await settle();
+  p.view.select("stick");
+  await p.view.choose("joystick-module-mh");
+  await p.view.pickThis();
+  await settle();
+  return p;
+}
+
+test("P1900: a preview whose pick row asks owned_question draws one question box with Python's sentence, How many at 1, I have it and I will order it, and no Keep", async () => {
+  const p = await asked();
+  const boxes = p.root.find("question");
+  expect(boxes.length).toBe(1);
+  expect(boxes[0].children[0].textContent).toBe(QUESTION.sentence);
+  const count = boxes[0].all().find((e) => e.name === "input") as El & { value: string; type: string };
+  expect([count.value, count.type, count.focused > 0]).toEqual(["1", "number", true]);
+  expect(textsOf(boxes[0])).toContain("How many");
+  expect(boxes[0].all().filter((e) => e.name === "button").map((e) => e.textContent)).toEqual(["I have it", "I will order it"]);
+  expect(buttonOf(p.root, "keep")).toBeUndefined();
+});
+
+test("P1900: a preview with no owned_question draws no box and keeps its Keep", async () => {
+  const p = await asked((op, v, n) => (op === "pick-preview" ? done(owning) : realScript(op, v, n)));
+  expect(p.root.find("question").length).toBe(0);
+  expect(buttonOf(p.root, "keep")?.textContent).toBe("Keep this pick");
+});
+
+test("P1900: I have it with 3 previews pick again with owned 3 and the same project_and_picks; Keep then sends them", async () => {
+  const p = await asked();
+  const count = p.root.find("question")[0].all().find((e) => e.name === "input") as El & { value: string };
+  count.value = "3";
+  count.listeners.input?.forEach((f) => f());
+  buttonOf(p.root, "owned-yes")!.click();
+  await settle();
+  expect(p.runner.of("pick-preview").map((c) => c.values)).toEqual([PICKS, { ...PICKS, owned: 3 }]);
+  expect(p.root.find("question").length).toBe(0);
+  buttonOf(p.root, "keep")!.click();
+  await settle();
+  expect(p.runner.of("pick").map((c) => c.values)).toEqual([{ ...PICKS, owned: 3, seen: "" }]);
+});
+
+test("P1900: I have it with 0 or an empty field sends nothing and says why under the field", async () => {
+  const p = await asked();
+  for (const typed of ["0", ""]) {
+    const count = p.root.find("question")[0].all().find((e) => e.name === "input") as El & { value: string };
+    count.value = typed;
+    count.listeners.input?.forEach((f) => f());
+    buttonOf(p.root, "owned-yes")!.click();
+    await settle();
+    expect(p.runner.of("pick-preview").length).toBe(1);
+    expect(p.root.find("owned-few").map((e) => e.textContent)).toEqual(["Say how many you own: 1 or more."]);
+  }
+});
+
+test("P1900: I will order it is the Keep of the preview as it is", async () => {
+  const p = await asked();
+  buttonOf(p.root, "owned-no")!.click();
+  await settle();
+  expect(p.runner.of("pick").map((c) => c.values)).toEqual([{ ...PICKS, seen: "" }]);
+});
+
+test("P1900: a card this need keeps to get has I have this part now, which chooses it and opens the pick preview; any other card has none", async () => {
+  const marked = (op: string, v: Record<string, unknown>, n: number): RunResult => {
+    if (op !== "match" || v.start !== 2) return askingScript(op, v, n);
+    const said = JSON.parse(JSON.stringify(real.match2));
+    Object.assign(said.data.needs[0].candidates[0], { owned: 0, free: 0, to_get: true, picked_for: ["stick"] });
+    Object.assign(said.data.needs[0].candidates[1], { owned: 0, free: 0, to_get: true, picked_for: ["board"] }); // to get, but for another need
+    return done(said);
+  };
+  const p = painted(marked);
+  p.screen.open("needs");
+  await settle();
+  p.view.select("stick");
+  p.repaint();
+  const nows = p.root.all().filter((e) => e.name === "button" && e.textContent === "I have this part now");
+  expect(nows.length).toBe(1);
+  nows[0].click();
+  await settle();
+  expect(p.view.chosen).toBe("joystick-module-mh");
+  expect(p.runner.of("pick-preview").map((c) => c.values)).toEqual([PICKS]);
+  expect(p.root.find("question").length).toBe(1);
+});
+
+test("P1900: the tally box draws a to_get_line that is not empty, and no empty one", async () => {
+  const LINE = "To get: Joystick. On the needs screen, open the need and press “I have this part now” when you have it.";
+  const withLine = painted((op, v, n) => (op === "tally" ? done({ ...real.tally, data: { ...real.tally.data, to_get_line: LINE } }) : realScript(op, v, n)));
+  withLine.screen.open("needs");
+  await settle();
+  expect(withLine.root.find("tally-box")[0].find("tally-to-get").map((e) => e.textContent)).toEqual([LINE]);
+  const empty = painted((op, v, n) => (op === "tally" ? done({ ...real.tally, data: { ...real.tally.data, to_get_line: "" } }) : realScript(op, v, n)));
+  empty.screen.open("needs");
+  await settle();
+  expect(empty.root.find("tally-to-get").length).toBe(0);
 });

@@ -1,5 +1,5 @@
-"""The SDK's low-level server over stdio, or with `--http` over Streamable HTTP (P1451), or with `--web` for a browser on one project
-(P1687). It wires `calls` to the SDK and holds no logic. Stdout carries protocol frames only: every diagnostic goes to stderr."""
+"""The SDK's low-level server over stdio, or with `--http` over Streamable HTTP on one project (P1451, P1943), or with `--web` for a browser on
+one project (P1687). It wires `calls` to the SDK and holds no logic. Stdout carries protocol frames only: every diagnostic goes to stderr."""
 
 import argparse
 import functools
@@ -25,7 +25,7 @@ from spark.core.text_style import is_terminal
 from spark.records import store
 from spark_mcp import calls
 from spark_mcp.authenticator import AuthMiddleware, BearerToken
-from spark_mcp.http_settings import HttpTransportSettings, WebProject
+from spark_mcp.http_settings import HttpTransportSettings, OneProject
 from spark_mcp.online import TUNNEL_SETTING, TUNNELS, OnlineService, OnlineState, OnlineStopper, chosen_tunnel
 from spark_mcp.token_commands import TokenMaker, make_path, ignored_variable_line, start_refusal
 from spark_mcp.token_store import PATH_ACCOUNT, KeychainToken, TokenStore
@@ -36,7 +36,7 @@ RESOURCE_NOT_FOUND = -32002
 
 
 async def list_tools(ctx, params, make_policy=calls.McpRunPolicy):
-    """`make_policy` is the host's: McpRunPolicy for stdio, `calls.http_policy` for --http and --online (P1942), a `--web` start's `calls.WebPolicy` (P1687)."""
+    """`make_policy` is the host's: McpRunPolicy for stdio, a `calls.HttpPolicy` for --http and --online (P1942, P1943), a `--web` start's `calls.WebPolicy` (P1687)."""
     return types.ListToolsResult(tools=[types.Tool.model_validate(tool) for tool in calls.listed(make_policy)])
 
 
@@ -45,7 +45,7 @@ calling = False
 
 
 async def call_tool(ctx, params, make_policy=calls.McpRunPolicy):
-    """One call under the host's `make_policy`. Stdio's and --http's (and --online's) call `result_of` with their `make_policy`, in the main
+    """One call under the host's `make_policy`. Stdio's and --http's (and --online's, an `HttpPolicy`) call `result_of` with their `make_policy`, in the main
     thread with `calling` set (P1661, P1942). A `--web` start runs each call in a worker thread (P1690, decision 13), so a build of 72 s holds
     no other request: a read answers at once, and `ProjectWriteLock` refuses a second write."""
     global calling
@@ -110,12 +110,13 @@ def http_app(server, settings, hosts, origins, **transport):
     return server.streamable_http_app(transport_security=security, host=settings.host, **transport)
 
 
-def serve_http(settings, read_token, log_level="warning", announce=True, graceful_seconds=None):
-    """Serve the same server over Streamable HTTP on the loopback address, at the secret path and behind the bearer token (P1581).
+def serve_http(settings, read_token, project, log_level="warning", announce=True, graceful_seconds=None):
+    """Serve the server of `project` alone (`calls.HttpPolicy`, P1943) over Streamable HTTP on the loopback address, at the secret path and behind
+    the bearer token (P1581).
     The access log stays off, because it prints the path. The Authenticator is the seam: OAuth will replace `BearerToken` here.
     `--online` (P1752) passes `announce=False`, because it shows the connector URL itself and only to a terminal, and `graceful_seconds`, the
     time a stop waits for open connections (uvicorn's timeout_graceful_shutdown), because an open event stream would hold it for good."""
-    app = http_app(make_server(make_policy=calls.http_policy), settings, settings.allowed_hosts(), settings.allowed_origins(), streamable_http_path=settings.path)
+    app = http_app(make_server(make_policy=calls.HttpPolicy(project)), settings, settings.allowed_hosts(), settings.allowed_origins(), streamable_http_path=settings.path)
     if announce:
         print("spark MCP, Streamable HTTP. Local URL: %s (token: set)" % settings.local_url(), file=sys.stderr)
         for host in settings.extra_hosts:
@@ -176,15 +177,15 @@ def parser():
     built = argparse.ArgumentParser(prog="python -m spark_mcp", description="spark's MCP server. With no flag it serves stdio, the entry of "
                                      "Claude Desktop and Claude Code.")
     one_job = built.add_mutually_exclusive_group()
-    one_job.add_argument("--http", action="store_true", help="serve Streamable HTTP on 127.0.0.1 instead of stdio, at a secret path that "
-                        "changes on each start and is printed once to stderr, and only with the bearer token (make it with --make-token); "
+    one_job.add_argument("--http", action="store_true", help="serve Streamable HTTP on 127.0.0.1 instead of stdio, for the one project of --project, which every "
+                        "call reaches alone, at a secret path that changes on each start and is printed once to stderr, and only with the bearer token (make it with --make-token); "
                         "%s are served as their dry runs only (P1942)" % " and ".join(sorted(calls.HTTP_DRY_ONLY)))
     one_job.add_argument("--web", action="store_true", help="serve spark's journey to a browser on 127.0.0.1, for the one project of "
                         "--project: every served tool (%s as their dry runs only), from where the project stands (show-flow) to the board and the "
                         "firmware check; opens http://127.0.0.1:PORT/#TOKEN, with a token made for this start (no Keychain token), shown on stderr only in a "
                         "terminal (see --url-file)" % " and ".join(sorted(calls.HTTP_DRY_ONLY)))
     one_job.add_argument("--online", action="store_true", help="start the tunnel (--tunnel) to the port and "
-                        "serve --http behind it, in one process: needs a token (--make-token), puts the connector URL on the clipboard and in a "
+                        "serve --http behind it on the one project of --project, in one process: needs a token (--make-token), puts the connector URL on the clipboard and in a "
                         "0600 file in the store, and shows it on stderr only in a terminal; stops at the time limit, on Ctrl-C, or with --online-stop")
     one_job.add_argument("--online-stop", action="store_true", help="stop the --online run that is on: its tunnel first, then its local server")
     one_job.add_argument("--make-path", action="store_true", help="make a new secret path for --online and keep it in the macOS Keychain. "
@@ -192,7 +193,8 @@ def parser():
     one_job.add_argument("--make-token", action="store_true", help="make a new bearer token, keep it in the macOS Keychain, show it once and "
                         "copy it; only in a terminal (the environment variable SPARK_MCP_TOKEN, a token of 32 or more characters, wins over the Keychain)")
     one_job.add_argument("--revoke-token", action="store_true", help="remove the token from the Keychain; --http then refuses to start, and a running --http server refuses within about 5 seconds")
-    built.add_argument("--project", help="with --web: the folder of a spark project (init_project.py set it up, or it holds requirements.json); the page runs on it alone")
+    built.add_argument("--project", help="with --web, --http or --online: the folder of a spark project (init_project.py set it up, or it holds "
+                       "requirements.json), on the store's list. The server serves it alone")
     built.add_argument("--url-file", metavar="PATH", help="with --web: write the address with this start's token to PATH (mode 0600) and never to stderr; no "
                        "browser opens, and the caller opens the address. Without it the token is shown on stderr only in a terminal, else the browser "
                        "opens with it, or the start stops with 2")
@@ -216,8 +218,8 @@ def main(argv=None):
         sys.exit(job.make(sys.stderr) if arguments.make_token else job.revoke(sys.stderr))
     if arguments.make_path:
         sys.exit(make_path(KeychainToken(account=PATH_ACCOUNT), sys.stderr))
-    if arguments.project is not None and not arguments.web:
-        parser().error("--project is for --web only")
+    if arguments.project is not None and not (arguments.web or arguments.http or arguments.online):
+        parser().error("--project is refused unless --web, --http or --online")
     if arguments.url_file is not None and not arguments.web:
         parser().error("--url-file is for --web only")
     if arguments.online_stop:
@@ -233,15 +235,16 @@ def main(argv=None):
     if arguments.web:
         if arguments.allowed_hosts:
             parser().error("--web serves no tunnel, so --allow-host is for --http only")
-        project = WebProject(arguments.project)
-        if project.refusal():
-            parser().error(project.refusal())
+    if arguments.online and arguments.allowed_hosts:
+        parser().error("--online reads its tunnel's host, so --allow-host is for --http only")
+    project = OneProject(arguments.project, "--web" if arguments.web else "--online" if arguments.online else "--http")
+    if project.refusal():  # before any Keychain read and before a tunnel starts (P1943)
+        parser().error(project.refusal())
+    if arguments.web:
         if arguments.url_file is not None and store.inside_git(Path(arguments.url_file).resolve()):
             parser().error("--url-file %s is inside a git work tree, where its token could be committed: name a path outside it" % arguments.url_file)
         serve_web(settings, str(project.folder), arguments.log_level, arguments.url_file)
         return
-    if arguments.online and arguments.allowed_hosts:
-        parser().error("--online reads its tunnel's host, so --allow-host is for --http only")
     if ignored_variable_line(os.environ):
         print(ignored_variable_line(os.environ), file=sys.stderr)
     if arguments.online:
@@ -249,11 +252,11 @@ def main(argv=None):
         name = chosen_tunnel(arguments.tunnel, os.environ)
         if name is None:
             parser().error("%s names no tunnel: use one of %s" % (TUNNEL_SETTING, ", ".join(sorted(TUNNELS))))
-        service = OnlineService(TUNNELS[name](), tokens, serve_http, OnlineState(), stopper, path_keeper=KeychainToken(account=PATH_ACCOUNT))
+        service = OnlineService(TUNNELS[name](), tokens, functools.partial(serve_http, project=str(project.folder)), OnlineState(), stopper, path_keeper=KeychainToken(account=PATH_ACCOUNT))
         sys.exit(service.run(settings, arguments.minutes or 60, sys.stderr))
     if start_refusal(tokens):
         parser().error(start_refusal(tokens))
-    serve_http(settings, tokens.read, arguments.log_level)
+    serve_http(settings, tokens.read, str(project.folder), arguments.log_level)
 
 
 if __name__ == "__main__":

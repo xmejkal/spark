@@ -3,7 +3,7 @@
 The rules the team actually runs on. Each one names **where it came from**, because a rule whose
 origin is forgotten is the first one somebody argues away.
 
-Ten are numbered agreements: W1, W2, W3, W6, W8, W13, W14, W15, W16 and W19. The other numbers are retired, and
+Eleven are numbered agreements: W1, W2, W3, W6, W8, W13, W14, W15, W16, W19 and W22. The other numbers are retired, and
 other pages still cite them; each went on 2026-10-09 (P146) to one place. W4 and W9 to
 [the habits](#habits--no-command-judges-these) at the end, which no command can judge; W20 to W9, and so to the habits, with
 its estimate clause in W13; W5 and W21 to [DECISIONS.md](../DECISIONS.md#product-rules); W10 and W11 to the PO's card in
@@ -259,6 +259,35 @@ Written 2026-09-30, at the PO's word — "whenever we want to do something, let'
 the PBI is created, so we can keep track, really just like scrum" — after an architecture review
 was set going with no item behind it. The stage clause came with P146: reads had run on Idea cards despite this rule
 (the process design's §2).
+
+## W22 — Releases ship in order, and each card list is frozen
+
+**The MVP journey works first, then the releases follow in order.**
+
+**The card list of a release is frozen.** It is `RELEASE_CARDS` in `tools/check_backlog.py`. The push gate blocks
+an open card on the release's slice that is not in it (an epic and a riding task aside). A card joins only with the
+PO's yes, and the commit that adds its number quotes that yes. A small fix or gap that the release needs can be created
+and done at once (the PO, 2026-12-11, 13:47).
+
+**When every card of a release's list is done, the rest is ordered again.** All remaining and new cards get a new
+order by value and priority, with low-hanging fruit first. Then the next release's card list is frozen, with the PO's yes.
+
+**Before a release ships, one check asks if a refactoring or an audit helps.** It looks at quality: testable and
+reusable code, replaceable strategies, interfaces, Operations and Commands, and well refactored tests. A finding goes
+to a card, or into the release with the PO's yes.
+
+**The coordinator pulls a card into a stage that needs one**, by the flow's pull rule (P1787,
+[the flow](README.md#the-flow--an-items-stages)). The PO's order wins.
+
+**Origin** (2026-12-11, [P1956](https://github.com/xmejkal/spark/issues/2787)): the PO, about 13:25 Prague: *"And
+remember the order is important, we really first need to have the working MVP journey, then adding all the next
+releases, so always make sure at some point the release plan gets frozen and later we work on it, when a release is
+done a reporioritization of the remaining and newly created cards is done, so that we can again go by value and
+priority. Low hanging fruits first, maybe before the actual release you can also check if refactoring or audit would
+hleep, we do want to keep the codebase good quality, testable,reusable, replacable strategies,
+interfaces,operations,commands, etc. etc. Also well refactored test are good."* About 13:30: *"yes, add the release rule
+to the working agreements, also as the coordinator, make sure the kanban kinda works, that we pull in new things when
+the're needed"*.
 
 ## Habits — no command judges these
 

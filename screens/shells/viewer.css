@@ -219,8 +219,11 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
    entry (the picture slot, the label with its key small under it, the count with Change, the "Spark knows it" pill, the holds) and the preview bar. */
 #journey .drawer-summary { margin: 6px 0; font-size: 15px; }
 #journey .drawer-kept { margin: 6px 0; padding: 10px 14px; border-radius: 8px; background: #EAF6EF; color: #18794E; font-weight: 600; }
-#journey .drawer-question { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 16px; border-radius: 8px; background: #15181D; color: #FFFFFF; }
-#journey .drawer-question p { margin: 0; flex-basis: 100%; font-size: 16px; }
+#journey .question { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 16px; border-radius: 8px; background: #15181D; color: #FFFFFF; }
+#journey .question p { margin: 0; flex-basis: 100%; font-size: 16px; }
+#journey .question label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+#journey .question input { width: 6em; min-height: 40px; padding: 6px 10px; font: inherit; border-radius: 8px; border: 1px solid #B9B9B9; }
+#journey .question .owned-few { color: #FFB4B4; font-size: 14px; }
 #journey .drawer-find input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 9px 12px; font: inherit; font-size: 15px; border: 1px solid #B9B9B9; border-radius: 8px; }
 #journey .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
 #journey .chips .chip { min-height: 32px; background: #FFFFFF; }
