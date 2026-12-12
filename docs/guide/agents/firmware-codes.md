@@ -18,6 +18,8 @@ or `unchecked` of a run that failed or was refused ([its envelope](#run_scenario
 | `check_firmware.py`, the pin names | `pin_map_name_missing`, `pin_map_not_read` ([the pin map](#the-pin-map)): in `--json` |
 | the image a deploy reads | `no_sim_toml`, `firmware_line_bad`, `no_image`, `log_unreadable`: a `DeployError`'s `reason` |
 
+On the `--web` page, `files_not_folder` of `flash_image.py` reads `No firmware yet.` and `tool_missing` says that a tool is not ready, with no tool's name and no command (P1854).
+
 Before the paid call, `run_input_unusable` is a scenario or a firmware file that cannot be read, a `sim/wokwi.toml` with no
 place to name the image, or an image whose place in `sim/` is no folder; `firmware_line_bad` is a firmware line that cannot be read, or one that names an image outside `sim/`,
 the same code as the deploy's for the same line ([P689](https://github.com/xmejkal/spark/issues/930)). `files_not_written`, in

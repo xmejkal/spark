@@ -430,7 +430,7 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
       if (screen.mode.viewlessSteps === "card" && step.button && !screen.hasOwnView(step.op)) item.append(lineCard(elFor(doc), words, step)); // A4 of P1732: a step with no view of its own is a line card
       else if (step.button) {
         const open = el("button", step.label);
-        open.addEventListener("click", () => screen.open(step.op, false, step.values));
+        open.addEventListener("click", () => screen.open(step.op, true, step.values));
         item.append(open);
       } else if (step.line !== null) {
         const line = step.line;

@@ -11,6 +11,7 @@ from spark.core.outcomes import COULD_NOT_RUN
 from spark.bench.board_envelope import look_step
 from spark.bench.image_evidence import evidence_for
 from spark.core.result import Finding, NextStep, OperationResult
+from spark.firmware import firmware_codes
 from spark.firmware.image_builder import FILESYSTEM_OFFSET, ImageFile, make_image
 from spark.firmware.scenario_run import image_in_sim
 from spark.records import board_records
@@ -20,6 +21,12 @@ from spark.records.paths_privacy import paths_privacy
 #: The fix of a refused image, the stderr line that a refusal keeps raw, a file's text line and the last line (the words of flash_image.py before it).
 IMAGE_REFUSED_FIX = "fix what the sentence names, then make the image again"
 REFUSED_LINE, FILE_LINE = "flash_image.py: %s", "  %-28s %6d bytes"
+#: The page's words of a refusal, (sentence, fix) by code (P1854): no slash command, and no tool's name, because the sentence of the
+#: chat says which tool is missing or turned off. A code with no row keeps the chat's words.
+IMAGE_REFUSED_ON_PAGE = {
+    firmware_codes.FILES_NOT_FOLDER: ("No firmware yet.", "In Claude Code, Claude writes the firmware for this board."),
+    firmware_codes.TOOL_MISSING: ("A tool that makes the image is not ready on this computer.", "In Claude Code, Claude sets it up with you."),
+}
 #: Why the look follows an image made for a project (P1738): the free path's next step, since no simulation tested the image.
 LOOK_AFTER_IMAGE_WHY = ("the image is made: plug the wired board into USB and look at it next. No simulation tested the image, so the look "
                         "checks firmware/ by compiling it, and the board restarts while it is read")
@@ -64,12 +71,12 @@ class MakeFlashImage(Operation):
 
     @classmethod
     def fills_in(cls, project):
-        """The project, its `firmware/` folder as `files` when it has one, and `output`: the image `scenario_run.image_in_sim` names (the one
+        """The project, its `firmware/` folder as `files`, also when there is none (the run then says so in words a person can act on,
+        P1854), and `output`: the image `scenario_run.image_in_sim` names (the one
         sim/wokwi.toml names, else the default name) when it is a `sim/*.bin` of the project. A firmware line that cannot be read gives no `output`: the call must say it, and the run refuses."""
         fills = super().fills_in(project)
         project = Path(project)
-        if (project / "firmware").is_dir():
-            fills["files"] = project / "firmware"
+        fills["files"] = project / "firmware"
         try:
             output = image_in_sim(project / "sim")
         except (ValueError, OSError):  # FirmwareLineError is a ValueError
@@ -82,8 +89,8 @@ class MakeFlashImage(Operation):
         root = board_records.project_here(given["project"])
         made, refusal = make_image(given["micropython"], root, given["files"], given["config"], outside.find_tool)
         if refusal:
-            return OperationResult(None, [Finding.of(COULD_NOT_RUN, None, refusal.code, str(refusal), IMAGE_REFUSED_FIX)],
-                                   diagnostics=[REFUSED_LINE % refusal])
+            found = Finding.of(COULD_NOT_RUN, None, refusal.code, str(refusal), IMAGE_REFUSED_FIX)
+            return OperationResult(None, [found._replace(on_page=IMAGE_REFUSED_ON_PAGE.get(refusal.code))], diagnostics=[REFUSED_LINE % refusal])
         interpreter, micropython, files, flash = made
         ImageFile.write(given["output"], flash)
         end = interpreter.offset + len(micropython)

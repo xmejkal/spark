@@ -1511,8 +1511,7 @@ class HttpRoundTripTest(unittest.TestCase):
             return {tool["name"]: tool for tool in tools}
         http, stdio = by_name(over_http), by_name(over_stdio)
         self.assertEqual(set(http), set(stdio))
-        firmware = {"files"} if (Path(self.project) / "firmware").is_dir() else set()  # `files` is filled when the project has firmware/
-        filled = {"build-board": {"requirements", "keep"}, "flash-image": {"project", "output"} | firmware}
+        filled = {"build-board": {"requirements", "keep"}, "flash-image": {"project", "files", "output"}}  # P1854: `files` is filled with no firmware/ too
         lists = {"project_and_picks", "project_and_items"}  # the server puts the project as their first item
         for name, tool in stdio.items():
             if name == "deploy":

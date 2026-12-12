@@ -29,6 +29,7 @@ ok     0.4 s  firmware | check the firmware
 ok     0.4 s  firmware | make the flash image
 ok     0.3 s  - | the look asks first (not run)
 ok     0.6 s  breadboard | the wiring view draws the parts
+ok     0.9 s  breadboard | the 3D view draws, picks a part, follows the step line and gives 2D back
 ok     0.5 s  - | your drawer opens
 all steps: 12.0 s
 """
@@ -77,6 +78,23 @@ class ParseTest(unittest.TestCase):
         walked = browser_walk.parse("\n".join(line for line in GREEN.splitlines() if "breadboard" not in line), 0)
         self.assertEqual(walked.result, COULD_NOT_RUN)
         self.assertIn("never reached the phase breadboard", walked.why)
+
+    def test_a_green_walk_that_never_pressed_3d_is_could_not_run_naming_3d(self):
+        walked = browser_walk.parse("\n".join(line for line in GREEN.splitlines() if "the 3D view" not in line), 0)
+        self.assertEqual(walked.result, COULD_NOT_RUN)
+        self.assertIn("3D", walked.why)
+
+    def test_no_webgl2_is_could_not_run_and_keeps_no_phase(self):
+        said = "\n".join(GREEN.splitlines()[:8] + ["could-not-run: this browser has no WebGL2, so the walk cannot draw the 3D view"]) + "\n"
+        walked = browser_walk.parse(said, 2)
+        self.assertEqual((walked.result, walked.phases), (COULD_NOT_RUN, {}))
+        self.assertIn("WebGL2", walked.why)
+
+    def test_a_fail_at_the_3d_step_fails_the_breadboard_phase(self):
+        said = "\n".join(GREEN.splitlines()[:8] + ["FAIL  0.4 s  breadboard | the 3D view draws, picks a part, follows the step line and gives 2D back: the 3D canvas did not draw"]) + "\n"
+        walked = browser_walk.parse(said, 1)
+        self.assertEqual(walked.result, "failed")
+        self.assertEqual(walked.phases["breadboard"][0], "failed")
 
     def test_an_unknown_phase_is_could_not_run_and_names_it(self):
         walked = browser_walk.parse("ok     1.0 s  burn | something new\n", 0)

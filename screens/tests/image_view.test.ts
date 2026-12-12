@@ -65,6 +65,14 @@ test("a refusal shows its findings first, keeps the slot dashed and draws no bar
   expect(p.root.find("image-bar").length).toBe(0);
 });
 
+test("P1854: after a refusal the button does not say Make it again, because this page made no image", async () => {
+  const refused = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "p1691", "flash-image.no-firmware.json"), "utf8"));
+  const p = page(() => ({ ok: false, refused: false, finding: "No firmware yet.", code: "files_not_folder", structured: refused }));
+  await make(p);
+  const buttons = p.root.all().filter((e) => e.name === "button" && e.has("image-again"));
+  expect(buttons.map((b) => b.textContent)).toEqual(["Make the image"]);
+});
+
 test("P1852: a press that opens the tool while the image builds shows the working button, not a live yes card", async () => {
   let land: (r: RunResult) => void = () => {};
   let calls = 0; // the first call is the run: the yes card has no preview behind it
