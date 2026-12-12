@@ -7,9 +7,9 @@
  "problems": [],
  "unchecked": [
   {
-   "code": "bad_argument",
-   "sentence": "the following arguments are required: --files",
-   "fix": "give the values as the operation's input schema lists them"
+   "code": "files_not_folder",
+   "sentence": "No firmware yet.",
+   "fix": "In Claude Code, Claude writes the firmware for this board."
   }
  ],
  "next": [],

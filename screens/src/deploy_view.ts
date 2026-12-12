@@ -58,7 +58,7 @@ export class DeployView implements ToolView {
       const look = el("button", words.deployLook ?? "Look at the board", "deploy-look");
       look.type = "button";
       look.dataset.deployLook = "";
-      look.addEventListener("click", () => screen.open(step.op, false, step.values));
+      look.addEventListener("click", () => screen.open(step.op, true, step.values));
       root.append(el("p", step.why, "deploy-look-why"), look, el("p", tools.find((tool) => tool.name === step.op)?.description ?? "", "deploy-look-says"));
     }
     const finding = Array.from(root.children).find((child) => child.className === "findings"); // paintScreen's, tabindex set below

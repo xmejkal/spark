@@ -1,0 +1,86 @@
+[
+ {
+  "file": "scripts/spark/firmware/firmware_check.py",
+  "name": "P1854: a check with problems names a next step (test_check_firmware.TheNextStepTest.test_after_a_problem_there_is_no_next_step)",
+  "find": "step_after_check(project) if saved.status() == OK else []",
+  "replace": "step_after_check(project)"
+ },
+ {
+  "file": "scripts/spark/firmware/free_path.py",
+  "name": "P1854: a project with no sim files names a step (test_check_firmware.TheNextStepTest.test_with_no_sim_files_there_is_no_next_step)",
+  "find": "if missing.reason != firmware_codes.NO_IMAGE:",
+  "replace": "if missing.reason == firmware_codes.LOG_UNREADABLE:"
+ },
+ {
+  "file": "scripts/spark/firmware/free_path.py",
+  "name": "P1854: an older image goes to the look (test_check_firmware.TheNextStepTest.test_with_an_image_older_than_the_firmware_the_next_step_makes_it_again)",
+  "find": "older = bool(image.find_newer_files())",
+  "replace": "older = False"
+ },
+ {
+  "file": "scripts/spark/firmware/make_flash_image.py",
+  "name": "P1854: flash-image fills no files without a firmware folder (test_fills_in.TheFlashImageFillsTest.test_with_no_wokwi_toml_the_image_is_the_default_name_and_with_no_firmware_folder_the_files_are_still_filled)",
+  "find": "fills[\"files\"] = project / \"firmware\"",
+  "replace": "if (project / \"firmware\").is_dir():\n            fills[\"files\"] = project / \"firmware\""
+ },
+ {
+  "file": "scripts/spark/firmware/make_flash_image.py",
+  "name": "P1854: a refusal loses its page words (test_flash_image.TheFlashImageOperationTest.test_a_tool_that_is_missing_or_off_has_page_words_that_name_no_tool_and_no_command)",
+  "find": "on_page=IMAGE_REFUSED_ON_PAGE.get(refusal.code)",
+  "replace": "on_page=None"
+ },
+ {
+  "file": "screens/src/image_view.ts",
+  "name": "P1854: the button says Make it again with no image made (screens/tests/image_view.test.ts)",
+  "find": "made ? words.imageAgain ?? \"Make it again\" : words.imageRun ?? \"Make the image\"",
+  "replace": "words.imageAgain ?? \"Make it again\""
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1854: a step's press does not name the tool (screens/tests)",
+  "find": "screen.open(step.op, true, step.values)",
+  "replace": "screen.open(step.op, false, step.values)"
+ },
+ {
+  "file": "screens/src/look_view.ts",
+  "name": "P1854: the look's step press does not name the tool (screens/tests/look_view.test.ts)",
+  "find": "screen.open(step.op, true, step.values)",
+  "replace": "screen.open(step.op, false, step.values)"
+ },
+ {
+  "file": "screens/src/deploy_view.ts",
+  "name": "P1854: the deploy's look press does not name the tool (screens/tests/deploy_view.test.ts)",
+  "find": "screen.open(step.op, true, step.values)",
+  "replace": "screen.open(step.op, false, step.values)"
+ },
+ {
+  "file": "scripts/spark/firmware/free_path.py",
+  "name": "P1854: a failed run no longer stops the next step (test_check_firmware.TheNextStepTest.test_after_a_failed_run_on_the_image_there_is_no_next_step)",
+  "find": "if image.failed_runs():",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/firmware/free_path.py",
+  "name": "P1854: a passed run no longer stops the next step (test_check_firmware.TheNextStepTest.test_after_a_passed_run_on_the_image_there_is_no_next_step)",
+  "find": "if not older and image.find_passed_logs():",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/firmware/free_path.py",
+  "name": "P1854: a passed run stops the image after newer firmware (test_check_firmware.TheNextStepTest.test_after_a_passed_run_and_newer_firmware_the_next_step_makes_the_image_again)",
+  "find": "if not older and image.find_passed_logs():",
+  "replace": "if image.find_passed_logs():"
+ },
+ {
+  "file": "scripts/spark/firmware/free_path.py",
+  "name": "P1854: the design check no longer comes first (test_check_firmware.TheNextStepTest.test_with_no_current_design_check_the_next_step_checks_the_design_first)",
+  "find": "if steps and not (design.state == RECORDED and design.current):",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/build/build_board.py",
+  "name": "P1854: an ok simulation row loses its notes (test_build_page_words.StageWordsTest.test_an_ok_simulation_row_keeps_its_notes_P1854)",
+  "find": "+ \"\".join(\"; \" + note[1] for note in NOTE_LINE.finditer(stage.detail))",
+  "replace": ""
+ }
+]

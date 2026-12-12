@@ -38,8 +38,8 @@
  {
   "file": "scripts/spark/firmware/make_flash_image.py",
   "name": "a refusal is a problem, so it exits 1, not 2",
-  "find": "[Finding.of(COULD_NOT_RUN, None, refusal.code",
-  "replace": "[Finding.of(\"problems\", None, refusal.code"
+  "find": "Finding.of(COULD_NOT_RUN, None, refusal.code",
+  "replace": "Finding.of(\"problems\", None, refusal.code"
  },
  {
   "file": "scripts/spark/core/result.py",

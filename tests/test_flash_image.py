@@ -774,6 +774,32 @@ class TheFlashImageOperationTest(unittest.TestCase):
         self.assertEqual((MakeFlashImage.effects, MakeFlashImage.data_keys),
                          (("reads", "writes"), ("image", "files", "micropython_at", "filesystem_at")))
 
+    def refusal_of(self, **given):
+        """The one item of a run that is refused, as the envelope holds it (`given` over an otherwise good run)."""
+        from fakes import FakeOutsideWorld
+        from spark.core.result import envelope_item
+        from spark.firmware.make_flash_image import MakeFlashImage
+        outside = FakeOutsideWorld(find_tool=given.pop("find_tool"))
+        values = dict({"micropython": self.root / "micropython.bin", "project": self.root, "files": self.root / "fw",
+                       "config": None, "output": self.root / "o.bin"}, **given)
+        return envelope_item(MakeFlashImage().run(outside=outside, **values).findings[0])
+
+    def test_no_firmware_folder_has_the_page_s_words_beside_the_chat_s(self):
+        from spark.records import tool_finder
+        finder = FakeToolFinder({}, fall_back=lambda name, project: tool_finder.Tool(name, None, {}, ["x"]))
+        item = self.refusal_of(find_tool=finder.find, files=self.root / "firmware")
+        self.assertEqual((item["code"], item["sentence_on_page"], item["fix_on_page"]),
+                         ("files_not_folder", "No firmware yet.", "In Claude Code, Claude writes the firmware for this board."))
+        self.assertIn("is not a directory", item["sentence"])
+
+    def test_a_tool_that_is_missing_or_off_has_page_words_that_name_no_tool_and_no_command(self):
+        def off(name):
+            from spark.records import tool_finder
+            raise tool_finder.ToolError("%s is turned off: /spark:setup add it", name, code="tool_missing")
+        item = self.refusal_of(find_tool=off)
+        self.assertEqual((item["code"], item["sentence_on_page"], item["fix_on_page"]),
+                         ("tool_missing", "A tool that makes the image is not ready on this computer.", "In Claude Code, Claude sets it up with you."))
+
     def test_a_missing_build_is_could_not_run_with_its_fix_and_the_raw_line_on_stderr(self):
         import json as jsonlib
         from spark.firmware.make_flash_image import IMAGE_REFUSED_FIX

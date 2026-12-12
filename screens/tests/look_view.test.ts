@@ -169,6 +169,8 @@ test("with no open question a pressable step is still a button", async () => {
   await look(p);
   expect(p.root.all().filter((e) => e.name === "button" && e.textContent !== "Look again").length).toBe(1);
   expect(p.root.find("line-card").length).toBe(0);
+  p.root.all().find((e) => e.name === "button" && e.textContent !== "Look again")!.click();
+  expect(p.screen.state!.go).toBe(true); // P1854: a press names the tool, so its yes card is the person's ask
 });
 
 // P1727: the page's Yes to the look's open question.

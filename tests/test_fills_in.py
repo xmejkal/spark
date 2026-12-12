@@ -53,8 +53,9 @@ class TheFlashImageFillsTest(unittest.TestCase):
         (self.project / "sim").mkdir(exist_ok=True)
         (self.project / "sim" / "wokwi.toml").write_text(text)
 
-    def test_with_no_wokwi_toml_the_image_is_the_default_name_and_with_no_firmware_folder_there_are_no_files(self):
-        self.assertEqual(self.fills(), {"project": self.project, "output": self.project / "sim" / "flash-with-firmware.bin"})
+    def test_with_no_wokwi_toml_the_image_is_the_default_name_and_with_no_firmware_folder_the_files_are_still_filled(self):
+        self.assertEqual(self.fills(), {"project": self.project, "files": self.project / "firmware",
+                                        "output": self.project / "sim" / "flash-with-firmware.bin"})
 
     def test_the_firmware_folder_is_the_files(self):
         (self.project / "firmware").mkdir()
