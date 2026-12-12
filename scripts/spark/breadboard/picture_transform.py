@@ -9,7 +9,7 @@ lands, to hold it to its hole.
 
 import collections
 
-from spark.breadboard.part_shape import PX_PER_MM
+from spark.layout.surface_record import PX_PER_MM
 from spark.breadboard.pixels import round_px
 from spark.breadboard.spacing import rotate
 
@@ -26,7 +26,7 @@ def _mean(points):
 
 class PictureTransform(collections.namedtuple("PictureTransform", "pin_mean hole_mean rotate turn")):
     """
-    Value: how a picture's mm sit on the sheet, at `part_shape.PX_PER_MM`. `pin_mean` is the mean of the picture's pins
+    Value: how a picture's mm sit on the sheet, at `surface_record.PX_PER_MM`. `pin_mean` is the mean of the picture's pins
     (mm), `hole_mean` the mean of the part's holes on the sheet (px), `rotate` the part's turn in degrees and `turn` the picture's own turn on the part (`part_shape.frame_turn`, P1719: spark's
     frame has the USB-C at the bottom and Wokwi draws it at the top, so a picture in the frame is turned 180). The centre of
     the part's own frame cancels from where a pin lands, so no part_px is read here.

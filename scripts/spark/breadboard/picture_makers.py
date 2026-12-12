@@ -32,6 +32,7 @@ from spark.breadboard.features_picture import FeaturesDrawing
 from spark.breadboard.part_captions import PartCaption
 from spark.breadboard.picture_check import PictureCheck
 from spark.breadboard.picture_transform import PictureTransform
+from spark.layout import surface_record
 from spark.records import board_records, record_kind, store
 from spark.sourcing import part_families
 
@@ -377,7 +378,7 @@ class MadePartPictures(part_pictures.PartPictures):
         for name in sorted(pins):
             x, y = transform.point(*pins[name])
             hole = part.holes[name]
-            off_mm = math.hypot(x - hole.x, y - hole.y) / part_shape.PX_PER_MM
+            off_mm = math.hypot(x - hole.x, y - hole.y) / surface_record.PX_PER_MM
             if off_mm > PIN_TOLERANCE_MM:
                 return "pin %s lies %.1f mm from its hole" % (name, off_mm)
         return None

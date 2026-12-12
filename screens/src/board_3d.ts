@@ -3,7 +3,7 @@
 import { joinsAt, partsAt, veilAt } from "./player";
 import { type Family, type Scene, SceneError } from "./scene";
 
-// The scene's unit, 96 px to the inch (scripts/spark/breadboard/part_shape.py PX_PER_MM; tests/test_screens_contract.py keeps them equal).
+// The scene's unit, 96 px to the inch (scripts/spark/layout/surface_record.py PX_PER_MM; tests/test_screens_contract.py keeps them equal).
 export const PX_PER_MM = 96 / 25.4;
 // How a part of a known family looks in 3D: its kind of shape and the look its parameters give (P1889 step 6). Looks only, no size.
 export type Look3d = { kind: "led"; lens: string } | { kind: "resistor"; bands: string[] } | { kind: "button" };

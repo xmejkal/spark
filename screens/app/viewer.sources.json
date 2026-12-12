@@ -5,7 +5,7 @@
     "src/add_surface_view.ts": "ee7373c1e6808ad5a06f558de4a3e74dcf6721509ffe319d41b8337f2fc2cddf",
     "src/app.ts": "2f8f5bcd4a956e5be4651ff86b0e9e220d9095666733ebd901ccf0a15688433e",
     "src/app_draw.ts": "6efd1a3fa49662ccd688621300a64a3cd44ac22a9c9eaa04d54fff9b06b697fe",
-    "src/board_3d.ts": "9b9ac907e3dcf608471f37c1360703aef752ef16f4b310914aea84c14f42104c",
+    "src/board_3d.ts": "a44c42015e7da0adc683bf396a3a773840bd0e5e5eae62d09c17333b0237f9bb",
     "src/breadboard_mover.ts": "80b6c8e36077c2d2c726070e9a4637544cabc5512fa765273107dc8cab4382ed",
     "src/build_view.ts": "3b3d2a382c345892d3cb47e5184543b952a29ec2211d72b3fb381b078b482fbe",
     "src/change_list.ts": "b81dc8e2eda46fc6c4ad4b41c9d21d2685b9c6d73aee4e1d5e9d9cd96524c078",
