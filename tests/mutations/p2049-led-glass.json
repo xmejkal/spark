@@ -1,0 +1,14 @@
+[
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P2049: draw() drops the plain render (switch_3d.test: draw renders the world first)",
+  "find": "    this.renderer.render(this.world, this.camera);\n",
+  "replace": "\n"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P2049: draw() drops the outline's ring (switch_3d.test: the ring goes on top)",
+  "find": "this.outline.render(this.renderer,",
+  "replace": "(() => 0)(this.renderer,"
+ }
+]
