@@ -22,19 +22,20 @@ export interface Target3d {
   onclick: ((e: PointerLike) => void) | null;
 }
 
-export function wirePick3d(target: Target3d, partAt: (x: number, y: number) => string | null, picker: Pick<Picker, "choose" | "hover">): void {
+export function wirePick3d(target: Target3d, partAt: (x: number, y: number) => string | null, picker: { choose: Picker["choose"]; hover: Picker["hover"] }): void {
   const down = new Set<number>();
-  let many = false; // a second pointer came while the gesture lasted: a pinch, no tap
-  let start = [0, 0];
+  let pinch = false; // a second pointer came while the gesture lasted: a pinch, no tap
+  let start: [number, number] = [0, 0];
   let over: string | null = null;
   target.onpointerdown = (e) => {
-    if (down.size === 0) [many, start] = [false, [e.clientX, e.clientY]];
+    if (e.isPrimary) down.clear(); // a lost pointerup must not block the later taps
+    if (down.size === 0) [pinch, start] = [false, [e.clientX, e.clientY]];
     down.add(e.pointerId);
-    if (down.size > 1) many = true;
+    if (down.size > 1) pinch = true;
   };
   target.onpointerup = target.onpointercancel = (e) => void down.delete(e.pointerId);
   target.onclick = (e) => {
-    if (!many && Math.hypot(e.clientX - start[0], e.clientY - start[1]) < TAP_PX) picker.choose(partAt(e.clientX, e.clientY));
+    if (!pinch && Math.hypot(e.clientX - start[0], e.clientY - start[1]) < TAP_PX) picker.choose(partAt(e.clientX, e.clientY));
   };
   target.onpointermove = (e) => {
     if (e.buttons !== 0) return; // a turn is on

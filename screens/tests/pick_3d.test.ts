@@ -52,6 +52,23 @@ describe("a tap picks, a turn does not", () => {
     t.target.onclick!(t.ev(10, 10));
     expect(t.calls).toEqual(["choose LedRed5mm"]);
   });
+  test("a lost pointerup does not block the next tap", () => {
+    const t = setup();
+    t.target.onpointerdown!({ ...t.ev(10, 10, 7, 1, "touch"), isPrimary: true } as never); // its pointerup never comes
+    t.target.onpointerdown!({ ...t.ev(50, 10, 1, 1, "touch"), isPrimary: true } as never);
+    t.target.onpointerup!(t.ev(50, 10, 1, 0, "touch"));
+    t.target.onclick!(t.ev(50, 10));
+    expect(t.calls).toEqual(["choose LedRed5mm"]);
+  });
+  test("a cancelled pointer leaves no stale id: the next one-pointer tap picks", () => {
+    const t = setup();
+    t.target.onpointerdown!(t.ev(10, 10, 1, 1, "touch"));
+    t.target.onpointercancel!(t.ev(10, 10, 1, 0, "touch"));
+    t.target.onpointerdown!(t.ev(10, 10, 2, 1, "touch"));
+    t.target.onpointerup!(t.ev(10, 10, 2, 0, "touch"));
+    t.target.onclick!(t.ev(10, 10));
+    expect(t.calls).toEqual(["choose LedRed5mm"]);
+  });
 });
 
 describe("the hover", () => {
