@@ -12,7 +12,7 @@ from pathlib import Path
 from spark.bench import board_envelope
 from spark.breadboard import tabbed_page
 from spark.build import build_codes
-from spark.build.build_service import findings_of, verdict
+from spark.build.build_service import LIMITS_HEAD, NO_SERIAL_NOTE, findings_of, verdict
 from spark.build.kept_files import KeepAsked, keep_all, left_off, simulation_dir
 from spark.build.requirements_build import RequirementsBuildService
 from spark.build.stage_help_table import StageHelpTable
@@ -136,9 +136,9 @@ def stage_words(stage):
 def ok_words(stage):
     """`detail_on_page` of an ok stage row, `{}` when the page says its `detail` as it is."""
     if stage.name == SIMULATION.name:
-        limits = re.search(r"what it cannot show \((\d+)\):", stage.detail)
+        limits = re.search(re.escape(LIMITS_HEAD) + r" \((\d+)\):", stage.detail)
         return {"detail_on_page": SIMULATED_ON_PAGE + (LIMITS_ON_PAGE % limits[1] if limits else "")
-                + (NO_SERIAL_ON_PAGE if "no serial monitor is wired" in stage.detail else "")}
+                + (NO_SERIAL_ON_PAGE if NO_SERIAL_NOTE in stage.detail else "")}
     if stage.name != BUILD.name:
         return {}
     said = stage.detail.replace(", tsci unknown", ", " + UNKNOWN_CORE_ON_PAGE)

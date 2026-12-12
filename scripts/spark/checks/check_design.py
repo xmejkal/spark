@@ -138,6 +138,8 @@ UNCHECKED_ON_PAGE = {
     NO_RAIL_LINE: "no power line has its voltage and current stated, so wire current, capacitor ratings and resistor power were not "
                      "checked. In Claude Code, Claude fills them in with you.",
 }
+#: One input and its files in `Check`'s reason for an ambiguous input; what follows the dash is how the CLI chooses.
+AMBIGUOUS_FILES = re.compile(r"\w+ is ambiguous: [^—]+?(?= — )")
 #: After the files of an ambiguous input, in the place of the flag that chooses one.
 PICKS_ONE_ON_PAGE = ". In Claude Code, Claude picks one with you."
 COMMAND_IN_LINE_ON_PAGE = "a part of this check needs a step in Claude Code. Ask Claude about it."
@@ -157,7 +159,7 @@ def line_on_page(line):
     names no command."""
     code = getattr(line, "code", None)
     if code == check_codes.INPUT_AMBIGUOUS:
-        named = re.findall(r"\w+ is ambiguous: [^—]+?(?= — )", line)  # the input and its files; how to choose is the CLI's
+        named = AMBIGUOUS_FILES.findall(line)
         if named:
             return "; ".join(named) + PICKS_ONE_ON_PAGE
     row = UNCHECKED_ON_PAGE.get(NO_RAIL_LINE if line.startswith(NO_RAIL_LINE) else code)

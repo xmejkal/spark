@@ -86,7 +86,7 @@
  {
   "file": "scripts/spark/build/build_board.py",
   "name": "P1854: the simulation row keeps its limits and serial warning (test_build_page_words.StageWordsTest.test_an_ok_row_keeps_what_it_cannot_show_and_an_unread_version)",
-  "find": "(NO_SERIAL_ON_PAGE if \"no serial monitor is wired\" in stage.detail else \"\")",
+  "find": "(NO_SERIAL_ON_PAGE if NO_SERIAL_NOTE in stage.detail else \"\")",
   "replace": "\"\""
  }
 ]
