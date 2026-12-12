@@ -743,6 +743,7 @@
    "effects": [],
    "data_keys": [
     "project",
+    "title",
     "date",
     "rows",
     "sellers",
@@ -751,8 +752,7 @@
     "not_on_list",
     "line",
     "remarks",
-    "arrival",
-    "sellers_step"
+    "arrival"
    ],
    "network": false
   },
