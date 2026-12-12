@@ -141,7 +141,7 @@ It reports:
 - the story run of the suite, as committed: `story run: Ran N tests in S s (K slow tests skipped; F of T test files, among them <the tests of SHOWN_ALWAYS_RUN_TESTS it holds>; the full run is
   check_commit.py --full)`. If the hook cannot choose, the line is the quick run's, `quick run: Ran N of M tests in S s (K slow tests skipped; ...)`, and a line that starts `no story run:` gives the reason. A red run names its red tests right under the verdict line, before that reason: each `FAIL:`, `ERROR:` and `...Error:` line indented, for the first five red tests, then `… and K more red tests` ([P797](https://github.com/xmejkal/spark/issues/1110)). The skipped count is only the `@slow` tests, never a real skip such as a missing tool. The
   seconds are the tests alone, and the board check and the size line come on top: the gate prints its whole time. The
-  board check reads both boards at about 1 GraphQL point per 100 cards ([P811](https://github.com/xmejkal/spark/issues/1153)).
+  board check reads both boards at about 1 GraphQL point per 100 cards ([P811](https://github.com/xmejkal/spark/issues/1153)), and says each run's cost on its last line.
   No budget fails the push: the time is printed and not capped, as the size line is
   ([W15](../../scrum/WORKING_AGREEMENTS.md#w15--an-orphan-fails-the-suite)), and the retro decides any cap. Each run also appends its steps' seconds to `gate-times.jsonl` in the store ([P1568](https://github.com/xmejkal/spark/issues/2230)); `python3 tools/gate_times.py [--days N]` shows where the time goes, and a write that fails never fails the push;
 - what the suite left behind ([P172](https://github.com/xmejkal/spark/issues/112)): the suite runs with an empty temp
@@ -175,7 +175,7 @@ It reports:
   its waits alone, so its failing costs nothing else: read in part, or with no *Status* on any card, it is set aside and
   spark's cards are judged alone, with the bin's unread line saying why —
   `backlog: the bin's board could not be read (it holds 25 items, 2 were read) — its cards were not counted or checked`,
-  or `(no card of its 2 has a Status)`. A draft or a pull request is no card. Above 50 points, or a look not whole, a last line says what the read cost ([P811](https://github.com/xmejkal/spark/issues/1153)): `backlog: the board read cost 3 GraphQL points in 3 calls; 3,997 of 5,000 left this hour`.
+  or `(no card of its 2 has a Status)`. A draft or a pull request is no card. Every run that asked GitHub ends with a line that says what the read cost ([P811](https://github.com/xmejkal/spark/issues/1153), on every run since [P1987](https://github.com/xmejkal/spark/issues/2824)): `backlog: the board read cost 3 GraphQL points in 3 calls; 3,997 of 5,000 left this hour`. `board.py status`, `move` and `close` print the same line, led by `board:`, over their reads and their inflow query. A move reads no inflow.
 
 The full run, `SPARK_HOME=<scratch> python3 tools/check_commit.py --full` (or `SPARK_HOME=<scratch> python3 tools/check_commit.py <commit> --full`), is the same
 gate with every test, the slow ones too, among them the clean-install walk (`tools/clean_install.py`, P1870), which runs setup and the first steps from an empty HOME on a `git archive` (by hand: `--python`, `--path` or `--network`, which installs tscircuit and is the PO's). It prints `<commit> as committed, full run: Ran M tests in S s / OK`. It runs

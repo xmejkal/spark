@@ -13,7 +13,8 @@ shared with everything else), REST for pull requests. The working days come from
 being offline costs the status, never the session: every call gives up after STATUS_TIMEOUT seconds. It writes only
 the day-close and a card's move. A move checks the gate's limits on a copy of the board first (move_problems()), and
 writes the Status, and Waiting on and Waiting since with --waiting-on, only when no new sentence of the gate names the
-card.
+card. A move reads no inflow. Every verb ends with one line of what its reads cost in GraphQL points, "board: the board
+read cost N GraphQL points in C calls; R of L left this hour" (check_backlog.cost_line, P1987).
 
 The status and the close also print two lines (P1020): the inflow, "filed in 7 days: N, closed: M", from one more
 GraphQL query of two searches, and the retro's age, "last retro: R11, D days ago", from scrum/RETROSPECTIVES.md. Either
@@ -42,7 +43,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import check_backlog  # noqa: E402
 from now import stamp_now  # noqa: E402
-from board_read import FAILURES, Unreadable, cause, read_board, to_items, unread  # noqa: E402
+from board_read import FAILURES, RATE, Unreadable, asked, cause, read_board, to_items, unread  # noqa: E402
 from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
 from spark.flow.flow_codes import PHASES  # noqa: E402  (the walk's phases: the product's one list)
 from spark.records import store  # noqa: E402
@@ -69,7 +70,7 @@ INFLOW_DAYS = 7
 #: A retro older than this many days puts the close at risk (P1020, the PO in R11.1).
 RETRO_DAYS = 7
 #: The inflow's one query: two searches by their aliases, each asking only for its count.
-INFLOW = ("query($filed:String!,$closed:String!){filed:search(type:ISSUE,query:$filed,first:0){issueCount} "
+INFLOW = ("query($filed:String!,$closed:String!){" + RATE + " filed:search(type:ISSUE,query:$filed,first:0){issueCount} "
           "closed:search(type:ISSUE,query:$closed,first:0){issueCount}}")
 #: A retro's heading in scrum/RETROSPECTIVES.md: "## R11 — 2026-11-22, on 33 days after R10".
 RETRO_HEADING = re.compile(r"^## (R(\d+)) — (\d{4}-\d{2}-\d{2})", re.MULTILINE)
@@ -521,7 +522,7 @@ def _gh(*args, timeout=CLOSE_TIMEOUT):
 
 #: The project's fields by name, each with its id and a single select's options (P1021). move() writes through these ids,
 #: so no id is written in the code.
-FIELDS_QUERY = ("query($p:ID!){node(id:$p){... on ProjectV2{fields(first:50){nodes{... on ProjectV2FieldCommon{id name} "
+FIELDS_QUERY = ("query($p:ID!){" + RATE + " node(id:$p){... on ProjectV2{fields(first:50){nodes{... on ProjectV2FieldCommon{id name} "
                 "... on ProjectV2SingleSelectField{options{id name}}}}}}}")
 #: The three fields a move writes, by their names on the board.
 STATUS, WAITING_ON, WAITING_SINCE = "Status", "Waiting on", "Waiting since"
@@ -530,10 +531,13 @@ SET = "%s:updateProjectV2ItemFieldValue(input:{projectId:%s,itemId:%s,fieldId:%s
 CLEAR = "%s:clearProjectV2ItemFieldValue(input:{projectId:%s,itemId:%s,fieldId:%s}){projectV2Item{id}}"
 
 
-def read_fields(project_id, ask):
-    """{name: {"id": id, "options": {name: id}}} of the project's fields, from one FIELDS_QUERY; Unreadable if not read."""
+def read_fields(project_id, ask, spent=None):
+    """
+    {name: {"id": id, "options": {name: id}}} of the project's fields, from one FIELDS_QUERY (its cost added to `spent`);
+    Unreadable if not read.
+    """
+    data = asked(ask, spent, "-f", "query=" + FIELDS_QUERY, "-f", "p=" + project_id)
     try:
-        data = ask("api", "graphql", "-f", "query=" + FIELDS_QUERY, "-f", "p=" + project_id)["data"]
         return {field["name"]: {"id": field["id"], "options": {o["name"]: o["id"] for o in field.get("options") or ()}}
                 for field in data["node"]["fields"]["nodes"] if field.get("name")}
     except FAILURES as error:
@@ -662,7 +666,7 @@ def move(boards, project_id, fields, number, stage, waiting_on, today, ask, dry_
     return 0, [said]
 
 
-def gather(timeout=CLOSE_TIMEOUT, ask=None, now=None):
+def gather(timeout=CLOSE_TIMEOUT, ask=None, now=None, spent=None, inflow=True):
     """
     (both boards, their open PRs, the spark board's closes, its id, why the bin's board was set aside or None, the
     inflow: (filed, closed), or the cause it could not be read as a string). The spark board read only in part (unread()) is RuntimeError: the status and the close say could-not-run over it, and judge
@@ -672,12 +676,13 @@ def gather(timeout=CLOSE_TIMEOUT, ask=None, now=None):
     one convention for the bin's failing, so the two readers cannot disagree over it. The inflow (inflow_of(), P1020)
     is asked last, so a board not read asks no search and waits no second time. Every read goes through `ask` (gh's
     arguments in, the answer's JSON out; default: gh, giving up after `timeout` seconds). `now` is the clock, an aware
-    datetime (default: the real one), which sets the inflow's UTC date.
+    datetime (default: the real one), which sets the inflow's UTC date. The cost of each answer is added to `spent` when
+    given (P1987). `inflow` False asks no search and hands back None: a move reads no inflow.
     """
     ask = ask or (lambda *args: _gh(*args, timeout=timeout))
     boards, prs, closes, project_id, bin_why = [], [], [], None, None
     for name, number, repo in BOARDS:
-        project = read_board(number, ask)
+        project = read_board(number, ask, spent)
         items = to_items(project)
         if name == "spark":
             short = unread("the spark board", project)
@@ -692,7 +697,7 @@ def gather(timeout=CLOSE_TIMEOUT, ask=None, now=None):
             boards.append((name, items))
         prs += [(name, pr["number"], pr["title"], pr["draft"])
                 for pr in ask("api", "repos/%s/%s/pulls?state=open" % (OWNER, repo))]
-    return boards, prs, closes, project_id, bin_why, inflow_of(utc_today(now), ask)
+    return boards, prs, closes, project_id, bin_why, (inflow_of(utc_today(now), ask, spent) if inflow else None)
 
 
 def utc_today(now=None):
@@ -703,29 +708,29 @@ def utc_today(now=None):
     return (now or dt.datetime.now(dt.timezone.utc)).astimezone(dt.timezone.utc).date()
 
 
-def inflow_counts(day, ask):
+def inflow_counts(day, ask, spent=None):
     """
     (filed, closed): the issues of spark's repository filed and closed in the INFLOW_DAYS days that end on `day`, a UTC
-    date, from one GraphQL query (INFLOW) asked through `ask`. `is:issue` leaves the pull requests out. Any failure is
+    date, from one GraphQL query (INFLOW) asked through `ask` (its cost added to `spent`). `is:issue` leaves the pull requests out. Any failure is
     Unreadable with its cause, as board_read says it.
     """
     window = "%s..%s" % ((day - dt.timedelta(days=INFLOW_DAYS - 1)).isoformat(), day.isoformat())
-    asked = "repo:%s/spark is:issue %s:%s"
+    search = "repo:%s/spark is:issue %s:%s"
+    data = asked(ask, spent, "-f", "query=" + INFLOW, "-f", "filed=" + search % (OWNER, "created", window),
+                 "-f", "closed=" + search % (OWNER, "closed", window))
     try:
-        data = ask("api", "graphql", "-f", "query=" + INFLOW, "-f", "filed=" + asked % (OWNER, "created", window),
-                   "-f", "closed=" + asked % (OWNER, "closed", window))["data"]
         return data["filed"]["issueCount"], data["closed"]["issueCount"]
     except FAILURES as error:
         raise Unreadable(cause(error)) from None
 
 
-def inflow_of(day, ask):
+def inflow_of(day, ask, spent=None):
     """
     inflow_counts(), or the cause it could not be read. A fake or broken gh can raise anything, and the status must
     never fail over the inflow (a fake gh raises StopIteration).
     """
     try:
-        return inflow_counts(day, ask)
+        return inflow_counts(day, ask, spent)
     except Exception as error:  # any failure is the line's cause, never a traceback
         return cause(error)
 
@@ -839,7 +844,8 @@ CLOSE_HELP = ("post the day's one status update to spark's board: the line, then
               "were filed than closed in 7 days or the last retro is more than 7 days old, and the update ends with "
               "those two lines (see status), then 'stamped <Prague time>', the time it was written (tools/now.py). It "
               "refuses a day already closed (exit 1), and exits 1 with could-not-run when the boards could not be read "
-              "or a card is in a stage the gate does not know, or the inflow or the last retro could not be read")
+              "or a card is in a stage the gate does not know, or the inflow or the last retro could not be read. "
+              "The status, the close and the move end with a line of what their reads cost in GraphQL points (P1987)")
 MOVE_HELP = ("move a card of spark's board to a stage (P1021). It checks the gate's limits on a copy of the board first: "
              "a gate sentence that is new after the move and names the card refuses the move (exit 1), with each "
              "sentence, and nothing is written. A limit that other cards broke before the move refuses nothing. Else it "
@@ -848,28 +854,38 @@ MOVE_HELP = ("move a card of spark's board to a stage (P1021). It checks the gat
              "move to Done clears both after its Status. A card that is not on spark's board, or a WHO that is no "
              "option of Waiting on, is refused (exit 1). A board it could not read, the bin's board read in part, a "
              "field or a Status option the board lacks, or a write that failed is could-not-run (exit 1), and a failed "
-             "write says what was written. A card already in that stage gets no Status write, in case a write of the same Status resets its days in the stage. A stage that is not one of the seven, or --waiting-on with Done, exits 2")
+             "write says what was written. It reads no inflow, and ends with a line of what its reads cost in GraphQL points. A card already in that stage gets no Status write, in case a write of the same Status resets its days in the stage. A stage that is not one of the seven, or --waiting-on with Done, exits 2")
 
 
 def _move_main(args, ask):
     """`board.py move`: gather() both boards, read the fields, and move() the card; the exit code."""
-    try:
-        boards, _, _, project_id, bin_why, _ = gather(ask=ask)
-    except FAILURES as unreachable:  # AttributeError too: a node of the wrong shape is could-not-run, not a traceback
-        print("board: %s — %s" % (COULD_NOT_RUN, unreachable))
-        return 1
-    if bin_why is not None:  # the lane's flight would be counted without the bin's cards
-        print("move: could-not-run — " + check_backlog.BIN_UNREAD % bin_why)
-        return 1
-    try:
-        fields = read_fields(project_id, ask)
-    except Unreadable as unread_fields:
-        print("move: could-not-run — the board's fields: %s" % unread_fields)
-        return 1
-    code, lines = move(boards, project_id, fields, args.card, args.stage, args.waiting_on, dt.date.today(), ask,
-                       dry_run=args.dry_run)
+    spent = []
+    code, lines = _move_lines(args, ask, spent)
     print("\n".join(lines))
+    _say_cost(spent)
     return code
+
+
+def _say_cost(spent):
+    """Print the cost line of what this run asked GitHub (P1987); nothing when no answer carried a cost."""
+    if spent:
+        print(check_backlog.cost_line(spent, "board"))
+
+
+def _move_lines(args, ask, spent):
+    """(exit code, lines) of `board.py move`; the cost of each read is added to `spent`. A move reads no inflow."""
+    try:
+        boards, _, _, project_id, bin_why, _ = gather(ask=ask, spent=spent, inflow=False)
+    except FAILURES as unreachable:  # AttributeError too: a node of the wrong shape is could-not-run, not a traceback
+        return 1, ["board: %s — %s" % (COULD_NOT_RUN, unreachable)]
+    if bin_why is not None:  # the lane's flight would be counted without the bin's cards
+        return 1, ["move: could-not-run — " + check_backlog.BIN_UNREAD % bin_why]
+    try:
+        fields = read_fields(project_id, ask, spent)
+    except Unreadable as unread_fields:
+        return 1, ["move: could-not-run — the board's fields: %s" % unread_fields]
+    return move(boards, project_id, fields, args.card, args.stage, args.waiting_on, dt.date.today(), ask,
+                dry_run=args.dry_run)
 
 
 def main(argv=None, ask=None):
@@ -906,8 +922,9 @@ def main(argv=None, ask=None):
     today = dt.date.today()
     if args.verb == "status":
         disk = disk_status()  # its own guard: a disk not read never hides the board's lines
+        spent = []
         try:
-            boards, prs, closes, _, bin_why, inflow = gather(STATUS_TIMEOUT)
+            boards, prs, closes, _, bin_why, inflow = gather(STATUS_TIMEOUT, spent=spent)
             since = max((day for day, _ in closes), default=today - dt.timedelta(days=14))
             seen = inflow_and_retro_lines(inflow, read_retro(), today)
             print("\n".join(status_lines(boards, prs, closes, work_days(args.when_in or [os.getcwd()], since), today,
@@ -918,9 +935,18 @@ def main(argv=None, ask=None):
             print("board: could-not-run — %s" % (broken or type(broken).__name__))
             if disk:
                 print(disk)
+        _say_cost(spent)
         return 0
+    spent = []
+    code = _close_main(args, today, spent)
+    _say_cost(spent)
+    return code
+
+
+def _close_main(args, today, spent):
+    """`board.py close`: gather() both boards, post the day-close; the exit code. Each read's cost is added to `spent`."""
     try:
-        boards, prs, closes, project_id, _, inflow = gather()
+        boards, prs, closes, project_id, _, inflow = gather(spent=spent)
     except (OSError, subprocess.SubprocessError, RuntimeError, ValueError, KeyError, TypeError) as unreachable:
         print("board: could-not-run — %s" % unreachable)
         return 1
