@@ -364,7 +364,7 @@ class WebRunPolicy(OneProjectRunPolicy):
     def for_host(self, envelope, home=None, scripts=SCRIPTS):
         """`envelope` as the page gets it: the core's `<key>_on_page` words in the place of each key (`host_words.on_page`, P1733), over the whole
         answer, and the steps with their lines (`_with_step_lines`). The page chooses no words."""
-        return on_page(self._flagged(self._with_step_lines(self._for_screen(envelope), home, scripts)))
+        return on_page(self._flagged(self._with_step_lines(self._for_page(envelope), home, scripts)))
 
     @staticmethod
     def _answerable(envelope):
@@ -452,10 +452,10 @@ class WebRunPolicy(OneProjectRunPolicy):
             and (op not in self.dry_only or values.get("dry_run") is True)
         return {"values": values, "pressable": pressable}
 
-    def _for_screen(self, envelope):
-        """`envelope` as its Operation words it for a screen (`Operation.for_screen`, P1854); as it is when it names none."""
+    def _for_page(self, envelope):
+        """`envelope` as its Operation words it for a page (`Operation.for_page`, P1854); as it is when it names none."""
         operation = operation_catalogue.CATALOGUE.get(envelope.get("op"))
-        return envelope if operation is None else operation.for_screen(envelope, self.project)
+        return envelope if operation is None else operation.for_page(envelope)
 
     @staticmethod
     def _quoted_commands(envelope, home):

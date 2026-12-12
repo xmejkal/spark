@@ -60,7 +60,7 @@ class MatchNeeds(AnswerOperation):
                  COMMON_ARGUMENTS[JSON_DEST])
 
     @classmethod
-    def for_screen(cls, envelope, project):
+    def for_page(cls, envelope):
         return limits_for_page(envelope)
 
     def build_answer(self, project, matcher, start):

@@ -308,7 +308,7 @@ keys beside the chat's words, and so do data.guide.now.design_checks_on_page and
     privacy_for = staticmethod(privacy_for)
 
     @classmethod
-    def for_screen(cls, envelope, project):
+    def for_page(cls, envelope):
         """The `next` step of a pick that still holds a `<part>` is the needs step (P1854): a screen has no line to paste for it."""
         if not isinstance(envelope.get("next"), list):
             return envelope

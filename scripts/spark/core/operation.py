@@ -175,9 +175,10 @@ class Operation:
         return {}
 
     @classmethod
-    def for_screen(cls, envelope, project):
-        """This Operation's answer `envelope` for a screen of `project` (P1854): without what a person there cannot use. A frontend that
-        draws screens calls it on its own answer, so the core's answer keeps what Claude and the CLI act on. The base: as it is."""
+    def for_page(cls, envelope):
+        """This Operation's answer `envelope` for a page (P1854): without what a person there cannot use, where a word beside the chat's
+        (`host_words`) is not enough. The `--web` host calls it on its own answer, so the core's answer keeps what Claude and the CLI act on.
+        The base: as it is."""
         return envelope
 
     def step_refusal(self, values):
