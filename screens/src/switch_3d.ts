@@ -42,21 +42,22 @@ export interface Switch3d {
 }
 
 // The caption's words, the shell's (#caption3d's data-*): how to turn and zoom it, the parts that lie flat because 3D knows no shape for them, the
-// parts whose family spark assumed (as the 2D sheet says), and what is still a guess. A sentence with no part is left out. Each part goes by
+// parts whose family spark assumed (as the 2D sheet says), and what lies flat for want of a size (P1891): the board with no thickness, the wires always. A sentence with no part is left out. Each part goes by
 // the sheet's name for it; the dev board lies flat in every 3D view, so the flat sentence leaves it out.
 export interface CaptionWords {
   turn?: string;
   unknown?: string; // with {parts}
   assumed?: string; // with {parts}
-  guesses?: string;
+  flatBoard?: string; // when the scene gives the board no thickness
+  flatWires?: string; // when the step shows a wire
 }
 // The dev board's part id in every layout (circuit_ends.py THE_BOARD).
 const THE_BOARD = "board";
-export function captionOf(board: Board3d, words: CaptionWords): string {
+export function captionOf(board: Board3d, words: CaptionWords, wires: boolean): string {
   const listed = (sentence: string | undefined, names: string[]) => (names.length && sentence ? sentence.replace("{parts}", names.join(", ")) : "");
   const flat = board.parts.filter((part) => !part.look && part.id !== THE_BOARD).map((part) => part.name);
   const assumed = board.parts.filter((part) => part.look && part.assumed).map((part) => part.name);
-  return [words.turn, listed(words.unknown, flat), listed(words.assumed, assumed), words.guesses].filter(Boolean).join(" ");
+  return [words.turn, listed(words.unknown, flat), listed(words.assumed, assumed), board.thickness === null ? words.flatBoard : undefined, wires ? words.flatWires : undefined].filter(Boolean).join(" ");
 }
 
 const pressed = (b: Button): boolean => b.getAttribute("aria-pressed") === "true";
@@ -89,10 +90,10 @@ export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | n
   try {
     board = board3dOf(scene);
   } catch {
-    board = null; // a join that names no hole: 2D draws what it can, 3D draws nothing
+    board = null; // a part's pin that names no hole: 2D draws what it can, 3D draws nothing
   }
   const drawable = board !== null;
-  if (board) parts.caption.textContent = captionOf(board, parts.caption.dataset);
+  if (board) parts.caption.textContent = captionOf(board, parts.caption.dataset, (scene.joins ?? []).length > 0);
   const was = pressed(parts.on);
   const why = preview && !preview.written ? parts.control.dataset.preview : drawable ? undefined : parts.control.dataset.breadboardOnly;
   parts.control.hidden = false;
@@ -106,7 +107,7 @@ export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | n
   // The step: the caption names only the parts placed by it, then the renderer draws the plate and lights the meshes.
   const look = async (): Promise<void> => {
     const now = view();
-    if (board) parts.caption.textContent = captionOf({ ...board, parts: board.parts.filter((part) => now.step.parts.includes(part.id)) }, parts.caption.dataset);
+    if (board) parts.caption.textContent = captionOf({ ...board, parts: board.parts.filter((part) => now.step.parts.includes(part.id)) }, parts.caption.dataset, now.step.wires.length > 0);
     await renderer.step(now);
   };
   const deep = async (): Promise<void> => {
