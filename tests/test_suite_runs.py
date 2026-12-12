@@ -120,6 +120,8 @@ class TheSlowMarkTest(unittest.TestCase):
             ("test_browser_walk.py", "test_a_renamed_pin_name_fails_the_firmware_step_with_the_pages_words"),
             ("test_check_spine.py", "AnSpiOrI2cPartBuildsOnEveryShippedBoardTest"),
             ("test_check_spine.py", "TheWalksC6BoardBuildsForRealTest"),
+            ("test_clean_install.py", "test_the_walk_passes_on_this_tree_and_its_last_line_says_where_the_build_stopped"),
+            ("test_clean_install.py", "test_the_walk_passes_with_the_systems_python_3_9"),
             ("test_journey_basic.py", "TheBasicJourneyTest"),
             ("test_json_contracts.py", "test_every_reason_raised_is_in_the_table"),
             ("test_mutate.py", "AMutantThatCannotLoadIsRefusedTest"),

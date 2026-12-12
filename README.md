@@ -102,7 +102,7 @@ spark builds the board, checks it, and keeps what it made in `build/`. This run 
 
 ## Install
 
-You need Claude Code, Python 3.9 or newer and Node 20 or newer. The runs for these docs were on macOS. In Claude Code:
+You need Claude Code, Python 3.9 or newer and Node 20 or newer. The runs for these docs were on macOS, and every sweep runs setup and the first steps up to the build from an empty home, on Python 3.9 (`/usr/bin/python3`) and the gate's Python (`tools/clean_install.py`). In Claude Code:
 
 ```
 /plugin marketplace add xmejkal/spark
