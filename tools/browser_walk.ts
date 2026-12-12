@@ -175,6 +175,11 @@ await step("breadboard", "the 3D view draws, picks a part, follows the step line
   const first = (await js(`!document.getElementById("back").disabled`)) ? "back" : "next";
   await stepTo(first);
   await stepTo(first === "back" ? "next" : "back");
+  // The 3D view stays on when the board is drawn again (home and back to the wiring): the screen's wiring reads the switch as it is.
+  await home();
+  await press(/Wiring:/);
+  const again = (await js(`document.getElementById("step").textContent`)) as string;
+  await until("the 3D view to stay on", () => js(`document.body.dataset.view3d === "on" && document.getElementById("no3d").hidden && !!document.querySelector("#canvas3d canvas")?.getAttribute("aria-label")?.endsWith(" " + document.getElementById("step").textContent + ".")`)).catch(() => { throw new Error(`the 3D view did not stay on when the board was drawn again at "${again}"`); });
   await press(/^2D$/);
   await until("2D back", () => js(`document.querySelector('#switch3d button[data-view3d="off"]').getAttribute("aria-pressed") === "true" && document.querySelector('#switch3d button[data-view3d="on"]').getAttribute("aria-pressed") === "false" && !document.body.hasAttribute("data-view3d") && document.getElementById("stage3d").hidden && !!document.getElementById("sheet").offsetParent && document.querySelectorAll("svg [data-part], svg g.part").length >= 3`)).catch(() => { throw new Error("the 2D / 3D switch did not give 2D back"); });
   // The readout is the 2D view's again: the picked part's line with the enter hint of the drag (the pick stays), none of 3D's.
