@@ -21,7 +21,7 @@ until that build.
 | Key | Holds |
 | --- | --- |
 | `schema` | `1`. A key added later keeps it; a key renamed, removed or given another meaning raises it. |
-| `surface` | `{id, kind, record, title?, thickness_mm?}`. `id` is the surface's name in the project, `kind` the sort of board; on a breadboard both are `breadboard`, and `record` is `null`. `thickness_mm` (P1891): the board's thickness in mm; `null` (every breadboard today) or absent when no record gives it. |
+| `surface` | `{id, kind, record, title?, thickness_mm?, outline?}`. `id` is the surface's name in the project, `kind` the sort of board; on a breadboard both are `breadboard`. `record`, `thickness_mm` and `outline`: below the table. |
 | `surfaces` | The project's other surface ids: `breadboard` and each entry of the layout record, but this one. `[]` on a project that has only its breadboard. |
 | `holes` | `[{name, group, at, taken_by}]`. By default only the holes a pin or a join takes; with `--holes all`, every hole. `at` is `[x, y]`, the hole's centre in the picture's px, with or without `view_box`. `taken_by` is `{"part": ID}`, `{"join": STEP}` or `null`, and see below. |
 | `parts` | `[{id, step, turn, words, moves_with?, family?, links?, label?, picture?, pins: [{pin, hole, step}]}]`. `step` is the part's first step; `turn` its turn in degrees. `words` (P1483) is what a person reads and Claude is told of a picked part. Each pin has its own `step`. `picture` comes with `--svg`. |
@@ -35,6 +35,12 @@ until that build.
 | `fingerprint` | The sha256 (64 hex digits) of what the scene is drawn from (P1579), below. Only on an answer with no finding, and not when a file cannot be read. |
 | `before_power` | `{items, records}` (P888): what to check before power, the sheet's "Before you power it" as data; below. |
 | `history` | `{last, redo_last, undo, redo}` of the shown surface (P1579, P1485, P1629): `last` is the words of the edit that `layout.py undo` would undo, `redo_last` of the edit that `layout.py redo` would bring back (`null` with none), `undo` and `redo` count each side. |
+
+`surface.record` is the id of the part record whose facts the surface is drawn from. On a perfboard the person added
+it; on a breadboard spark chose it (`data/breadboards.json` `records`, P1892): `pololu-4000` on Wokwi's half board,
+`null` on spark's 63-column board. `surface.thickness_mm` (P1891) is the board's thickness in mm from that record (8.3
+on the half board), `null` or absent when no record gives it. `surface.outline` (P1892, with `--svg` only) is the
+board's body as drawn, `[left, top, width, height]` in the picture's px, `null` with no record.
 
 `before_power` ([P888](https://github.com/xmejkal/spark/issues/1258)) is `{items, records}`: what to check before power, as facts (spark writes no line of it: the client words each item from its `kind`, and the sheet's text is in `breadboard.md`), from the same build and the same code as the sheet. `items` is `[{kind, subject, pin, record, said, users}]` in the sheet's order: `kind` is one of `off-board-supply`, `conflict`, `firmware-pull`, `unused-pin`, `own-socket`, `own-socket-unverified` and `host-requirement`, `subject` the part's name (a supply's net; a host requirement's is the record's short name), `pin` the pin or null (an own socket's is its pins joined by a comma and a space), `record` the part's record id or null, `said` the record's own words (a conflict's line, a pin's note, which is `""` when the record has none, a requirement, an own socket's rail) or null for a supply and a firmware pull and `users` the parts a supply feeds (`[]` otherwise). `records` holds the record ids, each of which `parts.py --show ID` shows whole. A breadboard and a perfboard hold the same items, because they read the design and never the surface. It is in show-layout's answer only, once: `edit-layout` and the undo and redo leave it out. It is there when the plan stops (a part with no drawing fact: exit 2), and absent when no build can be read, because that answer has no `data`. Show these items to the person before they power the board.
 
@@ -96,6 +102,9 @@ change only the `--json` answer: the text view lists the parts and the joins.
   and the sentence `your layout edit is not kept, so spark placed it:` and the filled fix. A layout record that cannot
   be read is exit 2 (`layout_record_unreadable`, `layout_record_newer`, `layout_record_key_unknown`); its fix says to
   move `.spark/layout-edits.json` aside, never to delete it.
+- A board record that a breadboard is drawn from and that cannot be used (a project's or the shelf's copy of
+  `pololu-4000` that is no JSON, or a body that is not above 0) is exit 2 with `board_record_broken` (P1892): its
+  sentence names the record and the cause, and its fix says to correct or remove that copy.
 - Two sessions on one project: `edit`, `undo`, `redo` and `add` write the record only when the file is still the text
   the run read. If another session wrote in between, the run is exit 2 with `layout_record_changed`, nothing is
   written, and its fix says to run it again (P1608). Run it again: it reads the other session's edit and plans on it.
