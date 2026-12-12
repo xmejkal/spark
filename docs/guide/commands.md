@@ -40,7 +40,7 @@ The [journey guide](journey.md) shows these commands on real runs.
 | `/spark:build` | you have a [requirements file](../../GLOSSARY.md#the-requirements-file) |
 | `/spark:deploy` | a scenario passed and the board is on USB |
 | `/spark:page` | you want the project's page as a private Artifact, or you used a button on it |
-| `/spark:online` | you want claude.ai to reach spark's tools on this machine for a while: a free tunnel and the server in one command, the URL on your clipboard ([page](../../commands/online.md)) |
+| `/spark:online` | you want claude.ai to reach spark's tools for one project, named by `--project`, for a while: a free tunnel and the server in one command, the URL on your clipboard ([page](../../commands/online.md)) |
 
 ### `/spark:init`
 
