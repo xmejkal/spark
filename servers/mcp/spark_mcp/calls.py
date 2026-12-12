@@ -19,7 +19,7 @@ from spark.core.stage_progress import StageProgressReporter, progress_answer
 from spark.records.paths_privacy import paths_privacy
 
 from spark_mcp import CHECKOUT
-from spark_mcp.policy import DRY_ONLY_SAYS, DRY_RUN_PRESET, DryOnly, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy, WebRunPolicy
+from spark_mcp.policy import DRY_ONLY_SAYS, DRY_RUN_PRESET, DryOnly, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy, OneProjectRunPolicy, WebRunPolicy
 from spark_mcp.tools import hints_of, visibility_of
 
 #: The Operations this server serves, by name. A wider server edits this one tuple. An Operation that an App draws also
@@ -135,18 +135,24 @@ class WebPolicy:
         if self.progress is None or self.progress.snapshot()[1]:
             self._hold(progress)
 
-    def __call__(self, *args, **kwargs):
+    def __call__(self, *args, **kwargs):  # the dry-only map of HttpPolicy too: every HTTP start has one
         return WebRunPolicy(self.project, *args, slot=self.slot, served=ALLOW, **dict(kwargs, dry_only=HTTP_DRY_ONLY, not_served={}))
 
 
-def http_policy(*args, **kwargs):
-    """The `make_policy` of `--http` and `--online` (P1942), for a client over HTTP: McpRunPolicy with the dry-only map of every HTTP start, so
-    `deploy` is its dry run alone there, as on the page. Its other rules are stdio's. `WebPolicy` is the page's, `McpRunPolicy` is stdio's."""
-    return McpRunPolicy(*args, **dict(kwargs, dry_only=HTTP_DRY_ONLY))
+class HttpPolicy:
+    """The `make_policy` of `--http` and `--online` on `project` (P1942, P1943), for a client over HTTP: the one-project rules of `--web`
+    (`OneProjectRunPolicy`) with the dry-only map of every HTTP start, so `deploy` is its dry run alone there, as on the page. Its other rules are
+    stdio's: no page words, no page Yes, no write slot, and NOT_SERVED holds. `WebPolicy` is the page's, `McpRunPolicy` is stdio's."""
+
+    def __init__(self, project):
+        self.project = project
+
+    def __call__(self, *args, **kwargs):  # the dry-only map of WebPolicy too: every HTTP start has one
+        return OneProjectRunPolicy(self.project, *args, **dict(kwargs, dry_only=HTTP_DRY_ONLY))
 
 
 def policy(preview=False, make_policy=McpRunPolicy):
-    """The RunPolicy of this server, made by the host's `make_policy` (McpRunPolicy for stdio, `http_policy` for `--http` and `--online`, or a `--web` start's `WebPolicy`, P1687): the
+    """The RunPolicy of this server, made by the host's `make_policy` (McpRunPolicy for stdio, an `HttpPolicy` for `--http` and `--online`, or a `--web` start's `WebPolicy`, P1687): the
     paths' mask, and `svg` set on the Operations whose tool APP_FOR draws (looked up by the tool's name, kept by the Operation's): of a
     preview policy, the PREVIEWED ones whose preview tool it draws (`needs-set` takes no `svg`). The checkout is for the fix of a relative
     path. A preview policy also presets `dry_run`."""
@@ -285,7 +291,8 @@ def result_of(name, given, make_policy=McpRunPolicy, reporter=None):
     host's (P1687): a `--web` start passes its `WebPolicy`, and `reporter` (P1700) takes the call's events in place of stderr."""
     served, op = _served(name, make_policy, reporter)
     given_values = {} if given is None else given
-    answer = served.run(op, served.policy.values_for(served.registry.get(op), given_values), replies=served.policy.replies_of(given_values))
+    with served.policy.store_view():
+        answer = served.run(op, served.policy.values_for(served.registry.get(op), given_values), replies=served.policy.replies_of(given_values))
     for line in answer.diagnostics:
         print(line, file=sys.stderr)
     envelope = served.policy.for_host(_without_store(answer.envelope))

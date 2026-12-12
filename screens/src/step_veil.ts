@@ -1,3 +1,4 @@
+// P1949: with `dim` false (the Whole board view) the veil group holds no rect: the rings, the raise and the order stay.
 // The step veil (P1549): on a breadboard, a light layer over the picture that leaves open what the step is about, so the eye goes to the
 // hole or the part that this step puts in. The data half (`veilMarks`) is pure and writes no sentence; the DOM half (`drawVeil`) builds it,
 // raises the step's own part and wire groups above the veil (no mask, no clone, so svg_vocabulary.ts stays as it is), draws the hole rings
@@ -14,7 +15,7 @@ export const VEIL_OPACITY = "0.25";
 export const HOLE_RADIUS = 5;
 export const RING = "#0F766E";
 
-export function veilMarks(spotlight: Spotlight, holes: Hole[], viewBox: string[]): { veil: Mark; rings: Mark } {
+export function veilMarks(spotlight: Spotlight, holes: Hole[], viewBox: string[], dim = true): { veil: Mark; rings: Mark } {
   const [x, y, width, height] = viewBox;
   const at = new Map(holes.map((hole) => [hole.name, hole.at]));
   const rings = spotlight.holes.flatMap((name): Mark[] => {
@@ -23,7 +24,7 @@ export function veilMarks(spotlight: Spotlight, holes: Hole[], viewBox: string[]
     return [{ name: "circle", attrs: { cx: String(point[0]), cy: String(point[1]), r: String(HOLE_RADIUS), fill: "none", stroke: RING, "stroke-width": "1.5" } }];
   });
   const rect: Mark = { name: "rect", attrs: { x, y, width, height, rx: "4.3", fill: VEIL, "fill-opacity": VEIL_OPACITY } };
-  return { veil: { name: "g", attrs: { class: "step-veil" }, children: [rect] }, rings: { name: "g", attrs: { class: "step-rings" }, children: rings } };
+  return { veil: { name: "g", attrs: { class: "step-veil" }, children: dim ? [rect] : [] }, rings: { name: "g", attrs: { class: "step-rings" }, children: rings } };
 }
 
 // Draw (or clear, with a null spotlight) step n's veil over the mounted picture. The old veil and rings go first and the mount's order comes back,
@@ -55,7 +56,7 @@ function holesIn(root: Element, holes: Hole[]): Hole[] {
   return holes.flatMap((hole) => (at.has(hole.name) ? [{ ...hole, at: at.get(hole.name)! }] : []));
 }
 
-export function drawVeil(mounted: Mounted, holes: Hole[] | null, spotlight: Spotlight | null, step: number, unsafeWords: string): void {
+export function drawVeil(mounted: Mounted, holes: Hole[] | null, spotlight: Spotlight | null, step: number, unsafeWords: string, dim = true): void {
   const svg = mounted.svg;
   const marks = Array.from(svg.children).find((c) => c.getAttribute("class") === "preview-marks") ?? null;
   const raised = spotlight ? [...spotlight.parts.flatMap((id) => mounted.parts.get(id) ?? []), ...(mounted.joins.get(step) ?? [])] : [];
@@ -63,7 +64,7 @@ export function drawVeil(mounted: Mounted, holes: Hole[] | null, spotlight: Spot
     for (const old of Array.from(place.root.children)) if (STALE.includes(old.getAttribute("class") ?? "")) old.remove();
     const top: Element[] = [];
     if (spotlight) {
-      const { veil, rings } = veilMarks(spotlight, mounted.faces.size > 0 ? holesIn(place.root, holes ?? []) : holes ?? [], place.box);
+      const { veil, rings } = veilMarks(spotlight, mounted.faces.size > 0 ? holesIn(place.root, holes ?? []) : holes ?? [], place.box, dim);
       const made = [veil, rings].map((mark) => {
         if (unsafeIn(asNode(mark))) throw new SceneError(unsafeWords);
         const group = build(svg.ownerDocument, mark, unsafeWords);

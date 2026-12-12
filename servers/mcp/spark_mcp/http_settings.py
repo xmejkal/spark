@@ -18,14 +18,14 @@ from spark_mcp.policy import is_project
 LOOPBACK_PATTERNS = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
 #: The SDK's loopback origins. A tunnel host adds none: claude.ai sends no Origin (the spike P1449).
 LOOPBACK_ORIGINS = ["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"]
-#: A `--web` start with no `--project` (P1687).
-NO_WEB_PROJECT = "--web needs --project: the folder of a spark project, one that init_project.py set up, for example: --web --project <folder>"
-#: A `--web` start on a folder with neither the brief nor requirements.json (P1842): the line that sets it up.
-NO_SPARK_PROJECT = "--web: the --project folder is no spark project yet: it holds no .spark/project.json and no requirements.json. Set it up with: %s"
-#: A `--web` start on the home folder or one above it, the store, or spark's checkout (P1842): a place that is no one project.
-NOT_ONE_PROJECT = "--web: the --project folder is %s, which is no one project's folder: name the folder of a project, or make one with: %s"
-#: A `--web` start on a folder that is not on the store's list of projects (decision 15): the line that lists it.
-NOT_LISTED = "--web: the --project folder is not on the store's list of projects; list it with: %s"
+#: A start on one project (`--web`, `--http`, `--online`) with no `--project` (P1687, P1943): the start's flag, twice.
+NO_PROJECT = "%s needs --project: the folder of a spark project, one that init_project.py set up, for example: %s --project <folder>"
+#: A start on a folder with neither the brief nor requirements.json (P1842): the flag and the line that sets it up.
+NO_SPARK_PROJECT = "%s: the --project folder is no spark project yet: it holds no .spark/project.json and no requirements.json. Set it up with: %s"
+#: A start on the home folder or one above it, the store, or spark's checkout (P1842): a place that is no one project.
+NOT_ONE_PROJECT = "%s: the --project folder is %s, which is no one project's folder: name the folder of a project, or make one with: %s"
+#: A start on a folder that is not on the store's list of projects (decision 15): the flag and the line that lists it.
+NOT_LISTED = "%s: the --project folder is not on the store's list of projects; list it with: %s"
 
 
 def netloc(host, port):
@@ -96,29 +96,30 @@ class HttpTransportSettings:
                 "or add --url-file PATH and open the address in that file" % bare), True
 
 
-class WebProject:
-    """The one project of a `--web` start (P1687): `folder`, resolved once (None with no `--project`), and `refusal()`, the one sentence
-    that stops the start, or None. The project holds its brief (`has_brief`) or requirements.json (`is_project`, the policy's own check) and is on the
+class OneProject:
+    """The one project of a start of `flag` (`--web`, `--http` or `--online`, P1687, P1943): `folder`, resolved once (None with no `--project`), and
+    `refusal()`, the one sentence that stops the start, or None. The project holds its brief (`has_brief`) or requirements.json (`is_project`, the policy's own check) and is on the
     store's list of projects (decision 15), else the refusal names the `init_project.py` line. It is never the home folder or one above it, the store or
     spark's checkout (P1842)."""
 
-    def __init__(self, given):
+    def __init__(self, given, flag):
         self.folder = None if given is None else Path(given).expanduser().resolve()
+        self.flag = flag
 
     def refusal(self):
         if self.folder is None:
-            return NO_WEB_PROJECT
+            return NO_PROJECT % (self.flag, self.flag)
         shared = self._shared_place()
         if shared:
-            return NOT_ONE_PROJECT % (shared, self._init_line("<new folder>"))
+            return NOT_ONE_PROJECT % (self.flag, shared, self._init_line("<new folder>"))
         if not (is_project(self.folder) or has_brief(self.folder)):
-            return NO_SPARK_PROJECT % self._init_line()
+            return NO_SPARK_PROJECT % (self.flag, self._init_line())
         try:
             listed = store.find_listed_name(self.folder)
         except store.StoreError as broken:
-            return "--web: %s" % broken
+            return "%s: %s" % (self.flag, broken)
         if listed is None:
-            return NOT_LISTED % self._init_line()
+            return NOT_LISTED % (self.flag, self._init_line())
         return None
 
     def _init_line(self, folder=None):

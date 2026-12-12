@@ -1449,20 +1449,22 @@ def free_port():
 
 @unittest.skipUnless(VENV_PYTHON.is_file(), "the store's mcp venv is not there; check_commit.mcp_refusal stops the gate")
 class HttpRoundTripTest(unittest.TestCase):
-    """P1451: `python -m spark_mcp --http` in one process for the class, on loopback, and the same tools as over stdio."""
+    """P1451, P1943: `python -m spark_mcp --http --project` in one process for the class, on loopback, and the one project's tools of stdio."""
 
     TUNNEL = "tunnel.example"
 
     @classmethod
     def setUpClass(cls):
         cls.store = tempfile.TemporaryDirectory()
+        cls.project = GOLDEN  # P1943: a start serves one listed project; the calls here only read it
+        (Path(cls.store.name) / "projects.json").write_text(json.dumps({"golden": str(GOLDEN.resolve())}))
         cls.port = free_port()
         cls.token = secrets.token_urlsafe(32)  # P1581: made here at run time, never a fixed one; the environment wins over the Keychain, which is never asked
         env = dict(os.environ, SPARK_HOME=cls.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"), SPARK_MCP_TOKEN=cls.token)
         cls.log = Path(cls.store.name) / "server.stderr"
         with open(cls.log, "w") as stderr:
-            cls.process = subprocess.Popen([str(VENV_PYTHON), "-m", "spark_mcp", "--http", "--port", str(cls.port), "--allow-host", cls.TUNNEL,
-                                            "--log-level", "info"],  # info prints uvicorn's access lines, if the access log were on
+            cls.process = subprocess.Popen([str(VENV_PYTHON), "-m", "spark_mcp", "--http", "--project", str(cls.project), "--port", str(cls.port),
+                                            "--allow-host", cls.TUNNEL, "--log-level", "info"],  # info prints uvicorn's access lines, if the access log were on
                                            stdout=stderr, stderr=stderr,  # uvicorn's access lines go to stdout
                                            text=True, env=env, cwd=str(ROOT))
         cls.wait_until_up()
@@ -1502,29 +1504,55 @@ class HttpRoundTripTest(unittest.TestCase):
             client.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
             return client.request("tools/list")["result"]["tools"], client
 
-    def assert_http_lists_stdio_but_deploy_as_its_dry_run(self, over_http, over_stdio):
-        """P1942: over HTTP `deploy` is its dry run alone (`dry_run` const true and required); every other tool is stdio's."""
+    def assert_http_lists_the_one_project_s_tools_and_deploy_as_its_dry_run(self, over_http, over_stdio):
+        """P1942, P1943: over HTTP each tool is stdio's less the places the server fills from the start's project: no tool lists `project`, a
+        list place loses its first item, and `deploy` is its dry run alone (`dry_run` const true and required)."""
         def by_name(tools):
             return {tool["name"]: tool for tool in tools}
         http, stdio = by_name(over_http), by_name(over_stdio)
         self.assertEqual(set(http), set(stdio))
-        self.assertEqual({name: tool for name, tool in http.items() if name != "deploy"}, {name: tool for name, tool in stdio.items() if name != "deploy"})
+        firmware = {"files"} if (Path(self.project) / "firmware").is_dir() else set()  # `files` is filled when the project has firmware/
+        filled = {"build-board": {"requirements", "keep"}, "flash-image": {"project", "output"} | firmware}
+        lists = {"project_and_picks", "project_and_items"}  # the server puts the project as their first item
+        for name, tool in stdio.items():
+            if name == "deploy":
+                continue
+            stdio_places, http_places = tool["inputSchema"]["properties"], http[name]["inputSchema"]["properties"]
+            gone = filled.get(name, {"project"})
+            self.assertEqual({key: value for key, value in http_places.items() if key not in lists},
+                             {key: value for key, value in stdio_places.items() if key not in gone | lists}, name)
+            self.assertEqual(set(http[name]["inputSchema"].get("required", [])), set(tool["inputSchema"].get("required", [])) - gone, name)
+            for key in lists & set(stdio_places):
+                self.assertEqual(http_places[key]["metavar"], stdio_places[key]["metavar"][1:], name)
+            self.assertEqual({key: value for key, value in http[name].items() if key != "inputSchema"},
+                             {key: value for key, value in tool.items() if key != "inputSchema"}, name)
+        self.assertFalse([name for name, tool in http.items() if "project" in tool["inputSchema"]["properties"]])
+        self.assertIn("project", stdio["show-flow"]["inputSchema"]["properties"])
         schema = http["deploy"]["inputSchema"]
         self.assertIs(schema["properties"]["dry_run"]["const"], True)
         self.assertIn("dry_run", schema["required"])
         self.assertNotIn("const", stdio["deploy"]["inputSchema"]["properties"]["dry_run"])
 
-    def test_tools_list_over_http_equals_the_list_over_stdio_but_deploy_as_its_dry_run(self):
+    def test_tools_list_over_http_is_the_one_project_s_list_with_deploy_as_its_dry_run(self):
         over_stdio, _ = self.stdio_tools()
         client = HttpClient(self.url, token=self.token)
         client.start_legacy_session()
-        self.assert_http_lists_stdio_but_deploy_as_its_dry_run(client.request("tools/list")["result"]["tools"], over_stdio)
+        self.assert_http_lists_the_one_project_s_tools_and_deploy_as_its_dry_run(client.request("tools/list")["result"]["tools"], over_stdio)
 
-    def test_tools_list_on_the_modern_path_equals_the_list_over_stdio_but_deploy_as_its_dry_run(self):
+    def test_tools_list_on_the_modern_path_is_the_one_project_s_list_with_deploy_as_its_dry_run(self):
         over_stdio, _ = self.stdio_tools()
         client = HttpClient(self.url, token=self.token)
         self.assertIn(MODERN, client.modern_request("server/discover")["result"]["supportedVersions"])
-        self.assert_http_lists_stdio_but_deploy_as_its_dry_run(client.modern_request("tools/list")["result"]["tools"], over_stdio)
+        self.assert_http_lists_the_one_project_s_tools_and_deploy_as_its_dry_run(client.modern_request("tools/list")["result"]["tools"], over_stdio)
+
+    def test_a_call_that_names_another_folder_reaches_the_policy_and_is_refused_P1943(self):
+        """The SDK does not hold a call to the listed schema: a `project` that the list leaves out reaches the policy, which refuses another folder."""
+        client = HttpClient(self.url, token=self.token)
+        client.start_legacy_session()
+        result = client.request("tools/call", {"name": "show-flow", "arguments": {"project": self.store.name}})["result"]
+        self.assertTrue(result["isError"])
+        self.assertEqual(result["structuredContent"]["unchecked"][0]["sentence"],
+                         "show-flow: this server serves the one project it was started with, and `project` names another folder")
 
     def test_show_layout_over_http_gives_the_same_structured_content_and_says_the_app_text(self):
         _, stdio = self.stdio_tools()
@@ -1615,7 +1643,7 @@ class HttpRoundTripTest(unittest.TestCase):
 
     def test_with_no_token_or_a_short_one_the_server_refuses_to_start_before_any_bind(self):
         for token in (None, "", "a" * 31):
-            said = self.run_without_a_token("--http", "--port", str(free_port()), token=token)
+            said = self.run_without_a_token("--http", "--project", str(self.project), "--port", str(free_port()), token=token)
             self.assertEqual(said.returncode, 2, token)
             self.assertIn("no token: run `python -m spark_mcp --make-token`", said.stderr)
 
@@ -1641,26 +1669,44 @@ class HttpRoundTripTest(unittest.TestCase):
         self.assertEqual(said.returncode, 2)
         self.assertIn("--allow-host is for --http only", said.stderr)
 
+    def test_http_and_online_need_a_listed_project_and_stdio_takes_none_P1943(self):
+        for flag in ("--http", "--online"):
+            said = self.run_without_a_token(flag, "--port", str(free_port()))
+            self.assertEqual((said.returncode, said.stdout), (2, ""), flag)
+            self.assertIn("%s needs --project: the folder of a spark project, one that init_project.py set up, for example: %s --project <folder>"
+                          % (flag, flag), said.stderr)
+        unlisted = Path(self.store.name) / "unlisted"
+        if not unlisted.exists():
+            shutil.copytree(GOLDEN, unlisted)
+        said = self.run_without_a_token("--online", "--project", str(unlisted), "--port", str(free_port()))  # with no token: the project is checked first
+        self.assertEqual((said.returncode, said.stdout), (2, ""))
+        self.assertIn("--online: the --project folder is not on the store's list of projects; list it with: ", said.stderr)
+        self.assertIn("init_project.py --project " + str(unlisted.resolve()), said.stderr)
+        self.assertNotIn("no token", said.stderr)
+        said = self.run_without_a_token("--project", str(self.project))
+        self.assertEqual(said.returncode, 2)
+        self.assertIn("--project is refused unless --web, --http or --online", said.stderr)
+
     def test_online_with_no_token_exits_2_and_starts_no_tunnel_and_with_a_token_but_no_ssh_exits_1(self):
-        said = self.run_without_a_token("--online", "--port", str(free_port()))  # ssh is not on this PATH: a start that got past the token would exit 1
+        said = self.run_without_a_token("--online", "--project", str(self.project), "--port", str(free_port()))  # ssh is not on this PATH: a start that got past the token would exit 1
         self.assertEqual(said.returncode, 2)
         self.assertIn("no token: run `python -m spark_mcp --make-token`", said.stderr)
         self.assertIn("-m spark_mcp --make-token", said.stderr)
         self.assertEqual(said.stdout, "")
-        said = self.run_without_a_token("--online", "--port", str(free_port()), token=secrets.token_urlsafe(32))
+        said = self.run_without_a_token("--online", "--project", str(self.project), "--port", str(free_port()), token=secrets.token_urlsafe(32))
         self.assertEqual(said.returncode, 1)
         self.assertIn("ssh could not start", said.stderr)
         self.assertNotIn("https://", said.stderr)
 
     def test_online_funnel_with_no_tailscale_exits_1_with_its_sentence_and_a_bad_setting_exits_2(self):
         port = str(free_port())
-        said = self.run_without_a_token("--online", "--tunnel", "funnel", "--port", port, token=secrets.token_urlsafe(32))
+        said = self.run_without_a_token("--online", "--project", str(self.project), "--tunnel", "funnel", "--port", port, token=secrets.token_urlsafe(32))
         self.assertEqual(said.returncode, 1)
         self.assertIn("the tailscale command did not answer", said.stderr)
         self.assertNotIn("https://", said.stderr)
-        said = self.run_without_a_token("--online", "--port", port, token=secrets.token_urlsafe(32), extra={"SPARK_MCP_TUNNEL": "funnel"})
+        said = self.run_without_a_token("--online", "--project", str(self.project), "--port", port, token=secrets.token_urlsafe(32), extra={"SPARK_MCP_TUNNEL": "funnel"})
         self.assertIn("the tailscale command did not answer", said.stderr)  # the setting chooses funnel
-        said = self.run_without_a_token("--online", "--port", port, token=secrets.token_urlsafe(32), extra={"SPARK_MCP_TUNNEL": "nope"})
+        said = self.run_without_a_token("--online", "--project", str(self.project), "--port", port, token=secrets.token_urlsafe(32), extra={"SPARK_MCP_TUNNEL": "nope"})
         self.assertEqual(said.returncode, 2)
         self.assertIn("SPARK_MCP_TUNNEL names no tunnel: use one of funnel, localhost.run", said.stderr)
 
@@ -1688,7 +1734,7 @@ class HttpRoundTripTest(unittest.TestCase):
         self.assertIn("nothing online", said.stderr)
 
     def test_a_short_variable_is_named_on_stderr_and_never_shown(self):
-        said = self.run_without_a_token("--http", "--port", str(free_port()), token="tooshort-xyz")
+        said = self.run_without_a_token("--http", "--project", str(self.project), "--port", str(free_port()), token="tooshort-xyz")
         self.assertIn("SPARK_MCP_TOKEN is set but ignored", said.stderr)
         self.assertNotIn("tooshort-xyz", said.stderr)
 
@@ -1828,7 +1874,7 @@ from types import SimpleNamespace
 from spark_mcp import __main__ as server
 order, started, answered, given = [], threading.Event(), threading.Event(), []
 def stub(name, arguments, make_policy=server.calls.McpRunPolicy, reporter=None):
-    given.append(make_policy is server.calls.http_policy)
+    given.append(isinstance(make_policy, server.calls.HttpPolicy))
     order.append((name, threading.current_thread() is threading.main_thread()))
     if name == "build-board":
         started.set()
@@ -1837,7 +1883,7 @@ def stub(name, arguments, make_policy=server.calls.McpRunPolicy, reporter=None):
         answered.set()
     return ["x"], {}, False
 server.calls.result_of = stub
-policy = {"web": server.calls.WebPolicy("/x"), "stdio": server.calls.McpRunPolicy, "http": server.calls.http_policy}[sys.argv[1]]
+policy = {"web": server.calls.WebPolicy("/x"), "stdio": server.calls.McpRunPolicy, "http": server.calls.HttpPolicy("/x")}[sys.argv[1]]
 async def both():
     build = asyncio.ensure_future(server.call_tool(None, SimpleNamespace(name="build-board", arguments={}), policy))
     while not started.is_set():
@@ -1867,7 +1913,7 @@ class TheWebCallTest(unittest.TestCase):
         self.assertEqual(self.order_of("stdio"), "[('build-board', True), ('needs', True)]\n")
 
     def test_http_s_call_stays_on_the_main_thread_with_its_own_policy_P1942(self):
-        """`--http` and `--online` keep stdio's main thread, and `call_tool` hands `result_of` their `http_policy`, not the default."""
+        """`--http` and `--online` keep stdio's main thread, and `call_tool` hands `result_of` their `HttpPolicy`, not the default."""
         self.assertEqual(self.order_of("http"), "[('build-board', True), ('needs', True)] [True, True]\n")
 
 
@@ -2641,7 +2687,7 @@ class WebRunPolicyTest(ScratchStore):
                 given = {"project": str(self.project), "keep": outside_path, "requirements": str(Path(outside_path) / "requirements.json")}
                 refusal = rules.why_not(build, given, build.effects, False)
                 self.assertIsNotNone(refusal)
-                self.assertIn("` lies outside the project that this page serves", refusal.sentence)
+                self.assertIn("` lies outside the project that this server serves", refusal.sentence)
 
     def test_the_base_s_rules_come_first(self):
         """Decision 15: `why_not` asks McpRunPolicy's rules before its own, so a guard of the base (P1675's listed projects) holds in a browser."""
@@ -2657,6 +2703,97 @@ class WebRunPolicyTest(ScratchStore):
         self.assertEqual((is_error, structured["data"]["written"]), (False, True))
         _, structured, _ = calls.result_of("undo-layout-edit", {"project": ""}, self.web)
         self.assertEqual((structured["data"]["written"], structured["data"]["history"]["redo"]), (True, 1))
+
+
+class HttpOneProjectTest(ScratchStore):
+    """P1943: `--http` and `--online` serve the one project of their start, as `--web` does, with stdio's other rules: the server fills every
+    project place, refuses another project (a listed one too) and any other path outside the project, and takes no page Yes."""
+
+    OTHER = "%s: this server serves the one project it was started with, and `project` names another folder"
+    FIX = "call again without `project`: the server fills in its own project"
+
+    def setUp(self):
+        super().setUp()
+        self.project, self.other = Path(self.store.name) / "p", Path(self.store.name) / "q"
+        for folder in (self.project, self.other):
+            shutil.copytree(GOLDEN, folder)
+            (folder / "firmware").mkdir()
+            (folder / "firmware" / "main.py").write_text("import util\n")
+            (folder / "firmware" / "util.py").write_text("ANSWER = 42\n")
+            store.add_project(folder)
+        self.http = calls.HttpPolicy(str(self.project))
+
+    def refusal(self, name, given):
+        _, structured, is_error = calls.result_of(name, given, self.http)
+        self.assertTrue(is_error, structured)
+        self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
+        return structured["unchecked"][0]
+
+    def test_show_flow_runs_on_the_start_s_project_and_another_listed_project_is_refused_by_folder_or_name(self):
+        _, structured, is_error = calls.result_of("show-flow", {}, self.http)
+        self.assertFalse(is_error, structured)
+        for given in (str(self.other), store.find_listed_name(self.other)):
+            with self.subTest(given=given):
+                refused = self.refusal("show-flow", {"project": given})
+                self.assertEqual((refused["sentence"], refused["fix"]), (self.OTHER % "show-flow", self.FIX))
+
+    def test_check_firmware_on_another_listed_project_is_refused_before_any_program_starts(self):
+        started, original = [], outside.subprocess.run
+        outside.subprocess.run = lambda command, **options: started.append(command) or subprocess.CompletedProcess(command, 0, "", "")
+        try:
+            refused = self.refusal("check-firmware", {"project": str(self.other)})
+            self.assertEqual(started, [])
+            calls.result_of("check-firmware", {}, self.http)
+        finally:
+            outside.subprocess.run = original
+        self.assertEqual(refused["sentence"], self.OTHER % "check-firmware")
+        self.assertTrue(started)  # the start's own project runs, so the counter counts
+
+    def test_a_write_to_another_listed_project_is_refused_and_its_tree_stays(self):
+        before = {each: each.read_bytes() for each in self.other.rglob("*") if each.is_file()}
+        refused = self.refusal("edit-layout", {"project": str(self.other), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"})
+        self.assertEqual(refused["sentence"], self.OTHER % "edit-layout")
+        self.refusal("needs-set", {"project_and_items": [str(self.other), [{"id": "soil", "does": "sense", "what": "soil-moisture"}]]})  # token 0 is the server's
+        self.assertEqual({each: each.read_bytes() for each in self.other.rglob("*") if each.is_file()}, before)
+
+    def test_a_folder_outside_with_or_without_requirements_gets_the_same_refusal(self):
+        bare, built = Path(self.store.name) / "bare", Path(self.store.name) / "built"
+        bare.mkdir()
+        shutil.copytree(GOLDEN, built)
+        for name in ("show-flow", "check-firmware", "requirements", "edit-layout"):
+            with self.subTest(name=name):
+                said = [self.refusal(name, {"project": str(folder)}) for folder in (bare, built)]
+                self.assertEqual([(one["sentence"], one["fix"]) for one in said], [(self.OTHER % name, self.FIX)] * 2)
+
+    def test_a_relative_project_is_refused_and_its_fix_names_no_folder(self):
+        for given in ("x/../..", "q/../q"):
+            with self.subTest(given=given):
+                refused = self.refusal("show-flow", {"project": given})
+                self.assertEqual(refused["fix"], self.FIX)
+                self.assertNotIn(str(self.other), json.dumps(refused))
+
+    def test_a_micropython_outside_the_project_is_refused(self):
+        refused = self.refusal("flash-image", {"micropython": str(Path(self.store.name) / "firmware.bin")})
+        self.assertEqual(refused["sentence"], "flash-image: `micropython` lies outside the project that this server serves")
+
+    def test_yes_to_is_an_unknown_key_and_deploy_stays_its_dry_run(self):
+        self.assertIsNone(calls.policy(make_policy=self.http).replies_of({"yes_to": "look.read_board.x"}))
+        _, structured, is_error = calls.result_of("look", {"yes_to": "look.read_board.x"}, self.http)
+        self.assertTrue(is_error)
+        self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
+        self.assertIn("yes_to", json.dumps(structured["unchecked"]))
+        self.assertIn("erases ALL of the board's flash", self.refusal("deploy", {})["sentence"])
+
+    def test_no_tool_lists_a_project_or_the_page_s_meta_and_deploy_and_reply_stay_http_s(self):
+        tools = {tool["name"]: tool for tool in calls.listed(self.http)}
+        for name, tool in tools.items():
+            with self.subTest(name=name):
+                self.assertNotIn("project", tool["inputSchema"]["properties"])
+                self.assertNotIn("project", tool["inputSchema"].get("required", []))
+                self.assertFalse([key for key in tool.get("_meta", {}) if key.startswith("spark/")])
+        self.assertNotIn("PROJECT", tools["pick"]["inputSchema"]["properties"]["project_and_picks"]["metavar"])
+        self.assertIs(tools["deploy"]["inputSchema"]["properties"]["dry_run"]["const"], True)
+        self.assertNotIn("reply", tools["requirements"]["inputSchema"]["properties"])
 
 
 class TheFirmwareOnTheWebTest(ScratchStore):
@@ -2830,45 +2967,89 @@ class TheFirmwareOnTheWebTest(ScratchStore):
         self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
 
 
-class WebProjectTest(ScratchStore):
-    """P1687 fix pass, P1842: the one project of a `--web` start, with no SDK: resolved once, a spark project (its brief or requirements.json), no shared place, and on the store's list (decision 15)."""
+class ProjectsInViewTest(ScratchStore):
+    """P1943: over one project (`--http`, `--online`, `--web`) the tools read and list only that project; over stdio, every listed project."""
+
+    LINK = {"items": [{"entry": "x", "label": "X", "count": 1, "is": {"part": "only-in-q"}}], "dry_run": True}
+
+    def setUp(self):
+        super().setUp()
+        self.project, self.other = Path(self.store.name) / "p", Path(self.store.name) / "q"
+        for folder in (self.project, self.other):
+            shutil.copytree(GOLDEN, folder)
+        (self.other / "parts").mkdir(exist_ok=True)
+        (self.other / "parts" / "only-in-q.json").write_text(json.dumps({"id": "only-in-q", "name": "a part only q holds", "kind": "sensor"}))
+        (Path(self.store.name) / "projects.json").write_text(json.dumps({"p": str(self.project.resolve()), "q": str(self.other.resolve())}))
+
+    def one_project_policies(self):
+        return calls.HttpPolicy(str(self.project)), calls.WebPolicy(str(self.project))
+
+    def test_list_projects_gives_the_one_project_over_one_project_and_every_one_over_stdio(self):
+        for make_policy in self.one_project_policies():
+            _, structured, is_error = calls.result_of("list-projects", {}, make_policy)
+            self.assertEqual((is_error, [row["name"] for row in structured["data"]["projects"]]), (False, ["p"]), type(make_policy).__name__)
+        _, structured, _ = calls.result_of("list-projects", {})
+        self.assertEqual([row["name"] for row in structured["data"]["projects"]], ["p", "q"])
+
+    def test_drawer_set_links_no_record_of_another_project_over_one_project_and_does_over_stdio(self):
+        for make_policy in self.one_project_policies():
+            _, structured, _ = calls.result_of("drawer-set", self.LINK, make_policy)
+            self.assertEqual(structured["data"]["changes"], [], type(make_policy).__name__)
+            self.assertIn('no record called {"part": "only-in-q"}', structured["problems"][0]["sentence"])
+        _, structured, _ = calls.result_of("drawer-set", dict(self.LINK, project=str(self.project)))
+        self.assertEqual((structured["status"], structured["data"]["changes"][0]["entry"]), ("ok", "x"))
+
+    def test_every_linkable_reader_sees_one_project_and_the_list_s_writers_still_read_the_whole_list(self):
+        from spark.records import project_view, store
+        from spark.sourcing import drawer
+        with project_view.only_project(self.project / "boards" / ".."):
+            self.assertNotIn("q", {where for _, _, where, _ in drawer.linkable(self.project)})
+            self.assertEqual(sorted(store.projects()), ["p", "q"])
+        self.assertIn(("part", "only-in-q", "q"), {row[:3] for row in drawer.linkable(self.project)})
+
+
+class OneProjectTest(ScratchStore):
+    """P1687 fix pass, P1842, P1943: the one project of a `--web`, `--http` or `--online` start, with no SDK: resolved once, a spark project (its brief or requirements.json), no shared place, and on the store's list (decision 15)."""
 
     def test_no_folder_a_bare_folder_a_shared_place_and_an_unlisted_project_are_refused_and_a_listed_one_starts(self):
-        from spark_mcp.http_settings import NO_SPARK_PROJECT, WebProject
+        from spark_mcp.http_settings import OneProject
         project = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, project)
         bare = Path(self.store.name) / "bare"
         bare.mkdir()
-        self.assertIn("for example: --web --project <folder>", WebProject(None).refusal())
+        for flag in ("--web", "--http", "--online"):
+            self.assertEqual(OneProject(None, flag).refusal(), "%s needs --project: the folder of a spark project, one that init_project.py set up, "
+                             "for example: %s --project <folder>" % (flag, flag))
         init_line = "%s --project %s" % (CHECKOUT / "scripts" / "init_project.py", bare.resolve())
-        self.assertEqual(WebProject(str(bare)).refusal(), NO_SPARK_PROJECT % init_line)
-        refusal = WebProject(str(project / "boards" / "..")).refusal()
+        self.assertEqual(OneProject(str(bare), "--web").refusal(), "--web: the --project folder is no spark project yet: it holds no .spark/project.json "
+                         "and no requirements.json. Set it up with: " + init_line)
+        refusal = OneProject(str(project / "boards" / ".."), "--web").refusal()
         self.assertIn("init_project.py --project " + str(project.resolve()), refusal)
         (Path(self.store.name) / "projects.json").write_text(json.dumps({"p": str(project.resolve())}))
-        listed = WebProject(str(project / "boards" / ".."))
+        listed = OneProject(str(project / "boards" / ".."), "--web")
         self.assertEqual((listed.refusal(), listed.folder), (None, project.resolve()))
 
     def test_a_folder_with_only_its_brief_starts_when_listed_and_is_otherwise_the_unlisted_sentence_P1842(self):
-        from spark_mcp.http_settings import NOT_LISTED, WebProject
+        from spark_mcp.http_settings import OneProject
         project = Path(self.store.name) / "brief-only"
         (project / ".spark").mkdir(parents=True)
         (project / ".spark" / "project.json").write_text(json.dumps({"goal": "a light"}))
-        self.assertEqual(WebProject(str(project)).refusal().split(";")[0], NOT_LISTED.split(";")[0])
+        self.assertEqual(OneProject(str(project), "--online").refusal().split(";")[0], "--online: the --project folder is not on the store's list of projects")
         (Path(self.store.name) / "projects.json").write_text(json.dumps({"brief-only": str(project.resolve())}))
-        self.assertIsNone(WebProject(str(project)).refusal())
+        self.assertIsNone(OneProject(str(project), "--web").refusal())
 
     def test_a_linked_spark_folder_holds_no_brief_and_the_start_is_refused_P1842(self):
-        from spark_mcp.http_settings import WebProject
+        from spark_mcp.http_settings import OneProject
         real, project = Path(self.store.name) / "real", Path(self.store.name) / "linked"
         real.mkdir()
         project.mkdir()
         (real / "project.json").write_text("{}")
         (project / ".spark").symlink_to(real)
         (Path(self.store.name) / "projects.json").write_text(json.dumps({"linked": str(project.resolve())}))
-        self.assertIn("no spark project yet", WebProject(str(project)).refusal())
+        self.assertIn("no spark project yet", OneProject(str(project), "--web").refusal())
 
     def test_the_home_folder_a_folder_above_it_the_store_and_the_checkout_are_refused_P1842(self):
-        from spark_mcp.http_settings import WebProject
+        from spark_mcp.http_settings import OneProject
         elsewhere = tempfile.TemporaryDirectory()  # a home that is not the store's folder or inside it
         self.addCleanup(elsewhere.cleanup)
         home = Path(elsewhere.name).resolve() / "home"
@@ -2876,13 +3057,13 @@ class WebProjectTest(ScratchStore):
         with mock.patch.dict(os.environ, {"HOME": str(home)}):
             for given in (home, home.parent, Path(self.store.name), CHECKOUT, CHECKOUT.parent):
                 with self.subTest(given=str(given)):
-                    self.assertIn("no one project's folder", WebProject(str(given)).refusal())
-                    self.assertIn("or make one with: %s --project '<new folder>'" % (CHECKOUT / "scripts" / "init_project.py"), WebProject(str(given)).refusal())
-            self.assertNotIn("no one project's folder", WebProject(str(home / "work")).refusal())
+                    self.assertIn("no one project's folder", OneProject(str(given), "--web").refusal())
+                    self.assertIn("or make one with: %s --project '<new folder>'" % (CHECKOUT / "scripts" / "init_project.py"), OneProject(str(given), "--web").refusal())
+            self.assertNotIn("no one project's folder", OneProject(str(home / "work"), "--web").refusal())
             upper = Path(str(home).upper())  # a path in another case: one folder on a case-insensitive file system
             if upper.exists():
                 with self.subTest(given=str(upper)):
-                    self.assertIn("no one project's folder", WebProject(str(upper)).refusal())
+                    self.assertIn("no one project's folder", OneProject(str(upper), "--web").refusal())
 
 
 class WebOnABriefOnlyProjectTest(ScratchStore):
