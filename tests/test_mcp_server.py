@@ -2915,6 +2915,17 @@ class TheFirmwareOnTheWebTest(ScratchStore):
         self.assertEqual(self.pressed("show-flow-not-served", where), (False, {}))
         self.assertEqual(self.pressed("deploy", where + ["--bad-flag"]), (False, {}))
 
+    def test_the_page_gets_the_needs_step_for_a_pick_with_a_part_still_to_fill_in_P1854(self):
+        """P1854: the page has no line to paste for `pick NEED=<part>`, so its answer holds the needs step; a pick of a real part stays."""
+        step = {"op": "pick", "argv": ["--pick", str(self.project), "soil=<part>"], "why": "w", "effects": ["reads", "writes"],
+                "needs_yes": False, "needs_person": True}
+        real = dict(step, argv=["--pick", str(self.project), "soil=x-many"])
+        said = calls.policy(make_policy=self.web).for_host({"op": "show-flow", "next": [step, real]})["next"]
+        self.assertEqual([(one["op"], one["argv"], one["effects"], one.get("label"), one["pressable"], one.get("needs_person")) for one in said],
+                         [("needs", ["--needs", str(self.project)], ["reads"], "Show the needs", True, None),
+                          ("pick", real["argv"], ["reads", "writes"], None, True, True)])
+        self.assertEqual(calls.policy().for_host({"op": "show-flow", "next": [step]})["next"], [step])  # stdio keeps the pick for Claude
+
     def test_flash_image_lists_no_files_or_output_and_its_meta_says_the_fills(self):
         tool = self.tools()["flash-image"]
         for dest in ("files", "output"):

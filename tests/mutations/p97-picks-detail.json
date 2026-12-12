@@ -122,20 +122,20 @@
  {
   "file": "scripts/spark/design/needs.py",
   "name": "a pick nobody owns is not said to be to get",
-  "find": "            notes.append(\"%s: to get — known, not owned\" % key)\n",
+  "find": "            notes.append(PickNote(\"%s\", key, drawer.part_name(key, paths, entries), \"to get — known, not owned\"))\n",
   "replace": "            pass\n"
  },
  {
   "file": "scripts/spark/design/needs.py",
   "name": "every pick is said to be maybe owned",
-  "find": "notes += [\"%s: maybe owned — check the drawer first\" % key] if unsure else []",
-  "replace": "notes += [\"%s: maybe owned — check the drawer first\" % key]"
+  "find": "notes += [PickNote(\"%s\", key, part, \"maybe owned — check the drawer first\")] if unsure else []",
+  "replace": "notes += [PickNote(\"%s\", key, part, \"maybe owned — check the drawer first\")]"
  },
  {
   "file": "scripts/spark/design/needs.py",
   "name": "every pick is said to have an unknown count",
-  "find": "notes += [\"%s: count unknown — check the drawer\" % key] if owned == \"unknown\" else []",
-  "replace": "notes += [\"%s: count unknown — check the drawer\" % key]"
+  "find": "notes += [PickNote(\"%s\", key, part, \"count unknown — check the drawer\")] if owned == \"unknown\" else []",
+  "replace": "notes += [PickNote(\"%s\", key, part, \"count unknown — check the drawer\")]"
  },
  {
   "file": "scripts/spark/design/needs.py",

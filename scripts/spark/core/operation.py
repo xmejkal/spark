@@ -174,6 +174,13 @@ class Operation:
         be empty. The base: none."""
         return {}
 
+    @classmethod
+    def for_page(cls, envelope):
+        """This Operation's answer `envelope` for a page (P1854): without what a person there cannot use, where a word beside the chat's
+        (`host_words`) is not enough. The `--web` host calls it on its own answer, so the core's answer keeps what Claude and the CLI act on.
+        The base: as it is."""
+        return envelope
+
     def step_refusal(self, values):
         """`(sentence, fix)` for a call whose `values` are not the flow's own step of this Operation (`offer_steps`), or None. The
         frontend that serves one project asks it. The base refuses a value for any dest of `unset_in_step`, which that frontend never takes."""

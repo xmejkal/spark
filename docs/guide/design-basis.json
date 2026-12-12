@@ -706,6 +706,8 @@
     "unexplained",
     "remove_key",
     "remove_question_on_page",
+    "part_names",
+    "parts_grow_on_page",
     "previous",
     "fingerprint"
    ],
