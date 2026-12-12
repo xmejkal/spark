@@ -80,6 +80,7 @@ export function resistor(bands: string[], span: number, s: Lengths): Group {
     add(g, new CylinderGeometry(r, r, mm.band_width_mm, 48, 1, true).rotateZ(-Math.PI / 2), gloss(colour), centers[i], y, 0);
   });
   for (const side of [-1, 1]) {
+    // a look choice, no datasheet's: each lead bends by its own diameter. No span gives NaN (the refuter's 2.54 to 15.24 runs)
     wire(g, [V(side * half, y, 0), V((side * span) / 2, y, 0), V((side * span) / 2, 0, 0)], mm.lead_diameter_mm / 2, mm.lead_diameter_mm, LEG());
   }
   return g;
