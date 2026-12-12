@@ -11,18 +11,11 @@ read once more here (`guide.image_fact`): `guide_of` keeps its own inside, and e
 NextStep holds plain values only, so an event can carry it later.
 """
 
-from pathlib import Path
-
-from spark.bench.board_envelope import look_step
-from spark.bench.image_evidence import NO_SIMULATION_FLAG, evidence_for
 from spark.build.project_init import init_step
 from spark.checks.check_design import design_step
-from spark.core.operation import READS, RUNS
-from spark.core.result import NextStep
 from spark.firmware.firmware_check import check_step
+from spark.firmware.free_path import look_first_step, steps_after_checks
 from spark.firmware.firmware_scenario import paid_run_step, scenario_names
-from spark.firmware.image_builder import image_step
-from spark.firmware.scenario_run import image_in_sim
 from spark.flow import checks_reading, flow_codes
 from spark.flow.guide import gives_free_steps, image_fact
 from spark.flow.offer_steps import FREE_CHECK_WHY, build_step, picks_step, whole
@@ -37,9 +30,6 @@ PIN_NAMES_WHY = ("The pin names changed. Claude runs the free checks: the import
 #: Why each free step is the simulate's first step (P1738): the free path to the look, with no simulation. None of them spends a minute or touches a board.
 FREE_DESIGN_WHY = ("The design checks first: they compare the built circuit with the facts of the board, its parts and the project's rules. "
                    "They cost nothing and touch no board.")
-FREE_IMAGE_WHY = "Make the flash image of firmware/ as it is now. It costs nothing and touches no board."
-FREE_DRY_RUN_WHY = ("The deploy's dry run with no simulation: it reads, and it runs the compile check of firmware/ here. It checks the plan "
-                    "before the board is plugged in, and flashes nothing.")
 #: The scenario a step names while there is none (`firmware_scenario.scenario_names` finds the scenarios).
 SCENARIO_PLACEHOLDER = "sim/scenarios/<name>.scenario.yaml"
 #: The answers file the brief step names: Claude writes the must lines the person agreed to there, outside any repository.
@@ -63,13 +53,6 @@ def scenario_steps(project):
     return [paid_run_step(project, name, why) for name in found or [SCENARIO_PLACEHOLDER]]
 
 
-def look_first_step(project, no_simulation):
-    """The deploy's first step, the look (`board_envelope.look_step`), with --no-simulation when no simulation tested
-    the image. The person wires the board and plugs it into USB first, so it needs the person."""
-    return NextStep(**look_step(whole(project), None, evidence_for(whole(project), no_simulation, False), flow_codes.LOOK_WHY,
-                                needs_person=True))
-
-
 def free_steps(project, fact):
     """The design checks first (`checks_reading.design_step_first`, P1795, P1827): with no current check-design record, and after a problem or a check that
     could not look until the free checks of the firmware pass; then `firmware_free_steps`."""
@@ -78,21 +61,11 @@ def free_steps(project, fact):
 
 
 def firmware_free_steps(project, fact):
-    """The free steps on the way to the look, with no simulation (P1738): the free checks while no current record says ok, else the
-    image while the sim/ folder holds none or `fact` says the firmware changed after it, else the look with --no-simulation, then the deploy's
-    dry run with --no-simulation (it reads and runs the compile check). A dry run writes no record, so once the checks and the image stand
-    the look comes first: the home would offer the same dry run again after it passed. [] when the image's place cannot be read."""
+    """The free steps on the way to the look, with no simulation (P1738): the free checks while no current record says ok, else
+    `free_path.steps_after_checks`, with `fact` saying whether the firmware changed after the image."""
     if not checks_reading.is_current_ok(checks_reading.read_firmware_check(project)):
         return [check_step(project, FREE_CHECK_WHY)]
-    try:
-        image = image_in_sim(Path(project) / "sim")
-    except (ValueError, OSError):  # a firmware line that cannot be read: the build or the simulate says so
-        return []
-    if not image.is_file() or fact == flow_codes.IMAGE_OLDER:
-        return [image_step(project, image, FREE_IMAGE_WHY)]
-    return [look_first_step(project, True),
-            NextStep("deploy", ["--project", str(Path(project).absolute()), NO_SIMULATION_FLAG, "--dry-run"], FREE_DRY_RUN_WHY,
-                     (READS, RUNS), False, None, store.read_given_env())]
+    return steps_after_checks(project, fact == flow_codes.IMAGE_OLDER)
 
 
 def simulate_steps(project, phase, guide=None):

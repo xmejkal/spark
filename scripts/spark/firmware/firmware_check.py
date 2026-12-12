@@ -10,11 +10,12 @@ the page read. No gate reads it, so it blocks no deploy: the deploy reads the lo
 from pathlib import Path
 
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, RUNS, WRITES, Operation
-from spark.core.outcomes import COULD_NOT_RUN, NONE_RECORDED, NOT_CHECKED, PROBLEMS, RECORDED
+from spark.core.outcomes import COULD_NOT_RUN, NONE_RECORDED, NOT_CHECKED, OK, PROBLEMS, RECORDED
 from spark.core.result import Finding, NextStep, OperationResult
 from spark.core.text_guards import printable
 from spark.core.zone_time import stamp
 from spark.firmware import firmware_codes
+from spark.firmware.free_path import step_after_check
 from spark.firmware.import_probe import IMPORT_TIMEOUT_S, IMPORTED, look
 from spark.firmware.own_tests import OWN_TESTS_TIMEOUT_S, TESTS_FOLDER, UnittestReader
 from spark.firmware.pin_map_uses import PIN_MAP_PATH, PinMapUses, no_map_sentence
@@ -36,7 +37,8 @@ FIRMWARE_SUBJECT = "firmware"
 DETAILS = """It needs no sim/, no board and no token. It writes one file, .spark/check-firmware.json, the check record that
 `flow.py show` and the page read: the status, the counts, the result lines, the time and the sha256 of each file
 under firmware/ and tests/ (the secrets files left out), kept only when firmware/ is there. No gate reads it, so it
-blocks no deploy. When the project has a page.html, it writes that page again.
+blocks no deploy. When the project has a page.html, it writes that page again. After an ok check of an image that no
+run tested or failed on, `next` names the one next step: the image, or the look with --no-simulation.
 
 The import check imports each PROJECT/firmware/*.py and each package there (a folder holding __init__.py) except the boot
 files, main.py and boot.py. PROJECT defaults to `.`. Each import is a process of its own, with spark's machine stand-in first
@@ -133,7 +135,8 @@ class CheckFirmware(Operation):
         result = OperationResult(data, findings, lines=self.module_lines(modules) + kept_lines,
                                  assumptions=pins.assumptions() or None)
         saved = self.keep(project, result, kept_lines, outside)  # the record first: it keeps facts, never the page's words
-        return saved._replace(data=dict(saved.data, pin_map=dict(saved.data["pin_map"], **pins.page_words())))
+        following = step_after_check(project) if saved.status() == OK else []  # P1854: the check screen's next button
+        return saved._replace(data=dict(saved.data, pin_map=dict(saved.data["pin_map"], **pins.page_words())), next=following)
 
     def keep(self, project, result, kept_lines, outside):
         """`result` with `data.written`, after its check record is saved (P1209): its status, the data of KEPT_KEYS and
