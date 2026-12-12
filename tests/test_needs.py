@@ -29,6 +29,8 @@ from spark.design import loader  # noqa: E402
 from spark.sourcing import drawer  # noqa: E402
 from spark.design import board_components  # noqa: E402
 from spark.design import needs  # noqa: E402
+from spark.design import match_needs  # noqa: E402
+from spark.design import pick_parts  # noqa: E402
 from spark.design import need_requirements  # noqa: E402
 import parts  # noqa: E402
 from spark.records import record_kind  # noqa: E402
@@ -1896,6 +1898,8 @@ class ThePicksTest(unittest.TestCase):
         self.assertIn("--pick %s soil=x-other --owned N" % self.project, question["command"])
         text = self.text(["--pick", str(self.project), "soil=x-other", "--dry-run"])
         self.assertIn(question["sentence"], text)
+        [asked] = [one["owned_question"] for one in pick_parts.names_for_page(dry, self.project)["data"]["picks"] if one["need"] == "soil"]
+        self.assertEqual((asked["sentence"].startswith("Do you own A gas sensor? "), asked["command"]), (True, question["command"]))  # P1854: no id on the page
         answered, _ = run(["--pick", str(self.project), "soil=x-other", "--owned", "2", "--dry-run"])
         written, _ = run(["--pick", str(self.project), "soil=x-other"])
         self.assertNotIn("owned_question", json.dumps([answered["data"]["picks"], written["data"]["picks"]]))
@@ -2161,6 +2165,37 @@ class TheBoardsLimitsNoteTest(unittest.TestCase):
         self.assertEqual(self.matched("press", "firebeetle2-esp32s3")["limits"], [self.NOT_KEPT, self.WIRED_BUTTON])
         said, _ = run(["--pick", str(self.project), "press=firebeetle2-esp32s3", "--dry-run"])  # the drawer's one is held: the note is said all the same
         self.assertIn({"subject": "board firebeetle2-esp32s3 for press", "sentence": self.NOT_KEPT + " " + self.WIRED_BUTTON}, said["notes"])
+
+    def test_the_page_s_limits_of_a_board_leave_out_the_not_kept_note_P1854(self):
+        """P1854: the page runs no simulation, so its limits are the others; the core's answer keeps them all, and stays as it was."""
+        (self.project / ".spark" / "needs.json").write_text(json.dumps({"schema": 1, "needs": [self.NEEDS["press"]]}))
+        said, _ = run(["--match", str(self.project)])
+        before = json.dumps(said, sort_keys=True)
+        page = {c["id"]: c["limits"] for c in match_needs.limits_for_page(said)["data"]["needs"][0]["candidates"]}
+        self.assertEqual((page["firebeetle2-esp32s3"], json.dumps(said, sort_keys=True)), ([self.WIRED_BUTTON], before))
+        self.assertEqual(match_needs.limits_for_page({"data": None}), {"data": None})
+
+    def test_the_page_s_pick_notes_say_the_part_s_name_and_the_core_s_keep_the_id_P1854(self):
+        said, _ = run(["--pick", str(self.project), "press=tactile-button", "--dry-run"])
+        before = json.dumps(said, sort_keys=True)
+        name = needs.PickPlan(self.project).name_of("tactile-button")
+        page = pick_parts.names_for_page(said, self.project)["notes"]
+        self.assertTrue(any(name in (note["subject"] or "") + note["sentence"] for note in page), page)
+        self.assertNotIn("tactile-button", json.dumps(page))
+        self.assertEqual((json.dumps(said, sort_keys=True), "tactile-button" in json.dumps(said["notes"])), (before, True))
+
+    def test_the_page_s_pick_notes_rewrite_whole_tokens_only_P1854(self):
+        """P1854: an id inside a path (`parts/<id>.json`) or inside a name already put in stays as it is."""
+        self.own("lamps", "x-lamp-long", function=[{"does": "indicate", "what": "light"}])
+        self.own("buttons2", "x-button")
+        for part, name in (("x-lamp-long", "the lamp for x-button"), ("x-button", "Big button")):
+            path = self.project / "parts" / (part + ".json")
+            path.write_text(json.dumps(dict(json.loads(path.read_text()), name=name)))
+        said = {"data": {"picks": [{"pick": [{"a": "x-lamp-long"}, {"b": "x-button"}]}]},
+                "notes": [{"subject": "part x-lamp-long for a", "sentence": "see parts/x-button.json and x-button.json, then x-button."}]}
+        self.assertEqual(pick_parts.names_for_page(said, self.project)["notes"],
+                         [{"subject": "part the lamp for x-button for a", "sentence": "see parts/x-button.json and x-button.json, then Big button."}])
+        self.assertEqual(pick_parts.names_for_page({"data": {"picks": [{"pick": []}]}, "notes": said["notes"]}, self.project)["notes"], said["notes"])
 
     def test_a_picked_part_with_a_skip_gets_a_note_and_a_line_in_the_requirements(self):
         # P778 (walk 4 row 28): the pick and --requirements say the display's skip, in the record's words
@@ -2702,6 +2737,15 @@ class TheRequirementsFileTest(unittest.TestCase):
         self.assertEqual((code, self.written(project)), (0, {"board": "firebeetle2-esp32s3", "parts": ["led-red-5mm"],
                                                              "unserved": [{"need": "alarm", "why": "no record", "picks": ["speaker"]}]}))
         self.assertEqual(said["data"]["unplaced"], ["speaker"])
+
+    def test_the_answer_names_the_board_and_the_parts_and_says_the_added_parts_only_beside_parts_P1854(self):
+        _, project = self.project([self.BOARD, ("light", [{"part": "led-red-5mm"}])])
+        data = run(["--requirements", str(project), "--dry-run"])[0]["data"]
+        self.assertEqual(sorted(data["part_names"]), ["firebeetle2-esp32s3", "led-red-5mm"])
+        self.assertTrue(all(name and name != key for key, name in data["part_names"].items()), data["part_names"])
+        self.assertEqual(data["parts_grow_on_page"], "The build adds the small parts that the design needs, such as the resistor of an LED. The wiring steps name them.")
+        self.picking(project, [self.BOARD])
+        self.assertIsNone(run(["--requirements", str(project), "--dry-run"])[0]["data"]["parts_grow_on_page"])
 
     def test_a_pick_that_owes_facts_is_named_and_nothing_is_written(self):
         _, project = self.project([self.BOARD, ("soil", [{"part": "x-soil"}])])

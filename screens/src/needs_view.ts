@@ -266,7 +266,9 @@ export class NeedsView implements ToolView {
     const rows = showsRows(state);
     // a refused or not-ok answer is drawn from its own notes and findings, never from the rows of an older load
     const [notes, findings] = rows ? [this.notes, this.findings] : [state.answer?.notes ?? [], state.answer?.findings ? [state.answer.findings] : []];
-    if (notes.length > 0) {
+    if (notes.length > 0 && this.needs.length === 0) {
+      for (const note of notes) root.append(el("p", note, "note")); // P1854: a screen with no need holds a sentence, not a list of one bullet
+    } else if (notes.length > 0) {
       const list = el("ul", undefined, "notes");
       for (const note of notes) list.append(el("li", note));
       root.append(list);
@@ -342,7 +344,7 @@ export class NeedsView implements ToolView {
         if (c.held_by?.length) pills.append(pill(label("needsHeldBy", { x: c.held_by.join(", ") }), "red"));
         if (c.picked_for?.length) pills.append(pill(label("needsPickedFor", { x: c.picked_for.join(", ") }), "grn"));
         card.append(pick, pills);
-        for (const why of c.why ?? []) card.append(el("p", why, "why"));
+        if (screen.mode.opName) for (const why of c.why ?? []) card.append(el("p", why, "why")); // P1854: the match reasons are no words for a person
         for (const limit of c.limits ?? []) card.append(el("p", limit, "limit"));
         // P1900: on the card this need keeps to get; a part another need picks would be picked for this one
         if (c.to_get && this.selected !== null && c.picked_for?.includes(this.selected)) card.append(button(label("needsOwnedNow"), "owned-now:" + key, () => void this.haveThisPartNow(key), "owned-now"));

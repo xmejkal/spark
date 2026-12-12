@@ -12,7 +12,7 @@ from spark.design import loader
 from spark.design import power_rails
 from spark.design import footprint_emitter
 from spark.sourcing import drawer
-from spark.sourcing.part_records import broken_problems
+from spark.sourcing.part_records import broken_problems, short_name_of
 from spark.records import board_records, record_kind, records_codes, store
 from spark.records.record_kind import _parse, _problem, owes
 from spark.design.needs import as_record, read, unfiled_boards
@@ -106,6 +106,14 @@ def _name_of(entry):
     """The name an entry of `parts` gives its instance, or None."""
     name = entry.get("name") if isinstance(entry, dict) else None
     return name if isinstance(name, str) and name else None
+
+
+def part_names(project, content):
+    """{id: what a person calls it (`part_records.short_name_of`)} for the board and each part of the requirements file `content` that has a record (P1854)."""
+    known = {row[:2]: row for row in drawer.linkable(project)}
+    listed = [("board", content.get("board"))] + [("part", _part_of(entry)) for entry in content.get("parts") or []]
+    records = {key: _parse(known[kind, key][3]) for kind, key in listed if (kind, key) in known}
+    return {key: short_name_of(record) for key, record in records.items() if isinstance(record, dict)}
 
 
 def entry_label(entry):

@@ -168,6 +168,8 @@ def page_says(says):
 #: What the Wiring and Perfboard stations say before a fresh, good build (P1770), and the same on the page (P1758): no script name.
 BUILD_FIRST_SAYS = "Build the board first: show-layout draws a fresh build."
 BUILD_FIRST_ON_PAGE = "Build the board first."
+#: Why the Parts station has no press before a need is written (P1854, P1823): one sentence for the chat and the page.
+NO_NEEDS_PARTS_SAYS = "No need is written yet, so there is no part to pick."
 #: The Perfboard station (P1770): its key and name (the key is the perfboard kind's own name, which guide.py may not import:
 #: tests/test_flow.py pins the two), what it says by its name, and what it tells a person who has no perfboard in the layout record.
 PERFBOARD_STATION = ("perfboard", "Perfboard")

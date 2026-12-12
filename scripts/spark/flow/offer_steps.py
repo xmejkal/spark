@@ -72,6 +72,13 @@ def needs_step(project):
     return NextStep("needs", ["--needs", str(whole(project))], NEEDS_STEP_WHY, (READS,), False, None, store.read_given_env())
 
 
+def needs_instead(step):
+    """`step`, a pick step dict whose `<part>` someone still fills in, as the needs step of its project (P1854): a page has no line to paste for it,
+    and the needs screen is where the person picks. It keeps the project and the env that the pick holds."""
+    return dict({key: value for key, value in step.items() if key != "needs_person"}, op="needs", argv=["--needs", step["argv"][1]],
+                why=NEEDS_STEP_WHY, effects=[READS])
+
+
 def add_surface_step(project):
     """The step of add-surface on `project` with no --record (P1791): the nearest perfboard record is taken, and its dry run shows which."""
     return NextStep("add-surface", ["--project", str(whole(project))], layout_codes.ADD_WHY, (READS, WRITES), False, None, store.read_given_env())

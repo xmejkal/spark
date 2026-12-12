@@ -9,7 +9,6 @@ runner (`dry_run`); `listed_schema` lists each required path with no default."""
 import contextlib
 import getpass
 import os
-import re
 import shlex
 from collections import namedtuple
 from pathlib import Path
@@ -26,7 +25,7 @@ from spark.core.stage_progress import progress_rows
 from spark.core.host_words import on_page
 from spark.flow.list_projects import existing_projects, named_values
 from spark.flow.page_words import label_of
-from spark.core.privacy import PROJECT_PLACEHOLDER, STORE_PLACEHOLDER, forms_of
+from spark.core.privacy import PROJECT_PLACEHOLDER, STORE_PLACEHOLDER, forms_of, is_open_placeholder
 from spark.core.renderers import SCRIPTS, copy_line, script_of, shell_word
 from spark.core.result import Finding, NextStep
 from spark.records import board_records, project_view, store
@@ -64,8 +63,6 @@ TILDE_WORDS = " (a project's name, as list-projects gives it, or its folder: an 
 #: word of the refusal) the line a person runs for it in their own terminal and the arguments left out of its listing (`hidden`) and `preset`, the values whose dry run its tool's hints say (`effects_of`; a deploy's widest dry run, with `no_simulation` true, reads and runs). Each entry of a host's `dry_only` map is one.
 #: The values of an Operation's dry run that its tool's hints are read from (`effects_of`): `dry_run` true, and deploy's `no_simulation` false, its default (the dry run then only reads).
 DRY_RUN_PRESET = {"dry_run": True, "no_simulation": False}
-#: A word of a step's argv that holds a placeholder: `<part>`, `<answers.json>`, `sim/scenarios/<name>.scenario.yaml`.
-PLACEHOLDER = re.compile(r"<[^<>\s][^<>]*>")
 DryOnly = namedtuple("DryOnly", "cost line hidden preset", defaults=((), DRY_RUN_PRESET))
 #: What this server says of an Operation it serves only as its dry run, filled with its `DryOnly.cost`: the real run is the person's own decision.
 DRY_ONLY_SAYS = "Only the dry run is served here: the free checks. The real run %s, so it is the person's own decision, in their own terminal."
@@ -367,7 +364,7 @@ class WebRunPolicy(OneProjectRunPolicy):
     def for_host(self, envelope, home=None, scripts=SCRIPTS):
         """`envelope` as the page gets it: the core's `<key>_on_page` words in the place of each key (`host_words.on_page`, P1733), over the whole
         answer, and the steps with their lines (`_with_step_lines`). The page chooses no words."""
-        return on_page(self._flagged(self._with_step_lines(envelope, home, scripts)))
+        return on_page(self._flagged(self._with_step_lines(self._for_screen(envelope), home, scripts)))
 
     @staticmethod
     def _answerable(envelope):
@@ -451,14 +448,14 @@ class WebRunPolicy(OneProjectRunPolicy):
                 continue
             tokens = list(value)[1:] if argument.dest in fills and isinstance(value, list) else value  # a list place holds the project as token 0
             values[argument.dest] = [str(item) for item in tokens] if isinstance(tokens, list) else str(tokens) if isinstance(tokens, Path) else tokens
-        pressable = not step.get("needs_yes") and not any(self._is_open_placeholder(word) for word in words) \
+        pressable = not step.get("needs_yes") and not any(is_open_placeholder(word) for word in words) \
             and (op not in self.dry_only or values.get("dry_run") is True)
         return {"values": values, "pressable": pressable}
 
-    @staticmethod
-    def _is_open_placeholder(word):
-        """Whether `word` holds a `<...>` that someone still fills in: any placeholder but the mask's own (`PROJECT_PLACEHOLDER`, `STORE_PLACEHOLDER`)."""
-        return any(found not in (PROJECT_PLACEHOLDER, STORE_PLACEHOLDER) for found in PLACEHOLDER.findall(word))
+    def _for_screen(self, envelope):
+        """`envelope` as its Operation words it for a screen (`Operation.for_screen`, P1854); as it is when it names none."""
+        operation = operation_catalogue.CATALOGUE.get(envelope.get("op"))
+        return envelope if operation is None else operation.for_screen(envelope, self.project)
 
     @staticmethod
     def _quoted_commands(envelope, home):

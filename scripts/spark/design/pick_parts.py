@@ -5,6 +5,7 @@ a need that its own part serves says what a run does not test of the part (`note
 reads and hands in (`Argument.payload`).
 """
 
+import re
 from pathlib import Path
 
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
@@ -65,6 +66,32 @@ def what_a_pick_wrote(name, listed, history, events, new_keys, dry_run):
     return lines + names_your_entries("needs.json", new_keys, dry_run)
 
 
+def names_for_page(envelope, project):
+    """A `pick` answer as a page draws it (P1854): in each note, a picked id that stands as a whole token (never inside a path or another name) is the part's name (`PickPlan.name_of`), and the question whether you
+    own it (`owned_question`, P1900) names it without the id. A host applies it to its own answer: the core keeps the ids that Claude and the CLI act on."""
+    data = envelope.get("data")
+    if not isinstance(data, dict) or not data.get("picks"):
+        return envelope
+    plan = needs.PickPlan(project)
+    keys = {key for one in data["picks"] for pick in one.get("pick") or [] for key in pick.values()}
+    names = {key: plan.name_of(key) for key in keys}
+    if not names:
+        return envelope
+    # one pass, so a name put in is never read again; no `/` or `.json` beside it, so a path keeps its id
+    token = re.compile(r"(?<![\w./-])(%s)(?![\w/-]|\.\w)" % "|".join(map(re.escape, sorted(names, key=len, reverse=True))))
+
+    def named(text):
+        return token.sub(lambda found: names[found.group(1)], text)
+    notes = [dict(note, **{key: named(note[key]) for key in ("subject", "sentence") if isinstance(note.get(key), str)}) for note in envelope.get("notes") or []]
+
+    def asked(one):
+        question = one.get("owned_question")
+        if not question:
+            return one
+        return dict(one, owned_question=dict(question, sentence=question["sentence"].replace(" (%s)" % question["part"], "", 1)))
+    return dict(envelope, notes=notes, data=dict(data, picks=[asked(one) for one in data["picks"]]))
+
+
 class PickParts(AnswerOperation):
     """Operation: `pick` as parts.py answers it: each need's picks, what was reserved and released, what the pick wrote
     beyond the drawer, the notes; a refusal writes nothing."""
@@ -86,6 +113,10 @@ class PickParts(AnswerOperation):
     project_places = ("project_and_picks",)
     previewed_from = (".spark/needs.json", "store:drawer")  # P1696: the needs and the drawer's entries a pick reserves
     previewed_subject = "The needs or your drawer"
+
+    @classmethod
+    def for_screen(cls, envelope, project):
+        return names_for_page(envelope, project)
 
     def effects_of(self, values):
         return (READS,) if values["dry_run"] else self.effects

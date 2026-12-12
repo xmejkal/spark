@@ -1,6 +1,6 @@
 {
   "bun": "1.4.2",
-  "bundle": "61f2ef6b878a4d141ba0a0f2ec2ddd1abf22810c1a15847872b1812f00a4eb6d",
+  "bundle": "4a3b3298a75aa08f424f84e436c9b2c5850148b886888f7983ded50af6220e3a",
   "sources": {
     "src/add_surface_view.ts": "ee7373c1e6808ad5a06f558de4a3e74dcf6721509ffe319d41b8337f2fc2cddf",
     "src/app.ts": "520a3372d5562d01e8e1e907a521ff3ff9582e7e148d6ce560c6fccdcf626534",
@@ -27,7 +27,7 @@
     "src/keep.ts": "a29306fcc963db3b7ec989b6bea23618e16e9b480d1eb65a2309e0536ef76fb6",
     "src/look_view.ts": "20bd6c51fd0f004d8ddaa367acc5d87deafbf0241b58766c4e23922b5d81068e",
     "src/mcp_app_bridge.ts": "bd24b4fc58b42a385bf63c1c4f7be524fa2ebe0e0209604d808395fbaef4319a",
-    "src/needs_view.ts": "a9b3a2004ccb56f97ca617146788eb07575ee01a0cb4f834ed2602248bc577e1",
+    "src/needs_view.ts": "ac1260d883907fe473591fe3f62e003b262a95fa110b526213b58097cd6405a0",
     "src/operation_form.ts": "8e674b7efdab2539c33342587d4a3701aa7f0a02e1effd7c6987beefdaef116e",
     "src/operation_runner.ts": "eabd4205c281e472fa31444cd4d5fd4e31f58fb1dedbab418813ce0565be7a03",
     "src/page.ts": "303311a03b7fbdb7da88ad387f3b7d8491cb231c515647eb486c1d669a641e14",
@@ -37,7 +37,7 @@
     "src/picker.ts": "d61eb3b38debbaf3c51444dc54fbf2c5c590fd8d6db4599f70b71e67cc768e97",
     "src/player.ts": "d5dab55298c3a4b8aceeaa455a768f4c1dbc2bd088478f5e81b703cce850c642",
     "src/preview_marks.ts": "1e6997bdd82cdc88822549561a0d1114d169a1c739e7ac03ed9276163dc5fe11",
-    "src/requirements_view.ts": "e23f7fe4cae495bd76adc4aec8c3c40bce788670b46d4810861825c590b122d4",
+    "src/requirements_view.ts": "9d7faef556380c35c3578dca96142ca718f5cf298e0d7bcdb9345ba59b1c2f30",
     "src/revalidator.ts": "ec592c7f5f2a90e6e85eaaccb0a7f9591927a0bb0d4f00fc33ce873e99d9132a",
     "src/safe_svg.ts": "044fd668d494479be353eaa58bb5800db71294aa88870e989515159cfabb8243",
     "src/scenario_view.ts": "3f2945ac07edc0c90acd5a2981bef008f85bb5749be0c5d0ec8d0ae9bc821b42",
