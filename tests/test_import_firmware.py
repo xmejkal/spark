@@ -33,6 +33,7 @@ import check_firmware  # noqa: E402
 from spark.firmware import import_probe  # noqa: E402
 from spark.firmware.firmware_check import CheckFirmware  # noqa: E402
 from spark.core import outcomes  # noqa: E402
+from fakes import FakeOutsideWorld  # noqa: E402
 
 
 STAND_IN = ROOT / "scripts" / "spark" / "firmware" / "stand_in" / "machine.py"
@@ -41,6 +42,15 @@ FALLBACK = STAND_IN.parent / "fallback"
 SCRIPT = ROOT / "scripts" / "check_firmware.py"
 #: Long enough to see a loop is a loop, short enough for the suite.
 LOOP_TIMEOUT_S = 0.5
+
+
+def cut_off(looping):
+    """An OutsideWorld that gives the module `looping` LOOP_TIMEOUT_S and every other module the Operation's own timeout (P1989):
+    a busy machine never times out a module that only has to import. The detail of the cut-off module names the Operation's
+    timeout (5 s), not this one."""
+    def run(command, **options):
+        return subprocess.run(command, **(dict(options, timeout=LOOP_TIMEOUT_S) if looping in command else options))
+    return FakeOutsideWorld(run=run)
 
 
 def a_stand_in(name="machine"):
@@ -471,18 +481,19 @@ def a_project(**modules):
     return project
 
 
-def run_command(project, *flags, import_timeout_s=None):
+def run_command(project, *flags, import_timeout_s=None, outside=None):
     """check_firmware.main in this process, as (exit code, stdout); each module still imports in a process of its own. A test
-    that needs a shorter import timeout gives it as the Operation's keyword (v2-2: there is no --timeout)."""
+    that needs a shorter import timeout gives it as the Operation's keyword (v2-2: there is no --timeout), and one that needs
+    it for one module only gives an `outside` (`cut_off`)."""
     out = io.StringIO()
     operation = CheckFirmware(import_timeout_s=import_timeout_s) if import_timeout_s else None
     with contextlib.redirect_stdout(out):
-        code = check_firmware.main(["--project", str(project)] + [str(flag) for flag in flags], operation=operation)
+        code = check_firmware.main(["--project", str(project)] + [str(flag) for flag in flags], operation=operation, outside=outside)
     return code, out.getvalue()
 
 
-def answer_for(project, *flags, import_timeout_s=None):
-    code, out = run_command(project, "--json", *flags, import_timeout_s=import_timeout_s)
+def answer_for(project, *flags, import_timeout_s=None, outside=None):
+    code, out = run_command(project, "--json", *flags, import_timeout_s=import_timeout_s, outside=outside)
     return code, json.loads(out)
 
 
@@ -655,7 +666,7 @@ class TheChildGivesTimeMicroPythonsNamesTest(unittest.TestCase):
 
     def test_a_long_sleep_at_import_does_not_wait(self):
         project = a_project(slow="import time\ntime.sleep_ms(10_000)\ntime.sleep_us(10_000_000)\n")
-        _, answer = answer_for(project, import_timeout_s=LOOP_TIMEOUT_S)
+        _, answer = answer_for(project)
         self.assertEqual(module_named(answer, "slow")["status"], "imported", answer)
 
     def test_a_wait_on_ticks_ms_times_out_because_it_is_always_zero(self):
@@ -789,7 +800,7 @@ class AModuleThatFailsIsAProblemTest(unittest.TestCase):
 
     def test_a_module_that_loops_at_import_is_cut_off_and_told_to_use_a_function(self):
         project = a_project(spin="while True:\n    pass\n", pins="BUTTON = 4\n")
-        code, answer = answer_for(project, import_timeout_s=LOOP_TIMEOUT_S)
+        code, answer = answer_for(project, outside=cut_off("spin"))
         self.assertEqual(code, outcomes.EXIT_PROBLEMS, answer)
         self.assertEqual(module_named(answer, "spin")["status"], "timed out")
         self.assertIn("function that main.py calls", module_named(answer, "spin")["detail"])
@@ -823,7 +834,7 @@ class AModuleThatFailsIsAProblemTest(unittest.TestCase):
     def test_a_module_not_imported_carries_its_code_and_one_imported_carries_none(self):
         # P684 (W6-F2): an agent decides on the code, never on the detail's words
         project = a_project(light="x = 1\n", broken="raise KeyError('k')\n", spin="while True:\n    pass\n")
-        _, answer = answer_for(project, import_timeout_s=LOOP_TIMEOUT_S)
+        _, answer = answer_for(project, outside=cut_off("spin"))
         self.assertEqual([(entry["module"], entry.get("code")) for entry in answer["data"]["modules"]],
                          [("broken", "import_failed"), ("light", None), ("spin", "import_timeout")])
         self.assertEqual(sorted(module_named(answer, "broken")), ["code", "detail", "module", "status"])
