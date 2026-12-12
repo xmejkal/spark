@@ -110,7 +110,8 @@ class TheLabelsStayOffOtherWiresTest(unittest.TestCase):
         root, _ = self.covers("11b.i")
         turned = {group.get("data-step"): "rotate" in (pill_of(group).get("transform") or "")
                   for group in root.findall("svg:g[@class='wire']", NS)}
-        self.assertEqual((turned["7"], turned["8"]), (False, False))
+        # P2029: both stand turned (they were across): wires 5 and 9 bend more inside the body, and the room for a pill changed; P2039 (#2896)
+        self.assertEqual((turned["7"], turned["8"]), (True, True))
 
 
 Hole = collections.namedtuple("Hole", "x y")
