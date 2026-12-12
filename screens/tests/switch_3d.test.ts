@@ -370,3 +370,12 @@ test("P1949: paint() passes the view to drawVeil and to the 3D view, and the ren
   expect(readFileSync(join(dir, "viewer_3d.ts"), "utf8")).toContain("this.outline.selectedObjects = outlined(board, view.step);"); // P1949: the outline follows the step
   expect(readFileSync(join(dir, "viewer_3d.ts"), "utf8")).toContain("this.board = null;\n    this.outline.selectedObjects = [];"); // and a cleared board leaves nothing outlined
 });
+
+test("P2049: draw() renders the world first and the outline's ring on top, and no EffectComposer is left (a composer blended the see-through LED glass in linear light and turned it pink; bun has no GPU, so only the pictures test the colour)", () => {
+  const source = readFileSync(join(import.meta.dir, "..", "src", "viewer_3d.ts"), "utf8");
+  const draw = source.slice(source.indexOf("private draw(): void {"));
+  expect(draw.indexOf("this.renderer.render(this.world, this.camera);")).toBeGreaterThan(-1);
+  expect(draw.indexOf("this.outline.render(this.renderer,")).toBeGreaterThan(draw.indexOf("this.renderer.render(this.world, this.camera);"));
+  expect(source).not.toContain("EffectComposer");
+  expect(source).toContain("this.outline.setSize(width * this.renderer.getPixelRatio(), height * this.renderer.getPixelRatio());"); // fit() sizes the ring's buffers in device pixels
+});

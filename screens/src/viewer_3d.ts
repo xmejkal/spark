@@ -3,13 +3,10 @@
 // the plate is the scene's SVG, drawn into a canvas. `buildBoard` needs no WebGL (a bun test runs it); the renderer and the plate are
 // checked in Chrome, as viewer.ts's mount is.
 import {
-  BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, HalfFloatType, HemisphereLight, type Intersection, Mesh, MeshStandardMaterial, type Object3D, PerspectiveCamera,
-  PlaneGeometry, Raycaster, Scene as World, SRGBColorSpace, type Texture, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
+  BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, type Intersection, Mesh, MeshStandardMaterial, type Object3D, PerspectiveCamera,
+  PlaneGeometry, Raycaster, Scene as World, SRGBColorSpace, type Texture, Vector2, Vector3, WebGLRenderer, type WebGLRenderTarget,
 } from "three";
-import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutlinePass } from "three/examples/jsm/postprocessing/OutlinePass.js";
-import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
-import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { type Board3d, board3dOf, flatPartAt, type Step3d } from "./board_3d";
 import { shapeOf } from "./part_shapes_3d";
@@ -189,7 +186,6 @@ export class ThreeBoardRenderer implements Renderer3d {
   private size: [number, number] | null = null; // the board's size in mm: a show of the same size keeps the camera
   private box: number[] = [0, 0, 1, 1]; // the scene's view_box: the plate's size
   private shaped: string[] = []; // the parts drawn as shapes, which the plate leaves out
-  private readonly composer: EffectComposer;
   private readonly outline: OutlinePass;
   private shown = 0; // the number of the newest show, step or clear: an older plate that ends after it is dropped
 
@@ -207,15 +203,11 @@ export class ThreeBoardRenderer implements Renderer3d {
     sun.position.set(-60, 160, -40);
     sun.castShadow = true;
     this.world.add(sun);
-    // P1949: the outline of the step's own meshes. The composer draws only when `draw` runs (on a step, a turn or a size change), as the plain render did: about 30 ms a frame in the trial.
-    this.composer = new EffectComposer(this.renderer, new WebGLRenderTarget(1, 1, { samples: 4, type: HalfFloatType }));
-    this.composer.addPass(new RenderPass(this.world, this.camera));
+    // P1949: the outline of the step's own meshes. The plain draw runs first and the ring goes on top, so a see-through material blends the same way on every step (P2049).
     this.outline = new OutlinePass(new Vector2(1, 1), this.world, this.camera);
     Object.assign(this.outline, { edgeStrength: 10, edgeThickness: 4, edgeGlow: 0 });
     this.outline.visibleEdgeColor.set(RING);
     this.outline.hiddenEdgeColor.set(RING);
-    this.composer.addPass(this.outline);
-    this.composer.addPass(new OutputPass());
     this.controls = new OrbitControls(this.camera, canvas);
     // P1891: the board is seen from above. P1892 keeps the limit: the table under the slab is a one-sided plane, so from below nothing shows and the parts would float
     this.controls.maxPolarAngle = Math.PI / 2;
@@ -340,15 +332,15 @@ export class ThreeBoardRenderer implements Renderer3d {
     const height = Math.round(width / 1.5); // the stage's 3:2
     this.renderer.setPixelRatio(this.holder.ownerDocument.defaultView?.devicePixelRatio ?? 1);
     this.renderer.setSize(width, height, false);
-    this.composer.setPixelRatio(this.renderer.getPixelRatio());
-    this.composer.setSize(width, height);
+    this.outline.setSize(width * this.renderer.getPixelRatio(), height * this.renderer.getPixelRatio()); // the pass's buffers are in device pixels
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.draw();
   }
 
   private draw(): void {
-    if (this.outline.selectedObjects.length > 0) this.composer.render();
-    else this.renderer.render(this.world, this.camera);
+    this.renderer.render(this.world, this.camera);
+    // null buffers: the pass adds its ring onto the canvas; Pass.d.ts types them as render targets
+    if (this.outline.selectedObjects.length > 0) this.outline.render(this.renderer, null as unknown as WebGLRenderTarget, null as unknown as WebGLRenderTarget, 0, false);
   }
 }
