@@ -8,7 +8,7 @@ from spark.core.errors import SparkError
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, Operation
 from spark.core.result import OperationResult
 from spark.core.text_guards import printable
-from spark.records import store
+from spark.records import project_view, store
 from spark.records.paths_privacy import paths_privacy
 
 # --- MVP ---
@@ -65,7 +65,7 @@ class ListProjects(Operation):
 
     def run(self, *, outside):
         try:
-            listed = store.projects_in_view()
+            listed = project_view.projects_in_view()
         except store.StoreError as broken:  # a StoreError is no SparkError: the runner would crash on it
             raise SparkError("%s", str(broken), code=broken.code)
         found = existing_projects(listed)

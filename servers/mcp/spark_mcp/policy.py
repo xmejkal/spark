@@ -29,7 +29,7 @@ from spark.flow.page_words import label_of
 from spark.core.privacy import PROJECT_PLACEHOLDER, STORE_PLACEHOLDER, forms_of
 from spark.core.renderers import SCRIPTS, copy_line, script_of, shell_word
 from spark.core.result import Finding, NextStep
-from spark.records import board_records, store
+from spark.records import board_records, project_view, store
 
 from spark_mcp.tools import hints_of
 
@@ -269,7 +269,7 @@ class OneProjectRunPolicy(McpRunPolicy):
 
     def store_view(self):
         """The context of a run (P1943): over one project, the tools read and list only that project."""
-        return store.only_project(self.project)
+        return project_view.only_project(self.project)
 
     def _fills(self, operation):
         """The Operation's `fills_in` for this start's project: each place, and any path it derives from the project's files."""

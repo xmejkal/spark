@@ -2999,9 +2999,9 @@ class ProjectsInViewTest(ScratchStore):
         self.assertEqual((structured["status"], structured["data"]["changes"][0]["entry"]), ("ok", "x"))
 
     def test_every_linkable_reader_sees_one_project_and_the_list_s_writers_still_read_the_whole_list(self):
-        from spark.records import store
+        from spark.records import project_view, store
         from spark.sourcing import drawer
-        with store.only_project(self.project / "boards" / ".."):
+        with project_view.only_project(self.project / "boards" / ".."):
             self.assertNotIn("q", {where for _, _, where, _ in drawer.linkable(self.project)})
             self.assertEqual(sorted(store.projects()), ["p", "q"])
         self.assertIn(("part", "only-in-q", "q"), {row[:3] for row in drawer.linkable(self.project)})

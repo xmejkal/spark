@@ -17,6 +17,7 @@ from collections import namedtuple
 from spark.records import board_records
 from spark.records import record_kind
 from spark.sourcing import part_facts, part_records
+from spark.records import project_view
 from spark.records import records_codes
 from spark.records import store
 from spark.core.text_guards import LABEL_MAX, SURROGATE, TAGS_MAX, TEXT_MAX, clean, list_key_problems, printable
@@ -180,7 +181,7 @@ def linkable(project=None):
     """
     found = [(kind, record_id, layer, path) for kind in ("part", "board")
              for record_id, (layer, path) in find_nearest_records(kind, project).items()]
-    for name, folder in store.projects_in_view().items():
+    for name, folder in project_view.projects_in_view().items():
         found += [("part", path.stem, name, path) for path in sorted((folder / "parts").glob("*.json"))]
         found += [("board", path.stem, name, path) for path in sorted((folder / "boards").glob("*.json"))
                   if path.name not in board_records.NOT_A_BOARD]
