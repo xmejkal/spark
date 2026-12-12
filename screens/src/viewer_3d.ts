@@ -329,9 +329,9 @@ export class ThreeBoardRenderer implements Renderer3d {
       }
     });
     this.board = null;
-    this.board3d = null;
     this.outline.selectedObjects = [];
     this.size = null;
+    this.board3d = null;
   }
 
   private fit(): void {

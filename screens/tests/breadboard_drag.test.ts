@@ -410,6 +410,9 @@ describe("the shell's words of the breadboard drag", () => {
     expect(atRest("", "Drag.", "Enter.", true)).toBe("Drag.");
     expect(atRest("Picked: R1", "Drag.", "Enter.", false)).toBe("Picked: R1");
     expect(atRest("", "Drag.", "Enter.", false)).toBe("");
+    // P1953: in 3D a drag turns the board and Enter moves nothing, so only the pick shows
+    expect(atRest("Picked: R1", "Drag.", "Enter.", true, true)).toBe("Picked: R1");
+    expect(atRest("", "Drag.", "Enter.", true, true)).toBe("");
   });
   test("a perfboard keeps the trail's labels whatever it previews", () => {
     expect(dragShell(sheet, false, true)).toMatchObject({ grab: "trail grab", back: "trail back" });

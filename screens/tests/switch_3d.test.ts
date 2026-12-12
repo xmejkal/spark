@@ -62,6 +62,7 @@ const fake = (fails = false, gate?: Promise<void>) => {
     reset: () => void calls.push("reset"),
     zoom: (factor) => void calls.push("zoom " + factor),
     clear: () => void calls.push("clear"),
+    partAt: () => null,
   };
   return { renderer, calls, views };
 };
@@ -72,13 +73,30 @@ const press = async (b: Button) => {
   await b.onclick!();
   await settle();
 };
-const wire = (parts: ReturnType<typeof shell>, scene: Scene, shown: Preview | null, renderer: Renderer3d, canDraw = true) =>
-  wireSwitch3d(parts as unknown as Switch3d, scene, shown, renderer, () => canDraw, view);
+const wire = (parts: ReturnType<typeof shell>, scene: Scene, shown: Preview | null, renderer: Renderer3d, canDraw = true, switched?: () => void) =>
+  wireSwitch3d(parts as unknown as Switch3d, scene, shown, renderer, () => canDraw, view, switched);
 // the scene's own view of the step, for a scene other than the fixture
 const wireOwn = (parts: ReturnType<typeof shell>, scene: Scene) =>
   wireSwitch3d(parts as unknown as Switch3d, scene, null, fake().renderer, () => true, () => ({ step: step3dAt(scene, at, false, 9), picture: {} as Element, line: `Step ${at} of 9` }));
 
 describe("wireSwitch3d", () => {
+  test("P1953: a press on 3D and a press on 2D each call switched", async () => {
+    const parts = shell();
+    const seen: string[] = [];
+    wire(parts, breadboard, null, fake().renderer, true, () => void seen.push(parts.body.attributes["data-view3d"] ?? "off"));
+    await press(parts.on);
+    await press(parts.off);
+    expect(seen).toEqual(["on", "off"]);
+  });
+
+  test("P1953: wired with 3D on and a scene with no 3D, it calls switched at once and does not throw", () => {
+    const parts = shell();
+    parts.on.setAttribute("aria-pressed", "true");
+    let calls = 0;
+    expect(() => wire(parts, perfboard, null, fake().renderer, true, () => void calls++)).not.toThrow();
+    expect(calls).toBe(1);
+  });
+
   test("a breadboard with no preview shows the switch, both buttons free", () => {
     const parts = shell();
     wire(parts, breadboard, null, fake().renderer);
