@@ -16,3 +16,4 @@ only. This file holds the acted, raised and rejected findings only (rules.md). 2
 | 8 | Steps 2 to 4 (`BoardReadStore`, the saved copy shared by the gate and `board.py`, the drop after a write) and council items 3, 5, 6, 7, 8 | coordinator's scope cut | raised | P2031 #2883, which waits for Step 1's numbers |
 | 9 | the card's "one shared read" line | coordinator's scope cut | raised | P2031 #2883 |
 | 10 | `_gate()`'s `whole` answer is now read nowhere (council item 7) | council item 7 | raised | P2031 #2883; kept here as `_whole` so this PR stays a Step 1 change |
+| 11 | `how-spark-is-made.md` names `gh pr list --state merged` and `gh issue list --state all` | build | rejected | that table records how the counts of 2026-12-01 were measured; it is history, not an instruction to run them. The REST forms are in the skill and developing.md |
