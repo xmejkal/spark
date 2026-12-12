@@ -82,7 +82,7 @@ class BreadboardJsonScene:
                    "title": BREADBOARD.capitalize()}  # the make of the person's board is not known: its kind names it (P1545)
         shape = SceneLayout(layout.geometry.surface, layout.parts, layout.jumpers) if layout else None
         data = self.scene.render(surface, shape, steps, find_put_in_steps(steps) if layout else {}, all_holes)
-        for part in data["parts"] or ():  # P2037: the core picks each part's 3D body, and says why one lies flat
+        for part in data["parts"] or []:  # P2037: the core picks each part's 3D body, and says why one lies flat (a stopped plan: no parts)
             part["body"] = part_bodies.body_of(part)
         if layout:
             self._allowed(data["joins"], layout)

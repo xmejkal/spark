@@ -19,7 +19,7 @@ from spark.layout.show_layout import ShowLayout
 VERBS = {"show": ShowLayout, "edit": EditLayout, "add": AddSurface, "undo": UndoLayoutEdit, "redo": RedoLayoutEdit}
 
 EPILOG = """Verbs: {show,edit,add,undo,redo}, show by default. With --json it prints one envelope (docs/guide/agents/layout.md). show
-reads the project and writes nothing. edit, add, undo and redo write one file, .spark/layout-edits.json, the layout record: run
+reads the project and writes nothing; its text view gives each breadboard part's 3D body, or why it lies flat. edit, add, undo and redo write one file, .spark/layout-edits.json, the layout record: run
 them with --dry-run first, which writes nothing, and its next is the exact write. edit moves a part (--part, --pin, --hole, --turn) or a join (--join one or two ends, --holes two holes: a jumper on a breadboard, which a perfboard does not keep yet) and --clear puts one or every one back. undo puts the surface back as it was before its newest kept edit, and redo puts an undone edit forward again (20 kept edits deep for each surface; a new edit drops what was undone). add puts a board of holes in the
 record as a surface (a perfboard, from its part record's id), and show --surface ID then draws it. show, edit, undo and redo take --trail-spacing
 (close, one-free-pad or strict) for a perfboard surface: how far its solder trails keep from another net's, for this run only; a breadboard refuses it. They take --track-routing

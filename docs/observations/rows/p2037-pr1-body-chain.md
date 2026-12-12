@@ -1,0 +1,41 @@
+# P2037 PR 1: the core picks each body: rows
+
+Card: [P2037 #2894](https://github.com/xmejkal/spark/issues/2894). The design's PR 1 rows, the plan council of PR 1 (the
+everyday lens L1 to L11, the architecture lens A1 to A9, the refuter last), then the build. This file holds the acted,
+raised and rejected findings only. 2026-12-12.
+
+| # | claim | source | status | evidence / where it went |
+| --- | --- | --- | --- | --- |
+| 1 | A1: the core picks the body, with declines | design | acted | `breadboard/part_bodies.py`: `FamilyBodyMaker` behind `PictureMakerChain`, `body_of` writes `{made_by, declines}` |
+| 2 | A2: `FAMILY_BODIES`, with the lens colour and ohms rules | design | acted | `FAMILY_BODIES`, `LENS_COLORS`; the ohms rule is `part_families.ohms_of` and `PartFamily.bands` (row 6) |
+| 3 | A9, U5, R15: no `FrameBudget` seam; the cap and the drop while turning | design | acted | `viewer_3d.ts` `MAX_PIXEL_RATIO`, `pixelRatioOf`; checked in the built-in browser |
+| 4 | U8, A14: the sentence for a part with no body comes from the core | design | acted | `part_bodies.FLAT_WORDS` and `body_notes`; the shells drop `data-unknown` |
+| 5 | U9: one line per part in the CLI's text; A12: the names | design | acted | `show_layout.BODY_LINE`; the names of the plan's section 9 |
+| 6 | A2 (plan): `holds_ohms` is a third ohms rule | arch lens, refuter | acted | `ohms_of` then `ResistorColorCode.bands`; `family.bands` carries names; `bandsOf`, `CODE`, `GOLD`, `SUFFIX` leave TS |
+| 7 | A7: the drop while turning reallocates buffers on each wheel tick and click | arch lens, refuter | acted | the ratio drops on a `change` while a pointer is down; a refit only when the ratio changes |
+| 8 | A1 (plan): `familyLook` can still return null | arch lens, refuter | acted | `familyLook` never returns null; `TheBodyRuleIsOnePlaceTest` pins the families, `LENSES`, `BAND_COLOURS` and `BODIES` |
+| 9 | A6: drop the `made_by` enum | arch lens | acted | `{"type": ["string", "null"]}`; the contract test pins `BODY_MAKERS` against `BODIES` |
+| 10 | A5, L3: write what fills `declines[].missing` and where `made_by` is None | arch lens, everyday lens | acted | the sizes that fail or the one parameter field; `[]` for the pins, no family, an unknown family and a pair |
+| 11 | A8, L8: missing rows (a bool, a string, the empty list, an unknown family, the perfboard's null, the reader's refusals) | arch lens, everyday lens | acted | `test_part_bodies`, `test_perfboard_kind`, `scene.test.ts`; mutation rows `p2037-pr1-body-chain.json` |
+| 12 | A9 (plan): `{parts}` once in each note's words | arch lens | acted | an assert in `test_part_bodies` and the `body_notes` row of `layout.md` |
+| 13 | L1: a sketch of `FamilyBodyMaker.make` | everyday lens | acted | built as sketched |
+| 14 | L4: the ohms rule in its own commit | everyday lens | acted | step 1 |
+| 15 | L5: the wheel zoom also drops the ratio | everyday lens | acted | through A7: a wheel tick and a click keep the ratio (checked in the browser) |
+| 16 | L6: no test pins the flat words | everyday lens | acted | `test_part_bodies` pins `FLAT_WORDS` to the literal the shells held |
+| 17 | L7: the help text written once | everyday lens, refuter | acted | `ShowLayout.details` names `body` and `body_notes`; the layout.py epilog one sentence |
+| 18 | refuter 9: a stopped plan has `data["parts"]` None | refuter | acted | the loop reads `data["parts"] or []`; `test_breadboard_kind` checks a stopped plan |
+| 19 | A4: lift the chain to a neutral `MakerChain` | arch lens | rejected | the import costs nothing and an alias leaves an old form; the rename is row 25 |
+| 20 | A3: a `BodyRequest` now, for PR 2 | arch lens | rejected | the part dict holds what a maker needs; PR 2 adds `record` at one call site |
+| 21 | L2: split the viewer step into four commits | everyday lens | rejected | one commit is green alone by construction |
+| 22 | L9: rename `body_notes` | everyday lens | rejected | the design's name binds; the prefix keeps it apart from the envelope's `notes` |
+| 23 | L10: `PartBody` with one field | everyday lens | rejected | kept: the chain needs a value that is not a `Decline`, and PR 2 adds its fields |
+| 24 | the 2D sheet refuses "4.7k": `family_drawings` passes the raw value to `bands` | refuter 1 | raised | card (to file): the 2D call uses `ohms_of`, under P2037 |
+| 25 | the neutral `MakerChain` rename of `PictureMakerChain` | refuter 5 | raised | card (to file): the PictureMakerChain rename |
+| 26 | `data-assumed` and `data-flat-board` have no PR in the design | plan | raised | a comment on #2894 |
+| 27 | the scene reader had to move into step 3: `scene.test.ts` checks that `sceneOf` returns every schema key, so step 3 was red without it | build | acted | `scene.ts` and its tests are in the step 3 commit; step 5 holds the viewer's use |
+| 28 | `test_show_layout` lists the keys that come with `--svg` only | build | acted | `body_notes` added to that list, as P1717 added `undrawn` |
+| 29 | `test_architecture` lists the breadboard area's modules | build | acted | `part_bodies` added |
+| 30 | p1893 row 15 (a convention wins) lost its anchor too: `family!` became `family` | build | acted | re-anchored on `familyLook`'s merge |
+| 31 | the plan's new row 15 (the board filter) is the rewritten p1889-3d-view row 10 | build | acted | not written twice |
+| 32 | the new loop `data["parts"] or ()` made the p1450-p1467 row 100's anchor occur twice | build | acted | the new loop reads `or []` |
+| 33 | `switch_3d.test.ts` "the caption names only the parts placed by the step" made its flat parts by dropping their family, which no longer lays a part flat | build | acted | its input now comes from the core's answer (`flatAs`); its assertion is unchanged |
