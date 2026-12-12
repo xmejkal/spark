@@ -180,7 +180,7 @@ _JOIN_EDIT = {"type": "object", "required": ["ends", "holes", "kept"], "properti
 
 #: The one list of the scene's keys, schema 1, as a JSON Schema: `data` of show-layout, and its `data_keys` in this
 #: order (docs/guide/agents/layout.md says what each holds). `view_box`, `svg` and `undrawn` (P1717) come only with `--svg`, `fingerprint` only on an answer with no findings. `edits` came
-#: with the layout record (P1237 L3), `join_edits` with its join edits (L4), and a join's optional `tight` with P1523, a breadboard join's optional `allowed_holes` with P1746, a part's optional `words` with P1483, a part's optional `picture` with P1450 L4 (only with `--svg`), a step's optional `spotlight` with P1549, a breadboard step's optional `holes` with P1267 (its `words` end with them), a part's optional `moves_with` with P1646, a part's optional `links` with P1540, a part's optional `label` with P1537 (a perfboard's, only with `--svg`), a surface's optional `thickness_mm` with P1891, a surface's optional `outline` with P1892 (only with `--svg`), a part's optional `family` with P1889 (`assumed` only for a family spark chose), a family's optional `sizes` and `conventions` with P1893, `fingerprint` and `history` with P1579, `before_power` with P888 (show-layout only), so the schema stays 1.
+#: with the layout record (P1237 L3), `join_edits` with its join edits (L4), and a join's optional `tight` with P1523, a breadboard join's optional `allowed_holes` with P1746, a part's optional `words` with P1483, a part's optional `picture` with P1450 L4 (only with `--svg`), a step's optional `spotlight` with P1549, a breadboard step's optional `holes` with P1267 (its `words` end with them), a part's optional `moves_with` with P1646, a part's optional `links` with P1540, a part's optional `label` with P1537 (a perfboard's, only with `--svg`), a surface's optional `thickness_mm` with P1891, a surface's optional `outline` with P1892 (only with `--svg`), a part's optional `family` with P1889 (`assumed` only for a family spark chose), a family's optional `sizes` and `conventions` with P1893, `fingerprint` and `history` with P1579, `before_power` with P888 and `finished_words` with P1854 (both show-layout only), so the schema stays 1.
 SCENE_SCHEMA = {
     "type": "object",
     "required": ["schema", "surface", "surfaces", "holes", "parts", "joins", "steps", "edits", "join_edits"],
@@ -209,6 +209,7 @@ SCENE_SCHEMA = {
             "records": {"type": "array", "items": _STRING}}},
         "history": {"type": "object", "required": ["last", "redo_last", "undo", "redo"], "properties": {  # redo_last: P1629
             "last": {"type": ["string", "null"]}, "redo_last": {"type": ["string", "null"]}, "undo": {"type": "integer"}, "redo": {"type": "integer"}}},
+        "finished_words": _STRING,  # P1854: show-layout only, on a board of more than one step
     },
 }
 # --- end MVP ---

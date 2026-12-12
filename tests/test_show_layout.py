@@ -181,6 +181,18 @@ class TheFingerprintTest(unittest.TestCase):
         self.assertEqual(list(data), [key for key in surface_kind.SCENE_SCHEMA["properties"] if key in data])
         self.assertEqual(schema_errors(data["history"], surface_kind.SCENE_SCHEMA["properties"]["history"]), [])
 
+    def test_a_board_of_more_than_one_step_says_it_is_complete(self):
+        class TwoSteps(FilesKind):
+            def scene(self, read, plan, all_holes, svg):
+                scene = super().scene(read, plan, all_holes, svg)
+                return dict(scene, steps=scene["steps"] + [{"number": 2, "words": "put in Btn"}])
+
+        data = self.shown(TwoSteps())
+        self.assertEqual(data["finished_words"],
+                         "The board is complete: 2 steps. Press Wire it step by step to wire it from step 1.")
+        self.assertEqual(schema_errors(data["finished_words"], surface_kind.SCENE_SCHEMA["properties"]["finished_words"]), [])
+        self.assertNotIn("finished_words", self.shown())  # one step: there is no step by step to press
+
     def test_the_same_inputs_give_the_same_fingerprint(self):
         self.assertEqual(self.shown()["fingerprint"], self.shown()["fingerprint"])
 
