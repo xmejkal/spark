@@ -296,4 +296,6 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --shopping-list '<project>'
 Offer it, and show its rows as a table: the count, the name, the maker and numbers, the needs, and a link per seller.
 Say no price: spark keeps none (the PO chose "Links only", 2026-12-11), and each link opens the seller's search. When the
 brief names no sellers, ask the person where they buy, local first, write `{"sellers": [...]}` in their words to a file,
-and run `sellers_step` (`init_project.py --answers FILE --dry-run`), then the same run without `--dry-run` on their yes.
+and run the list's `next` step (`init_project.py --project <project> --answers FILE --dry-run`), then the same run without
+`--dry-run` on their yes. With sellers named, `next` is the first part's `parts.py --pick … --owned N --dry-run`: run it when the
+person says the part arrived, with their N.

@@ -34,9 +34,11 @@ NEEDS_WHY = "the needs and their candidates: set them with --needs-set, then pic
 NOT_ON_LIST = "Not on this list: any resistor that the parts need, a breadboard and jumper wires. The breadboard sheet lists them after the build."
 NOT_PICKED = "Not picked yet: %s."
 UNLINKED = "%s is in your brief, and spark has no search link for it: search for the number there."
-NO_SELLERS = ("Your brief names no sellers, so no part has a link. Name where you buy, local first, with a FILE such as "
-              '{"sellers": ["laskakit", "gme"]}: init_project.py %s')
+NO_SELLERS = ("Your brief names no sellers, so no part has a link. Name where you buy, local first, in a FILE such as "
+              '{"sellers": ["laskakit", "gme"]}, and run the step below.')
 SELLERS_WHY = "name the sellers in the brief: write FILE first, and the run without --dry-run writes them on the person's yes"
+#: Why the first part's "I have N" comes next, with sellers known (the UX lens).
+ARRIVE_WHY = "when this part arrives: N is how many the person has; the dry run first"
 BY_NAME = "no number recorded: searched by its name, which finds many (parts.py --offer %s shows its size)"
 ARRIVAL = "When a part arrives, say so. " + to_get.PRESS
 
@@ -90,12 +92,23 @@ def _row_lines(row):
     return lines + [flat_line("      %s  %s", " ".join(filter(None, (link["seller"], link["number"]))), link["url"]) for link in row["links"]]
 
 
+def _next(project, listed, picked):
+    """The step after the list: with no pick, the needs; with parts to get and no sellers, the brief's sellers (a dry run);
+    with sellers, the first part's "I have N" at its pick; else none."""
+    if not picked:
+        return [step("needs", ["--needs", str(project)], NEEDS_WHY)]
+    if listed.rows and not listed.sellers:
+        return [step("init-project", ["--project", str(project), "--answers", "FILE", "--dry-run"], SELLERS_WHY, ["reads"])]
+    first = listed.rows[0] if listed.rows else None
+    return [step("pick", ["--pick", str(project), "%s=%s" % (first["needs"][0], first["part"]), "--owned", "N", "--dry-run"], ARRIVE_WHY, ["reads"])] if first else []
+
+
 class ShowShoppingList(AnswerOperation):
     """Operation: `shopping-list` as parts.py answers it: the parts to get, each with its maker, numbers and a search link per
     number and seller of the brief, and no price; a folder nobody listed is a could-not-run item with the tally's code."""
 
     name = "shopping-list"
-    data_keys = ('project', 'date', 'rows', 'sellers', 'unlinked', 'not_picked', 'not_on_list', 'line', 'remarks', 'arrival', 'sellers_step')
+    data_keys = ('project', 'date', 'rows', 'sellers', 'unlinked', 'not_picked', 'not_on_list', 'line', 'remarks', 'arrival')
     arguments = (Argument(("--shopping-list",), "project", str, HELP, metavar="PROJECT", path_token=0), COMMON_ARGUMENTS[JSON_DEST])
 
     def build_answer(self, project):
@@ -107,15 +120,12 @@ class ShowShoppingList(AnswerOperation):
         listed = ShoppingList.of(plan, project, brief_choices.sellers(project), SellerLinks.load())
         picked = any(need.get("pick") for need in plan.current)
         line = (LINE % (name, len(listed.rows), "" if len(listed.rows) == 1 else "s")) if listed.rows else NOTHING_TO_GET if picked else NOTHING_PICKED
-        argv = ["--project", str(project), "--answers", "FILE", "--dry-run"]
-        sellers_step = None if listed.sellers else step("init-project", argv, SELLERS_WHY, ["reads"])
         remarks = ([NOT_PICKED % ", ".join(listed.not_picked)] if listed.not_picked and picked else []) \
-            + [flat_line(UNLINKED, seller) for seller in listed.unlinked] + ([flat_line(NO_SELLERS, " ".join(argv))] if sellers_step and listed.rows else [])
+            + [flat_line(UNLINKED, seller) for seller in listed.unlinked] + ([NO_SELLERS] if listed.rows and not listed.sellers else [])
         arrival = ARRIVAL if listed.rows else ""
         lines = ["  " + line] + [each for row in listed.rows for each in _row_lines(row)] + (["  " + NOT_ON_LIST] if listed.rows else [])
         lines += ["  " + remark for remark in remarks] + (["  " + arrival] if arrival else [])
         return Answer({"project": name, "date": date.today().isoformat(), "rows": listed.rows, "sellers": listed.sellers,
                        "unlinked": listed.unlinked, "not_picked": listed.not_picked, "not_on_list": NOT_ON_LIST, "line": line,
-                       "remarks": remarks, "arrival": arrival, "sellers_step": sellers_step}, lines,
-                      next=[] if picked else [step("needs", ["--needs", str(project)], NEEDS_WHY)])
+                       "remarks": remarks, "arrival": arrival}, lines, next=_next(project, listed, picked))
 # --- end MVP ---

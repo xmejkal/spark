@@ -118,15 +118,24 @@ class TheShoppingListTest(unittest.TestCase):
         self.assertIn("nosuch is in your brief, and spark has no search link for it: search for the number there.",
                       text(["--shopping-list", str(self.project)]))
 
-    def test_a_brief_with_no_sellers_gives_no_links_and_the_dry_run_that_names_them(self):
+    def test_a_brief_with_no_sellers_gives_no_links_and_the_dry_run_that_names_them_as_the_next_step(self):
         self.sellers([])
         said = run(["--shopping-list", str(self.project)])[0]
         self.assertEqual(said["data"]["rows"][0]["links"], [])
-        self.assertEqual(said["data"]["sellers_step"]["argv"], ["--project", str(self.project), "--answers", "FILE", "--dry-run"])
-        self.assertEqual(said["data"]["sellers_step"]["op"], "init-project")
-        self.assertIn("Your brief names no sellers, so no part has a link. Name where you buy, local first, with a FILE such as "
-                      '{"sellers": ["laskakit", "gme"]}: init_project.py --project %s --answers FILE --dry-run' % self.project,
-                      text(["--shopping-list", str(self.project)]))
+        self.assertNotIn("sellers_step", said["data"])
+        self.assertEqual([(step["op"], step["argv"]) for step in said["next"]],
+                         [("init-project", ["--project", str(self.project), "--answers", "FILE", "--dry-run"])])
+        out = text(["--shopping-list", str(self.project)])
+        self.assertIn("  Your brief names no sellers, so no part has a link. Name where you buy, local first, in a FILE such as "
+                      '{"sellers": ["laskakit", "gme"]}, and run the step below.\n', out)
+        self.assertIn("  next: init_project.py --project %s --answers FILE --dry-run — " % self.project, out)
+        self.assertEqual(out.count("init_project.py"), 1)  # the command is said once
+
+    def test_with_sellers_the_next_step_is_the_first_part_s_i_have_n_at_its_pick(self):
+        said = run(["--shopping-list", str(self.project)])[0]
+        self.assertEqual([(step["op"], step["argv"]) for step in said["next"]],
+                         [("pick", ["--pick", str(self.project), "light=x-led", "--owned", "N", "--dry-run"])])
+        self.assertIn("  next: parts.py --pick %s light=x-led --owned N --dry-run — " % self.project, text(["--shopping-list", str(self.project)]))
 
     def test_with_every_part_owned_the_list_is_empty_and_says_so_and_names_the_needs_not_picked(self):
         (self.home / "drawer" / "led.json").write_text(json.dumps({"schema": 1, "label": "led", "count": 3, "is": {"part": "x-led"}}))
@@ -157,8 +166,7 @@ class TheShoppingListTest(unittest.TestCase):
         out = text(["--shopping-list", str(self.project)])
         self.assertIn("Spark shows no prices", out)
         self.assertIn("  " + NOT_ON_LIST + "\n", out)
-        self.assertTrue(out.rstrip("\n").endswith(
-            "When a part arrives, say so. On the needs screen, open the need and press “I have this part now” when you have it."))
+        self.assertIn("  When a part arrives, say so. On the needs screen, open the need and press “I have this part now” when you have it.\n", out)
 
     def test_a_name_with_a_line_break_prints_on_one_line(self):
         self.record("x-led", name="Red\nLED", vendor="kingbright", sku="L-7113ID")
