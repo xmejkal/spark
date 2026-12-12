@@ -121,7 +121,7 @@
  },
  {
   "file": "servers/mcp/spark_mcp/http_settings.py",
-  "name": "P1687 decision 15: --web starts on an unlisted project (test_mcp_server.WebProjectTest)",
+  "name": "P1687 decision 15: --web starts on an unlisted project (test_mcp_server.OneProjectTest)",
   "find": "        if listed is None:\n",
   "replace": "        if False:\n"
  },
