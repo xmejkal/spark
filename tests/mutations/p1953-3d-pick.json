@@ -1,0 +1,104 @@
+[
+ {
+  "file": "screens/src/board_3d.ts",
+  "name": "P1953: flatPartAt takes a shaped part too (board_3d.test: the LED's pins give null)",
+  "find": "if (part.look !== null || part.pins.length === 0) continue;",
+  "replace": "if (part.pins.length === 0) continue;"
+ },
+ {
+  "file": "screens/src/board_3d.ts",
+  "name": "P1953: the largest box wins, not the smallest (board_3d.test: the small box inside the large one wins)",
+  "find": "&& size < area)",
+  "replace": "&& size > area)"
+ },
+ {
+  "file": "screens/src/board_3d.ts",
+  "name": "P1953: no reach round the pins (board_3d.test: x 15.5 mm gives board)",
+  "find": "export const REACH_MM = 1.27;",
+  "replace": "export const REACH_MM = 0;"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1953: isVisible never says hidden (viewer_3d.test: the hidden LED falls through)",
+  "find": "if (at.visible === false) return false;",
+  "replace": "if (false) return false;"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1953: hitPart takes the first hit, hidden or not (viewer_3d.test: the hidden LED falls through)",
+  "find": "const hit = hits.find((one) => isVisible(one.object));",
+  "replace": "const hit = hits[0];"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1953: a shape is no part, the plate decides (viewer_3d.test: the LED wins over the plate)",
+  "find": "(partOf(hit.object) ?? flatPartAt(board, [hit.point.x, hit.point.z]))",
+  "replace": "(flatPartAt(board, [hit.point.x, hit.point.z]))"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1953: the plate gives no flat part (viewer_3d.test: over the XIAO gives board)",
+  "find": "?? flatPartAt(board, [hit.point.x, hit.point.z])",
+  "replace": "?? null"
+ },
+ {
+  "file": "screens/src/pick_3d.ts",
+  "name": "P1953: a drag of any length is a tap (pick_3d.test: a drag of 20 px picks nothing)",
+  "find": "< TAP_PX)",
+  "replace": "< Infinity)"
+ },
+ {
+  "file": "screens/src/pick_3d.ts",
+  "name": "P1953: a second pointer is no pinch (pick_3d.test: a pinch picks nothing)",
+  "find": "if (down.size > 1) many = true;",
+  "replace": "if (down.size > 1) many = false;"
+ },
+ {
+  "file": "screens/src/pick_3d.ts",
+  "name": "P1953: a move with a button held hovers (pick_3d.test: no hover while a turn is on)",
+  "find": "if (e.buttons !== 0) return;",
+  "replace": "if (false) return;"
+ },
+ {
+  "file": "screens/src/pick_3d.ts",
+  "name": "P1953: the same part hovers on each move (pick_3d.test: two moves make one hover)",
+  "find": "if (id === over) return;",
+  "replace": "if (false) return;"
+ },
+ {
+  "file": "screens/src/pick_3d.ts",
+  "name": "P1953: a leave does not clear the hover (pick_3d.test: a leave clears)",
+  "find": "picker.hover(null, e.pointerType);",
+  "replace": "void 0;"
+ },
+ {
+  "file": "screens/src/picker.ts",
+  "name": "P1953: a touch hover gives words (picker.test: a touch hover gives none)",
+  "find": "if (pointerType !== \"mouse\" && pointerType !== \"pen\") return;",
+  "replace": "if (false) return;"
+ },
+ {
+  "file": "screens/src/picker.ts",
+  "name": "P1953: choose picks a part the step hides (picker.test: choose of a hidden part changes nothing)",
+  "find": "if (id !== null && pick.choose(id, hooks.step())) picked(id);",
+  "replace": "if (id !== null && ((pick.picked = id), true)) picked(id);"
+ },
+ {
+  "file": "screens/src/picker.ts",
+  "name": "P1953: an empty box makes a ring (picker.test: an empty box keeps no ring)",
+  "find": "if (box.width === 0 && box.height === 0) return null;",
+  "replace": "if (false) return null;"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P1953: the 2D press does not call switched (switch_3d.test: a press on 2D calls switched)",
+  "find": "    leave3d(parts, renderer);\n    switched();",
+  "replace": "    leave3d(parts, renderer);"
+ },
+ {
+  "file": "screens/src/screen.ts",
+  "name": "P1953: the readout in 3D shows the drag hint (breadboard_drag.test: the bare pick in 3D)",
+  "find": "!onLast || in3d ? pick :",
+  "replace": "!onLast ? pick :"
+ }
+]
