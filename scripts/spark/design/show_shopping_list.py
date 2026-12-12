@@ -8,7 +8,6 @@ beside the tally, because it reads `needs` and `to_get`, which sourcing may not 
 import json
 import shlex
 from collections import namedtuple
-from datetime import date
 from pathlib import Path
 
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
@@ -69,10 +68,12 @@ def _record(plan, part):
     return said if isinstance(said, dict) else None
 
 
-def _row(plan, project, part, picked, name, links, sellers, said):
-    """One part to get (`part`, as `as_record` reads a pick), with `picked` the (need id, key as the need stored it) of each
-    need that picks it, and `said` the words of each need by its id: its facts from its record, else from its drawer entry's
-    `part_number`, and its links. None when its record cannot be read."""
+def _row(plan, project, group, search, said):
+    """One part to get: `group` holds the `part` (as `as_record` reads a pick), its `name` and `picked`, the (need id, key
+    as the need stored it) of each need that picks it; `search(query)` gives the links of the brief's sellers and `said`
+    the words of each need by its id. Its facts come from its record, else from its drawer entry's `part_number`. None
+    when its record cannot be read."""
+    part, picked, name = group["part"], group["picked"], group["name"]
     kind, key = next(iter(part.items()))
     record, entry = _record(plan, part), (plan.entries.get(key) or {}) if kind == "entry" else {}
     if record is None:
@@ -82,8 +83,8 @@ def _row(plan, project, part, picked, name, links, sellers, said):
     numbers = numbers or ([number["number"]] if isinstance(number.get("number"), str) else [])
     maker = record.get("vendor") if record else number.get("maker")
     need_ids = [need_id for need_id, _ in picked]
-    found = [dict(link, number=each) for each in numbers for link in links.links(each, sellers)] if numbers \
-        else [dict(link, number=None) for link in links.links(name, sellers)]
+    found = [dict(link, number=each) for each in numbers for link in search(each)] if numbers \
+        else [dict(link, number=None) for link in search(name)]
     return {"part": key, "kind": kind, "name": name, "maker": maker if isinstance(maker, str) else None, "numbers": numbers,
             "facts": FACTS % (shlex.quote(key), shlex.quote(str(project))),
             "qty": 1 if kind == "board" else len(need_ids),  # a project builds on one board, however many needs pick it (plan_holds, P387)
@@ -105,7 +106,7 @@ class ShoppingList(namedtuple("ShoppingList", "rows sellers unlinked not_picked 
             group = grouped.setdefault(tuple(part.items()), {"part": part, "name": row["name"], "picked": []})
             group["name"] = row["name"] if row["pick"] == part else group["name"]  # the record's own name over an entry's label
             group["picked"].append((row["need"], next(iter(row["pick"].values()))))
-        made = [(group, _row(plan, project, group["part"], group["picked"], group["name"], links, sellers, said)) for group in grouped.values()]
+        made = [(group, _row(plan, project, group, lambda query: links.links(query, sellers), said)) for group in grouped.values()]
         unread = [(next(iter(group["part"].values())), [need_id for need_id, _ in group["picked"]]) for group, row in made if row is None]
         return cls([row for _, row in made if row is not None], list(sellers), links.unlinked(sellers), to_get.unpicked(plan.current), unread)
 
@@ -139,7 +140,11 @@ class ShowShoppingList(AnswerOperation):
     data_keys = ('project', 'title', 'date', 'rows', 'sellers', 'unlinked', 'not_picked', 'not_on_list', 'line', 'remarks', 'arrival')
     arguments = (Argument(("--shopping-list",), "project", str, HELP, metavar="PROJECT", path_token=0), COMMON_ARGUMENTS[JSON_DEST])
 
-    def build_answer(self, project):
+    def before_lock(self, outside, values):
+        """The day of the list, from the outside world's clock (rule T1: only an Adapter reads the clock)."""
+        return {"today": outside.clock.now().date().isoformat()}
+
+    def build_answer(self, project, today):
         name = store.find_listed_name(project)
         if name is None:
             return Answer(unchecked=[_cannot(flat_line("%s is not on your list of projects, so spark has no picks of it", project),
@@ -155,7 +160,7 @@ class ShowShoppingList(AnswerOperation):
         arrival = ARRIVAL if listed.rows else ""
         lines = ["  %s: %s" % (title, line)] + [each for row in listed.rows for each in _row_lines(row)] + (["  " + NOT_ON_LIST] if listed.rows else [])
         lines += ["  " + remark for remark in remarks] + (["  " + arrival] if arrival else [])
-        return Answer({"project": name, "title": title, "date": date.today().isoformat(), "rows": listed.rows, "sellers": listed.sellers,
+        return Answer({"project": name, "title": title, "date": today, "rows": listed.rows, "sellers": listed.sellers,
                        "unlinked": listed.unlinked, "not_picked": listed.not_picked, "not_on_list": NOT_ON_LIST, "line": line,
                        "remarks": remarks, "arrival": arrival}, lines, unchecked=unread, next=_next(project, listed, picked))
 # --- end MVP ---

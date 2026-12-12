@@ -2,6 +2,7 @@
 per number at each seller of the brief, and no price (`parts.py --shopping-list`)."""
 
 import contextlib
+import datetime
 import io
 import json
 import os
@@ -18,6 +19,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import parts  # noqa: E402
+from fakes import FakeClock, FakeOutsideWorld  # noqa: E402
+from spark.design.show_shopping_list import ShowShoppingList  # noqa: E402
 
 NOT_ON_LIST = ("Not on this list: any resistor that the parts need, a breadboard and jumper wires. "
                "The breadboard sheet lists them after the build.")
@@ -210,6 +213,12 @@ class TheShoppingListTest(unittest.TestCase):
         self.assertEqual((said["status"], code, said["data"]["rows"]), ("could-not-run", 2, []))
         self.assertEqual([(item["sentence"], item["fix"]) for item in said["unchecked"]],
                          [("x-led (for light): its record cannot be read, so it is not on this list", "parts.py --show x-led says what is wrong with the record")])
+
+    def test_the_date_is_the_outside_world_s_clock_s(self):
+        # rule T1: only an Adapter reads the clock, so the list's day comes from the clock the run is given
+        clock = FakeClock(datetime.datetime(2027, 1, 30, 23, 30, tzinfo=datetime.timezone(datetime.timedelta(hours=1))))
+        result = ShowShoppingList().run(outside=FakeOutsideWorld(clock=clock), project=self.project)
+        self.assertEqual(result.data["date"], "2027-01-30")
 
     def test_the_run_writes_nothing(self):
         files = [self.home / "drawer" / "button.json", self.project / ".spark" / "needs.json", self.home / "projects.json"]
