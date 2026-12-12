@@ -13,6 +13,12 @@
     "https://www.pololu.com/file/0J1701/pololu-400pt-breadboard-dimensions.pdf"
   ],
   "needs": [],
+  "function": [
+    {
+      "does": "mount",
+      "what": "breadboard"
+    }
+  ],
   "simulation": {
     "skip": "a board of holes has no pin to simulate"
   },

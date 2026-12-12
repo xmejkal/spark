@@ -4157,8 +4157,8 @@ class TheGoalOperationsRunOnTheCoreTest(unittest.TestCase):
         with in_store(home):
             said, _ = run_json(["--audit"])
             later, _ = run_json(["--audit", "--from", "20"])
-        self.assertEqual((len(said["data"]["owed"]), said["truncated"]["total"], said["truncated"]["next"]["argv"][:3]), (20, 26, ["--audit", "--from", "20"]))  # 25 probes and the library's FIT0193 (P1528)
-        self.assertEqual(([o["id"] for o in later["data"]["owed"]][:1], later["truncated"]["next"]), (["x-19"], None))  # the library row sorts first, so the page from 20 starts one probe earlier (P1528)
+        self.assertEqual((len(said["data"]["owed"]), said["truncated"]["total"], said["truncated"]["next"]["argv"][:3]), (20, 27, ["--audit", "--from", "20"]))  # 25 probes, the library's FIT0193 (P1528) and its pololu-4000 (P1892)
+        self.assertEqual(([o["id"] for o in later["data"]["owed"]][:1], later["truncated"]["next"]), (["x-18"], None))  # the two library rows sort first, so the page from 20 starts two probes earlier (P1528, P1892)
 
     def test_a_drawer_file_that_is_not_json_is_could_not_run_with_the_store_s_code(self):
         home = Path(tempfile.mkdtemp())
