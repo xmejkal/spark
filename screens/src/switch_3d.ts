@@ -48,7 +48,7 @@ export interface CaptionWords {
   turn?: string;
   unknown?: string; // with {parts}
   assumed?: string; // with {parts}
-  flatBoard?: string; // when the scene gives the board no thickness
+  flatBoard?: string; // when the scene gives the board no thickness or no outline, so it lies flat (P1892)
   flatWires?: string; // when the step shows a wire
 }
 // The dev board's part id in every layout (circuit_ends.py THE_BOARD).
@@ -57,7 +57,7 @@ export function captionOf(board: Board3d, words: CaptionWords, wires: boolean): 
   const listed = (sentence: string | undefined, names: string[]) => (names.length && sentence ? sentence.replace("{parts}", names.join(", ")) : "");
   const flat = board.parts.filter((part) => !part.look && part.id !== THE_BOARD).map((part) => part.name);
   const assumed = board.parts.filter((part) => part.look && part.assumed).map((part) => part.name);
-  return [words.turn, listed(words.unknown, flat), listed(words.assumed, assumed), board.thickness === null ? words.flatBoard : undefined, wires ? words.flatWires : undefined].filter(Boolean).join(" ");
+  return [words.turn, listed(words.unknown, flat), listed(words.assumed, assumed), board.thickness === null || board.outline === null ? words.flatBoard : undefined, wires ? words.flatWires : undefined].filter(Boolean).join(" ");
 }
 
 const pressed = (b: Button): boolean => b.getAttribute("aria-pressed") === "true";

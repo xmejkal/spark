@@ -23,7 +23,7 @@
  {"file": "scripts/spark/breadboard/breadboard_scene.py", "name": "P969 PR 4b: the scene's extent leaves out the pills", "find": "boxes += [pill.box() for pill in pills]", "replace": "boxes += []"},
  {"file": "scripts/spark/breadboard/board_marks.py", "name": "P969 PR 4b: the + rail is the one whose name ends in n", "find": "return rail.endswith(\"p\")", "replace": "return rail.endswith(\"n\")"},
  {"file": "scripts/spark/breadboard/board_marks.py", "name": "P969 PR 4b: the rail holes hold the terminal holes too", "find": "return [hole for hole in self.surface.holes if not hole.column]", "replace": "return list(self.surface.holes)"},
- {"file": "scripts/spark/breadboard/board_marks.py", "name": "P969 PR 4b: the gap band lies on the last top row", "find": "middle = (surface.letters_y[top[-1]] + surface.letters_y[bottom[0]]) / 2", "replace": "middle = surface.letters_y[top[-1]]"},
+ {"file": "scripts/spark/breadboard/board_marks.py", "name": "P969 PR 4b: the gap band lies on the last top row", "find": "return (surface.letters_y[top[-1]] + surface.letters_y[bottom[0]]) / 2", "replace": "return surface.letters_y[top[-1]]"},
  {"file": "scripts/spark/breadboard/board_marks.py", "name": "P969 PR 4b: a mark's baseline leaves out the measure", "find": "return middle + self.measure.mark_drop(size)", "replace": "return middle + size * 0.35"},
  {"file": "scripts/spark/breadboard/label_measure.py", "name": "P969 PR 4b: the px measure gives a mark no drop", "find": "return size * self.MARK_DROP", "replace": "return 0"},
  {"file": "scripts/spark/breadboard/svg_diagram.py", "name": "P969 PR 4b review: the gap band is as high as the picture's own palette says", "find": "height=band.bottom - band.top,", "replace": "height=self.palette.sizes[\"gap_band\"],"},

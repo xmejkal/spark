@@ -84,7 +84,8 @@ export interface BeforePower {
 }
 export interface Scene {
   schema: typeof SCHEMA;
-  surface: { id: string; kind: string; record: string | null; title: string | null; thickness_mm: number | null };
+  // outline: the body as drawn, [left, top, width, height] in px, null with no record (P1892, only with --svg)
+  surface: { id: string; kind: string; record: string | null; title: string | null; thickness_mm: number | null; outline: [number, number, number, number] | null };
   surfaces: string[];
   holes: Hole[] | null;
   parts: Part[] | null;
@@ -140,6 +141,10 @@ const okSpotlight = (x: unknown): boolean =>
 const okMaybe = (x: unknown): boolean => x === undefined || x === null || isStr(x);
 const okStep = (x: unknown): boolean => isObj(x) && isInt(x.number) && isStr(x.words) && okMaybe(x.holes) && okMaybe(x.from) && okMaybe(x.to) && (x.spotlight === undefined || okSpotlight(x.spotlight));
 
+// Four finite numbers whose width and height are above 0 (P1892).
+const okOutline = (x: unknown): boolean =>
+  Array.isArray(x) && x.length === 4 && x.every((n) => typeof n === "number" && Number.isFinite(n)) && x[2] > 0 && x[3] > 0;
+
 // Read a scene of schema 1, or throw a SceneError that says what does not fit.
 export function readScene(value: unknown): Scene {
   if (!isObj(value)) throw new SceneError("The scene is not an object.");
@@ -149,7 +154,8 @@ export function readScene(value: unknown): Scene {
   const surface = value.surface;
   if (!isObj(surface) || !isStr(surface.id) || !isStr(surface.kind) ||
       !(surface.record === null || isStr(surface.record)) || !(surface.title == null || isStr(surface.title)) ||
-      !(surface.thickness_mm == null || (typeof surface.thickness_mm === "number" && surface.thickness_mm > 0 && Number.isFinite(surface.thickness_mm)))) {
+      !(surface.thickness_mm == null || (typeof surface.thickness_mm === "number" && surface.thickness_mm > 0 && Number.isFinite(surface.thickness_mm))) ||
+      !(surface.outline == null || okOutline(surface.outline))) {
     throw new SceneError("The scene's surface does not fit schema 1.");
   }
   const viewBox = value.view_box;
@@ -173,7 +179,7 @@ export function readScene(value: unknown): Scene {
   }
   return {
     schema: SCHEMA,
-    surface: { ...surface, title: surface.title ?? null, thickness_mm: surface.thickness_mm ?? null } as Scene["surface"], // a scene with no title or thickness key has none
+    surface: { ...surface, title: surface.title ?? null, thickness_mm: surface.thickness_mm ?? null, outline: surface.outline ?? null } as Scene["surface"], // a scene with no title, thickness or outline key has none
     surfaces: list<string>("surfaces", value.surfaces, isStr, false) as string[],
     holes: list<Hole>("holes", value.holes, okHole, true),
     parts: list<Part>("parts", value.parts, okPart, true),

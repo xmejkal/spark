@@ -45,7 +45,19 @@
           "type": [
             "number",
             "null"
-          ]
+          ],
+          "exclusiveMinimum": 0
+        },
+        "outline": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "number"
+          },
+          "minItems": 4,
+          "maxItems": 4
         }
       }
     },

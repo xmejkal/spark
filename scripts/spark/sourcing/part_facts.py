@@ -184,9 +184,12 @@ def promote(part_id, project, to=None, dry_run=False):
     return target
 
 
-#: The one home of the word "perfboard" (`perfboard_kind.NAME` imports it). A perfboard has no pins, so its skeleton owes
-#: no `pin_order` (P1358): the contract refuses an empty one, and the FIT0193's `//pin_order` says the same.
-PERFBOARD = "perfboard"
+#: The one home of the words "perfboard" (`perfboard_kind.NAME` imports it) and "breadboard" (P1892), and of the kinds that
+#: are boards of holes (P1528). A board of holes has no pins, so its skeleton owes no `pin_order` (P1358): the contract
+#: refuses an empty one, and the FIT0193's `//pin_order` says the same. Every rule that sets a board of holes apart reads
+#: BOARDS_OF_HOLES.
+PERFBOARD, BREADBOARD = "perfboard", "breadboard"
+BOARDS_OF_HOLES = (PERFBOARD, BREADBOARD)
 
 
 def skeleton(part_id, kind, vendor=None, sku=None):
@@ -211,7 +214,7 @@ def skeleton(part_id, kind, vendor=None, sku=None):
                     "why_it_matters": "every placement is arranged around it"},
         "facts": {}, "host_requirements": [],
     }
-    if kind == PERFBOARD:
+    if kind in BOARDS_OF_HOLES:
         del record["pin_order"]
     return record
 
