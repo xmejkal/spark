@@ -233,8 +233,14 @@ export class DrawerView implements ToolView {
 
     if (this.rows.length > 0) {
       const table = el("table", undefined, "drawer" + (state.refusal !== null ? " stale" : ""));
+      table.setAttribute("role", "table");
       const head = el("tr");
-      for (const key of ["drawerPart", "drawerHave", "drawerKnown", "drawerHeld"]) head.append(el("th", label(key)));
+      head.setAttribute("role", "row");
+      for (const key of ["drawerPart", "drawerHave", "drawerKnown", "drawerHeld"]) {
+        const th = el("th", label(key));
+        th.setAttribute("role", "columnheader");
+        head.append(th);
+      }
       table.append(head);
       for (const row of this.rows) table.append(this.rowOf(doc, row, label, button, pill));
       root.append(table);
@@ -298,9 +304,15 @@ export class DrawerView implements ToolView {
     const known = el("td", undefined, "drawer-known");
     known.append(pill(knownWords(row.in, label), row.in === null ? "unk" : "dark"));
     const held = el("td", undefined, "drawer-held");
+    // P1964: a phone draws each row as a card with no header row, so these two cells carry their column's name (viewer.css)
+    have.setAttribute("data-label", label("drawerHave"));
+    known.setAttribute("data-label", label("drawerKnown"));
+    held.setAttribute("data-label", label("drawerHeld"));
     for (const [project, pieces] of Object.entries(row.holds)) held.append(pill(`${project} ${pieces}`, "held"));
     if (Object.keys(row.holds).length > 0 && typeof row.free === "number") held.append(el("span", label("drawerFree", { free: row.free }), "free" + (row.free === 0 ? " none" : "")));
     if (row.none_left) held.append(el("span", row.none_left, "none-left"));
+    tr.setAttribute("role", "row");
+    for (const cell of [part, have, known, held]) cell.setAttribute("role", "cell");
     tr.append(part, have, known, held);
     return tr;
   }
