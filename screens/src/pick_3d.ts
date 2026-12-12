@@ -9,6 +9,7 @@ export const TAP_PX = 5;
 interface PointerLike {
   pointerId: number;
   pointerType: string;
+  isPrimary?: boolean;
   buttons: number;
   clientX: number;
   clientY: number;
