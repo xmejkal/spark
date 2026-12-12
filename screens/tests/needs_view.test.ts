@@ -565,3 +565,28 @@ test("P1869: a candidate with to_get draws the To get pill and no free pill, and
   expect(pills).toContain("2 held by this project");
   expect(pills.filter((t) => t.endsWith(" free"))).toEqual([]);
 });
+
+test("P1854: with no need the note is a paragraph, and no list is drawn", async () => {
+  const p = painted((op) => done({ op, status: "ok", data: { needs: [] }, notes: [{ subject: null, sentence: "No needs yet." }] }));
+  p.screen.open("needs");
+  await settle();
+  expect(p.root.find("note").map((e) => [e.name, e.textContent])).toEqual([["p", "No needs yet."]]);
+  expect(p.root.all().filter((e) => e.name === "li")).toEqual([]);
+});
+
+test("P1854: a card draws no match reason on the person's screen", async () => {
+  const marked = (op: string, v: Record<string, unknown>, n: number): RunResult => {
+    if (op !== "match" || v.start !== 2) return realScript(op, v, n);
+    const said = JSON.parse(JSON.stringify(real.match2));
+    Object.assign(said.data.needs[0].candidates[0], { why: ["button: in functions"], limits: ["Test it on the board."] });
+    return done(said);
+  };
+  const p = painted(marked);
+  p.screen.open("needs");
+  await settle();
+  p.view.select("stick");
+  p.repaint();
+  const card = p.root.find("card")[0];
+  expect(card.find("why")).toEqual([]);
+  expect(card.find("limit").map((e) => e.textContent)).toEqual(["Test it on the board."]);
+});

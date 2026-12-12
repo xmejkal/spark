@@ -25,6 +25,8 @@ export interface Preview {
   unserved: Array<{ need: string; why: string }>;
   shelved: string[];
   unplaced: string[];
+  names: Record<string, unknown>; // what a person calls the board and each part, by id (P1854); none for an id with no record
+  grows: string | null; // the page's sentence about the parts the build adds (P1854)
   written: boolean;
 }
 
@@ -37,7 +39,10 @@ export function previewOf(answer: EnvelopeView | null): Preview | null {
     return key === null ? [] : [{ key, name: isObj(entry) && typeof entry.name === "string" && entry.name ? entry.name : null }];
   });
   const unserved = (Array.isArray(value("unserved")) ? (value("unserved") as unknown[]) : []).filter(isObj).map((item) => ({ need: String(item.need ?? ""), why: String(item.why ?? "") }));
-  return { board: typeof held.board === "string" ? held.board : null, parts, unserved, shelved: strings(value("shelved")), unplaced: strings(value("unplaced")), written: value("written") === true };
+  const names = value("part_names");
+  const grows = value("parts_grow");
+  return { board: typeof held.board === "string" ? held.board : null, parts, unserved, shelved: strings(value("shelved")), unplaced: strings(value("unplaced")),
+    names: isObj(names) ? names : {}, grows: typeof grows === "string" ? grows : null, written: value("written") === true };
 }
 
 export class RequirementsView implements ToolView {
@@ -114,7 +119,8 @@ export class RequirementsView implements ToolView {
     section.setAttribute("tabindex", "-1");
     const row = (kind: string, key: string, name: string | null) => {
       const item = el("li", undefined, kind);
-      item.append(this.pictures.slot(doc, key, label), el("span", key, "id"), ...(name === null ? [] : [el("span", name, "name")]));
+      const said = shown.names[key];
+      item.append(this.pictures.slot(doc, key, label), el("span", typeof said === "string" ? said : key, "id"), ...(name === null ? [] : [el("span", name, "name")]));
       return item;
     };
     const list = (title: string, items: HTMLElement[], cls: string) => {
@@ -125,8 +131,9 @@ export class RequirementsView implements ToolView {
     };
     list(label("requirementsBoard"), shown.board === null ? [] : [row("board", shown.board, null)], "board-rows");
     list(label("requirementsParts"), shown.parts.map((part) => row("part", part.key, part.name)), "part-rows");
+    if (shown.grows !== null) section.append(el("p", shown.grows, "parts-grow"));
     list(label("requirementsUnserved"), shown.unserved.map((item) => { const li = el("li", undefined, "unserved"); li.append(el("span", item.need, "id"), el("span", item.why, "why")); return li; }), "unserved-rows");
-    list(label("requirementsShelved"), shown.shelved.map((id) => el("li", id, "shelved")), "shelved-rows");
+    list(label("requirementsShelved"), shown.shelved.map((id) => el("li", typeof shown.names[id] === "string" ? (shown.names[id] as string) : id, "shelved")), "shelved-rows");
     list(label("requirementsUnplaced"), shown.unplaced.map((id) => el("li", id, "unplaced")), "unplaced-rows");
     const hadKept = this.keptEl !== null && doc.activeElement === this.keptEl;
     const written = shown.written ? el("p", label("requirementsWritten"), "written") : null;
