@@ -243,13 +243,15 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .drawer-held .free { display: block; font-size: 12px; color: #18794E; }
 #journey .drawer-held .free.none { color: #8A8F98; } /* "0 free": nothing is left, so no green */
 #journey .drawer-held .none-left { display: block; font-size: 12px; color: #8A8F98; } /* P1869: the none-left words, small and grey like "0 free" */
-@media (max-width: 600px) { /* P1964: on a phone each part is a card, not a row of four narrow columns */
+@media (max-width: 800px) { /* P1964: below the table's own width each part is a card, not a row of four narrow columns */
   #journey table.drawer, #journey table.drawer tr, #journey table.drawer td { display: block; }
   #journey table.drawer tr:first-child { display: none; } /* the header row */
   #journey table.drawer tr { padding: 8px 0; border-bottom: 1px solid #E3E3E3; }
   #journey table.drawer td { padding: 3px 4px; border: 0; }
   #journey table.drawer td:empty { display: none; }
   #journey table.drawer td.drawer-part { display: grid; }
+  #journey table.drawer td.drawer-part:not(:has(.picture)) { grid-template-columns: 1fr; }
+  #journey .drawer-part:not(:has(.picture)) .label, #journey .drawer-part:not(:has(.picture)) .key { grid-column: 1; }
   #journey table.drawer td[data-label]::before { content: attr(data-label); margin-right: 8px; font-size: 12px; font-weight: 600; color: #5B6270; }
   #journey .drawer-step { flex-wrap: wrap; white-space: normal; }
 }
