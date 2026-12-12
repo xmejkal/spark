@@ -378,13 +378,11 @@ class TheFilesOfTheRealKindsTest(unittest.TestCase):
     def test_each_data_file_the_scene_reads_is_named_and_exists(self):
         """P1893: the scene reads three files of spark's data/ (the families' sizes, the breadboards, the Wokwi geometry), so a
         spark update that changes one gives a new fingerprint."""
-        from spark.breadboard import drawing
-        from spark.records import store
-        from spark.sourcing import part_families
-        for read in (part_families.FAMILIES_FILE, drawing.BREADBOARDS_FILE, drawing.WOKWI_GEOMETRY_FILE):
-            with self.subTest(file=read.name):
-                self.assertIn("spark:data/" + read.name, planned_layout.PLAN_INPUTS)
-                self.assertTrue((store.PLUGIN / "data" / read.name).is_file())
+        named = SURFACE_KINDS["breadboard"]().input_files(SurfaceRef("breadboard", "breadboard", None))
+        for name in ("part-families.json", "breadboards.json", "wokwi-geometry.json"):
+            with self.subTest(file=name):
+                self.assertIn("spark:data/" + name, named)
+                self.assertTrue((ROOT / "data" / name).is_file())
 
 
 class TheTextViewWhenItStopsTest(unittest.TestCase):
