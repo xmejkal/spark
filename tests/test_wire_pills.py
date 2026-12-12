@@ -26,7 +26,7 @@ from spark.breadboard.spacing import BodyBox  # noqa: E402
 from spark.layout.label_placer import Box  # noqa: E402
 from test_breadboard_svg import NS, boxes_meet, caption_box, captions, pill_box, pill_of, segments, wires  # noqa: E402
 from test_edit_layout import copied  # noqa: E402
-from test_hole_and_step import edit_pin_a, shown  # noqa: E402
+from test_hole_and_step import edit_pin_a, run_cli, shown  # noqa: E402
 
 DATA = ROOT / "tests" / "data" / "breadboard"
 
@@ -72,6 +72,9 @@ class TheLabelsStayOffOtherWiresTest(unittest.TestCase):
     #: The holes of the pin where, on origin/main 6e30bd7d, a pill covers another wire (9b.f to 19t.a) or a caption does (11t.a to 19t.b).
     PILLS = ("9b.f", "10b.f", "11b.f", "11b.i", "17t.c", "19t.a")
     CAPTIONS = ("11t.a", "17t.b", "19t.b")
+    #: P2029: the rails lie where the drawing puts them and no wire leaves the body, so a wire has no way inside the body from
+    #: these holes: the move is refused with join_no_way and writes nothing, and there is no picture of it to look at.
+    REFUSED = ("11b.i", "17t.c", "19t.a", "11t.a", "17t.b", "19t.b")
 
     def covers(self, hole):
         project = copied("button-light-xiao")
@@ -93,11 +96,22 @@ class TheLabelsStayOffOtherWiresTest(unittest.TestCase):
 
     def test_no_pill_and_no_caption_covers_another_wire_after_a_move(self):
         for hole in self.PILLS + self.CAPTIONS:
+            if hole in self.REFUSED:
+                continue
             with self.subTest(hole):
                 self.assertEqual(self.covers(hole)[1], [])
 
+    def test_a_move_that_leaves_a_wire_no_way_inside_the_body_is_refused(self):
+        project = copied("button-light-xiao")
+        for hole in self.REFUSED:
+            with self.subTest(hole):
+                code, answer = run_cli(["edit", "--project", str(project), "--part", "LedRed5mm", "--pin", "A", "--hole", hole])
+                self.assertEqual((code, [one["code"] for one in answer["problems"]]), (1, ["join_no_way"]))
+
     def test_each_pill_is_within_three_pitches_of_its_own_wire(self):
         for hole in self.PILLS:
+            if hole in self.REFUSED:
+                continue
             with self.subTest(hole):
                 root, _ = self.covers(hole)
                 for group, (_, color, _) in zip(root.findall("svg:g[@class='wire']", NS), wires(root)):
@@ -107,7 +121,8 @@ class TheLabelsStayOffOtherWiresTest(unittest.TestCase):
                                         for a, b in segments(color)), (hole, group.get("data-step")))
 
     def test_the_gnd_and_k_pills_of_the_pin_at_11b_i_lie_across(self):
-        root, _ = self.covers("11b.i")
+        # P2029: 11b.i is refused now (REFUSED), so its picture does not exist; the pills of 11b.f, the nearest hole that is kept
+        root, _ = self.covers("11b.f")
         turned = {group.get("data-step"): "rotate" in (pill_of(group).get("transform") or "")
                   for group in root.findall("svg:g[@class='wire']", NS)}
         self.assertEqual((turned["7"], turned["8"]), (False, False))
