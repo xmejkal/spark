@@ -18,7 +18,7 @@ const link = (seller: string, name: string, number: string | null, url: string) 
 const ROWS = [
   { part: "led", kind: "part", name: "Red LED", maker: "kingbright", numbers: ["L-7113ID"], note: null, qty: 1, needs: ["light"], by_name: false,
     links: [link("tme", "TME", "L-7113ID", "https://www.tme.eu/cz/katalog/?queryPhrase=L-7113ID")] },
-  { part: "fb", kind: "board", name: "FireBeetle", maker: null, numbers: ["DFR0975", "DFR1145"], note: "DFR0975 is the N16R8.", qty: 2, needs: ["board", "spare"], by_name: false,
+  { part: "fb", kind: "board", name: "FireBeetle", maker: null, numbers: ["DFR0975", "DFR1145"], note: "DFR0975 is the N16R8.", qty: 1, needs: ["board", "spare"], by_name: false,
     links: [link("gme", "GME", "DFR0975", "https://www.gme.cz/vysledky-vyhledavani?q=DFR0975"), link("gme", "GME", "DFR1145", "https://www.gme.cz/vysledky-vyhledavani?q=DFR1145")] },
 ];
 const answer = (rows: unknown[], line = LINE) => ({ op: "shopping-list", status: "ok", next: [], data: { project: "lamp", date: "2026-12-12", rows, sellers: ["tme", "gme"], unlinked: [],

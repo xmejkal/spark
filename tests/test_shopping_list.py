@@ -90,6 +90,21 @@ class TheShoppingListTest(unittest.TestCase):
         self.assertEqual([(link["number"], link["seller"]) for link in row["links"]],
                          [("DFR0975", "tme"), ("DFR0975", "gme"), ("DFR1145", "tme"), ("DFR1145", "gme")])
 
+    def test_a_board_that_two_needs_pick_is_one_board(self):
+        # the refuter: a project builds on one board (plan_holds, P387), so the list buys one
+        self.needs({"brain": [{"board": "firebeetle2-esp32s3"}], "radio": [{"board": "firebeetle2-esp32s3"}]})
+        (row,) = run(["--shopping-list", str(self.project)])[0]["data"]["rows"]
+        self.assertEqual((row["qty"], row["needs"]), (1, ["brain", "radio"]))
+
+    def test_a_record_picked_as_itself_and_through_its_drawer_entry_is_one_row(self):
+        # the refuter: one need picks x-led, another its drawer entry at 0, which says it is x-led
+        (self.home / "drawer" / "red.json").write_text(json.dumps({"schema": 1, "label": "red one", "count": 0, "is": {"part": "x-led"}}))
+        self.needs({"light": [{"part": "x-led"}], "warn": [{"entry": "red"}], "press": [{"part": "x-button"}]})
+        (row,) = run(["--shopping-list", str(self.project)])[0]["data"]["rows"]
+        self.assertEqual((row["part"], row["kind"], row["name"], row["qty"], row["needs"]),
+                         ("x-led", "part", "Kingbright L-7113ID 5 mm red LED", 2, ["light", "warn"]))
+        self.assertEqual(row["commands"], ["parts.py --pick %s light=x-led --owned N" % self.project, "parts.py --pick %s warn=red --owned N" % self.project])
+
     def test_a_drawer_entry_with_no_record_at_0_gives_its_label_and_part_number(self):
         (self.home / "drawer" / "relay.json").write_text(json.dumps(
             {"schema": 1, "label": "5 V relay", "count": 0, "part_number": {"maker": "songle", "number": "SRD-05VDC"}}))

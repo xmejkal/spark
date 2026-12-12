@@ -43,9 +43,9 @@ BY_NAME = "no number recorded: searched by its name, which finds many (parts.py 
 ARRIVAL = "When a part arrives, say so. " + to_get.PRESS
 
 
-def _record(plan, pick):
-    """The record a pick names, as `as_record` reads a drawer entry of a record, or {} for an entry with no record."""
-    kind, key = next(iter(needs.as_record(pick, plan.known, plan.entries).items()))
+def _record(plan, part):
+    """The record of `part` (a pick as `as_record` reads it), or {} for a drawer entry with no record."""
+    kind, key = next(iter(part.items()))
     try:
         said = json.loads(Path(plan.paths[(kind, key)]).read_text(encoding="utf-8")) if (kind, key) in plan.paths else {}
     except (OSError, ValueError):
@@ -53,21 +53,24 @@ def _record(plan, pick):
     return said if isinstance(said, dict) else {}
 
 
-def _row(plan, project, pick, need_ids, name, links, sellers):
-    """One part to get: its facts from its record, else from its drawer entry's `part_number`, and its links."""
-    kind, key = next(iter(pick.items()))
-    record, entry = _record(plan, pick), (plan.entries.get(key) or {}) if kind == "entry" else {}
+def _row(plan, project, part, picked, name, links, sellers):
+    """One part to get (`part`, as `as_record` reads a pick), with `picked` the (need id, key as the need stored it) of each
+    need that picks it: its facts from its record, else from its drawer entry's `part_number`, and its links."""
+    kind, key = next(iter(part.items()))
+    record, entry = _record(plan, part), (plan.entries.get(key) or {}) if kind == "entry" else {}
     number = entry.get("part_number") or {}
     numbers = part_facts.skus(record)
     numbers = numbers or ([number["number"]] if isinstance(number.get("number"), str) else [])
     maker = record.get("vendor") if record else number.get("maker")
     note = record.get("//sku")
+    need_ids = [need_id for need_id, _ in picked]
     found = [dict(link, number=each) for each in numbers for link in links.links(each, sellers)] if numbers \
         else [dict(link, number=None) for link in links.links(name, sellers)]
     return {"part": key, "kind": kind, "name": name, "maker": maker if isinstance(maker, str) else None, "numbers": numbers,
-            "note": flat_line("%s", note) if isinstance(note, str) else None, "qty": len(need_ids), "needs": need_ids,
-            "by_name": not numbers, "by_name_says": None if numbers else BY_NAME % key, "links": found,
-            "commands": [to_get.ANSWER_COMMAND % (shlex.quote(str(project)), need_id, key) for need_id in need_ids]}
+            "note": flat_line("%s", note) if isinstance(note, str) else None,
+            "qty": 1 if kind == "board" else len(need_ids),  # a project builds on one board, however many needs pick it (plan_holds, P387)
+            "needs": need_ids, "by_name": not numbers, "by_name_says": None if numbers else BY_NAME % key, "links": found,
+            "commands": [to_get.ANSWER_COMMAND % (shlex.quote(str(project)), need_id, stored) for need_id, stored in picked]}
 
 
 class ShoppingList(namedtuple("ShoppingList", "rows sellers unlinked not_picked")):
@@ -75,10 +78,13 @@ class ShoppingList(namedtuple("ShoppingList", "rows sellers unlinked not_picked"
 
     @classmethod
     def of(cls, plan, project, sellers, links):
-        grouped = {}
+        grouped = {}  # one row per part: a pick of a record and a pick of its drawer entry are one part (`as_record`)
         for row in to_get.rows(plan):
-            grouped.setdefault(tuple(row["pick"].items()), (row["pick"], row["name"], []))[2].append(row["need"])
-        return cls([_row(plan, project, pick, need_ids, name, links, sellers) for pick, name, need_ids in grouped.values()],
+            part = needs.as_record(row["pick"], plan.known, plan.entries)
+            group = grouped.setdefault(tuple(part.items()), {"part": part, "name": row["name"], "picked": []})
+            group["name"] = row["name"] if row["pick"] == part else group["name"]  # the record's own name over an entry's label
+            group["picked"].append((row["need"], next(iter(row["pick"].values()))))
+        return cls([_row(plan, project, group["part"], group["picked"], group["name"], links, sellers) for group in grouped.values()],
                    list(sellers), links.unlinked(sellers), to_get.unpicked(plan.current))
 
 
