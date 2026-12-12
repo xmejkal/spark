@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import golden_bench  # noqa: E402
 import tools  # noqa: E402
 from spark.records import tool_choices  # noqa: E402
-from spark.records import tool_finder  # noqa: E402
+from spark.records import setup_report, tool_finder  # noqa: E402
 from flat_message import NASTY  # noqa: E402
 
 DEFAULTS = {
@@ -349,7 +349,7 @@ class ALookupSparkCannotReadTest(unittest.TestCase):
         project = self.npm_project("sh")
         with mock.patch.dict(os.environ, {"PATH": "/usr/bin:/bin"}):  # P1264: to_install asks every role, so its PATH is fixed
             self.assertEqual(tool_finder.find("t1071", project, self.nobody).command, [shutil.which("sh")])
-            self.assertNotIn("t1071", tool_finder.to_install(project, self.nobody))  # the plan check, B
+            self.assertNotIn("t1071", setup_report.to_install(project, self.nobody))  # the plan check, B
 
     def test_an_npm_tool_no_place_finds_names_the_node_modules_spark_cannot_read(self):
         project = self.npm_project("no-such-program-p1071")
@@ -440,7 +440,7 @@ class SetupTest(unittest.TestCase):
     def states(self, which, project=None, env=None):
         with mock.patch.object(tool_finder.shutil, "which", side_effect=which), \
                 mock.patch.dict(tool_finder.os.environ, env or {}, clear=False):
-            return {label: state for state, label, _ in tool_finder.status(project, self.personal) if state != "person"}
+            return {label: state for state, label, _ in setup_report.status(project, self.personal) if state != "person"}
 
     def test_status_says_ok_missing_and_off(self):
         states = self.states(which_all_but("pdftotext"))
@@ -456,7 +456,7 @@ class SetupTest(unittest.TestCase):
         # The cold run's row read "bun (bun) is not installed" beside board-engine, without saying why.
         layer_ = layer({"pdftotext": {"needs": ["sigrok-cli"]}})
         with mock.patch.object(tool_finder.shutil, "which", side_effect=which_all_but("sigrok-cli")):
-            rows = [text for state, label, text in tool_finder.status(None, layer_) if label == "pdf-text"]
+            rows = [text for state, label, text in setup_report.status(None, layer_) if label == "pdf-text"]
         self.assertIn("pdftotext needs sigrok-cli", rows[0])
 
     def test_an_mcp_server_with_no_role_is_listed_too(self):
@@ -464,7 +464,7 @@ class SetupTest(unittest.TestCase):
 
     def status_rows(self, which):
         with mock.patch.object(tool_finder.shutil, "which", side_effect=which):
-            return tool_finder.status(None, self.personal)
+            return setup_report.status(None, self.personal)
 
     def test_the_account_row_goes_once_its_variable_is_set(self):
         with mock.patch.dict(tool_finder.os.environ, {}, clear=True):
@@ -893,7 +893,7 @@ class TheFinalReviewOfP82Test(unittest.TestCase):
     def test_status_notes_an_installed_version_other_than_the_pin(self):
         project = self.npm_project("0.1.1", "0.0.1", {"core": "0.0.2"})
         with mock.patch.object(tool_finder.shutil, "which", return_value=None):
-            rows = [text for state, label, text in tool_finder.status(project, self.personal)
+            rows = [text for state, label, text in setup_report.status(project, self.personal)
                     if label == "board-engine"]
         self.assertIn("0.0.1", rows[0])
         self.assertIn("0.0.2", rows[0])
@@ -1052,7 +1052,7 @@ class APythonToolIsComparedWithItsPinTest(unittest.TestCase):
         return mock.patch.object(tool_finder.versions.importlib.metadata, "version", side_effect=reported)
 
     def row(self, label):
-        return next(text for state, named, text in tool_finder.status() if named == label)
+        return next(text for state, named, text in setup_report.status() if named == label)
 
     def test_an_older_version_is_named_beside_the_pin_and_the_pip_line_installs_the_pin(self):
         with self.patch_installed_version("3.3"):
@@ -1138,7 +1138,7 @@ class APythonToolIsComparedWithItsPinTest(unittest.TestCase):
     def test_the_status_row_says_it_is_too_old_with_the_install_line(self):
         self.floor()
         with self.patch_installed_version("4.12.0"):
-            state, text = next((state, text) for state, label, text in tool_finder.status() if label == "flasher")
+            state, text = next((state, text) for state, label, text in setup_report.status() if label == "flasher")
         self.assertEqual(state, "missing")
         self.assertIn("too old", text)
         self.assertIn("Install: python3 -m pip install --user pt==5.5.0", text)
@@ -1147,7 +1147,7 @@ class APythonToolIsComparedWithItsPinTest(unittest.TestCase):
         self.floor()
         for version, named in (("4.12.0", ["pt"]), ("5.0.0", [])):
             with self.subTest(version), self.patch_installed_version(version):
-                self.assertEqual(tool_finder.to_install(), named)
+                self.assertEqual(setup_report.to_install(), named)
 
     def test_pin_refuses_a_version_below_the_floor_and_writes_nothing(self):
         self.floor()

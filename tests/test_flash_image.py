@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import flash_image  # noqa: E402
 
 from spark.firmware import image_builder  # noqa: E402
+from spark.records import tool_finder  # noqa: E402
 from spark.records import store  # noqa: E402
 from flat_message import NASTY, assert_flat  # noqa: E402
 from micropython_fakes import MICROPYTHON_TABLE, fake_interpreter, table_bytes  # noqa: E402
@@ -340,7 +341,7 @@ class ANewlineInAValueGivesOneLineTest(unittest.TestCase):
         project.mkdir()
         (project / "requirements.json").write_text("{not json")
         with self.assertRaises(image_builder.tool_finder.ToolError) as caught:
-            image_builder.board_build(project)
+            tool_finder.board_build(project)
         assert_flat(self, caught.exception)
 
 
@@ -535,7 +536,7 @@ class TheInterpreterComesFromTheToolsListTest(unittest.TestCase):
     def chosen_for(self, build, given=None, find=None):
         from spark.records import tool_finder
         found = tool_finder.Tool("micropython-esp32", None, {}, ["/downloads/esp32.bin"])
-        with mock.patch.object(image_builder, "board_build", return_value=build), \
+        with mock.patch.object(tool_finder, "board_build", return_value=build), \
                 mock.patch.object(tool_finder, "merged", return_value=self.with_the_esp32()):
             return image_builder.interpreter_for(given, Path(tempfile.mkdtemp()), find or (lambda name: found))
 
@@ -621,7 +622,7 @@ class TheInterpreterComesFromTheToolsListTest(unittest.TestCase):
         for held, span in ((esp32, "MicroPython at 0x1000-0xa000"), (("ESP32_GENERIC_C3", None), "MicroPython at 0x0-0x9000")):
             out = io.StringIO()
             (self.root / "micropython.bin").write_bytes(fake_interpreter(offset=0x1000 if held[1] else 0))
-            with self.subTest(build=held[0]), mock.patch.object(image_builder, "build_entry", return_value=held), \
+            with self.subTest(build=held[0]), mock.patch.object(tool_finder, "build_entry", return_value=held), \
                     contextlib.redirect_stdout(out):
                 code = flash_image.main(["--micropython", str(self.root / "micropython.bin"), "--project", str(self.root),
                                          "--files", str(self.root / "fw"), "-o", str(self.root / "out.bin")])
@@ -634,7 +635,7 @@ class TheInterpreterComesFromTheToolsListTest(unittest.TestCase):
         import io
         esp32 = ("ESP32_GENERIC", ("micropython-esp32", self.with_the_esp32()["tools"]["micropython-esp32"]))
         (self.root / "micropython.bin").write_bytes(fake_interpreter(offset=ESP32_INTERPRETER_OFFSET))
-        with mock.patch.object(image_builder, "build_entry", return_value=esp32), contextlib.redirect_stdout(io.StringIO()):
+        with mock.patch.object(tool_finder, "build_entry", return_value=esp32), contextlib.redirect_stdout(io.StringIO()):
             code = flash_image.main(["--micropython", str(self.root / "micropython.bin"), "--project", str(self.root),
                                      "--files", str(self.root / "fw"), "-o", str(self.root / "out.bin")])
         self.assertEqual(code, flash_image.EXIT_OK)
