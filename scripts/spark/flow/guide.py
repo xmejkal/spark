@@ -436,12 +436,16 @@ def perfboard_station(project, fresh):
     return station if fresh else dict(station, note_says=page_words.BUILD_FIRST_SAYS, note_says_on_page=page_words.BUILD_FIRST_ON_PAGE)
 
 
-def station_steps(project, stations):
-    """The `stations` with their steps (`with_steps`, the Needs and Parts stations' being `needs_step`, P1823, P1257, and the Firmware station's `check_step` once the
-    project has a firmware/ folder, P1831: a press with none writes no record) and the Perfboard station (`perfboard_station`), with the build read once (P1770)."""
+def station_steps(project, stations, listed):
+    """The `stations` with their steps (`with_steps`, the Needs and Parts stations' being `needs_step`, P1823, P1257, the Parts station's only once `listed` holds a
+    need, P1854, and the Firmware station's `check_step` once the project has a firmware/ folder, P1831: a press with none writes no record) and the Perfboard
+    station (`perfboard_station`), with the build read once (P1770)."""
     fresh = is_fresh_build(project)
     firmware_step = step_dicts([check_step(project, FREE_CHECK_WHY)])[0] if (Path(project) / FIRMWARE_FOLDER).is_dir() else None
-    return with_steps(stations, layout_step_dict(project) if fresh else None, step_dicts([needs_step(project)])[0], firmware_step), perfboard_station(project, fresh)
+    held = with_steps(stations, layout_step_dict(project) if fresh else None, step_dicts([needs_step(project)])[0], firmware_step)
+    if not listed:  # P1854: no need, nothing to pick
+        held = [dict(station, step=None) if station["phase"] == flow_codes.PARTS else station for station in held]
+    return held, perfboard_station(project, fresh)
 
 
 def with_words(stations, by_name):
@@ -554,7 +558,7 @@ def guide_of(project, phases, steps=count_steps, deploy=None, board=None):
     # beside the firmware, the wiring is part of now
     breadboard_place = flow_codes.NOW_PLACE if two_jobs else flow_codes.DONE_PLACE if is_sheet_current(project, by_name) else None
     stations = with_start_not_seen(with_after_stale(stations_of(phases, at, no_model, breadboard_place, has_no_picks(by_name)), phases), deploy_reading.is_start_not_seen(deploy))
-    stations, perfboard = station_steps(project, with_words(stations, by_name))
+    stations, perfboard = station_steps(project, with_words(stations, by_name), listed)
     no_sim, firmware = flow_codes.BUILD in no_model, by_name.get(flow_codes.FIRMWARE)  # one no-model rule for both keys
     return {"now": said, "stations": stations, "unbuilt": unbuilt_steps(), "perfboard": perfboard, "done": names_at(stations, flow_codes.DONE_PLACE),
             "later": names_at(stations, flow_codes.LATER_PLACE), "set_aside": [need["id"] for need in set_aside(listed)],

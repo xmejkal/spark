@@ -984,17 +984,17 @@ def free_checks_step_shown():
     return {"op": "check-firmware", "argv": ["--project", "<project>"], "why": FREE_CHECKS_SHOWN_WHY, "effects": ["reads", "runs", "writes"], "needs_yes": False, "needs_person": False}
 
 
-def stations_said(*rows, said, note_says, step=None, firmware_step=None):
+def stations_said(*rows, said, note_says, step=None, firmware_step=None, has_needs=True):
     """The `stations` of the shown guide with the words of P1732: `name`, `shown_mark` and `word` (`said` maps a phase to its
     (mark, word), else not checked) and `note_says` (a phase to its note's words, else None). `step` is the Wiring station's step
-    (P1770), the Needs and the Parts stations' is the needs step (P1823, P1257), and the Firmware station's is `firmware_step` (P1831), and every other station's step is None. A test with no step says its Wiring note in `note_says`."""
+    (P1770), the Needs and the Parts stations' is the needs step (P1823, P1257; the Parts station's none with no need, `has_needs`, P1854), and the Firmware station's is `firmware_step` (P1831), and every other station's step is None. A test with no step says its Wiring note in `note_says`."""
     rows = stations(*rows)
     not_done = {each["phase"]: NOT_STARTED for each in rows if each["note"] == "not-done"}  # P1965
     said = dict(said, **not_done)
     note_says = dict(note_says, **{phase: word for phase, (_mark, word) in not_done.items()})
     return [dict(each, name=STATION_NAMES[each["phase"]], shown_mark=said.get(each["phase"], NOT_CHECKED)[0],
                  word=said.get(each["phase"], NOT_CHECKED)[1], note_says=note_says.get(each["phase"]),
-                 step=step if each["phase"] == "breadboard" else (needs_step_shown() if each["phase"] in ("needs", "parts") else firmware_step if each["phase"] == "firmware" else None),
+                 step=step if each["phase"] == "breadboard" else (needs_step_shown() if each["phase"] in (("needs", "parts") if has_needs else ("needs",)) else firmware_step if each["phase"] == "firmware" else None),
                  said="" if each["phase"] in not_done else ": %s, %s" % (each["place"], said.get(each["phase"], NOT_CHECKED)[1]),
                  **({"note_says_on_page": BUILD_FIRST_ON_PAGE} if note_says.get(each["phase"]) == BUILD_FIRST else {})) for each in rows]  # P1758: the page's caption beside the chat's
 
@@ -1042,7 +1042,7 @@ class TheGuideTest(FlowTest):
             "unbuilt": UNBUILT, "perfboard": NO_PERFBOARD_FRESH, "stations": stations_said(("idea", "later", "not-done"), ("needs", "later", "not-done"), ("parts", "later", "not-done"),
                                  ("requirements", "done", "no-picks"), ("build", "done", "no-model"), ("breadboard", "now", None),
                                  ("firmware", "now", None), ("simulate", "later", "no-model"), ("deploy", "later", None),
-                                 said={"build": ("?", "could not run"), "firmware": NOT_STARTED, "simulate": NOT_STARTED, "deploy": NOT_STARTED},
+                                 has_needs=False, said={"build": ("?", "could not run"), "firmware": NOT_STARTED, "simulate": NOT_STARTED, "deploy": NOT_STARTED},
                                  note_says={"requirements": "no needs or picks behind it", "build": "no simulation",
                                             "simulate": "no Wokwi model of this board"},
                                  step=wiring_step())})
@@ -1118,7 +1118,7 @@ class TheGuideTest(FlowTest):
             "unbuilt": UNBUILT, "perfboard": NO_PERFBOARD_FRESH, "stations": stations_said(("idea", "later", "not-done"), ("needs", "later", "not-done"), ("parts", "later", "not-done"),
                                  ("requirements", "done", "no-picks"), ("build", "done", "no-model"), ("breadboard", "done", "unseen"),
                                  ("firmware", "done", None), ("simulate", "later", "no-model"), ("deploy", "now", None),
-                                 said={"build": ("?", "could not run"), "simulate": NOT_STARTED, "deploy": NOT_STARTED},
+                                 has_needs=False, said={"build": ("?", "could not run"), "simulate": NOT_STARTED, "deploy": NOT_STARTED},
                                  note_says={"requirements": "no needs or picks behind it", "build": "no simulation",
                                             "breadboard": "spark cannot see it", "simulate": "no Wokwi model of this board"},
                                  step=wiring_step(), firmware_step=free_checks_step_shown())})
@@ -1217,16 +1217,18 @@ class TheGuideTest(FlowTest):
         self.assertEqual({phase: each["step"] for phase, each in stations.items() if phase not in ("breadboard", "needs", "parts")}, {phase: None for phase in PHASES if phase not in ("breadboard", "needs", "parts")})
         self.assertEqual(self.shown_layout(project), 0)
 
-    def test_the_parts_station_holds_the_step_of_needs_on_every_project_P1823(self):
-        """P1823: a built and an empty project give the Parts station the needs step, and `parts.py --needs` runs on each."""
+    def test_the_parts_station_holds_the_step_of_needs_once_there_is_a_need_P1823_P1854(self):
+        """P1823: a project with a need gives the Parts station the needs step, and `parts.py --needs` runs on it. P1854: with no need the Parts
+        station has none, and the Needs station keeps its own (P1257)."""
         import parts
         empty = Path(tempfile.mkdtemp()) / "empty"
         empty.mkdir()
-        for project in (a_built_project(), empty):
+        needed = with_needs(Path(tempfile.mkdtemp()) / "plant-alarm", [{"id": "soil", "does": "sense", "what": "soil-moisture"}])
+        for project, has_needs in ((needed, True), (empty, False)):
             said, _ = show(project)
             stations = {each["phase"]: each for each in said["data"]["guide"]["stations"]}
-            self.assertEqual(stations["needs"]["step"], stations["parts"]["step"])  # P1257: the Needs station opens the same screen
-            step = stations["parts"]["step"]
+            step = stations["needs"]["step"]
+            self.assertEqual(stations["parts"]["step"], step if has_needs else None)  # P1257: the Needs station opens the same screen
             self.assertEqual((step["op"], step["argv"], step["effects"], step["needs_yes"], step["why"]),
                              ("needs", ["--needs", "<project>"], ["reads"], False, NEEDS_STEP_SHOWN_WHY))
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
@@ -1375,7 +1377,7 @@ class TheGuideTest(FlowTest):
             "simulation": {"line": None, "grey": False, "check": NO_CHECK},  # P1209: nothing to say
             "gate_a": None,  # P1220
             "unbuilt": UNBUILT, "perfboard": NO_PERFBOARD, "stations": stations_said(("idea", "now", None), *[(phase, "later", None) for phase in PHASES[1:]],
-                                 said={phase: NOT_STARTED for phase in PHASES[1:]}, note_says={"breadboard": BUILD_FIRST})})  # P1119
+                                 has_needs=False, said={phase: NOT_STARTED for phase in PHASES[1:]}, note_says={"breadboard": BUILD_FIRST})})  # P1119
 
     def test_needs_set_aside_do_not_count_and_a_picked_one_counts_as_picked(self):
         project = with_needs(Path(tempfile.mkdtemp()) / "plant-alarm", [
