@@ -266,11 +266,11 @@ class TheWalkInAChildTest(unittest.TestCase):
         self.assertNotIn(str(ROOT), done_.stdout)
         self.assertNotIn(tempfile.gettempdir(), done_.stdout)
 
-    @slow("runs the stranger's eight steps from an empty home, about 3 s")
+    @slow("runs the stranger's eight steps from an empty home, 2.7 s on 2026-12-12")
     def test_the_walk_passes_on_this_tree_and_its_last_line_says_where_the_build_stopped(self):
         self.assert_walk_passed(*self.walk())
 
-    @slow("the same walk with /usr/bin/python3, the README's oldest Python, about 5 s")
+    @slow("the same walk with /usr/bin/python3, the README's oldest Python, 3.7 s on 2026-12-12")
     def test_the_walk_passes_with_the_systems_python_3_9(self):
         found = subprocess.run([USR_BIN, "-c", "import sys; print(sys.version_info[:2] == (3, 9))"], capture_output=True, text=True)
         if found.stdout.strip() != "True":
