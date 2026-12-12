@@ -42,6 +42,8 @@ RELATION = ("a relation between tuning numbers (this costs less than that), whic
 PINNED = "pinned to the literal in the same assertion: the literal is the expectation, the name is read to be checked"
 PROPERTY = "a property of the words (they name no op, no script and no Claude beside a press), not their value (P1758)"
 MAY_READ = {
+    "part_facts.BOARDS_OF_HOLES": PINNED + " (test_parts' exempt test); does_something_for_the_board reads it so the "
+                                  "exemption is the code's one list, not a second (P1892)",
     "page_words.NO_OPEN_PHASE_ON_PAGE": PROPERTY + "; and " + PINNED,
     "page_words.BUILD_FIRST_ON_PAGE": PROPERTY,
     "page_words.NO_PERFBOARD_SAYS_ON_PAGE": PROPERTY,
@@ -190,7 +192,7 @@ MAY_READ = {
                         "make, each start checked by running them (P1043)",
     "move_preview.OWN": AGREEMENT + ": the rank against the viewer's RANK_OWN in preview_marks.ts (P1705)",
     "move_preview.FITTED": AGREEMENT + ": the rank against the viewer's RANK_FITTED in preview_marks.ts (P1705)",
-    "part_shape.PX_PER_MM": AGREEMENT + ": the scene's unit against the viewer's PX_PER_MM in board_3d.ts (P1889)",
+    "surface_record.PX_PER_MM": AGREEMENT + ": the scene's unit against the viewer's PX_PER_MM in board_3d.ts (P1889)",
     "flow_codes.CAUSE_WORDS": AGREEMENT + ": its codes against board_log.REASONS, the bench's table of the same codes (P1043-D1, P1092)",
     "board_log.REASONS": AGREEMENT + ": its codes against flow_codes.CAUSE_WORDS, so every reason a board log can hold has the "
                          "flow's words (P1092)",

@@ -6,6 +6,7 @@
   l9110s-module                ok
   led-red-5mm                  ok
   max98357a-dfr0954            ok
+  pololu-4000                  ok
   speaker-terminal             ok
   tactile-button               ok
   vl6180x-breakout             ok

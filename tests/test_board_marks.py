@@ -23,14 +23,24 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from spark.breadboard import board_marks, breadboard_scene, label_measure, sheet, svg_diagram  # noqa: E402
 
 WALK = ROOT / "tests" / "data" / "breadboard" / "walk-c6"
+#: Wokwi's half board, which stands for the record pololu-4000 (P1892).
+XIAO = ROOT / "tests" / "data" / "breadboard" / "button-light-xiao"
 NS = {"svg": "http://www.w3.org/2000/svg"}
 #: What the SVG's text rounding can move a box edge by, in px.
 SLACK = 0.01
 
 
 def walk_layout():
+    return planned(WALK)
+
+
+def planned(fixture):
     with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
-        return sheet._plan_layout(sheet._read_build(WALK / "requirements.json"))
+        return sheet._plan_layout(sheet._read_build(fixture / "requirements.json"))
+
+
+def marks_of(layout):
+    return board_marks.BoardMarks(layout.geometry.surface, board_marks.BoardPalette.load().sizes, label_measure.PxLabelMeasure(7))
 
 
 def centred_texts(root):
@@ -62,10 +72,15 @@ class TheBoardMarksTest(unittest.TestCase):
 
     def test_every_printed_text_of_the_walk_lies_in_a_mark_box_or_a_sign_box(self):
         # (b) the walk's SVG prints each letter, number and sign inside a box that the marks give the router and the pills
-        layout = walk_layout()
-        surface = layout.geometry.surface
-        marks = board_marks.BoardMarks(surface, board_marks.BoardPalette.load().sizes, label_measure.PxLabelMeasure(7))
-        boxes = list(marks.obstacles(()).marks) + list(marks.sign_boxes())
+        self.every_printed_text_lies_in_a_box(walk_layout())
+
+    def test_every_printed_text_of_the_half_board_lies_in_a_mark_box_a_number_box_or_a_sign_box(self):
+        # P1892: on a board with a record the numbers leave the wire obstacles for number_boxes
+        self.every_printed_text_lies_in_a_box(planned(XIAO))
+
+    def every_printed_text_lies_in_a_box(self, layout):
+        marks = marks_of(layout)
+        boxes = list(marks.obstacles(()).marks) + list(marks.number_boxes()) + list(marks.sign_boxes())
         root = ElementTree.fromstring(svg_diagram.SvgBreadboardDiagram().text(breadboard_scene.BreadboardSceneMaker().make(layout)))
         texts = centred_texts(root)
         self.assertGreater(len(texts), 20)
@@ -73,6 +88,29 @@ class TheBoardMarksTest(unittest.TestCase):
         for text, *glyphs in texts:
             with self.subTest(text=text, glyphs=glyphs):
                 self.assertTrue([box for box in boxes if holds(box, glyphs)])
+
+
+class TheBodyOfARecordTest(unittest.TestCase):
+    """P1892: on Wokwi's half board, which stands for pololu-4000, the body is the record's 82.1 x 53.0 mm centred on the
+    terminal holes, and the column numbers sit beside rows a and j; the 63-column board, with no record, is as it was."""
+
+    def test_the_half_board_s_body_is_the_record_s_size_about_the_columns_and_the_gap(self):
+        box = marks_of(planned(XIAO)).box()
+        for got, want in zip(box, (10.05, 3.64, 320.35, 203.96)):
+            self.assertAlmostEqual(got, want, delta=0.01)
+
+    def test_the_half_board_s_numbers_sit_one_pitch_outside_rows_a_and_j(self):
+        marks = marks_of(planned(XIAO))
+        self.assertEqual(sorted({round(y, 6) for _, _, y, _ in marks.numbers()}), [41.4, 166.2])
+        self.assertEqual(len(marks.number_boxes()), len(marks.numbers()))
+
+    def test_a_pin_the_63_column_board_keeps_its_body_and_its_numbers(self):
+        # a pin, which passed before P1892: the board with no record keeps board_pad and the numbers past the rails
+        marks = marks_of(walk_layout())
+        for got, want in zip(marks.box(), (6.8, -6.6, 640.4, 214.2)):
+            self.assertAlmostEqual(got, want, delta=0.01)
+        self.assertEqual(sorted({round(y, 6) for _, _, y, _ in marks.numbers()}), [3.0, 204.6])
+        self.assertEqual(marks.number_boxes(), ())
 
 
 class NoDrop(label_measure.PxLabelMeasure):

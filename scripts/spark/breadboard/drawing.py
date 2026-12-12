@@ -165,13 +165,12 @@ class Catalog(dict):
 
 
 class BreadboardSurface(Surface):
-    """
-    Value: a breadboard's holes and which are joined inside it, from data/wokwi-geometry.json or data/breadboards.json,
-    with its rails, its letters and its pitch in px. (netlist.py says net only once something is wired.)
-    """
+    """Value: a breadboard's holes and which are joined inside it, from data/wokwi-geometry.json or data/breadboards.json,
+    with its rails, its letters and its pitch in px. (netlist.py says net only once something is wired.)"""
 
     #: The fix of `hole_unknown` says which holes take a pin: the terminal holes, by their rows (a rail hole takes none).
     hole_words = "the rows are a to e on the top half t and f to j on the bottom half b"
+    record = None  #: the SurfaceRecord it stands for and is drawn with (P1892), set by load_drawing_inputs on a copy
 
     def __init__(self, board):
         self.type = board["type"]

@@ -73,8 +73,12 @@ class BreadboardJsonScene:
                                      for end in (jumper.one, jumper.other)]
 
     def render(self, layout, steps, all_holes=False, svg=False):
-        surface = {"id": BREADBOARD, "kind": BREADBOARD, "record": None, "thickness_mm": None,  # no breadboard record holds it (P1892 #2709)
-                   "title": BREADBOARD.capitalize()}  # a breadboard has no record: its kind names it (P1545)
+        # `record`: the id of the record whose facts the surface is drawn from; on a breadboard spark chose it (data/breadboards.json,
+        # P1892). A stopped plan has no geometry, so it says null.
+        record = layout.geometry.surface.record if layout else None
+        surface = {"id": BREADBOARD, "kind": BREADBOARD, "record": record.id if record else None,
+                   "thickness_mm": record.thickness_mm if record else None,
+                   "title": BREADBOARD.capitalize()}  # the make of the person's board is not known: its kind names it (P1545)
         shape = SceneLayout(layout.geometry.surface, layout.parts, layout.jumpers) if layout else None
         data = self.scene.render(surface, shape, steps, find_put_in_steps(steps) if layout else {}, all_holes)
         if layout:
@@ -90,6 +94,8 @@ class BreadboardJsonScene:
             for part in data["parts"] or ():
                 part["picture"] = part_pictures.picture_key(pictures[part["id"]])
             data["view_box"] = list(self.picture.view_box(scene)) if scene else None
+            box = scene.marks.box() if scene and record else None  # P1892: the body as drawn, [left, top, width, height] in px
+            data["surface"]["outline"] = [round_px(box.left), round_px(box.top), round_px(box.right - box.left), round_px(box.bottom - box.top)] if box else None
             data["svg"] = self.picture.text(scene) if scene else None
             data["undrawn"] = scene.undrawn_words() if scene else None  # P1717: the line under the picture; the sentence is Python's
         return data

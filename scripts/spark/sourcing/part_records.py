@@ -137,8 +137,10 @@ def definition_path(part_id: str, project: Path = None) -> Path:
     found = store.records("parts", record_kind.LIBRARY, project).get(part_id)
     if found:
         return found[1]
-    raise PartError("no part called %r.\n  available: %s", part_id, ", ".join(available(project)) or "(none)",
+    from spark.sourcing.part_facts import BOARDS_OF_HOLES  # here: part_facts imports this module. A surface is no part (P1892)
+    raise PartError("no part called %r.\n  available: %s", part_id, ", ".join(available(project, BOARDS_OF_HOLES)) or "(none)",
                     code=sourcing_codes.NO_SUCH_PART)
+
 
 
 def load(part_id: str, project: Path = None) -> dict:

@@ -1,0 +1,134 @@
+[
+ {
+  "file": "scripts/spark/layout/surface_record.py",
+  "name": "P1892: a guess fills a missing thickness (test_surface_record: a record with no physical gives no thickness)",
+  "find": "physical.get(\"thickness_mm\")",
+  "replace": "physical.get(\"thickness_mm\", 8.3)"
+ },
+ {
+  "file": "scripts/spark/layout/surface_record.py",
+  "name": "P1892: a body of width 0 is read (test_surface_record: a body of width 0 is refused with surface_record_broken)",
+  "find": "width > 0",
+  "replace": "width >= 0"
+ },
+ {
+  "file": "scripts/spark/breadboard/planned_layout.py",
+  "name": "P1892: the half board stands for no record (test_board_marks: the half board's body literal)",
+  "find": "record_id = records.get(surface_type)",
+  "replace": "record_id = None"
+ },
+ {
+  "file": "scripts/spark/breadboard/planned_layout.py",
+  "name": "P1892: the project's own copy is not read (test_surface_record: a project's copy of width 100 gives a body 377.95 px wide)",
+  "find": "load_or_refuse(record_id, project)",
+  "replace": "load_or_refuse(record_id, None)"
+ },
+ {
+  "file": "scripts/spark/breadboard/board_marks.py",
+  "name": "P1892: the body is centred on every hole with the rails, not the gap (test_board_marks: top 3.64)",
+  "find": "centre, middle = (min(columns) + max(columns)) / 2, self._gap_middle()",
+  "replace": "centre, middle = (min(columns) + max(columns)) / 2, (min(hole.y for hole in self.surface.holes) + max(hole.y for hole in self.surface.holes)) / 2"
+ },
+ {
+  "file": "scripts/spark/breadboard/board_marks.py",
+  "name": "P1892: the numbers cross the board's edge (test_board_marks: the half board's numbers at 41.4 and 166.2)",
+  "find": "rows = (min(hole.y for hole in surface.terminal) - surface.pitch, max(hole.y for hole in surface.terminal) + surface.pitch)",
+  "replace": "rows = (min(hole.y for hole in surface.holes) - surface.pitch, max(hole.y for hole in surface.holes) + surface.pitch)"
+ },
+ {
+  "file": "scripts/spark/breadboard/board_marks.py",
+  "name": "P1892: the moved numbers stay wire obstacles (test_wire_routing: the rail jumper into 5t.a runs as before)",
+  "find": "self.letters() + ([] if self.surface.record else self.numbers())",
+  "replace": "self.letters() + self.numbers()"
+ },
+ {
+  "file": "scripts/spark/layout/surface_kind.py",
+  "name": "P1892: the schema takes a thickness of 0 (test_show_layout: a real scene with 0 breaks SCENE_SCHEMA)",
+  "find": "\"exclusiveMinimum\": 0",
+  "replace": "\"exclusiveMinimum\": -1"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_scene.py",
+  "name": "P1892: a pill or a caption lies on a number (test_breadboard_svg: no pill and no caption of the half board meets a number)",
+  "find": "printed = marks.sign_boxes() + marks.number_boxes()",
+  "replace": "printed = marks.sign_boxes()"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_json_scene.py",
+  "name": "P1892: the scene drops the record's thickness (test_breadboard_kind: the xiao surface literal)",
+  "find": "\"thickness_mm\": record.thickness_mm if record else None",
+  "replace": "\"thickness_mm\": None"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_json_scene.py",
+  "name": "P1892: the scene drops the outline (test_breadboard_kind: the xiao outline literal)",
+  "find": "box = scene.marks.box() if scene and record else None",
+  "replace": "box = None"
+ },
+ {
+  "file": "screens/src/scene.ts",
+  "name": "P1892: an outline of no width is read (scene.test.ts: [0, 0, 0, 10] throws)",
+  "find": "x[2] > 0",
+  "replace": "x[2] >= 0"
+ },
+ {
+  "file": "screens/src/board_3d.ts",
+  "name": "P1892: the outline is not moved to the plate's corner (board_3d.test.ts: 7.21 mm, with x -17.2)",
+  "find": "(ox - x) / PX_PER_MM",
+  "replace": "ox / PX_PER_MM"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1892: a slab with no thickness (viewer_3d.test.ts: an outline with no thickness builds no slab)",
+  "find": "board.thickness !== null && board.outline !== null",
+  "replace": "board.outline !== null"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1892: a thickness with no outline builds a slab and throws (viewer_3d.test.ts: a thickness with no outline builds no slab)",
+  "find": "board.thickness !== null && board.outline !== null",
+  "replace": "board.thickness !== null"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P1892: a thickness with no outline drops the board sentence (switch_3d.test.ts: a thickness with no outline still lies flat)",
+  "find": "board.thickness === null || board.outline === null ? ",
+  "replace": "board.thickness === null ? "
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1892: the table stays at the slab's top (viewer_3d.test.ts: the table at y -8.3)",
+  "find": "table.position.y = -board.thickness;",
+  "replace": "table.position.y = 0;"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1892: the slab's top shows the whole picture (viewer_3d.test.ts: the top's UV literals)",
+  "find": "ox / w + ",
+  "replace": "0 + "
+ },
+ {
+  "file": "scripts/spark/breadboard/planned_layout.py",
+  "name": "P1892: a broken project copy keeps the loader's code (test_surface_record: a broken copy stops the plan with surface_record_broken)",
+  "find": "raise surface_record.broken(record_id, str(stopped)) from stopped",
+  "replace": "raise"
+ },
+ {
+  "file": "scripts/spark/breadboard/part_shape.py",
+  "name": "P1892: a board of holes with a physical block is drawn as a module (test_part_shape: a board of holes is declined though it has a physical block)",
+  "find": " or record.get(\"kind\") in BOARDS_OF_HOLES:",
+  "replace": ":"
+ },
+ {
+  "file": "scripts/spark/breadboard/planned_layout.py",
+  "name": "P1892: a body narrower than its holes is drawn (test_surface_record: a body narrower than the holes stops the plan)",
+  "find": "record.width_mm * surface_record.PX_PER_MM < max(xs) - min(xs)",
+  "replace": "record.width_mm * surface_record.PX_PER_MM < 0"
+ },
+ {
+  "file": "scripts/spark/records/record_kind.py",
+  "name": "P1892: an unknown part's message offers the boards of holes as parts (test_parts.AnUnknownPartOffersNoBoardOfHolesTest)",
+  "find": "if not but_kinds or kind(path) not in but_kinds)",
+  "replace": ")"
+ }
+]

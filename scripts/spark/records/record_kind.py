@@ -180,8 +180,16 @@ def _with_project(project):
     return ["--project", str(project)] if project else []
 
 
-def available(project: Path = None) -> list:
-    return sorted(store.records("parts", LIBRARY, project))
+def available(project: Path = None, but_kinds=()) -> list:
+    """Every part record's id in every layer, but those whose `kind` is one of `but_kinds` (P1892: a board of holes is no
+    part to name). A record that is no JSON keeps its id, so its load says what is wrong."""
+    def kind(path):
+        try:
+            return json.loads(Path(path).read_text()).get("kind")
+        except (OSError, ValueError, AttributeError):
+            return None
+    found = store.records("parts", LIBRARY, project)
+    return sorted(part_id for part_id, (_, path) in found.items() if not but_kinds or kind(path) not in but_kinds)
 
 
 #: The facts of one `RecordKind.validate` call that each rule reads (P724): the record's file, the keys it owes (whose

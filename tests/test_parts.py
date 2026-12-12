@@ -786,8 +786,9 @@ class TheWalksBoardTest(unittest.TestCase):
 
 
 def does_something_for_the_board(definition):
-    """True when the part asks the host for a pin (a need is a signal), carries a rail, or is a board of holes (kind "perfboard", P1528)."""
-    return bool(definition.get("needs") or definition.get("power") or definition.get("kind") == "perfboard")
+    """True when the part asks the host for a pin (a need is a signal), carries a rail, or is a board of holes (a kind of
+    part_facts.BOARDS_OF_HOLES: the perfboard, P1528, and the breadboard, P1892)."""
+    return bool(definition.get("needs") or definition.get("power") or definition.get("kind") in part_facts.BOARDS_OF_HOLES)
 
 
 class TheShippedLibraryTest(unittest.TestCase):
@@ -808,7 +809,7 @@ class TheShippedLibraryTest(unittest.TestCase):
         would have made the contract reject the category the library most needed.
 
         The real rule underneath is that a part must do SOMETHING: ask for a pin, or carry a
-        rail, or be a board of holes that carries parts (P1528, kind "perfboard"). One that does
+        rail, or be a board of holes that carries parts (P1528, P1892: part_facts.BOARDS_OF_HOLES). One that does
         neither is inert, and would be emitted as a component nothing can ever connect to.
         """
         for part_id in record_kind.available():
@@ -819,7 +820,9 @@ class TheShippedLibraryTest(unittest.TestCase):
 
     def test_a_board_of_holes_does_something_by_carrying_parts_and_no_other_kind_is_exempt(self):
         self.assertTrue(does_something_for_the_board({"id": "a-sensor", "kind": "sensor", "needs": [{"signal": "OUT"}]}))
+        self.assertEqual(part_facts.BOARDS_OF_HOLES, ("perfboard", "breadboard"))  # P1892: only the boards of holes
         self.assertTrue(does_something_for_the_board({"id": "a-board", "kind": "perfboard", "needs": []}))
+        self.assertTrue(does_something_for_the_board({"id": "a-breadboard", "kind": "breadboard", "needs": []}))
         self.assertFalse(does_something_for_the_board({"id": "a-sensor", "kind": "sensor", "needs": []}))
 
     def test_the_speaker_terminal_owes_nothing_and_says_what_it_does(self):
@@ -4154,8 +4157,8 @@ class TheGoalOperationsRunOnTheCoreTest(unittest.TestCase):
         with in_store(home):
             said, _ = run_json(["--audit"])
             later, _ = run_json(["--audit", "--from", "20"])
-        self.assertEqual((len(said["data"]["owed"]), said["truncated"]["total"], said["truncated"]["next"]["argv"][:3]), (20, 26, ["--audit", "--from", "20"]))  # 25 probes and the library's FIT0193 (P1528)
-        self.assertEqual(([o["id"] for o in later["data"]["owed"]][:1], later["truncated"]["next"]), (["x-19"], None))  # the library row sorts first, so the page from 20 starts one probe earlier (P1528)
+        self.assertEqual((len(said["data"]["owed"]), said["truncated"]["total"], said["truncated"]["next"]["argv"][:3]), (20, 27, ["--audit", "--from", "20"]))  # 25 probes, the library's FIT0193 (P1528) and its pololu-4000 (P1892)
+        self.assertEqual(([o["id"] for o in later["data"]["owed"]][:1], later["truncated"]["next"]), (["x-18"], None))  # the two library rows sort first, so the page from 20 starts two probes earlier (P1528, P1892)
 
     def test_a_drawer_file_that_is_not_json_is_could_not_run_with_the_store_s_code(self):
         home = Path(tempfile.mkdtemp())
@@ -4630,6 +4633,20 @@ class AnOwnSocketIsAFactWithItsSourceTest(unittest.TestCase):
             left = [row["write"] for row in run_json(["--unverified", "x-amp"])[0]["assumptions"]]
         record = json.loads((home / "catalog" / "x-amp.json").read_text())
         self.assertEqual((code, record["own_socket"]["verified"], "own_socket" in left), (0, True, False), said["problems"])
+
+
+
+class AnUnknownPartOffersNoBoardOfHolesTest(unittest.TestCase):
+    """P1892, the coordinator's decision: a board of holes is a surface, never a part placed on one, so the ids offered for
+    an unknown part leave out every kind of part_facts.BOARDS_OF_HOLES, as ModuleShapeSource.find_shape declines them."""
+
+    def test_the_offered_ids_hold_the_parts_and_no_breadboard_or_perfboard(self):
+        with in_store(Path(tempfile.mkdtemp())), self.assertRaises(part_records.PartError) as refused:
+            part_records.load("no-such-part")
+        offered = str(refused.exception).split("available: ", 1)[1].split(", ")
+        self.assertIn("tactile-button", offered)
+        self.assertNotIn("pololu-4000", offered)
+        self.assertNotIn("dfrobot-fit0193", offered)
 
 
 if __name__ == "__main__":

@@ -1,9 +1,9 @@
-// The 3D view's three.js renderer (P1889): the board as one flat plane that carries the scene's own picture, wires included (the plate), as no size
-// of the board's thickness or of a wire is in the scene yet (P1891). One unit is one mm; x runs along the sheet, z down it, y up. Nothing is fetched and nothing loads:
+// The 3D view's three.js renderer (P1889): the board as one flat plane that carries the scene's own picture, wires included (the plate), and, on a
+// board whose record gives a thickness and an outline (P1892), a slab of them under the plate's crop; no size of a wire is in the scene yet (P1891). One unit is one mm; x runs along the sheet, z down it, y up. Nothing is fetched and nothing loads:
 // the plate is the scene's SVG, drawn into a canvas. `buildBoard` needs no WebGL (a bun test runs it); the renderer and the plate are
 // checked in Chrome, as viewer.ts's mount is.
 import {
-  CanvasTexture, Color, DirectionalLight, Group, HalfFloatType, HemisphereLight, Mesh, MeshStandardMaterial, type Object3D, PerspectiveCamera,
+  BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, HalfFloatType, HemisphereLight, Mesh, MeshStandardMaterial, type Object3D, PerspectiveCamera,
   PlaneGeometry, Scene as World, SRGBColorSpace, type Texture, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
@@ -56,18 +56,40 @@ export interface Renderer3d {
   clear(): void;
 }
 
-// The board's mesh: one flat plane, face up, that carries the plate (its own material, the plate set later with none). The group's corner is the scene's view_box corner.
+// The board's meshes: one flat plane, face up, that carries the plate (its own material, the plate set later with none). The group's corner is the scene's view_box corner.
+// P1892: a board with a thickness and an outline (its record's) stands on a slab of them, its top at y 0 under the parts; the plane is then the table, the thickness
+// below, with the margin and what lies off the board. One material and one texture serve both, so step() sets the plate once.
 export function buildBoard(board: Board3d, plate: Texture | null): Group {
   const group = new Group();
   const [w, d] = board.size;
   const top = new MeshStandardMaterial({ color: plate ? 0xffffff : SIDES, map: plate, roughness: 0.6 });
   group.userData.top = top;
   // a plane faces +z with its uv up the sheet; turned about x it faces up and its uv runs up the sheet toward -z, as the picture does
-  const board3d = new Mesh(new PlaneGeometry(w, d).rotateX(-Math.PI / 2), top);
-  board3d.position.set(w / 2, 0, d / 2);
-  board3d.receiveShadow = true;
-  group.add(board3d);
+  const table = new Mesh(new PlaneGeometry(w, d).rotateX(-Math.PI / 2), top);
+  table.position.set(w / 2, 0, d / 2);
+  table.receiveShadow = true;
+  group.add(table);
+  if (board.thickness !== null && board.outline !== null) {
+    table.position.y = -board.thickness;
+    group.add(slabOf(board.outline, board.thickness, [w, d], top));
+  }
   return group;
+}
+
+// The slab of the body's outline (mm from the plate's corner) and its thickness: the plastic on five faces, the plate on its top, cropped to the outline.
+function slabOf([ox, oz, ow, od]: [number, number, number, number], thickness: number, [w, d]: [number, number], top: MeshStandardMaterial): Mesh {
+  const geometry = new BoxGeometry(ow, thickness, od);
+  const uv = geometry.getAttribute("uv");
+  const normal = geometry.getAttribute("normal");
+  // the top face's uv runs 0..1 along x and 1..0 down z, as the plane's: each moves to the outline's part of the plate
+  for (let i = 0; i < uv.count; i++) {
+    if (normal.getY(i) > 0.5) uv.setXY(i, ox / w + (uv.getX(i) * ow) / w, 1 - (oz + (1 - uv.getY(i)) * od) / d);
+  }
+  const sides = new MeshStandardMaterial({ color: SIDES, roughness: 0.7 });
+  const slab = new Mesh(geometry, [sides, sides, top, sides, sides, sides]); // BoxGeometry's faces: +x, -x, +y, -y, +z, -z
+  slab.position.set(ox + ow / 2, -thickness / 2, oz + od / 2);
+  slab.castShadow = slab.receiveShadow = true;
+  return slab;
 }
 
 // The parts that have a shape (P1889 step 6, part_shapes_3d.ts), each at its pins; a part with none lies flat in the plate.
@@ -176,7 +198,8 @@ export class ThreeBoardRenderer implements Renderer3d {
     this.composer.addPass(this.outline);
     this.composer.addPass(new OutputPass());
     this.controls = new OrbitControls(this.camera, canvas);
-    this.controls.maxPolarAngle = Math.PI / 2; // P1891: the board is one plane seen from above; under it, it is not drawn and the parts would float
+    // P1891: the board is seen from above. P1892 keeps the limit: the table under the slab is a one-sided plane, so from below nothing shows and the parts would float
+    this.controls.maxPolarAngle = Math.PI / 2;
     this.controls.addEventListener("change", () => this.draw());
     new ResizeObserver(() => this.fit()).observe(holder);
   }
