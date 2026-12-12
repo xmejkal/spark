@@ -2,13 +2,14 @@
 The files `check_spine.py --keep DIR` writes into DIR, and what an earlier build left there (P705): the built board,
 the breadboard sheet and its drawings, the page, the pin map and the simulation project, each a kept entry {file, did,
 why, line}. One meaning of `kept_`: what a run keeps between runs, as `kept_moves`' moves are.
+A project's `.spark/rules.json` that names no rail is merged with the rails the build names (`keep_rails`, P1872).
 """
 
 import shutil
 from collections import namedtuple
 from pathlib import Path
 
-from spark.build import build_codes
+from spark.build import build_codes, project_setup
 from spark.build.build_record import DIST_WRITTEN, OWN_FILES, STAGE_IN_THE_WAY, STAGE_SUFFIX, WRITTEN_SHA256, BuildRecordStore, PreviousVersionFiles, StagedFile, StageTakenError, replace_whole, sha256_of
 from spark.build.build_service import verdict
 from spark.build.kept_traces import compare_traces
@@ -36,6 +37,8 @@ CHANGED = "changed"
 DRAWING_DIFFERS = "drawing differs"
 #: The `did` of a kept entry for a file spark made now: a `.tsx` that was not there, or `dist/`.
 WROTE = "wrote"
+#: The `did` of a kept entry for a file spark merged into, whose every stated value stays: `.spark/rules.json` (P1872), init's word for the write.
+MERGED = "merged"
 #: The `did` of a kept entry for a `board.tsx` spark wrote earlier, nobody changed, and this build made again as another board (P874).
 REPLACED = "replaced"
 #: The `did` of a kept entry for a `board.tsx` spark wrote earlier and this build made the same board: nothing is written.
@@ -428,6 +431,31 @@ def _kept_pins(requirements, destination, finished):
         return {"file": str(target), "did": NOT_WRITTEN, "why": str(refused), "line": "no pin map: %s" % refused}
 
 
+#: Why the rules file is merged into: the kept entry's `why`, with the rail names. It names what the merge also does and how to undo it (P1872).
+RAILS_WHY = ("the power rails (%s) and the other rules named from this build, because the file named no rail. Every value you "
+             "stated stays, but a // note is rewritten and a list you emptied is filled again. To change them, edit physics.rails. A file that names no rail gets them again at the next build")
+
+
+def keep_rails(destination, requirements_file, stages, kept):
+    """
+    `.spark/rules.json` when it names no rail, merged with what init derives from this build (`project_setup.seed_rules`, P1872),
+    as a list of one kept entry {file, did, why, line}: `merged`, or `not kept` with the OSError. The list is empty unless
+    `destination` is a project folder, a requirements file was given, the build stage ended ok and this build wrote `dist/`
+    (a `wrote` entry in `kept`), and a rail is named. The notes of a requirements file that would not read go into the `why`.
+    """
+    destination = Path(destination)
+    if not (requirements_file and _is_project(destination) and _built(stages)
+            and any(entry["file"] == str(destination / "dist") and entry["did"] == WROTE for entry in kept)):
+        return []
+    target = destination / ".spark" / "rules.json"
+    try:
+        rails, notes = project_setup.seed_rules(destination)
+    except OSError as refused:
+        return [{"file": str(target), "did": NOT_KEPT, "why": str(refused), "line": "not kept: %s — %s" % (target, refused)}]
+    why = " ".join([RAILS_WHY % ", ".join(rails)] + notes)
+    return [{"file": str(target), "did": MERGED, "why": why, "line": "merged into %s — %s" % (target, why)}] if rails else []
+
+
 # --- MVP ---
 #: Why the build record is kept: the kept entry's `why`.
 BUILD_RECORD_WHY = "what this build was built from and how it ended, which flow.py reads"
@@ -515,6 +543,7 @@ def keep_all(stages, workdir, asked, exporter, flow_page=None):
     if kept is not None:  # P1095: the reference design (no requirements file) names an earlier dist/ and records its build too
         kept += keep_breadboard(Path(requirements_file) if requirements_file else None, Path(keep), stages, kept) + drop_an_older_build(Path(keep), stages, kept)
         kept += [entry for entry in [_kept_pins(Path(requirements_file) if requirements_file else None, Path(keep), _built(stages))] if entry]
+        kept += keep_rails(Path(keep), requirements_file, stages, kept)  # P1872: after the dist/ entry it reads
         kept += keep_build_record(Path(keep), Path(requirements_file) if requirements_file else None, stages, kept)  # P825: what flow.py reads
     simulation_folder = simulation_dir(asked.sim_dir, keep)
     simulation = keep_simulation(workdir, simulation_folder, stages) if workdir is not None and simulation_folder else None

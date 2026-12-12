@@ -57,8 +57,8 @@ Sets up a project for spark. It writes:
 
 It also adds the project to your projects list in your store. It leaves a file that you wrote alone, and says what to add.
 
-If there is a built design, it names the rails from it, so it runs again after the first build, with `--force`
-([journey: Checks](journey/checks.md)). `--force` merges what init derives into rules.json and keeps your answers. It
+If there is a built design, it names the rails from it. Init before the first build is fine: when `rules.json` names no
+rail, the build names them ([journey: Checks](journey/checks.md)). `--force` merges what init derives into rules.json and keeps your answers. It
 rewrites project.json only if that file has no answers, and it never rewrites package.json.
 
 It leaves every value it cannot know as `null`. Every run lists the fields still null, and `--answers <file>` writes your

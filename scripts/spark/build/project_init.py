@@ -55,7 +55,7 @@ FORCE_HELP = ("work on files that exist too: merge what is derived into rules.js
 #: The lines of the text view, today's prints (init_project.py before P1419).
 HEADING_LINE, NOTE_LINE = "spark init in %s", "  %s"
 RAILS_LINE = "  named %d rail(s) from %s"
-NO_RAILS_LINE = "  no built design found, so the rails are empty — build, then re-run with --force"
+NO_RAILS_LINE = "  no built design found, so the rails are empty: the build names them"
 NO_BOARD_LINE = "  no board chosen. Available: %s"
 UNANSWERED_LINE = ("\n%d field(s) nobody has answered. Nothing here is guessed, and a check reading a null\nreports it as "
                    "unverifiable rather than passing it:\n")
