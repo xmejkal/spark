@@ -217,6 +217,13 @@ class ARefusedCommitTest(Isolated):
         self.assertLess(time.monotonic() - began, 10)
         self.assertFalse((root / ".git" / "index.lock").exists(), "a killed git leaves index.lock behind")
 
+    def test_a_group_that_macos_refuses_to_kill_is_already_gone(self):
+        # P1987's push, 2026-12-12: on a loaded Mac the group held only zombies after SIGTERM, and killpg said EPERM
+        run, commit = mock.Mock(pid=4242), ProjectCommit(Path("."))
+        commit.killpg = mock.Mock(side_effect=[None, PermissionError(1, "Operation not permitted")])
+        commit._stop(run)
+        run.wait.assert_called_with()
+
     def test_a_slow_post_commit_hook_still_reports_the_commit_it_made(self):
         root, hooks = a_repository()
         with_brief(root)
