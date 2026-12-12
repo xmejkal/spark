@@ -336,3 +336,13 @@ describe("the line for the jumpers not drawn (P1717)", () => {
     expect(() => readScene({ ...answer("button-light-xiao").data, undrawn: 8 })).toThrow("undrawn");
   });
 });
+
+describe("what a finished board says (P1854)", () => {
+  test("a scene with the sentence gives it back, one without the key reads null, and one that is not text is refused", () => {
+    const d = answer("button-light-xiao").data;
+    expect(readScene({ ...d, finished_words: "The board is complete: 9 steps." }).finished_words).toBe("The board is complete: 9 steps.");
+    const { finished_words, ...without } = d;
+    expect(readScene(without).finished_words).toBeNull();
+    expect(() => readScene({ ...d, finished_words: 9 })).toThrow("finished_words");
+  });
+});
