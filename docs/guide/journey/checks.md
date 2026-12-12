@@ -8,7 +8,7 @@ per project today. The reason names the first design's absolute path for `--circ
 its own folder with its own `parts/` and to run init in it. Many boards in one project are planned in P1370
 ([#1964](https://github.com/xmejkal/spark/issues/1964)), an idea not yet ordered.
 
-**Works.** After a build, running init again with `--force` names the rails from the board. Every run lists the fields
+**Works.** After a build, the build names the rails when rules.json names none ([P1872](https://github.com/xmejkal/spark/issues/2685)); running init again with `--force` is for a design whose nets changed, and names them from the board. Every run lists the fields
 still null in both files, answered ones left out ([P777](https://github.com/xmejkal/spark/issues/1075)); this run, from
 before the brief could be answered, has nothing answered yet:
 

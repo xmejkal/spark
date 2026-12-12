@@ -179,6 +179,7 @@ class BuildBoard(Operation):
                           "with their status words and the breadboard, schematic and PCB, else the three in tabs, to open in a browser, firmware/pins.py, the pins the firmware imports, with one "
                           "`missing_facts` item for each fact the board record lacks; a refused requirements file leaves the earlier one, named (P1109). In a project it writes .spark/build.json, which flow.py reads, "
                           "the reference design's too, with `requirements` null (P1095). A reference-design build names an earlier breadboard.md, its drawings and spark's firmware/pins.py as an earlier build's (P1114, P1121). "
+                          "In a project, after a build of a requirements file that wrote dist/, a .spark/rules.json that names no rail is merged (`merged`) with what init derives from this build, as init --force would: the power rails are named, an empty list is filled, every value you stated stays; the lists are filled from the *requirements.json files in DIR only (P1872). "
                           "The simulation project goes to DIR/sim", metavar="DIR"),
                  Argument(("--sim-dir",), "sim_dir", Path, "keep the simulation project here instead of DIR/sim: diagram.json, "
                           "wokwi.toml, the chips", metavar="DIR"),
@@ -196,7 +197,8 @@ class BuildBoard(Operation):
     step_help = {"requirements": "the requirements.json of the folder `keep` names, as the flow's build step gives it (the reference design is "
                                  "not built into a project); \"board_only\": true with no parts builds the board alone",
                  "keep": "the project folder: write the built board into it (board.tsx, its footprint, dist/, breadboard.md, breadboard.json, "
-                         "breadboard.svg, page.html, firmware/pins.py and .spark/build.json); a part you moved with edit-layout stays where you put it"}
+                         "breadboard.svg, page.html, firmware/pins.py and .spark/build.json); a part you moved with edit-layout stays where you put it; "
+                         "if .spark/rules.json names no rail, the build names the rails and fills the empty rule lists in it, and every value you stated stays"}
 
     def __init__(self, service=None):
         self.service = service or RequirementsBuildService()
