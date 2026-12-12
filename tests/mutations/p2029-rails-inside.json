@@ -62,8 +62,8 @@
  {
   "file": "scripts/spark/breadboard/wire_routing.py",
   "name": "P2029: the fallback is removed, a wire with no track inside the body is refused again (test_surface_record.TheRailsAndWiresInsideTest.test_five_of_the_nine_moves_of_the_led_s_pin_a_keep_their_way)",
-  "find": "        if left and layout.geometry.surface.record:",
-  "replace": "        if False and layout.geometry.surface.record:"
+  "find": "and layout.geometry.surface.record:",
+  "replace": "and False and layout.geometry.surface.record:"
  },
  {
   "file": "scripts/spark/breadboard/wire_routing.py",

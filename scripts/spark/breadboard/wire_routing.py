@@ -292,13 +292,15 @@ class TrackJumperRouter(JumperRouter):
 
     def routing(self, layout, obstacles, first=(), alone=False):
         """The TrackRouting of one drawing, with the steps in `first` routed before the rest, or only them if `alone`."""
-        made = type("Retry", (TrackRouting,), {"first": frozenset(first), "alone": alone}) if first else TrackRouting
-        routing = made(layout, obstacles, self.weights, rail_crossing=self.rail_crossing, buses=self.buses)
-        left = {step for step, path in routing.paths.items() if path.fallback == NO_WAY}
-        if left and layout.geometry.surface.record:  # P2029: a wire with no track inside the body may run past it, in a second routing
-            made = type("Wide", (made,), {"wide": frozenset(jumper.step for jumper in layout.jumpers)})
-            return made(layout, obstacles, self.weights, rail_crossing=self.rail_crossing, buses=self.buses)
+        routing = self._routing(layout, obstacles, first, alone)
+        if any(path.fallback == NO_WAY for path in routing.paths.values()) and layout.geometry.surface.record:
+            # P2029: a wire with no track inside the body may run past it, in a second routing
+            return self._routing(layout, obstacles, first, alone, frozenset(jumper.step for jumper in layout.jumpers))
         return routing
+
+    def _routing(self, layout, obstacles, first, alone, wide=frozenset()):
+        made = type("Retry", (TrackRouting,), {"first": frozenset(first), "alone": alone, "wide": wide}) if first or wide else TrackRouting
+        return made(layout, obstacles, self.weights, rail_crossing=self.rail_crossing, buses=self.buses)
 
     def undrawn_alone(self, layout, obstacles, steps):
         """The steps of `steps` that find no way when only they are routed (the precheck of the retry, P1958)."""
