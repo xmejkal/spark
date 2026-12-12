@@ -797,7 +797,7 @@ class TheStoryRunTest(unittest.TestCase):
 
 
 class TheFastChecksComeFirstTest(unittest.TestCase):
-    """P1982: eight tests of seconds run first, a red one stops the gate before the walk and the story run, and the story run leaves them out."""
+    """P1982: nine checks of seconds run first, a red one stops the gate before the walk and the story run, and the story run leaves them out."""
     GREEN = "import unittest\nclass T(unittest.TestCase):\n    def test_lint(self): pass\n"
     RED = "import unittest\nclass T(unittest.TestCase):\n    def test_lint(self): self.fail('ruff found one')\n"
     LEFT = ("import tempfile, unittest\nclass T(unittest.TestCase):\n"
@@ -816,8 +816,10 @@ class TheFastChecksComeFirstTest(unittest.TestCase):
         store_dir = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, store_dir, True)
         said = io.StringIO()
-        with mock.patch.dict(os.environ, {"SPARK_HOME": str(store_dir)}), a_good_board(), contextlib.redirect_stdout(said), \
-                mock.patch.object(check_commit, "measure", measuring or check_commit.measure):
+        with mock.patch.dict(os.environ, {"SPARK_HOME": str(store_dir)}), a_good_board(), contextlib.redirect_stdout(said):
+            if measuring:  # a plain swap, restored at the end: T2 allows no new mock.patch
+                self.addCleanup(setattr, check_commit, "measure", check_commit.measure)
+                check_commit.measure = measuring
             code = check_commit.gate(root, "HEAD", Path(tempfile.mkdtemp()), full=full)
         kept = store_dir / "gate-times.jsonl"
         return code, said.getvalue(), [json.loads(line)["step"] for line in kept.read_text().splitlines()] if kept.is_file() else []
@@ -829,6 +831,15 @@ class TheFastChecksComeFirstTest(unittest.TestCase):
         self.assertRegex(said, r"    FAIL: test_lint \(tests\.test_lint\.T\)\n")
         self.assertRegex(said, r"  repeat: python3 -m unittest tests\.test_lint\.T(\.test_lint)?\n")  # 3.10 names the class, 3.11 the test
         self.assertIn("  fast checks: fix these first; the walk and the story run did not start (P1982)\n", said)
+        self.assertNotIn("story run:", said)
+        self.assertEqual(steps, ["archive", "checks", "rows", "fast", "gate"])
+
+    def test_a_red_architecture_test_stops_the_gate_in_the_fast_step(self):
+        red = "import unittest\nclass T(unittest.TestCase):\n    def test_rule(self): self.fail('a rule broke')\n"
+        code, said, steps = self.gate({"tests/test_architecture.py": red, "a.py": "def one(): return 1  # a comment\n"})
+        self.assertEqual(code, check_commit.EXIT_PROBLEMS, said)
+        self.assertRegex(said, r"fast checks: Ran 1 tests in [\d.]+ s \(test_architecture: the story run leaves them out\) / FAILED")
+        self.assertRegex(said, r"  repeat: python3 -m unittest tests\.test_architecture\.T")
         self.assertNotIn("story run:", said)
         self.assertEqual(steps, ["archive", "checks", "rows", "fast", "gate"])
 

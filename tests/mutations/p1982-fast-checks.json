@@ -82,5 +82,11 @@
   "name": "P1982 fast-line-always-leaves-out: the fast line says the story run leaves modules out when it left none (test_check_commit.TheFastChecksComeFirstTest.test_a_story_made_only_of_fast_modules_keeps_them_and_does_not_run_the_whole_tree)",
   "find": "if story and set(story.modules) - set(out) else \"\"",
   "replace": "if story else \"\""
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1982 architecture-not-fast: test_architecture is left out of the fast checks (test_check_commit.TheFastChecksComeFirstTest.test_a_red_architecture_test_stops_the_gate_in_the_fast_step)",
+  "find": "\"test_lint\", \"test_architecture\", \"test_observation_rows\"",
+  "replace": "\"test_lint\", \"test_observation_rows\""
  }
 ]
