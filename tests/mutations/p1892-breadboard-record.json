@@ -85,6 +85,18 @@
  },
  {
   "file": "screens/src/viewer_3d.ts",
+  "name": "P1892: a thickness with no outline builds a slab and throws (viewer_3d.test.ts: a thickness with no outline builds no slab)",
+  "find": "board.thickness !== null && board.outline !== null",
+  "replace": "board.thickness !== null"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P1892: a thickness with no outline drops the board sentence (switch_3d.test.ts: a thickness with no outline still lies flat)",
+  "find": "board.thickness === null || board.outline === null ? ",
+  "replace": "board.thickness === null ? "
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
   "name": "P1892: the table stays at the slab's top (viewer_3d.test.ts: the table at y -8.3)",
   "find": "table.position.y = -board.thickness;",
   "replace": "table.position.y = 0;"

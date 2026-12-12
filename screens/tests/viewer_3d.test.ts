@@ -39,6 +39,13 @@ describe("buildBoard", () => {
     expect(slab.castShadow).toBe(true);
   });
 
+  test("a thickness with no outline builds no slab and does not throw: the board lies flat (P1892)", () => {
+    const all = meshes({ ...board, outline: null });
+    expect(all.length).toBe(1);
+    expect(all[0].geometry).toBeInstanceOf(PlaneGeometry);
+    expect(all[0].position.y).toBe(0);
+  });
+
   test("an outline with no thickness builds no slab: the board lies flat (P1892)", () => {
     const all = meshes({ ...board, thickness: null });
     expect(all.length).toBe(1);

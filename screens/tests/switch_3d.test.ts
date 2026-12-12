@@ -206,6 +206,12 @@ describe("the caption says what lies flat (P1891)", () => {
     wire(parts, breadboard, null, fake().renderer); // P1892: the fixture itself stands on its record's 8.3 mm
     expect(parts.caption.textContent).toBe("Turn. Assumed: R1. Wires flat.");
   });
+
+  test("a thickness with no outline still lies flat, so the board sentence stays (P1892)", () => {
+    const parts = shell();
+    wire(parts, { ...breadboard, surface: { ...breadboard.surface, thickness_mm: 2.5, outline: null } }, null, fake().renderer);
+    expect(parts.caption.textContent).toBe("Turn. Assumed: R1. Board flat. Wires flat.");
+  });
 });
 
 describe("the 3D view follows the step (P1948)", () => {
