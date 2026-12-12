@@ -1,0 +1,32 @@
+[
+ {
+  "file": "scripts/spark/layout/show_layout.py",
+  "name": "P1854: a board of one step says it is complete (test_show_layout.TheFingerprintTest.test_a_board_of_more_than_one_step_says_it_is_complete)",
+  "find": "if len(scene[\"steps\"]) > 1:",
+  "replace": "if scene[\"steps\"]:"
+ },
+ {
+  "file": "screens/src/player.ts",
+  "name": "P1854: a walked board says it is complete (screens/tests/walk.test.ts)",
+  "find": "(opened && n === lastStep(scene) && scene.finished_words)",
+  "replace": "(n === lastStep(scene) && scene.finished_words)"
+ },
+ {
+  "file": "screens/src/screen.ts",
+  "name": "P1854: a move's preview says the board is complete (screens/tests/walk.test.ts)",
+  "find": "preview === null && !walked",
+  "replace": "!walked"
+ },
+ {
+  "file": "screens/src/screen.ts",
+  "name": "P1854: Back and Next do not count as walking (screens/tests/walk.test.ts)",
+  "find": "walked = true;\n    n = stepFrom(scene, n, d);",
+  "replace": "n = stepFrom(scene, n, d);"
+ },
+ {
+  "file": "screens/src/envelope.ts",
+  "name": "P1854: a finding's fix ends with no stop (screens/tests/envelope.test.ts)",
+  "find": "${stopped(fix.charAt(0).toUpperCase() + fix.slice(1))}",
+  "replace": "${fix.charAt(0).toUpperCase() + fix.slice(1)}"
+ }
+]
