@@ -5,8 +5,11 @@ import { type Family, type Scene, SceneError } from "./scene";
 
 // The scene's unit, 96 px to the inch (scripts/spark/layout/surface_record.py PX_PER_MM; tests/test_screens_contract.py keeps them equal).
 export const PX_PER_MM = 96 / 25.4;
-// How a part of a known family looks in 3D: its kind of shape and the look its parameters give (P1889 step 6). Looks only, no size.
-export type Look3d = { kind: "led"; lens: string } | { kind: "resistor"; bands: string[] } | { kind: "button" };
+// How a part of a known family looks in 3D: its kind of shape and the look its parameters give (P1889 step 6), and the numbers its shape is
+// built from (P1893): the family's verified sizes and its drawing conventions, merged (no family names one word in both), each in mm.
+export type Lengths = Record<string, number | number[]>;
+type Shape3d = { kind: "led"; lens: string } | { kind: "resistor"; bands: string[] } | { kind: "button" };
+export type Look3d = Shape3d & { sizes: Lengths };
 export interface Part3d {
   id: string;
   name: string; // the sheet's caption of it (the record's name, or its id where it has none), as the 2D sheet names it
@@ -42,9 +45,24 @@ export function bandsOf(ohms: unknown): string[] | null {
   return [CODE[Math.floor(two / 10)], CODE[two % 10], power < 0 ? GOLD : CODE[power], GOLD];
 }
 
-// The 3D look of a family, or null for none or a family with no shape here (the XIAO and every other board stay flat).
+// The names of the numbers each shape is built from (part_shapes_3d.ts), and no number: a part that lacks one lies flat (P1893).
+const NEEDS: Record<Look3d["kind"], string[]> = {
+  led: ["lens_diameter_mm", "flange_diameter_mm", "flange_thickness_mm", "height_mm", "flat_from_center_mm"],
+  resistor: ["body_length_mm", "body_diameter_mm", "lead_diameter_mm", "band_centers_mm", "band_width_mm"],
+  button: ["body_mm", "body_height_mm", "height_mm", "plunger_diameter_mm"],
+};
+
+// The 3D look of a family, or null for none, a family with no shape here (the XIAO and every other board stay flat) or one whose
+// shape lacks a size (P1893): a null size is one that no datasheet verified, and it is never filled.
 export function lookOf(family: Family | undefined): Look3d | null {
-  if (!family) return null;
+  const look = family ? shapeOf(family) : null;
+  if (!look) return null;
+  const sizes = Object.fromEntries(Object.entries({ ...family!.conventions, ...family!.sizes }).filter(([, value]) => value !== null)) as Lengths;
+  return NEEDS[look.kind].every((name) => name in sizes) ? { ...look, sizes } : null;
+}
+
+// The kind of shape and the look of a family's parameters, with no size yet.
+function shapeOf(family: Family): Shape3d | null {
   if (family.id === "led-round-5mm") {
     const lens = LENSES[String(family.parameters.lens_color)];
     return lens ? { kind: "led", lens } : null;
