@@ -92,11 +92,12 @@ def family_of(record, attrs):
     return FamilyChoice(FamilyPictureMaker.RESISTOR_FAMILY, {"ohms": value}, assumed=True) if value is not None else None
 
 
-def scene_family_of():
+def scene_family_of(read_families=part_families.read_families):
     """P1893: the scene's family rule, made once per scene (`JsonScene` calls it at each render): `family_of`, and the family's
     numbers for the 3D shapes (`PartFamily.sizes`, `conventions_mm`) from one read of the families file, or none for a family the
-    file lacks. The 2D picture reads `family_of` alone, so a broken families file stops only the scene here."""
-    families = part_families.read_families()
+    file lacks. The 2D picture reads `family_of` alone, so a broken families file stops only the scene here. `read_families` is
+    the file's reader (a test gives its own)."""
+    families = read_families()
 
     def rule(record, attrs):
         choice = family_of(record, attrs)
