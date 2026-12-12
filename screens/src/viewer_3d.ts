@@ -3,15 +3,15 @@
 // the plate is the scene's SVG, drawn into a canvas. `buildBoard` needs no WebGL (a bun test runs it); the renderer and the plate are
 // checked in Chrome, as viewer.ts's mount is.
 import {
-  BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, HalfFloatType, HemisphereLight, Mesh, MeshStandardMaterial, type Object3D, PerspectiveCamera,
-  PlaneGeometry, Scene as World, SRGBColorSpace, type Texture, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
+  BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, HalfFloatType, HemisphereLight, type Intersection, Mesh, MeshStandardMaterial, type Object3D, PerspectiveCamera,
+  PlaneGeometry, Raycaster, Scene as World, SRGBColorSpace, type Texture, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from "three";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { OutlinePass } from "three/examples/jsm/postprocessing/OutlinePass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { type Board3d, board3dOf, type Step3d } from "./board_3d";
+import { type Board3d, board3dOf, flatPartAt, type Step3d } from "./board_3d";
 import { shapeOf } from "./part_shapes_3d";
 import type { Scene } from "./scene";
 import { RING, VEIL, VEIL_OPACITY } from "./step_veil";
@@ -53,6 +53,7 @@ export interface Renderer3d {
   fromAbove(): void;
   reset(): void;
   zoom(factor: number): void; // under 1 nearer, over 1 farther
+  partAt(clientX: number, clientY: number): string | null; // the part under a point of the page (P1953): a scene's parts[].id, or null
   clear(): void;
 }
 
@@ -102,6 +103,22 @@ export function buildParts(board: Board3d): Group {
     group.add(shape);
   }
   return group;
+}
+
+// The part id of a mesh or of the group it stands in (buildParts sets it on the shape), or null: the plate and the slab carry none.
+export function partOf(object: Object3D | null): string | null {
+  for (let at = object; at; at = at.parent) if (typeof at.userData.part === "string") return at.userData.part;
+  return null;
+}
+// A mesh that light() hid, or one inside a hidden group, is not there: three's Raycaster tests layers, not `visible`.
+export const isVisible = (object: Object3D | null): boolean => {
+  for (let at = object; at; at = at.parent) if (at.visible === false) return false;
+  return true;
+};
+// The part that the nearest visible hit of a ray is on (P1953): a shape is its own part, and the plate or the slab is the flat part at that point (x and z are mm from the corner).
+export function hitPart(hits: Intersection[], board: Board3d): string | null {
+  const hit = hits.find((one) => isVisible(one.object));
+  return hit ? (partOf(hit.object) ?? flatPartAt(board, [hit.point.x, hit.point.z])) : null;
 }
 
 // What a step shows of each jumper and shaped part (P1948; since P1891 the jumpers lie flat in the plate and no mesh carries a step, until P1894 gives them a body): a jumper's mesh shows if its step is in `wires`, a shape if its part is in `parts`. With a spotlight, every
@@ -167,6 +184,8 @@ export class ThreeBoardRenderer implements Renderer3d {
   private readonly camera = new PerspectiveCamera(35, 1.5, 1, 5000);
   private readonly controls: OrbitControls;
   private board: Group | null = null;
+  private board3d: Board3d | null = null; // what the board was built from: partAt's flat parts
+  private readonly raycaster = new Raycaster();
   private size: [number, number] | null = null; // the board's size in mm: a show of the same size keeps the camera
   private box: number[] = [0, 0, 1, 1]; // the scene's view_box: the plate's size
   private shaped: string[] = []; // the parts drawn as shapes, which the plate leaves out
@@ -213,6 +232,7 @@ export class ThreeBoardRenderer implements Renderer3d {
     this.remove();
     this.box = scene.view_box ?? this.box;
     this.shaped = board.parts.filter((part) => part.look).map((part) => part.id);
+    this.board3d = board;
     this.board = buildBoard(board, null);
     this.board.add(buildParts(board));
     this.world.add(this.board);
@@ -275,6 +295,13 @@ export class ThreeBoardRenderer implements Renderer3d {
     this.controls.update();
   }
 
+  partAt(clientX: number, clientY: number): string | null {
+    if (!this.board || !this.board3d) return null;
+    const box = this.renderer.domElement.getBoundingClientRect();
+    this.raycaster.setFromCamera(new Vector2(((clientX - box.left) / box.width) * 2 - 1, -((clientY - box.top) / box.height) * 2 + 1), this.camera);
+    return hitPart(this.raycaster.intersectObject(this.board, true), this.board3d);
+  }
+
   clear(): void {
     this.shown++;
     this.remove();
@@ -302,6 +329,7 @@ export class ThreeBoardRenderer implements Renderer3d {
       }
     });
     this.board = null;
+    this.board3d = null;
     this.outline.selectedObjects = [];
     this.size = null;
   }
