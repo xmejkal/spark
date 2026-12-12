@@ -2,8 +2,9 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { FakeOperationRunner, type RunResult } from "../src/operation_runner";
-import { GENERIC, HOME_TOOL, menuOf, outcomeLine, pressOf, setView, ToolScreen, type ListedTool, type ScreenState, type ToolView } from "../src/tool_screen";
+import { GENERIC, HOME_TOOL, menuOf, outcomeLine, paintScreen, pressOf, setView, ToolScreen, type ListedTool, type ScreenState, type ToolView } from "../src/tool_screen";
 import { yesCardOf, yesWords } from "../src/yes_card";
+import { doc, El } from "./fake_dom";
 
 // The real tool list of `python -m spark_mcp --web` (tests/test_screens_contract.py keeps it current).
 const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
@@ -389,4 +390,15 @@ test("P1807 re-look: a field whose label is empty shows its help with no leading
   const hintOf = (label: string) => (formOf(doc, { json: "JSON" }, [field(label)], "Go", () => {}) as unknown as InstanceType<typeof El>).find("hint")[0].textContent;
   expect(hintOf("")).toBe("JSON");
   expect(hintOf("Needs")).toBe(" — JSON");
+});
+
+test("P1854: a step's button in the generic view opens its tool on the person's ask", async () => {
+  const root = new El("section");
+  root.attached = true;
+  const s = screenOf({ "show-flow": ok("show-flow", { next: [{ op: "build-board", argv: [], why: "Build the board", pressable: true, values: {} }] }) });
+  s.screen.open(HOME_TOOL);
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+  paintScreen(doc, root as unknown as HTMLElement, s.last(), s.screen, tools);
+  root.all().find((e) => e.name === "button" && e.textContent === "Build the board")!.click();
+  expect([s.screen.state!.tool.name, s.screen.state!.go]).toEqual(["build-board", true]);
 });

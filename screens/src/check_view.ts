@@ -15,7 +15,7 @@ type El = ReturnType<typeof elFor>;
 // What a body draws into the blocks' box for an answer that is there and not busy: the box's children, by the page's words.
 export type CheckBody = (doc: Document, el: El, words: Words, answer: EnvelopeView, blocks: HTMLElement) => void;
 
-function firmwareBody(doc: Document, el: El, words: Words, answer: EnvelopeView, blocks: HTMLElement): void {
+export function firmwareBody(doc: Document, el: El, words: Words, answer: EnvelopeView, blocks: HTMLElement): void {
   const statuses = objOf(answer, "statuses");
   const block = (name: string, key: string, lines: Array<string | HTMLElement>): void => {
     const made = el("section", undefined, "check-block" + (text(statuses[key]) !== "" && statuses[key] !== "ok" ? " flagged" : ""));

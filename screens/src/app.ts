@@ -12,7 +12,7 @@ import { McpHostRunner } from "./operation_runner";
 import { SceneRevalidator } from "./revalidator";
 import { open, refuse } from "./screen";
 import { BuildView } from "./build_view";
-import { CheckView } from "./check_view";
+import { CheckView, firmwareBody } from "./check_view";
 import { designBody } from "./design_check_view";
 import { ImageView } from "./image_view";
 import { ScenarioView } from "./scenario_view";
@@ -107,7 +107,7 @@ async function openJourney(said: unknown): Promise<void> {
   views["build-board"] = build;
   views.requirements = new RequirementsView();
   views["add-surface"] = new AddSurfaceView(); // P1791: the Perfboard station's press
-  views["check-firmware"] = new CheckView();
+  views["check-firmware"] = new CheckView("check-firmware", "check", firmwareBody, true); // P1854: the step after an ok check is its green button
   views["check-design"] = new CheckView("check-design", "design", designBody, true); // P1790: the design's rows, and the firmware step beside "again"
   views["run-scenario"] = new ScenarioView();
   views["flash-image"] = new ImageView();

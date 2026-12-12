@@ -95,7 +95,7 @@ async function free(phase: string, name: string, button: RegExp, shows: RegExp, 
   });
 }
 await free("build", "check the design", /^Check the design$/, /\b[3-9]( checks that ran)? found no problem/, /Check the firmware/);
-await free("firmware", "check the firmware", /^Check the firmware$/, /spark answers: ok[\s\S]*2 of 2 imported[\s\S]*Firmware uses 2 pin names/, /Make the image/);
+await free("firmware", "check the firmware", /^Check the firmware$/, /spark answers: ok[\s\S]*2 of 2 imported[\s\S]*Firmware uses 2 pin names[\s\S]*Make the image/, /Make the image/);
 await free("firmware", "make the flash image", /^Make the image$/, /flash-with-firmware\.bin/, /Look at the board/);
 // The look reads a board on USB and restarts it. The walk stops at its yes card and never presses yes.
 await step("-", "the look asks first (not run)", async () => {

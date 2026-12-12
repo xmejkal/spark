@@ -82,7 +82,7 @@ export class ImageView implements ToolView {
     } else if (state.stage === "form" && !back) root.append(button(words.imageRun ?? "Make the image", "imageRun", () => void screen.submit({})));
     else {
       const waiting = refusal !== null && code === "write_running";
-      const again = button(waiting ? words.imageWaiting ?? "Wait" : words.imageAgain ?? "Make it again", waiting ? "imageWaiting" : "imageAgain", () => screen.open("flash-image", true), "image-again"); // plain: the look is the one green button
+      const again = button(waiting ? words.imageWaiting ?? "Wait" : made ? words.imageAgain ?? "Make it again" : words.imageRun ?? "Make the image", waiting ? "imageWaiting" : made ? "imageAgain" : "imageRun", () => screen.open("flash-image", true), "image-again"); // plain: the look is the one green button
       again.disabled = waiting;
       root.append(again);
     }

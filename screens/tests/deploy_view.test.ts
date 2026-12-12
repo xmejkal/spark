@@ -94,6 +94,7 @@ test("an ok dry run shows the plan chip, the commands and the Look button, which
   expect(look.textContent).toBe("Look at the board");
   look.click();
   expect(p.screen.state!.tool.name).toBe("look");
+  expect(p.screen.state!.go).toBe(true); // P1854: the press names the tool
   expect(p.runner.calls.map((c) => c.op)).toEqual(["deploy"]);
 });
 
