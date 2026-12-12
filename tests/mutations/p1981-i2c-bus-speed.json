@@ -2,8 +2,8 @@
  {
   "file": "scripts/spark/checks/physics_check.py",
   "name": "P1981: the line of a bus that waits for its bus speed is a could-not-run again (test_check_physics ANamedBusWaitsForItsBusSpeedTest, test_check_all AnI2cBoardWithNoBusSpeedIsCheckedTest)",
-  "find": "each). Then run the design checks again\", severity=NEEDS_MEASUREMENT))",
-  "replace": "each). Then run the design checks again\", severity=COULD_NOT_RUN))"
+  "find": "state it in .spark/rules.json. Then run the design checks again\"\n                % \" and \".join(asks[name] for name in waits_for), severity=NEEDS_MEASUREMENT))",
+  "replace": "state it in .spark/rules.json. Then run the design checks again\"\n                % \" and \".join(asks[name] for name in waits_for), severity=COULD_NOT_RUN))"
  },
  {
   "file": "scripts/spark/checks/physics_check.py",
@@ -14,8 +14,8 @@
  {
   "file": "scripts/spark/checks/physics_check.py",
   "name": "P1981: a named bus with a null bus speed says nothing (test_check_physics ANamedBusWaitsForItsBusSpeedTest, test_check_all AnI2cBoardWithNoBusSpeedIsCheckedTest e1)",
-  "find": "    elif buses:\n        findings.append(Finding(",
-  "replace": "    elif False:\n        findings.append(Finding("
+  "find": "    elif buses:\n        asks = {",
+  "replace": "    elif False:\n        asks = {"
  },
  {
   "file": "scripts/spark/checks/physics_check.py",

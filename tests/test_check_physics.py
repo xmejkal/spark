@@ -455,12 +455,16 @@ class ANamedBusWaitsForItsBusSpeedTest(unittest.TestCase):
         self.assertEqual([f.severity for f in findings], ["needs-measurement"], findings)
         for text in ("waits for", "physics.i2c_hz", "physics.i2c_bus_capacitance_pf"):
             self.assertIn(text, findings[0].detail)
+        self.assertEqual(findings[0].fix, "decide the bus speed with the person now and find the bus capacitance (the bus parts' "
+                         "datasheets and the wiring), and state it in .spark/rules.json. Then run the design checks again")
 
     def test_a_stated_bus_speed_with_a_null_capacitance_waits_for_the_capacitance_only(self):
         findings = self._run(i2c_hz=400_000, i2c_bus_capacitance_pf=None)
         self.assertEqual([f.severity for f in findings], ["needs-measurement"], findings)
         self.assertIn("waits for physics.i2c_bus_capacitance_pf", findings[0].detail)
         self.assertNotIn("physics.i2c_hz", findings[0].detail)
+        self.assertNotIn("bus speed", findings[0].fix)
+        self.assertIn("find the bus capacitance", findings[0].fix)
 
     def test_the_line_reaches_the_check_as_unmeasured_and_the_status_stays_ok(self):
         from spark.checks import check

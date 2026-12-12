@@ -428,13 +428,13 @@ def check_i2c_bus(board, buses, physics):
     if buses and not waits_for:
         findings += check_i2c_rise_time(board, buses, hertz, capacitance)
     elif buses:
+        asks = {"physics.i2c_hz": "decide the bus speed with the person now",
+                "physics.i2c_bus_capacitance_pf": "find the bus capacitance (the bus parts' datasheets and the wiring)"}
         findings.append(Finding(
             "i2c-rise-time", "the I2C bus",
-            "the rise time waits for %s: the bus speed is the one the firmware sets, and the capacitance comes from the bus "
-            "parts' datasheets and the wiring. A pull-up that is fine at 100 kHz is too weak at 400 kHz"
-            % " and ".join(waits_for),
-            fix="decide the bus speed with the person now, and state each in the rules file (`/spark:init` says how to find "
-                "each). Then run the design checks again", severity=NEEDS_MEASUREMENT))
+            "the rise time waits for %s. A pull-up that is fine at 100 kHz is too weak at 400 kHz" % " and ".join(waits_for),
+            fix="%s, and state it in .spark/rules.json. Then run the design checks again"
+                % " and ".join(asks[name] for name in waits_for), severity=NEEDS_MEASUREMENT))
     elif looks_like_a_bus:
         missing = " and ".join(
             [name for name, value in (("i2c_buses", buses), ("physics.i2c_hz", hertz))
