@@ -307,7 +307,7 @@ def unfiled_boards(needs, known, entries):
 
 
 class PickNote(str):
-    """A pick's note about one part, "<subject>: <sentence>" with the part by its id. `subject_on_page` is the subject with the part by its
+    """Value: a pick's note about one part, "<subject>: <sentence>" with the part by its id. `subject_on_page` is the subject with the part by its
     name (P1854), which the answer carries beside `subject` (`host_words.on_page`). `subject` holds one %s for the part."""
 
     def __new__(cls, subject, key, name, sentence):
@@ -371,8 +371,7 @@ def _limits_notes(after, picked, rows, entries, mine):
 
 
 def plan_holds(name, after, entries, paths={}):
-    """
-    The drawer changes that bring project `name`'s holds in line with its needs `after` (§8 C), with the notes and problems
+    """The drawer changes that bring project `name`'s holds in line with its needs `after` (§8 C), with the notes and problems
     working them out gives: (changes, notes, problems). One piece per pick, one board however many needs pick it, on the
     entries that hold it, never past what is owned or what another project holds. Nothing is written here."""
     notes, problems = [], []
