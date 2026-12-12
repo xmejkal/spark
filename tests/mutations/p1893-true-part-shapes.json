@@ -44,7 +44,7 @@
  {
   "file": "screens/src/board_3d.ts",
   "name": "P1893: a part with a missing size gets a shape (board_3d.test: the null copy gives look null)",
-  "find": "NEEDS[look.kind].every((name) => fitsAs(name, sizes[name], look))",
+  "find": "NEEDS[look.kind].every((name) => fitsAs(name, lengths[name], look))",
   "replace": "true"
  },
  {
