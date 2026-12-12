@@ -6,11 +6,17 @@ fetches nothing and keeps no price (W21).
 
 import json
 from pathlib import Path
-from urllib.parse import quote_plus
+from urllib.parse import quote_plus, urlsplit
 
 # --- MVP ---
 #: The sellers' table.
 FILE = Path(__file__).resolve().parents[3] / "data" / "sellers.json"
+
+
+def _host(address):
+    """The host of `address` without a leading `www.`."""
+    host = urlsplit(address).hostname or ""
+    return host[4:] if host.startswith("www.") else host
 
 
 class SellerLinks:
@@ -24,9 +30,10 @@ class SellerLinks:
         return cls(json.loads(FILE.read_text(encoding="utf-8"))["sellers"])
 
     def links(self, query, names):
-        """[{seller, name, url}] of `query` at each of the sellers `names` that has a row, in the order of `names`."""
-        return [{"seller": seller, "name": self.table[seller]["name"], "url": self.table[seller]["search"].replace("{query}", quote_plus(query))}
-                for seller in names if seller in self.table]
+        """[{seller, name, host, url}] of `query` at each of the sellers `names` that has a row, in the order of `names`; `host`
+        is the search address's host without `www.`, what a printed sheet keeps of the link."""
+        return [{"seller": seller, "name": self.table[seller]["name"], "host": _host(self.table[seller]["search"]),
+                 "url": self.table[seller]["search"].replace("{query}", quote_plus(query))} for seller in names if seller in self.table]
 
     def unlinked(self, names):
         """The sellers of `names` with no row: spark has no search link for them."""

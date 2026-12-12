@@ -9,21 +9,21 @@ import { doc, El } from "./fake_dom";
 // P1901: the shopping list page, drawn from `shopping-list`'s answer; every sentence is Python's, the labels are the shell's.
 const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
 const WORDS: Record<string, string> = {
-  refused: "The page could not reach spark: nothing ran.", busy: "Running…", home: "Home", shoppingTitle: "Parts to get: {project}", shoppingPrint: "Print",
+  refused: "The page could not reach spark: nothing ran.", busy: "Running…", home: "Home", shoppingPrint: "Print",
   shoppingBack: "Back to Needs", shoppingQty: "Qty", shoppingPart: "Part", shoppingMaker: "Maker, number", shoppingFor: "For", shoppingWhere: "Where to buy",
 };
-const LINE = "Shopping list for lamp: 2 parts you own none of yet. Spark shows no prices: each link opens the seller's search for the part's number.";
+const LINE = "2 parts you own none of yet. Spark shows no prices: each link opens the seller's search for the part's number.";
 const NOT_ON_LIST = "Not on this list: any resistor that the parts need, a breadboard and jumper wires. The breadboard sheet lists them after the build.";
-const link = (seller: string, name: string, number: string | null, url: string) => ({ seller, name, number, url });
+const link = (seller: string, name: string, host: string, number: string | null, url: string) => ({ seller, name, host, number, url });
 const ROWS = [
-  { part: "led", kind: "part", name: "Red LED", maker: "kingbright", numbers: ["L-7113ID"], note: null, qty: 1, needs: ["light"], by_name: false,
-    links: [link("tme", "TME", "L-7113ID", "https://www.tme.eu/cz/katalog/?queryPhrase=L-7113ID")] },
-  { part: "fb", kind: "board", name: "FireBeetle", maker: null, numbers: ["DFR0975", "DFR1145"], note: "DFR0975 is the N16R8.", qty: 1, needs: ["board", "spare"], by_name: false,
-    links: [link("gme", "GME", "DFR0975", "https://www.gme.cz/vysledky-vyhledavani?q=DFR0975"), link("gme", "GME", "DFR1145", "https://www.gme.cz/vysledky-vyhledavani?q=DFR1145")] },
+  { part: "led", kind: "part", name: "Red LED", maker: "kingbright", numbers: ["L-7113ID"], qty: 1, needs: ["light"], by_name_says: null,
+    links: [link("tme", "TME", "tme.eu", "L-7113ID", "https://www.tme.eu/cz/katalog/?queryPhrase=L-7113ID")] },
+  { part: "fb", kind: "board", name: "FireBeetle", maker: null, numbers: ["DFR0975", "DFR1145"], qty: 1, needs: ["board", "spare"], by_name_says: null,
+    links: [link("gme", "GME", "gme.cz", "DFR0975", "https://www.gme.cz/vysledky-vyhledavani?q=DFR0975"), link("gme", "GME", "gme.cz", "DFR1145", "https://www.gme.cz/vysledky-vyhledavani?q=DFR1145")] },
 ];
-const answer = (rows: unknown[], line = LINE) => ({ op: "shopping-list", status: "ok", next: [], data: { project: "lamp", date: "2026-12-12", rows, sellers: ["tme", "gme"], unlinked: [],
+const answer = (rows: unknown[], line = LINE) => ({ op: "shopping-list", status: "ok", next: [], data: { project: "lamp", title: "Shopping list for lamp", date: "2026-12-12", rows, sellers: ["tme", "gme"], unlinked: [],
   not_picked: [], not_on_list: NOT_ON_LIST, line, remarks: rows.length ? ["hadex is in your brief, and spark has no search link for it: search for the number there."] : [],
-  arrival: rows.length ? "When a part arrives, say so." : "", sellers_step: null } });
+  arrival: rows.length ? "When a part arrives, say so." : "" } });
 const done = (structured: Record<string, unknown>): RunResult => ({ ok: true, structured, text: "" });
 
 class ScriptRunner implements OperationRunner {
@@ -50,11 +50,11 @@ function page(rows: unknown[], line = LINE) {
 const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 const button = (p: ReturnType<typeof page>, label: string) => p.root.all().filter((e) => e.name === "button" && e.textContent === label)[0];
 
-test("the rows draw with Python's line, a link per seller, both numbers of a board, its note and the sentences under the table", async () => {
+test("the rows draw with Python's title and line, a link per seller with its host, both numbers of a board and the sentences under the table", async () => {
   const p = page(ROWS);
   p.screen.open("shopping-list", true);
   await settle();
-  expect(p.root.find("shopping-title")[0].textContent).toBe("Parts to get: lamp");
+  expect(p.root.find("shopping-title")[0].textContent).toBe("Shopping list for lamp");
   expect(p.root.find("shopping-line")[0].textContent).toBe(LINE);
   expect(p.root.find("shopping-row").map((e) => e.dataset.part)).toEqual(["led", "fb"]);
   const anchors = p.root.all().filter((e) => e.name === "a");
@@ -62,8 +62,8 @@ test("the rows draw with Python's line, a link per seller, both numbers of a boa
     "https://www.gme.cz/vysledky-vyhledavani?q=DFR0975", "https://www.gme.cz/vysledky-vyhledavani?q=DFR1145"]);
   expect(anchors.every((a) => a.attrs.get("target") === "_blank" && a.attrs.get("rel") === "noopener")).toBe(true);
   expect(p.root.find("shopping-number").map((e) => e.textContent)).toEqual(["L-7113ID", "DFR0975", "DFR1145"]);
-  expect(p.root.find("shopping-hosts").map((e) => e.textContent)).toEqual(["tme.eu", "gme.cz", "gme.cz"]); // what a printed sheet keeps of each link
-  expect(p.root.find("shopping-note")[0].textContent).toBe("DFR0975 is the N16R8.");
+  expect(p.root.find("shopping-hosts").map((e) => e.textContent)).toEqual(["(tme.eu)", "(gme.cz)", "(gme.cz)"]); // Python's host: the printed sheet says "TME (tme.eu)"
+  expect(p.root.find("shopping-note").length).toBe(0);
   expect(p.root.find("shopping-not-on-list")[0].textContent).toBe(NOT_ON_LIST);
   expect(p.root.find("shopping-remark").map((e) => e.textContent)).toEqual(["hadex is in your brief, and spark has no search link for it: search for the number there."]);
   expect(p.root.find("shopping-arrival")[0].textContent).toBe("When a part arrives, say so.");

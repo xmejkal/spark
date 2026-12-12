@@ -37,7 +37,7 @@ class TheLinksTest(unittest.TestCase):
 
     def test_a_query_with_spaces_is_encoded(self):
         self.assertEqual(self.LINKS.links("6x6 mm button&co", ["gme"]),
-                         [{"seller": "gme", "name": "GME", "url": "https://gme.example/find?q=6x6+mm+button%26co"}])
+                         [{"seller": "gme", "name": "GME", "host": "gme.example", "url": "https://gme.example/find?q=6x6+mm+button%26co"}])
 
     def test_the_links_follow_the_order_of_the_names_given(self):
         self.assertEqual([link["seller"] for link in self.LINKS.links("L-7113ID", ["tme", "gme"])], ["tme", "gme"])
@@ -49,7 +49,8 @@ class TheLinksTest(unittest.TestCase):
 
     def test_the_shipped_table_loads(self):
         links = SellerLinks.load().links("DFR0975", ["botland"])
-        self.assertEqual(links, [{"seller": "botland", "name": "Botland", "url": "https://botland.cz/hledat?s=DFR0975"}])
+        self.assertEqual(links, [{"seller": "botland", "name": "Botland", "host": "botland.cz", "url": "https://botland.cz/hledat?s=DFR0975"}])
+        self.assertEqual(SellerLinks.load().links("x", ["laskakit"])[0]["host"], "laskakit.cz")  # the printed sheet's words, without www.
         self.assertTrue(re.match(r"https://", SellerLinks.load().links("x", ["tme"])[0]["url"]))
 
 

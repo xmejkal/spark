@@ -68,12 +68,14 @@ class TheShoppingListTest(unittest.TestCase):
         said, code = run(["--shopping-list", str(self.project)])
         self.assertEqual((code, said["status"], said["op"]), (0, "ok", "shopping-list"))
         (row,) = said["data"]["rows"]
-        self.assertEqual((row["part"], row["name"], row["maker"], row["numbers"], row["qty"], row["needs"], row["by_name"]),
-                         ("x-led", "Kingbright L-7113ID 5 mm red LED", "kingbright", ["L-7113ID"], 1, ["light"], False))
+        self.assertEqual((row["part"], row["name"], row["maker"], row["numbers"], row["qty"], row["needs"], row["by_name_says"]),
+                         ("x-led", "Kingbright L-7113ID 5 mm red LED", "kingbright", ["L-7113ID"], 1, ["light"], None))
+        self.assertNotIn("by_name", row)
         self.assertEqual([(link["seller"], link["number"]) for link in row["links"]], [("tme", "L-7113ID"), ("gme", "L-7113ID")])
         self.assertTrue(all(link["url"].endswith("L-7113ID") for link in row["links"]))
-        self.assertEqual(said["data"]["line"], "Shopping list for lamp: 1 part you own none of yet. Spark shows no prices: "
-                                               "each link opens the seller's search for the part's number.")
+        self.assertEqual((said["data"]["title"], said["data"]["line"]), ("Shopping list for lamp", "1 part you own none of yet. Spark shows no prices: "
+                                                                          "each link opens the seller's search for the part's number."))
+        self.assertTrue(text(["--shopping-list", str(self.project)]).startswith("  Shopping list for lamp: 1 part you own none of yet."))
 
     def test_one_part_picked_for_two_needs_is_one_row_of_two(self):
         self.needs({"light": [{"part": "x-led"}], "warn": [{"part": "x-led"}], "press": [{"part": "x-button"}]})
@@ -82,11 +84,13 @@ class TheShoppingListTest(unittest.TestCase):
         self.assertEqual(row["commands"], ["parts.py --pick %s light=x-led --owned N" % self.project,
                                            "parts.py --pick %s warn=x-led --owned N" % self.project])
 
-    def test_a_board_gives_each_of_its_numbers_its_note_and_links_and_no_maker_from_an_object(self):
+    def test_a_board_gives_each_of_its_numbers_its_facts_command_and_links_and_no_maker_from_an_object(self):
         self.needs({"board": [{"board": "firebeetle2-esp32s3"}]})
         (row,) = run(["--shopping-list", str(self.project)])[0]["data"]["rows"]
         self.assertEqual((row["kind"], row["numbers"], row["maker"]), ("board", ["DFR0975", "DFR1145"], None))
-        self.assertTrue(row["note"].startswith("DFR0975 is the N16R8 (16 MB flash, 8 MB octal PSRAM)"))
+        self.assertEqual(row["facts"], "parts.py --offer firebeetle2-esp32s3 --project %s" % self.project)  # the specification, one step away
+        self.assertNotIn("note", row)
+        self.assertIn("\n      its facts: parts.py --offer firebeetle2-esp32s3 --project %s\n" % self.project, text(["--shopping-list", str(self.project)]))
         self.assertEqual([(link["number"], link["seller"]) for link in row["links"]],
                          [("DFR0975", "tme"), ("DFR0975", "gme"), ("DFR1145", "tme"), ("DFR1145", "gme")])
 
@@ -116,11 +120,11 @@ class TheShoppingListTest(unittest.TestCase):
         (self.home / "drawer" / "button.json").unlink()
         rows = run(["--shopping-list", str(self.project)])[0]["data"]["rows"]
         button = next(row for row in rows if row["part"] == "x-button")
-        self.assertEqual((button["numbers"], button["by_name"], button["maker"]), ([], True, None))
+        self.assertEqual((button["numbers"], button["maker"]), ([], None))
         self.assertEqual([(link["number"], link["url"].endswith("6x6+mm+tactile+push+button")) for link in button["links"]],
                          [(None, True), (None, True)])
-        self.assertEqual(button["by_name_says"], "no number recorded: searched by its name, which finds many (parts.py --offer x-button shows its size)")
-        self.assertIn("  1 × 6x6 mm tactile push button  no number recorded: searched by its name, which finds many (parts.py --offer x-button shows its size)  for press",
+        self.assertEqual(button["by_name_says"], "no number recorded: searched by its name, which finds many")
+        self.assertIn("  1 × 6x6 mm tactile push button  no number recorded: searched by its name, which finds many  for press",
                       text(["--shopping-list", str(self.project)]))
 
     def test_the_brief_s_order_gives_the_links_and_a_seller_with_no_row_is_unlinked(self):
@@ -188,6 +192,14 @@ class TheShoppingListTest(unittest.TestCase):
         out = text(["--shopping-list", str(self.project)])
         self.assertNotIn("Red\nLED", out)
         self.assertIn("1 × Red", out)
+
+    def test_a_record_that_cannot_be_read_is_could_not_run_never_a_name_search(self):
+        # the architecture lens 5: a part whose record spark cannot read is said, and not searched by its name in silence
+        (self.home / "catalog" / "x-led.json").write_text("{not json")
+        said, code = run(["--shopping-list", str(self.project)])
+        self.assertEqual((said["status"], code, said["data"]["rows"]), ("could-not-run", 2, []))
+        self.assertEqual([(item["sentence"], item["fix"]) for item in said["unchecked"]],
+                         [("x-led (for light): its record cannot be read, so it is not on this list", "parts.py --show x-led says what is wrong with the record")])
 
     def test_the_run_writes_nothing(self):
         files = [self.home / "drawer" / "button.json", self.project / ".spark" / "needs.json", self.home / "projects.json"]

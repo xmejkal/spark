@@ -1,18 +1,10 @@
-// The shopping list page (P1901): `shopping-list` as Python's line, a table of the parts to get (the count, the name, the maker, each number with
-// its links, the needs, and a record's note under its row), then Python's sentences: what is not on the list, the remarks and the arrival line.
-// Every sentence is Python's; the labels are the shell's `data-shopping-*`, and every text goes in by `textContent`. A link opens the seller's
-// search in a new tab; a printed sheet keeps each link's short host instead (`shopping-hosts`, viewer.css's print rule). Print calls the print
-// function given (the browser's own by default); Back to Needs opens `needs`, as the home's drawer button opens `drawer`.
+// The shopping list page (P1901): `shopping-list` as Python's title and line, a table of the parts to get (the count, the name, the maker, each
+// number with its links, the needs), then Python's sentences: what is not on the list, the remarks and the arrival line. Every sentence is
+// Python's; the labels are the shell's `data-shopping-*`, and every text goes in by `textContent`. A link opens the seller's search in a new tab;
+// a printed sheet keeps the seller's name and Python's `host` beside it, "LaskaKit (laskakit.cz)" (viewer.css's print rule). Print calls the
+// print function given (the browser's own by default); Back to Needs opens `needs`, as the home's drawer button opens `drawer`.
 import { paintScreen, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
 import { elFor, rowsOf, text, valueOf } from "./view_parts";
-
-const hostOf = (url: string): string => {
-  try {
-    return new URL(url).hostname.replace(/^www\./, "");
-  } catch {
-    return "";
-  }
-};
 
 export class ShoppingView implements ToolView {
   constructor(private print: () => void = () => window.print()) {}
@@ -30,7 +22,7 @@ export class ShoppingView implements ToolView {
     };
     root.replaceChildren();
     root.append(screen.toolbar(doc, words, state, tools));
-    root.append(el("h2", (words.shoppingTitle ?? "{project}").replace("{project}", text(valueOf(answer, "project"))), "shopping-title"));
+    root.append(el("h2", text(valueOf(answer, "title")), "shopping-title"));
     root.append(el("p", text(valueOf(answer, "date")), "shopping-date print-only"));
     root.append(el("p", text(valueOf(answer, "line")), "shopping-line"));
     const rows = rowsOf(answer, "rows");
@@ -59,12 +51,11 @@ export class ShoppingView implements ToolView {
             a.setAttribute("href", text(one.url)); // a link the person opens, never a fetch: the bundle holds no `href=` (test_screens_contract)
             a.setAttribute("target", "_blank");
             a.setAttribute("rel", "noopener");
-            where.append(a, el("span", hostOf(text(one.url)), "shopping-hosts"));
+            where.append(a, el("span", `(${text(one.host)})`, "shopping-hosts"));
           }
           line.append(el("td"), el("td"), el("td", number ?? "", number === null ? undefined : "shopping-number"), el("td"), where);
           body.append(line);
         }
-        if (text(row.note) !== "") body.append(this.wide(el, text(row.note), "shopping-note"));
         table.append(body);
       }
       root.append(table);
@@ -79,7 +70,7 @@ export class ShoppingView implements ToolView {
     root.append(bar);
   }
 
-  // A row's line under its part, across the whole table: its note, or how it is searched.
+  // A row's line under its part, across the whole table: how it is searched.
   private wide(el: ReturnType<typeof elFor>, said: string, cls: string): HTMLElement {
     const line = el("tr");
     const cell = el("td", said, cls);

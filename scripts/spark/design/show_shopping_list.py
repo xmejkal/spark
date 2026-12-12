@@ -24,9 +24,10 @@ from spark.design import design_codes, needs, to_get
 # --- MVP ---
 HELP = ("the parts this project's picks need that you own none of, with their maker and numbers, and a search link per number "
         "for each seller your brief names. Spark shows no prices and places no order")
-#: The line over a list with parts on it.
-LINE = "Shopping list for %s: %d part%s you own none of yet. " \
-       "Spark shows no prices: each link opens the seller's search for the part's number."
+#: The list's one name and its title (the screen's heading and the text's first words).
+TITLE = "Shopping list for %s"
+#: The line over a list with parts on it: the title names the project, so the line does not.
+LINE = "%d part%s you own none of yet. Spark shows no prices: each link opens the seller's search for the part's number."
 NOTHING_TO_GET = "You own every part this project picks."
 NOTHING_PICKED = "No part is picked yet. Pick one for each need."
 NEEDS_WHY = "the needs and their candidates: set them with --needs-set, then pick one for each with --pick"
@@ -39,42 +40,54 @@ NO_SELLERS = ("Your brief names no sellers, so no part has a link. Name where yo
 SELLERS_WHY = "name the sellers in the brief: write FILE first, and the run without --dry-run writes them on the person's yes"
 #: Why the first part's "I have N" comes next, with sellers known (the UX lens).
 ARRIVE_WHY = "when this part arrives: N is how many the person has; the dry run first"
-BY_NAME = "no number recorded: searched by its name, which finds many (parts.py --offer %s shows its size)"
+BY_NAME = "no number recorded: searched by its name, which finds many"
+#: The command that shows every fact of a part, its size and specification too (`ShowOffer`), and its text line.
+FACTS = "parts.py --offer %s --project %s"
+FACTS_LINE = "      its facts: %s"
+#: A part to get whose record cannot be read: said, never searched by its name in silence.
+UNREAD = "%s (for %s): its record cannot be read, so it is not on this list"
+UNREAD_FIX = "parts.py --show %s says what is wrong with the record"
 ARRIVAL = "When a part arrives, say so. " + to_get.PRESS
 
 
 def _record(plan, part):
-    """The record of `part` (a pick as `as_record` reads it), or {} for a drawer entry with no record."""
+    """The record of `part` (a pick as `as_record` reads it), {} for a drawer entry with no record, or None for a part or
+    board whose record spark cannot find or read."""
     kind, key = next(iter(part.items()))
+    if kind == "entry":
+        return {}
     try:
-        said = json.loads(Path(plan.paths[(kind, key)]).read_text(encoding="utf-8")) if (kind, key) in plan.paths else {}
-    except (OSError, ValueError):
-        said = {}
-    return said if isinstance(said, dict) else {}
+        said = json.loads(Path(plan.paths[(kind, key)]).read_text(encoding="utf-8"))
+    except (KeyError, OSError, ValueError):
+        return None
+    return said if isinstance(said, dict) else None
 
 
 def _row(plan, project, part, picked, name, links, sellers):
     """One part to get (`part`, as `as_record` reads a pick), with `picked` the (need id, key as the need stored it) of each
-    need that picks it: its facts from its record, else from its drawer entry's `part_number`, and its links."""
+    need that picks it: its facts from its record, else from its drawer entry's `part_number`, and its links. None when its
+    record cannot be read."""
     kind, key = next(iter(part.items()))
     record, entry = _record(plan, part), (plan.entries.get(key) or {}) if kind == "entry" else {}
+    if record is None:
+        return None
     number = entry.get("part_number") or {}
     numbers = part_facts.skus(record)
     numbers = numbers or ([number["number"]] if isinstance(number.get("number"), str) else [])
     maker = record.get("vendor") if record else number.get("maker")
-    note = record.get("//sku")
     need_ids = [need_id for need_id, _ in picked]
     found = [dict(link, number=each) for each in numbers for link in links.links(each, sellers)] if numbers \
         else [dict(link, number=None) for link in links.links(name, sellers)]
     return {"part": key, "kind": kind, "name": name, "maker": maker if isinstance(maker, str) else None, "numbers": numbers,
-            "note": flat_line("%s", note) if isinstance(note, str) else None,
+            "facts": FACTS % (shlex.quote(key), shlex.quote(str(project))),
             "qty": 1 if kind == "board" else len(need_ids),  # a project builds on one board, however many needs pick it (plan_holds, P387)
-            "needs": need_ids, "by_name": not numbers, "by_name_says": None if numbers else BY_NAME % key, "links": found,
+            "needs": need_ids, "by_name_says": None if numbers else BY_NAME, "links": found,
             "commands": [to_get.ANSWER_COMMAND % (shlex.quote(str(project)), need_id, stored) for need_id, stored in picked]}
 
 
-class ShoppingList(namedtuple("ShoppingList", "rows sellers unlinked not_picked")):
-    """Value: the parts to get of one pick plan, one row per part with the needs that pick it, and the brief's sellers."""
+class ShoppingList(namedtuple("ShoppingList", "rows sellers unlinked not_picked unread")):
+    """Value: the parts to get of one pick plan, one row per part with the needs that pick it, the brief's sellers, and the
+    (part, need ids) of each part whose record cannot be read."""
 
     @classmethod
     def of(cls, plan, project, sellers, links):
@@ -84,8 +97,9 @@ class ShoppingList(namedtuple("ShoppingList", "rows sellers unlinked not_picked"
             group = grouped.setdefault(tuple(part.items()), {"part": part, "name": row["name"], "picked": []})
             group["name"] = row["name"] if row["pick"] == part else group["name"]  # the record's own name over an entry's label
             group["picked"].append((row["need"], next(iter(row["pick"].values()))))
-        return cls([_row(plan, project, group["part"], group["picked"], group["name"], links, sellers) for group in grouped.values()],
-                   list(sellers), links.unlinked(sellers), to_get.unpicked(plan.current))
+        made = [(group, _row(plan, project, group["part"], group["picked"], group["name"], links, sellers)) for group in grouped.values()]
+        unread = [(next(iter(group["part"].values())), [need_id for need_id, _ in group["picked"]]) for group, row in made if row is None]
+        return cls([row for _, row in made if row is not None], list(sellers), links.unlinked(sellers), to_get.unpicked(plan.current), unread)
 
 
 def _row_lines(row):
@@ -94,7 +108,7 @@ def _row_lines(row):
                       + ([flat_line("number%s %s", "s" if len(row["numbers"]) > 1 else "", ", ".join(row["numbers"]))] if row["numbers"] else [])
                       + ([row["by_name_says"]] if row["by_name_says"] else []))
     lines = [flat_line("  %s × %s  %s  for %s", row["qty"], row["name"], facts, ", ".join(row["needs"]))]
-    lines += ["      " + row["note"]] if row["note"] else []
+    lines += [FACTS_LINE % row["facts"]]
     return lines + [flat_line("      %s  %s", " ".join(filter(None, (link["seller"], link["number"]))), link["url"]) for link in row["links"]]
 
 
@@ -114,7 +128,7 @@ class ShowShoppingList(AnswerOperation):
     number and seller of the brief, and no price; a folder nobody listed is a could-not-run item with the tally's code."""
 
     name = "shopping-list"
-    data_keys = ('project', 'date', 'rows', 'sellers', 'unlinked', 'not_picked', 'not_on_list', 'line', 'remarks', 'arrival')
+    data_keys = ('project', 'title', 'date', 'rows', 'sellers', 'unlinked', 'not_picked', 'not_on_list', 'line', 'remarks', 'arrival')
     arguments = (Argument(("--shopping-list",), "project", str, HELP, metavar="PROJECT", path_token=0), COMMON_ARGUMENTS[JSON_DEST])
 
     def build_answer(self, project):
@@ -125,13 +139,15 @@ class ShowShoppingList(AnswerOperation):
         plan = needs.PickPlan(project)
         listed = ShoppingList.of(plan, project, brief_choices.sellers(project), SellerLinks.load())
         picked = any(need.get("pick") for need in plan.current)
-        line = (LINE % (name, len(listed.rows), "" if len(listed.rows) == 1 else "s")) if listed.rows else NOTHING_TO_GET if picked else NOTHING_PICKED
+        title = TITLE % name
+        line = (LINE % (len(listed.rows), "" if len(listed.rows) == 1 else "s")) if listed.rows else NOTHING_TO_GET if picked else NOTHING_PICKED
+        unread = [_cannot(flat_line(UNREAD, key, ", ".join(need_ids)), flat_line(UNREAD_FIX, key)) for key, need_ids in listed.unread]
         remarks = ([NOT_PICKED % ", ".join(listed.not_picked)] if listed.not_picked and picked else []) \
             + [flat_line(UNLINKED, seller) for seller in listed.unlinked] + ([NO_SELLERS] if listed.rows and not listed.sellers else [])
         arrival = ARRIVAL if listed.rows else ""
-        lines = ["  " + line] + [each for row in listed.rows for each in _row_lines(row)] + (["  " + NOT_ON_LIST] if listed.rows else [])
+        lines = ["  %s: %s" % (title, line)] + [each for row in listed.rows for each in _row_lines(row)] + (["  " + NOT_ON_LIST] if listed.rows else [])
         lines += ["  " + remark for remark in remarks] + (["  " + arrival] if arrival else [])
-        return Answer({"project": name, "date": date.today().isoformat(), "rows": listed.rows, "sellers": listed.sellers,
+        return Answer({"project": name, "title": title, "date": date.today().isoformat(), "rows": listed.rows, "sellers": listed.sellers,
                        "unlinked": listed.unlinked, "not_picked": listed.not_picked, "not_on_list": NOT_ON_LIST, "line": line,
-                       "remarks": remarks, "arrival": arrival}, lines, next=_next(project, listed, picked))
+                       "remarks": remarks, "arrival": arrival}, lines, unchecked=unread, next=_next(project, listed, picked))
 # --- end MVP ---

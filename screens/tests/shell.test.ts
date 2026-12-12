@@ -154,9 +154,10 @@ test("app.html holds every data-shopping label that ShoppingView.paint reads", (
   const html = readFileSync(join(import.meta.dir, "..", "shells", "app.html"), "utf8");
   const source = readFileSync(join(import.meta.dir, "..", "src", "shopping_view.ts"), "utf8");
   const read = new Set([...source.matchAll(/(?:words\.|")(shopping[A-Z][A-Za-z]+)/g)].map((m) => m[1]));
-  for (const key of ["shoppingTitle", "shoppingPrint", "shoppingBack", "shoppingQty", "shoppingPart", "shoppingMaker", "shoppingFor", "shoppingWhere"]) expect(read.has(key)).toBe(true);
+  for (const key of ["shoppingPrint", "shoppingBack", "shoppingQty", "shoppingPart", "shoppingMaker", "shoppingFor", "shoppingWhere"]) expect(read.has(key)).toBe(true);
   for (const key of read) expect(html).toContain("data-" + key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase()) + '="');
   expect(html).toContain('data-needs-shopping="Shopping list (print)"');
+  expect(html).not.toContain("data-shopping-title"); // the title is Python's data, "Shopping list for lamp"
 });
 
 test("app.html holds every data-needs label that NeedsView.paint reads", () => {
