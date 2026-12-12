@@ -520,6 +520,11 @@ def board_alone(board, workdir, firmware=None, project=None, runner=None):
     return skipped + [SIMULATION.ok(given.lead + simulation_detail(wires_in(diagram), {}, 0, limits, serial_heard(diagram, board)) + notes)]
 
 
+#: The two marks in a simulation row's detail that the page's short words read (`build_board.ok_words`, P1854).
+NO_SERIAL_NOTE = "no serial monitor is wired"
+LIMITS_HEAD = "what it cannot show"
+
+
 def simulation_detail(wires, staged, compiled, limits, serial=True):
     """
     What the simulation stage says, including what it cannot show.
@@ -531,10 +536,10 @@ def simulation_detail(wires, staged, compiled, limits, serial=True):
         wires, ", %d chip(s): %d compiled, %d reused"
         % (len(staged), compiled, len(staged) - compiled) if staged else "")
     if not serial:  # P190: no pins named TX and RX, or an older converter of the project's own
-        detail += ("\n           no serial monitor is wired in the diagram (a board part with no pins named TX and RX, or "
-                   "a project's own converter older than P190), so a scenario's wait-serial may hear nothing")
+        detail += ("\n           %s in the diagram (a board part with no pins named TX and RX, or "
+                   "a project's own converter older than P190), so a scenario's wait-serial may hear nothing") % NO_SERIAL_NOTE
     if limits:
-        detail += "\n           what it cannot show (%d):" % len(limits)
+        detail += "\n           %s (%d):" % (LIMITS_HEAD, len(limits))
         for component, sentence in limits:
             detail += "\n             %s: %s" % (component, sentence)
     return detail

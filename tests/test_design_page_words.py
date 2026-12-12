@@ -15,7 +15,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 
-from spark.checks import check, check_design as words  # noqa: E402
+from spark.checks import check, check_design as words, physics_check  # noqa: E402
+from spark.core.result import Refusal  # noqa: E402
 from spark.firmware.firmware_check import check_step  # noqa: E402
 from spark.core.result import OperationResult  # noqa: E402
 from spark_mcp import calls  # noqa: E402
@@ -74,6 +75,23 @@ class RowsTest(unittest.TestCase):
     def test_a_check_that_did_not_look_says_its_reason(self):
         row = self.rows(result("physics", "could-not-run", reason="rules is ambiguous"))[0]
         self.assertEqual(row["says_on_page"], "Could not look: rules is ambiguous")
+
+    def test_no_slash_command_stands_in_a_fix_a_reason_or_an_unchecked_line(self):
+        rules = Refusal("the rules file states no rule to compare: ... which is what `/spark:init` writes", "no_rule_stated")
+        rails = "physics.rails: no rail is described, so nothing was checked"
+        flag = "firebeetle: --offline, and neither the project nor spark keeps the vendor header"
+        row = self.rows(result("physics", "could-not-run", reason=rules, unchecked=[rules, rails, flag, "1 resistor: not assessed"]))[0]
+        no_rule = "no rule about your parts is written yet. In Claude Code, Claude writes the project's rules with you."
+        no_rail = ("no power line has its voltage and current stated, so wire current, capacitor ratings and resistor power were not "
+                   "checked. In Claude Code, Claude fills them in with you.")
+        in_claude = "a part of this check needs a step in Claude Code. Ask Claude about it."
+        self.assertEqual(row["says_on_page"], "Could not look: " + no_rule)
+        self.assertEqual(row["unchecked_on_page"], [no_rule, no_rail, in_claude, "1 resistor: not assessed"])
+        self.assertIsNone(words.fix_on_page("p", "run /spark:init"))
+
+    def test_unchecked_lines_with_no_page_form_add_no_key(self):
+        row = self.rows(result("physics", "could-not-run", problems=[], unchecked=["1 resistor: not assessed"]))[0]
+        self.assertNotIn("unchecked_on_page", row)
 
     def test_a_problem_keeps_its_fix_in_the_page_form(self):
         row = self.rows(result("buildability", "problems", problems=["H1: drills 0.8 mm", "H2: x"], unchecked=[],
@@ -219,6 +237,16 @@ def fixture_text(name):
     for step in hosted["next"]:
         step.pop("line", None)  # the line holds this copy's own path: a fixture must read the same in any copy of the tree
     return json.dumps(hosted, indent=1, ensure_ascii=False) + "\n"
+
+class LineOnPageTest(unittest.TestCase):
+    def test_a_shorter_line_keeps_the_board_and_the_files(self):
+        header = Refusal("kitchen: --offline but no cached header at /x", "no_cached_header")
+        self.assertTrue(words.line_on_page(header).startswith("kitchen: spark has no copy"))
+        two = Refusal("rules is ambiguous: /a.json, /b.json \u2014 name one with --rules", "input_ambiguous")
+        self.assertEqual(words.line_on_page(two), "rules is ambiguous: /a.json, /b.json. In Claude Code, Claude picks one with you.")
+        rails = next("%s: %s" % (f.subject, f.detail) for f in physics_check.run([], {}) if f.subject == "physics.rails")
+        self.assertTrue(words.line_on_page(rails).startswith("no power line"))
+        self.assertEqual(words.line_on_page("physics.rails: another thing"), "physics.rails: another thing")
 
 
 class FixturesTest(unittest.TestCase):

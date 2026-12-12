@@ -26,7 +26,7 @@
  {
   "file": "scripts/spark/build/build_service.py",
   "name": "the stage stops printing what the simulation cannot show",
-  "find": "        detail += \"\\n           what it cannot show (%d):\" % len(limits)",
+  "find": "        detail += \"\\n           %s (%d):\" % (LIMITS_HEAD, len(limits))",
   "replace": "        detail += \"\""
  },
  {
