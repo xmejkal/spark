@@ -45,14 +45,14 @@ from spark.layout.surface_kind import SurfaceKind, SurfaceRef  # noqa: E402
 from spark.records.paths_privacy import paths_privacy  # noqa: E402
 
 DATA = ROOT / "tests" / "data" / "breadboard"
-#: The words of JSON Schema the walker knows: SCENE_SCHEMA uses no other (`exclusiveMinimum` since P1892).
-WORDS = {"type", "required", "properties", "items", "enum", "const", "minItems", "maxItems", "exclusiveMinimum"}
+#: The words of JSON Schema the walker knows: SCENE_SCHEMA uses no other (`exclusiveMinimum` since P1892, `additionalProperties` since P1893).
+WORDS = {"type", "required", "properties", "items", "enum", "const", "minItems", "maxItems", "exclusiveMinimum", "additionalProperties"}
 TYPES = {"object": dict, "array": list, "string": str, "integer": int, "number": (int, float), "boolean": bool,
          "null": type(None)}
 
 
 def schema_errors(value, schema, at="data"):
-    """Each place where `value` breaks `schema`, read with the nine WORDS only; an unknown word is an error too."""
+    """Each place where `value` breaks `schema`, read with the ten WORDS only; an unknown word is an error too."""
     errors = ["%s: the schema word %s is not known" % (at, word) for word in set(schema) - WORDS]
     kinds = schema.get("type")
     if kinds is not None:
@@ -71,6 +71,8 @@ def schema_errors(value, schema, at="data"):
         errors += ["%s: %s is missing" % (at, key) for key in schema.get("required", ()) if key not in value]
         for key, inner in schema.get("properties", {}).items():
             errors += schema_errors(value[key], inner, "%s.%s" % (at, key)) if key in value else []
+        for key in sorted(set(value) - set(schema.get("properties", {}))) if "additionalProperties" in schema else ():
+            errors += schema_errors(value[key], schema["additionalProperties"], "%s.%s" % (at, key))
     if isinstance(value, list):
         errors += ["%s: %d items, fewer than %d" % (at, len(value), schema["minItems"])
                    for _ in [0] if "minItems" in schema and len(value) < schema["minItems"]]
@@ -364,13 +366,23 @@ class TheFilesOfTheRealKindsTest(unittest.TestCase):
     """P1579: each real kind names the files its plan reads, so a rebuild, a Wokwi move, a wiring change or a changed part record changes the fingerprint."""
 
     NAMED = ("requirements.json", "dist/board/circuit.json", "dist/board/built-from.json", "breadboard.json", "wiring-record.json",
-             "parts", "boards", "spark:parts", "spark:boards", "store:shelf")
+             "parts", "boards", "spark:parts", "spark:boards", "spark:data/part-families.json", "spark:data/breadboards.json",
+             "spark:data/wokwi-geometry.json", "store:shelf")
 
     def test_the_breadboard_names_the_build_the_diagram_the_wiring_record_and_every_layer_of_records(self):
         self.assertEqual(SURFACE_KINDS["breadboard"]().input_files(SurfaceRef("breadboard", "breadboard", None)), self.NAMED)
 
     def test_the_perfboard_names_the_same_and_its_own_record_is_among_them(self):
         self.assertEqual(SURFACE_KINDS["perfboard"]().input_files(SurfaceRef("perfboard", "perfboard", "FIT0193")), self.NAMED)
+
+    def test_each_data_file_the_scene_reads_is_named_and_exists(self):
+        """P1893: the scene reads three files of spark's data/ (the families' sizes, the breadboards, the Wokwi geometry), so a
+        spark update that changes one gives a new fingerprint."""
+        named = SURFACE_KINDS["breadboard"]().input_files(SurfaceRef("breadboard", "breadboard", None))
+        for name in ("part-families.json", "breadboards.json", "wokwi-geometry.json"):
+            with self.subTest(file=name):
+                self.assertIn("spark:data/" + name, named)
+                self.assertTrue((ROOT / "data" / name).is_file())
 
 
 class TheTextViewWhenItStopsTest(unittest.TestCase):
@@ -729,6 +741,15 @@ class TheBreadboardThroughTheCliTest(unittest.TestCase):
         # P1892: the walker knows exclusiveMinimum
         bound = {"type": "number", "exclusiveMinimum": 0}
         self.assertEqual((schema_errors(0, bound), schema_errors(0.1, bound)), (["data: 0 is not above 0"], []))
+
+    def test_a_family_s_sizes_hold_numbers_lists_and_nulls_never_words(self):
+        # P1893: the walker knows additionalProperties, and the real _FAMILY refuses a size in words
+        family = {"id": "led-round-5mm", "parameters": {}}
+        self.assertEqual([schema_errors(dict(family, sizes=sizes), surface_kind._FAMILY) for sizes in
+                          ({"x_mm": "8.6"}, {"x_mm": None}, {"x_mm": [1, 2]})],
+                         [["data.sizes.x_mm: '8.6' is no number/array/null"], [], []])
+        self.assertEqual(schema_errors(dict(family, conventions={"x_mm": None}), surface_kind._FAMILY),
+                         ["data.conventions.x_mm: None is no number/array"])
 
     def test_a_real_scene_with_a_thickness_of_0_breaks_the_scene_schema(self):
         # P1892, row 8's killer (L1): the real SCENE_SCHEMA, not a schema the test wrote

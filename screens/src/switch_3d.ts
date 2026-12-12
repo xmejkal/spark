@@ -41,12 +41,12 @@ export interface Switch3d {
   farther: Button;
 }
 
-// The caption's words, the shell's (#caption3d's data-*): how to turn and zoom it, the parts that lie flat because 3D knows no shape for them, the
+// The caption's words, the shell's (#caption3d's data-*): how to turn and zoom it, the parts that lie flat because 3D knows no shape or no size for them (P1893), the
 // parts whose family spark assumed (as the 2D sheet says), and what lies flat for want of a size (P1891): the board with no thickness, the wires always. A sentence with no part is left out. Each part goes by
 // the sheet's name for it; the dev board lies flat in every 3D view, so the flat sentence leaves it out.
 export interface CaptionWords {
   turn?: string;
-  unknown?: string; // with {parts}
+  unknown?: string; // with {parts}: a part with no shape here, or whose shape lacks a size
   assumed?: string; // with {parts}
   flatBoard?: string; // when the scene gives the board no thickness or no outline, so it lies flat (P1892)
   flatWires?: string; // when the step shows a wire

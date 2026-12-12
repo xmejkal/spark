@@ -495,6 +495,21 @@ class TheRequestTest(unittest.TestCase):
             "resistor-axial-quarter-watt", {"ohms": "330"}, assumed=True)))
         self.assertTrue(asked.family.assumed)
 
+    def test_the_scene_s_rule_carries_the_family_s_sizes_and_conventions(self):
+        """P1893: `scene_family_of` fills a family's numbers from the families file, for the scene's `parts[].family`."""
+        choice = picture_makers.scene_family_of()(None, {"value": "330"})
+        self.assertEqual((choice.sizes["body_length_mm"], choice.conventions["band_width_mm"]), (6.3, 0.5))
+        self.assertEqual(picture_makers.scene_family_of()({"family": {"id": "no-such-family", "parameters": {}}}, None),
+                         picture_makers.FamilyChoice("no-such-family", {}, False, None, None))
+
+    def test_a_broken_families_file_stops_the_scene_s_rule_and_never_the_2d_choice(self):
+        """P1893 (A1): `family_of` carries no numbers; only the scene's rule reads the families, and a broken read stops it."""
+        def broken():
+            raise ValueError("data/part-families.json is not JSON")
+        self.assertEqual(picture_makers.family_of(None, {"value": "330"}).sizes, None)
+        with self.assertRaises(ValueError):
+            picture_makers.scene_family_of(broken)
+
     def test_no_value_asks_for_no_family(self):
         for attrs in (None, {}, {"other": "1"}):
             with self.subTest(attrs=attrs):
