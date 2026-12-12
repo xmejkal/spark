@@ -140,6 +140,7 @@ class PerfboardSurfaceKind(SurfaceKind):
             for part_id, label in labels.items():  # P1537: the label's words and place are the scene's, so the App draws no sentence of its own
                 next(one for one in data["parts"] if one["id"] == part_id)["label"] = label_data(label)
             data["view_box"], data["svg"] = list(self.picture.view_box(read.board)), self.picture.text(read.board, parts, joins, links, labels)
+            data["undrawn"] = None  # P1717: a perfboard's trail that finds no way is its own finding; no line under its picture
         return data
 
     def _labels(self, plan):

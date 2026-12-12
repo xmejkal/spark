@@ -373,3 +373,15 @@ test("P1889: with 3D on, the board's 2D parts hide, and the switch shares the fa
   expect(css).toContain('#switch3d button[aria-disabled="true"], #switch3d button[aria-disabled="true"]:hover { background: #F6F5F1; color: #9AA0A8; cursor: default; }');
   expect(css).not.toContain("#switch3d button:disabled");
 });
+
+// P1717: the line under the picture for the jumpers not drawn, right under the sheet, hidden until a scene gives its sentence; in 3D it stays, under the canvas.
+for (const name of ["app.html", "page.html"]) {
+  test(`${name}: P1717 the undrawn line is hidden, empty and right under the sheet`, () => {
+    const html = readFileSync(join(import.meta.dir, "..", "shells", name), "utf8");
+    expect(html).toMatch(/<div id="sheet"[^>]*><\/div>\n<p id="undrawn" hidden><\/p>\n/);
+  });
+}
+test("P1717: the undrawn line stays in 3D, after the canvas", () => {
+  expect(css).toContain('body[data-view3d="on"] #undrawn { order: 2; }');
+  expect(css).not.toMatch(/body\[data-view3d="on"\] :is\([^)]*#undrawn/);
+});

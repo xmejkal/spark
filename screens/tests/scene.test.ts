@@ -263,3 +263,17 @@ describe("the scene of edit-layout-preview's answer (P1575)", () => {
     expect(() => sceneOf({ ...preview(), op: "add-surface" })).toThrow("not show-layout");
   });
 });
+
+describe("the line for the jumpers not drawn (P1717)", () => {
+  test("a show-layout fixture with every jumper drawn carries null, a sentence is read as it is, and a scene without the key reads null", () => {
+    const d = answer("button-light-xiao").data;
+    expect(d.undrawn).toBeNull();
+    expect(readScene(d).undrawn).toBeNull();
+    expect(readScene({ ...d, undrawn: "Step 8 still gives its two holes, so wire it from the steps." }).undrawn).toBe("Step 8 still gives its two holes, so wire it from the steps.");
+    const { undrawn, ...without } = d;
+    expect(readScene(without).undrawn).toBeNull();
+  });
+  test("an undrawn that is not text is refused", () => {
+    expect(() => readScene({ ...answer("button-light-xiao").data, undrawn: 8 })).toThrow("undrawn");
+  });
+});
