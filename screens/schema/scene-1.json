@@ -639,6 +639,9 @@
           "type": "integer"
         }
       }
+    },
+    "finished_words": {
+      "type": "string"
     }
   }
 }

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { firstStep, isShown, joinsAt, lastStep, openingStep, partsAt, stepFrom, wordsAt, navAt } from "../src/player";
+import { firstStep, isShown, joinsAt, lastStep, openingStep, partsAt, stepFrom, wordsAt, navAt, walkWords } from "../src/player";
 import { sceneOf } from "../src/scene";
 import { type Mounted, show } from "../src/viewer";
 
@@ -131,5 +131,27 @@ describe("P1768: the walk's buttons", () => {
     expect(navAt(9, 1, 9)).toEqual({ back: { disabled: false }, next: { disabled: true }, steps: { hidden: false, disabled: false } });
     expect(navAt(1, 1, 9)).toEqual({ back: { disabled: true }, next: { disabled: false }, steps: { hidden: true, disabled: false } });
     expect(navAt(1, 1, 1).steps.hidden).toBe(true); // a one-step scene has no walk to offer
+  });
+});
+
+describe("what the words say on a board that was opened (P1854)", () => {
+  const done = { ...scene, finished_words: "The board is complete." };
+  test("opened, on the last step, it says the board is complete", () => {
+    expect(walkWords(done, 9, true)).toBe("The board is complete.");
+  });
+  test("walked to the last step, or on another step, it says the step's own words", () => {
+    expect(walkWords(done, 9, false)).toBe(wordsAt(done, 9));
+    expect(walkWords(done, 8, true)).toBe(wordsAt(done, 8));
+  });
+  test("a scene with no sentence says the last step's words", () => {
+    expect(walkWords({ ...done, finished_words: null }, 9, true)).toBe(wordsAt(done, 9));
+  });
+  // open() needs a DOM that bun has not, so what counts as walked is read from its source, as Escape's order is
+  test("a move's preview is never a finished board, and Back, Next, the arrows and Wire it step by step all walk", () => {
+    const source = readFileSync(join(import.meta.dir, "..", "src", "screen.ts"), "utf8");
+    expect(source).toContain("walkWords(scene, n, preview === null && !walked)");
+    expect(source.match(/walked = true/g)?.length).toBe(2); // go() and the steps button
+    expect(source).toContain("if (to === n) return;"); // an arrow at the end of a board that was opened walks nothing
+    expect(source).toContain("let walked = walkedBefore;"); // a redraw keeps what the person did
   });
 });

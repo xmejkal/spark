@@ -31,3 +31,14 @@ test("the ghost carries the box's class (its font and line height), and the tall
   expect(ghosts[0].style.width).toBe("300px");
   expect(words.style.height).toBe("96px"); // 35 chars: 4 lines of 24 px
 });
+
+test("P1854: the finished board's sentence is measured with the steps' words, so it is never cut", () => {
+  const words: any = {
+    clientWidth: 300,
+    style: { height: "" },
+    cloneNode: () => ({ style: {}, textContent: "", removeAttribute() {}, remove() {}, get offsetHeight() { return Math.ceil(this.textContent.length / 10) * 24; } }),
+  };
+  const doc: any = { body: { appendChild() {} }, defaultView: null };
+  fitWords(doc, words, { steps: [{ words: "short" }], finished_words: "a".repeat(45) } as any);
+  expect(words.style.height).toBe("120px");
+});

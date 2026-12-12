@@ -105,6 +105,10 @@ SURFACE_RECORD_CODES = (SURFACE_RECORD_BROKEN,)
 #: Each Code of the layout area and the one sentence that says what it means (PLANNER_FAULT's is in drawing.CODES).
 CODES = {code: code.meaning for code in SAME_PINS_CODES + (UNKNOWN_SURFACE,) + PLACE_CODES + EDIT_CODES + JOIN_EDIT_CODES + ADD_CODES + HISTORY_CODES + CHANGED_CODES + SURFACE_RECORD_CODES}
 
+#: show-layout's `finished_words` (P1854), filled with the count of steps: what a board that was opened on its last step says
+#: there, in place of that step's words. The button's label is the shells'.
+FINISHED_WORDS = "The board is complete: %d steps. Press Wire it step by step to wire it from step 1."
+
 #: A part's turn in words, for show-layout's text view and an edit's tell.
 TURNED, NOT_TURNED = "turned %d", "not turned"
 #: edit-layout's `tell` (P1237 L3, D11): one sentence for Claude that states a kept fact, ids only, a dry run's and a

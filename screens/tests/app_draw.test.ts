@@ -12,20 +12,22 @@ function drawer() {
   const log: any[] = [];
   const told: string[] = [];
   const refusals: string[] = [];
+  const walkedIn: boolean[] = [];
   let at = 4;
   const d = new AppDrawer({
     doc: {} as Document,
     host: {},
     revalidator: { track: (fp) => log.push(["track", fp]), untrack: () => log.push(["untrack"]) },
-    open: ((scene: any, _doc: any, _host: any, preview: any, stay: number | null) => {
+    open: ((scene: any, _doc: any, _host: any, preview: any, stay: number | null, _keep: boolean, walkedBefore?: boolean) => {
       log.push(["open", scene.steps.length, preview === null ? "no preview" : "preview", stay]);
-      return () => at;
+      walkedIn.push(walkedBefore ?? false);
+      return Object.assign(() => at, { walked: () => true }); // the person walked this one
     }) as any,
     refuse: ((_doc: any, words: string) => void refusals.push(words)) as any,
     tell: (text) => void told.push(text),
     afterDraw: () => void log.push(["after"]),
   });
-  return { d, log, told, refusals, setStep: (n: number) => void (at = n) };
+  return { d, log, told, refusals, walkedIn, setStep: (n: number) => void (at = n) };
 }
 
 test("a show-layout scene is drawn and tracked with its fingerprint", () => {
@@ -44,7 +46,7 @@ test("an edit-layout answer, a move's preview, is drawn and never tracked", () =
 test("an error result is a refusal with the envelope's words and is not tracked", () => {
   const { d, log, refusals } = drawer();
   d.draw({ isError: true, structuredContent: { unchecked: [{ sentence: "nothing is built", fix: "build" }] } });
-  expect([refusals, log.some((entry) => entry[0] === "track")]).toEqual([["nothing is built. Build"], false]);
+  expect([refusals, log.some((entry) => entry[0] === "track")]).toEqual([["nothing is built. Build."], false]);
 });
 
 test("a revalidated redraw stays on the step the person is at, and a first draw or a new result does not", () => {
@@ -55,6 +57,14 @@ test("a revalidated redraw stays on the step the person is at, and a first draw 
   d.draw({ structuredContent: SHOW });
   const stays = log.filter((entry) => entry[0] === "open").map((entry) => entry[3]);
   expect(stays).toEqual([null, 6, null]);
+});
+
+test("a revalidated redraw keeps that the person walked the steps, and a new result does not (P1854)", () => {
+  const { d, walkedIn } = drawer();
+  d.draw({ structuredContent: SHOW });
+  d.draw({ structuredContent: SHOW }, true);
+  d.draw({ structuredContent: SHOW });
+  expect(walkedIn).toEqual([false, true, false]);
 });
 
 test("Claude's pick is cleared by a new result and left alone by a revalidated redraw (P1578 tells Claude of a redraw)", () => {
@@ -88,7 +98,7 @@ test("connectApp hands the host's tool-input to the revalidator and its tool-res
 test("a refused move (an edit-layout answer that is not ok) shows the envelope's words and is not tracked", () => {
   const { d, log, refusals } = drawer();
   d.draw({ structuredContent: { op: "edit-layout", status: "problems", problems: [{ sentence: "the hole is taken", fix: "pick another" }] } });
-  expect(refusals).toEqual(["the hole is taken. Pick another"]);
+  expect(refusals).toEqual(["the hole is taken. Pick another."]);
   expect(log.some((entry) => entry[0] === "open" || entry[0] === "track")).toBe(false);
   expect(log.at(-1)).toEqual(["after"]);
 });
