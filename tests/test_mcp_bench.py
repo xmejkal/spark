@@ -267,7 +267,7 @@ FIXTURES = ROOT / "screens" / "tests" / "fixtures" / "p1727"
 
 
 class TheBoardOverMcpTest(ScratchHome):
-    """look and deploy are served whole over stdio; over HTTP `deploy` is its dry run alone (P1942, `calls.http_policy`). No MCP call erases or writes the board without the person's yes: typed in their own terminal
+    """look and deploy are served whole over stdio; over HTTP `deploy` is its dry run alone (P1942, P1943, `calls.HttpPolicy` on the project). No MCP call erases or writes the board without the person's yes: typed in their own terminal
     (the answer names the line) or given earlier there as a deploy grant. The relayed yes never opens the erase."""
 
     def setUp(self):
@@ -435,7 +435,7 @@ class TheBoardOverMcpTest(ScratchHome):
         before = len(self.counter.commands)
         for given in ({}, {"dry_run": False}):
             with self.subTest(given=given):
-                _, structured, is_error = calls.result_of("deploy", dict({"project": str(self.project), "token": token}, **given), calls.http_policy)
+                _, structured, is_error = calls.result_of("deploy", dict({"project": str(self.project), "token": token}, **given), calls.HttpPolicy(str(self.project)))
                 self.assertTrue(is_error)
                 refusal = structured["unchecked"][0]
                 self.assertEqual(refusal["code"], "bad_argument")
@@ -444,7 +444,7 @@ class TheBoardOverMcpTest(ScratchHome):
                 self.assertRegex(fix, r"scripts/look\.py --project PROJECT, then \S*scripts/deploy\.py --project PROJECT --token TOKEN")
         self.assertEqual(self.counter.board_writes(), [])
         self.assertEqual(len(self.counter.commands), before)  # a refusal starts no program
-        _, structured, is_error = calls.result_of("deploy", {"project": str(self.project), "dry_run": True}, calls.http_policy)
+        _, structured, is_error = calls.result_of("deploy", {"project": str(self.project), "dry_run": True}, calls.HttpPolicy(str(self.project)))
         self.assertEqual(structured["status"], "ok", structured)
         self.assertEqual(self.counter.board_writes(), [])
 
