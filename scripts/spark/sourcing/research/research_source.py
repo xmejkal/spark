@@ -17,6 +17,7 @@ from spark.core.errors import SparkError
 from spark.core.replies import EITHER, VALUE, Question
 from spark.records import records_codes, store
 from spark.records.store import StoreError
+from spark.sourcing import part_facts
 from spark.sourcing.datasheets import document_entry, document_key, document_name, keep_in_store, keepable_url
 from spark.sourcing.sourcing_codes import MORE_DOCUMENTS, NO_DOCUMENT_LIST, NO_SKU
 
@@ -114,9 +115,7 @@ class KeptDocumentsSource(ResearchSource):
 def dfrobot_wiki_page(record):
     """The DFRobot wiki page of a record: its first string `sku` (a board keeps a list), trimmed and in lower case, in the
     wiki's address, or None when it has none. Research reads a module's and `--find-documents` a board's (P952)."""
-    sku = record.get("sku")
-    skus = sku if isinstance(sku, list) else [sku]
-    first = next((one for one in skus if isinstance(one, str) and one.strip()), None)
+    first = next(iter(part_facts.skus(record)), None)
     return DFROBOT_WIKI_PAGE % quote(first.strip().lower(), safe="") if first else None
 
 

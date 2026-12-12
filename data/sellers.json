@@ -1,0 +1,36 @@
+{
+  "//": "Where a person can search a seller for a part's exact number (P1901 #2725): each seller's own search address, with {query} where the number goes. The table ships no default and no order: a project gets links only for the sellers its brief names, in the brief's order (P44). Spark fetches nothing, ranks no seller and keeps no price (W21, the PO's 'Links only' of 2026-12-11). A seller whose address takes no query stays out; one whose search found nothing for a number stays in, because its search is still the right place to look. DigiKey (https://www.digikey.com/en/products/result?keywords=) stays out until a person reads it: on 2026-12-12 it answered a bot check, which spark does not pass.",
+  "schema": 1,
+  "sellers": {
+    "laskakit": {
+      "name": "LaskaKit",
+      "search": "https://www.laskakit.cz/vyhledavani/?string={query}",
+      "//search": "read 2026-12-12 at https://www.laskakit.cz/vyhledavani/?string=L-7113ID: the search page, 'Výsledky pro L-7113ID (0)'; DFR0975 gave 0 too."
+    },
+    "gme": {
+      "name": "GME",
+      "search": "https://www.gme.cz/vysledky-vyhledavani?q={query}",
+      "//search": "read 2026-12-12 at https://www.gme.cz/vysledky-vyhledavani?q=L-7113ID, the address its search box opens: it widened the phrase and listed 4 THT LEDs; DFR0975 gave 'Výsledky pro DFR0975 (0)'. The older /v3/Search?search= gives a 404."
+    },
+    "hadex": {
+      "name": "Hadex",
+      "search": "https://www.hadex.cz/search/?SearchTerm={query}",
+      "//search": "read 2026-12-12 at https://www.hadex.cz/search/?SearchTerm=L-7113ID, the field of its search form: 'Počet nalezených produktů: 0'; DFR0975 gave 0 too."
+    },
+    "botland": {
+      "name": "Botland",
+      "search": "https://botland.cz/hledat?s={query}",
+      "//search": "read 2026-12-12 at https://botland.cz/hledat?s=DFR0975, the action of its search form: 2 products, 'FireBeetle 2 ESP32-S3-U ... DFRobot DFR0975' and DFR0975-U; L-7113ID gave 0 products. /vyhledavani?s= gives a 404."
+    },
+    "tme": {
+      "name": "TME",
+      "search": "https://www.tme.eu/cz/katalog/?queryPhrase={query}",
+      "//search": "read 2026-12-12 at https://www.tme.eu/cz/katalog/?queryPhrase=L-7113ID, where ?search= redirects: 2 products, L-7113ID and L-7113ID-5V; DFR0975 gave 2, DFR0975 and DFR0975-U."
+    },
+    "adafruit": {
+      "name": "Adafruit",
+      "search": "https://www.adafruit.com/search?q={query}",
+      "//search": "read 2026-12-12 at https://www.adafruit.com/search?q=L-7113ID: 'No products found for L-7113ID'; DFR0975 found none too. It stays, as the brief template's own example seller (project_setup.py)."
+    }
+  }
+}

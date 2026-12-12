@@ -524,7 +524,7 @@ class TheDesignAreaTest(unittest.TestCase):
     #: The modules of the area so far, by the names of its page (`areas/design.md`).
     MODULES = ["audit_records", "board_components", "board_emitter", "board_sections", "built_circuit", "circuit_ends", "copper", "design_codes", "design_operations", "entry_origin", "fab",
                "find_offers", "footprint_emitter", "list_boards", "list_needs", "loader", "match_needs", "need_requirements",
-               "needs", "needs_basis", "netlist", "owned_pick", "pad_order", "pick_parts", "pin_assigner", "pin_assignment", "power_rails", "restricted_pins", "set_needs", "show_offer", "tally_cost",
+               "needs", "needs_basis", "netlist", "owned_pick", "pad_order", "pick_parts", "pin_assigner", "pin_assignment", "power_rails", "restricted_pins", "set_needs", "show_offer", "show_shopping_list", "tally_cost",
                "to_get", "write_requirements"]
     #: Each CLI's own top-level functions: `main` and what only it uses to print. A library function back in a CLI, under
     #: any name, fails the check.
@@ -563,7 +563,7 @@ class TheDesignAreaTest(unittest.TestCase):
         code = ("from spark.core.operation import Operation; from spark.design import design_operations as d; "
                 "print(sorted(d.OPERATIONS)); print([op for op, cls in d.OPERATIONS.items() if cls.name != op or not issubclass(cls, Operation)])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-        self.assertEqual(run.stdout.split("\n")[:2], ["['assign-pins', 'audit', 'list-boards', 'match', 'need', 'needs', 'needs-set', 'offer', 'pick', 'requirements', 'tally']", "[]"], run.stderr)
+        self.assertEqual(run.stdout.split("\n")[:2], ["['assign-pins', 'audit', 'list-boards', 'match', 'need', 'needs', 'needs-set', 'offer', 'pick', 'requirements', 'shopping-list', 'tally']", "[]"], run.stderr)
 # --- end MVP ---
 
 
@@ -691,7 +691,7 @@ class TheSourcingAreaTest(unittest.TestCase):
     MODULES = ["brief_choices", "datasheets", "drawer", "fetch_documents", "find_documents", "find_kept", "find_passages", "import_drawer", "index_passages", "keep_file", "keep_picture",
                "list_catalog", "list_drawer", "list_parts", "list_signals", "list_unverified", "make_picture", "mark_step", "matching", "offers", "part_facts", "part_families",
                "part_operation", "part_records", "part_rules", "passage_index", "passages", "picture_frame", "promote_record", "read_datasheet", "record_home", "resolve_sources",
-               "retriever", "run_cost", "set_drawer", "set_facts", "set_features", "set_function", "show_part", "sourcing_codes", "sourcing_operations",
+               "retriever", "run_cost", "seller_links", "set_drawer", "set_facts", "set_features", "set_function", "show_part", "sourcing_codes", "sourcing_operations",
                "validate_parts", "vendor_documents", "write_answers", "write_skeleton"]
     #: `parts.py`'s own top-level names since P726 PR 3: the CLI's flag shape of `DropNeed`, the route to the Operations on
     #: the core, the help epilog and `main`. The text printer's rule is `record_kind.Answer.text_lines` and `run_cli`'s.

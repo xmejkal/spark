@@ -39,7 +39,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from spark.core.outcomes import EXIT_OK as EXIT_OK, EXIT_PROBLEMS as EXIT_INVALID, EXIT_COULD_NOT_RUN as EXIT_COULD_NOT_RUN, EXIT_FOR  # noqa: E402, F401
-from spark.core.cli import HelpText, run_cli, run_operation  # noqa: E402
+from spark.core.cli import HelpText, ambiguous_flags, run_cli, run_operation  # noqa: E402
 from spark.core.describe_operations import OPERATION_LINE, DescribeOperations  # noqa: E402
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument  # noqa: E402
 from spark.core.outside import build_bare_outside_world  # noqa: E402
@@ -80,7 +80,7 @@ class DropNeedFlag(AnswerOperation):
 #: The order `--describe` lists the operations in: the order of the old table, so the page and the golden read as before.
 ORDER = ("list", "show", "validate", "signals", "unverified", "need", "skeleton", "sources", "fetch", "find-documents", "keep", "keep-picture", "picture-frame", "make-picture", "read", "kept", "index-passages", "find-passages", "promote",
          "catalog", "drawer", "drawer-set", "drawer-import", "function-set", "fact-set", "features-set", "audit", "needs", "needs-set", "match", "offer",
-         "pick", "needs-drop", "move-hold", "requirements", "step", "tally", "describe")
+         "pick", "needs-drop", "move-hold", "requirements", "step", "tally", "shopping-list", "describe")
 #: Every Operation parts.py offers, by the `op` it prints, in `ORDER`: the ONE registry the route and `--describe` read, so
 #: what an agent reads about an operation cannot drift from what runs (§6.4.3). `list-boards` is boards.py's and `assign-pins` is assign_pins.py's: both stay out.
 OPERATIONS = {name: {**operation_catalogue.CATALOGUE, DropNeedFlag.name: DropNeedFlag,
@@ -96,7 +96,7 @@ HELP = HelpText("parts.py", "What a part needs, and what is known about it.", ""
 def asked_on_the_core(argv):
     """The Operation `argv` asks for, picked as argparse picks a long option (P726): an item (its text before `=`) that equals
     a flag, else one longer than `--` that is a prefix of exactly one flag (`--need` is a prefix of `--needs`, so the exact
-    match comes first; `--ne` fits several and goes to the describe parser, which refuses it as an unrecognized argument).
+    match comes first; `--ne` fits several and goes to the describe parser, which refuses it as ambiguous and names the flags, `cli.ambiguous_flags`).
     None when `argv` names no operation."""
     for item in argv:
         flag = item.split("=", 1)[0]
@@ -123,7 +123,10 @@ def on_the_core(argv):
     lists the operations (P707, P726)."""
     operation = asked_on_the_core(argv)
     if operation in (None, DescribeOperations):
-        return run_cli(HELP._replace(epilog=operations_epilog()), DescribeOperations(OPERATIONS), argv, outside_builder=build_bare_outside_world)
+        describe = DescribeOperations(OPERATIONS)
+        # a prefix of several flags: the parser knows them too, so its refusal is "ambiguous option: --sh could match --show, --shopping-list"
+        describe.arguments = describe.arguments + tuple(Argument((flag,), "ambiguous_" + flag[2:].replace("-", "_"), bool, "") for flag in ambiguous_flags(argv, FLAGS))
+        return run_cli(HELP._replace(epilog=operations_epilog()), describe, argv, outside_builder=build_bare_outside_world)
     return run_cli(HELP, operation(), argv, outside_builder=build_bare_outside_world)
 
 

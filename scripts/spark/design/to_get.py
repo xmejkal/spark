@@ -1,7 +1,7 @@
 """
 The list to get (P1900, #2723): the picks whose part you own none of (`needs.owned`, the tally's rule), and every sentence
 about them. A pick's preview asks the question of each (`question`); `--pick … --owned N` is its answer "I have N"
-(`owned_pick`). P1901's shopping list reads `rows`.
+(`owned_pick`). P1901's shopping list reads `rows`, `unpicked` and `PRESS`.
 """
 
 import shlex
@@ -20,7 +20,9 @@ ANSWER_COMMAND = "parts.py --pick %s %s=%s --owned N"
 TO_GET_MESSAGE = "You have none yet, so it goes on the list to get. Say when you have it."
 #: The line of the tally, the needs page and the home's Parts station (the UX lens: one word for one thing; spark never says
 #: the board works at the needs stage). It names the screen and the step, which a person takes, so a chat relays it as it is.
-LINE = "To get: %s. On the needs screen, open the need and press “I have this part now” when you have it."
+#: PRESS is its tail, where a person says that a part arrived; P1901's shopping list ends with it too.
+PRESS = "On the needs screen, open the need and press “I have this part now” when you have it."
+LINE = "To get: %s. " + PRESS
 
 
 def unowned(picks, entries):
@@ -31,6 +33,11 @@ def unowned(picks, entries):
 def picks(listed, entries):
     """[(need id, pick)] of each pick of the needs `listed` whose part the drawer `entries` holds none of."""
     return [(need["id"], pick) for need in listed for pick in unowned(need.get("pick") or [], entries)]
+
+
+def unpicked(listed):
+    """The ids of the needs `listed` with no pick yet (C-2): the tally's needs line and the shopping list's `not_picked`."""
+    return [need["id"] for need in listed if not need.get("pick")]
 
 
 def rows(plan):
