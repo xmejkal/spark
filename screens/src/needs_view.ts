@@ -9,7 +9,7 @@ import type { EnvelopeView } from "./envelope_view";
 import type { OperationRunner } from "./operation_runner";
 import { PartPictures, slotText, type Picture } from "./part_pictures";
 import { type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
-import { copyLine, loadPages, refusalParts, rowsOf, text } from "./view_parts";
+import { copyLine, loadPages, questionBox, refusalParts, rowsOf, text } from "./view_parts";
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
@@ -48,6 +48,7 @@ export interface Tally {
   needsLine: string;
   needs: number;
   needsPicked: number;
+  toGetLine: string; // P1900: Python's line that names each part to get, "" with none
 }
 // The key a candidate is asked for and picked by: its record's id, or a drawer entry's key.
 export const keyOf = (c: Candidate): string => c.id ?? c.entry ?? "";
@@ -84,6 +85,9 @@ export class NeedsView implements ToolView {
   private isCurrent: () => boolean = () => true; // the load's own: a picture of an older screen writes nothing
   private cardShown = false; // the pick preview was on the last paint
   private refocus: string | null = null; // the control to focus on the next paint: after Not now, the card's Pick this
+  ownedCount = "1"; // P1900: the question box's How many, as typed; 1 when a preview opens
+  ownedFew = false; // P1900: I have it was pressed with no count of 1 or more
+  private boxShown = false; // the question box was on the last paint: its How many is focused when it first shows
 
   // `screenFor` is the journey's own factory of a ToolScreen (app.ts): pickFlow is made by it.
   constructor(private screenFor: (render: () => void) => ToolScreen) {}
@@ -136,7 +140,7 @@ export class NeedsView implements ToolView {
     const value = (key: string) => view.data.find((row) => row.key === key)?.value;
     const [picksLine, workLine, gloss, needsLine, needs, picked] = ["picks_line", "work_line", "gloss", "needs_line", "needs", "needs_picked"].map(value);
     if (typeof picksLine === "string" && typeof workLine === "string" && Array.isArray(gloss) && gloss.every((g) => typeof g === "string") && typeof needsLine === "string"
-      && typeof needs === "number" && typeof picked === "number") this.tally = { picksLine, workLine, gloss: gloss as string[], needsLine, needs, needsPicked: picked };
+      && typeof needs === "number" && typeof picked === "number") this.tally = { picksLine, workLine, gloss: gloss as string[], needsLine, needs, needsPicked: picked, toGetLine: text(value("to_get_line")) };
   }
 
   // match, page by page from 0 (`loadPages`, view_parts.ts). False when the load must stop (a failed page, or a screen that is no longer the current one).
@@ -181,6 +185,7 @@ export class NeedsView implements ToolView {
   // "Pick this": the chosen candidate for the selected need goes to pick's preview on pickFlow. Nothing happens while a call runs.
   async pickThis(): Promise<void> {
     if (this.busy || this.selected === null || this.chosen === null) return;
+    [this.ownedCount, this.ownedFew] = ["1", false];
     this.kept = null;
     this.pickFlow ??= this.screenFor(() => this.redraw());
     this.pickFlow.open("pick");
@@ -199,6 +204,23 @@ export class NeedsView implements ToolView {
       this.pickFlow = null;
       screen.open("needs");
     }
+  }
+
+  // "I have this part now" on a card to get (P1900): the card is chosen and its pick preview opens, which asks how many you own.
+  async haveThisPartNow(key: string): Promise<void> {
+    if (this.busy) return;
+    this.chosen = key;
+    void this.picture(key);
+    await this.pickThis();
+  }
+
+  // "I have it" in the question box (P1900): the shown preview again with `owned`, so its Keep writes the drawer entry and the hold. A count that is
+  // not 1 or more sends nothing and says so under the field.
+  async haveIt(): Promise<void> {
+    const count = Number(this.ownedCount);
+    this.ownedFew = this.ownedCount.trim() === "" || !Number.isInteger(count) || count < 1;
+    if (this.ownedFew) return this.redraw();
+    await this.pickFlow?.previewWith({ owned: count });
   }
 
   // "Not now": the preview goes, and a late answer of it is dropped (the screen's epoch rises).
@@ -270,6 +292,7 @@ export class NeedsView implements ToolView {
           fold.append(el("summary", label("needsWorkFold")), el("p", this.tally.workLine, "tally-work"));
           for (const gloss of this.tally.gloss) fold.append(el("p", gloss, "gloss"));
           box.append(el("p", this.tally.picksLine, "tally"), meter, fold);
+          if (this.tally.toGetLine) box.append(el("p", this.tally.toGetLine, "tally-to-get")); // P1900
         } else {
           const wait = el("p", label("needsBusy"), "status");
           wait.setAttribute("role", "status");
@@ -323,6 +346,8 @@ export class NeedsView implements ToolView {
         card.append(pick, pills);
         if (screen.mode.opName) for (const why of c.why ?? []) card.append(el("p", why, "why")); // P1854: the match reasons are no words for a person
         for (const limit of c.limits ?? []) card.append(el("p", limit, "limit"));
+        // P1900: on the card this need keeps to get; a part another need picks would be picked for this one
+        if (c.to_get && this.selected !== null && c.picked_for?.includes(this.selected)) card.append(button(label("needsOwnedNow"), "owned-now:" + key, () => void this.haveThisPartNow(key), "owned-now"));
         if (this.chosen === key) card.append(button(label("needsPickThis"), "pick", () => void this.pickThis(), "pick-this"));
         cards.append(card);
       }
@@ -332,6 +357,7 @@ export class NeedsView implements ToolView {
     const flow = this.pickFlow?.state ?? null;
     const flowAnswer = flow !== null && flow.stage !== "form" ? flow.answer : null;
     const showCard = flow !== null && flowAnswer !== null;
+    let count: HTMLInputElement | null = null; // the question box's How many, when it shows
     if (flow !== null && flowAnswer !== null) {
       const card = el("div", undefined, "yes-card");
       card.setAttribute("role", "group");
@@ -350,7 +376,17 @@ export class NeedsView implements ToolView {
         const used = isObj(r) && Array.isArray(r.used_in) ? r.used_in.map(String) : [];
         if (used.length > 0) card.append(el("p", label("needsUsedIn", { x: used.join(", ") }), "used-in"));
       }
-      if (flow.stage === "preview") card.append(button(label("needsKeep"), "keep", () => void this.keep(screen), "keep"));
+      const asked = flow.stage === "preview" ? rowsOf(flowAnswer, "picks").find((r) => r.need === this.selected && isObj(r.owned_question))?.owned_question as Obj | undefined : undefined;
+      if (asked) { // P1900: the question's two answers stand in for Keep, so one press says one thing
+        count = el("input", undefined, "owned-count");
+        [count.type, count.min, count.value, count.dataset.focus] = ["number", "1", this.ownedCount, "owned-count"];
+        const typed = count;
+        typed.addEventListener("input", () => void (this.ownedCount = typed.value));
+        const field = el("label", label("needsOwnedCount"), "owned-field");
+        field.append(count);
+        card.append(questionBox(el, text(asked.sentence), field, button(label("needsOwnedYes"), "owned-yes", () => void this.haveIt()),
+          button(label("needsOwnedNo"), "owned-no", () => void this.keep(screen)), ...(this.ownedFew ? [el("p", label("needsOwnedFew"), "owned-few")] : [])));
+      } else if (flow.stage === "preview") card.append(button(label("needsKeep"), "keep", () => void this.keep(screen), "keep"));
       card.append(button(label("needsNotNow"), "notnow", () => {
         this.refocus = "pick";
         this.notNow();
@@ -366,5 +402,7 @@ export class NeedsView implements ToolView {
       fresh.focus();
     }
     this.cardShown = showCard;
+    if (count !== null && !this.boxShown) count.focus(); // after the card's own focus: the box asks first
+    this.boxShown = count !== null;
   }
 }

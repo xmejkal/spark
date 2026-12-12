@@ -50,8 +50,8 @@
  {
   "file": "scripts/spark/flow/parts_reader.py",
   "name": "a part you own none of is said to be used from your drawer (P829 review)",
-  "find": "return flow_codes.RESERVE_MESSAGE % (owned, label, need) if owned else flow_codes.TO_GET_MESSAGE",
-  "replace": "return flow_codes.RESERVE_MESSAGE % (owned, label, need) if True else flow_codes.TO_GET_MESSAGE"
+  "find": "return flow_codes.RESERVE_MESSAGE % (owned, label, need) if owned else to_get.TO_GET_MESSAGE",
+  "replace": "return flow_codes.RESERVE_MESSAGE % (owned, label, need) if True else to_get.TO_GET_MESSAGE"
  },
  {
   "file": "scripts/spark/flow/parts_reader.py",

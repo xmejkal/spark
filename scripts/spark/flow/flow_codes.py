@@ -193,7 +193,6 @@ PICK_MESSAGE = "Saves “%s” as the pick for the %s need in this project."
 RESERVE_MESSAGE = "Uses 1 of your %s “%s” for the %s."
 RESERVE_MANY_MESSAGE = "Uses 1 of your “%s” for the %s."
 RESERVE_UNKNOWN_MESSAGE = "Uses 1 of your “%s” for the %s, if you have one: spark does not know how many you have."
-TO_GET_MESSAGE = "You have none, so it goes on the list to get."
 #: A pick that `needs.plan_holds` refuses writes nothing, so it is no offer (P976). When another need's pick cannot get
 #: its part, the need's says line holds the problem's own sentence once, and the need gets no offers. P993: it says that
 #: no new pick can be saved, so it is no refusal of the pick above it: the need, the other needs, the part, the problem.

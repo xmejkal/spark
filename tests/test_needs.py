@@ -1788,6 +1788,120 @@ class ThePicksTest(unittest.TestCase):
         self.assertEqual(picker.wait(timeout=60), 0)
         self.assertEqual(self.picks()["soil"], [{"part": "x-soil"}])
 
+    # --- P1900 #2723: the answer "I have N" at a pick of a part you own none of (`--owned N`)
+    def owned_entry(self, key, **fields):
+        (self.home / "drawer" / (key + ".json")).write_text(json.dumps(dict({"schema": 1}, **fields)))
+
+    def drawer_keys(self):
+        return sorted(path.stem for path in (self.home / "drawer").glob("*.json"))
+
+    def test_owned_n_at_a_pick_of_a_part_you_do_not_have_adds_one_entry_linked_to_its_record_and_holds_it(self):
+        keys = self.drawer_keys()
+        dry = self.text(["--pick", str(self.project), "soil=x-other", "--owned", "3", "--dry-run"])
+        self.assertEqual((self.drawer_keys(), self.picks()["soil"]), (keys, None))
+        mine = [line for line in dry.splitlines() if "a-gas-sensor" in line]
+        self.assertEqual(mine, ["  would add a-gas-sensor: A gas sensor × 3 — is part x-other"])
+        said, code = run(["--pick", str(self.project), "soil=x-other", "--owned", "3"])
+        self.assertEqual((said["status"], code), ("ok", 0))
+        self.assertEqual(self.entry("a-gas-sensor"), {"schema": 1, "label": "A gas sensor", "count": 3, "is": {"part": "x-other"},
+                                                      "used_in": {"plant-alarm": 1}})
+        matched, _ = run(["--match", str(self.project)])
+        self.assertNotIn('"to_get"', json.dumps(matched))
+        tally, _ = run(["--tally", str(self.project)])
+        self.assertEqual(tally["data"]["owned"], 1)
+
+    def test_owned_n_an_entry_at_0_of_that_part_gets_the_count_and_no_second_entry(self):
+        self.owned_entry("gas-bag", label="gas sensors, bag 2", count=0, **{"is": {"part": "x-other"}})
+        keys = self.drawer_keys()
+        _, code = run(["--pick", str(self.project), "soil=x-other", "--owned", "3"])
+        self.assertEqual((code, self.drawer_keys()), (0, keys))
+        self.assertEqual((self.entry("gas-bag")["count"], self.entry("gas-bag")["used_in"]), (3, {"plant-alarm": 1}))
+
+    def test_owned_n_an_entry_at_0_this_project_already_holds_is_set_without_a_crash(self):
+        self.owned_entry("gas-bag", label="gas sensors, bag 2", count=0, used_in={"plant-alarm": 1}, **{"is": {"part": "x-other"}})
+        said, code = run(["--pick", str(self.project), "soil=x-other", "--owned", "2"])
+        self.assertEqual((said["status"], code, self.entry("gas-bag")["count"]), ("ok", 0, 2))
+        self.assertEqual(said["data"]["released"], [])
+
+    def test_owned_with_two_pairs_is_refused_and_writes_nothing(self):
+        keys = self.drawer_keys()
+        said, code = run(["--pick", str(self.project), "soil=x-other", "alarm=speaker", "--owned", "2"])
+        self.assertEqual((said["status"], code, said["problems"][0]["code"]), ("problems", 1, "bad_argument"))
+        self.assertIn("--owned answers for one pick", said["problems"][0]["sentence"])
+        self.assertEqual((self.drawer_keys(), self.picks()["soil"]), (keys, None))
+
+    def test_owned_0_is_refused(self):
+        said, code = run(["--pick", str(self.project), "soil=x-other", "--owned", "0"])
+        self.assertEqual((said["status"], code, said["problems"][0]["code"]), ("problems", 1, "bad_argument"))
+        self.assertIn("without --owned", said["problems"][0]["fix"])
+        self.assertNotIn("a-gas-sensor", self.drawer_keys())
+
+    def test_owned_a_retry_of_the_same_owned_pick_is_the_same_write(self):
+        run(["--pick", str(self.project), "soil=x-other", "--owned", "3"])
+        before = self.entry("a-gas-sensor")
+        said, code = run(["--pick", str(self.project), "soil=x-other", "--owned", "3"])
+        self.assertEqual((said["status"], code, self.entry("a-gas-sensor"), said["data"]["released"]), ("ok", 0, before, []))
+
+    def test_owned_two_entries_of_the_part_are_refused(self):
+        self.owned_entry("gas-a", label="gas a", count=0, **{"is": {"part": "x-other"}})
+        self.owned_entry("gas-b", label="gas b", count=0, **{"is": {"part": "x-other"}})
+        said, code = run(["--pick", str(self.project), "soil=x-other", "--owned", "2"])
+        self.assertEqual((said["status"], code), ("problems", 1))
+        self.assertIn("--drawer-set", said["problems"][0]["fix"])
+        self.assertEqual((self.entry("gas-a")["count"], self.entry("gas-b")["count"]), (0, 0))
+
+    def test_owned_of_a_part_you_own_with_another_count_is_refused(self):
+        for count in (5, "many", None):
+            fields = {"label": "gas sensors", "is": {"part": "x-other"}}
+            self.owned_entry("gas-bag", **dict(fields, count=count) if count is not None else fields)
+            said, code = run(["--pick", str(self.project), "soil=x-other", "--owned", "3"])
+            self.assertEqual((said["status"], code), ("problems", 1), count)
+            self.assertIn("--drawer-set", said["problems"][0]["fix"])
+            self.assertEqual((self.entry("gas-bag").get("count"), self.entry("gas-bag").get("used_in")), (count, None))
+
+    def test_owned_of_a_record_only_this_project_has_is_refused(self):
+        run(["--pick", str(self.project), "alarm=speaker"])  # the project on the list, so its parts/ is a layer of its own
+        (self.project / "parts").mkdir(parents=True)
+        (self.project / "parts" / "x-own.json").write_text(json.dumps({"schema": 1, "id": "x-own", "name": "Own sensor", "kind": "sensor"}))
+        keys = self.drawer_keys()
+        said, code = run(["--pick", str(self.project), "soil=x-own", "--owned", "2"])
+        self.assertEqual((said["status"], code), ("problems", 1))
+        self.assertIn("x-own is a record of the project plant-alarm", said["problems"][0]["sentence"])
+        self.assertIn('{"label": "Own sensor", "count": 2, "is": {"part": "x-own"}}', said["problems"][0]["fix"])
+        self.assertNotIn("parts.py", said["problems"][0]["sentence_on_page"] + said["problems"][0]["fix_on_page"])
+        self.assertEqual((self.drawer_keys(), (self.home / "shelf" / "x-own.json").exists()), (keys, False))
+
+    def test_owned_with_a_label_another_entry_has_is_refused(self):
+        for fields in ({"count": 1, "skip": "dead"}, {"count": 2}):
+            self.owned_entry("a-gas-sensor", label="A gas sensor", **fields)
+            said, code = run(["--pick", str(self.project), "soil=x-other", "--owned", "2"])
+            self.assertEqual((said["status"], code), ("problems", 1), fields)
+            self.assertIn("A gas sensor", said["problems"][0]["sentence"])
+            self.assertEqual(self.entry("a-gas-sensor"), dict({"schema": 1, "label": "A gas sensor"}, **fields))
+
+    def test_owned_picks_what_a_plain_pick_of_the_same_pairs_picks(self):
+        # the review of P1900: the answer does the pick its question came from, so "I have N" and "I will order it" agree
+        run(["--pick", str(self.project), "soil=x-soil"])
+        run(["--pick", str(self.project), "soil=x-other"])
+        plain = self.picks()["soil"]
+        run(["--pick", str(self.project), "soil=x-soil"])
+        _, code = run(["--pick", str(self.project), "soil=x-other", "--owned", "2"])
+        self.assertEqual((code, self.picks()["soil"], plain), (0, [{"part": "x-other"}], [{"part": "x-other"}]))
+
+    def test_owned_the_preview_of_a_part_you_own_none_of_asks_the_question(self):
+        dry, _ = run(["--pick", str(self.project), "soil=x-other", "alarm=speaker", "--dry-run"])
+        rows = {row["need"]: row for row in dry["data"]["picks"]}
+        self.assertNotIn("owned_question", rows["alarm"])
+        question = rows["soil"]["owned_question"]
+        self.assertEqual((question["need"], question["part"]), ("soil", "x-other"))
+        self.assertTrue(question["sentence"].startswith("Do you own A gas sensor (x-other)?"), question["sentence"])
+        self.assertIn("--pick %s soil=x-other --owned N" % self.project, question["command"])
+        text = self.text(["--pick", str(self.project), "soil=x-other", "--dry-run"])
+        self.assertIn(question["sentence"], text)
+        answered, _ = run(["--pick", str(self.project), "soil=x-other", "--owned", "2", "--dry-run"])
+        written, _ = run(["--pick", str(self.project), "soil=x-other"])
+        self.assertNotIn("owned_question", json.dumps([answered["data"]["picks"], written["data"]["picks"]]))
+
 
 def a_project_with_picks(picks):
     """A scratch store holding a catalog record that owes nothing (the library's LED, as x-led) and one that owes facts,

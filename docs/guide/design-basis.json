@@ -731,7 +731,9 @@
     "gloss",
     "needs",
     "needs_picked",
-    "needs_line"
+    "needs_line",
+    "to_get",
+    "to_get_line"
    ],
    "network": false
   },

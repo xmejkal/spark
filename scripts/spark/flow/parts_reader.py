@@ -1,7 +1,7 @@
 """The Parts phase's reader (P976, P993): the pick offers of each need and the lines that say what the picks leave out."""
 
 from spark.breadboard import sheet
-from spark.design import needs
+from spark.design import needs, to_get
 from spark.flow import flow_codes, offer_steps
 from spark.flow.phase_readers import (Offer, PartsNeed, PhaseReader, counted, makes_stale, problem_lines, set_aside,
                                       without_needs)
@@ -23,7 +23,7 @@ def reserve_sentence(need, candidate):
         return flow_codes.RESERVE_UNKNOWN_MESSAGE % (label, need)
     if owned == "many":
         return flow_codes.RESERVE_MANY_MESSAGE % (label, need)
-    return flow_codes.RESERVE_MESSAGE % (owned, label, need) if owned else flow_codes.TO_GET_MESSAGE
+    return flow_codes.RESERVE_MESSAGE % (owned, label, need) if owned else to_get.TO_GET_MESSAGE
 
 
 def other_pick_sentence(plan, need, problems):

@@ -571,7 +571,12 @@ def _passed_over(passed_over, name, known, entries, ids):
     return events, notes, problems
 
 
+def holding(pick, entries):
+    """The live drawer entries `entries` that hold one pick, as (key, entry) (`_held` on the drawer's own links, P1900)."""
+    return _held(pick, entries, offers.pointing_at(entries))
+
+
 def owned(pick, entries):
     """Whether the drawer holds a pick (§6.7's "owned"): a live entry with a count above 0, many, or a count nobody gave."""
-    held = _held(pick, entries, offers.pointing_at(entries))
+    held = holding(pick, entries)
     return bool(held) and drawer.counts([entry for _, entry in held])[0] != 0

@@ -184,7 +184,7 @@ How to read this page:
   - Effects: writes. Data keys: path, requirements, shelved, unplaced, kept, board_was, placeholder_outline, no_simulation_stance, unserved, no_supply, no_driver, no_receiver, written, unexplained, remove_key, remove_question_on_page, part_names, parts_grow_on_page, previous, fingerprint.
   - Summary: the picks as the project's requirements.json: the board, and every part pick with a record — one that owes only its outline or its simulation is written with a warning, one that owes more is refused; a catalog one goes onto the shelf; what the file already holds stays; board_only when the board itself serves every need; it names each entry that spark wrote for a pick that is gone (data.unexplained), and removes them on the person's yes in --replies (or --reply on the CLI and the page)
 - `op:tally`
-  - Effects: none, it only reads. Data keys: picks, from_store, owned, cost, built, line, picks_line, work_line, gloss, needs, needs_picked, needs_line.
+  - Effects: none, it only reads. Data keys: picks, from_store, owned, cost, built, line, picks_line, work_line, gloss, needs, needs_picked, needs_line, to_get, to_get_line.
   - Summary: the cost line: the picks, how many came from the store (known to spark before the project: its library, your store, your projects) and how many you own, and what the project's steps cost
 - `op:needs-set`
   - Effects: writes. Data keys: changes, written, basis_noted, fingerprint.

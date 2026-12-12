@@ -783,6 +783,11 @@
       "default": [],
       "metavar": "FILE"
      },
+     "owned": {
+      "type": "integer",
+      "description": "with --pick of one part you own none of: you have N, the drawer gets a new entry, linked to the part's record, and the pick holds it (the answer to the question a preview asks)",
+      "metavar": "N"
+     },
      "dry_run": {
       "type": "boolean",
       "description": "with an operation that has an effect: say what it would do, and do nothing",
@@ -837,6 +842,11 @@
       "description": "with --pick: the parts passed over and why, a JSON list in FILE (- for stdin) of {need, id, why, by}",
       "default": [],
       "metavar": "FILE"
+     },
+     "owned": {
+      "type": "integer",
+      "description": "with --pick of one part you own none of: you have N, the drawer gets a new entry, linked to the part's record, and the pick holds it (the answer to the question a preview asks)",
+      "metavar": "N"
      }
     },
     "additionalProperties": false,
