@@ -306,6 +306,16 @@ def unfiled_boards(needs, known, entries):
                    for kind, key in [next(iter(as_record(pick, known, entries).items()))] if kind == "entry"})
 
 
+class PickNote(str):
+    """Value: a pick's note about one part, "<subject>: <sentence>" with the part by its id. `subject_on_page` is the subject with the part by its
+    name (P1854), which the answer carries beside `subject` (`host_words.on_page`). `subject` holds one %s for the part."""
+
+    def __new__(cls, subject, key, name, sentence):
+        note = super().__new__(cls, "%s: %s" % (subject % key, sentence))
+        note.subject_on_page = subject % name
+        return note
+
+
 # --- MVP ---
 def _holds_wokwi(record):
     """Whether a record has a Wokwi model for the part (`simulation.wokwi`, a table): all spark checks, not that a scenario can drive it."""
@@ -352,7 +362,8 @@ def _limits_notes(after, picked, rows, entries, mine):
             limits = board_limits(need, record, offer.functions, definitions, key)
             sentences, other = limits.sentences, _other_choice(need, built, mine) if limits.no_pin else ""
         if sentences:
-            notes.append("%s %s for %s: %s" % (kind, key, need["id"], " ".join(sentences + ([other] if other else []))))
+            name = drawer.part_name(key, {row[:2]: row[3] for row in rows}, entries)
+            notes.append(PickNote("%s %%s for %s" % (kind, need["id"]), key, name, " ".join(sentences + ([other] if other else []))))
     return notes
 
 
@@ -360,8 +371,7 @@ def _limits_notes(after, picked, rows, entries, mine):
 
 
 def plan_holds(name, after, entries, paths={}):
-    """
-    The drawer changes that bring project `name`'s holds in line with its needs `after` (§8 C), with the notes and problems
+    """The drawer changes that bring project `name`'s holds in line with its needs `after` (§8 C), with the notes and problems
     working them out gives: (changes, notes, problems). One piece per pick, one board however many needs pick it, on the
     entries that hold it, never past what is owned or what another project holds. Nothing is written here."""
     notes, problems = [], []
@@ -374,7 +384,7 @@ def plan_holds(name, after, entries, paths={}):
         held = _held({kind: key}, entries, pointing)
         owned, _, unsure = drawer.counts([entry for _, entry in held])
         if owned == 0:
-            notes.append("%s: to get — known, not owned" % key)
+            notes.append(PickNote("%s", key, drawer.part_name(key, paths, entries), "to get — known, not owned"))
             continue
         for entry_id, entry in held:
             # what an earlier pick of the same stock — its record, or its drawer entry by key — took is not there to take again
@@ -390,8 +400,9 @@ def plan_holds(name, after, entries, paths={}):
                                      _how_to_free([entry_id for entry_id, _ in held], holders)))
             needs_here = [need["id"] for need in after if {kind: key} in (need.get("pick") or [])]
             problems[-1].update(drawer.page_words(drawer.part_name(key, paths, entries), needs_here, holders, owned))
-        notes += ["%s: maybe owned — check the drawer first" % key] if unsure else []
-        notes += ["%s: count unknown — check the drawer" % key] if owned == "unknown" else []
+        part = drawer.part_name(key, paths, entries)  # not `name`: that is the project
+        notes += [PickNote("%s", key, part, "maybe owned — check the drawer first")] if unsure else []
+        notes += [PickNote("%s", key, part, "count unknown — check the drawer")] if owned == "unknown" else []
     changes = []
     for entry_id, entry in sorted(entries.items()):
         used_in = {who: n for who, n in (entry.get("used_in") or {}).items() if who != name}
@@ -533,17 +544,18 @@ def plan_pick(project, given, passed_over=(), entries=None):
     known, ids = {row[:2]: row[2] for row in rows}, {need["id"] for need in current}
     picked, notes, problems = _picks_given(given, known, entries, ids)
     # P1731: a picked need is back in the board, so its pick drops the aside
+    paths = {row[:2]: row[3] for row in rows}
     after = [dict({k: v for k, v in need.items() if k != "aside"}, pick=picked[need["id"]]) if need["id"] in picked else need
              for need in current]
-    changes, hold_notes, hold_problems = plan_holds(name, after, entries, {row[:2]: row[3] for row in rows})
+    changes, hold_notes, hold_problems = plan_holds(name, after, entries, paths)
     notes += hold_notes
     problems += hold_problems
-    notes += ["%s: a board needs a board file — a record in boards/ — before spark can build with it" % key
+    notes += [PickNote("%s", key, drawer.part_name(key, paths, entries), "a board needs a board file — a record in boards/ — before spark can build with it")
               for key in unfiled_boards(after, known, entries)]
     # F12 (C-7): a board this pick picks that stops the chain at the footprint stage is said, never refused
     for key in sorted({key for need_id in picked for pick in picked[need_id] for kind, key in pick.items() if kind == "board"}):
         stop = footprint_emitter.footprint_stop(key, project)
-        notes += ["board %s: %s" % (key, stop)] if stop else []
+        notes += [PickNote("board %s", key, drawer.part_name(key, paths, entries), stop)] if stop else []
     notes += _limits_notes(after, picked, rows, entries, name)
     events = [dict({"event": "reused", "project": name, "need": need_id}, **pick) for need_id in picked for pick in picked[need_id]]
     # a record the project keeps in its own parts/ or boards/ was not there before the project: it is no reuse of the store (§6.7)

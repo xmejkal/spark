@@ -115,7 +115,7 @@ def in_flight(items, today):
     lane's waiting total and not in the flight (a bench session in no total).
     """
     return ["%s %s %d d%s" % (i["status"], _short(i), age(i["status_changed"], today), _flight_marks(i)) for i in items
-            if i.get("status") in check_backlog.IN_FLIGHT and check_backlog.counts(i)]
+            if i.get("status") in check_backlog.IN_FLIGHT and check_backlog.is_open(i) and check_backlog.counts(i)]
 
 
 def too_long_in_stage(items, today):
@@ -131,7 +131,7 @@ def _waits(items, today):
     """
     said = []
     for i in items:
-        if not i.get("waiting on") or i.get("status") == "Done":
+        if not i.get("waiting on") or not check_backlog.is_open(i):
             continue
         on = "" if i["waiting on"] == check_backlog.THE_PO else " on %s" % i["waiting on"]
         since = i.get("waiting since")
@@ -157,9 +157,9 @@ def ready(items):
 def _pullable(items):
     """
     spark's lane's cards as the gate counts them (check_backlog.counts, lane_of, waits_apart): no epic, no task riding
-    on its story, no sound-lane card, and no card in flight that waits on the PO (P1787).
+    on its story, no sound-lane card, no closed card, and no card in flight that waits on the PO (P1787, P1977).
     """
-    return [i for i in items if check_backlog.counts(i) and not check_backlog.waits_apart(i)
+    return [i for i in items if check_backlog.is_open(i) and check_backlog.counts(i) and not check_backlog.waits_apart(i)
             and check_backlog.lane_of(i) is check_backlog.LANES[0]]
 
 
@@ -246,11 +246,6 @@ def _dropped(item):
     return bool(item["content"].get("closed")) and item["content"].get("state_reason") in NOT_DONE
 
 
-def _done(item):
-    """Done on the board, or its issue closed (and not dropped): the header and the release lines agree on it."""
-    return item.get("status") == "Done" or bool(item["content"].get("closed"))
-
-
 def release_lines(items, today):
     """
     The release block (P1838): `next:`, the done count, and each open card with its stage and days. The release is the
@@ -262,7 +257,7 @@ def release_lines(items, today):
                and i["content"]["number"] in check_backlog.RELEASE_CARDS and not _dropped(i)]
     if not release:
         return []
-    left = [i for i in release if not _done(i)]
+    left = [i for i in release if check_backlog.is_open(i)]
     free = sorted((i for i in left if not i.get("waiting on")),
                   key=lambda i: FINISH_FIRST.index(i["status"]) if i.get("status") in FINISH_FIRST else len(FINISH_FIRST))
     words = ["%s %s%s%s" % (i.get("status") or "no stage", _short(i),
@@ -300,7 +295,7 @@ def later_lines(items):
     later = {}
     for i in items:
         version = _version(i.get("slice"))
-        if version and version > now and check_backlog.counts(i) and not _done(i) and not _dropped(i):
+        if version and version > now and check_backlog.counts(i) and check_backlog.is_open(i):
             later.setdefault((version, i["slice"]), []).append(i)
     return ["  later: %s — %d open: %s" % (name, len(cards), ", ".join(_short(i) for i in cards))
             for (_, name), cards in sorted(later.items())]
@@ -456,7 +451,7 @@ def status_lines(boards, prs, closes, worked, today, bin_why="no bin board was g
     unstaged = check_backlog.no_stage(spark, dict(boards).get("bin"))
     verdict = check_backlog.problems(spark, bin_items=dict(boards).get("bin"))
     unread_bin = [] if dict(boards).get("bin") is not None else [check_backlog.BIN_UNREAD % bin_why]
-    lines = ["spark — %d open, %s · trial check %s" % (sum(1 for i in spark if i.get("status") != "Done"),
+    lines = ["spark — %d open, %s · trial check %s" % (sum(1 for i in spark if check_backlog.is_open(i)),
                                                         "the limits hold" if not verdict else "%d problem(s)" % len(verdict),
                                                         TRIAL_CHECK)]
     lines += ["  ! " + sentence for sentence in [*verdict, *([unstaged] if unstaged else []), *unread_bin]]

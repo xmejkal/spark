@@ -65,6 +65,11 @@ def what_a_pick_wrote(name, listed, history, events, new_keys, dry_run):
     return lines + names_your_entries("needs.json", new_keys, dry_run)
 
 
+def said_note(note):
+    """A pick's note as the answer carries it (`_note`), with the page's subject of a note about a part (`needs.PickNote`, P1854)."""
+    return dict(_note(note), **({"subject_on_page": note.subject_on_page} if isinstance(note, needs.PickNote) else {}))
+
+
 class PickParts(AnswerOperation):
     """Operation: `pick` as parts.py answers it: each need's picks, what was reserved and released, what the pick wrote
     beyond the drawer, the notes; a refusal writes nothing."""
@@ -130,5 +135,5 @@ class PickParts(AnswerOperation):
                        "released": released, "written": written,
                        "adopted": record_home.adopted_ids(adopted)},
                       write_lines(changes, problems, dry_run, said + ["  %s" % note for note in notes] + wrote + record_home.adoption_lines(adopted)), problems=problems,
-                      notes=[_note(note) for note in notes])
+                      notes=[said_note(note) for note in notes])
 # --- end MVP ---

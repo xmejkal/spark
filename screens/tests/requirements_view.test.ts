@@ -358,3 +358,11 @@ test("P1821: the maker's page with the question shows no --reply text", async ()
   expect(texts(p.root)).not.toContain("--reply");
   expect(formParts(p.root)).toEqual([]);
 });
+
+test("P1854: a row says the part's name for its id, and the page's sentence about the added parts follows the parts", async () => {
+  const data = { ...real.data, part_names: { "firebeetle2-esp32c6": "FireBeetle 2", "epaper-2in9-bwr-mh-et-live": "e-paper 2.9 in" }, parts_grow: "The build adds small parts." };
+  const p = await shown(page((op, v) => (op === "make-picture" ? picture(String(v.part_id)) : preview({ structured: { ...real, data } }))));
+  expect([...p.root.find("board"), ...p.root.find("part")].map((r) => r.children[1].textContent)).toEqual(["FireBeetle 2", "e-paper 2.9 in"]);
+  expect(p.root.find("parts-grow").map((e) => e.textContent)).toEqual(["The build adds small parts."]);
+  expect(p.runner.of("make-picture").map((c) => c.values.part_id)).toEqual(["firebeetle2-esp32c6", "epaper-2in9-bwr-mh-et-live"]); // the id stays the key
+});

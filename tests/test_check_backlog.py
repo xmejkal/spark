@@ -75,11 +75,11 @@ DRAFT = {"content": {}, "status": {"name": "Build", "updatedAt": "2026-11-13T10:
 
 
 def item(number, status="Ready", slice_="10 The store", needed="the PO's walking skeleton", labels=("story",), parent=None,
-         repository="xmejkal/spark", waiting=None, since=None):
+         repository="xmejkal/spark", waiting=None, since=None, closed=False):
     return {"status": status, "slice": slice_, "labels": list(labels), "parent": parent,
             "waiting on": waiting, "waiting since": since,
             "content": {"number": number, "title": "P%d — x" % number, "body": BODY % needed, "repository": repository,
-                        "repo": repository.split("/")[-1]}}
+                        "repo": repository.split("/")[-1], "closed": closed}}
 
 
 def eight():
@@ -97,7 +97,7 @@ def as_node(entry):
     def named(value, key="name"):
         return {key: value} if value else None
     return {"content": {"number": content["number"], "title": content["title"], "body": content["body"],
-                        "repository": {"name": content["repository"].split("/")[-1]},
+                        "closed": content.get("closed"), "repository": {"name": content["repository"].split("/")[-1]},
                         "labels": {"nodes": [{"name": label} for label in entry.get("labels") or []]},
                         "parent": {"number": parent, "closed": False} if parent else None},
             "status": dict(named(entry.get("status")) or {}, updatedAt="2026-11-13T10:00:00Z") if entry.get("status") else None,
@@ -145,6 +145,14 @@ def boards_asked(asked):
 
 
 class TheBacklogCheckTest(unittest.TestCase):
+    def test_a_closed_card_in_idea_is_not_open_not_a_wait_and_not_rushed(self):
+        # P1977: the issue's close counts as much as the Done stage; a closed card is judged for nothing.
+        closed = item(2, "Idea", labels=("story", "expedite"), waiting="the PO", closed=True)
+        self.assertFalse(check_backlog.is_open(closed))
+        self.assertTrue(check_backlog.is_open(item(3, "Idea")))
+        self.assertFalse(check_backlog.is_open(item(4, "Done")))
+        self.assertEqual(check_backlog.problems([closed, item(1, "Build", labels=("story", "expedite"))]), [])
+
     def test_a_well_formed_board_has_no_problems(self):
         self.assertEqual(check_backlog.problems([item(1, "Build"), item(2, "Review"), item(3), item(4, "Done")]), [])
 
@@ -419,6 +427,10 @@ class TheBacklogCheckTest(unittest.TestCase):
 
     def test_eight_in_flight_is_the_cap_and_passes(self):
         self.assertEqual(check_backlog.problems(eight()), [])
+
+    def test_a_closed_card_in_build_takes_no_place_in_the_flight_or_the_stage(self):
+        # P1977's review: a PR that merges with "Closes #N" closes the card while it still stands in Build or Review.
+        self.assertEqual(check_backlog.problems(eight() + [item(9, "Build", closed=True)]), [])
 
     def test_eight_in_flight_is_too_many_even_with_no_stage_over_its_limit(self):
         self.assertEqual(check_backlog.problems(eight() + [item(9, "Build")]),
@@ -708,6 +720,11 @@ class TheBacklogCheckTest(unittest.TestCase):
         self.assertEqual((code, printed), (0, "  backlog: 3 open, the limits hold; the bin: 0 open\n"))
         self.assertEqual(len(asked), 3)
         self.assertEqual(boards_asked(asked), [(2, None), (1, None)])
+
+    def test_main_counts_no_closed_card_as_open(self):
+        items = [item(2, "Idea", closed=True), item(1, "Build"), item(3, "Idea", closed=True)]
+        code, printed = self.said(gh_pages(items, bin_cards=[item(4, "Idea", closed=True)])[0])
+        self.assertEqual((code, printed), (0, "  backlog: 1 open, the limits hold; the bin: 0 open\n"))
 
     def test_main_counts_a_task_with_no_parent_story_as_a_card(self):
         items = [item(n, "Build") for n in range(1, 6)] + [item(9, "Build", labels=("task",))]

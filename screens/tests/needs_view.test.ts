@@ -420,7 +420,7 @@ test("P1731: a refused tally, and a tally of a folder that is not listed (no dat
 });
 
 const WORDS = { refused: "refused", busy: "Running…", needsBusy: "Loading the candidates and the cost line…", needsWorkFold: "What this project cost to make", needsAside: "Aside", needsNoCandidates: "none", home: "Home", needsToGet: "To get", needsHeldHere: "{n} held by this project", needsFree: "{free} of {owned} free",
-  needsKeep: "Keep this pick", needsOwnedNow: "I have this part now", needsOwnedCount: "How many", needsOwnedYes: "I have it", needsOwnedNo: "I will order it", needsOwnedFew: "Say how many you own: 1 or more.", needsShopping: "Shopping list (print)" };
+  needsKeep: "Keep this pick", needsOwnedNow: "I have this part now", needsOwnedCount: "How many", needsOwnedYes: "I have it", needsOwnedNo: "I will order it", needsShopping: "Shopping list (print)" };
 function painted(script: (op: string, values: Record<string, unknown>, n: number) => RunResult = realScript) {
   const noPicture = (op: string, v: Record<string, unknown>, n: number): RunResult => (op === "make-picture" ? done({ op, status: "problems", data: {} }) : script(op, v, n)); // the fake DOM has no DOMParser
   const runner = new ScriptRunner(noPicture);
@@ -617,16 +617,17 @@ test("P1900: I have it with 3 previews pick again with owned 3 and the same proj
   expect(p.runner.of("pick").map((c) => c.values)).toEqual([{ ...PICKS, owned: 3, seen: "" }]);
 });
 
-test("P1900: I have it with 0 or an empty field sends nothing and says why under the field", async () => {
-  const p = await asked();
-  for (const typed of ["0", ""]) {
+test("P1900: I have it with 0, an empty field or text sends the count as a number and shows Python's refusal, whose words the page does not write", async () => {
+  const refusal = { op: "pick", status: "problems", problems: [{ subject: "joystick-module-mh", sentence: "--owned takes how many you own, 1 or more: got 0", fix: "run the same pick without --owned" }] };
+  for (const typed of ["0", "", "abc"]) {
+    const p = await asked((op, v, n) => (op === "pick-preview" && v.owned === 0 ? done(refusal) : askingScript(op, v, n)));
     const count = p.root.find("question")[0].all().find((e) => e.name === "input") as El & { value: string };
     count.value = typed;
     count.listeners.input?.forEach((f) => f());
     buttonOf(p.root, "owned-yes")!.click();
     await settle();
-    expect(p.runner.of("pick-preview").length).toBe(1);
-    expect(p.root.find("owned-few").map((e) => e.textContent)).toEqual(["Say how many you own: 1 or more."]);
+    expect(p.runner.of("pick-preview").map((c) => c.values.owned)).toEqual([undefined, 0]);
+    expect(p.view.pickFlow?.state?.answer?.findings).toBe("--owned takes how many you own, 1 or more: got 0. Run the same pick without --owned");
   }
 });
 
@@ -669,6 +670,31 @@ test("P1900: the tally box draws a to_get_line that is not empty, and no empty o
   empty.screen.open("needs");
   await settle();
   expect(empty.root.find("tally-to-get").length).toBe(0);
+});
+
+test("P1854: with no need the note is a paragraph, and no list is drawn", async () => {
+  const p = painted((op) => done({ op, status: "ok", data: { needs: [] }, notes: [{ subject: null, sentence: "No needs yet." }] }));
+  p.screen.open("needs");
+  await settle();
+  expect(p.root.find("note").map((e) => [e.name, e.textContent])).toEqual([["p", "No needs yet."]]);
+  expect(p.root.all().filter((e) => e.name === "li")).toEqual([]);
+});
+
+test("P1854: a card draws no match reason on the person's screen", async () => {
+  const marked = (op: string, v: Record<string, unknown>, n: number): RunResult => {
+    if (op !== "match" || v.start !== 2) return realScript(op, v, n);
+    const said = JSON.parse(JSON.stringify(real.match2));
+    Object.assign(said.data.needs[0].candidates[0], { why: ["button: in functions"], limits: ["Test it on the board."] });
+    return done(said);
+  };
+  const p = painted(marked);
+  p.screen.open("needs");
+  await settle();
+  p.view.select("stick");
+  p.repaint();
+  const card = p.root.find("card")[0];
+  expect(card.find("why")).toEqual([]);
+  expect(card.find("limit").map((e) => e.textContent)).toEqual(["Test it on the board."]);
 });
 
 test("P1901: Shopping list (print) shows beside a to_get_line that is not empty, never without one, and opens shopping-list", async () => {

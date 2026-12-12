@@ -52,8 +52,10 @@ def line(getting):
 
 
 def question(plan, project, need_id, pick):
-    """`owned_question` of a pick to get (P1900): {need, part, sentence, command}, the part by its name and its id."""
+    """`owned_question` of a pick to get (P1900): {need, part, sentence, sentence_on_page, command}, the part by its name and its id; on a page by its
+    name alone (P1854, `host_words.on_page`)."""
     kind, key = next(iter(pick.items()))
-    sentence = "%s %s" % (drawer.OWN_QUESTION % ("%s (%s)" % (plan.name_of(key), key)), NO_RECORD_ASKS if kind == "entry" else RECORD_ASKS)
-    return {"need": need_id, "part": key, "sentence": sentence, "command": ANSWER_COMMAND % (shlex.quote(str(project)), need_id, key)}
+    name, asks = plan.name_of(key), NO_RECORD_ASKS if kind == "entry" else RECORD_ASKS
+    sentence, on_page = ("%s %s" % (drawer.OWN_QUESTION % said, asks) for said in ("%s (%s)" % (name, key), name))
+    return {"need": need_id, "part": key, "sentence": sentence, "sentence_on_page": on_page, "command": ANSWER_COMMAND % (shlex.quote(str(project)), need_id, key)}
 # --- end MVP ---

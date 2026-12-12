@@ -1047,7 +1047,7 @@ class TheRetryTest(unittest.TestCase):
         cls.obstacles = _obstacles(cls.layout, bodies)
 
     def undrawn(self, paths):
-        return sorted(step for step, path in paths.items() if path.fallback == wire_routing.NO_WAY)
+        return sorted(step for step, path in paths.items() if path.fallback == "no_way")
 
     def step_of_sck(self):
         return next(one.step for one in self.layout.jumpers if join_subject(one.ends) == self.SCK)
@@ -1063,7 +1063,7 @@ class TheRetryTest(unittest.TestCase):
     def test_a_retry_routes_the_undrawn_steps_first(self):
         router, step = wire_routing.TrackJumperRouter(), self.step_of_sck()
         self.assertEqual(router.routing(self.layout, self.obstacles, first={step}).paths[step].fallback, "")
-        self.assertEqual(router.routing(self.layout, self.obstacles).paths[step].fallback, wire_routing.NO_WAY)
+        self.assertEqual(router.routing(self.layout, self.obstacles).paths[step].fallback, "no_way")
 
     @slow("routes five fixtures twice with their set-up, 12.3 s on 2026-12-11")
     def test_a_layout_with_nothing_undrawn_routes_once(self):

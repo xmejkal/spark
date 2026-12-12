@@ -89,6 +89,16 @@ test("the rows and the chips come from the drawer's answer: each row's label, ke
   expect(texts(p.root).some((t) => t.includes("{"))).toBe(false);
 });
 
+test("P1964: the count, known and held cells carry their column's name, for the phone's cards with no header row", async () => {
+  const p = page();
+  p.screen.open("drawer", true);
+  await settle();
+  const heads = p.root.all().filter((e) => e.name === "th").map((e) => e.textContent);
+  expect(p.root.find("drawer-have")[0].attrs.get("data-label")).toBe(heads[1]);
+  expect(p.root.find("drawer-held")[0].attrs.get("data-label")).toBe(heads[3]);
+  expect(p.root.find("drawer-known")[0].attrs.get("data-label")).toBe(heads[2]);
+});
+
 test("the pill says the catalog's word and a project's name, and a row spark does not know gets no picture slot", async () => {
   const p = page();
   p.screen.open("drawer", true);
