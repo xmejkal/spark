@@ -28,3 +28,8 @@ refuter on Opus. This file holds the acted, raised and rejected findings only.
 | 21 | a comment and two mutation row names said more than the fix | review | acted | they name the fix only; `tools/mutate.py --anchors` passes |
 | 22 | commands.md said `/spark:online` serves spark's tools on this machine | review | acted | it says one project, named by `--project` |
 | 23 | row 15's reason was wrong: `drawer-set` reads every listed project's records through `drawer.linkable()`, and `list-projects` gives every project | review | acted | the reason is corrected, and row 15 is acted in this PR |
+| 24 | the records area's module list in `test_architecture` missed the new `project_view` | refuter, round 2 | acted | `project_view` is in `TheRecordsAreaTest.MODULES` |
+| 25 | the HTTP listing test compared `properties` only, never `required` | refuter, round 2 | acted | each tool's `required` over HTTP equals stdio's less the places the server fills |
+| 26 | the README said a drawer's link reads no record of another listed project, but a shelf copy in the store still links | refuter, round 2 | acted | the README says "except a shelf copy in the store"; the shelf is a store layer, so it stays |
+| 27 | `record_path`'s shelf lookup and `orphan_home` read the whole project list | refuter, round 2 | rejected | no served Operation reaches the shelf lookup (fact-set over HTTP is refused `not_served`), and `orphan_home` only checks which listed project holds a file and writes the shelf; narrowing it would adopt another project's copy |
+| 28 | the view is set in the server's `calls.result_of`, not in the core's runner, so `LocalServerRunPolicy` does not get it | refuter, round 2 | raised | a comment on P1988 #2825, the card that joins the two policies |

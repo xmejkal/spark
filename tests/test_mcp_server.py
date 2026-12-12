@@ -1521,6 +1521,7 @@ class HttpRoundTripTest(unittest.TestCase):
             gone = filled.get(name, {"project"})
             self.assertEqual({key: value for key, value in http_places.items() if key not in lists},
                              {key: value for key, value in stdio_places.items() if key not in gone | lists}, name)
+            self.assertEqual(set(http[name]["inputSchema"].get("required", [])), set(tool["inputSchema"].get("required", [])) - gone, name)
             for key in lists & set(stdio_places):
                 self.assertEqual(http_places[key]["metavar"], stdio_places[key]["metavar"][1:], name)
             self.assertEqual({key: value for key, value in http[name].items() if key != "inputSchema"},
