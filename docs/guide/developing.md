@@ -363,8 +363,7 @@ name and number in the code before using it, and writes a mismatch as a row ([th
 ## Where the work is planned
 
 Every item is an issue on [spark's board](https://github.com/users/xmejkal/projects/2). The flow, the stages and their
-limits, and the cadences are in [`scrum/README.md`](../../scrum/README.md). The words the team uses its own way are
-in the [glossary](../../GLOSSARY.md).
+limits, and the cadences are in [`scrum/README.md`](../../scrum/README.md). The words the team uses its own way are in the [glossary](../../GLOSSARY.md).
 
 One more team tool sits beside the gate: [`tools/board.py`](../../tools/board.py). `python3 tools/board.py status`
 prints the state of both boards at every session start. The PO's session-start hook runs it, and it always exits 0. It

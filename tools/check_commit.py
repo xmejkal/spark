@@ -455,9 +455,11 @@ def measure(tree, full=False, story=None, tests=None):
     A `story` in the state CHOSEN runs only its modules (P714), as a quick run does; any other runs the whole suite.
     `tests` (P1982), the fast checks, run only those, in the same way.
     """
-    run = RUN_FAST if tests else RUN_FULL if full else story.run_word() if story else story_tests.RUN_QUICK
-    what = ["tests.%s" % module for module in (tests or story.modules)] if tests or run == story_tests.RUN_STORY else ["discover", "-s", "tests"]
-    scope = ", ".join(name for name in tests if "." not in name) if tests else None if story is None else story.scope()
+    run = RUN_FULL if full else story.run_word() if story else story_tests.RUN_QUICK
+    what = ["tests.%s" % module for module in story.modules] if run == story_tests.RUN_STORY else ["discover", "-s", "tests"]
+    scope = None if story is None else story.scope()
+    if tests:  # the fast checks (P1982): only these, named by the modules the story run then leaves out
+        run, what, scope = RUN_FAST, ["tests.%s" % name for name in tests], ", ".join(name for name in tests if "." not in name)
     lend_node_modules(tree)
     temp = tempfile.mkdtemp(prefix="spark-commit-temp-")
     try:
