@@ -24,6 +24,8 @@ export function findingLines(item: unknown): [string] | [string, string] | null 
   return typeof item.fix === "string" && !item.sentence.toLowerCase().endsWith(": " + item.fix.toLowerCase()) ? [item.sentence, item.fix] : [item.sentence];
 }
 
+const stopped = (text: string): string => (/[.!?]$/.test(text) ? text : `${text}.`);
+
 export function findingWords(envelope: unknown): string | null {
   if (!isObj(envelope)) return null;
   const lines: string[] = [];
@@ -32,7 +34,7 @@ export function findingWords(envelope: unknown): string | null {
     if (!Array.isArray(found)) continue;
     for (const item of found) {
       const [sentence, fix] = findingLines(item) ?? [];
-      if (sentence !== undefined) lines.push(fix === undefined ? sentence : `${sentence}${/[.!?]$/.test(sentence) ? "" : "."} ${fix.charAt(0).toUpperCase()}${fix.slice(1)}`); // two sentences (P1656)
+      if (sentence !== undefined) lines.push(fix === undefined ? sentence : `${stopped(sentence)} ${stopped(fix.charAt(0).toUpperCase() + fix.slice(1))}`); // two sentences (P1656), each with its stop (P1854)
     }
   }
   return lines.length === 0 ? null : lines.join("\n");

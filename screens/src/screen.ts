@@ -7,7 +7,7 @@ import { wireFaces } from "./faces";
 import { type DragHost, type DragShell, wireDrag } from "./drag_view";
 import { wireTellCopy } from "./tell_copy";
 import { step3dAt } from "./board_3d";
-import { firstStep, joinsAt, lastStep, marksShown, openingStep, UNKEPT_LABEL, stepFrom, stepLine, veilAt, wordsAt, navAt } from "./player";
+import { firstStep, joinsAt, lastStep, marksShown, openingStep, UNKEPT_LABEL, stepFrom, stepLine, veilAt, walkWords, navAt } from "./player";
 import type { Scene } from "./scene";
 import { type ContextSink, pickLine, tellPick, writeReadout } from "./context_sink";
 import type { OperationRunner } from "./operation_runner";
@@ -79,7 +79,7 @@ export function fitWords(doc: Document, words: HTMLElement, scene: Scene): void 
   ghost.removeAttribute("id"); // the class stays: the words' font and line height are the class's, so the ghost lays out as the box does
   ghost.style.cssText = "position:absolute;visibility:hidden;left:0;height:auto;min-height:0;";
   const box = new WordsBox(
-    scene.steps.map((s) => s.words),
+    [...scene.steps.map((s) => s.words), scene.finished_words ?? ""],
     (text, width) => {
       ghost.style.width = width + "px";
       ghost.textContent = text;
@@ -186,8 +186,10 @@ export const enterFor = (scene: Scene, picked: string | null, enter: string): st
 // Draw `scene` in the shell and open on its first step, or, with the `preview` of a move (P1504, a scene fact, never a host's), on its last: the
 // finished board, with the marks and the strip of Python's words over it, on that step only (Back walks: the earlier steps show no marks, but an unkept move keeps its strip and its Preview line).
 // A redraw (P1579) opens on `stay`, the step the person was at, when the new scene still holds it. Returns the step the walk is at now.
+// The step function's `walked` says if the person moved through the steps; a redraw hands it back in as `walkedBefore` (P1854).
 // Throws a SceneError when the scene cannot be drawn.
-export function open(scene: Scene, doc: Document, host: Host = {}, preview: Preview | null = null, stay: number | null = null, keep = false): () => number {
+export type Walk = (() => number) & { walked?: () => boolean };
+export function open(scene: Scene, doc: Document, host: Host = {}, preview: Preview | null = null, stay: number | null = null, keep = false, walkedBefore = false): Walk {
   const words = byId(doc, "words");
   // a draw that throws below (an unsafe picture, bad marks) has no old label or strip to refuse over: refuse reads the step line (P1595)
   const oldStrip = doc.getElementById("strip");
@@ -217,6 +219,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   const strip = doc.getElementById("strip"); // a shell with no strip shows the marks only
   if (strip) strip.textContent = preview ? preview.words : ""; // render() shows it where the marks show
   let n = openingStep(scene, preview !== null, stay, keep) ?? first;
+  let walked = walkedBefore; // P1854: until Back, Next, an arrow or "Wire it step by step", a board on its last step says it is complete
   words.classList.remove("refused");
   let faceChanged = (_name: string): void => {};
   let stepped = (): void => {}; // a trail drag in the air ends with the step
@@ -321,7 +324,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
     picker.refresh();
     stepped();
     writeReadout(readout, shownLine(), null); // a step change leaves no old hover line
-    words.textContent = wordsAt(scene, n);
+    words.textContent = walkWords(scene, n, preview === null && !walked);
     const nav = navAt(n, start, last); // P1768: a refusal disabled all three, so each draw sets every one again
     (byId(doc, "back") as HTMLButtonElement).disabled = nav.back.disabled;
     (byId(doc, "next") as HTMLButtonElement).disabled = nav.next.disabled;
@@ -331,12 +334,16 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
     doc.body.dataset.step = String(n);
   }
   const go = (d: number): void => {
-    n = stepFrom(scene, n, d);
+    const to = stepFrom(scene, n, d);
+    if (to === n) return; // an arrow at either end moves nothing, so it walks nothing
+    walked = true;
+    n = to;
     render();
   };
   byId(doc, "back").onclick = () => go(-1);
   byId(doc, "next").onclick = () => go(1);
   byId(doc, "steps").onclick = () => {
+    walked = true;
     n = first;
     render();
     byId(doc, "next").focus?.(); // the button hides itself at step 1
@@ -349,7 +356,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   };
   fitWords(doc, words, scene);
   render();
-  return () => n;
+  return Object.assign(() => n, { walked: () => walked });
 }
 
 // Put a refusal's words where the step's words go, never a blank frame.

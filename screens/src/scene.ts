@@ -101,6 +101,7 @@ export interface Scene {
   fingerprint: string | null; // show-layout's sha256 of what the scene is drawn from (P1579); null in an edit-layout's scene
   history: History | null; // show-layout's counts of undo and redo (P1579); null in an edit-layout's scene
   before_power: BeforePower | null; // show-layout's items to check before power (P888); null in an edit-layout's scene
+  finished_words: string | null; // show-layout's sentence for a board opened on its last step (P1854); null on a board of one step or with a finding, and in an edit-layout's scene
 }
 
 export class SceneError extends Error {
@@ -176,6 +177,8 @@ export function readScene(value: unknown): Scene {
   if (svg !== null && svg !== undefined && !isStr(svg)) throw new SceneError("The scene's svg is not text.");
   const undrawn = value.undrawn;
   if (undrawn !== null && undrawn !== undefined && !isStr(undrawn)) throw new SceneError("The scene's undrawn is not text.");
+  const finished = value.finished_words;
+  if (finished !== null && finished !== undefined && !isStr(finished)) throw new SceneError("The scene's finished_words is not text.");
   const fingerprint = value.fingerprint;
   if (fingerprint !== null && fingerprint !== undefined && !isStr(fingerprint)) throw new SceneError("The scene's fingerprint is not text.");
   const history = value.history;
@@ -202,6 +205,7 @@ export function readScene(value: unknown): Scene {
     fingerprint: (fingerprint ?? null) as string | null,
     history: (history ?? null) as History | null,
     before_power: (power ?? null) as BeforePower | null,
+    finished_words: (finished ?? null) as string | null,
   };
 }
 

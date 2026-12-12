@@ -14,7 +14,7 @@ import type { ToolResult } from "./mcp_app_bridge";
 import type { Tracker } from "./revalidator";
 import { sceneOf } from "./scene";
 import type { Hole, Scene } from "./scene";
-import type { Host, open as openScene, refuse as refuseScene } from "./screen";
+import type { Host, open as openScene, refuse as refuseScene, Walk } from "./screen";
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
@@ -64,7 +64,7 @@ const NOT_STEPPED = "Nothing was changed and the answer gave no finding.";
 
 export class AppDrawer {
   private drawn = false;
-  private stepNow: () => number = () => 1; // the step the open walk is at
+  private stepNow: Walk = () => 1; // the step the open walk is at, and whether the person walked it
   private epoch = 0; // each draw and each press rises it: an answer of an older one is dropped
   private args: Record<string, unknown> = {};
   // the moved board, for the press back; `values` are the call that made the preview (null: the tool input, which may come after the result)
@@ -138,11 +138,11 @@ export class AppDrawer {
         if (ran === null || !ran.ok) return this.d.refuse(this.d.doc, (ran?.ok === false ? ran.finding : null) ?? NO_FINDING);
         this.board = kept.dataset.toldKept ?? "";
         if (sheet) sheet.style.minHeight = sheetHold(sheet.offsetHeight, true);
-        this.stepNow = this.d.open(sceneOf(ran.structured), this.d.doc, this.host(), null, this.stepNow());
+        this.stepNow = this.d.open(sceneOf(ran.structured), this.d.doc, this.host(), null, this.stepNow(), false, this.stepNow.walked?.());
       } else {
         this.board = kept.dataset.toldMove ?? "";
         if (sheet) sheet.style.minHeight = sheetHold(0, false);
-        this.stepNow = this.d.open(this.held.scene, this.d.doc, this.host(), this.held.preview, this.stepNow(), true);
+        this.stepNow = this.d.open(this.held.scene, this.d.doc, this.host(), this.held.preview, this.stepNow(), true, this.stepNow.walked?.());
       }
       // the kept board has no strip: it keeps the move's strip space (hidden, not gone) so the row stays under the pointer
       const strip = kept.ownerDocument?.getElementById("strip");
@@ -316,7 +316,7 @@ export class AppDrawer {
         const scene = sceneOf(envelope);
         const preview = previewOf(envelope);
         if (stripNow && preview?.written) stripNow.dataset.state = "kept";
-        this.stepNow = this.d.open(scene, this.d.doc, this.host(), preview, revalidated ? this.stepNow() : null);
+        this.stepNow = this.d.open(scene, this.d.doc, this.host(), preview, revalidated ? this.stepNow() : null, false, revalidated && this.stepNow.walked?.());
         if (kept && keptShown(envelope, !!this.d.host.runner?.available())) {
           this.held = { envelope, scene, preview, values };
           if (kept.parentElement) kept.parentElement.hidden = false;

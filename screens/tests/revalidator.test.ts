@@ -173,7 +173,7 @@ test("an Operation that could not run is shown as a refusal, and the asking goes
 test("a could-not-run envelope that is no error result, and one with no words, are refusals too", async () => {
   const bare = held({ ok: true, structured: { op: "show-layout", status: "could-not-run", data: null, unchecked: [{ sentence: "no build", fix: "build" }] }, text: "" });
   await bare.revalidator.revalidate();
-  expect(bare.refused).toEqual(["no build. Build"]);
+  expect(bare.refused).toEqual(["no build. Build."]);
   const empty = held({ ok: false, refused: false, finding: null });
   await empty.revalidator.revalidate();
   expect(empty.refused.length).toBe(1);

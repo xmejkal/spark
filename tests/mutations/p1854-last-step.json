@@ -1,0 +1,50 @@
+[
+ {
+  "file": "scripts/spark/layout/show_layout.py",
+  "name": "P1854: a board with a finding says it is complete (test_show_layout.TheFingerprintTest.test_a_board_with_a_finding_is_not_called_complete)",
+  "find": "len(scene[\"steps\"]) > 1 and not findings",
+  "replace": "len(scene[\"steps\"]) > 1"
+ },
+ {
+  "file": "screens/src/player.ts",
+  "name": "P1854: a walked board says it is complete (screens/tests/walk.test.ts)",
+  "find": "(opened && n === lastStep(scene) && scene.finished_words)",
+  "replace": "(n === lastStep(scene) && scene.finished_words)"
+ },
+ {
+  "file": "screens/src/screen.ts",
+  "name": "P1854: a move's preview says the board is complete (screens/tests/walk.test.ts)",
+  "find": "preview === null && !walked",
+  "replace": "!walked"
+ },
+ {
+  "file": "screens/src/screen.ts",
+  "name": "P1854: Back and Next do not count as walking (screens/tests/walk.test.ts)",
+  "find": "walked = true;\n    n = to;",
+  "replace": "n = to;"
+ },
+ {
+  "file": "screens/src/envelope.ts",
+  "name": "P1854: a finding's fix ends with no stop (screens/tests/envelope.test.ts)",
+  "find": "${stopped(fix.charAt(0).toUpperCase() + fix.slice(1))}",
+  "replace": "${fix.charAt(0).toUpperCase() + fix.slice(1)}"
+ },
+ {
+  "file": "scripts/spark/layout/show_layout.py",
+  "name": "P1854: a board with a finding is called complete (test_show_layout.TheFingerprintTest.test_a_board_with_a_finding_is_not_called_complete)",
+  "find": "and not findings and not dropped:",
+  "replace": "and not dropped:"
+ },
+ {
+  "file": "scripts/spark/layout/show_layout.py",
+  "name": "P1854: a board with a dropped move is called complete (test_show_layout.TheFingerprintTest.test_a_board_with_a_finding_is_not_called_complete)",
+  "find": "stale or kind.moves_not_kept(plan) or kind.refused_edits(plan)",
+  "replace": "stale or kind.refused_edits(plan)"
+ },
+ {
+  "file": "scripts/spark/layout/show_layout.py",
+  "name": "P1854: a board with a refused edit is called complete (test_show_layout.TheFingerprintTest.test_a_board_with_a_finding_is_not_called_complete)",
+  "find": "stale or kind.moves_not_kept(plan) or kind.refused_edits(plan)",
+  "replace": "stale or kind.moves_not_kept(plan)"
+ }
+]
