@@ -1,0 +1,20 @@
+[
+ {
+  "file": "tools/browser_walk.py",
+  "name": "P2017: a green walk that never pressed 3D is a pass (ParseTest)",
+  "find": "if code == 0 and step_3d(walked) is None:",
+  "replace": "if False:"
+ },
+ {
+  "file": "tools/browser_walk.py",
+  "name": "P2017: the 3D step is not found by its name (ParseTest, TheGateWalksTheJourneyTest)",
+  "find": "name.startswith(\"the 3D view\")",
+  "replace": "False"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P2017: the walk line does not quote the 3D step (TheGateWalksTheJourneyTest)",
+  "find": "'walk: %d steps passed in %.1f s (%s; WebKit; 3D: \"%s\")' % (len(walked.lines), walked.seconds, \", \".join(sorted(walked.phases)), browser_walk.step_3d(walked))",
+  "replace": "'walk: %d steps passed in %.1f s (%s; WebKit)' % (len(walked.lines), walked.seconds, \", \".join(sorted(walked.phases)))"
+ }
+]
