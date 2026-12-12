@@ -22,8 +22,8 @@ too: the summary line carries its open count. The boards are read by board_read.
 one GraphQL query per 100 items, 1 point a page, each task's parent story in the same answer. The whole board is read,
 or nothing is judged (P168): a board whose pages held fewer items than it holds, or whose items held no issue, is
 could-not-run with the numbers — spark's as the gate's one line, the bin's as its unread line. A draft or a pull
-request on a board is no card. What the read cost is said in one line (COST_LINE) when it cost more than COST_FLOOR or
-the look was not whole, so a normal push stays quiet. Where a card stands is one
+request on a board is no card. What the read cost is said in one line (COST_LINE) on every run that asked GitHub (P1987,
+the card's words: the points of every run; it replaces P811's quiet rule). Where a card stands is one
 rule for both readers, stage_of() (P167): a Status among KNOWN is its stage, a card with no Status is in Idea and said in
 one line, a Status the gate does not know is could-not-run naming the card and the stage, and a board with no Status on
 any card is could-not-run naming the shape — spark's; the bin's in that shape is set aside like one read in part.
@@ -136,11 +136,8 @@ EXPEDITE = "expedite"
 BENCH = "bench"
 #: Where a wait with no Waiting since sorts among dated ones: after every date, so it reads as the newest.
 UNDATED = "9999-12-31"
-#: Under this many GraphQL points a whole look stays quiet about its cost (P811): a normal push reads about 9 (a page per
-#: 100 items, the project list); more than this says the cost, as does a look that was not whole.
-COST_FLOOR = 50
 #: The cost line: GitHub's own rateLimit.cost summed over the calls that answered, and the lowest remaining they gave.
-COST_LINE = "  backlog: the board read cost %d GraphQL points in %d calls; %s of %s left this hour"
+COST_LINE = "  %s: the board read cost %d GraphQL points in %d calls; %s of %s left this hour"
 
 def _section(body, name):
     body = (body or "").replace("\r\n", "\n")  # GitHub keeps a body's line endings as they were typed
@@ -391,14 +388,15 @@ def fetch(spent=None):
     return items, bin_items, None
 
 
-def cost_line(spent):
+def cost_line(spent, who="backlog"):
     """
     COST_LINE over `spent`, the rateLimit of each answer: their costs summed, and the lowest remaining of them — GitHub's
-    answers come back out of order, so the last one's may not be the latest; None for none.
+    answers come back out of order, so the last one's may not be the latest; None for none. `who` leads the line: the
+    gate says "backlog", board.py "board" (one sentence for both, P1987).
     """
     if not spent:
         return None
-    return COST_LINE % (sum(each["cost"] for each in spent), len(spent), "{:,}".format(min(each["remaining"] for each in spent)),
+    return COST_LINE % (who, sum(each["cost"] for each in spent), len(spent), "{:,}".format(min(each["remaining"] for each in spent)),
                         "{:,}".format(spent[-1]["limit"]))
 
 
@@ -446,7 +444,7 @@ exit codes:
      read in part or its items held no issue, a card is in a stage the gate does not know, or no card
      has a Status — said with its cause, and the limits were not checked. A partial look (the bin's
      board unread, or read in part) is said with its cause too, and so are cards with no Status. What
-     the read cost is said when it was more than %(floor)d GraphQL points or the look was not whole.
+     the read cost is said on every run that asked GitHub, in GraphQL points (P1987).
   1  a problem, each named on a line of its own — or no project titled "spark" under %(owner)s.
   2  an argument the gate does not take.
 """
@@ -465,7 +463,7 @@ def _parser():
                               "slices": "; ".join("%s is %s" % (lane.name, ", ".join(lane.slices))
                                                   for lane in LANES if lane.slices),
                               "known": ", ".join(KNOWN)},
-        epilog=EXIT_CODES % {"owner": OWNER, "floor": COST_FLOOR})
+        epilog=EXIT_CODES % {"owner": OWNER})
 
 
 def _gate():
@@ -504,11 +502,11 @@ def main(argv=()):
     """
     The gate, printed; its exit code. `argv` is the command line's arguments — none by default, so check_commit.py, which
     imports this and calls main() with a commit in its own sys.argv, is never read as asking the gate anything. The cost
-    line comes last, when the read cost more than COST_FLOOR or the look was not whole (P811).
+    line comes last, on every run that got an answer (P1987).
     """
     _parser().parse_args(list(argv))
-    code, lines, whole, spent = _gate()
-    if spent and (not whole or sum(each["cost"] for each in spent) > COST_FLOOR):
+    code, lines, _whole, spent = _gate()
+    if spent:
         lines.append(cost_line(spent))
     print("\n".join(lines))
     return code

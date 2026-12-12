@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { bandsOf, board3dOf, lookOf, PX_PER_MM, step3dAt } from "../src/board_3d";
+import { bandsOf, board3dOf, type Board3d, flatPartAt, lookOf, PX_PER_MM, step3dAt } from "../src/board_3d";
 import { type Scene, SceneError, sceneOf } from "../src/scene";
 
 const fixture = (name: string): Scene =>
@@ -155,5 +155,24 @@ describe("step3dAt (P1948)", () => {
     expect(at(9).wires).toEqual([5, 6, 7, 8, 9]);
     expect(at(9).spotlight).toEqual({ parts: [], wires: [9] });
     expect(at(9, true).spotlight).toBeNull();
+  });
+});
+
+describe("flatPartAt (P1953)", () => {
+  const board = board3dOf(xiao)!;
+  const led = board.parts.find((part) => part.id === "LedRed5mm")!.pins[0];
+  test("a point between the XIAO's pin rows is the board; 1.0 mm outside its pins still is", () => {
+    expect(flatPartAt(board, [24, 35])).toBe("board");
+    expect(flatPartAt(board, [15.5, 35])).toBe("board"); // the pins' box starts at x 16.51
+  });
+  test("a point at the LED's pins is null, because the LED has a shape; the white margin is null too", () => {
+    expect(flatPartAt(board, led)).toBeNull();
+    expect(flatPartAt(board, [1, 1])).toBeNull();
+  });
+  test("a small box inside a large one wins", () => {
+    const part = (id: string, pins: [number, number][]) => ({ id, name: id, pins, look: null, assumed: false });
+    const made: Board3d = { ...board, parts: [part("big", [[0, 0], [20, 20]]), part("small", [[9, 9], [11, 11]])] };
+    expect(flatPartAt(made, [10, 10])).toBe("small");
+    expect(flatPartAt(made, [2, 2])).toBe("big");
   });
 });

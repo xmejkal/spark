@@ -579,11 +579,9 @@ class TheWholeBoardTest(unittest.TestCase):
         with mock.patch.object(board, "_gh", gh):
             boards, _, _, _, bin_why, _ = board.gather()
         self.assertEqual(([name for name, _ in boards], bin_why), (["spark"], "it holds 25 items, 2 were read"))
-        out = io.StringIO()
-        with mock.patch.object(board, "_gh", gh), mock.patch.object(board, "work_days", return_value=set()), \
-                contextlib.redirect_stdout(out):
-            self.assertEqual(board.main(["status"]), 0)
-        lines = without_disk(out.getvalue()).splitlines()
+        code, printed = self.run_main(gh, "status")
+        self.assertEqual(code, 0)
+        lines = printed.splitlines()
         self.assertEqual(lines[:2], [
             "spark — 101 open, the limits hold · trial check 2026-11-02",
             "  ! the bin's board could not be read (it holds 25 items, 2 were read) — its cards were not counted or checked"])
@@ -610,27 +608,61 @@ class TheWholeBoardTest(unittest.TestCase):
 
     def test_the_status_counts_the_whole_board_as_open(self):
         gh, _ = self.paged_gh(101)
-        out = io.StringIO()
-        with mock.patch.object(board, "_gh", gh), mock.patch.object(board, "work_days", return_value=set()), \
-                contextlib.redirect_stdout(out):
-            self.assertEqual(board.main(["status"]), 0)
-        self.assertEqual(without_disk(out.getvalue()).splitlines()[0], "spark — 101 open, the limits hold · trial check 2026-11-02")
+        code, printed = self.run_main(gh, "status")
+        self.assertEqual((code, printed.splitlines()[0]), (0, "spark — 101 open, the limits hold · trial check 2026-11-02"))
 
     def test_a_board_whose_pages_held_fewer_than_it_holds_is_could_not_run_not_the_limits(self):
         # The last page came and 130 were promised: nothing of what was read is judged, and the status says the two numbers.
         gh, _ = self.paged_gh(1, says=130)
-        out = io.StringIO()
-        with mock.patch.object(board, "_gh", gh), contextlib.redirect_stdout(out):
-            self.assertEqual(board.main(["status"]), 0)
-        self.assertEqual(without_disk(out.getvalue()), "board: could-not-run — the spark board holds 130 items, 1 were read\n")
+        self.assertEqual(self.run_main(gh, "status"),
+                         (0, "board: could-not-run — the spark board holds 130 items, 1 were read\n"))
 
     def test_a_close_over_a_board_read_in_part_is_could_not_run_and_posts_nothing(self):
         gh, asked = self.paged_gh(1, says=130)
-        out = io.StringIO()
-        with mock.patch.object(board, "_gh", gh), contextlib.redirect_stdout(out):
-            self.assertEqual(board.main(["close", "x"]), 1)
-        self.assertEqual(out.getvalue(), "board: could-not-run — the spark board holds 130 items, 1 were read\n")
+        self.assertEqual(self.run_main(gh, "close", "x"),
+                         (1, "board: could-not-run — the spark board holds 130 items, 1 were read\n"))
         self.assertEqual(len(asked), 1)
+
+    @staticmethod
+    def costing(gh, cost=1):
+        """
+        `gh`'s answers as GitHub gives them: a copy with rateLimit (the `cost` of the call, 3,997 of 5,000 left) added
+        only when the query asked for it, as GitHub answers it.
+        """
+        def ask(*args, **kwargs):
+            answer = gh(*args, **kwargs)
+            if "graphql" in args and isinstance(answer, dict) and any("rateLimit" in a for a in args):
+                answer = {**answer, "data": {**answer["data"], "rateLimit": {"cost": cost, "remaining": 3997, "limit": 5000}}}
+            return answer
+        return ask
+
+    def run_main(self, ask, *argv):
+        """(exit code, what board.main(argv) printed without the disk line), the boards read through `ask`."""
+        out = io.StringIO()
+        with mock.patch.object(board, "_gh", ask), mock.patch.object(board, "work_days", return_value=set()), \
+                contextlib.redirect_stdout(out):
+            return board.main(list(argv)), without_disk(out.getvalue())
+
+    def test_the_status_says_what_the_read_cost_and_says_nothing_when_no_answer_carried_a_cost(self):
+        gh, _ = self.paged_gh(101)
+        for ask, said in ((self.costing(gh), ["  board: the board read cost 3 GraphQL points in 3 calls; 3,997 of 5,000 left this hour"]),
+                          (gh, [])):
+            code, printed = self.run_main(ask, "status")
+            self.assertEqual((code, [line for line in printed.splitlines() if "GraphQL points" in line]), (0, said))
+
+    def test_the_status_counts_the_inflow_s_query_in_its_cost(self):
+        gh, _ = self.paged_gh(101)
+        ask = self.costing(lambda *args, **kwargs: INFLOW_ANSWER if "query=" + board.INFLOW in args else gh(*args, **kwargs))
+        code, printed = self.run_main(ask, "status")
+        self.assertEqual(code, 0)
+        self.assertIn("  board: the board read cost 4 GraphQL points in 4 calls; 3,997 of 5,000 left this hour", printed)
+
+    def test_a_status_that_could_not_run_and_a_close_that_could_not_run_say_their_cost_too(self):
+        gh, _ = self.paged_gh(1, says=130)
+        for argv in (["status"], ["close", "x"]):
+            self.assertEqual(self.run_main(self.costing(gh), *argv)[1],
+                             "board: could-not-run — the spark board holds 130 items, 1 were read\n"
+                             "  board: the board read cost 1 GraphQL points in 1 calls; 3,997 of 5,000 left this hour\n")
 
 
 def unstaged(number, title):
@@ -1235,6 +1267,22 @@ class TheMoveTest(unittest.TestCase):
         self.assertTrue(out.startswith("move: refused — Build (spark) holds 6"), out)
         self.assertEqual(self.run_main(gh, "6", "Review", "--dry-run"),
                          (0, "would move #6 to Review (dry run — nothing written)\n"))
+        self.assertEqual(len(writes), 1)
+
+    def test_a_move_says_what_its_reads_cost_and_asks_no_inflow(self):
+        gh, writes = self.main_gh([card(6, "Ready")])
+        asked = []
+
+        def counting(*args, **kwargs):
+            asked.append(args)
+            return gh(*args)
+        ask = TheWholeBoardTest.costing(counting)
+        for argv in (("6", "Review"), ("6", "Build", "--dry-run")):
+            asked.clear()
+            done, out = self.run_main(ask, *argv)
+            self.assertEqual(done, 0)
+            self.assertEqual(out.splitlines()[-1], "  board: the board read cost 3 GraphQL points in 3 calls; 3,997 of 5,000 left this hour")
+            self.assertNotIn("query=" + board.INFLOW, [a for args in asked for a in args])
         self.assertEqual(len(writes), 1)
 
     def test_main_writes_nothing_when_the_bin_s_board_or_spark_s_was_not_read(self):

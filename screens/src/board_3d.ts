@@ -125,6 +125,25 @@ export function board3dOf(scene: Scene): Board3d | null {
   return { size: [w / PX_PER_MM, h / PX_PER_MM], origin: [x, y], thickness: scene.surface.thickness_mm, parts, outline: body && outlineMm(body, x, y) };
 }
 
+// Half a hole pitch: how far from its pins' box a point still hits a flat part. A reach for a pointer, not a size.
+export const REACH_MM = 1.27;
+// The flat part (no shape, `look === null`) that a point `at` (mm from the plate's corner) is on, or null. A flat part has no body in the scene, so it is the box of its pins.
+// shortcut: a flat part is the box of its pins. If the scene gets a part's body (P1893), upgrade it.
+// The smallest box wins where boxes overlap. The step is not asked: Pick.order gates the pick and the hover's words.
+export function flatPartAt(board: Board3d, at: [number, number]): string | null {
+  let found: string | null = null;
+  let area = Infinity;
+  for (const part of board.parts) {
+    if (part.look !== null || part.pins.length === 0) continue;
+    const xs = part.pins.map((pin) => pin[0]);
+    const ys = part.pins.map((pin) => pin[1]);
+    const [x0, x1, y0, y1] = [Math.min(...xs) - REACH_MM, Math.max(...xs) + REACH_MM, Math.min(...ys) - REACH_MM, Math.max(...ys) + REACH_MM];
+    const size = (x1 - x0) * (y1 - y0);
+    if (at[0] >= x0 && at[0] <= x1 && at[1] >= y0 && at[1] <= y1 && size < area) [found, area] = [part.id, size];
+  }
+  return found;
+}
+
 // What the 3D view shows at step n (P1948): the same parts and jumpers as the 2D view (player.ts, the one walk), and the step's spotlight as the
 // veil draws it: the parts it names, and the jumpers whose step is n. A null spotlight (the first step, a step that opens nothing, a preview's last step) lights nothing.
 export interface Step3d {

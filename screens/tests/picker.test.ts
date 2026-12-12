@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { FakeContextSink, tellPick } from "../src/context_sink";
-import { inRadiogroup, RING, type Ring, type RingState, wirePicker } from "../src/picker";
+import { inRadiogroup, RING, type Ring, type RingState, svgRing, wirePicker } from "../src/picker";
 import { sceneOf } from "../src/scene";
 
 const scene = sceneOf(
@@ -334,5 +334,44 @@ describe("a part's label (P1665)", () => {
     const t = setup();
     t.hover(label("R1", t.focused));
     expect(t.els.get("R1")!.ringState).toBe("hover");
+  });
+});
+
+describe("the pick and the hover by id (the 3D view's, P1953)", () => {
+  test("choose picks as a click does, and a part the step hides changes nothing", () => {
+    const t = setup();
+    t.picker.choose("LedRed5mm");
+    expect(t.picker.pick.picked).toBe("LedRed5mm");
+    expect(t.told).toEqual([words("LedRed5mm")]);
+    t.at(1); // the step that hides the LED clears the pick
+    t.picker.choose("LedRed5mm");
+    expect(t.picker.pick.picked).toBeNull();
+    expect(t.told.at(-1)).toBeNull();
+    const before = t.told.length;
+    t.picker.choose(null);
+    expect(t.told.length).toBe(before);
+  });
+  test("hover gives a mouse or a pen the words, a touch none, and null clears", () => {
+    const t = setup();
+    t.picker.hover("R1", "mouse");
+    t.picker.hover("R1", "touch");
+    t.picker.hover("LedRed5mm", "pen");
+    t.picker.hover(null, "mouse");
+    expect(t.hovers).toEqual([words("R1"), words("LedRed5mm"), null]);
+    expect(t.els.get("R1")!.ringState).toBeNull();
+  });
+});
+
+describe("the real ring on a group that is not drawn", () => {
+  test("an empty box, or none, makes no ring and no throw; the next set looks again", () => {
+    let looks = 0;
+    const empty = { getBBox: () => (looks++, { x: 0, y: 0, width: 0, height: 0 }) };
+    const none = { getBBox: () => { throw new Error("no box"); } };
+    for (const g of [empty, none]) {
+      const ring = svgRing(g as any);
+      ring.set("picked");
+      ring.set("hover");
+    }
+    expect(looks).toBe(2);
   });
 });

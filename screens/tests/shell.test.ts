@@ -383,10 +383,12 @@ for (const name of ["app.html", "page.html"]) {
   });
 }
 test("P1889: with 3D on, the board's 2D parts hide, and the switch shares the faces control's look", () => {
-  expect(css).toContain('body[data-view3d="on"] :is(#sheet, #strip, #readout, #pickbar, #changes, #moves, #faces) { display: none; }');
+  expect(css).toContain('body[data-view3d="on"] :is(#sheet, #strip, #changes, #moves, #faces) { display: none; }'); // P1953: the readout and the pick bar stay in 3D
   expect(css).not.toMatch(/body\[data-view3d="on"\] :is\([^)]*(#words|#step|nav|#history)/); // P1948: the walk stays in 3D
   expect(css).toContain('body[data-view3d="on"] :is(#stage3d, #view3d):not([hidden]) { display: contents; }'); // a hidden view stays hidden in the no-3D state
   expect(css).toContain('body[data-view3d="on"] nav { order: 2; }'); // under the canvas, above the 3D tools
+  expect(css).toContain('body[data-view3d="on"] :is(#readout, #pickbar) { order: 2; }'); // P1953: the same order as nav, so the page's own order holds: the readout, the pick bar, then the nav, as in 2D
+  expect(css).not.toMatch(/body\[data-view3d="on"\] :is\([^)]*#(readout|pickbar)[^)]*\) \{ display: none/);
   expect(css).toMatch(/#switch3d \{ display: inline-flex; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; \}/);
   expect(css).toMatch(/#stage3d button \{ min-height: 44px; min-width: 44px;/);
   // aria-disabled, never disabled: a greyed 3D stays in the tab order, so a keyboard reaches it and its reason

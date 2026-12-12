@@ -29,6 +29,8 @@ class ProjectCommit:
     code in scripts/spark/ that runs git. A name is the file's path from the project folder, which may be a subfolder of
     the repository, so git reads it as `./<name>`."""
 
+    killpg = staticmethod(os.killpg)  # a test sets its own, as macOS answers a group of zombies with EPERM
+
     def __init__(self, project, timeout=30):
         self.project, self.timeout = Path(project), timeout
 
@@ -55,14 +57,14 @@ class ProjectCommit:
     def _stop(self, run):
         """SIGTERM to git's whole group, so git removes its own index.lock; then, after STOP_WAIT seconds at most, SIGKILL
         to what is left of the group (a hook that ignores SIGTERM, or its child), and wait for git."""
-        os.killpg(run.pid, signal.SIGTERM)
+        self.killpg(run.pid, signal.SIGTERM)
         try:
             run.wait(timeout=STOP_WAIT)
         except subprocess.TimeoutExpired:
             pass
         try:
-            os.killpg(run.pid, signal.SIGKILL)
-        except ProcessLookupError:
+            self.killpg(run.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):  # macOS refuses a group of zombies with EPERM: nothing is left to stop
             pass
         run.wait()
 
