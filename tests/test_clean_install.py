@@ -3,7 +3,6 @@ all with a fake `run`. Two slow tests run the walk itself in a child process, on
 
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
@@ -24,7 +23,11 @@ from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
 
 USR_BIN = "/usr/bin/python3"
 SETUP_LINE = "  9 to install: pdftotext wokwi-cli bun tscircuit node littlefs-python micropython-esp32s3 esptool mpremote\n"
-SETUP_WORDS = "setup the board stopped " * 3
+
+
+def script_of(argv):
+    """The spark script an argv runs ('' for the venv and the version asks)."""
+    return next((Path(word).name for word in argv if word.endswith(".py")), "")
 
 
 def done(code=0, out="", err=""):
@@ -109,12 +112,12 @@ class TheJudgesTest(unittest.TestCase):
 class FakeRun:
     """Answers each step the way a stranger's machine does, and keeps every argv, env and timeout it saw."""
 
-    def __init__(self, fail_at=None, tsci=False):
+    def __init__(self, fail_at=None):
         self.seen, self.fail_at = [], fail_at
 
     def __call__(self, argv, **kwargs):
         self.seen.append((list(argv), kwargs))
-        script = Path(argv[1]).name if len(argv) > 1 else ""
+        script = script_of(argv)
         if "venv" in argv:
             Path(argv[-1], "bin").mkdir(parents=True, exist_ok=True)
             return done(0)
@@ -157,13 +160,13 @@ class TheWalkTest(unittest.TestCase):
         self.assertEqual(result, browser_walk.FAILED)
         self.assertIn("needs", why)
         self.assertTrue(lines[-1].startswith("FAIL"))
-        scripts = [Path(argv[1]).name for argv, _ in fake.seen if len(argv) > 1]
+        scripts = [script_of(argv) for argv, _ in fake.seen]
         self.assertNotIn("check_spine.py", scripts)
 
     def test_every_step_runs_with_the_walks_own_python_the_clean_env_and_a_timeout(self):
         fake = FakeRun()
         prove(fake)
-        steps = [(argv, kwargs) for argv, kwargs in fake.seen if len(argv) > 1 and argv[1].endswith(".py")]
+        steps = [(argv, kwargs) for argv, kwargs in fake.seen if script_of(argv)]
         self.assertEqual(len(steps), len(clean_install.STEPS))
         for argv, kwargs in steps:
             self.assertTrue(argv[0].startswith(kwargs["env"]["HOME"]), argv[0])
@@ -189,7 +192,7 @@ class TheWalkTest(unittest.TestCase):
         fake = FakeRun()
 
         def slow_run(argv, **kwargs):
-            if len(argv) > 1 and Path(argv[1]).name == "parts.py":
+            if script_of(argv) == "parts.py":
                 raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
             return fake(argv, **kwargs)
         result, lines, why, seconds = prove(slow_run)
