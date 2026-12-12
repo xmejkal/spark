@@ -5,7 +5,7 @@
   "short_name": "400-point breadboard",
   "kind": "breadboard",
   "//pin_order": "A breadboard has no pins. It is a board of holes, so it has no pinout and no pin order.",
-  "//": "Pololu's item 4000, trimmed to what spark reads today: the body's outline and its thickness, from Pololu's dimension drawing (P1892 #2709). spark draws Wokwi's half breadboard at this size (data/breadboards.json `records`): it stands for the board, and the PO's own board is not measured. The strip, the gaps, the mounting holes and the channel are on the drawing too, and are left out until something reads them. The file named under `documents` is not shipped.",
+  "//": "Pololu's item 4000, trimmed to what spark reads today: the body's outline and its thickness, from Pololu's dimension drawing (P1892 #2709). spark draws Wokwi's half breadboard at this size (data/breadboards.json `records`): it stands for the board, and the PO's own board is not measured. The strip, the gaps, the mounting holes, the channel and the rail places are on the drawing too, and are left out until something reads them. The file named under `documents` is not shipped.",
   "vendor": "pololu",
   "sku": "4000",
   "sources": [
@@ -33,17 +33,6 @@
     },
     "note": "'82.1 [3.23]' in the side view and '53.0 [2.09]' in the end view: the body, without the pad, the pegs and the keys (the pegs' 1.6 [0.06] and the dovetail keys stick out of it). spark draws Wokwi's half breadboard at this size; the PO's own board is not measured.",
     "why_it_matters": "the size of the board the sheet and the 3D view draw"
-  },
-  "rails_mm": {
-    "from_row": 6.7,
-    "verified": true,
-    "source": "https://www.pololu.com/file/0J1701/pololu-400pt-breadboard-dimensions.pdf",
-    "cites": {
-      "document": "pololu-4000-drawing",
-      "at": "page 1, the top view, and note 3"
-    },
-    "note": "Read from the drawing: '6.7 [0.26]' in the top view runs from row j's holes to the nearer rail's holes. Note 3: 'Tie points have standard 0.1\" (2.54mm) pitch.', so the other rail of the pair is one pitch further. The drawing dimensions the j side only. Spark mirrors it on the a side, as it centres the body on the holes (P1892). Derived, never printed: the outer rail then lies about 3.29 mm from the body's edge, from 6.7 + 2.54 and that centring.",
-    "why_it_matters": "where the sheet and the 3D view put the rails, and so the room a wire has inside the body"
   },
   "physical": {
     "thickness_mm": 8.3

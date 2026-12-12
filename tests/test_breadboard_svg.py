@@ -129,7 +129,7 @@ class TheSvgTest(unittest.TestCase):
         # Seen in a render on 2026-10-16 (P268): a change to the picture is a decision, made by updating this number.
         # P949: the keys data-step and data-part, and the dot of each pin used or free, seen in a render on 2026-11-20.
         self.assertEqual(hashlib.sha256(self.text.encode()).hexdigest(),
-                         "b385f249e9e497a405bab422c2910b7a083045f4095e68c8eac7be23dcbc2e64")  # P2029: the rails lie where Pololu's drawing puts them and wires run inside the board (old pin: 786ef67d). P1892: the body is the record's 82.1 x 53.0 mm, the numbers sit beside rows a and j, pills 7, 8 and 9 and the LED's caption keep clear of them (old pin: 4a1bbd1e). P1450 L4: the XIAO is the dashed "no top view" box, lightly filled, its note wrapped (old pin: 1a89575a; spark-main looked at the sheets on 2026-12-05 and asked for the fill and the wrap); P1482: the dots say the record's pin names (K, A, B), no other change; before it, P1464: data-pin on each pin dot, no other change (the goldens read with it removed equal the old ones); seen in Chrome by spark-main on 2026-11-30: step 4 one dot at 24b.g, step 9 nothing at 18b.g, step 10 R1 whole. Before it, P1404: the keys on caption, labels and dots. P1240: the 6 mm button over the gap in e12, e14, f12, f14, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex, pill 7 clear of the rail signs; PR 4b: a caption per part outside its body, at its left edge (the review of PR #1379), seen in a render on 2026-11-20
+                         "786ef67dd6156295cbacd94c1acae3bcbf4624749ca308f4db5aa4f453aca76f")  # P1892: the body is the record's 82.1 x 53.0 mm, the numbers sit beside rows a and j, pills 7, 8 and 9 and the LED's caption keep clear of them (old pin: 4a1bbd1e). P1450 L4: the XIAO is the dashed "no top view" box, lightly filled, its note wrapped (old pin: 1a89575a; spark-main looked at the sheets on 2026-12-05 and asked for the fill and the wrap); P1482: the dots say the record's pin names (K, A, B), no other change; before it, P1464: data-pin on each pin dot, no other change (the goldens read with it removed equal the old ones); seen in Chrome by spark-main on 2026-11-30: step 4 one dot at 24b.g, step 9 nothing at 18b.g, step 10 R1 whole. Before it, P1404: the keys on caption, labels and dots. P1240: the 6 mm button over the gap in e12, e14, f12, f14, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex, pill 7 clear of the rail signs; PR 4b: a caption per part outside its body, at its left edge (the review of PR #1379), seen in a render on 2026-11-20
 
     def test_no_jumper_bends_on_a_hole(self):
         # The refuter (P268): a bend on a hole of another group looks like a joint that is not there.
@@ -149,9 +149,8 @@ class TheSvgTest(unittest.TestCase):
             group, letter = name.split(".")
             if group in board["rails_y"]:  # P953: a rail hole, tp.3, counted along its rail in blocks
                 number = int(letter) - 1
-                # P2029: x is Wokwi's, y is where the record puts the rail (6.7 mm from row a or j, then a pitch further)
                 return (board["first_rail_x"] + board["pitch"] * (number + number // board["rail_block"]),
-                        {"tp": 16.08, "tn": 25.68, "bp": 181.92, "bn": 191.52}[group])
+                        board["rails_y"][group])
             return (board["first_column_x"] + board["pitch"] * (int(group[:-1]) - 1), board["letters_y"][letter])
 
         # each jumper has two paths on one route, the white under-stroke and its color (P947); the color one is read
@@ -755,8 +754,6 @@ class ThePillsTest(unittest.TestCase):
                                                                                                   obstacles._replace(marks=obstacles.marks + signs))
                 self.assertEqual(sorted(pills), sorted(jumper.step for jumper in layout.jumpers))
                 for step, pill in pills.items():
-                    if not obstacles.board.top < pill.y < obstacles.board.bottom:
-                        continue  # P2029: a pill that finds no place inside the board lies past it, off its wire: P2039 (#2896)
                     box = pill.box()
                     pieces = list(zip(paths[step].points, paths[step].points[1:]))
                     on = [piece for piece in pieces if

@@ -183,7 +183,7 @@ class TheRoutesTest(unittest.TestCase):
 
     def test_the_rings_hold_the_cells_beside_every_end(self):
         # P1350, P1353: an end on the grid keeps the 4 cells beside it, never a diagonal. The XIAO's 3 off-grid rail
-        # ends (steps 7, 8 and 9, y 191.52 since P2029, 196.3 before) keep left 3.45 px, down 3.85, down-left 4.74, and up as their leg
+        # ends (steps 7, 8 and 9, y 196.3) keep left 3.45 px, down 3.85, down-left 4.74, and up as their leg
         plus = {(1, 0), (0, 1), (-1, 0), (0, -1)}
         off = {(-1, 0), (0, -1), (0, 1), (-1, 1)}
         for fixture, (layout, _, routing) in self.routed.items():
@@ -192,7 +192,7 @@ class TheRoutesTest(unittest.TestCase):
                     u, v = routing.grid.cell(hole.x, hole.y)
                     held = {(du, dv) for du in range(-3, 4) for dv in range(-3, 4)
                             if (du or dv) and jumper.step in routing.rings.get((u + du, v + dv), set())}
-                    rail_end = fixture == "button-light-xiao" and jumper.step in (7, 8, 9) and hole.y == 191.52
+                    rail_end = fixture == "button-light-xiao" and jumper.step in (7, 8, 9) and hole.y == 196.3
                     with self.subTest(fixture=fixture, step=jumper.step):
                         self.assertEqual(held, off if rail_end else plus)
 
@@ -208,7 +208,7 @@ class TheRoutesTest(unittest.TestCase):
                 held[jumper.step, hole.x, hole.y] = {(du, dv) for du in range(-2, 3) for dv in range(-2, 3)
                                                      if (u + du, v + dv) in routing.no_cross}
         self.assertEqual(held[5, 54.8, 156.6], {(0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)})
-        rail = [cells for (step, _, y), cells in held.items() if step == 7 and y == 191.52]
+        rail = [cells for (step, _, y), cells in held.items() if step == 7 and y == 196.3]
         self.assertEqual(rail, [{(-2, 0), (-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 0), (0, 1), (1, 0)}])
 
     def test_the_walk_s_result_is_pinned(self):
@@ -225,10 +225,9 @@ class TheRoutesTest(unittest.TestCase):
         # before P953 PR 3 its wire 7 (board GND to the LED's K row) was dashed: its end lay between a body and another
         # end. Now board GND, the LED's K and the button's B each run to the bottom - rail, and every wire keeps the rules.
         _, _, routing = self.routed["button-light-xiao"]
-        # P2029: the rails lie where the drawing puts them and the grid ends inside the body first, so wires 5 and 6 need
-        # more than 4 bends to find a track inside (a wire with none runs past the edge: its fallback is still "bends")
+        # P2029: the grid ends inside the body, so wires 5 and 9 bend more than 4 times; main drew them solid past its edge
         self.assertEqual({step: path.fallback for step, path in routing.paths.items()},
-                         {5: "bends", 6: "bends", 7: "", 8: "", 9: ""})
+                         {5: "bends", 6: "", 7: "", 8: "", 9: "bends"})
 
     def test_the_other_fixtures_results_are_pinned(self):
         # each dashed wire's end lies between bodies or other ends, where 4 bends do not reach it
@@ -250,10 +249,9 @@ class TheRoutesTest(unittest.TestCase):
     def test_each_fixture_s_searches_take_their_pinned_states(self):
         # the states the searches took, in place of seconds: the walk's 233824 on 2026-11-20, 133191 on 2026-11-28
         # (P1351). P1356: each fixture's, pinned before the search moves (the design's PR 15). P1892: the XIAO's 20111 became
-        # 20983 when the half board took its record's body and its numbers moved inside it. P2029: 44005, the rails moved and each
-        # wire is searched inside the body first, then past it
+        # 20983 when the half board took its record's body and its numbers moved inside it. P2029: 23993, its grid ends inside the body
         self.assertEqual({fixture: routing.expanded for fixture, (_, _, routing) in self.routed.items()},
-                         {"walk-c6": 133191, "button-light-xiao": 44005, "button-light": 12497, "epaper": 241253,
+                         {"walk-c6": 133191, "button-light-xiao": 23993, "button-light": 12497, "epaper": 241253,
                           "wake-button": 412})
 
 
@@ -263,7 +261,7 @@ class TheNumbersTest(unittest.TestCase):
 
     NUMBERS = {
         "walk-c6": ((54, 8, [7, 10, 11], 6019), 133191),
-        "button-light-xiao": ((28, 8, [5, 6], 1420), 44005),  # P2029: (20, 4, [], 1324) and 20983 before the rails moved; P1892: 1344 px and 20111 states before the half board stood for its record
+        "button-light-xiao": ((26, 8, [5, 9], 1423), 23993),  # P2029: (20, 4, [], 1324) and 20983 before its grid ended inside the body;  # P1892: 1344 px and 20111 states before the half board stood for its record
         "button-light": ((20, 4, [], 970), 12497),
         "epaper": ((52, 8, [5, 6, 11, 12], 4061), 241253),
         "wake-button": ((16, 4, [], 643), 412),
@@ -442,10 +440,9 @@ class TheFallbackTest(unittest.TestCase):
         # P953 PR 4b: a note line is found by its class, in the grid text's grey
         notes = [text.text for text in root.iter("{http://www.w3.org/2000/svg}text") if text.get("class") == "note"]
         # P953 PR 3: the XIAO has no dashed wire now (its 7 was), so the note names only the walled wire
-        # P2029: wire 6 is dashed, and wires 6 and 9 run past the board's edge where no track is inside: the note says each
-        self.assertEqual(notes, ["wire 6 bends more than 4 times to go around the parts and is drawn dashed, wire 5 finds no way",
-                                 "around the parts and is not drawn, wire 6 runs 3 pieces past the board's edge, wire 9 runs 3",
-                                 "pieces past the board's edge: no track inside"])
+        # P2029: wire 9 finds no track inside the board's body, so it runs past the edge, and the note counts its pieces
+        self.assertEqual(notes, ["wire 5 finds no way around the parts and is not drawn, wire 9 runs 3 pieces past the board's",
+                                 "edge: no track inside"])
 
     def test_a_dashed_wire_is_dashed_in_its_colour_only(self):
         # P953 PR 3: the XIAO has no dashed wire now (its 7 was), so the walk's dashed wire 7 (P1351: wire 6 is solid now) and its solid wire 3
@@ -523,9 +520,8 @@ class TheNumbersInsideTheBodyTest(unittest.TestCase):
         layout = layout._replace(jumpers=[layout.jumpers[0]._replace(one=rail, other=a, step=1)], parts=[])
         obstacles = _obstacles(layout, ())
         path = wire_routing.TrackJumperRouter().routing(layout, obstacles).paths[1]
-        # the points of the same jumper on the code before P1892, when no number lay between the rail and row a. P2029: the
-        # rail lies at 25.68 (22.3 before), so the wire's track is 31.8 (27 before): the same three pieces
-        self.assertEqual((path.points, path.fallback), (((62.8, 25.68), (62.8, 31.8), (64.4, 31.8), (64.4, 51)), ""))
+        # the points of the same jumper on the code before P1892, when no number lay between the rail and row a
+        self.assertEqual((path.points, path.fallback), (((62.8, 22.3), (62.8, 27), (64.4, 27), (64.4, 51)), ""))
         grid = wire_routing.TrackGrid(surface, obstacles)
         above = [(grid.cell(a.x, a.y)[0], v) for v in range(grid.cell(a.x, 27)[1], grid.cell(a.x, a.y)[1])]
         self.assertEqual([cell for cell in above if cell in grid.blocked], [])
@@ -596,13 +592,13 @@ class TheRailCrossingTest(unittest.TestCase):
     #: Each fixture: the hash of the one-pass paths (main's, measured on origin/main d8a22fbe), the bends and the dashed
     #: wires with the member off and on, and the states the searches took with it on.
     TABLE = {"walk-c6": ("86a62f9371f5", (54, 3), (50, 3), 134015),
-             "button-light-xiao": ("38f7b37f88a7", (28, 2), (24, 2), 11254),  # P2029: 243f220fd6f0, (20, 0), (18, 0) and 16997 before the rails moved; P1892: 72fee7855f89 and 16161 before the record
+             "button-light-xiao": ("d55751256f99", (26, 2), (20, 1), 9681),  # P2029: 243f220fd6f0, (20, 0), (18, 0) and 16997 before the grid ended inside the body;  # P1892: 72fee7855f89 and 16161 before the record
              "button-light": ("7e5aa4efc6a8", (20, 0), (16, 0), 12487),
              "epaper": ("285bcba6ec54", (52, 4), (48, 4), 242696),
              "wake-button": ("6562b17c1914", (16, 0), (12, 0), 395)}
     #: The hash of each fixture's rail-crossing paths, measured on origin/main 7ce855ab before bus-together (P1587): a member
     #: added beside rail-crossing keeps these byte for byte.
-    RAIL_CROSSING_HASHES = {"walk-c6": "48f58356ab98", "button-light-xiao": "fb70404d1f04", "button-light": "3736939e3681",
+    RAIL_CROSSING_HASHES = {"walk-c6": "48f58356ab98", "button-light-xiao": "3e7ecb154eb3", "button-light": "3736939e3681",
                             "epaper": "dd973223c6f8", "wake-button": "13e13cec516d"}
 
     @classmethod
@@ -698,9 +694,9 @@ class TheRailCrossingTest(unittest.TestCase):
                 if rails & {jumper.one.name, jumper.other.name}:
                     continue
                 with self.subTest(fixture=fixture, step=jumper.step):
-                    off = shape(self.off[fixture][2].paths[jumper.step])
-                    # P2029: the XIAO's wire 6 has 6 bends with the member on and 8 off, both dashed: never more, never a new dash
-                    self.assertEqual((shape(routing.paths[jumper.step])[1], shape(routing.paths[jumper.step])[0] <= off[0]), (off[1], True))
+                    now, before = shape(routing.paths[jumper.step]), shape(self.off[fixture][2].paths[jumper.step])
+                    self.assertEqual(now[1], before[1])  # P2029: the bends are no more (the XIAO's wire 5 takes 6, not 8)
+                    self.assertLessEqual(now[0], before[0])
 
     def open_cell(self, rail_crossing=True, held=False):
         """(routing, the cell of the walk's bp.7, wire 8's search): the walk with wire 8 to bn.7, a wire 99 that ends on bp.7

@@ -72,9 +72,6 @@ class TheLabelsStayOffOtherWiresTest(unittest.TestCase):
     #: The holes of the pin where, on origin/main 6e30bd7d, a pill covers another wire (9b.f to 19t.a) or a caption does (11t.a to 19t.b).
     PILLS = ("9b.f", "10b.f", "11b.f", "11b.i", "17t.c", "19t.a")
     CAPTIONS = ("11t.a", "17t.b", "19t.b")
-    #: P2029: four of these moves leave a rail wire no way, refused with join_no_way until P2047 (#2905), so they have no picture
-    #: (test_surface_record pins the refusal)
-    REFUSED = ("19t.a", "11t.a", "17t.b", "19t.b")
 
     def covers(self, hole):
         project = copied("button-light-xiao")
@@ -96,15 +93,11 @@ class TheLabelsStayOffOtherWiresTest(unittest.TestCase):
 
     def test_no_pill_and_no_caption_covers_another_wire_after_a_move(self):
         for hole in self.PILLS + self.CAPTIONS:
-            if hole in self.REFUSED:
-                continue
             with self.subTest(hole):
                 self.assertEqual(self.covers(hole)[1], [])
 
     def test_each_pill_is_within_three_pitches_of_its_own_wire(self):
         for hole in self.PILLS:
-            if hole in self.REFUSED:
-                continue
             with self.subTest(hole):
                 root, _ = self.covers(hole)
                 for group, (_, color, _) in zip(root.findall("svg:g[@class='wire']", NS), wires(root)):

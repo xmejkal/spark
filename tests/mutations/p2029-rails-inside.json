@@ -1,79 +1,37 @@
 [
  {
-  "file": "scripts/spark/layout/surface_record.py",
-  "name": "P2029: rails_mm is never read (test_surface_record.TheBoardRecordTest.test_it_reads_the_rails_place)",
-  "find": "rails.get(\"from_row\")",
-  "replace": "rails.get(\"from_rows\")"
- },
- {
-  "file": "scripts/spark/layout/surface_record.py",
-  "name": "P2029: a rails place of 0 is read (test_surface_record.TheBoardRecordTest.test_a_rails_place_of_0_is_refused_with_its_own_code)",
-  "find": "_size(from_row) and from_row > 0",
-  "replace": "_size(from_row) and from_row >= 0"
- },
- {
-  "file": "scripts/spark/breadboard/planned_layout.py",
-  "name": "P2029: the rails do not move (test_surface_record.TheRailsAndWiresInsideTest.test_the_rails_lie_where_the_drawing_puts_them)",
-  "find": "    board = with_record_rails(board)\n",
-  "replace": "    board = board\n"
- },
- {
-  "file": "scripts/spark/breadboard/planned_layout.py",
-  "name": "P2029: the farther rail takes the nearer place (test_surface_record.TheRailsAndWiresInsideTest.test_the_rails_lie_where_the_drawing_puts_them)",
-  "find": "key=lambda rail: abs(rail_y[rail] - row_y))",
-  "replace": "key=lambda rail: -abs(rail_y[rail] - row_y))"
- },
- {
-  "file": "scripts/spark/breadboard/planned_layout.py",
-  "name": "P2029: the rails move on a board with no record (test_surface_record.TheRailsAndWiresInsideTest.test_the_63_column_board_keeps_its_rails_and_its_reach)",
-  "find": "    if not (board.record and board.record.rails_from_row_mm):\n        return board\n",
-  "replace": "    if False:\n        return board\n    if not board.record:\n        board.record = surface_record.SurfaceRecord('x', 1, 1, None, 6.7)\n"
- },
- {
   "file": "scripts/spark/breadboard/wire_routing.py",
-  "name": "P2029: the grid keeps its reach past the body (test_surface_record.TheRailsAndWiresInsideTest.test_every_wire_point_lies_inside_the_body_with_every_routing)",
+  "name": "P2029: the grid keeps its reach past the body (test_surface_record.TheWiresInsideTest.test_every_wire_point_lies_inside_the_body_wherever_a_track_inside_is_free_with_every_routing)",
   "find": "        if surface.record:\n            self.low",
   "replace": "        if False:\n            self.low"
  },
  {
   "file": "scripts/spark/breadboard/wire_routing.py",
-  "name": "P2029: the grid's low end reaches one cell past the body (test_surface_record.TheRailsAndWiresInsideTest.test_the_grid_ends_one_cell_inside_the_body)",
+  "name": "P2029: the grid's low end reaches one cell past the body (test_surface_record.TheWiresInsideTest.test_the_grid_ends_one_cell_inside_the_body)",
   "find": "tuple(cell + 1 for cell in self._cells(board.left",
   "replace": "tuple(cell + 0 for cell in self._cells(board.left"
  },
  {
   "file": "scripts/spark/breadboard/wire_routing.py",
-  "name": "P2029: the grid's high end reaches one cell past the body (test_surface_record.TheRailsAndWiresInsideTest.test_the_grid_ends_one_cell_inside_the_body)",
+  "name": "P2029: the grid's high end reaches one cell past the body (test_surface_record.TheWiresInsideTest.test_the_grid_ends_one_cell_inside_the_body)",
   "find": "tuple(cell - 1 for cell in self._cells(board.right",
   "replace": "tuple(cell - 0 for cell in self._cells(board.right"
  },
  {
-  "file": "parts/pololu-4000.json",
-  "name": "P2029: the record says 7.6, the e-to-f figure (test_surface_record.TheRailsAndWiresInsideTest.test_the_rails_lie_where_the_drawing_puts_them)",
-  "find": "\"from_row\": 6.7,",
-  "replace": "\"from_row\": 7.6,"
- },
- {
   "file": "scripts/spark/breadboard/wire_routing.py",
-  "name": "P2029: the grid ends two cells before the bottom rail's leg (test_surface_record.TheRailsAndWiresInsideTest.test_every_rail_hole_s_leg_reaches_a_track)",
-  "find": "tuple(cell - 1 for cell in self._cells(board.right, board.bottom, math.ceil))",
-  "replace": "tuple(cell - 3 for cell in self._cells(board.right, board.bottom, math.ceil))"
- },
- {
-  "file": "scripts/spark/breadboard/wire_routing.py",
-  "name": "P2029: the fallback is removed, a wire with no track inside the body is refused again (test_surface_record.TheRailsAndWiresInsideTest.test_five_of_the_nine_moves_of_the_led_s_pin_a_keep_their_way)",
+  "name": "P2029: the fallback is removed, a wire with no track inside the body is refused again (test_surface_record.TheWiresInsideTest.test_each_of_the_nine_moves_of_the_led_s_pin_a_keeps_its_way)",
   "find": "and layout.geometry.surface.record:",
   "replace": "and False and layout.geometry.surface.record:"
  },
  {
   "file": "scripts/spark/breadboard/wire_routing.py",
-  "name": "P2029: the fallback is taken first, every search reaches past the body and an inside track is ignored (test_surface_record.TheRailsAndWiresInsideTest.test_every_wire_point_lies_inside_the_body_wherever_a_track_inside_is_free_with_every_routing)",
+  "name": "P2029: the fallback is taken first, every search reaches past the body and an inside track is ignored (test_surface_record.TheWiresInsideTest.test_every_wire_point_lies_inside_the_body_wherever_a_track_inside_is_free_with_every_routing)",
   "find": "cells = self._search(self._of(jumper, most, close))",
   "replace": "cells = self._search(self._of(jumper, most, close, wide=True))"
  },
  {
   "file": "scripts/spark/breadboard/breadboard_scene.py",
-  "name": "P2029: the count of pieces past the edge is always 0 (test_surface_record.TheRailsAndWiresInsideTest.test_one_pass_runs_wires_5_6_and_9_past_the_edge_and_the_scene_and_the_note_say_so)",
+  "name": "P2029: the count of pieces past the edge is always 0 (test_wire_routing.TheFallbackTest.test_a_walled_end_is_not_drawn_and_the_note_says_so)",
   "find": "return {one.jumper.step: sum(not (inside(a) and inside(b))",
   "replace": "return {one.jumper.step: sum(0 and (inside(a) and inside(b))"
  }

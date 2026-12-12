@@ -5,9 +5,7 @@ each view draws the scene it made.
 
 The grid (`TrackGrid`) has a cell every half a pitch, from the first column and row a. A hole lies on an even cell. A
 track is an odd line: a horizontal track lies half a pitch off a row of holes, a vertical one half a pitch off a column,
-so two wires on two tracks are one pitch apart. A board with a record (P2029) puts its rails where the drawing does,
-and then a rail's row can lie on an odd cell, a track: the leg of a rail hole still lands on a cell one off it, and the
-run it turns onto is a track. The grid reaches past the board on each side (left of column 1, above the top numbers and
+so two wires on two tracks are one pitch apart. The grid reaches past the board on each side (left of column 1, above the top numbers and
 below the bottom ones), so a wire can go round a part that reaches the board's end. On a board with a record it ends
 inside the body first (P2029): a wire with no track inside the body is routed again on the grid that reaches past it, and the
 scene says how many of its pieces lie past the board's edge. A cell within
