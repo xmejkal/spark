@@ -54,7 +54,22 @@ class TheBoardRecordTest(unittest.TestCase):
             cls.record = part_records.load("pololu-4000")
 
     def test_it_reads_the_body_and_the_thickness(self):
-        self.assertEqual(surface_record.SurfaceRecord.of(self.record), ("pololu-4000", 82.1, 53.0, 8.3))
+        self.assertEqual(surface_record.SurfaceRecord.of(self.record), ("pololu-4000", 82.1, 53.0, 8.3, 6.7))
+
+    def test_it_reads_the_rails_place(self):
+        self.assertEqual(surface_record.SurfaceRecord.of(self.record).rails_from_row_mm, 6.7)
+
+    def test_a_record_with_no_rails_mm_gives_none(self):
+        record = {key: value for key, value in self.record.items() if key != "rails_mm"}
+        self.assertIsNone(surface_record.SurfaceRecord.of(record).rails_from_row_mm)
+
+    def test_a_rails_place_of_0_is_refused_with_its_own_code(self):
+        record = copy.deepcopy(self.record)
+        record["rails_mm"]["from_row"] = 0
+        with self.assertRaises(SparkError) as refused:
+            surface_record.SurfaceRecord.of(record)
+        self.assertEqual(refused.exception.code, "surface_record_broken")
+        self.assertIn("rails_mm", refused.exception.fix)
 
     def test_a_record_with_no_physical_gives_no_thickness(self):
         record = {key: value for key, value in self.record.items() if key not in ("physical", "physical_proof")}
