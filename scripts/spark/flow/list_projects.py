@@ -8,7 +8,7 @@ from spark.core.errors import SparkError
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, Operation
 from spark.core.result import OperationResult
 from spark.core.text_guards import printable
-from spark.records import store
+from spark.records import project_view, store
 from spark.records.paths_privacy import paths_privacy
 
 # --- MVP ---
@@ -56,7 +56,7 @@ class ListProjects(Operation):
     """Operation: the store's projects, each with its folder, and the names whose folder is gone. It writes nothing."""
 
     name = "list-projects"
-    summary = "List the person's spark projects by name, with each folder: a name works as `project` in every other tool."
+    summary = "List the person's spark projects by name, with each folder; where a call names its project, a name works as `project`."
     arguments = (COMMON_ARGUMENTS[JSON_DEST],)
     effects = (READS,)
     project_places = ()  # it acts on the store, not on a project
@@ -65,7 +65,7 @@ class ListProjects(Operation):
 
     def run(self, *, outside):
         try:
-            listed = store.projects()
+            listed = project_view.projects_in_view()
         except store.StoreError as broken:  # a StoreError is no SparkError: the runner would crash on it
             raise SparkError("%s", str(broken), code=broken.code)
         found = existing_projects(listed)

@@ -308,10 +308,10 @@ test("Yes previews the question's yes items, Keep writes them, and the drawer as
   buttonOf(p.root, "keep").click();
   await settle();
   expect(p.runner.of("drawer-set").map((c) => c.values)).toEqual([{ items: QUESTION.yes, seen: "" }]);
-  expect(p.root.find("drawer-question")[0].all()[1].textContent).toBe(next.sentence);
+  expect(p.root.find("question")[0].all()[1].textContent).toBe(next.sentence);
   await p.view.preview(next.yes);
   await settle();
   await p.view.keep(p.screen);
   await settle();
-  expect(p.root.find("drawer-question").length).toBe(0);
+  expect(p.root.find("question").length).toBe(0);
 });

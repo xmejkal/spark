@@ -154,7 +154,7 @@ test("app.html holds every data-needs label that NeedsView.paint reads", () => {
   const source = ["needs_view.ts", "part_pictures.ts"].map((name) => readFileSync(join(import.meta.dir, "..", "src", name), "utf8")).join("\n"); // P1690: the picture words moved to part_pictures.ts
   const read = new Set([...source.matchAll(/(?:label\(|words\.|words\[)"(needs[A-Za-z]+)"/g)].map((m) => m[1]));
   const dataName = (key: string) => "data-" + key.replace(/[A-Z]/g, (c) => "-" + c.toLowerCase());
-  for (const key of ["needsPickThis", "needsKeep", "needsNotNow", "needsNoCandidates", "needsFree", "needsHeldBy", "needsPickedFor", "needsHeldHere", "needsToGet", "needsAside", "needsUnsafe", "needsNow", "needsAfter", "needsBusy", "needsNoPicture", "needsUsedIn", "needsWorkFold"]) expect(read.has(key)).toBe(true);
+  for (const key of ["needsPickThis", "needsKeep", "needsNotNow", "needsNoCandidates", "needsFree", "needsHeldBy", "needsPickedFor", "needsHeldHere", "needsToGet", "needsAside", "needsUnsafe", "needsNow", "needsAfter", "needsBusy", "needsNoPicture", "needsUsedIn", "needsWorkFold", "needsOwnedNow", "needsOwnedCount", "needsOwnedYes", "needsOwnedNo", "needsOwnedFew"]) expect(read.has(key)).toBe(true);
   read.delete("needsIn"); // the "in" word is built from Python's `in`: shelf, project, library, catalog (below)
   for (const key of read) expect(html).toContain(dataName(key) + '="');
   for (const where of ["Shelf", "Project", "Library", "Catalog"]) expect(html).toContain(dataName("needsIn" + where) + '="'); // P1769: catalog, which the needs page showed raw
@@ -346,6 +346,15 @@ test("P1831: the label line of a pressable station is a block, 13 px and underli
 // P1889: the 2D / 3D switch in the top row, the 3D stage under the board, and the rule that hides the 2D parts while 3D is on.
 for (const name of ["app.html", "page.html"]) {
   const html = readFileSync(join(import.meta.dir, "..", "shells", name), "utf8");
+  test(`${name}: P1949 the step view group stands after the switch and before its reason, with two buttons and a reason line`, () => {
+    const row = html.match(/<header id="top">([\s\S]*?)<\/header>/)![1];
+    expect(row).toMatch(/<div id="focus" role="group" aria-label="Step view" data-no-veil="[^"]+" hidden>/);
+    expect(row).toMatch(/data-focus="step" aria-pressed="true"[^>]*>This step</);
+    expect(row).toMatch(/data-focus="whole" aria-pressed="false"[^>]*>Whole board</);
+    expect(row.indexOf('id="switch3d"')).toBeLessThan(row.indexOf('id="focus"'));
+    expect(row.indexOf('id="reasonFocus"')).toBeLessThan(row.indexOf('id="reason3d"'));
+    expect(css).toContain('#focus button[aria-disabled="true"], #focus button[aria-disabled="true"]:hover { background: #F6F5F1; color: #9AA0A8; cursor: default; }');
+  });
   test(`${name}: P1889 the top row holds the View switch after the faces, and the stage its tools, caption and no-3D state`, () => {
     const row = html.match(/<header id="top">([\s\S]*?)<\/header>/)![1];
     expect(row.indexOf('id="faces"')).toBeLessThan(row.indexOf('id="switch3d"'));
@@ -372,4 +381,16 @@ test("P1889: with 3D on, the board's 2D parts hide, and the switch shares the fa
   // aria-disabled, never disabled: a greyed 3D stays in the tab order, so a keyboard reaches it and its reason
   expect(css).toContain('#switch3d button[aria-disabled="true"], #switch3d button[aria-disabled="true"]:hover { background: #F6F5F1; color: #9AA0A8; cursor: default; }');
   expect(css).not.toContain("#switch3d button:disabled");
+});
+
+// P1717: the line under the picture for the jumpers not drawn, right under the sheet, hidden until a scene gives its sentence; in 3D it stays, under the canvas.
+for (const name of ["app.html", "page.html"]) {
+  test(`${name}: P1717 the undrawn line is hidden, empty and right under the sheet`, () => {
+    const html = readFileSync(join(import.meta.dir, "..", "shells", name), "utf8");
+    expect(html).toMatch(/<div id="sheet"[^>]*><\/div>\n<p id="undrawn" hidden><\/p>\n/);
+  });
+}
+test("P1717: the undrawn line stays in 3D, after the canvas", () => {
+  expect(css).toContain('body[data-view3d="on"] #undrawn { order: 2; }');
+  expect(css).not.toMatch(/body\[data-view3d="on"\] :is\([^)]*#undrawn/);
 });

@@ -17,6 +17,7 @@ from collections import namedtuple
 from spark.records import board_records
 from spark.records import record_kind
 from spark.sourcing import part_facts, part_records
+from spark.records import project_view
 from spark.records import records_codes
 from spark.records import store
 from spark.core.text_guards import LABEL_MAX, SURROGATE, TAGS_MAX, TEXT_MAX, clean, list_key_problems, printable
@@ -180,7 +181,7 @@ def linkable(project=None):
     """
     found = [(kind, record_id, layer, path) for kind in ("part", "board")
              for record_id, (layer, path) in find_nearest_records(kind, project).items()]
-    for name, folder in store.projects().items():
+    for name, folder in project_view.projects_in_view().items():
         found += [("part", path.stem, name, path) for path in sorted((folder / "parts").glob("*.json"))]
         found += [("board", path.stem, name, path) for path in sorted((folder / "boards").glob("*.json"))
                   if path.name not in board_records.NOT_A_BOARD]
@@ -365,6 +366,11 @@ def plan_set(items, project=None):
     return changes, questions, problems
 
 
+def applied(entries, changes):
+    """The drawer `entries` with each change's `after` laid over its entry, as `apply` would write it (P1124, P1900)."""
+    return dict(entries, **{change["entry"]: change["after"] for change in changes})
+
+
 def apply(changes):
     """Shelve what a new link brought in, then write every entry that changed."""
     for change in changes:
@@ -419,7 +425,9 @@ def listing():
 #: the skipped rows. Every filter but `gone` leaves the gone rows out, unless a search asks or a project still holds the part:
 #: a held part at 0 stays in `all` and `held` (P1869, the PO's delegated choice 1). A search still finds a gone row.
 FILTERS = ("all", "held", "known", "unsure", "skipped", "gone")
-QUESTION_UNSURE = "Do you own %s? Your drawer says “maybe owned”."
+#: The stem of every "do you own it" question (P1900): the drawer's maybe owned, and a pick's part you own none of.
+OWN_QUESTION = "Do you own %s?"
+QUESTION_UNSURE = OWN_QUESTION + " Your drawer says “maybe owned”."
 
 
 class DrawerQuery:

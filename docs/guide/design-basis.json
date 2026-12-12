@@ -729,7 +729,9 @@
     "gloss",
     "needs",
     "needs_picked",
-    "needs_line"
+    "needs_line",
+    "to_get",
+    "to_get_line"
    ],
    "network": false
   },
@@ -854,6 +856,7 @@
     "join_edits",
     "view_box",
     "svg",
+    "undrawn",
     "fingerprint",
     "before_power",
     "history"
@@ -1166,7 +1169,7 @@
    "key": "op:list-projects",
    "op": "list-projects",
    "area": "flow",
-   "summary": "List the person's spark projects by name, with each folder: a name works as `project` in every other tool.",
+   "summary": "List the person's spark projects by name, with each folder; where a call names its project, a name works as `project`.",
    "effects": [],
    "data_keys": [
     "projects",
