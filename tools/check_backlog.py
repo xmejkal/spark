@@ -179,6 +179,14 @@ def stage_of(entry):
     return status
 
 
+def is_open(entry):
+    """
+    Whether a card is open work (P1977): its issue is not closed and its stage is not Done. The one rule that the status,
+    the hook's summary, the wait list, the limits and the pull read; a closed card in Idea is not open.
+    """
+    return not entry["content"].get("closed") and entry.get("status") != "Done"
+
+
 def _marked(bin_items):
     """Copies of the bin's cards marked as its (BIN_BOARD), so a sentence names them `bin #12`; the caller's stay unmarked."""
     return [dict(entry, board=BIN_BOARD) for entry in (bin_items or ())]
@@ -257,7 +265,7 @@ def problems(items, bin_items=()):
     flight, may hold one over its limit while exactly one of the cards it holds is the expedite; Ready, a queue the
     expedite never enters, may not. An epic counts nowhere; a task (a plan's step, a sub-issue of
     its story) rides on its open story and is judged only on its wait — unless it has no open parent story, when it is a card
-    like any other (counts()). A Done card is not judged at all. Where a card stands is stage_of()'s word: a card in a
+    like any other (counts()). A card that is not open (is_open) is not judged at all. Where a card stands is stage_of()'s word: a card in a
     stage the gate does not know, or a board with no Status on any card, is UnknownStage, and nothing is judged (P167).
     `bin_items` is the bin's board, or None when it could not be read (main() says so; nothing is said here). Its cards
     in a working stage that count (counts()) fly in the spark lane (lane_of) — all but a `bench` session, which sits
@@ -273,7 +281,7 @@ def problems(items, bin_items=()):
     bin_cards = _marked(bin_items)
     for entry in [*items, *bin_cards]:
         status = stage_of(entry)  # UnknownStage for a stage the gate does not know: nothing is judged (P167)
-        if status == "Done":
+        if not is_open(entry):
             continue
         # The bin's cards fill none of spark's stages and are asked for no Needed by or slice; the wait is asked of both.
         from_spark = entry.get("board") != BIN_BOARD
@@ -295,10 +303,10 @@ def problems(items, bin_items=()):
                 said.append("%s: on no slice of the story map" % _name(entry))
     # A story and the task riding on it, both labelled, are one rush: the task is counted nowhere itself.
     rushed = [e for e in [*items, *bin_cards]
-              if e.get("status") != "Done" and not rides(e) and EXPEDITE in (e.get("labels") or [])]
+              if is_open(e) and not rides(e) and EXPEDITE in (e.get("labels") or [])]
     # The release holds only the PO's pick (P1837): spark's open cards on its slice, an epic or a riding task aside.
-    unpicked = [e for e in items if e.get("slice") == RELEASE_SLICE and e.get("status") != "Done" and counts(e)
-                and not e["content"].get("closed") and e["content"].get("repo") == "spark"
+    unpicked = [e for e in items if e.get("slice") == RELEASE_SLICE and is_open(e) and counts(e)
+                and e["content"].get("repo") == "spark"
                 and e["content"].get("number") not in RELEASE_CARDS]
     if unpicked:
         said.append(RELEASE_HOLDS % (RELEASE_SLICE, len(unpicked), ", ".join(_ref(e) for e in unpicked)))
@@ -480,10 +488,10 @@ def _gate():
         said = problems(items, bin_items)
     except UnknownStage as unplaced:
         return 0, ["  backlog: could-not-run — %s; the limits were not checked" % unplaced], False, spent
-    summary = "  backlog: %d open, %s" % (sum(1 for e in items if e.get("status") != "Done"),
+    summary = "  backlog: %d open, %s" % (sum(1 for e in items if is_open(e)),
                                          "the limits hold" if not said else "%d problem(s)" % len(said))
     if bin_items is not None:
-        summary += "; the bin: %d open" % sum(1 for e in bin_items if e.get("status") != "Done")
+        summary += "; the bin: %d open" % sum(1 for e in bin_items if is_open(e))
     lines = [summary, *("    " + sentence for sentence in said)]
     if unstaged:
         lines.append("  backlog: " + unstaged)

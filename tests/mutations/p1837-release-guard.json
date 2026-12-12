@@ -1,8 +1,8 @@
 [
  {"file": "tools/check_backlog.py", "name": "P1837: every slice is the release's", "find": "e.get(\"slice\") == RELEASE_SLICE and", "replace": "e.get(\"slice\") != RELEASE_SLICE and"},
- {"file": "tools/check_backlog.py", "name": "P1837: a Done card is judged", "find": " and e.get(\"status\") != \"Done\" and counts(e)", "replace": " and counts(e)"},
- {"file": "tools/check_backlog.py", "name": "P1837: an epic or a riding task is judged", "find": "e.get(\"status\") != \"Done\" and counts(e)\n", "replace": "e.get(\"status\") != \"Done\"\n"},
- {"file": "tools/check_backlog.py", "name": "P1837: a closed card is judged", "find": "and not e[\"content\"].get(\"closed\") and", "replace": "and True and"},
+ {"file": "tools/check_backlog.py", "name": "P1837: a Done card is judged", "find": " and is_open(e) and counts(e)", "replace": " and counts(e)"},
+ {"file": "tools/check_backlog.py", "name": "P1837: an epic or a riding task is judged", "find": "is_open(e) and counts(e)\n", "replace": "is_open(e)\n"},
+ {"file": "tools/check_backlog.py", "name": "P1837: a closed card is judged", "find": "not entry[\"content\"].get(\"closed\") and entry", "replace": "entry"},
  {"file": "tools/check_backlog.py", "name": "P1837: a card of another repository is judged", "find": "and e[\"content\"].get(\"repo\") == \"spark\"\n", "replace": "and True\n"},
  {"file": "tools/check_backlog.py", "name": "P1837: the pick is the outside", "find": "not in RELEASE_CARDS]\n", "replace": "in RELEASE_CARDS]\n"},
  {"file": "tools/check_backlog.py", "name": "P1837: the guard says nothing", "find": "    if unpicked:\n", "replace": "    if False:\n"},
