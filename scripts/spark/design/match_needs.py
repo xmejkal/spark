@@ -59,6 +59,10 @@ class MatchNeeds(AnswerOperation):
                  ANSWER_ARGUMENTS["start"],
                  COMMON_ARGUMENTS[JSON_DEST])
 
+    @classmethod
+    def for_screen(cls, envelope, project):
+        return limits_for_page(envelope)
+
     def build_answer(self, project, matcher, start):
         try:
             chosen = matching.matcher(matcher or needs.MATCHER, "match")

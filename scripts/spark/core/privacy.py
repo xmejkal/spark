@@ -22,6 +22,8 @@ from spark.core.text_guards import printable
 #: What the project folder and a path under the store become. `<store>` is SPARK_HOME, as `docs/guide/agents.md` says.
 PROJECT_PLACEHOLDER, STORE_PLACEHOLDER = "<project>", "<store>"
 SECRET_MASK = "***"
+#: A word that holds a placeholder: `<part>`, `<answers.json>`, `sim/scenarios/<name>.scenario.yaml`.
+PLACEHOLDER = re.compile(r"<[^<>\s][^<>]*>")
 #: A secret shorter than this is not masked: it would mask the same characters wherever they stand, in every line.
 MIN_SECRET = 8
 #: After a path: the next character is no part of a name, so the rule of `/a/b` leaves `/a/bc` and `/a/b.bak` alone,
@@ -36,6 +38,11 @@ MaskRule = namedtuple("MaskRule", "place after replacement")
 #: Value: where a line a person or an agent acts on travels (pastes, runs or opens): the Finding codes whose sentence or
 #: fix holds such a line, and the data keys that hold one.
 Pasted = namedtuple("Pasted", "codes keys", defaults=((), ()))
+
+
+def is_open_placeholder(word):
+    """Whether `word` holds a `<...>` that someone still fills in: any placeholder but the mask's own."""
+    return any(found not in (PROJECT_PLACEHOLDER, STORE_PLACEHOLDER) for found in PLACEHOLDER.findall(word))
 
 
 class PastedLine(str):

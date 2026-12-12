@@ -2068,6 +2068,19 @@ class TheBoardsLimitsNoteTest(unittest.TestCase):
         self.assertNotIn("tactile-button", json.dumps(page))
         self.assertEqual((json.dumps(said, sort_keys=True), "tactile-button" in json.dumps(said["notes"])), (before, True))
 
+    def test_the_page_s_pick_notes_rewrite_whole_tokens_only_P1854(self):
+        """P1854: an id inside a path (`parts/<id>.json`) or inside a name already put in stays as it is."""
+        self.own("lamps", "x-lamp-long", function=[{"does": "indicate", "what": "light"}])
+        self.own("buttons2", "x-button")
+        for part, name in (("x-lamp-long", "the lamp for x-button"), ("x-button", "Big button")):
+            path = self.project / "parts" / (part + ".json")
+            path.write_text(json.dumps(dict(json.loads(path.read_text()), name=name)))
+        said = {"data": {"picks": [{"pick": [{"a": "x-lamp-long"}, {"b": "x-button"}]}]},
+                "notes": [{"subject": "part x-lamp-long for a", "sentence": "see parts/x-button.json and x-button.json, then x-button."}]}
+        self.assertEqual(pick_parts.names_for_page(said, self.project)["notes"],
+                         [{"subject": "part the lamp for x-button for a", "sentence": "see parts/x-button.json and x-button.json, then Big button."}])
+        self.assertEqual(pick_parts.names_for_page({"data": {"picks": [{"pick": []}]}, "notes": said["notes"]}, self.project)["notes"], said["notes"])
+
     def test_a_picked_part_with_a_skip_gets_a_note_and_a_line_in_the_requirements(self):
         # P778 (walk 4 row 28): the pick and --requirements say the display's skip, in the record's words
         self.own_skipped_screen()

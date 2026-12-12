@@ -62,7 +62,7 @@
  {
   "file": "servers/mcp/spark_mcp/policy.py",
   "name": "P1738: a step with a placeholder is pressable (the same test as the dry-only one)",
-  "find": "and not any(self._is_open_placeholder(word) for word in words)",
+  "find": "and not any(is_open_placeholder(word) for word in words)",
   "replace": ""
  },
  {

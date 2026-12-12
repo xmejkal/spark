@@ -174,6 +174,12 @@ class Operation:
         be empty. The base: none."""
         return {}
 
+    @classmethod
+    def for_screen(cls, envelope, project):
+        """This Operation's answer `envelope` for a screen of `project` (P1854): without what a person there cannot use. A frontend that
+        draws screens calls it on its own answer, so the core's answer keeps what Claude and the CLI act on. The base: as it is."""
+        return envelope
+
     def step_refusal(self, values):
         """`(sentence, fix)` for a call whose `values` are not the flow's own step of this Operation (`offer_steps`), or None. The
         frontend that serves one project asks it. The base refuses a value for any dest of `unset_in_step`, which that frontend never takes."""

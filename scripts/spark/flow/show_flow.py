@@ -13,6 +13,7 @@ from spark.flow import deploy_reading, flow_codes, page_words, phase_steps
 from spark.flow.fingerprint import FILES, fingerprint_of
 from spark.flow.flow_reading import FlowReading
 from spark.flow.guide import guide_of
+from spark.flow.offer_steps import needs_instead
 from spark.flow.published_page import PublishedPageStore
 from spark.flow.wired_board import read_wired, with_wired
 from spark.flow.flow_codes import picked_sentence
@@ -25,6 +26,7 @@ from spark.records import store
 from spark.records.brief import Brief
 from spark.records.paths_privacy import paths_privacy
 from spark.core.operation import COMMON_ARGUMENTS, READS, Operation
+from spark.core.privacy import is_open_placeholder
 from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
 from spark.core.renderers import SCRIPTS, copy_line
 from spark.core.result import Finding, NextStep, OperationResult
@@ -295,7 +297,7 @@ comes after it. A deploy ok on the image the project holds now closes the simula
 read them, the firmware is stale, and the next step is check-firmware. A pin that moved keeps its name, so it does not make
 the firmware stale, and spark still says to rewire. A rebuild of the same design keeps the time of the sheet that last changed the list. A check or a board log after it keeps the rewire closed (P1363).
 Each station of data.guide.stations also says its words (P1732): name (its plain name), shown_mark (its mark, never a tick
-for a status that is not ok), word (its status word) and note_says (its note's words, or null) and said (its place and word, for a screen reader). A station after a stale one (note after-stale) shows the stale mark and word, while its phase in data.phases keeps its own status (P1741). data.guide.unbuilt lists the steps spark has not built (PCB and Case: key, name, said). Each station also holds `step` (P1770): the show-layout step on the Wiring station after a fresh, good build, else null, and the needs step on the Needs and Parts stations on every project (P1823, P1257). data.guide.perfboard is the Perfboard station (key, name, place, said, note_says, step): its step is show-layout on the perfboard surface of the layout record, after a fresh, good build. data.guide.now.heading is the NOW box's head, as the page writes it, and data.guide.now.button_says
+for a status that is not ok), word (its status word) and note_says (its note's words, or null) and said (its place and word, for a screen reader). A station after a stale one (note after-stale) shows the stale mark and word, while its phase in data.phases keeps its own status (P1741). data.guide.unbuilt lists the steps spark has not built (PCB and Case: key, name, said). Each station also holds `step` (P1770): the show-layout step on the Wiring station after a fresh, good build, else null, and the needs step on the Needs station on every project (P1823, P1257) and on the Parts station once a need is written; before that its note_says says why (P1854). data.guide.perfboard is the Perfboard station (key, name, place, said, note_says, step): its step is show-layout on the perfboard surface of the layout record, after a fresh, good build. data.guide.now.heading is the NOW box's head, as the page writes it, and data.guide.now.button_says
 is the now sentence for a screen that draws the step's button, or null when the sentence has none. The core speaks to a chat and a terminal, and the
 `--web` page has neither (P1733): data.guide.now.says_on_page is the now sentence in the page's own words (absent where the page has none yet), and
 data.guide.now.heading_on_page its head with no actor. The `--web` server puts each in the place of its key (`host_words.on_page`); the CLI and stdio keep both
@@ -304,6 +306,15 @@ keys beside the chat's words, and so do data.guide.now.design_checks_on_page and
     effects = (READS,)
     data_keys = ("phases", "stands_at", "fingerprint", "guide", "deploy", "name", "title", "stamp", "artifact", "goal")
     privacy_for = staticmethod(privacy_for)
+
+    @classmethod
+    def for_screen(cls, envelope, project):
+        """The `next` step of a pick that still holds a `<part>` is the needs step (P1854): a screen has no line to paste for it."""
+        if not isinstance(envelope.get("next"), list):
+            return envelope
+        return dict(envelope, next=[needs_instead(step) if isinstance(step, dict) and step.get("op") == "pick"
+                                    and any(is_open_placeholder(str(word)) for word in step.get("argv") or []) else step
+                                    for step in envelope["next"]])
 
     def __init__(self, readers=None, scripts=None):
         self.readers = readers or READERS

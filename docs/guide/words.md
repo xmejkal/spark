@@ -238,6 +238,7 @@ Words for a pick in the App ([P1483](https://github.com/xmejkal/spark/issues/211
 | `ImageView` | the page's view of `flash-image`: the before slot, the chips and the bar (P1691) | `GENERIC` | `screens/src/image_view.ts` |
 | `project_places` | an Operation's static dests that a one-project frontend fills; `McpRunPolicy.required_of` reads it (P1691) | the old `REQUIRED_PATHS` list of names | `Operation` |
 | `fills_in` | the classmethod that gives each place's value for a project, and any path derived from its files (`flash-image`'s `files`, `output`); `OneProjectRunPolicy` fills, hides and checks by it (P1691, P1943) | none | `Operation` |
+| `for_screen` | the classmethod that words an answer for a screen, without what a person there cannot use (`match`, `pick`, `show-flow`); a frontend that draws screens calls it, the base gives the answer as it is (P1854) | a choice by Operation name in the frontend | `Operation` |
 | `choices_in` | the classmethod that lists the project's own choices for an argument (`run-scenario`'s scenarios) (P1691) | none | `Operation` |
 | `spark/stages` | the `_meta` key of a listed tool that has `stages`: its rows before it begins, every stage `not tried` (P1700) | none | `spark_mcp.policy` |
 | `/progress` | the route of `--web` (GET, behind the token): `{state: none, running or ended, stages, seconds, started_at, zone, ended_at, result}` of the build the start holds: `seconds` on the server's clock, `ended_at` and the tools/call-shaped `result` once it ended (P1700, PR 3) | none | `spark_mcp.calls.web_progress` |

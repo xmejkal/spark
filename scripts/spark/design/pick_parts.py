@@ -49,7 +49,7 @@ def what_a_pick_wrote(name, listed, history, events, new_keys, dry_run):
 
 
 def names_for_page(envelope, project):
-    """A `pick` answer as a page draws it (P1854): in each note, a picked id is the part's name (`PickPlan.name_of`). A host applies it to its own
+    """A `pick` answer as a page draws it (P1854): in each note, a picked id that stands as a whole token (never inside a path or another name) is the part's name (`PickPlan.name_of`). A host applies it to its own
     answer: the core's notes keep the ids that Claude and the CLI act on."""
     data = envelope.get("data")
     if not isinstance(data, dict) or not data.get("picks") or not envelope.get("notes"):
@@ -57,11 +57,13 @@ def names_for_page(envelope, project):
     plan = needs.PickPlan(project)
     keys = {key for one in data["picks"] for pick in one.get("pick") or [] for key in pick.values()}
     names = {key: plan.name_of(key) for key in keys}
+    if not names:
+        return envelope
+    # one pass, so a name put in is never read again; no `/` or `.json` beside it, so a path keeps its id
+    token = re.compile(r"(?<![\w./-])(%s)(?![\w/-]|\.\w)" % "|".join(map(re.escape, sorted(names, key=len, reverse=True))))
 
     def named(text):
-        for key in sorted(names, key=len, reverse=True):
-            text = re.sub(r"(?<![\w-])%s(?![\w-])" % re.escape(key), lambda _, key=key: names[key], text)
-        return text
+        return token.sub(lambda found: names[found.group(1)], text)
     notes = [dict(note, **{key: named(note[key]) for key in ("subject", "sentence") if isinstance(note.get(key), str)}) for note in envelope["notes"]]
     return dict(envelope, notes=notes)
 
@@ -85,6 +87,10 @@ class PickParts(AnswerOperation):
     project_places = ("project_and_picks",)
     previewed_from = (".spark/needs.json", "store:drawer")  # P1696: the needs and the drawer's entries a pick reserves
     previewed_subject = "The needs or your drawer"
+
+    @classmethod
+    def for_screen(cls, envelope, project):
+        return names_for_page(envelope, project)
 
     def effects_of(self, values):
         return (READS,) if values["dry_run"] else self.effects
