@@ -67,9 +67,9 @@
  },
  {
   "file": "scripts/spark/breadboard/wire_routing.py",
-  "name": "P2029: the fallback is taken first, an inside track is ignored (test_surface_record.TheRailsAndWiresInsideTest.test_one_pass_runs_wires_5_6_and_9_past_the_edge_and_the_scene_and_the_note_say_so)",
+  "name": "P2029: the fallback is taken first, every search reaches past the body and an inside track is ignored (test_surface_record.TheRailsAndWiresInsideTest.test_every_wire_point_lies_inside_the_body_wherever_a_track_inside_is_free_with_every_routing)",
   "find": "cells = self._search(self._of(jumper, most, close))",
-  "replace": "cells = self._search(self._of(jumper, most, close, wide=jumper.step in self.wide))"
+  "replace": "cells = self._search(self._of(jumper, most, close, wide=True))"
  },
  {
   "file": "scripts/spark/breadboard/breadboard_scene.py",
