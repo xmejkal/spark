@@ -37,7 +37,7 @@ on the board's side finds no way to a rail hole's far leg. P2047 must give those
 | 3 | the rail holes keep their old cells while the router rounds px | council item 3 | raised | P2047 #2905 |
 | 4 | `test_breadboard_svg` pins the xiao picture | council item 4 | acted | the pin moved, in the changes below; the picture was looked at in the browser pane (`after3.jpg` in the builder's scratch) |
 | 5 | the other xiao fixtures and the tests that read them may move | council item 5 | acted | `test_flow`, `test_mcp_server`, `test_breadboard_changes`, `test_keep_picture`, `test_make_picture`, `test_xiao_record` run green |
-| 6 | keep the strength of the ring and no_cross checks | council item 6 | raised | the rails do not move here, so `test_wire_routing` keeps main's literals (rail y 196.3) |
+| 6 | keep the strength of the ring and no_cross checks | council item 6 | raised | P2047 #2905, where the rails move: the rails do not move here, so `test_wire_routing` keeps main's literals (rail y 196.3) |
 | 7 | the dashed wires are accepted | council item 7 | acted | on the sheet's router wire 5 is dashed (it bends more than 4 times inside the body; main drew it solid); on one-pass wires 5 and 9 are |
 | 8 | "body", "outline" and `box()` are one thing | council item 8 | acted | `docs/guide/words.md`: the row "outline" says "inside" means strictly within it; a new row "off-board pieces (P2029)" |
 | 9 | P1892's row 23 ("P2029 keeps pills inside") | council item 9 | raised | destination: P2039 [#2896](https://github.com/xmejkal/spark/issues/2896). This PR keeps wires inside the body, not pills: the pill of wire 7 lies below the body (y 209.4) and the view box grows to hold it (257.915 to 324.867 high) |
