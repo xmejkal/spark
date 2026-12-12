@@ -136,10 +136,7 @@ the diagnostics go to stderr, as text for a person. Decide on stdout only: read 
   - a fab package that is not a zip, or a `--circuit` that is missing or not JSON (`check_bom.py`; a package with no
     `bom.csv` exits 2, P693);
   - an `init_project.py --circuit` that is not JSON (it exits 2 with the code `crash`, P1419).
-- Two more crash too:
-  - `check_vendor_pins.py` without `gh`, unless given `--offline` ([P119](https://github.com/xmejkal/spark/issues/53));
-  - `check_physics.py` on a bus named by nets that carries a pull-up, when `i2c_hz` is stated and
-    `i2c_bus_capacitance_pf` is null ([P107](https://github.com/xmejkal/spark/issues/41)).
+- One more crashes too: `check_vendor_pins.py` without `gh`, unless given `--offline` ([P119](https://github.com/xmejkal/spark/issues/53)).
 - `emit_board.py` with the library LED on a board whose file states no `power.io_volts` (the library's XIAO did not
   until P278) is a refusal, not a crash: exit 2, nothing on stdout, and on stderr `cannot emit a board: led-red-5mm asks
   for 5 mA through a series resistor, but the board states no power.io_volts — nothing to compute it from`

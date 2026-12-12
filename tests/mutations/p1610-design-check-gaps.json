@@ -2,7 +2,7 @@
  {
   "file": "scripts/spark/checks/physics_check.py",
   "name": "a series resistor counts as a pull-up",
-  "find": "rules_check.pull_ups_on(board, [net_id] if net_id else [])",
+  "find": "rules_check.pull_ups_on(board, rules_check.nets_for_line(board, line))",
   "replace": "[(n, float(board.named(n).get(\"resistance\") or 0)) for n in board.components_on(line)\n                   if board.named(n) and board.named(n).get(\"ftype\") == \"simple_resistor\"]"
  },
  {

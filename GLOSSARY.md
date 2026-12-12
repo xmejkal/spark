@@ -84,7 +84,7 @@ every part's record skips it, and since P1207 the simulation of a board that Wok
 
 Both reach `check_all` as a `?` line and leave the status where it was. **`needs-measurement`**: a
 real question about the board that needs a number nobody has taken — a rail's current, a pour's
-continuity. **`advisory`**: something the board house will make, but under what it recommends — a
+continuity, the I²C bus speed that the firmware sets. **`advisory`**: something the board house will make, but under what it recommends — a
 0.225 mm ring on a 2 mm-pitch JST PH, over JLCPCB's 0.18 mm minimum and under its 0.25 mm
 recommendation. It was a FAIL until P57, which is how the documented example failed spark's own
 check on a real connector: a recommendation enforced as a limit is a false alarm with a source.

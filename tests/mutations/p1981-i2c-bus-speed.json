@@ -1,0 +1,38 @@
+[
+ {
+  "file": "scripts/spark/checks/physics_check.py",
+  "name": "P1981: the line of a bus that waits for its bus speed is a could-not-run again (test_check_physics ANamedBusWaitsForItsBusSpeedTest, test_check_all AnI2cBoardWithNoBusSpeedIsCheckedTest)",
+  "find": "state it in .spark/rules.json. Then run the design checks again\"\n                % \" and \".join(asks[name] for name in waits_for), severity=NEEDS_MEASUREMENT))",
+  "replace": "state it in .spark/rules.json. Then run the design checks again\"\n                % \" and \".join(asks[name] for name in waits_for), severity=COULD_NOT_RUN))"
+ },
+ {
+  "file": "scripts/spark/checks/physics_check.py",
+  "name": "P1981: the capacitance drops out of what a bus waits for (test_check_physics: a stated bus speed with a null capacitance is the TypeError again)",
+  "find": "(\"physics.i2c_hz\", hertz), (\"physics.i2c_bus_capacitance_pf\", capacitance))",
+  "replace": "(\"physics.i2c_hz\", hertz),)"
+ },
+ {
+  "file": "scripts/spark/checks/physics_check.py",
+  "name": "P1981: a named bus with a null bus speed says nothing (test_check_physics ANamedBusWaitsForItsBusSpeedTest, test_check_all AnI2cBoardWithNoBusSpeedIsCheckedTest e1)",
+  "find": "    elif buses:\n        asks = {",
+  "replace": "    elif False:\n        asks = {"
+ },
+ {
+  "file": "scripts/spark/checks/physics_check.py",
+  "name": "P1981: the rise-time rule reads a line by net name only again (test_check_physics: the pin form of P122, test_check_all AnI2cBoardWithNoBusSpeedIsCheckedTest)",
+  "find": "rules_check.nets_for_line(board, line))  # P122",
+  "replace": "[board.net_named(line)] if board.net_named(line) else [])  # P122"
+ },
+ {
+  "file": "scripts/spark/checks/physics_check.py",
+  "name": "P1981: the rule runs whenever a bus speed is stated, whatever the capacitance (test_check_physics: a null capacitance)",
+  "find": "    if buses and not waits_for:",
+  "replace": "    if buses and hertz:"
+ },
+ {
+  "file": "scripts/spark/checks/physics_check.py",
+  "name": "P1981: an absent capacitance key is no longer taken as 50 pF (test_check_physics: the default of P107)",
+  "find": "physics.get(\"i2c_bus_capacitance_pf\", 50)",
+  "replace": "physics.get(\"i2c_bus_capacitance_pf\")"
+ }
+]
