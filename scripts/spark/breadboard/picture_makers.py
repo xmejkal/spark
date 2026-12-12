@@ -82,15 +82,7 @@ def request_of(record, attrs, family=None):
 def family_of(record, attrs):
     """The `FamilyChoice` of one part, the one rule that the 2D picture and the scene's `parts[].family` (P1889) both read: a record's
     own `family` block ({id, parameters}), or None for a record with none or a broken one; for a part with no record that holds a
-    `value`, the 1/4 W resistor family that spark chose (`assumed`); else None. P1893: it carries the family's `sizes` and
-    `conventions` (`PartFamily.sizes`, `conventions_mm`), read from the families file at each call, or None for a family the file lacks."""
-    choice = _named_family(record, attrs)
-    family = part_families.read_families().get(choice.family) if choice else None
-    return choice._replace(sizes=family.sizes(), conventions=family.conventions_mm()) if family else choice
-
-
-def _named_family(record, attrs):
-    """The `FamilyChoice` that a record's `family` block or a part's `value` names, with no numbers."""
+    `value`, the 1/4 W resistor family that spark chose (`assumed`); else None. It reads no file."""
     if record:
         block = record.get("family") if isinstance(record, dict) else None
         if isinstance(block, dict) and isinstance(block.get("id"), str) and isinstance(block.get("parameters"), dict):
@@ -98,6 +90,19 @@ def _named_family(record, attrs):
         return None
     value = (attrs or {}).get("value")
     return FamilyChoice(FamilyPictureMaker.RESISTOR_FAMILY, {"ohms": value}, assumed=True) if value is not None else None
+
+
+def scene_family_of():
+    """P1893: the scene's family rule, made once per scene (`JsonScene` calls it at each render): `family_of`, and the family's
+    numbers for the 3D shapes (`PartFamily.sizes`, `conventions_mm`) from one read of the families file, or none for a family the
+    file lacks. The 2D picture reads `family_of` alone, so a broken families file stops only the scene here."""
+    families = part_families.read_families()
+
+    def rule(record, attrs):
+        choice = family_of(record, attrs)
+        family = families.get(choice.family) if choice else None
+        return choice._replace(sizes=family.sizes(), conventions=family.conventions_mm()) if family else choice
+    return rule
 
 
 class PartPictureMaker:
@@ -234,7 +239,7 @@ class FeaturesPictureMaker(PartPictureMaker):
 #: Value: which family a part is and its own values (P1467 F1): `family` is the id in data/part-families.json, `parameters` the
 #: values the family's drawing needs, for a circuit's 330 ohm resistor {"ohms": "330"}, and whether spark chose the family for a
 #: part that named none (`assumed`, the 1/4 W resistor of a part with a `value`). P1893: `sizes` and `conventions`, the family's numbers
-#: (`PartFamily.sizes`, `conventions_mm`) that `family_of` fills for the scene's 3D shapes, None when nobody filled them.
+#: (`PartFamily.sizes`, `conventions_mm`) that `scene_family_of` fills for the scene's 3D shapes, None when nobody filled them.
 FamilyChoice = collections.namedtuple("FamilyChoice", "family parameters assumed sizes conventions", defaults=(False, None, None))
 
 

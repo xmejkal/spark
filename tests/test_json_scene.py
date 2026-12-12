@@ -124,14 +124,23 @@ def _picked(family):
 
 
 class ThePartsFamilyTest(unittest.TestCase):
-    """P1889: `parts[].family`, the family the 2D picture draws a part by (`picture_makers.family_of`), for the 3D view's shapes."""
+    """P1889: `parts[].family`, the family the 2D picture draws a part by (`picture_makers.family_of`), for the 3D view's shapes, with its
+    numbers since P1893 (`picture_makers.scene_family_of`)."""
 
     Recorded = collections.namedtuple("Recorded", "id rotate holes covered record attrs")
 
     def scene_part(self, record, attrs=None):
-        from spark.breadboard.picture_makers import family_of
+        from spark.breadboard.picture_makers import scene_family_of
         layout = SceneLayout(LAYOUT.surface, [self.Recorded("P", 0, {"1": A}, [], record, attrs)], [])
-        return JsonScene(lambda hole: [hole.x, 0], family=family_of).render(SURFACE, layout, Steps(), PUT_IN)["parts"][0]
+        return JsonScene(lambda hole: [hole.x, 0], family=scene_family_of).render(SURFACE, layout, Steps(), PUT_IN)["parts"][0]
+
+    def test_the_family_rule_is_made_once_a_scene_for_every_part(self):
+        """P1893 (A1): one read of the families file a scene, not one a part."""
+        from spark.breadboard.picture_makers import scene_family_of
+        made = []
+        layout = SceneLayout(LAYOUT.surface, [self.Recorded(name, 0, {"1": A}, [], None, {"value": "330"}) for name in ("R1", "R2")], [])
+        JsonScene(lambda hole: [hole.x, 0], family=lambda: made.append(1) or scene_family_of()).render(SURFACE, layout, Steps(), PUT_IN)
+        self.assertEqual(made, [1])
 
     def test_the_led_record_s_family_is_the_key(self):
         import json

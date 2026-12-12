@@ -65,7 +65,7 @@ class PerfboardSurfaceKind(SurfaceKind):
         self.planner = planner or PerfboardPlanner()
         self.picture = picture or SvgPerfboardDiagram()
         self.labels = PartLabels(PxLabelMeasure)
-        self.json_scene = JsonScene(lambda hole: [round_px(hole.x), round_px(hole.y)], spotlight=True, family=picture_makers.family_of)
+        self.json_scene = JsonScene(lambda hole: [round_px(hole.x), round_px(hole.y)], spotlight=True, family=picture_makers.scene_family_of)
 
     @classmethod
     def accepts(cls, record):

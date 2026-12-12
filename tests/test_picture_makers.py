@@ -491,18 +491,23 @@ class TheRequestTest(unittest.TestCase):
 
     def test_a_part_with_no_record_and_a_value_asks_for_the_resistor_family_that_spark_chose(self):
         asked = picture_makers.request_of(None, {"value": "330"})
-        self.assertEqual(asked._replace(family=None), PictureRequest(None, "breadboard-top", None, {"value": "330"}, None))
-        self.assertEqual(asked.family[:3], ("resistor-axial-quarter-watt", {"ohms": "330"}, True))
+        self.assertEqual(asked, PictureRequest(None, "breadboard-top", None, {"value": "330"}, picture_makers.FamilyChoice(
+            "resistor-axial-quarter-watt", {"ohms": "330"}, assumed=True)))
         self.assertTrue(asked.family.assumed)
 
-    def test_the_family_carries_its_sizes_and_conventions(self):
-        """P1893: `family_of` fills a family's numbers from the families file, for the scene's `parts[].family`."""
-        choice = picture_makers.family_of(None, {"value": "330"})
+    def test_the_scene_s_rule_carries_the_family_s_sizes_and_conventions(self):
+        """P1893: `scene_family_of` fills a family's numbers from the families file, for the scene's `parts[].family`."""
+        choice = picture_makers.scene_family_of()(None, {"value": "330"})
         self.assertEqual((choice.sizes["body_length_mm"], choice.conventions["band_width_mm"]), (6.3, 0.5))
+        self.assertEqual(picture_makers.scene_family_of()({"family": {"id": "no-such-family", "parameters": {}}}, None),
+                         picture_makers.FamilyChoice("no-such-family", {}, False, None, None))
 
-    def test_a_family_the_file_lacks_carries_no_numbers(self):
-        choice = picture_makers.family_of({"family": {"id": "no-such-family", "parameters": {}}}, None)
-        self.assertEqual(choice, picture_makers.FamilyChoice("no-such-family", {}, False, None, None))
+    def test_a_broken_families_file_stops_the_scene_s_rule_and_never_the_2d_choice(self):
+        """P1893 (A1): `family_of` reads no file; only the scene's rule reads the families."""
+        with mock.patch.object(picture_makers.part_families, "read_families", side_effect=ValueError("broken")):
+            self.assertEqual(picture_makers.family_of(None, {"value": "330"}).sizes, None)
+            with self.assertRaises(ValueError):
+                picture_makers.scene_family_of()
 
     def test_no_value_asks_for_no_family(self):
         for attrs in (None, {}, {"other": "1"}):
@@ -768,9 +773,8 @@ class TheFamilyMakerTest(unittest.TestCase):
         maker = PinMaker()
         part = placed_part("wokwi-resistor")._replace(attrs={"value": "330"})
         MadePartPictures(PictureMakerChain([maker])).picture(part)
-        [asked] = maker.requests
-        self.assertEqual(asked._replace(family=None), PictureRequest(None, "breadboard-top", None, {"value": "330"}, None))
-        self.assertEqual(asked.family[:3], (picture_makers.FamilyPictureMaker.RESISTOR_FAMILY, {"ohms": "330"}, True))
+        self.assertEqual(maker.requests, [PictureRequest(None, "breadboard-top", None, {"value": "330"}, picture_makers.FamilyChoice(
+            picture_makers.FamilyPictureMaker.RESISTOR_FAMILY, {"ohms": "330"}, assumed=True))])
 
 
 if __name__ == "__main__":
