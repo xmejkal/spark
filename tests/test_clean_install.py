@@ -125,7 +125,7 @@ class FakeRun:
         if "-V" in argv:
             return done(0, "Python 3.9.6\n")
         if script == self.fail_at:
-            return done(1, "stopped here")
+            return done(1, "stopped here, next: %s\n" % kwargs["cwd"])  # a child's words hold the scratch path
         project = Path(kwargs["cwd"])
         if script == "tools.py":
             return done(2, SETUP_LINE)
@@ -142,22 +142,22 @@ class FakeRun:
         return done(0, "next: %s\n" % project)
 
 
-def prove(fake, **given):
+def walk_with(fake, **given):
     tree = Path(tempfile.mkdtemp())
     python = given.pop("python", USR_BIN)
-    return clean_install.prove(tree, python, given.pop("path", "/usr/bin:/bin"), run=fake, **given)
+    return clean_install.walk(tree, python, given.pop("path", "/usr/bin:/bin"), run=fake, **given)
 
 
 class TheWalkTest(unittest.TestCase):
     def test_a_walk_where_every_step_met_its_expectation_passed(self):
         fake = FakeRun()
-        result, lines, why, seconds = prove(fake)
+        result, lines, why, seconds = walk_with(fake)
         self.assertEqual((result, len(lines)), (browser_walk.PASSED, len(clean_install.STEPS)), (lines, why))
         self.assertIn("/spark:setup", why)
 
     def test_it_stops_at_the_first_failed_step_names_it_and_runs_nothing_after_it(self):
         fake = FakeRun(fail_at="parts.py")
-        result, lines, why, seconds = prove(fake)
+        result, lines, why, seconds = walk_with(fake)
         self.assertEqual(result, browser_walk.FAILED)
         self.assertIn("needs", why)
         self.assertTrue(lines[-1].startswith("FAIL"))
@@ -166,7 +166,7 @@ class TheWalkTest(unittest.TestCase):
 
     def test_every_step_runs_with_the_walks_own_python_the_clean_env_and_a_timeout(self):
         fake = FakeRun()
-        prove(fake)
+        walk_with(fake)
         steps = [(argv, kwargs) for argv, kwargs in fake.seen if script_of(argv)]
         self.assertEqual(len(steps), len(clean_install.STEPS))
         for argv, kwargs in steps:
@@ -176,16 +176,18 @@ class TheWalkTest(unittest.TestCase):
 
     def test_no_line_and_no_reason_holds_a_scratch_folder(self):
         fake = FakeRun()
-        result, lines, why, seconds = prove(fake)
+        result, lines, why, seconds = walk_with(fake)
         home = fake.seen[0][1]["env"]["HOME"]
         self.assertNotIn(home, "\n".join(lines) + why)
         fake = FakeRun(fail_at="parts.py")
-        result, lines, why, seconds = prove(fake)
-        self.assertNotIn(fake.seen[0][1]["env"]["HOME"], "\n".join(lines) + why)
+        result, lines, why, seconds = walk_with(fake)
+        self.assertIn("<project>", why)  # the child named its folder, and the walk wrote it as <project>
+        for folder in (fake.seen[0][1]["env"]["HOME"], fake.seen[0][1]["cwd"]):
+            self.assertNotIn(str(folder), "\n".join(lines) + why)
 
     def test_the_scratch_folders_are_gone_at_the_end(self):
         fake = FakeRun()
-        prove(fake)
+        walk_with(fake)
         self.assertFalse(Path(fake.seen[0][1]["env"]["HOME"]).exists())
         self.assertFalse(Path(fake.seen[0][1]["cwd"]).exists())
 
@@ -196,14 +198,14 @@ class TheWalkTest(unittest.TestCase):
             if script_of(argv) == "parts.py":
                 raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
             return fake(argv, **kwargs)
-        result, lines, why, seconds = prove(slow_run)
+        result, lines, why, seconds = walk_with(slow_run)
         self.assertEqual(result, browser_walk.FAILED)
         self.assertIn("timed out", why)
         self.assertFalse(Path(fake.seen[0][1]["env"]["HOME"]).exists())
 
     def test_a_python_that_is_no_file_could_not_run(self):
         fake = FakeRun()
-        result, lines, why, seconds = prove(fake, python="/no/such/python")
+        result, lines, why, seconds = walk_with(fake, python="/no/such/python")
         self.assertEqual(result, COULD_NOT_RUN)
         self.assertEqual(fake.seen, [])
 
@@ -212,16 +214,43 @@ class TheWalkTest(unittest.TestCase):
         (folder / "tsci").write_text("#!/bin/sh\n")
         (folder / "tsci").chmod(0o755)
         fake = FakeRun()
-        result, lines, why, seconds = prove(fake, path="%s:/usr/bin:/bin" % folder)
+        result, lines, why, seconds = walk_with(fake, path="%s:/usr/bin:/bin" % folder)
         self.assertEqual(result, COULD_NOT_RUN)
         self.assertIn("board engine", why)
         self.assertEqual(fake.seen, [])
 
     def test_a_network_walk_with_no_npm_or_bun_on_the_path_could_not_run(self):
         fake = FakeRun()
-        result, lines, why, seconds = prove(fake, network=True, path=tempfile.mkdtemp())  # a PATH of an empty folder
+        result, lines, why, seconds = walk_with(fake, network=True, path=tempfile.mkdtemp())  # a PATH of an empty folder
         self.assertEqual(result, COULD_NOT_RUN)
         self.assertEqual(fake.seen, [])
+
+
+class TheWalkSaysWhyTest(unittest.TestCase):
+    def test_a_step_that_fails_on_stderr_alone_gives_its_last_stderr_line_as_the_reason(self):
+        fake = FakeRun()
+
+        def stderr_run(argv, **kwargs):
+            return done(1, "", "spark: no such folder\n") if script_of(argv) == "parts.py" else fake(argv, **kwargs)
+        result, lines, why, seconds = walk_with(stderr_run)
+        self.assertEqual(result, browser_walk.FAILED)
+        self.assertIn("no such folder", why)
+
+    def test_a_venv_that_times_out_is_could_not_run_and_removes_the_folders(self):
+        fake = FakeRun()
+
+        def slow_venv(argv, **kwargs):
+            if "venv" in argv:
+                raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
+            return fake(argv, **kwargs)
+        result, lines, why, seconds = walk_with(slow_venv)
+        self.assertEqual(result, "could-not-run")
+        self.assertIn("timed out", why)
+
+    def test_the_help_prints_its_first_line_once_and_says_network_needs_npm_and_bun(self):
+        said = subprocess.run([sys.executable, str(ROOT / "tools" / "clean_install.py"), "--help"], capture_output=True, text=True).stdout
+        self.assertEqual(said.count("a stranger's first steps, run from an empty home"), 1, said)
+        self.assertIn("needs npm and bun on --path", said)
 
 
 class TheWalkInAChildTest(unittest.TestCase):
@@ -230,7 +259,7 @@ class TheWalkInAChildTest(unittest.TestCase):
                                capture_output=True, text=True, timeout=300)
         return done_, done_.stdout.strip().splitlines()
 
-    def check(self, done_, lines):
+    def assert_walk_passed(self, done_, lines):
         self.assertEqual(done_.returncode, 0, done_.stdout + done_.stderr)
         self.assertTrue(lines[-1].startswith("clean install: "), lines[-1])
         self.assertIn("/spark:setup", lines[-1])
@@ -239,14 +268,14 @@ class TheWalkInAChildTest(unittest.TestCase):
 
     @slow("runs the stranger's eight steps from an empty home, about 3 s")
     def test_the_walk_passes_on_this_tree_and_its_last_line_says_where_the_build_stopped(self):
-        self.check(*self.walk())
+        self.assert_walk_passed(*self.walk())
 
     @slow("the same walk with /usr/bin/python3, the README's oldest Python, about 5 s")
     def test_the_walk_passes_with_the_systems_python_3_9(self):
         found = subprocess.run([USR_BIN, "-c", "import sys; print(sys.version_info[:2] == (3, 9))"], capture_output=True, text=True)
         if found.stdout.strip() != "True":
             self.skipTest("/usr/bin/python3 is not Python 3.9 here, so the README's oldest Python was NOT walked (a skip is not a pass)")
-        self.check(*self.walk("--python", USR_BIN))
+        self.assert_walk_passed(*self.walk("--python", USR_BIN))
 
 
 if __name__ == "__main__":

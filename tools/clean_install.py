@@ -5,7 +5,8 @@ The automatic walk (P1870), the clean-install walk: a stranger's first steps, ru
     python3 tools/clean_install.py                              # walk `git archive HEAD` (about 5 s, offline)
     python3 tools/clean_install.py --python /usr/bin/python3    # with the README's oldest Python (3.9)
     python3 tools/clean_install.py --path /usr/bin:/bin:/opt/homebrew/bin   # with another PATH (default /usr/bin:/bin)
-    python3 tools/clean_install.py --network                    # also run setup's tscircuit install, then the build
+    python3 tools/clean_install.py --network --path /usr/bin:/bin:/opt/homebrew/bin   # setup's tscircuit install, then the build
+                                                                # (needs npm and bun on --path; the default PATH has neither)
 
 The walk runs setup, init, needs, match, pick, init with the board, requirements and the build as child processes, as
 /spark:idea and /spark:build do. Each runs in a new empty project, with an env of HOME, PATH, LANG and TMPDIR only (so no
@@ -61,8 +62,12 @@ def clean_env(home, path):
 
 
 def last_line(done):
-    lines = [line for line in done.stdout.splitlines() if line.strip()]
-    return lines[-1] if lines else ""
+    """The child's last line: of stdout, else of stderr (a child that fails on stderr still says why)."""
+    for text in (done.stdout, done.stderr or ""):
+        lines = [line for line in text.splitlines() if line.strip()]
+        if lines:
+            return lines[-1]
+    return ""
 
 
 def judge_exit(done, where):
@@ -155,7 +160,7 @@ def cause(done):
     return re.split(r"[:—]", build_stages(done)["build"]["detail"])[0].strip()
 
 
-def prove(tree, python, path, network=False, run=subprocess.run):
+def walk(tree, python, path, network=False, run=subprocess.run):
     """Walk the steps in new empty folders and remove them. Returns (result, lines, why, seconds): result PASSED, FAILED or
     COULD_NOT_RUN; lines one per step; why the reason or, for a pass, what the pass is (and is not)."""
     began = time.monotonic()
@@ -172,11 +177,14 @@ def prove(tree, python, path, network=False, run=subprocess.run):
     try:
         (home / "tmp").mkdir()
         (project / "needs.json").write_text(json.dumps(NEEDS))
-        venv = run([python, "-m", "venv", "--without-pip", str(home / "py")], cwd=project, env=env, capture_output=True, text=True, timeout=timeout)
-        if venv.returncode != 0:
-            return COULD_NOT_RUN, [], hide("no bare venv from %s: %s" % (python, last_line(venv) or venv.stderr.strip()), names), time.monotonic() - began
         py = str(home / "py" / "bin" / "python3")
-        version = run([py, "-V"], cwd=project, env=env, capture_output=True, text=True, timeout=timeout)
+        try:
+            venv = run([python, "-m", "venv", "--without-pip", str(home / "py")], cwd=project, env=env, capture_output=True, text=True, timeout=timeout)
+            version = run([py, "-V"], cwd=project, env=env, capture_output=True, text=True, timeout=timeout) if venv.returncode == 0 else None
+        except subprocess.TimeoutExpired:
+            return COULD_NOT_RUN, [], "no bare venv from %s: timed out after %d s" % (python, timeout), time.monotonic() - began
+        if venv.returncode != 0:
+            return COULD_NOT_RUN, [], hide("no bare venv from %s: %s" % (python, last_line(venv)), names), time.monotonic() - began
         for step in STEPS + (NETWORK_STEPS if network else ()):
             argv = [py, "-B", str(Path(tree) / "scripts" / step.argv[0])] + list(step.argv[1:])
             started = time.monotonic()
@@ -199,19 +207,23 @@ def prove(tree, python, path, network=False, run=subprocess.run):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0], epilog=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=__doc__.strip().splitlines()[0], epilog="\n".join(__doc__.strip().splitlines()[1:]), formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--tree", type=Path, help="the tree to walk (default: a `git archive` of HEAD, the tree a stranger clones)")
     parser.add_argument("--python", default=sys.executable, help="the Python the bare venv is made from (default: this one)")
     parser.add_argument("--path", default=DEFAULT_PATH, help="the PATH of every step (default: %s)" % DEFAULT_PATH)
-    parser.add_argument("--network", action="store_true", help="also run setup's tscircuit install into the scratch project, then the build")
+    parser.add_argument("--network", action="store_true", help="also run setup's tscircuit install into the scratch project, then the build (needs npm and bun on --path)")
     given = parser.parse_args(argv)
     archived = None
     try:
         if given.tree is None:
             import check_commit  # noqa: E402  (its archive: one place for `git archive`)
             archived = Path(tempfile.mkdtemp(prefix="clean-install-tree-")).resolve()
-            check_commit.archive(ROOT, "HEAD", archived)
-        result, lines, why, seconds = prove((given.tree or archived).resolve(), given.python, given.path, given.network)
+            try:
+                check_commit.archive(ROOT, "HEAD", archived)
+            except (ValueError, OSError, subprocess.CalledProcessError) as cannot:
+                print("clean install: %s — no `git archive` of HEAD: %s" % (COULD_NOT_RUN, cannot))
+                return EXIT_COULD_NOT_RUN
+        result, lines, why, seconds = walk((given.tree or archived).resolve(), given.python, given.path, given.network)
     finally:
         if archived:
             remove_tree(str(archived))
