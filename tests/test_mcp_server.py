@@ -1505,13 +1505,26 @@ class HttpRoundTripTest(unittest.TestCase):
             return client.request("tools/list")["result"]["tools"], client
 
     def assert_http_lists_the_one_project_s_tools_and_deploy_as_its_dry_run(self, over_http, over_stdio):
-        """P1942, P1943: over HTTP the tools are `HttpPolicy`'s of the start's project: no tool lists `project`, and `deploy` is its dry run alone
-        (`dry_run` const true and required). Stdio lists the same tools, each with `project`."""
+        """P1942, P1943: over HTTP each tool is stdio's less the places the server fills from the start's project: no tool lists `project`, a
+        list place loses its first item, and `deploy` is its dry run alone (`dry_run` const true and required)."""
         def by_name(tools):
             return {tool["name"]: tool for tool in tools}
         http, stdio = by_name(over_http), by_name(over_stdio)
         self.assertEqual(set(http), set(stdio))
-        self.assertEqual(http, by_name(json.loads(json.dumps(calls.listed(calls.HttpPolicy(str(self.project)))))))  # as JSON, as the wire sends it
+        firmware = {"files"} if (Path(self.project) / "firmware").is_dir() else set()  # `files` is filled when the project has firmware/
+        filled = {"build-board": {"requirements", "keep"}, "flash-image": {"project", "output"} | firmware}
+        lists = {"project_and_picks", "project_and_items"}  # the server puts the project as their first item
+        for name, tool in stdio.items():
+            if name == "deploy":
+                continue
+            stdio_places, http_places = tool["inputSchema"]["properties"], http[name]["inputSchema"]["properties"]
+            gone = filled.get(name, {"project"})
+            self.assertEqual({key: value for key, value in http_places.items() if key not in lists},
+                             {key: value for key, value in stdio_places.items() if key not in gone | lists}, name)
+            for key in lists & set(stdio_places):
+                self.assertEqual(http_places[key]["metavar"], stdio_places[key]["metavar"][1:], name)
+            self.assertEqual({key: value for key, value in http[name].items() if key != "inputSchema"},
+                             {key: value for key, value in tool.items() if key != "inputSchema"}, name)
         self.assertFalse([name for name, tool in http.items() if "project" in tool["inputSchema"]["properties"]])
         self.assertIn("project", stdio["show-flow"]["inputSchema"]["properties"])
         schema = http["deploy"]["inputSchema"]
