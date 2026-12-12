@@ -92,6 +92,22 @@ class SetupBoardImageTest(unittest.TestCase):
         (state, text), = rows_of(project_of("firebeetle2-esp32s3", absent(S3)))
         self.assertTrue(text.startswith("firmware-image (micropython-esp32s3) is not installed"), text)
 
+    def test_a_c6_project_with_the_s3_turned_off_names_the_c6_build_not_the_s3(self):
+        project = project_of("xiao-esp32-c6", {S3: {"on": False}, **absent(XIAO)})
+        (state, text), = rows_of(project)
+        self.assertEqual(state, "missing")
+        self.assertIn(XIAO, text)
+        self.assertNotIn(S3, text)
+        self.assertIn(XIAO, names_to_install(project))
+
+    def test_a_c6_project_with_the_c6_build_turned_off_is_an_off_row_naming_it(self):
+        project = project_of("xiao-esp32-c6", {XIAO: {"on": False}})
+        (state, text), = rows_of(project)
+        self.assertEqual(state, "off")
+        self.assertIn(XIAO, text)
+        self.assertNotIn(S3, text)
+        self.assertNotIn(XIAO, names_to_install(project))
+
     def test_a_requirements_file_that_cannot_be_read_is_a_missing_row_with_its_sentence(self):
         project = project_of(None, requirements="{not json")
         (state, text), = rows_of(project)

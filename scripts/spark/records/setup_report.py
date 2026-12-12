@@ -38,12 +38,12 @@ def status(project=None, personal=None):
     named += sorted((name, name) for name, entry in lists["tools"].items()
                     if entry.get("kind") == "mcp" and name not in lists["roles"].values())
     for label, name in named:
-        entry = lists["tools"].get(name, {})
-        if entry.get("on") is False:
-            rows.append(("off", label, off_sentence(name, project, personal)))
+        picked, problem = board_tool(label, lists, project)
+        entry = lists["tools"].get(picked or name, {})
+        if entry.get("on") is False and not problem:  # the off entry is the one the board needs, never the default it replaced
+            rows.append(("off", label, off_sentence(picked or name, project, personal)))
             continue
         try:
-            picked, problem = board_tool(label, lists, project)
             if problem:
                 raise problem
             if entry.get("kind") == "mcp":
