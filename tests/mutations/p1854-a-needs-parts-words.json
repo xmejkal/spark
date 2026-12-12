@@ -2,7 +2,7 @@
  {
   "file": "scripts/spark/flow/guide.py",
   "name": "P1854: the Parts station offers the needs screen with no need (test_flow.TheGuideTest.test_the_parts_station_holds_the_step_of_needs_once_there_is_a_need_P1823_P1854)",
-  "find": "if not listed:  # P1854: no need, nothing to pick",
+  "find": "if not listed:  # P1854: no need, nothing to pick, and the station says why (P1823) unless it has a note of its own",
   "replace": "if False:"
  },
  {
