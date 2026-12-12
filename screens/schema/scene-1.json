@@ -392,6 +392,11 @@
                 "type": "string"
               }
             }
+          },
+          "off_board_pieces": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "A breadboard join's drawn wire: how many of its pieces lie past the board's edge (0 when it runs inside, P2029). A wire runs past the edge only where no track inside the board's outline is free."
           }
         }
       }

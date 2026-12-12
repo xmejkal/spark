@@ -430,7 +430,7 @@ class TheUndrawnWordsTest(unittest.TestCase):
 
         class Undrawn(wire_routing.JumperRouter):
             def route(self, layout, obstacles):
-                # P2029: the sheet's router; one-pass leaves the XIAO's wire 5 with no way inside the body already
+                # P2029: the sheet's router; one-pass runs wire 9 past the board's edge, and the note says so as a third sentence
                 paths = planned_layout.TRACK_ROUTER_OF[planned_layout.DEFAULT_TRACK_ROUTING].route(layout, obstacles)
                 return {step: wire_routing.JumperPath((), 0, wire_routing.NO_WAY) if step in undrawn else path for step, path in paths.items()}
 

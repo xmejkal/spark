@@ -168,12 +168,32 @@ class BreadboardScene(collections.namedtuple("BreadboardScene", "layout marks pa
             numbers = ", ".join(map(str, steps[:-1])) + " and %d" % steps[-1] if len(steps) > 1 else str(steps[0])
             return words[len(steps) > 1] % numbers
 
+    #: P2029: what the note says of a wire that runs past the board's edge, for each such wire, then why.
+    OFF_BOARD_NOTE, OFF_BOARD_WHY = "wire %d runs %d piece%s past the board's edge", ": no track inside"
+
+    def off_board_pieces(self):
+        """{step: the pieces of its drawn path that lie past the board's edge, 0 when none}: a piece with an end that is not
+        strictly inside the outline (P2029). Only a board with a record has an outline, so 0 on any other."""
+        record = self.layout.geometry.surface.record
+        box = self.marks.box()
+
+        def inside(point):
+            return not record or box.left < point[0] < box.right and box.top < point[1] < box.bottom
+
+        return {one.jumper.step: sum(not (inside(a) and inside(b)) for a, b in zip(one.path.points, one.path.points[1:]))
+                for one in self.jumpers}
+
     def wire_notes(self):
-        """The note's sentences of the wires drawn dashed and of the wires not drawn, each by its step's number."""
+        """The note's sentences of the wires drawn dashed, of those not drawn and of those past the board's edge, each by its
+        step's number."""
         said = []
         for fallback, words in ((wire_routing.BENDS, self.DASHED_NOTE), (wire_routing.NO_WAY, self.NOT_DRAWN_NOTE)):
             if one := self._said(fallback, words):
                 said.append(one)
+        past = {step: count for step, count in sorted(self.off_board_pieces().items()) if count}
+        if past:
+            said.append(", ".join(self.OFF_BOARD_NOTE % (step, count, "s" if count > 1 else "") for step, count in past.items())
+                        + self.OFF_BOARD_WHY)
         return said
 
     def undrawn_words(self):

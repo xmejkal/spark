@@ -9,7 +9,8 @@ so two wires on two tracks are one pitch apart. A board with a record (P2029) pu
 and then a rail's row can lie on an odd cell, a track: the leg of a rail hole still lands on a cell one off it, and the
 run it turns onto is a track. The grid reaches past the board on each side (left of column 1, above the top numbers and
 below the bottom ones), so a wire can go round a part that reaches the board's end. On a board with a record it ends
-inside the body instead (P2029): a wire with no way inside is NO_WAY, never drawn off the board. A cell within
+inside the body first (P2029): a wire with no track inside the body is routed again on the grid that reaches past it, and the
+scene says how many of its pieces lie past the board's edge. A cell within
 half a pitch of a part's body or of a printed letter or number is blocked. A run beside a rail's line costs
 `beside_a_line` more.
 
@@ -137,6 +138,7 @@ class TrackGrid:
         reach = (2 * self.OUTER_TRACKS + 1) * self.step
         self.low = self._cells(min(box.left for box in boxes) - reach, min(box.top for box in boxes) - reach, math.floor)
         self.high = self._cells(max(box.right for box in boxes) + reach, max(box.bottom for box in boxes) + reach, math.ceil)
+        self.reach = (self.low, self.high)
         if surface.record:
             self.low = tuple(cell + 1 for cell in self._cells(board.left, board.top, math.floor))
             self.high = tuple(cell - 1 for cell in self._cells(board.right, board.bottom, math.ceil))
@@ -151,12 +153,13 @@ class TrackGrid:
     def point(self, cell):
         return self.x0 + cell[0] * self.step, self.y0 + cell[1] * self.step
 
-    def within(self, cell):
-        u, v = cell
-        return self.low[0] <= u <= self.high[0] and self.low[1] <= v <= self.high[1]
+    def within(self, cell, wide=False):
+        """True when the cell lies on the grid: inside the body on a board with a record, or with `wide` on today's reach."""
+        (low, high), (u, v) = (self.reach if wide else (self.low, self.high)), cell
+        return low[0] <= u <= high[0] and low[1] <= v <= high[1]
 
-    def free(self, cell):
-        return self.within(cell) and cell not in self.blocked and cell not in self.holes
+    def free(self, cell, wide=False):
+        return self.within(cell, wide) and cell not in self.blocked and cell not in self.holes
 
     def beside_a_line(self, cell):
         return cell in self.lines
@@ -290,7 +293,12 @@ class TrackJumperRouter(JumperRouter):
     def routing(self, layout, obstacles, first=(), alone=False):
         """The TrackRouting of one drawing, with the steps in `first` routed before the rest, or only them if `alone`."""
         made = type("Retry", (TrackRouting,), {"first": frozenset(first), "alone": alone}) if first else TrackRouting
-        return made(layout, obstacles, self.weights, rail_crossing=self.rail_crossing, buses=self.buses)
+        routing = made(layout, obstacles, self.weights, rail_crossing=self.rail_crossing, buses=self.buses)
+        left = {step for step, path in routing.paths.items() if path.fallback == NO_WAY}
+        if left and layout.geometry.surface.record:  # P2029: a wire with no track inside the body may run past it, in a second routing
+            made = type("Wide", (made,), {"wide": frozenset(jumper.step for jumper in layout.jumpers)})
+            return made(layout, obstacles, self.weights, rail_crossing=self.rail_crossing, buses=self.buses)
+        return routing
 
     def undrawn_alone(self, layout, obstacles, steps):
         """The steps of `steps` that find no way when only they are routed (the precheck of the retry, P1958)."""
@@ -302,7 +310,7 @@ class TrackJumperRouter(JumperRouter):
 #: `close`: True for a last try, drawn dashed, which may pass within `end_clearance_px` of another jumper's end or run
 #: half a pitch from a wire. `bus`: the key of the bus its jumper is in, else None, and `power`: True for a power or ground
 #: jumper (P1587).
-Search = collections.namedtuple("Search", "step start goal legs most close bus power", defaults=(None, False))
+Search = collections.namedtuple("Search", "step start goal legs most close bus power wide", defaults=(None, False, False))
 
 
 class TrackRouting:
@@ -321,6 +329,7 @@ class TrackRouting:
 
     first = frozenset()  # the steps a retry routes first (P1717); a subclass sets it, so __init__ keeps its 5 parameters
     alone = False  # route only the steps in `first`: the retry's precheck (P1958)
+    wide = frozenset()  # the steps that may run past the body when no track inside is free (P2029), set the same way
 
     def __init__(self, layout, obstacles, weights=None, rail_crossing=False, buses=None):
         self.weights, self.rail_crossing = weights or TrackWeights(), rail_crossing
@@ -344,6 +353,8 @@ class TrackRouting:
         for most, fallback, close in self.weights.tries():
             for jumper in [one for one in order if one.step not in self.paths]:
                 cells = self._search(self._of(jumper, most, close))
+                if not cells and jumper.step in self.wide:  # P2029: no track inside the body, so one past it, as before
+                    cells = self._search(self._of(jumper, most, close, wide=True))
                 if cells:
                     self.paths[jumper.step] = self._taken(jumper, cells, fallback)
         for jumper in order:
@@ -373,10 +384,10 @@ class TrackRouting:
         return {cell for cell, (x, y) in zip(cells, map(self.grid.point, cells))
                 if round_px(abs(x - hole.x) + abs(y - hole.y)) < pitch}
 
-    def _of(self, jumper, most, close):
+    def _of(self, jumper, most, close, wide=False):
         start, goal = self.grid.cell(jumper.one.x, jumper.one.y), self.grid.cell(jumper.other.x, jumper.other.y)
         legs = {(u, v + dv) for u, v in (start, goal) for dv in (1, -1)}
-        return Search(jumper.step, start, goal, legs, most, close, self.bus_of.get(jumper.step), jumper.role in (POWER, GROUND))
+        return Search(jumper.step, start, goal, legs, most, close, self.bus_of.get(jumper.step), jumper.role in (POWER, GROUND), wide)
 
     def _search(self, search):
         """The cells of the best way from the search's start to its goal, else None: `grid_search` takes it under
@@ -466,7 +477,7 @@ class TrackRouting:
         beside no other jumper's end, not next to another run along this axis, and no fifth wire in a band."""
         if cell in search.legs:
             return self._leg_ok(cell, search)
-        return ((self.grid.free(cell) or self._passes_over(cell, axis, search)) and self._clear_of_ends(cell, search)
+        return ((self.grid.free(cell, search.wide) or self._passes_over(cell, axis, search)) and self._clear_of_ends(cell, search)
                 and axis not in self.axes.get(cell, ())
                 and (search.close or axis not in self.near.get(cell, ())) and not self._band_full(cell, axis))
 
@@ -475,7 +486,7 @@ class TrackRouting:
         the end of no jumper (a held hole), and in the column of one of the search's own ends that is a hole of the other
         rail (the first or the last end, whichever order the jumper lists them)."""
         over = self.grid.rail_holes.get(cell)
-        if not (self.rail_crossing and axis == VERTICAL and over and self.grid.within(cell)
+        if not (self.rail_crossing and axis == VERTICAL and over and self.grid.within(cell, search.wide)
                 and cell not in self.grid.blocked and cell not in self.ends):
             return False
         return any(end in self.grid.rail_holes and end[0] == cell[0] and self.grid.rail_holes[end].group != over.group
@@ -498,7 +509,7 @@ class TrackRouting:
     def _leg_ok(self, cell, search):
         """A leg out of a hole may cross this cell: on the grid, on no hole, clear of every body by `leg_clearance_px`,
         beside no other jumper's end, and held by no wire."""
-        return (self.grid.within(cell) and cell not in self.grid.holes
+        return (self.grid.within(cell, search.wide) and cell not in self.grid.holes
                 and not self.grid.touches_a_body(cell, self.weights.leg_clearance_px)
                 and self._clear_of_ends(cell, search) and not self.axes.get(cell) and (search.close or not self.near.get(cell)))
 

@@ -284,13 +284,12 @@ class TheJoinWithNoWayTest(unittest.TestCase):
         """P1717: the line under the picture is the scene's `undrawn` (only with the picture), null when every jumper is drawn; the refusal's
         words, the finding's sentence, stay as they were, because a refused move shows them while it says to pick another hole."""
         steps = sorted(int(one.sentence.split()[4]) for one in self.no_way(self.walled))
-        # P2029: the LED in 12b.j walls in two wires now (5 and 8), one before the rails lay where the drawing puts them
-        said = "Steps %d and %d still give their holes, so wire them from the steps." % tuple(steps)
+        said = "Step %d still gives its two holes, so wire it from the steps." % steps[0]
         with in_store():
             walled = self.kind.scene(self.read, self.walled, False, True)
             plain = self.kind.scene(self.read, self.walled, False, False)
             fresh = self.kind.scene(self.read, self.fresh, False, True)
-        self.assertEqual((len(steps), walled["undrawn"], fresh["undrawn"]), (2, said, None))
+        self.assertEqual((len(steps), walled["undrawn"], fresh["undrawn"]), (1, said, None))
         self.assertNotIn("undrawn", plain)
         self.assertTrue(all("still give" not in one.sentence + one.fix for one in self.no_way(self.walled)))
 

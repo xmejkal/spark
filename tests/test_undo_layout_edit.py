@@ -411,10 +411,9 @@ class TheUndrawnJumperIsSaidTest(unittest.TestCase):
         from spark.layout.layout_edits import LayoutEdits, PartEdit
         self.project = copied("button-light-xiao")
         save(self.project, LayoutEdits({}).with_part("breadboard", "breadboard", PartEdit("LedRed5mm", "A", "12b.j", 0)))
-        code, kept = edit(self.project, "--part", "TactileButton", "--pin", "A", "--hole", "15t.e", "--svg")  # P2029: 15t.e, not 20t.e (which fixes the wire of step 5 now)
+        code, kept = edit(self.project, "--part", "TactileButton", "--pin", "A", "--hole", "20t.e", "--svg")
         self.assertEqual((code, kept["data"]["written"]), (0, True))
-        # P2029: the LED in 12b.j walls in step 5 (D8 to R1), where it walled in step 8 (K to GND) before the rails lay where the drawing puts them
-        self.said = "The plan still holds a problem: the jumper of step 5"
+        self.said = "The plan still holds a problem: the jumper of step 8"
 
     def test_the_undo_and_the_redo_say_the_undrawn_jumper_on_a_dry_run_and_on_a_write(self):
         for verb in ("undo", "redo"):
@@ -422,10 +421,10 @@ class TheUndrawnJumperIsSaidTest(unittest.TestCase):
                 code, answer = step(verb, self.project, "--svg", *argv)
                 self.assertEqual((code, answer["status"]), (0, "ok"), (verb, argv))
                 self.assertIn(self.said, answer["data"]["tell"], (verb, argv))
-                self.assertIn("board D8 to R1 end 1", answer["data"]["tell"], (verb, argv))
+                self.assertIn("LedRed5mm K to GND rail", answer["data"]["tell"], (verb, argv))
                 self.assertIsNone(answer["data"]["fingerprint"], (verb, argv))
                 if not argv:
-                    self.assertEqual([one["tag"] for one in answer["data"]["preview"]["joins"]].count("not drawn"), 2, verb)  # P2029: steps 5 and 8, one before
+                    self.assertEqual([one["tag"] for one in answer["data"]["preview"]["joins"]].count("not drawn"), 1, verb)
             self.assertIn("join_no_way", [one["code"] for one in run_cli(["show", "--project", str(self.project), "--svg"])[1]["problems"]])
 
     def test_a_step_to_a_plan_with_no_problem_keeps_the_plain_tell_though_the_plan_before_has_one(self):

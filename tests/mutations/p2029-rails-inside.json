@@ -58,5 +58,23 @@
   "name": "P2029: the grid ends two cells before the bottom rail's leg (test_surface_record.TheRailsAndWiresInsideTest.test_every_rail_hole_s_leg_reaches_a_track)",
   "find": "tuple(cell - 1 for cell in self._cells(board.right, board.bottom, math.ceil))",
   "replace": "tuple(cell - 3 for cell in self._cells(board.right, board.bottom, math.ceil))"
+ },
+ {
+  "file": "scripts/spark/breadboard/wire_routing.py",
+  "name": "P2029: the fallback is removed, a wire with no track inside the body is refused again (test_surface_record.TheRailsAndWiresInsideTest.test_five_of_the_nine_moves_of_the_led_s_pin_a_keep_their_way)",
+  "find": "        if left and layout.geometry.surface.record:",
+  "replace": "        if False and layout.geometry.surface.record:"
+ },
+ {
+  "file": "scripts/spark/breadboard/wire_routing.py",
+  "name": "P2029: the fallback is taken first, an inside track is ignored (test_surface_record.TheRailsAndWiresInsideTest.test_one_pass_runs_wires_5_6_and_9_past_the_edge_and_the_scene_and_the_note_say_so)",
+  "find": "cells = self._search(self._of(jumper, most, close))",
+  "replace": "cells = self._search(self._of(jumper, most, close, wide=jumper.step in self.wide))"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_scene.py",
+  "name": "P2029: the count of pieces past the edge is always 0 (test_surface_record.TheRailsAndWiresInsideTest.test_one_pass_runs_wires_5_6_and_9_past_the_edge_and_the_scene_and_the_note_say_so)",
+  "find": "return {one.jumper.step: sum(not (inside(a) and inside(b))",
+  "replace": "return {one.jumper.step: sum(0 and (inside(a) and inside(b))"
  }
 ]

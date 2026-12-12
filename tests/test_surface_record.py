@@ -19,6 +19,8 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import suite_temp  # noqa: E402,F401
 import test_wire_routing  # noqa: E402
+from test_edit_layout import copied, run_cli  # noqa: E402
+from test_hole_and_step import edit_pin_a  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -163,13 +165,28 @@ class TheRailsAndWiresInsideTest(unittest.TestCase):
                          json.loads((ROOT / "data" / "breadboards.json").read_text())["full"]["rails_y"])
         self.assertLessEqual(routing.grid.low[0], -5)
 
-    def test_every_wire_point_lies_inside_the_body_with_every_routing(self):
-        # the points, not the stroke: a point strictly inside can still have its 2 px under-stroke reach 0.45 px past the edge
-        for member, routing in self.routings.items():
-            for step, path in routing.paths.items():
-                for x, y in path.points:
-                    with self.subTest(member=member, step=step, point=(x, y)):
-                        self.assertTrue(self.box.left < x < self.box.right and self.box.top < y < self.box.bottom)
+    def test_every_wire_point_lies_inside_the_body_wherever_a_track_inside_is_free_with_every_routing(self):
+        # the points, not the stroke: a point strictly inside can still have its 2 px under-stroke reach 0.45 px past the edge.
+        # A wire with a point outside is one the scene counts in `off_board_pieces`, and no other
+        for member in planned_layout.TRACK_ROUTINGS:
+            scene = planned_layout.scene_maker_for(member).make(self.layout)
+            past = scene.off_board_pieces()
+            for one in scene.jumpers:
+                outside = [(x, y) for x, y in one.path.points
+                           if not (self.box.left < x < self.box.right and self.box.top < y < self.box.bottom)]
+                with self.subTest(member=member, step=one.jumper.step):
+                    self.assertEqual(bool(outside), past[one.jumper.step] > 0)
+                    self.assertGreaterEqual(past[one.jumper.step], 0)
+                    if member != planned_layout.ONE_PASS:
+                        self.assertEqual(outside, [])  # the sheet's rail-crossing finds a track inside for every wire
+
+    def test_one_pass_runs_wires_5_6_and_9_past_the_edge_and_the_scene_and_the_note_say_so(self):
+        scene = planned_layout.scene_maker_for(planned_layout.ONE_PASS).make(self.layout)
+        past = scene.off_board_pieces()
+        self.assertEqual({step: bool(count) for step, count in past.items()}, {5: True, 6: True, 7: False, 8: False, 9: True})
+        self.assertTrue(any("runs %d piece" % past[6] in note and "past the board's edge: no track inside" in note
+                            for note in scene.wire_notes()), scene.wire_notes())
+        self.assertEqual(set(planned_layout.scene_maker_for(planned_layout.DEFAULT_TRACK_ROUTING).make(self.layout).off_board_pieces().values()), {0})
 
     def test_no_wire_covers_a_rail_s_line(self):
         reach = wire_pills.WIRE_SIZES_PX.under_stroke / 2 + board_marks.BoardPalette.load().sizes["rail_line"] / 2
@@ -195,12 +212,29 @@ class TheRailsAndWiresInsideTest(unittest.TestCase):
                             if len(path.points) > 2:
                                 self.assertEqual(routing.grid.cell(*corner[0])[1] % 2, 1)
 
-    def test_a_wire_with_no_way_inside_is_not_drawn_and_named(self):
-        scene = planned_layout.scene_maker_for(planned_layout.ONE_PASS).make(self.layout)
-        paths = {one.jumper.step: one.path for one in scene.jumpers}
-        self.assertEqual((paths[5].fallback, paths[5].points), (wire_routing.NO_WAY, ()))
-        found = breadboard_kind.NoWayJumpers(scene).findings()
-        self.assertEqual([finding.code for finding in found], ["join_no_way"])
+    def test_no_wire_goes_undrawn_that_main_draws(self):
+        for member in planned_layout.TRACK_ROUTINGS:
+            scene = planned_layout.scene_maker_for(member).make(self.layout)
+            with self.subTest(member=member):
+                self.assertEqual(breadboard_kind.NoWayJumpers(scene).findings(), [])
+                self.assertEqual({one.path.fallback for one in scene.jumpers} & {wire_routing.NO_WAY}, set())
+
+    #: The nine holes where the LED's pin A was checked for pills and captions (test_wire_pills). Five keep their way. In four a
+    #: rail wire has no way: a rail's pair (2.54 mm) leaves no track between its two rows, so a wire that cannot come to the
+    #: rail's hole from the board's side has none; a way between the holes or across a rail's line is P2047 (#2905).
+    KEPT = ("9b.f", "10b.f", "11b.f", "11b.i", "17t.c")
+    REFUSED = ("19t.a", "11t.a", "17t.b", "19t.b")
+
+    def test_five_of_the_nine_moves_of_the_led_s_pin_a_keep_their_way(self):
+        for hole in self.KEPT:
+            with self.subTest(hole):
+                self.assertEqual(edit_pin_a(copied("button-light-xiao"), hole), 0)  # a copy each, as test_wire_pills moves it
+
+    def test_four_of_the_nine_are_still_refused_with_join_no_way_until_p2047(self):
+        for hole in self.REFUSED:
+            with self.subTest(hole):
+                code, answer = run_cli(["edit", "--project", str(copied("button-light-xiao")), "--part", "LedRed5mm", "--pin", "A", "--hole", hole])
+                self.assertEqual((code, [one["code"] for one in answer["problems"]]), (1, ["join_no_way"]))
 
     def test_the_grid_ends_one_cell_inside_the_body(self):
         grid = self.routings[planned_layout.ONE_PASS].grid

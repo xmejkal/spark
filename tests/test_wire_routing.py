@@ -99,8 +99,7 @@ class TheRoutesTest(unittest.TestCase):
     def each_path(self):
         for fixture, (layout, bodies, routing) in self.routed.items():
             for jumper in layout.jumpers:
-                if routing.paths[jumper.step].fallback != wire_routing.NO_WAY:  # P2029: a wire with no way inside the body has no points
-                    yield fixture, layout, bodies, jumper, routing.paths[jumper.step]
+                yield fixture, layout, bodies, jumper, routing.paths[jumper.step]
 
     def test_every_jumper_has_a_path_or_a_fallback(self):
         for fixture, (layout, _, routing) in self.routed.items():
@@ -226,10 +225,10 @@ class TheRoutesTest(unittest.TestCase):
         # before P953 PR 3 its wire 7 (board GND to the LED's K row) was dashed: its end lay between a body and another
         # end. Now board GND, the LED's K and the button's B each run to the bottom - rail, and every wire keeps the rules.
         _, _, routing = self.routed["button-light-xiao"]
-        # P2029: the rails lie where the drawing puts them and the grid ends inside the body, so the two tracks between row j
-        # and its rail leave wires 5 and 6 no way inside (the sheet's retry and rail-crossing draw them, dashed); 7 and 8 stay solid
+        # P2029: the rails lie where the drawing puts them and the grid ends inside the body first, so wires 5 and 6 need
+        # more than 4 bends to find a track inside (a wire with none runs past the edge: its fallback is still "bends")
         self.assertEqual({step: path.fallback for step, path in routing.paths.items()},
-                         {5: "no_way", 6: "no_way", 7: "", 8: "", 9: "bends"})
+                         {5: "bends", 6: "bends", 7: "", 8: "", 9: ""})
 
     def test_the_other_fixtures_results_are_pinned(self):
         # each dashed wire's end lies between bodies or other ends, where 4 bends do not reach it
@@ -251,10 +250,10 @@ class TheRoutesTest(unittest.TestCase):
     def test_each_fixture_s_searches_take_their_pinned_states(self):
         # the states the searches took, in place of seconds: the walk's 233824 on 2026-11-20, 133191 on 2026-11-28
         # (P1351). P1356: each fixture's, pinned before the search moves (the design's PR 15). P1892: the XIAO's 20111 became
-        # 20983 when the half board took its record's body and its numbers moved inside it. P2029: 18910, the rails moved to the
-        # drawing's place and the grid ends inside the body
+        # 20983 when the half board took its record's body and its numbers moved inside it. P2029: 44005, the rails moved and each
+        # wire is searched inside the body first, then past it
         self.assertEqual({fixture: routing.expanded for fixture, (_, _, routing) in self.routed.items()},
-                         {"walk-c6": 133191, "button-light-xiao": 18910, "button-light": 12497, "epaper": 241253,
+                         {"walk-c6": 133191, "button-light-xiao": 44005, "button-light": 12497, "epaper": 241253,
                           "wake-button": 412})
 
 
@@ -264,7 +263,7 @@ class TheNumbersTest(unittest.TestCase):
 
     NUMBERS = {
         "walk-c6": ((54, 8, [7, 10, 11], 6019), 133191),
-        "button-light-xiao": ((14, 6, [9], 594), 18910),  # P2029: (20, 4, [], 1324) and 20983 before the rails moved and the grid ended inside the body (P1892: 1344 px and 20111 states before the half board stood for its record)
+        "button-light-xiao": ((28, 8, [5, 6], 1420), 44005),  # P2029: (20, 4, [], 1324) and 20983 before the rails moved; P1892: 1344 px and 20111 states before the half board stood for its record
         "button-light": ((20, 4, [], 970), 12497),
         "epaper": ((52, 8, [5, 6, 11, 12], 4061), 241253),
         "wake-button": ((16, 4, [], 643), 412),
@@ -347,8 +346,9 @@ class TheWeightsTest(unittest.TestCase):
     def test_a_routing_stops_each_search_at_its_own_budget(self):
         # 5 jumpers, 3 tries each, each stopped after its one state
         routing = self.routing(wire_routing.TrackWeights(budget=1))
+        # P2029: a jumper with no way is searched again past the body, so 30 searches of one state each
         self.assertEqual((routing.expanded, routing.cut_short, {path.fallback for path in routing.paths.values()}),
-                         (15, 15, {"no_way"}))
+                         (30, 30, {"no_way"}))
 
     def test_the_rings_read_the_routing_s_own_clearance(self):
         # at 7.0 px the diagonal cells (6.79 px) join the 4 plus cells, on every on-grid end of the FireBeetle board
@@ -442,10 +442,11 @@ class TheFallbackTest(unittest.TestCase):
         self.assertEqual((len(group.findall("svg:path", NS)), len(group.findall("svg:circle", NS))), (0, 2))
         # P953 PR 4b: a note line is found by its class, in the grid text's grey
         notes = [text.text for text in root.iter("{http://www.w3.org/2000/svg}text") if text.get("class") == "note"]
-        # P953 PR 3: the XIAO had no dashed wire (its 7 was), so the note named only the walled wire. P2029: with the rails
-        # at the drawing's place and the grid inside the body, wire 9 is dashed and wire 6 has no way either, in two lines
-        self.assertEqual(notes, ["wire 9 bends more than 4 times to go around the parts and is drawn dashed, wires 5 and 6 find",
-                                 "no way around the parts and are not drawn"])
+        # P953 PR 3: the XIAO has no dashed wire now (its 7 was), so the note names only the walled wire
+        # P2029: wire 6 is dashed, and wires 6 and 9 run past the board's edge where no track is inside: the note says each
+        self.assertEqual(notes, ["wire 6 bends more than 4 times to go around the parts and is drawn dashed, wire 5 finds no way",
+                                 "around the parts and is not drawn, wire 6 runs 3 pieces past the board's edge, wire 9 runs 3",
+                                 "pieces past the board's edge: no track inside"])
 
     def test_a_dashed_wire_is_dashed_in_its_colour_only(self):
         # P953 PR 3: the XIAO has no dashed wire now (its 7 was), so the walk's dashed wire 7 (P1351: wire 6 is solid now) and its solid wire 3
@@ -596,7 +597,7 @@ class TheRailCrossingTest(unittest.TestCase):
     #: Each fixture: the hash of the one-pass paths (main's, measured on origin/main d8a22fbe), the bends and the dashed
     #: wires with the member off and on, and the states the searches took with it on.
     TABLE = {"walk-c6": ("86a62f9371f5", (54, 3), (50, 3), 134015),
-             "button-light-xiao": ("89067c0ec172", (14, 3), (24, 2), 11254),  # P2029: 243f220fd6f0, (20, 0), (18, 0) and 16997 before the rails moved (P1892: 72fee7855f89 and 16161 before the record)
+             "button-light-xiao": ("38f7b37f88a7", (28, 2), (24, 2), 11254),  # P2029: 243f220fd6f0, (20, 0), (18, 0) and 16997 before the rails moved; P1892: 72fee7855f89 and 16161 before the record
              "button-light": ("7e5aa4efc6a8", (20, 0), (16, 0), 12487),
              "epaper": ("285bcba6ec54", (52, 4), (48, 4), 242696),
              "wake-button": ("6562b17c1914", (16, 0), (12, 0), 395)}
@@ -695,10 +696,12 @@ class TheRailCrossingTest(unittest.TestCase):
         for fixture, (layout, _, routing) in self.on.items():
             rails = {hole.name for hole in layout.geometry.surface.holes if hole.group in layout.geometry.surface.rails}
             for jumper in layout.jumpers:
-                if rails & {jumper.one.name, jumper.other.name} or self.off[fixture][2].paths[jumper.step].fallback == wire_routing.NO_WAY:
-                    continue  # P2029: a wire that the off member leaves undrawn has no shape to keep
+                if rails & {jumper.one.name, jumper.other.name}:
+                    continue
                 with self.subTest(fixture=fixture, step=jumper.step):
-                    self.assertEqual(shape(routing.paths[jumper.step]), shape(self.off[fixture][2].paths[jumper.step]))
+                    off = shape(self.off[fixture][2].paths[jumper.step])
+                    # P2029: the XIAO's wire 6 has 6 bends with the member on and 8 off, both dashed: never more, never a new dash
+                    self.assertEqual((shape(routing.paths[jumper.step])[1], shape(routing.paths[jumper.step])[0] <= off[0]), (off[1], True))
 
     def open_cell(self, rail_crossing=True, held=False):
         """(routing, the cell of the walk's bp.7, wire 8's search): the walk with wire 8 to bn.7, a wire 99 that ends on bp.7
@@ -1076,8 +1079,6 @@ class TheRetryTest(unittest.TestCase):
     def test_a_layout_with_nothing_undrawn_routes_once(self):
         for fixture in FIXTURES:
             layout, bodies, routing = routed(fixture)
-            if any(path.fallback == wire_routing.NO_WAY for path in routing.paths.values()):
-                continue  # P2029: the XIAO's wires 5 and 6 have no way inside the body, so it is not such a layout
             router = CountingRouter()
             with self.subTest(fixture=fixture):
                 self.assertEqual(router.route(layout, _obstacles(layout, bodies)), routing.paths)
@@ -1086,7 +1087,7 @@ class TheRetryTest(unittest.TestCase):
     def test_a_jumper_with_no_way_even_alone_gets_no_retry(self):
         """P1958: a wall round a jumper's own end (the walled end of TheFallbackTest): routed alone it finds no way, so no
         retry runs, the step stays undrawn and the paths are the first routing's."""
-        layout, bodies, _ = routed("button-light")  # P2029: the XIAO's wire 6 has no way inside the body either, so a retry draws it
+        layout, bodies, _ = routed("button-light-xiao")
         jumper = next(one for one in layout.jumpers if one.step == 5)
         wall = BodyBox(jumper.other.x - 12, jumper.other.y - 12, jumper.other.x + 12, jumper.other.y + 12)
         obstacles, router = _obstacles(layout, bodies + [wall]), CountingRouter()
