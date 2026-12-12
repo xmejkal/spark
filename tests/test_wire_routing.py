@@ -247,9 +247,10 @@ class TheRoutesTest(unittest.TestCase):
 
     def test_each_fixture_s_searches_take_their_pinned_states(self):
         # the states the searches took, in place of seconds: the walk's 233824 on 2026-11-20, 133191 on 2026-11-28
-        # (P1351). P1356: each fixture's, pinned before the search moves (the design's PR 15)
+        # (P1351). P1356: each fixture's, pinned before the search moves (the design's PR 15). P1892: the XIAO's 20111 became
+        # 20983 when the half board took its record's body and its numbers moved inside it
         self.assertEqual({fixture: routing.expanded for fixture, (_, _, routing) in self.routed.items()},
-                         {"walk-c6": 133191, "button-light-xiao": 20111, "button-light": 12497, "epaper": 241253,
+                         {"walk-c6": 133191, "button-light-xiao": 20983, "button-light": 12497, "epaper": 241253,
                           "wake-button": 412})
 
 
@@ -259,7 +260,7 @@ class TheNumbersTest(unittest.TestCase):
 
     NUMBERS = {
         "walk-c6": ((54, 8, [7, 10, 11], 6019), 133191),
-        "button-light-xiao": ((20, 4, [], 1344), 20111),
+        "button-light-xiao": ((20, 4, [], 1324), 20983),  # P1892: 1344 px and 20111 states before the half board stood for its record
         "button-light": ((20, 4, [], 970), 12497),
         "epaper": ((52, 8, [5, 6, 11, 12], 4061), 241253),
         "wake-button": ((16, 4, [], 643), 412),
@@ -588,7 +589,7 @@ class TheRailCrossingTest(unittest.TestCase):
     #: Each fixture: the hash of the one-pass paths (main's, measured on origin/main d8a22fbe), the bends and the dashed
     #: wires with the member off and on, and the states the searches took with it on.
     TABLE = {"walk-c6": ("86a62f9371f5", (54, 3), (50, 3), 134015),
-             "button-light-xiao": ("72fee7855f89", (20, 0), (18, 0), 16161),
+             "button-light-xiao": ("243f220fd6f0", (20, 0), (18, 0), 16997),  # P1892: 72fee7855f89 and 16161 before the record
              "button-light": ("7e5aa4efc6a8", (20, 0), (16, 0), 12487),
              "epaper": ("285bcba6ec54", (52, 4), (48, 4), 242696),
              "wake-button": ("6562b17c1914", (16, 0), (12, 0), 395)}
