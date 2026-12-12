@@ -18,6 +18,7 @@ export interface Board3d {
   size: [number, number]; // mm: the scene's view_box, with the picture's white margin
   origin: [number, number]; // px, the view_box's corner
   thickness: number | null; // mm, the scene's surface.thickness_mm. Null: no record holds it, so the board lies flat
+  outline: [number, number, number, number] | null; // mm from the plate's corner: the body [left, top, width, height] (P1892), null with no record
   parts: Part3d[];
 }
 
@@ -63,6 +64,10 @@ const captionsOf = (svg: string): Map<string, string> =>
     return id ? [[id, words.replace(/&(amp|lt|gt|quot|apos);/g, (_, name: string) => ENTITIES[name])] as [string, string]] : [];
   }));
 
+// The body's outline in mm from the plate's corner (x, y), from the scene's px.
+const outlineMm = ([ox, oy, ow, oh]: [number, number, number, number], x: number, y: number): [number, number, number, number] =>
+  [(ox - x) / PX_PER_MM, (oy - y) / PX_PER_MM, ow / PX_PER_MM, oh / PX_PER_MM];
+
 // The board that the 3D view draws, or null for a scene that it does not draw: not a breadboard, or no view_box, holes or picture.
 export function board3dOf(scene: Scene): Board3d | null {
   if (scene.surface.kind !== "breadboard" || !scene.view_box || !scene.holes || !scene.svg) return null;
@@ -81,7 +86,8 @@ export function board3dOf(scene: Scene): Board3d | null {
     look: part.pins.length >= 2 ? lookOf(part.family) : null, // a shape stands on two pins or more
     assumed: part.family?.assumed === true,
   }));
-  return { size: [w / PX_PER_MM, h / PX_PER_MM], origin: [x, y], thickness: scene.surface.thickness_mm, parts };
+  const body = scene.surface.outline;
+  return { size: [w / PX_PER_MM, h / PX_PER_MM], origin: [x, y], thickness: scene.surface.thickness_mm, parts, outline: body && outlineMm(body, x, y) };
 }
 
 // What the 3D view shows at step n (P1948): the same parts and jumpers as the 2D view (player.ts, the one walk), and the step's spotlight as the
