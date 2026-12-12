@@ -42,6 +42,11 @@ class TheTactileButtonFamilyTest(unittest.TestCase):
     def test_the_joined_pins_are_4_3_and_2_1(self):
         self.assertEqual(part_families.read_families()[BUTTON].fact("joined_pins"), [["1", "2"], ["3", "4"]])
 
+    def test_its_heights_are_the_b3f_1000_s_side_view(self):
+        """P1893: the 3D view stands the button on these: the plunger's top 4.3 and the body's top 3.4 above the seat."""
+        family = part_families.read_families()[BUTTON]
+        self.assertEqual([family.fact(name) for name in ("height_mm", "body_height_mm")], [4.3, 3.4])
+
 
 class TheButtonRecordsPicturePinsTest(unittest.TestCase):
     """The record's `picture_pin_names` sends each pair that the datasheet joins to a pair that Wokwi's part joins."""
@@ -101,6 +106,10 @@ class TheLedFamilyTest(unittest.TestCase):
         facts = [self.FAMILY.fact(name) for name in ("lens_diameter_mm", "flange_diameter_mm", "lead_spacing_mm", "lead_size_mm")]
         self.assertEqual(facts, [5.0, 5.9, 2.54, 0.5])
         self.assertEqual((self.FAMILY.drawing, sorted(self.FAMILY.parameters)), ("round-led", ["lens_color"]))
+
+    def test_its_heights_are_the_side_view_s(self):
+        """P1893: the 3D view stands the LED on these: 8.6 from the flange's back to the lens's top, the flange 1.0 thick."""
+        self.assertEqual([self.FAMILY.fact(name) for name in ("height_mm", "flange_thickness_mm")], [8.6, 1.0])
 
     def test_the_flat_is_on_the_cathode_and_unverified_with_its_reason(self):
         flat = self.FAMILY.facts["flat_side"]
