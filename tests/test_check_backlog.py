@@ -717,14 +717,16 @@ class TheBacklogCheckTest(unittest.TestCase):
         items = [item(1, "Build"), item(2, "Build"), item(9, "Build", labels=("task",), parent=1), item(8, "Done", labels=("task",))]
         run, asked = gh_pages(items)
         code, printed = self.said(run)
-        self.assertEqual((code, printed), (0, "  backlog: 3 open, the limits hold; the bin: 0 open\n"))
+        self.assertEqual((code, printed), (0, "  backlog: 3 open, the limits hold; the bin: 0 open\n"
+                                              "  backlog: the board read cost 3 GraphQL points in 3 calls; 3,997 of 5,000 left this hour\n"))
         self.assertEqual(len(asked), 3)
         self.assertEqual(boards_asked(asked), [(2, None), (1, None)])
 
     def test_main_counts_no_closed_card_as_open(self):
         items = [item(2, "Idea", closed=True), item(1, "Build"), item(3, "Idea", closed=True)]
         code, printed = self.said(gh_pages(items, bin_cards=[item(4, "Idea", closed=True)])[0])
-        self.assertEqual((code, printed), (0, "  backlog: 1 open, the limits hold; the bin: 0 open\n"))
+        self.assertEqual((code, printed), (0, "  backlog: 1 open, the limits hold; the bin: 0 open\n"
+                                              "  backlog: the board read cost 3 GraphQL points in 3 calls; 3,997 of 5,000 left this hour\n"))
 
     def test_main_counts_a_task_with_no_parent_story_as_a_card(self):
         items = [item(n, "Build") for n in range(1, 6)] + [item(9, "Build", labels=("task",))]
@@ -884,7 +886,7 @@ class TheWholeBoardTest(unittest.TestCase):
     `after` the last page's cursor, until hasNextPage is false — 50 pages at most — and a board whose pages held fewer
     items than its totalCount, or whose items held no issue, is a partial read: could-not-run, said with the numbers,
     never "the limits hold". The bin's board the same way, as the bin's unread line. A draft or a pull request is no
-    card. What the read cost is said when it was more than 50 points or the look was not whole. The numbers here are
+    card. What the read cost is said on every run (P1987). The numbers here are
     written out, never read from the module (W2).
     """
 
@@ -896,13 +898,15 @@ class TheWholeBoardTest(unittest.TestCase):
     def test_a_board_of_101_items_is_read_whole_in_two_pages(self):
         run, asked = gh_pages([item(n, "Idea") for n in range(1, 102)])
         code, printed = self.said(run)
-        self.assertEqual((code, printed), (0, "  backlog: 101 open, the limits hold; the bin: 0 open\n"))
+        self.assertEqual((code, printed), (0, "  backlog: 101 open, the limits hold; the bin: 0 open\n"
+                                              "  backlog: the board read cost 4 GraphQL points in 4 calls; 3,996 of 5,000 left this hour\n"))
         self.assertEqual(boards_asked(asked), [(2, None), (2, "100"), (1, None)])
 
     def test_a_board_of_692_items_is_read_whole_in_seven_pages_and_the_bin_s_of_101_in_two(self):
         run, asked = gh_pages([item(n, "Idea") for n in range(1, 693)], [item(n, "Idea") for n in range(1, 102)])
         code, printed = self.said(run)
-        self.assertEqual((code, printed), (0, "  backlog: 692 open, the limits hold; the bin: 101 open\n"))
+        self.assertEqual((code, printed), (0, "  backlog: 692 open, the limits hold; the bin: 101 open\n"
+                                              "  backlog: the board read cost 10 GraphQL points in 10 calls; 3,990 of 5,000 left this hour\n"))
         self.assertEqual(boards_asked(asked), [(2, None), (2, "100"), (2, "200"), (2, "300"), (2, "400"), (2, "500"),
                                                (2, "600"), (1, None), (1, "100")])
 
@@ -935,7 +939,8 @@ class TheWholeBoardTest(unittest.TestCase):
     def test_a_draft_or_a_pull_request_is_no_card_and_no_short_read(self):
         # A draft in Build would make Build hold six; it is no backlog item, so the limits hold (P811).
         code, printed = self.said(gh_pages([item(n, "Build") for n in range(1, 6)] + [DRAFT])[0])
-        self.assertEqual((code, printed), (0, "  backlog: 5 open, the limits hold; the bin: 0 open\n"))
+        self.assertEqual((code, printed), (0, "  backlog: 5 open, the limits hold; the bin: 0 open\n"
+                                              "  backlog: the board read cost 3 GraphQL points in 3 calls; 3,997 of 5,000 left this hour\n"))
 
     def test_a_board_whose_items_hold_no_issue_is_could_not_run_not_zero_open(self):
         # Else "0 open, the limits hold" would pass over a board nobody read (W1).
@@ -961,15 +966,15 @@ class TheWholeBoardTest(unittest.TestCase):
         self.assertEqual((code, printed), (0, "  backlog: could-not-run — gh or the network could not be reached (TypeError); the "
                                               "limits were not checked\n"))
 
-    def test_the_cost_line_sums_every_call_and_gives_the_last_remaining_above_fifty_points(self):
+    def test_the_cost_line_sums_every_call_and_gives_the_last_remaining(self):
         code, printed = self.said(gh_pages([item(1, "Idea")], cost=20)[0])
         self.assertEqual((code, printed), (0, "  backlog: 1 open, the limits hold; the bin: 0 open\n"
                                               "  backlog: the board read cost 60 GraphQL points in 3 calls; 3,997 of 5,000 left "
                                               "this hour\n"))
-        code, printed = self.said(gh_pages([item(1, "Idea")], cost=17)[0])  # 51: one over the floor
+        code, printed = self.said(gh_pages([item(1, "Idea")], cost=17)[0])  # 51
         self.assertIn("the board read cost 51 GraphQL points in 3 calls", printed)
-        code, printed = self.said(gh_pages([item(1, "Idea")], cost=16)[0])  # 48: a whole look under the floor is quiet
-        self.assertNotIn("GraphQL points", printed)
+        code, printed = self.said(gh_pages([item(1, "Idea")], cost=16)[0])  # 48: a whole look says its cost too (P1987)
+        self.assertIn("the board read cost 48 GraphQL points in 3 calls", printed)
 
     def test_the_cost_line_gives_the_lowest_remaining_when_the_answers_come_out_of_order(self):
         # Seen on 2026-11-13: GitHub's answers carried 4377, 4284, 4376 — the last one is not the latest.
@@ -985,7 +990,7 @@ class TheWholeBoardTest(unittest.TestCase):
                                               "(FileNotFoundError); the limits were not checked\n"))
 
 
-#: The cost line of a look of three calls at 1 point each that was not whole (P811: said under the floor too).
+#: The cost line of a look of three calls at 1 point each that was not whole (P1987: said on every run).
 COST = "  backlog: the board read cost 3 GraphQL points in 3 calls; 3,997 of 5,000 left this hour\n"
 
 
@@ -1073,7 +1078,7 @@ class TheStageTest(unittest.TestCase):
         code, printed = self.gate([item(1, "Build"), item(2, "Build"), item(3, None), item(5, None)], [item(20, None), item(21, "Idea")])
         self.assertEqual(code, 0)
         self.assertEqual(printed, "  backlog: 4 open, the limits hold; the bin: 2 open\n"
-                                  "  backlog: 3 card(s) have no stage: #3, #5, bin #20\n")
+                                  "  backlog: 3 card(s) have no stage: #3, #5, bin #20\n" + COST)
 
     def test_the_gate_is_could_not_run_when_no_card_has_a_stage(self):
         code, printed = self.gate([item(1, None), item(2, None), item(3, None)])
@@ -1083,7 +1088,7 @@ class TheStageTest(unittest.TestCase):
 
     def test_a_board_with_every_card_staged_says_nothing_of_stages(self):
         code, printed = self.gate([item(1, "Build"), item(2, "Idea")], [item(19, "Ready")])
-        self.assertEqual((code, printed), (0, "  backlog: 2 open, the limits hold; the bin: 1 open\n"))
+        self.assertEqual((code, printed), (0, "  backlog: 2 open, the limits hold; the bin: 1 open\n" + COST))
 
 
 class TheReleaseTest(unittest.TestCase):
