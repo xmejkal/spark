@@ -1,6 +1,6 @@
 {
   "bun": "1.4.2",
-  "bundle": "f214a01f4003c9a35a32f97b8919671c0c0ce8ab6d0b87733eba31b0760b5fc6",
+  "bundle": "68611b6649bec27a2d1f6b0598ad8a9270736a1c063ed4a1c14d1db0da86cfc6",
   "sources": {
     "src/add_surface_view.ts": "ee7373c1e6808ad5a06f558de4a3e74dcf6721509ffe319d41b8337f2fc2cddf",
     "src/app.ts": "2f8f5bcd4a956e5be4651ff86b0e9e220d9095666733ebd901ccf0a15688433e",
@@ -27,7 +27,7 @@
     "src/keep.ts": "a29306fcc963db3b7ec989b6bea23618e16e9b480d1eb65a2309e0536ef76fb6",
     "src/look_view.ts": "20bd6c51fd0f004d8ddaa367acc5d87deafbf0241b58766c4e23922b5d81068e",
     "src/mcp_app_bridge.ts": "bd24b4fc58b42a385bf63c1c4f7be524fa2ebe0e0209604d808395fbaef4319a",
-    "src/needs_view.ts": "9205b263e65638154d45d027f666324159ef806290bcfda7346970ea300e48a1",
+    "src/needs_view.ts": "76bb72ae9ba62cf66ec66d6c87bce26756e0fba0a2cf4bed1ca21ae5fc321841",
     "src/operation_form.ts": "8e674b7efdab2539c33342587d4a3701aa7f0a02e1effd7c6987beefdaef116e",
     "src/operation_runner.ts": "eabd4205c281e472fa31444cd4d5fd4e31f58fb1dedbab418813ce0565be7a03",
     "src/page.ts": "303311a03b7fbdb7da88ad387f3b7d8491cb231c515647eb486c1d669a641e14",
@@ -57,8 +57,8 @@
     "src/web_bridge.ts": "21f5931532fb84c1a549ed0960f83c907685ea54c5db2b47aa501075c0a76629",
     "src/words_box.ts": "47528e991008fa10d9159e0949ac9b3b17ca71e050f9913fac48fc8fef1fc41d",
     "src/yes_card.ts": "a0c414dc96a51d509ff18ab9817631b483eea5fd6c89332a3ac8afd4d90796b4",
-    "shells/app.html": "c5823b1cd731a6c7c38b415d0e6662fc42b628c40c694f74ea2ab61f289ff218",
-    "shells/viewer.css": "7a7ff83cad8922f216eb8fa3c2a1992cf6d6afe53c77c3e7f6d34c4d2c7d71d5",
+    "shells/app.html": "53d4b9273f23b56b7108c81aa663fd5f7e05d814f2e4b84fd76bdb7e8a785eca",
+    "shells/viewer.css": "0dae174623fa15c36b2aae66f32bae1cc19953a26dde418bf8728459c2da1b57",
     "../scripts/spark/flow/stations.css": "6e63a2620023a80a2c39cde910cb8a7f8693c8e57895408b66a22c6e6386fdb7",
     "build_app.ts": "4469a2b6fef5a7a5c0c4b29aaf6ec368ec8313b173bad44df91c90674e0ab86b",
     "package.json": "de77566b472ca74c9421efb1dfeec60de42a736099815e6c4169a7a661cb9785",
