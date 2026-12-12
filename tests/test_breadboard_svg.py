@@ -129,7 +129,7 @@ class TheSvgTest(unittest.TestCase):
         # Seen in a render on 2026-10-16 (P268): a change to the picture is a decision, made by updating this number.
         # P949: the keys data-step and data-part, and the dot of each pin used or free, seen in a render on 2026-11-20.
         self.assertEqual(hashlib.sha256(self.text.encode()).hexdigest(),
-                         "4a1bbd1e010c83667f30d6d3505148c5f8d8adb5e357f99faff99ba1476e7810")  # P1450 L4: the XIAO is the dashed "no top view" box, lightly filled, its note wrapped (old pin: 1a89575a; spark-main looked at the sheets on 2026-12-05 and asked for the fill and the wrap); P1482: the dots say the record's pin names (K, A, B), no other change; before it, P1464: data-pin on each pin dot, no other change (the goldens read with it removed equal the old ones); seen in Chrome by spark-main on 2026-11-30: step 4 one dot at 24b.g, step 9 nothing at 18b.g, step 10 R1 whole. Before it, P1404: the keys on caption, labels and dots. P1240: the 6 mm button over the gap in e12, e14, f12, f14, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex, pill 7 clear of the rail signs; PR 4b: a caption per part outside its body, at its left edge (the review of PR #1379), seen in a render on 2026-11-20
+                         "786ef67dd6156295cbacd94c1acae3bcbf4624749ca308f4db5aa4f453aca76f")  # P1892: the body is the record's 82.1 x 53.0 mm, the numbers sit beside rows a and j, pills 7, 8 and 9 and the LED's caption keep clear of them (old pin: 4a1bbd1e). P1450 L4: the XIAO is the dashed "no top view" box, lightly filled, its note wrapped (old pin: 1a89575a; spark-main looked at the sheets on 2026-12-05 and asked for the fill and the wrap); P1482: the dots say the record's pin names (K, A, B), no other change; before it, P1464: data-pin on each pin dot, no other change (the goldens read with it removed equal the old ones); seen in Chrome by spark-main on 2026-11-30: step 4 one dot at 24b.g, step 9 nothing at 18b.g, step 10 R1 whole. Before it, P1404: the keys on caption, labels and dots. P1240: the 6 mm button over the gap in e12, e14, f12, f14, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex, pill 7 clear of the rail signs; PR 4b: a caption per part outside its body, at its left edge (the review of PR #1379), seen in a render on 2026-11-20
 
     def test_no_jumper_bends_on_a_hole(self):
         # The refuter (P268): a bend on a hole of another group looks like a joint that is not there.
@@ -765,6 +765,16 @@ class ThePillsTest(unittest.TestCase):
                         (box.left, box.top, box.right, box.bottom), (min(piece[0][0], piece[1][0]), min(piece[0][1], piece[1][1]),
                                                                      max(piece[0][0], piece[1][0]), max(piece[0][1], piece[1][1])), 6)]
                     self.assertEqual((pill.free, bool(on or beside)), (True, True), (step, pill))
+
+    def test_no_pill_and_no_caption_of_the_half_board_meets_a_number(self):
+        # P1892: the half board's numbers sit inside its body, out of the wire obstacles, and a pill and a caption keep clear
+        with in_store():
+            made = breadboard_scene.BreadboardSceneMaker().make(sheet._plan_layout(sheet._read_build(XIAO / "requirements.json")))
+        numbers = made.marks.number_boxes()
+        self.assertEqual(len(numbers), 14)
+        placed = [("pill", one.jumper.step, one.pill.box()) for one in made.jumpers] + [("caption", part.part.id, part.caption.box()) for part in made.parts]
+        self.assertEqual([(kind, name) for kind, name, box in placed for number in numbers
+                          if boxes_meet((box.left, box.top, box.right, box.bottom), tuple(number), 0)], [])
 
 
 def affine(transform):

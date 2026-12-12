@@ -7,14 +7,17 @@ import { type Scene, SceneError, sceneOf } from "../src/scene";
 const fixture = (name: string): Scene =>
   sceneOf(JSON.parse(readFileSync(join(import.meta.dir, "fixtures", name + ".scene.json"), "utf8")));
 const xiao = fixture("button-light-xiao");
+// The half board as it was before P1892: no record, so no thickness and no outline, and the board lies flat.
+const flat: Scene = { ...xiao, surface: { ...xiao.surface, thickness_mm: null, outline: null } };
 const mm = (px: number) => px / PX_PER_MM;
 
 describe("board3dOf", () => {
   test("the board's size is the scene's view_box, in mm", () => {
     const board = board3dOf(xiao)!;
-    expect(board.size[0]).toBeCloseTo(mm(360), 6);
-    expect(board.size[1]).toBeCloseTo(mm(280), 6);
-    expect(board.origin).toEqual([-17.2, -26.1]);
+    // P1892: was 360 x 280 at [-17.2, -26.1], before the record's body
+    expect(board.size[0]).toBeCloseTo(mm(356.75), 6);
+    expect(board.size[1]).toBeCloseTo(mm(257.915), 6);
+    expect(board.origin).toEqual([-17.2, -15.557]);
   });
 
   test("a part's pins are in mm from the board's corner", () => {
@@ -22,12 +25,22 @@ describe("board3dOf", () => {
     const [x, y] = xiao.holes!.find((hole) => hole.name === pin.hole)!.at;
     const [mmX, mmY] = board3dOf(xiao)!.parts.find((part) => part.id === "LedRed5mm")!.pins[0];
     expect(mmX).toBeCloseTo(mm(x + 17.2), 6);
-    expect(mmY).toBeCloseTo(mm(y + 26.1), 6);
+    expect(mmY).toBeCloseTo(mm(y + 15.557), 6); // P1892: was y + 26.1
   });
 
   test("the board's thickness is the scene's: null with no record, a number when the scene says one (P1891)", () => {
-    expect(board3dOf(xiao)!.thickness).toBeNull();
+    expect(board3dOf(flat)!.thickness).toBeNull();
+    expect(board3dOf(xiao)!.thickness).toBe(8.3); // P1892: the fixture itself says 8.3
     expect(board3dOf({ ...xiao, surface: { ...xiao.surface, thickness_mm: 2.5 } })!.thickness).toBe(2.5);
+  });
+
+  test("the outline is the body in mm from the plate's corner, null with none (P1892)", () => {
+    const [ox, oy, ow, oh] = board3dOf(xiao)!.outline!;
+    expect(ox).toBeCloseTo(7.21, 2);
+    expect(oy).toBeCloseTo(5.08, 2);
+    expect(ow).toBeCloseTo(82.1, 2);
+    expect(oh).toBeCloseTo(53.0, 2);
+    expect(board3dOf(flat)!.outline).toBeNull();
   });
 
   test("a perfboard and a scene with no view_box give null: 3D draws a breadboard only", () => {

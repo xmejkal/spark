@@ -149,7 +149,7 @@ class BreadboardSurfaceKind(SurfaceKind):
             return []
         made = self.json_scene.made(plan.layout)
         return ([part.body for part in made.parts] + [part.caption.box() for part in made.parts] + [one.pill.box() for one in made.jumpers]
-                + [LightBox(*box) for box in list(made.marks.obstacles(()).marks) + list(made.marks.sign_boxes())])
+                + [LightBox(*box) for box in list(made.marks.obstacles(()).marks) + list(made.marks.sign_boxes()) + list(made.marks.number_boxes())])
 
     def pitch(self, plan):
         """The breadboard's own gap between two holes, None when the plan stopped."""

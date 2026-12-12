@@ -9,13 +9,13 @@ import collections
 
 from spark.core.errors import SparkError
 from spark.layout.surface import Hole, Surface
+from spark.layout.surface_record import PX_PER_MM
 from spark.perfboard import perfboard_codes as words
 from spark.sourcing import part_records
 
 # --- MVP ---
-#: The pitch in px that every board of holes draws at (the breadboard's), and so the px of a mm at the record's 2.54 mm pitch.
+#: The pitch in px that every board of holes draws at (the breadboard's): 2.54 mm at the one PX_PER_MM (P1892).
 PITCH_PX, PITCH_MM = 9.6, 2.54
-PX_PER_MM = PITCH_PX / PITCH_MM
 #: The most rows a perfboard may have: the letters a to z name them.
 MOST_ROWS = 26
 

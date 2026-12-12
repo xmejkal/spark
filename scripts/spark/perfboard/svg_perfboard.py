@@ -29,9 +29,9 @@ from spark.breadboard.svg_part import GradientDefinitions, SvgPartPicture, svg_e
 from spark.layout.joins import BRIDGE, JUMPER
 from spark.layout.label_placer import Box, Label
 from spark.layout.layout_codes import join_subject
+from spark.layout.surface_record import PX_PER_MM
 from spark.perfboard import perfboard_codes as words
 from spark.perfboard.part_labels import PartLabels
-from spark.perfboard.perfboard_surface import PX_PER_MM
 
 # --- MVP ---
 #: Value: the picture's colours: the `letters` of the letters and numbers on the page, the `mark` of a rail's sign on the board.

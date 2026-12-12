@@ -1359,13 +1359,14 @@ UNDRAWN_BODIES = {
     "jst-ph-2-power-inlet": NO_ROAD,
     "l9110s-module": NO_ROAD,
     "max98357a-dfr0954": NO_ROAD,
+    "pololu-4000": NO_ROAD,  # P1892: a board of holes, the half breadboard's record, drawn as the breadboard surface
     "speaker-terminal": NO_ROAD,
     "vl6180x-breakout": NO_ROAD,
 }
 #: How far a leg may stand out of its body's edge on one axis: one pitch, the nearest hole (P1240).
 LEG_REACH_MM = 2.54
 #: Wokwi draws 96 px to the inch. The test keeps its own copy, so that it does not take the number from the code it
-#: checks (part_shape.PX_PER_MM), and the vocabulary test refuses a test that reads that constant.
+#: checks (surface_record.PX_PER_MM), and the vocabulary test refuses a test that reads that constant.
 PX_PER_MM = 96 / 25.4
 
 

@@ -1,5 +1,5 @@
 {
- "//": "spark's own breadboard surface for a board drawn from its own record (P412): 63 columns, the half board's pitch, first column and rows. The columns are the PO's word, 2026-10-29; the model is not recorded. Its rails (P953) are a drawing convention, as covers_holes is in data/wokwi-geometry.json, not a measured fact: four rails of 50 holes in blocks of 5, each hole on a column's x, + above - on both sides as on Wokwi's half board, each pair 3 pitches from its outer row of holes. Wokwi-measured facts stay in data/wokwi-geometry.json.",
+ "//": "spark's own breadboard surface for a board drawn from its own record (P412): 63 columns, the half board's pitch, first column and rows. The columns are the PO's word, 2026-10-29; the model is not recorded. Its rails (P953) are a drawing convention, as covers_holes is in data/wokwi-geometry.json, not a measured fact: four rails of 50 holes in blocks of 5, each hole on a column's x, + above - on both sides as on Wokwi's half board, each pair 3 pitches from its outer row of holes. Wokwi-measured facts stay in data/wokwi-geometry.json. Its third job: which part record a drawn surface stands for (`records`, P1892).",
  "//palette": "The breadboard picture's colours (P953), from the old wiring page of the README (pixel-master/docs/wiring.html): the page, the board's body and edge, the gap between the halves, the holes, the rail holes, the + and - rails' lines and signs, the letters and numbers, the titles (a part's caption), a pad's label (used, free, or with no net: NC) and its dark outline, which reads on a light module and vanishes on a dark one. `wires` draws each jumper colour's word (wiring_steps.JumperColors, the word the sheet says) in the visual spec's hex: each has at least 4.5:1 with white, so a pill's white words read on it, and 3:1 with the board; cyan keeps its word and is drawn #0b7fa8. Another look is another palette here, with no code.",
  "palette": {
   "page": "#ffffff",
@@ -78,5 +78,9 @@
   "rail_holes": 50,
   "first_rail_x": 35.6,
   "rail_block": 5
+ },
+ "//records": "Which part record gives a drawn surface its body (outline) and thickness (P1892 #2709), by the surface type: spark draws that surface at the record's body_mm and the 3D view stands it on a slab of the record's physical.thickness_mm. A copy of the record in the project or on the shelf wins. A surface with no entry keeps board_pad round its holes and lies flat: spark-breadboard-full has none, because no source was read for a 63-column board.",
+ "records": {
+  "wokwi-breadboard-half": "pololu-4000"
  }
 }

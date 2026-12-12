@@ -97,8 +97,13 @@ SCENE_CHANGED = Code("scene_changed", "Not kept. The layout changed since this p
 #: What the `--web` page says to do after a SCENE_CHANGED refusal, which shows no new preview (P1791): it has no Claude to ask.
 SCENE_CHANGED_ON_PAGE = (SCENE_CHANGED.meaning, "Press Preview to see the move again, then Keep.")
 CHANGED_CODES = (LAYOUT_RECORD_CHANGED, SCENE_CHANGED)
+#: A surface record (a board of holes' part record) that a drawn surface stands for and cannot be drawn from (P1892, `surface_record`), could-not-run: it stops the
+#: plan of every surface drawn from it, so a broken copy is named and never drawn at a guessed size. Its own tuple, out of EDIT_CODES.
+SURFACE_RECORD_BROKEN = Code("surface_record_broken", "the surface record that a surface is drawn from cannot be used",
+                           "correct or remove %(record)s: %(why)s")
+SURFACE_RECORD_CODES = (SURFACE_RECORD_BROKEN,)
 #: Each Code of the layout area and the one sentence that says what it means (PLANNER_FAULT's is in drawing.CODES).
-CODES = {code: code.meaning for code in SAME_PINS_CODES + (UNKNOWN_SURFACE,) + PLACE_CODES + EDIT_CODES + JOIN_EDIT_CODES + ADD_CODES + HISTORY_CODES + CHANGED_CODES}
+CODES = {code: code.meaning for code in SAME_PINS_CODES + (UNKNOWN_SURFACE,) + PLACE_CODES + EDIT_CODES + JOIN_EDIT_CODES + ADD_CODES + HISTORY_CODES + CHANGED_CODES + SURFACE_RECORD_CODES}
 
 #: A part's turn in words, for show-layout's text view and an edit's tell.
 TURNED, NOT_TURNED = "turned %d", "not turned"
