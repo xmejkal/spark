@@ -5,6 +5,7 @@ PATH names that venv's Python on its first line, and a shim is a `#!/bin/sh` scr
 Each test names its red: the module missing from the running Python, then the wrong answer.
 """
 
+import ast
 import json
 import os
 import shlex
@@ -41,6 +42,17 @@ def write_script(path, first_line, body=""):
     path.write_text("%s\n%s" % (first_line, body))
     path.chmod(0o755)
     return str(path)
+
+
+def imports_tool_python(source):
+    """Whether `source` imports the module `tool_python`, by its syntax tree: the name of a plain or a `from` import."""
+    names = set()
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            names.update(part for alias in node.names for part in alias.name.split("."))
+        elif isinstance(node, ast.ImportFrom):
+            names.update((node.module or "").split(".") + [alias.name for alias in node.names])
+    return "tool_python" in names
 
 
 class CountingReader(tool_python.ModuleReader):
@@ -268,10 +280,14 @@ class TheToolPythonIsFoundTest(TheVenvTest):
     def test_only_tool_finder_setup_report_and_versions_import_tool_python(self):
         """C7: one door. Red: a module outside the three read the finder (setup_report holds status and to_install, moved from tool_finder, P1326)."""
         importers = sorted(path.stem for path in (ROOT / "scripts").rglob("*.py")
-                           if "tool_python" in "".join(line for line in path.read_text().splitlines()
-                                                       if line.startswith(("import ", "from ")) or line.startswith("    from "))
-                           and path.stem != "tool_python")
+                           if imports_tool_python(path.read_text()) and path.stem != "tool_python")
         self.assertEqual(importers, ["setup_report", "tool_finder", "versions"])
+
+    def test_the_guard_sees_a_parenthesised_import_and_not_a_longer_name(self):
+        """T7: red on `from spark.records import (\n    tool_python,\n)`, which a raw line read dropped."""
+        self.assertTrue(imports_tool_python("from spark.records import (\n    tool_finder,\n    tool_python,\n)\n"))
+        self.assertTrue(imports_tool_python("import spark.records.tool_python as found\n"))
+        self.assertFalse(imports_tool_python("from spark.records import tool_pythons  # tool_python\n"))
 
 
 class TheFinderUsesItTest(TheVenvTest):
