@@ -48,13 +48,13 @@ How physics treats each null today:
   `volts` fact states the rail.
 - A null `served_by_pour` is read as false.
 - A null `capacitor_chemistry` is derated as unknown (2x).
-- A null `i2c_hz` on a board with an I²C bus named by nets, or a pull-up of 0 ohm or with no value (P1610), makes physics could-not-run.
-- With a bus named by nets that carries a pull-up, a null `i2c_bus_capacitance_pf` crashes `check_physics.py`
-  (exit 1; check_all shows physics could-not-run with the TypeError; P107).
+- A null `i2c_hz` or `i2c_bus_capacitance_pf` on a bus that `i2c_buses` names is a `?` line: the rise time waits for it (P1981), because the
+  firmware sets the bus speed after the design checks run. Decide the bus speed with the person now. A null `i2c_hz` on a board with an I²C bus found
+  only by net names (`SDA`, `SCL`, no `i2c_buses`), or a pull-up of 0 ohm or with no value (P1610), makes physics could-not-run.
 - An absent `i2c_bus_capacitance_pf` key is taken as 50 pF without a word (P107), so never delete a null.
 
-**On a board spark generated, no I²C rise time is checked.** `/spark:init` writes such a bus in its pin form
-(`Vl6180xBreakout.SDA`), and physics checks no rise time on it, even with every I²C field filled ([P122](https://github.com/xmejkal/spark/issues/56)).
+**An I²C bus in its pin form is checked once its fields are stated.** `/spark:init` writes such a bus as `Vl6180xBreakout.SDA`. With `i2c_hz`
+and `i2c_bus_capacitance_pf` stated, the rise-time rule reads that line too ([P122](https://github.com/xmejkal/spark/issues/56), P1981); until then it is a `?` line.
 `check_all.py --project` and the `check-design` Operation name it, and each SPI, I2S and analogue line, on a `?` line (P141), when one requirements file matches the circuit. rules-vs-netlist still checks that a pull-up exists and is 1–10 kΩ.
 
 So an `ok` can rest on nulls. Read `unmeasured`, and report every null left in `.spark/rules.json` as unchecked.

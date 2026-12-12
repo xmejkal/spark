@@ -124,13 +124,13 @@ It ends with every field left `null`. **That list is the output, not a shortfall
 is guessed, because a guessed rail current would poison the one check that does arithmetic — and
 a check should report a null as unverifiable rather than pass it, which is the correct
 answer until somebody measures it. Not every check does yet: a null rail voltage skips the capacitor check without a
-word (it blocks the resistor bound under a `!` line), and a null bus capacitance stops check_physics ([P107](https://github.com/xmejkal/spark/issues/41));
+word (it blocks the resistor bound under a `!` line);
 [what never to assume](../docs/guide/agents/never-assume.md) lists each field.
 
 Go through the list with the user. Every run ends with the fields still null in both files, answered ones left out
 ([P777](https://github.com/xmejkal/spark/issues/1075)). Two kinds of field:
 
-- **Decisions they can make now.** `i2c_hz` is whatever the firmware configures. `nominal_volts`
+- **Decisions they can make now.** `i2c_hz` is the bus speed, whatever the firmware configures: physics says the rise time waits for it on a `?` line until it is stated. `nominal_volts`
   is what the supply is. `capacitor_chemistry` is what is on the board. Fill these in together.
 - **Numbers somebody has to measure.** `max_current_a` on a motor rail is a stall current, and
   that needs a meter. Leave it null and say so. That is the state the tool is designed to carry.
