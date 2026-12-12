@@ -24,7 +24,8 @@ from pathlib import Path
 from spark.breadboard import breadboard_scene, drawing
 from spark.breadboard.drawing import NotDrawnError
 from spark.design import footprint_emitter
-from spark.layout.surface_record import PX_PER_MM  # noqa: F401 (the one constant, read here by its old name)
+from spark.layout.surface_record import PX_PER_MM
+from spark.sourcing.part_facts import BOARDS_OF_HOLES
 #: The name of the source that draws a board from its own record, and the word `part_px["source"]` carries for it.
 RECORD = "record"
 #: The one edge `footprint_emitter.pads` knows to be flush: its pads count from the +y end.
@@ -311,8 +312,9 @@ class ModuleShapeSource(ShapeSource):
                 raise self._disagrees("physical.header.%s" % field, "physical.header.%s does not fit the rest of the header" % field)
 
     def find_shape(self, record):
-        """The PartShape of this module's record, None with no physical block, or NotDrawnError with a code and a subject."""
-        if record.get("physical") is None:
+        """The PartShape of this module's record, None with no physical block or for a board of holes (a surface, never a
+        part on one, P1892), or NotDrawnError with a code and a subject."""
+        if record.get("physical") is None or record.get("kind") in BOARDS_OF_HOLES:
             return None
         missing = next((field for field in self.NEEDED if self._field(record, field) is None), None)
         if missing:

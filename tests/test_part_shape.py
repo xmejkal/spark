@@ -344,6 +344,12 @@ def module_refusal(record):
 class AModuleIsDrawnFromItsPhysicalBlockTest(unittest.TestCase):
     """P945: one row of header pins along the module's top edge, seen from above as it sits in the breadboard."""
 
+    def test_a_board_of_holes_is_declined_though_it_has_a_physical_block(self):
+        """P1892: the library's breadboard record carries a thickness but no pins; it is a surface, never a part on one."""
+        breadboard = json.loads((ROOT / "parts" / "pololu-4000.json").read_text())
+        self.assertIsNotNone(breadboard.get("physical"))
+        self.assertIsNone(MODULE.find_shape(breadboard))
+
     def test_eight_pads_sit_one_pitch_apart_on_one_row_half_a_pitch_from_the_edge(self):
         shape = MODULE.find_shape(epaper())
         self.assertEqual(shape.size, (85, 44))

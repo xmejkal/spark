@@ -112,5 +112,11 @@
   "name": "P1892: a broken project copy keeps the loader's code (test_surface_record: a broken copy stops the plan with surface_record_broken)",
   "find": "raise surface_record.broken(record_id, str(stopped)) from stopped",
   "replace": "raise"
+ },
+ {
+  "file": "scripts/spark/breadboard/part_shape.py",
+  "name": "P1892: a board of holes with a physical block is drawn as a module (test_part_shape: a board of holes is declined though it has a physical block)",
+  "find": " or record.get(\"kind\") in BOARDS_OF_HOLES:",
+  "replace": ":"
  }
 ]
