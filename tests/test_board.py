@@ -45,9 +45,9 @@ def without_disk(text):
 
 
 def node(number, title, status, changed="2026-10-05T10:00:00Z", labels=("story",), waiting=None, since=None, slice_="team tools",
-         parent=None, parent_closed=False):
+         parent=None, parent_closed=False, closed=False):
     """A board item as board_read.QUERY answers it: each field asked by its name, null when the card has none (P811)."""
-    return {"content": {"number": number, "title": title, "body": BODY, "repository": {"name": "spark"},
+    return {"content": {"number": number, "title": title, "body": BODY, "closed": closed, "repository": {"name": "spark"},
                         "labels": {"nodes": [{"name": label} for label in labels]},
                         "parent": {"number": parent, "closed": parent_closed} if parent else None},
             "status": {"name": status, "updatedAt": changed}, "slice": {"name": slice_},
@@ -184,6 +184,16 @@ class TheCoreTest(unittest.TestCase):
             "  ! Discovery is empty — nothing to pull before it — file an Idea",
             "  ! Ready is down to 1 — pull the top of Design: D1 (#3)",
             "  ! Build is empty — pull the top of Ready: R1 (#6)"])
+
+    def test_a_closed_card_in_idea_is_not_open_not_a_wait_and_not_pulled(self):
+        # P1977: closed, in Idea, waiting, expedite and at the top: none of the five places reads it.
+        items = board.to_items(project(
+            node(9, "C1 — closed", "Idea", labels=("story", "expedite"), waiting="the PO", since="2026-10-05", closed=True),
+            node(1, "I1 — a", "Idea"), node(2, "B1 — b", "Build")))
+        self.assertEqual(board.all_waiting([("spark", items)], dt.date(2026, 10, 9)), [])
+        self.assertEqual(board.pull_from(items, "Discovery"), ("Idea", "I1 (#1)"))
+        lines = board.status_lines([("spark", items), ("bin", [])], [], [], set(), dt.date(2026, 10, 9))
+        self.assertTrue(lines[0].startswith("spark — 2 open, the limits hold ·"), lines[0])
 
     def test_the_pull_skips_what_the_gate_does_not_count_and_names_a_card_once(self):
         # P1787's review: an epic, a sound-lane card and a card that waits are never pulled, an epic does not fill a
