@@ -387,8 +387,7 @@ def check_i2c_rise_time(board, buses, bus_hz, capacitance_pf):
                         "no rise-time limit known for %g Hz" % bus_hz, severity="could-not-run")]
 
     for line in buses:
-        net_id = board.net_named(line)
-        pullups = rules_check.pull_ups_on(board, [net_id] if net_id else [])
+        pullups = rules_check.pull_ups_on(board, rules_check.nets_for_line(board, line))  # P122: `Component.PIN` too
         if not pullups:
             continue
         unusable = [name for name, ohms in pullups

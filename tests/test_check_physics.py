@@ -508,6 +508,18 @@ class I2cRiseTimeTest(unittest.TestCase):
         self.assertEqual([f.rule for f in findings], ["i2c-rise-time"])
         self.assertIn("4700 ohm", findings[0].detail)
 
+    def test_a_bus_line_in_pin_form_is_read_on_a_board_that_spark_generated_P122(self):
+        # The generator wires pin to pin, so no net is named SDA: the line is `Component.PIN`.
+        circuit = [net("V33", is_power=True), net("s"),
+                   component("Vl6180xBreakout", "simple_chip"), port("Vl6180xBreakout", "SDA"),
+                   component("R1", "simple_resistor", resistance=1_000_000), port("R1", "pin1"), port("R1", "pin2")]
+        circuit += trace("s", ["Vl6180xBreakout.SDA", "R1.pin1"], trace_id="t0") + trace("V33", ["R1.pin2"], trace_id="t1")
+        findings = physics_check.run(circuit, {"i2c_buses": ["Vl6180xBreakout.SDA"], "physics": {
+            "i2c_hz": 400_000, "i2c_bus_capacitance_pf": 100, "rails": {}}})
+        found = [f for f in findings if f.rule == "i2c-rise-time"]
+        self.assertEqual([f.severity for f in found], ["problem"], found)
+        self.assertIn("1000000 ohm", found[0].detail)
+
     def test_a_pull_up_with_no_usable_resistance_is_could_not_run(self):
         for value in (0, None):
             findings = self._bus([value])
