@@ -26,6 +26,17 @@ class StageWordsTest(unittest.TestCase):
         self.assertEqual(stage_words(Stage("board", OK, "fine")), {})
         self.assertEqual(stage_words(Stage("simulation", SKIPPED, "board only", "board_only")), {})
 
+    def test_an_ok_build_row_says_no_tool_version_and_keeps_its_notes(self):
+        other = "; the documents were measured on core 0.0.2600; a pour short tsci reported is dropped"
+        words = stage_words(Stage("build", OK, "9 trace(s), 0 errors, tsci 0.0.1" + other))
+        self.assertEqual(words, {"detail_on_page": "9 trace(s), 0 errors; built with another version of the board tool than spark "
+                                                   "was measured on; a pour short tsci reported is dropped"})
+        self.assertEqual(stage_words(Stage("build", OK, "9 trace(s), 0 errors, tsci 0.0.2600")), {"detail_on_page": "9 trace(s), 0 errors"})
+
+    def test_an_ok_simulation_row_says_that_no_simulation_ran_and_not_the_long_note(self):
+        words = stage_words(Stage("simulation", OK, "5 wire(s) in the diagram\n           what it cannot show (3):\n  x: y"))
+        self.assertEqual(words, {"detail_on_page": "the simulator's files are written; no simulation ran"})
+
     def test_a_stopped_stage_gets_the_fallback_alone(self):
         for status in (COULD_NOT_RUN, PROBLEMS):
             self.assertEqual(stage_words(Stage("simulation", status, "no tool", "tool_missing")), FALLBACK)

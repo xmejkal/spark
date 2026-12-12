@@ -15,7 +15,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 
-from spark.checks import check, check_design as words  # noqa: E402
+from spark.checks import check, check_codes, check_design as words  # noqa: E402
+from spark.core.result import Refusal  # noqa: E402
 from spark.firmware.firmware_check import check_step  # noqa: E402
 from spark.core.result import OperationResult  # noqa: E402
 from spark_mcp import calls  # noqa: E402
@@ -74,6 +75,22 @@ class RowsTest(unittest.TestCase):
     def test_a_check_that_did_not_look_says_its_reason(self):
         row = self.rows(result("physics", "could-not-run", reason="rules is ambiguous"))[0]
         self.assertEqual(row["says_on_page"], "Could not look: rules is ambiguous")
+
+    def test_no_slash_command_stands_in_a_fix_a_reason_or_an_unchecked_line(self):
+        rules = Refusal("the rules file states no rule to compare: ... which is what `/spark:init` writes", check_codes.NO_RULE_STATED)
+        rails = "physics.rails: no rail is described, so nothing was checked"
+        flag = "firebeetle: --offline, and neither the project nor spark keeps the vendor header"
+        row = self.rows(result("physics", "could-not-run", reason=rules, unchecked=[rules, rails, flag, "1 resistor: not assessed"]))[0]
+        self.assertEqual(row["says_on_page"], "Could not look: " + words.UNCHECKED_ON_PAGE[check_codes.NO_RULE_STATED])
+        self.assertEqual(row["unchecked_on_page"], [words.UNCHECKED_ON_PAGE[check_codes.NO_RULE_STATED], words.UNCHECKED_ON_PAGE["physics.rails"],
+                                                    words.COMMAND_IN_LINE_ON_PAGE, "1 resistor: not assessed"])
+        self.assertIsNone(words.fix_on_page("p", "run /spark:init"))
+        for sentence in [words.COMMAND_IN_LINE_ON_PAGE, *words.UNCHECKED_ON_PAGE.values()]:
+            self.assertFalse([mark for mark in words.COMMAND_MARKS if mark in sentence])
+
+    def test_unchecked_lines_with_no_page_form_add_no_key(self):
+        row = self.rows(result("physics", "could-not-run", problems=[], unchecked=["1 resistor: not assessed"]))[0]
+        self.assertNotIn("unchecked_on_page", row)
 
     def test_a_problem_keeps_its_fix_in_the_page_form(self):
         row = self.rows(result("buildability", "problems", problems=["H1: drills 0.8 mm", "H2: x"], unchecked=[],
