@@ -260,25 +260,24 @@ the PBI is created, so we can keep track, really just like scrum" — after an a
 was set going with no item behind it. The stage clause came with P146: reads had run on Idea cards despite this rule
 (the process design's §2).
 
-## W22 — Releases ship in order, and each list is frozen
+## W22 — Releases ship in order, and each card list is frozen
 
 **The MVP journey works first, then the releases follow in order.** Work on a later release takes no people from the
 current one.
 
 **The card list of a release is frozen.** It is `RELEASE_CARDS` in `tools/check_backlog.py`. The push gate blocks
-an open card on the release's slice that is not in it. A card joins only with the PO's yes. The commit that adds its
-number quotes that yes.
+an open card on the release's slice that is not in it (an epic and a riding task aside). A card joins only with the
+PO's yes. The commit that adds its number quotes that yes.
 
-**When a release is done, the rest is ordered again.** All remaining and new cards get a new order by value and
-priority, with low-hanging fruit first. Then the next release is frozen.
+**When a release is tagged, the rest is ordered again.** The PO orders all remaining and new cards again by value and
+priority, with low-hanging fruit first. Then the next release's card list is frozen, with his yes.
 
 **Before a release ships, one check asks if a refactoring or an audit helps.** It looks at quality: testable and
 reusable code, replaceable strategies, interfaces, Operations and Commands, and well refactored tests. A finding goes
 to a card or into the release.
 
-**The coordinator keeps the stages full** (P1787). After each card move or merge, it reads `tools/board.py status`. If a
-stage is empty or short, it pulls the next card into it, by the pull rule of
-[the flow](README.md#the-flow--an-items-stages). The PO's order wins.
+**The coordinator keeps the stages full** by the flow's pull rule (P1787, [the flow](README.md#the-flow--an-items-stages)).
+The PO's order wins.
 
 **Origin** (2026-12-11, [P1956](https://github.com/xmejkal/spark/issues/2787)): the PO, about 13:25 Prague: *"And
 remember the order is important, we really first need to have the working MVP journey, then adding all the next
