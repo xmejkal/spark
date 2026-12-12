@@ -2,7 +2,7 @@
  {
   "file": "scripts/spark/breadboard/breadboard_kind.py",
   "name": "P1668: the breadboard's tags keep clear of the board's numbers and letters no more (test_move_preview.TheTagTest)",
-  "find": "+ [LightBox(*box) for box in list(made.marks.obstacles(()).marks) + list(made.marks.sign_boxes())])",
+  "find": "+ [LightBox(*box) for box in list(made.marks.obstacles(()).marks) + list(made.marks.sign_boxes()) + list(made.marks.number_boxes())])",
   "replace": ")"
  },
  {

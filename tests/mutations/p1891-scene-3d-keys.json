@@ -1,11 +1,5 @@
 [
  {
-  "file": "scripts/spark/breadboard/breadboard_json_scene.py",
-  "name": "P1891: a guess fills the breadboard's unknown thickness (test_breadboard_kind: the surface literal says None)",
-  "find": "\"thickness_mm\": None,",
-  "replace": "\"thickness_mm\": 8.3,"
- },
- {
   "file": "screens/src/scene.ts",
   "name": "P1891: a thickness of 0 is read (scene.test.ts: 0 throws)",
   "find": "surface.thickness_mm > 0",
@@ -38,7 +32,7 @@
  {
   "file": "screens/src/switch_3d.ts",
   "name": "P1891: the caption hides that the board lies flat (switch_3d.test.ts: the board sentence)",
-  "find": "board.thickness === null ? words.flatBoard : undefined",
+  "find": "board.thickness === null || board.outline === null ? words.flatBoard : undefined",
   "replace": "false ? words.flatBoard : undefined"
  },
  {

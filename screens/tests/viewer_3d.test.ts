@@ -39,6 +39,13 @@ describe("buildBoard", () => {
     expect(slab.castShadow).toBe(true);
   });
 
+  test("an outline with no thickness builds no slab: the board lies flat (P1892)", () => {
+    const all = meshes({ ...board, thickness: null });
+    expect(all.length).toBe(1);
+    expect(all[0].geometry).toBeInstanceOf(PlaneGeometry);
+    expect(all[0].position.y).toBe(0);
+  });
+
   test("the slab's top shows the plate cropped to the outline, and its top is the plate's material (P1892)", () => {
     const [table, slab] = meshes(board);
     const materials = slab.material as MeshStandardMaterial[];
