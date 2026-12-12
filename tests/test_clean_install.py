@@ -3,7 +3,6 @@ all with a fake `run`. Two slow tests run the walk itself in a child process, on
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -97,6 +96,8 @@ class TheJudgesTest(unittest.TestCase):
         ok = build_json(build="ok", detail="")
         here = where(network=True, files=["firmware/pins.py"])
         self.assertNotEqual(clean_install.judge_build(done(2, build_json()), here), "")
+        stopped = where(network=True, files=["firmware/pins.py", "breadboard.md"])
+        self.assertNotEqual(clean_install.judge_build(done(0, build_json()), stopped), "")  # a stop is no build
         self.assertIn("breadboard.md", clean_install.judge_build(done(0, ok), here))
         full = where(network=True, files=["firmware/pins.py", "breadboard.md"])
         self.assertEqual(clean_install.judge_build(done(0, ok), full), "")
@@ -218,8 +219,7 @@ class TheWalkTest(unittest.TestCase):
 
     def test_a_network_walk_with_no_npm_or_bun_on_the_path_could_not_run(self):
         fake = FakeRun()
-        with mock.patch.object(shutil, "which", return_value=None):
-            result, lines, why, seconds = prove(fake, network=True)
+        result, lines, why, seconds = prove(fake, network=True, path=tempfile.mkdtemp())  # a PATH of an empty folder
         self.assertEqual(result, COULD_NOT_RUN)
         self.assertEqual(fake.seen, [])
 
