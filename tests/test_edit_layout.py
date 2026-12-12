@@ -482,9 +482,10 @@ class TheJoinEditTest(unittest.TestCase):
     def test_a_join_edit_on_the_half_board_that_writes_a_wokwi_diagram_stands(self):
         project = new_project(FULL)
         build(project)
-        code, envelope = run_cli(["edit", "--project", str(project), "--join", *GND, "--holes", "8b.j", "bn.5"])
+        # P2029: bn.7, not bn.5 (bn.1 to bn.5 leave the wire of step 5 no way inside the body now: refused with join_no_way)
+        code, envelope = run_cli(["edit", "--project", str(project), "--join", *GND, "--holes", "8b.j", "bn.7"])
         self.assertEqual((code, envelope["problems"], envelope["data"]["written"]), (0, [], True))
-        self.assertEqual(jumper_of(envelope["data"]["scene"], GND), ["8b.j", "bn.5"])
+        self.assertEqual(jumper_of(envelope["data"]["scene"], GND), ["8b.j", "bn.7"])
 
 
 PAD = "e11"  # a free pad on button-light's perfboard that the D3 trail can run through

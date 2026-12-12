@@ -79,7 +79,7 @@
   "first_rail_x": 35.6,
   "rail_block": 5
  },
- "//records": "Which part record gives a drawn surface its body (outline) and thickness (P1892 #2709), by the surface type: spark draws that surface at the record's body_mm and the 3D view stands it on a slab of the record's physical.thickness_mm. A copy of the record in the project or on the shelf wins. A surface with no entry keeps board_pad round its holes and lies flat: spark-breadboard-full has none, because no source was read for a 63-column board.",
+ "//records": "Which part record gives a drawn surface its body (outline) and thickness (P1892 #2709), by the surface type: spark draws that surface at the record's body_mm and the 3D view stands it on a slab of the record's physical.thickness_mm. A copy of the record in the project or on the shelf wins. The record also places the rails (P2029 #2876, rails_mm: the nearer rail of each pair from the outer row of holes, the other one pitch further out), where data/wokwi-geometry.json keeps Wokwi's measured rails for the Wokwi diagram. A surface with no entry keeps board_pad round its holes and its rails, and lies flat: spark-breadboard-full has none, because no source was read for a 63-column board.",
  "records": {
   "wokwi-breadboard-half": "pololu-4000"
  }
