@@ -173,6 +173,12 @@ export async function plateOf(picture: Element, viewBox: number[], doc: Document
   return texture;
 }
 
+// The most device pixels per CSS pixel the view draws at rest (P2037): a look, not a size. A sharp screen of 3 costs more than twice
+// the pixels of 2 and looks no sharper on a board this small.
+export const MAX_PIXEL_RATIO = 2;
+// The pixel ratio to draw at: the screen's, capped at MAX_PIXEL_RATIO, and 1 at most while a drag turns the board, so the turn is smooth.
+export const pixelRatioOf = (device: number, turning: boolean): number => Math.min(device, turning ? 1 : MAX_PIXEL_RATIO);
+
 // three.js in the page: one WebGLRenderer for the page's life (a redraw makes no new context), drawn on each turn of the controls only.
 // Nothing animates, so a person who asks for reduced motion sees no motion. `lost` is called when the browser takes the context away.
 export class ThreeBoardRenderer implements Renderer3d {
@@ -188,6 +194,8 @@ export class ThreeBoardRenderer implements Renderer3d {
   private shaped: string[] = []; // the parts drawn as shapes, which the plate leaves out
   private readonly outline: OutlinePass;
   private shown = 0; // the number of the newest show, step or clear: an older plate that ends after it is dropped
+  private held = false; // a pointer is down on the canvas
+  private turning = false; // the controls changed the view while it was down: a drag turns the board (a wheel tick or a click never sets it)
 
   constructor(private readonly holder: HTMLElement, private readonly label: string, lost: () => void) {
     this.renderer = new WebGLRenderer({ antialias: true });
@@ -211,7 +219,16 @@ export class ThreeBoardRenderer implements Renderer3d {
     this.controls = new OrbitControls(this.camera, canvas);
     // P1891: the board is seen from above. P1892 keeps the limit: the table under the slab is a one-sided plane, so from below nothing shows and the parts would float
     this.controls.maxPolarAngle = Math.PI / 2;
-    this.controls.addEventListener("change", () => this.draw());
+    // P2037: a drag draws at ratio 1, and its end draws sharp again; a refit runs only when the ratio changes
+    canvas.addEventListener("pointerdown", () => void (this.held = true));
+    this.controls.addEventListener("change", () => {
+      this.turning ||= this.held;
+      this.refit();
+    });
+    this.controls.addEventListener("end", () => {
+      this.held = this.turning = false;
+      this.refit();
+    });
     new ResizeObserver(() => this.fit()).observe(holder);
   }
 
@@ -330,12 +347,22 @@ export class ThreeBoardRenderer implements Renderer3d {
     const width = this.holder.clientWidth;
     if (!width) return;
     const height = Math.round(width / 1.5); // the stage's 3:2
-    this.renderer.setPixelRatio(this.holder.ownerDocument.defaultView?.devicePixelRatio ?? 1);
+    this.renderer.setPixelRatio(this.pixelRatio());
     this.renderer.setSize(width, height, false);
     this.outline.setSize(width * this.renderer.getPixelRatio(), height * this.renderer.getPixelRatio()); // the pass's buffers are in device pixels
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.draw();
+  }
+
+  private pixelRatio(): number {
+    return pixelRatioOf(this.holder.ownerDocument.defaultView?.devicePixelRatio ?? 1, this.turning);
+  }
+
+  // A new size of buffers only when the ratio changes (a drag starts or ends), else only a draw.
+  private refit(): void {
+    if (this.pixelRatio() !== this.renderer.getPixelRatio()) this.fit();
+    else this.draw();
   }
 
   private draw(): void {
