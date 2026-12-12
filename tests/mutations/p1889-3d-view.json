@@ -13,8 +13,8 @@
  },
  {
   "file": "screens/src/board_3d.ts",
-  "name": "P1889: a join's missing hole is skipped, not thrown (board_3d.test.ts: the broken hole name throws)",
-  "find": "    if (!place) throw new SceneError(`The scene names hole ${name} for a join or a pin, and its holes do not hold it.`);",
+  "name": "P1889: a part's missing pin hole is skipped, not thrown (board_3d.test.ts: a part's pin hole that the scene does not hold throws)",
+  "find": "    if (!place) throw new SceneError(`The scene names hole ${name} for a pin, and its holes do not hold it.`);",
   "replace": "    if (!place) return [0, 0];"
  },
  {
