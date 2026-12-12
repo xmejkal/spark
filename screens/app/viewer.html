@@ -262,6 +262,8 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
   #journey .drawer-part:not(:has(.picture)) .label, #journey .drawer-part:not(:has(.picture)) .key { grid-column: 1; }
   #journey table.drawer td[data-label]::before { content: attr(data-label); margin-right: 8px; font-size: 12px; font-weight: 600; color: #5B6270; }
   #journey .drawer-step { flex-wrap: wrap; white-space: normal; }
+  #journey table.drawer .pill { white-space: normal; overflow-wrap: anywhere; border-radius: 12px; } /* a long project name wraps, as P1796 */
+  #journey table.drawer tr.editing { background: #FFF8DB; } /* the row's own padding too */
 }
 #journey .pill.held { background: #EEF0F3; border-color: #D6D9DE; color: #2B2F36; }
 #journey .pill.unk { border-color: #E3E3E3; color: #8A8F98; }
