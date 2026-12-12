@@ -1,0 +1,29 @@
+# P2017: the browser walk presses 3D: rows
+
+Card: [P2017 #2864](https://github.com/xmejkal/spark/issues/2864). The plan (council round 1, then the addition from P1953's review), then the build. This file holds the acted, raised and rejected findings, and the negative proofs, each made by hand once: a break in `screens/src` (or its CSS), `bun screens/build_app.ts`, one walk, then `git checkout -- screens/` and a rebuild, with `git status` clean. 2026-12-12.
+
+| # | claim | source | status | evidence / where it went |
+| --- | --- | --- | --- | --- |
+| 1 | the step passes at once even if Back or Next did nothing | council refuter 1, lens 2 | acted | `stepTo` keeps the old step line, waits until `#step` differs, then until the canvas label ends with the new text |
+| 2 | `offsetParent` is null for the stage boxes (`display: contents`) | council refuter 2 | acted | the walk tests `#no3d` and `#stage3d` by `hidden` only; `offsetParent` is read on `#sheet`, which CSS hides with `display: none` |
+| 3 | the walk did not prove that 3D replaces the sheet | council refuter 3 | acted | after pressing 3D the step asserts `body[data-view3d]` is `on` and `#sheet.offsetParent` is null; proof C |
+| 4 | a greyed-out 3D button waits 30 s | council refuter, extra | acted | the walk reads `aria-disabled` first and throws the `#reason3d` text at once |
+| 5 | the no-3D state on a WebGL2 browser says nothing | council lens 3 | acted | a FAIL whose message holds the `#no3d` text; a browser with no WebGL2 is could-not-run (exit 2), before any press |
+| 6 | negative proofs: follow no-op, and the sheet never hidden | council refuter 4 | acted | proofs B and C below; proof B makes the function that `wireSwitch3d` returns a no-op, not a line of `viewer_3d.ts` |
+| 7 | the step's name had a colon and the quote sat in a comma list | council refuter 6, lens 4 | acted | `the 3D view draws, picks a part, follows the step line and gives 2D back`, with no colon, the same in the `GREEN` fixture and the gate test; the quote stays after a `;` |
+| 8 | the new `parse()` rule had a copy of the prefix test | council refuter 8 | acted | `parse()` calls `step_3d()`; row 2 of `tests/mutations/p2017-walk-3d.json` is caught by `test_browser_walk`; the docs say about 13 to 18 s |
+| 9 | the `VIEW_3D` comment line | council lens 5 | acted | no constant: the prefix is in `step_3d`'s docstring and its one test |
+| 10 | a Mac with no WebGL2 cannot push through the hook with a walk | council lens 6 | acted | `docs/guide/developing.md` says so (could-not-run, never a pass) |
+| 11 | no bun test runs `screen.ts` with 3D on: three wrong changes passed | P1953's review, refuter 1 (row 24 of `p1953-3d-pick.md`) | acted | step d2: the walk scans the canvas with pointer moves until the readout says "Under the pointer", clicks there, waits for "Picked" with no `holeGrabLabel`, and after 2D waits for the readout to hold `holeEnterLabel` again; the three changes are proofs E, F and G |
+| 12 | the first walk did not fail on the `switched` body moved into its `let` | build | acted | the screen's `switched` runs at once only when 3D was on as a board is drawn again, so the step goes Home and back to Wiring with 3D on and waits for the view to stay on; proof E then fails |
+| 13 | a part's place on the canvas | P1953 addition | acted | from the page's own facts: pointer moves on a 60 by 40 grid over the canvas's own box, until the readout holds the shell's hover label; no fixed pixel |
+| 14 | a walk on `BACKEND=chrome` keeps no earlier phase | council open choice 2 | rejected | delegated to the council; a third exit meaning in `parse()` is more code for a developer's option |
+| 15 | a slow test that rebuilds a broken bundle and asserts the FAIL | council open choice 3 | rejected | the proofs stay by hand (about 40 s each); the FAIL lines are below |
+| 16 | the first part hovered is the board itself, not a module | build | raised | dropped because the step proves the pick path, which is the same for each part; the walk's fixture has the XIAO board and two modules and a grid scan finds the first |
+| 17 | proof A: `draw()` of `viewer_3d.ts` made a no-op | negative proof | acted | `FAIL 0.5 s  breadboard | the 3D view draws, picks a part, follows the step line and gives 2D back: the 3D canvas did not draw: 1 colour on the canvas` |
+| 18 | proof B: the `follow` that `wireSwitch3d` returns made a no-op | negative proof | acted | `FAIL 30.6 s  breadboard | the 3D view draws, picks a part, follows the step line and gives 2D back: the 3D view did not follow the step line "Step 8 of 9"` |
+| 19 | proof C: `#sheet` dropped from the CSS rule that hides it in 3D | negative proof | acted | `FAIL 0.5 s  breadboard | the 3D view draws, picks a part, follows the step line and gives 2D back: the 3D view did not replace the 2D sheet` |
+| 20 | proof D: `removeAttribute("data-view3d")` dropped from `leave3d` | negative proof | acted | `FAIL 31.5 s  breadboard | the 3D view draws, picks a part, follows the step line and gives 2D back: the 2D / 3D switch did not give 2D back` |
+| 21 | proof E: the `switched` body moved up into its `let`, and its later assignment removed | negative proof (P1953's review) | acted | `FAIL 1.4 s  breadboard | the 3D view draws, picks a part, follows the step line and gives 2D back: console errors: unhandledrejection: ReferenceError: Cannot access uninitialized variable.` |
+| 22 | proof F: the readout write in `switched` removed | negative proof (P1953's review) | acted | `FAIL 32.0 s  breadboard | the 3D view draws, picks a part, follows the step line and gives 2D back: the readout did not give the 2D drag hint back: ""` |
+| 23 | proof G: the `wirePick3d` call removed | negative proof (P1953's review) | acted | `FAIL 0.6 s  breadboard | the 3D view draws, picks a part, follows the step line and gives 2D back: the 3D view names no part under the pointer anywhere on the canvas` |
