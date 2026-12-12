@@ -189,9 +189,11 @@ class TheRailsAndWiresInsideTest(unittest.TestCase):
             for jumper in self.layout.jumpers:
                 path = routing.paths[jumper.step]
                 for hole, corner in ((jumper.one, path.points[1:2]), (jumper.other, path.points[-2:-1])):
-                    if hole.group in self.surface.rails and len(path.points) > 2:
+                    if hole.group in self.surface.rails:
                         with self.subTest(member=member, step=jumper.step, hole=hole.name):
-                            self.assertEqual(routing.grid.cell(*corner[0])[1] % 2, 1)
+                            self.assertNotEqual(path.fallback, wire_routing.NO_WAY)
+                            if len(path.points) > 2:
+                                self.assertEqual(routing.grid.cell(*corner[0])[1] % 2, 1)
 
     def test_a_wire_with_no_way_inside_is_not_drawn_and_named(self):
         scene = planned_layout.scene_maker_for(planned_layout.ONE_PASS).make(self.layout)
