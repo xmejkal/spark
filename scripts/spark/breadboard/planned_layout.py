@@ -17,7 +17,7 @@ from spark.design import built_circuit
 from spark.design import loader
 from spark.layout import layout_edits, surface_record
 from spark.records import store
-from spark.sourcing import part_records
+from spark.sourcing import part_facts, part_records
 from spark.breadboard import bench_changes
 from spark.breadboard import breadboard_codes
 from spark.breadboard import breadboard_scene
@@ -93,7 +93,7 @@ PLAN_INPUTS = (
 
 # --- MVP ---
 #: The id and the kind of the one surface a breadboard build plans (the scene's `surface`).
-BREADBOARD = "breadboard"
+BREADBOARD = part_facts.BREADBOARD
 #: Each error from outside that stops the sheet, with its code: the errors `main` catches, after a NotBuiltError.
 OUTSIDE_CODES = {loader.DesignError: breadboard_codes.REQUIREMENTS_UNUSABLE, store.StoreError: breadboard_codes.STORE_PROBLEM,
                  OSError: breadboard_codes.FILE_UNUSABLE}
