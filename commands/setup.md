@@ -39,7 +39,10 @@ If the project has no `package.json`, stop and run `/spark:init` first: without 
 parent folder that has one ([P113](https://github.com/xmejkal/spark/issues/47)). `tools.py` refuses such a line too, and
 the dry run shows it as `cannot:`. A global line, such as `npm install -g bun`, needs no `package.json`.
 
-If anything reads `[????]`, first see exactly what installing them would run:
+Two `[????]` rows install nothing: a board whose build no entry holds, and a `requirements.json` that cannot be
+read. For the first, add an entry to `.spark/tools.json`. For the second, fix `requirements.json`.
+
+If any other row reads `[????]`, first see exactly what installing them would run:
 
 ```
 ${CLAUDE_PLUGIN_ROOT}/scripts/tools.py --install '<name>' '<name>' … --project . --dry-run

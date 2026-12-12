@@ -1,5 +1,7 @@
 """
-The setup report: the picture /spark:setup shows and the list of what it would install (moved from tool_finder, P1326).
+The setup report: what /spark:setup shows and would install (P1326).
+
+Its code moved here from tool_finder.
 
 `status` gives one row per role and per MCP server; `to_install` names the tools a person's yes would install. For a
 role whose contract is a MicroPython build, the tool is the one that holds the build the project's board names
@@ -24,7 +26,7 @@ def board_tool(role, lists, project):
         return None, cannot
     held = tool_finder.build_holder(build, lists) if build else None
     if build and not held:
-        return None, tool_finder.no_build_holder(build)
+        return None, tool_finder.no_holder_error(build)
     return (held[0] if held and held[0] != lists["roles"].get(role) else None), None
 
 

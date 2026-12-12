@@ -354,7 +354,7 @@ def board_build(project):
         raise ToolError.of_lines(["the board %s names no MicroPython build that can be read: %s" % (board, first)] + rest, code=cannot.code)
 
 
-def no_build_holder(build, then="", code=records_codes.TOOL_MISSING):
+def no_holder_error(build, then="", code=records_codes.TOOL_MISSING):
     """The ToolError for a MicroPython `build` that no entry of the tools list holds; `then` goes after its sentence."""
     return ToolError("no tool on the tools list holds the MicroPython build %s that the board names; add one from "
                      "https://micropython.org/download/%s/%s", build, build, then, code=code)
@@ -370,8 +370,8 @@ def build_holder(build, lists):
 
 def build_entry(project):
     """
-    The build the project's board names and the tools list's (name, entry) that holds it: (None, None) with no
-    board, (build, None) when no entry holds it.
+    (build, holder): the build the project's board names and its holder, the tools list's (name, entry) that holds
+    it. (None, None) with no board, (build, None) when no entry holds it.
     """
     build = board_build(project) if project else None
     if not build:
