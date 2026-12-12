@@ -1,0 +1,121 @@
+"""
+`parts.py --shopping-list`: the parts a project picks that you own none of (P1901 #2725), one row per part from the list to
+get (`to_get.rows`, P1900), with its maker, its exact numbers and a search link per number at each seller the brief names
+(`SellerLinks`). Spark keeps and shows no price (W21, the PO's "Links only" of 2026-12-11) and places no order. In design,
+beside the tally, because it reads `needs` and `to_get`, which sourcing may not import (P721). It writes nothing.
+"""
+
+import json
+import shlex
+from collections import namedtuple
+from datetime import date
+from pathlib import Path
+
+from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
+from spark.core.outcomes import step
+from spark.core.text_guards import flat_line
+from spark.records import store
+from spark.records.answer_operation import AnswerOperation
+from spark.records.record_kind import Answer, _cannot
+from spark.sourcing import brief_choices
+from spark.sourcing.seller_links import SellerLinks
+from spark.design import design_codes, needs, to_get
+
+# --- MVP ---
+HELP = ("the parts this project's picks need that you own none of, with their maker and numbers, and a search link per number "
+        "for each seller your brief names. Spark shows no prices and places no order")
+#: The line over a list with parts on it.
+LINE = "Shopping list for %s: %d part%s you own none of yet. " \
+       "Spark shows no prices: each link opens the seller's search for the part's number."
+NOTHING_TO_GET = "You own every part this project picks."
+NOTHING_PICKED = "No part is picked yet. Pick one for each need."
+NEEDS_WHY = "the needs and their candidates: set them with --needs-set, then pick one for each with --pick"
+#: What the list leaves out, on every list: a resistor comes from a record's `host_parts`, so not every project has one.
+NOT_ON_LIST = "Not on this list: any resistor that the parts need, a breadboard and jumper wires. The breadboard sheet lists them after the build."
+NOT_PICKED = "Not picked yet: %s."
+UNLINKED = "%s is in your brief, and spark has no search link for it: search for the number there."
+NO_SELLERS = ("Your brief names no sellers, so no part has a link. Name where you buy, local first, with a FILE such as "
+              '{"sellers": ["laskakit", "gme"]}: init_project.py %s')
+SELLERS_WHY = "name the sellers in the brief: write FILE first, and the run without --dry-run writes them on the person's yes"
+BY_NAME = "no number recorded: searched by its name, which finds many (parts.py --offer %s shows its size)"
+ARRIVAL = "When a part arrives, say so. " + to_get.PRESS
+
+
+def _record(plan, pick):
+    """The record a pick names, as `as_record` reads a drawer entry of a record, or {} for an entry with no record."""
+    kind, key = next(iter(needs.as_record(pick, plan.known, plan.entries).items()))
+    try:
+        said = json.loads(Path(plan.paths[(kind, key)]).read_text(encoding="utf-8")) if (kind, key) in plan.paths else {}
+    except (OSError, ValueError):
+        said = {}
+    return said if isinstance(said, dict) else {}
+
+
+def _row(plan, project, pick, need_ids, name, links, sellers):
+    """One part to get: its facts from its record, else from its drawer entry's `part_number`, and its links."""
+    kind, key = next(iter(pick.items()))
+    record, entry = _record(plan, pick), (plan.entries.get(key) or {}) if kind == "entry" else {}
+    sku, number = record.get("sku"), entry.get("part_number") or {}
+    numbers = [each for each in (sku if isinstance(sku, list) else [sku]) if isinstance(each, str) and each]
+    numbers = numbers or ([number["number"]] if isinstance(number.get("number"), str) else [])
+    maker = record.get("vendor") if record else number.get("maker")
+    note = record.get("//sku")
+    found = [dict(link, number=each) for each in numbers for link in links.links(each, sellers)] if numbers \
+        else [dict(link, number=None) for link in links.links(name, sellers)]
+    return {"part": key, "kind": kind, "name": name, "maker": maker if isinstance(maker, str) else None, "numbers": numbers,
+            "note": flat_line("%s", note) if isinstance(note, str) else None, "qty": len(need_ids), "needs": need_ids,
+            "by_name": not numbers, "by_name_says": None if numbers else BY_NAME % key, "links": found,
+            "commands": [to_get.ANSWER_COMMAND % (shlex.quote(str(project)), need_id, key) for need_id in need_ids]}
+
+
+class ShoppingList(namedtuple("ShoppingList", "rows sellers unlinked not_picked")):
+    """Value: the parts to get of one pick plan, one row per part with the needs that pick it, and the brief's sellers."""
+
+    @classmethod
+    def of(cls, plan, project, sellers, links):
+        grouped = {}
+        for row in to_get.rows(plan):
+            grouped.setdefault(tuple(row["pick"].items()), (row["pick"], row["name"], []))[2].append(row["need"])
+        return cls([_row(plan, project, pick, need_ids, name, links, sellers) for pick, name, need_ids in grouped.values()],
+                   list(sellers), links.unlinked(sellers), to_get.unpicked(plan.current))
+
+
+def _row_lines(row):
+    """The text of one row: the count, the name, the maker and numbers or the name search, the needs; the note; the links."""
+    facts = ", ".join(([flat_line("maker %s", row["maker"])] if row["maker"] else [])
+                      + ([flat_line("number%s %s", "s" if len(row["numbers"]) > 1 else "", ", ".join(row["numbers"]))] if row["numbers"] else [])
+                      + ([row["by_name_says"]] if row["by_name_says"] else []))
+    lines = [flat_line("  %s × %s  %s  for %s", row["qty"], row["name"], facts, ", ".join(row["needs"]))]
+    lines += ["      " + row["note"]] if row["note"] else []
+    return lines + [flat_line("      %s  %s", " ".join(filter(None, (link["seller"], link["number"]))), link["url"]) for link in row["links"]]
+
+
+class ShowShoppingList(AnswerOperation):
+    """Operation: `shopping-list` as parts.py answers it: the parts to get, each with its maker, numbers and a search link per
+    number and seller of the brief, and no price; a folder nobody listed is a could-not-run item with the tally's code."""
+
+    name = "shopping-list"
+    data_keys = ('project', 'date', 'rows', 'sellers', 'unlinked', 'not_picked', 'not_on_list', 'line', 'remarks', 'arrival', 'sellers_step')
+    arguments = (Argument(("--shopping-list",), "project", str, HELP, metavar="PROJECT", path_token=0), COMMON_ARGUMENTS[JSON_DEST])
+
+    def build_answer(self, project):
+        name = store.find_listed_name(project)
+        if name is None:
+            return Answer(unchecked=[_cannot(flat_line("%s is not on your list of projects, so spark has no picks of it", project),
+                                             design_codes.PROJECT_NOT_LISTED.fix, code=design_codes.PROJECT_NOT_LISTED)])
+        plan = needs.PickPlan(project)
+        listed = ShoppingList.of(plan, project, brief_choices.sellers(project), SellerLinks.load())
+        picked = any(need.get("pick") for need in plan.current)
+        line = (LINE % (name, len(listed.rows), "" if len(listed.rows) == 1 else "s")) if listed.rows else NOTHING_TO_GET if picked else NOTHING_PICKED
+        argv = ["--project", str(project), "--answers", "FILE", "--dry-run"]
+        sellers_step = None if listed.sellers else step("init-project", argv, SELLERS_WHY, ["reads"])
+        remarks = ([NOT_PICKED % ", ".join(listed.not_picked)] if listed.not_picked and picked else []) \
+            + [flat_line(UNLINKED, seller) for seller in listed.unlinked] + ([flat_line(NO_SELLERS, " ".join(argv))] if sellers_step and listed.rows else [])
+        arrival = ARRIVAL if listed.rows else ""
+        lines = ["  " + line] + [each for row in listed.rows for each in _row_lines(row)] + (["  " + NOT_ON_LIST] if listed.rows else [])
+        lines += ["  " + remark for remark in remarks] + (["  " + arrival] if arrival else [])
+        return Answer({"project": name, "date": date.today().isoformat(), "rows": listed.rows, "sellers": listed.sellers,
+                       "unlinked": listed.unlinked, "not_picked": listed.not_picked, "not_on_list": NOT_ON_LIST, "line": line,
+                       "remarks": remarks, "arrival": arrival, "sellers_step": sellers_step}, lines,
+                      next=[] if picked else [step("needs", ["--needs", str(project)], NEEDS_WHY)])
+# --- end MVP ---

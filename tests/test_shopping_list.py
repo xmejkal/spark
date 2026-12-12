@@ -1,0 +1,178 @@
+"""P1901 #2725: the shopping list, the parts a project picks that you own none of, with their makers, numbers and a search link
+per number at each seller of the brief, and no price (`parts.py --shopping-list`)."""
+
+import contextlib
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
+import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import parts  # noqa: E402
+
+NOT_ON_LIST = ("Not on this list: any resistor that the parts need, a breadboard and jumper wires. "
+               "The breadboard sheet lists them after the build.")
+
+
+def run(argv):
+    with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+        code = parts.main(argv + ["--json"])
+    return json.loads(out.getvalue()), code
+
+
+def text(argv):
+    with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+        parts.main(argv)
+    return out.getvalue()
+
+
+class TheShoppingListTest(unittest.TestCase):
+    """A listed project "lamp" that picks an LED (no drawer entry) and a button (two in the drawer); its brief names tme and gme."""
+
+    def setUp(self):
+        self.home = Path(tempfile.mkdtemp())
+        self.project = Path(tempfile.mkdtemp()) / "lamp"
+        (self.project / ".spark").mkdir(parents=True)
+        patcher = mock.patch.dict(os.environ, {"SPARK_HOME": str(self.home)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        (self.home / "catalog").mkdir()
+        (self.home / "drawer").mkdir()
+        self.record("x-led", name="Kingbright L-7113ID 5 mm red LED", vendor="kingbright", sku="L-7113ID")
+        self.record("x-button", name="6x6 mm tactile push button")
+        (self.home / "drawer" / "button.json").write_text(json.dumps({"schema": 1, "label": "button", "count": 2, "is": {"part": "x-button"}}))
+        (self.home / "projects.json").write_text(json.dumps({"lamp": str(self.project.resolve())}))
+        self.needs({"light": [{"part": "x-led"}], "press": [{"part": "x-button"}]})
+        self.sellers(["tme", "gme"])
+
+    def record(self, key, **facts):
+        (self.home / "catalog" / (key + ".json")).write_text(json.dumps(dict({"schema": 1, "id": key, "kind": "indicator"}, **facts)))
+
+    def needs(self, picks):
+        (self.project / ".spark" / "needs.json").write_text(json.dumps({"schema": 1, "needs": [
+            dict({"id": need, "does": "indicate", "what": "x"}, **({"pick": pick} if pick else {})) for need, pick in picks.items()]}))
+
+    def sellers(self, names):
+        (self.project / ".spark" / "project.json").write_text(json.dumps({"schema": 1, "sellers": names}))
+
+    def test_a_part_you_own_none_of_is_listed_with_its_maker_number_and_links_and_an_owned_one_is_not(self):
+        said, code = run(["--shopping-list", str(self.project)])
+        self.assertEqual((code, said["status"], said["op"]), (0, "ok", "shopping-list"))
+        (row,) = said["data"]["rows"]
+        self.assertEqual((row["part"], row["name"], row["maker"], row["numbers"], row["qty"], row["needs"], row["by_name"]),
+                         ("x-led", "Kingbright L-7113ID 5 mm red LED", "kingbright", ["L-7113ID"], 1, ["light"], False))
+        self.assertEqual([(link["seller"], link["number"]) for link in row["links"]], [("tme", "L-7113ID"), ("gme", "L-7113ID")])
+        self.assertTrue(all(link["url"].endswith("L-7113ID") for link in row["links"]))
+        self.assertEqual(said["data"]["line"], "Shopping list for lamp: 1 part you own none of yet. Spark shows no prices: "
+                                               "each link opens the seller's search for the part's number.")
+
+    def test_one_part_picked_for_two_needs_is_one_row_of_two(self):
+        self.needs({"light": [{"part": "x-led"}], "warn": [{"part": "x-led"}], "press": [{"part": "x-button"}]})
+        (row,) = run(["--shopping-list", str(self.project)])[0]["data"]["rows"]
+        self.assertEqual((row["qty"], row["needs"]), (2, ["light", "warn"]))
+        self.assertEqual(row["commands"], ["parts.py --pick %s light=x-led --owned N" % self.project,
+                                           "parts.py --pick %s warn=x-led --owned N" % self.project])
+
+    def test_a_board_gives_each_of_its_numbers_its_note_and_links_and_no_maker_from_an_object(self):
+        self.needs({"board": [{"board": "firebeetle2-esp32s3"}]})
+        (row,) = run(["--shopping-list", str(self.project)])[0]["data"]["rows"]
+        self.assertEqual((row["kind"], row["numbers"], row["maker"]), ("board", ["DFR0975", "DFR1145"], None))
+        self.assertTrue(row["note"].startswith("DFR0975 is the N16R8 (16 MB flash, 8 MB octal PSRAM)"))
+        self.assertEqual([(link["number"], link["seller"]) for link in row["links"]],
+                         [("DFR0975", "tme"), ("DFR0975", "gme"), ("DFR1145", "tme"), ("DFR1145", "gme")])
+
+    def test_a_drawer_entry_with_no_record_at_0_gives_its_label_and_part_number(self):
+        (self.home / "drawer" / "relay.json").write_text(json.dumps(
+            {"schema": 1, "label": "5 V relay", "count": 0, "part_number": {"maker": "songle", "number": "SRD-05VDC"}}))
+        self.needs({"switch": [{"entry": "relay"}]})
+        (row,) = run(["--shopping-list", str(self.project)])[0]["data"]["rows"]
+        self.assertEqual((row["kind"], row["name"], row["maker"], row["numbers"]), ("entry", "5 V relay", "songle", ["SRD-05VDC"]))
+
+    def test_a_part_with_no_number_is_searched_by_its_name_and_says_so(self):
+        (self.home / "drawer" / "button.json").unlink()
+        rows = run(["--shopping-list", str(self.project)])[0]["data"]["rows"]
+        button = next(row for row in rows if row["part"] == "x-button")
+        self.assertEqual((button["numbers"], button["by_name"], button["maker"]), ([], True, None))
+        self.assertEqual([(link["number"], link["url"].endswith("6x6+mm+tactile+push+button")) for link in button["links"]],
+                         [(None, True), (None, True)])
+        self.assertEqual(button["by_name_says"], "no number recorded: searched by its name, which finds many (parts.py --offer x-button shows its size)")
+        self.assertIn("  1 × 6x6 mm tactile push button  no number recorded: searched by its name, which finds many (parts.py --offer x-button shows its size)  for press",
+                      text(["--shopping-list", str(self.project)]))
+
+    def test_the_brief_s_order_gives_the_links_and_a_seller_with_no_row_is_unlinked(self):
+        self.sellers(["tme", "gme", "nosuch"])
+        said = run(["--shopping-list", str(self.project)])[0]
+        self.assertEqual(said["data"]["sellers"], ["tme", "gme", "nosuch"])
+        self.assertEqual(said["data"]["unlinked"], ["nosuch"])
+        self.assertEqual([link["seller"] for link in said["data"]["rows"][0]["links"]], ["tme", "gme"])
+        self.assertEqual(said["data"]["remarks"], ["nosuch is in your brief, and spark has no search link for it: search for the number there."])
+        self.assertIn("nosuch is in your brief, and spark has no search link for it: search for the number there.",
+                      text(["--shopping-list", str(self.project)]))
+
+    def test_a_brief_with_no_sellers_gives_no_links_and_the_dry_run_that_names_them(self):
+        self.sellers([])
+        said = run(["--shopping-list", str(self.project)])[0]
+        self.assertEqual(said["data"]["rows"][0]["links"], [])
+        self.assertEqual(said["data"]["sellers_step"]["argv"], ["--project", str(self.project), "--answers", "FILE", "--dry-run"])
+        self.assertEqual(said["data"]["sellers_step"]["op"], "init-project")
+        self.assertIn("Your brief names no sellers, so no part has a link. Name where you buy, local first, with a FILE such as "
+                      '{"sellers": ["laskakit", "gme"]}: init_project.py --project %s --answers FILE --dry-run' % self.project,
+                      text(["--shopping-list", str(self.project)]))
+
+    def test_with_every_part_owned_the_list_is_empty_and_says_so_and_names_the_needs_not_picked(self):
+        (self.home / "drawer" / "led.json").write_text(json.dumps({"schema": 1, "label": "led", "count": 3, "is": {"part": "x-led"}}))
+        self.needs({"light": [{"part": "x-led"}], "press": [{"part": "x-button"}], "sound": None})
+        said = run(["--shopping-list", str(self.project)])[0]
+        self.assertEqual((said["data"]["rows"], said["data"]["not_picked"]), ([], ["sound"]))
+        self.assertEqual(said["data"]["line"], "You own every part this project picks.")
+        self.assertIn("Not picked yet: sound.", text(["--shopping-list", str(self.project)]))
+
+    def test_with_no_part_picked_it_says_so_and_names_the_needs_step(self):
+        self.needs({})
+        said = run(["--shopping-list", str(self.project)])[0]
+        self.assertEqual((said["data"]["rows"], said["data"]["line"]), ([], "No part is picked yet. Pick one for each need."))
+        self.assertEqual([(step["op"], step["argv"]) for step in said["next"]], [("needs", ["--needs", str(self.project)])])
+
+    def test_a_folder_not_on_the_list_is_could_not_run(self):
+        elsewhere = self.project / "elsewhere"
+        said, code = run(["--shopping-list", str(elsewhere)])
+        self.assertEqual((said["status"], code, said["data"]), ("could-not-run", 2, None))
+        self.assertEqual(said["unchecked"][0]["sentence"], "%s is not on your list of projects, so spark has no picks of it" % elsewhere)
+
+    def test_no_row_has_a_price_and_the_text_says_none_and_what_is_not_on_the_list(self):
+        said = run(["--shopping-list", str(self.project)])[0]
+        self.assertFalse(any("price" in row for row in said["data"]["rows"]))
+        self.assertEqual(said["data"]["not_on_list"], NOT_ON_LIST)
+        self.assertEqual(said["data"]["arrival"],
+                         "When a part arrives, say so. On the needs screen, open the need and press “I have this part now” when you have it.")
+        out = text(["--shopping-list", str(self.project)])
+        self.assertIn("Spark shows no prices", out)
+        self.assertIn("  " + NOT_ON_LIST + "\n", out)
+        self.assertTrue(out.rstrip("\n").endswith(
+            "When a part arrives, say so. On the needs screen, open the need and press “I have this part now” when you have it."))
+
+    def test_a_name_with_a_line_break_prints_on_one_line(self):
+        self.record("x-led", name="Red\nLED", vendor="kingbright", sku="L-7113ID")
+        out = text(["--shopping-list", str(self.project)])
+        self.assertNotIn("Red\nLED", out)
+        self.assertIn("1 × Red", out)
+
+    def test_the_run_writes_nothing(self):
+        files = [self.home / "drawer" / "button.json", self.project / ".spark" / "needs.json", self.home / "projects.json"]
+        before = [path.read_bytes() for path in files]
+        run(["--shopping-list", str(self.project)])
+        self.assertEqual([path.read_bytes() for path in files], before)
+        self.assertFalse((self.home / "history.jsonl").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()
