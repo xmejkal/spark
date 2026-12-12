@@ -15,6 +15,14 @@ test("a refusal hides the faces control, so no control stands over the old pictu
   expect(words.style.height).toBe("");
 });
 
+test("P1949: a refusal hides the step view and its reason, as it hides the 2D / 3D switch", () => {
+  const words = { style: { height: "" }, textContent: "", classList: { add: () => {} } };
+  const els: Record<string, { hidden: boolean }> = { focus: { hidden: false }, reasonFocus: { hidden: false } };
+  const doc = { getElementById: (id: string) => (id === "words" ? words : id === "faces" ? { hidden: false } : els[id] ?? null) } as unknown as Document;
+  refuse(doc, "No.");
+  expect([els.focus.hidden, els.reasonFocus.hidden]).toEqual([true, true]);
+});
+
 // P1595: a refusal over an open preview never leaves the unkept picture without its label.
 const preview = { words: "Preview: nothing is kept yet.", written: false, tag_size: 9, parts: [], joins: [] } as unknown as Preview;
 const shown = (written: boolean, n: number) => {
