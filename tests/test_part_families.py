@@ -238,6 +238,10 @@ class TheOhmsRuleTest(unittest.TestCase):
             with self.subTest(parameters=parameters):
                 self.assertIsNone(family.bands(parameters))
 
+    def test_a_family_with_no_tolerance_band_gives_no_bands_never_a_null_band(self):
+        family = _family(lambda block: block["facts"].pop("tolerance_band"))
+        self.assertIsNone(family.bands({"ohms": "330"}))
+
     def test_a_family_with_no_color_code_gives_no_bands(self):
         led = part_families.read_families()[LED]
         self.assertIsNone(led.bands({"ohms": "330"}))

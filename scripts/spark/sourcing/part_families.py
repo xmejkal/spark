@@ -52,13 +52,12 @@ class PartFamily(collections.namedtuple("PartFamily", "id title drawing paramete
 
     def bands(self, parameters):
         """P2037: the four band colours of a part of this family with `parameters` (`ohms` in words, "4.7k" or "330"), or
-        None: no `color_code`, no `ohms`, or a value the code cannot hold. The fourth is the family's `tolerance_band`."""
-        code = self.fact("color_code")
-        ohms = (parameters or {}).get("ohms")
-        if not code or ohms is None:
+        None: no `color_code`, no `tolerance_band`, no `ohms`, or a value the code cannot hold. The fourth is the family's `tolerance_band`."""
+        code, tolerance = self.fact("color_code"), self.fact("tolerance_band")
+        if not code or not tolerance:
             return None
-        try:
-            return [*ResistorColorCode(code).bands(ohms_of(ohms)), self.fact("tolerance_band")]
+        try:  # no ohms reads as None, which the code refuses as no number
+            return [*ResistorColorCode(code).bands(ohms_of((parameters or {}).get("ohms"))), tolerance]
         except ValueError:
             return None
 

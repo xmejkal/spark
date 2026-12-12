@@ -209,6 +209,21 @@ class TheBodyTest(unittest.TestCase):
         self.assertNotIn("body_notes", self.plain)
         self.assertEqual(self.drawn["body_notes"], [])
 
+    def test_a_resistor_with_no_bands_lies_flat_and_the_note_names_it_in_the_schema(self):
+        """Review R2: a non-empty `body_notes` through the scene and its schema, with and without --svg."""
+        from test_show_layout import schema_errors
+        project = copied("button-light")
+        with mock.patch("spark.sourcing.part_families.PartFamily.bands", return_value=None):
+            plain, _, _ = shown(project)
+            drawn, _, _ = shown(project, svg=True)
+        for scene in (plain, drawn):
+            resistor = next(part for part in scene["parts"] if part["id"] == "R1")
+            self.assertIsNone(resistor["body"]["made_by"])
+            self.assertEqual(resistor["body"]["declines"][0]["missing"], ["family.parameters.ohms"])
+        self.assertEqual(drawn["body_notes"], [{"words": "Flat, as its shape or size is not known: {parts}.", "parts": ["R1"]}])
+        for key in ("parts", "body_notes"):  # `edits` and `join_edits` are the top's keys (show_layout.plan_and_scene), not the kind's
+            self.assertEqual(schema_errors(drawn[key], surface_kind.SCENE_SCHEMA["properties"][key], key), [])
+
     def test_a_stopped_plan_writes_no_body_and_no_note(self):
         kind = BreadboardSurfaceKind()
         with in_store():

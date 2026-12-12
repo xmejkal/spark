@@ -147,7 +147,7 @@ class TheOperationTest(unittest.TestCase):
                 {"maker": "family", "reason": "its family gives no verified height_mm", "missing": ["height_mm"]}]}},
             {"id": "board", "turn": 0, "pins": []}]}
         self.assertEqual(write_text_lines(scene)[1:], ["  LedRed5mm, not turned: no pins", "    body: family",
-                                                        "  R1, not turned: no pins", "    body: none; family declined: its family gives no verified height_mm",
+                                                        "  R1, not turned: no pins", "    body: flat; family declined: its family gives no verified height_mm",
                                                         "  board, not turned: no pins"])
 
     def test_the_kind_s_findings_and_notes_reach_the_result(self):

@@ -14,14 +14,14 @@
  {
   "file": "scripts/spark/sourcing/part_families.py",
   "name": "P2037: the tolerance band is left out (test_part_families: the four bands of \"330\")",
-  "find": ", self.fact(\"tolerance_band\")]",
+  "find": ", tolerance]",
   "replace": "]"
  },
  {
   "file": "scripts/spark/breadboard/part_bodies.py",
-  "name": "P2037: a list of one number is a size (test_part_bodies: a size of the wrong form declines, [6.0])",
+  "name": "P2037: a list of one number is a size (test_part_bodies: a size of the wrong form declines, [6.0]; the mutant declines nothing, review A3)",
   "find": "return not isinstance(value, list) and part_families.is_length(value) and value > 0",
-  "replace": "return part_families.is_length(value) and value > 0"
+  "replace": "return part_families.is_length(value) and (isinstance(value, list) or value > 0)"
  },
  {
   "file": "scripts/spark/breadboard/part_bodies.py",
@@ -160,5 +160,35 @@
   "name": "P2037: no drop while a drag turns the board (viewer_3d.test.ts: pixelRatioOf(3, true) is 1)",
   "find": "Math.min(device, turning ? 1 : MAX_PIXEL_RATIO)",
   "replace": "Math.min(device, MAX_PIXEL_RATIO)"
+ },
+ {
+  "file": "scripts/spark/layout/show_layout.py",
+  "name": "P2037: a flat part's line names a maker (test_show_layout: a part with a body says it under its line)",
+  "find": "    if body[\"made_by\"]:\n",
+  "replace": "    if True:\n"
+ },
+ {
+  "file": "scripts/spark/sourcing/part_families.py",
+  "name": "P2037: ohms_of turns any other value into None (test_part_families: ohms_of leaves any other value as it is)",
+  "find": "if match else value",
+  "replace": "if match else None"
+ },
+ {
+  "file": "scripts/spark/sourcing/part_families.py",
+  "name": "P2037: a family with no tolerance band gives a null band (test_part_families: no tolerance band gives no bands)",
+  "find": "if not code or not tolerance:",
+  "replace": "if not code:"
+ },
+ {
+  "file": "scripts/spark/breadboard/part_bodies.py",
+  "name": "P2037: the two decline reasons swapped (test_part_bodies: the board names no family; a family with no body declines)",
+  "find": "\"the family %s has no body\" % family.get(\"id\") if family else \"the part names no family\"",
+  "replace": "\"the part names no family\" if family else \"the family %s has no body\" % family.get(\"id\")"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_json_scene.py",
+  "name": "P2037: a stopped plan's notes are [] (test_breadboard_kind: a stopped plan writes no body and no note)",
+  "find": "part_bodies.body_notes(data[\"parts\"]) if scene else None",
+  "replace": "part_bodies.body_notes(data[\"parts\"] or [])"
  }
 ]

@@ -88,7 +88,7 @@ class FamilyBodyMaker(PartBodyMaker):
             return Decline(self.NAME, "it stands on fewer than two pins", ())
         body = FAMILY_BODIES.get(family.get("id") or "")
         if body is None:
-            return Decline(self.NAME, "the family %s has no body" % family["id"] if family else "the part names no family", ())
+            return Decline(self.NAME, "the family %s has no body" % family.get("id") if family else "the part names no family", ())
         merged = {**(family.get("conventions") or {}), **(family.get("sizes") or {})}
         mm = {name: value for name, value in merged.items() if value is not None}
         missing = tuple(name for name in body.needs if not _fits_as(name, mm.get(name)))
