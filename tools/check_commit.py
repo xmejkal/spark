@@ -41,6 +41,15 @@ about 12 s. A push that changes none of it says `walk: not run`. A walk that fou
 walk that ran appends one line per phase to <store>/walks.jsonl, which `tools/board.py status` reads, and its seconds are
 the step `walk`.
 
+The fast checks (P1982): after the rows and before the walk, one `unittest` run of FAST_TESTS, eight tests of seconds that read
+the tree (ruff, the observation rows, the `@slow` reasons, the journey picture, the doc blocks, the magic strings, the code map and
+test_self_confirmation), about 40 s together. A red one prints its red tests, a `repeat:` line and `fast checks: fix these first`,
+and stops the gate before the walk and the story run (a red push costs 40 s, not the story run's minutes). All eight run, so one
+push shows every red one. A green one prints `fast checks: Ran N tests in S s (<modules>: the story run leaves them out) / OK`,
+and the story run leaves those modules out. A skipped test shows in the verdict, `OK (skipped=N)`: a skipped ruff is no pass.
+The quick run still runs every test, and `--full` has no fast step: a sweep counts every test once and is never stopped early.
+The seconds are the step `fast`.
+
 The mutation rows' check (P897, which puts back what P208 took out): every row of every tests/mutations/*.json must have
 its `find` once in its file, whatever the branch changed, so that a merge which moves an anchored line says so at once.
 The .py and .json rows of a changed file or a changed table also get their mutants compiled in memory; at `--full`, or
@@ -51,6 +60,7 @@ check does. A row with no `file`, `find` or `replace` as strings is refused too.
 """
 
 import argparse
+import dataclasses
 import json
 import os
 import re
@@ -87,6 +97,16 @@ RED_TESTS_SHOWN = 5
 RUN_FULL = "full"
 #: The test module that runs the page script's own tests with node (P829): it skips without node, and a skip is no pass.
 NODE_TEST = "test_flow_script"
+#: The fast checks (P1982): tests of seconds that read the tree, measured on 2026-12-12 at load 8, alone: test_lint 0.7 s,
+#: test_observation_rows 0.8, test_journey 0.9, test_doc_blocks 1.6, test_no_magic_strings 2.4, the `@slow` reasons test 5.0,
+#: test_map 14.2 and test_self_confirmation 15.9; together 38.6 s. test_docs (28.6 s) is not seconds, so it stays in the story run.
+FAST_TESTS = ("test_lint", "test_observation_rows", "test_journey", "test_doc_blocks", "test_no_magic_strings",
+              "test_suite_runs.TheSlowMarkTest.test_every_mark_in_the_suite_names_its_seconds_and_its_date",
+              "test_map", "test_self_confirmation")
+RUN_FAST = "fast checks"
+FAST_FIX = "  fast checks: fix these first; the walk and the story run did not start (P1982)"
+#: The module a red test line names, "tests.test_map" in "FAIL: test_x (tests.test_map.T.test_x)".
+RED_MODULE = re.compile(r"\((tests\.\w+)")
 NO_NODE_LINE = "could not run: the story run holds %s, which runs the page script with node, and node is not installed"
 
 
@@ -389,6 +409,17 @@ def red_shown(red):
     return list(red[:starts[RED_TESTS_SHOWN]]) + ["… and {:,} more red {}".format(rest, "test" if rest == 1 else "tests")]
 
 
+def fast_tests_in(tree):
+    """The FAST_TESTS whose module file is in `tree`: an older tree, or a test's small one, has fewer or none."""
+    return tuple(name for name in FAST_TESTS if (tree / "tests" / (name.split(".")[0] + ".py")).is_file())
+
+
+def repeat_line(tests, red):
+    """The line that repeats the red fast checks: the modules the red lines name, else every fast check that ran."""
+    named = list(dict.fromkeys(match.group(1) for line in red for match in [RED_MODULE.search(line)] if match))
+    return "  repeat: python3 -m unittest " + " ".join(named or ["tests." + name for name in tests])
+
+
 def suite_line(said, run, slow_skipped, scope=None):
     """
     The suite's verdict line from the lines the runner said: "quick run: Ran N of M tests in S s (K slow tests skipped;
@@ -401,6 +432,9 @@ def suite_line(said, run, slow_skipped, scope=None):
     if ran is None:
         return " / ".join([run + " run"] + said)
     total, seconds = int(ran.group(1)), float(ran.group(2))
+    if run == RUN_FAST:
+        left_out = " (%s: the story run leaves them out)" % scope if scope else ""
+        return " / ".join(["fast checks: Ran {:,} tests in {:.1f} s{}".format(total, seconds, left_out)] + verdict)
     if run == story_tests.RUN_STORY:
         counted = "Ran {:,} tests in {:.1f} s ({:,} slow {} skipped; {}; the full run is check_commit.py --full)".format(
             total - slow_skipped, seconds, slow_skipped, "test" if slow_skipped == 1 else "tests", scope)
@@ -412,17 +446,18 @@ def suite_line(said, run, slow_skipped, scope=None):
     return " / ".join(["full run: Ran {:,} tests in {:.1f} s".format(total, seconds)] + verdict)
 
 
-def measure(tree, full=False, story=None):
+def measure(tree, full=False, story=None, tests=None):
     """
     (suite verdict line, ok, left, red) for the tree at `tree`. `left` is what the suite left in
     the empty temp folder it was given (P172), None when that could not be listed; the folder goes once counted.
     `red` are the lines that name each red test and its error (P797), empty when the run is green.
     The quick run (P425) sets SPARK_SUITE=quick, so the tests marked slow skip; `full` runs every test.
     A `story` in the state CHOSEN runs only its modules (P714), as a quick run does; any other runs the whole suite.
+    `tests` (P1982), the fast checks, run only those, in the same way.
     """
-    run = RUN_FULL if full else story.run_word() if story else story_tests.RUN_QUICK
-    what = ["tests.%s" % module for module in story.modules] if run == story_tests.RUN_STORY else ["discover", "-s", "tests"]
-    scope = None if story is None else story.scope()
+    run = RUN_FAST if tests else RUN_FULL if full else story.run_word() if story else story_tests.RUN_QUICK
+    what = ["tests.%s" % module for module in (tests or story.modules)] if tests or run == story_tests.RUN_STORY else ["discover", "-s", "tests"]
+    scope = ", ".join(name for name in tests if "." not in name) if tests else None if story is None else story.scope()
     lend_node_modules(tree)
     temp = tempfile.mkdtemp(prefix="spark-commit-temp-")
     try:
@@ -446,7 +481,7 @@ def measure(tree, full=False, story=None):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="The mutation rows' anchors, the browser walk of the --web page when the push changes what it walks (tools/browser_walk.py), then the suite on the tree as committed: the story run by default.")
+    parser = argparse.ArgumentParser(description="The mutation rows' anchors, the fast checks (eight tests of seconds, P1982), the browser walk of the --web page when the push changes what it walks (tools/browser_walk.py), then the suite on the tree as committed: the story run by default.")
     parser.add_argument("commit", nargs="?", default="HEAD", help="the commit to measure (default HEAD)")
     parser.add_argument("--full", action="store_true",
                         help="the full run: every test, the slow ones too; a sweep at the end of a wave or an epic, or when the PO asks")
@@ -499,6 +534,22 @@ def gate(root, commit, scratch, full=False, which=shutil.which, run=subprocess.r
                         print("  [refused] " + line)
                     print(ROWS_FIX)
                     return EXIT_PROBLEMS
+            fast = () if full else fast_tests_in(scratch)  # a sweep runs every test once, and no fast step stops it early
+            if fast:  # no step and no line for a tree with none of them
+                with times.step("fast"):
+                    line, fast_ok, fast_left, fast_red = measure(scratch, tests=fast)
+                print("%s as committed, %s" % (short, line))
+                for red in red_shown(fast_red):
+                    print("    " + red)
+                if not fast_ok or fast_left != []:
+                    if not fast_ok:
+                        print(repeat_line(fast, fast_red))
+                        print(FAST_FIX)
+                    if fast_left != []:  # None: the folder could not be listed, which is no "fix these first"
+                        print("  " + temp_line(fast_left))
+                    return EXIT_FOR[status_of(problems=not fast_ok or bool(fast_left), unchecked=fast_left is None)]
+                rest = tuple(name for name in story.modules if name not in fast)
+                story = dataclasses.replace(story, modules=rest) if rest else story  # an empty list would discover the whole tree; a quick run has none to drop
             if walking:
                 with times.step("walk"):
                     walked = walker.walk(scratch)

@@ -1,0 +1,25 @@
+# P1982 #2818 and P1989 #2826: the push gate runs its fast checks first, and the loop test times out only the looping module: rows
+
+The plan and its council round 1 (the lens on Sonnet, the refuter on Opus) are in the PO's plans folder. This file holds the
+acted, raised and rejected findings only. Rows 1 to 10 are the council's changes to the plan, 11 to 14 are the council's
+rejected points, and the rest are the builder's.
+
+| # | claim | source | status | evidence / where it went |
+| --- | --- | --- | --- | --- |
+| 1 | a red fast check should name how to repeat it | plan council, lens 1 (must) | acted | fixed: `repeat_line` prints `repeat: python3 -m unittest tests.<module> …` from the red lines, else every fast check that ran; a test pins both |
+| 2 | a skipped `test_lint` (no ruff) must not be a silent green | plan council, lens 2 | acted | fixed: the fast line keeps unittest's verdict, so it reads `OK (skipped=1)`; a test and the row verdict-dropped pin it |
+| 3 | the `if rest else story` fallback, the `story.state == CHOSEN` condition and the `fast_left` half of the stop need rows | plan council, lens 3 | acted | fixed: rows story-empty-fallback and fast-left-half, each with a test; the CHOSEN condition has no row because it is not in the code: a quick run's story has no modules, so `rest` is empty and the story stays (the fallback row covers it) |
+| 4 | the plan's line numbers and the helpers' signatures had moved on main | plan council, lens 4 and refuter 5 | acted | fixed: the build reads main at cd08cc38d; `dataclasses` is imported in `check_commit.py` |
+| 5 | the long-sleep test would no longer catch a 1 s wait | plan council, lens 5 | acted | said in the P1989 commit message: it keeps the check's 5 s and still catches a stand-in that sleeps 10 s |
+| 6 | the detail sentence of the cut-off helper names the wrong timeout | plan council, refuter 2 | acted | fixed: the comment by `cut_off` names the Operation's timeout, 5 s |
+| 7 | a sweep must never be stopped early by the fast step | plan council, refuter 3 | acted | fixed: `fast = () if full else …`; a test and the row fast-under-full pin it |
+| 8 | the fix line must print only when a fast check is red | plan council, refuter 4 | acted | fixed: `FAST_FIX` is under `if not fast_ok`; a test and the row fix-line-always pin it |
+| 9 | `tools/gate_times.py` lists the steps | plan council, refuter 5 | acted | fixed: `walk` and `fast` are in its docstring |
+| 10 | the name | plan council, lens 7 and refuter 8 | acted | kept: "the fast checks", `FAST_TESTS`, the step `fast` |
+| 11 | the P1989 seam does not cut `spin` or lets `pins` import | plan council, refuter 1 | rejected | `spin` was cut and `pins` imported in 0.56 s through `cut_off` |
+| 12 | the four planned rows are not killed | plan council, refuter 6 | rejected | each is killed by hand; the builder's ten rows are killed too |
+| 13 | the eight modules race the walk | plan council, refuter 7 | rejected | they read only the tree |
+| 14 | `test_docs` belongs in the fast checks | plan, open choice 3 | rejected | dropped because it takes 28.6 s, which is not seconds |
+| 15 | the fast checks add about 38 s to a quick run | the builder | raised | accepted and documented: a quick run comes only from a doubt, and a sweep counts every test once; no card |
+| 16 | a missing ruff skips `test_lint`, and the gate has no refusal for it | the plan's risk 1 | raised | the skip shows in the fast line (row 2); a refusal like `node_refusal` is for a later card, to be filed from the review |
+| 17 | `screens/node_modules` of a fresh worktree has no `three`, so `TheGateNeedsBunAndTscForTheViewerTest.test_with_both_tools_or_without_the_contract_test_the_story_runs` is red there | the builder, in a new worktree | rejected | dropped because it is the worktree's missing install, not this change; no code of this PR touches it |
