@@ -601,7 +601,7 @@ instructions.
 
 ### Working agreement — eleven of them
 
-Eleven, numbered W1, W2, W3, W6, W8, W13, W14, W15, W16, W19 and W22; beside them six habits, two role rules and two product rules (P146, 2026-10-09;
+Eleven, numbered W1, W2, W3, W6, W8, W13, W14, W15, W16, W19 and W22; beside them the habits, two role rules and two product rules (P146, 2026-10-09;
 [`scrum/WORKING_AGREEMENTS.md`](scrum/WORKING_AGREEMENTS.md), the product rules in
 [`DECISIONS.md`](DECISIONS.md#product-rules)). Not principles adopted in advance. Each one is a **failure that
 happened here**, written down with its evidence so it cannot recur quietly. When one is inconvenient,
