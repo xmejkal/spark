@@ -209,7 +209,7 @@ SCENE_SCHEMA = {
             "records": {"type": "array", "items": _STRING}}},
         "history": {"type": "object", "required": ["last", "redo_last", "undo", "redo"], "properties": {  # redo_last: P1629
             "last": {"type": ["string", "null"]}, "redo_last": {"type": ["string", "null"]}, "undo": {"type": "integer"}, "redo": {"type": "integer"}}},
-        "finished_words": _STRING,  # P1854: show-layout only, on a board of more than one step and no finding
+        "finished_words": _STRING,  # P1854: show-layout only, on a board of more than one step, no finding and nothing dropped or out of date
     },
 }
 # --- end MVP ---

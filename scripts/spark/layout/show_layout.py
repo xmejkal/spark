@@ -171,7 +171,8 @@ has its body, its pads a1 to z36, its two rails, each trail dashed and grey and 
         findings, notes = kind.findings(plan), kind.notes(plan) + stale
         shown = SceneFingerprint.unless_finding(fingerprint, findings)
         counts = {"history": edits.history.counts(surface)}
-        if len(scene["steps"]) > 1 and not findings:  # P1854: one step has no "step by step" to press, and a board with a finding is not complete
+        dropped = stale or kind.moves_not_kept(plan) or kind.refused_edits(plan)  # not any note: a tight pad leaves a board complete
+        if len(scene["steps"]) > 1 and not findings and not dropped:  # P1854: one step has no "step by step" to press
             counts["finished_words"] = FINISHED_WORDS % len(scene["steps"])
         before = kind.before_power(read)  # P888: once, here; an edit's scene does not repeat it
         scene = in_schema_order(dict(scene, **counts, **({"fingerprint": shown} if shown else {}), **({"before_power": before} if before else {})))  # none over a finding

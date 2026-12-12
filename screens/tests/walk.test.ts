@@ -151,5 +151,7 @@ describe("what the words say on a board that was opened (P1854)", () => {
     const source = readFileSync(join(import.meta.dir, "..", "src", "screen.ts"), "utf8");
     expect(source).toContain("walkWords(scene, n, preview === null && !walked)");
     expect(source.match(/walked = true/g)?.length).toBe(2); // go() and the steps button
+    expect(source).toContain("if (to === n) return;"); // an arrow at the end of a board that was opened walks nothing
+    expect(source).toContain("let walked = walkedBefore;"); // a redraw keeps what the person did
   });
 });
