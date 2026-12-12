@@ -27,6 +27,13 @@ test("what the App builds stays inside spark's SVG vocabulary", () => {
   expect([unsafeIn(asNode(veil)), unsafeIn(asNode(rings))]).toEqual([false, false]);
 });
 
+test("P1949: with dim false the veil group holds no rect and the rings are the same", () => {
+  const dimmed = veilMarks(lit(5), scene.holes ?? [], ["0", "0", "10", "10"]);
+  const whole = veilMarks(lit(5), scene.holes ?? [], ["0", "0", "10", "10"], false);
+  expect(whole.veil.children).toEqual([]);
+  expect(whole.rings).toEqual(dimmed.rings);
+});
+
 // plain objects for the DOM half: an svg with children and insertBefore, and a document that makes elements
 type El = { name: string; attrs: Record<string, string>; children: El[]; style: Record<string, string>; parent: El | null; [k: string]: any };
 const el = (name: string, attrs: Record<string, string> = {}): El => {
@@ -83,6 +90,17 @@ test("Next replaces the old veil and rings and adds no second", () => {
   drawVeil(w.mounted, scene.holes, jump, 5, "");
   expect(w.ids().filter((id) => id.startsWith("step-"))).toEqual(["step-veil", "step-rings"]);
   expect(w.ids().slice(-3)).toEqual(["wire", "step-rings", "preview-marks"]);
+});
+
+test("P1949: drawVeil with dim false draws no rect, keeps the rings and the raise, and a later dim draw brings the rect back", () => {
+  const w = world();
+  drawVeil(w.mounted, scene.holes, place, 3, "", false);
+  const veil = w.svg.children.find((c) => c.attrs.class === "step-veil")!;
+  expect(veil.children).toEqual([]);
+  expect(w.ids()).toEqual(["rect", "rect", "board", "pads", "wire", "step-veil", "led", "step-rings", "preview-marks"]);
+  expect(w.svg.children.find((c) => c.attrs.class === "step-rings")!.children.length).toBe(1);
+  drawVeil(w.mounted, scene.holes, place, 3, "");
+  expect(w.svg.children.find((c) => c.attrs.class === "step-veil")!.children.length).toBe(1);
 });
 
 // A perfboard: two face groups in the svg, each holding its body, its holes and its part and trail groups; the back face draws each pad where it
@@ -142,4 +160,12 @@ test("on a perfboard Next then Back leaves each face's own order as the mount ma
   expect(w.ids(w.front)).toEqual(["front-body", "front-trail", "step-veil", "front-led", "step-rings"]);
   drawVeil(w.mounted, atBoth, null, 1, "");
   expect([w.ids(w.front), w.ids(w.back)]).toEqual([["front-body", "front-trail", "front-led"], ["back-body", "circle", "back-trail"]]);
+});
+test("P1949: a perfboard with dim false has no rect in either face and keeps its rings", () => {
+  const w = faced();
+  drawVeil(w.mounted, atBoth, { holes: ["a1"], parts: [] }, 7, "", false);
+  for (const g of [w.front, w.back]) {
+    expect(g.children.find((c) => c.attrs.class === "step-veil")!.children).toEqual([]);
+    expect(g.children.find((c) => c.attrs.class === "step-rings")!.children.length).toBe(1);
+  }
 });

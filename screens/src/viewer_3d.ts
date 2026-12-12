@@ -3,14 +3,18 @@
 // the plate is the scene's SVG, drawn into a canvas. `buildBoard` needs no WebGL (a bun test runs it); the renderer and the plate are
 // checked in Chrome, as viewer.ts's mount is.
 import {
-  CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, Mesh, MeshStandardMaterial, type Object3D, PerspectiveCamera, PlaneGeometry,
-  Scene as World, SRGBColorSpace, type Texture, Vector3, WebGLRenderer,
+  CanvasTexture, Color, DirectionalLight, Group, HalfFloatType, HemisphereLight, Mesh, MeshStandardMaterial, type Object3D, PerspectiveCamera,
+  PlaneGeometry, Scene as World, SRGBColorSpace, type Texture, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from "three";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { OutlinePass } from "three/examples/jsm/postprocessing/OutlinePass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { type Board3d, board3dOf, type Step3d } from "./board_3d";
 import { shapeOf } from "./part_shapes_3d";
 import type { Scene } from "./scene";
-import { VEIL, VEIL_OPACITY } from "./step_veil";
+import { RING, VEIL, VEIL_OPACITY } from "./step_veil";
 
 // The plate's canvas pixels per pixel of the scene: sharp text at a near look, at most MAX_TEXTURE_PX on a side.
 const TEXTURE_SCALE = 4;
@@ -23,12 +27,24 @@ const FARTHEST_MM = 2000;
 export const DIM_3D = Number(VEIL_OPACITY);
 const VEIL_COLOUR = new Color(VEIL);
 
+// P1949: the jumpers and shaped parts that the step's spotlight lights and the step shows: what the outline goes round, in both views (the effects trial's OutlinePass found them at once at 375 px).
+export function outlined(group: Object3D, step: Step3d): Object3D[] {
+  const found: Object3D[] = [];
+  group.traverse((object) => {
+    const { step: wire, part } = object.userData as { step?: number; part?: string };
+    if (!step.spotlight || !object.visible || (wire === undefined && part === undefined)) return;
+    if (wire !== undefined ? step.spotlight.wires.includes(wire) : step.spotlight.parts.includes(part!)) found.push(object);
+  });
+  return found;
+}
+
 // The 3D view's renderer, the seam that switch_3d.ts wires: three.js today, a GLB view of export-board's file later (3D-2).
 // What the 3D view draws at one step (P1948): the step's parts, jumpers and spotlight, the mounted 2D picture (the plate is its clone) and the step line for the canvas label.
 export interface View3d {
   step: Step3d;
   picture: Element;
   line: string;
+  dim?: boolean; // false in the Whole board view (P1949): no mix toward the veil; true or absent: as before
 }
 export interface Renderer3d {
   show(scene: Scene): Promise<void>; // builds the meshes and keeps the camera for the same board size; draws no plate, which step() does
@@ -68,7 +84,7 @@ export function buildParts(board: Board3d): Group {
 
 // What a step shows of each jumper and shaped part (P1948; since P1891 the jumpers lie flat in the plate and no mesh carries a step, until P1894 gives them a body): a jumper's mesh shows if its step is in `wires`, a shape if its part is in `parts`. With a spotlight, every
 // one that it does not light has its colour mixed toward the veil by DIM_3D; the colour before the mix stays in the material, so a later step puts it back.
-export function light(group: Object3D, step: Step3d): void {
+export function light(group: Object3D, step: Step3d, dim = true): void {
   group.traverse((object) => {
     const { step: wire, part } = object.userData as { step?: number; part?: string };
     if (wire === undefined && part === undefined) return;
@@ -81,7 +97,7 @@ export function light(group: Object3D, step: Step3d): void {
         material.userData.glow ??= material.emissive.clone(); // the LED's glass glows: the glow dims with the colour
         material.color.copy(material.userData.base);
         material.emissive.copy(material.userData.glow);
-        if (!lit) {
+        if (!lit && dim) {
           material.color.lerp(VEIL_COLOUR, DIM_3D);
           material.emissive.lerp(VEIL_COLOUR, DIM_3D);
         }
@@ -132,6 +148,8 @@ export class ThreeBoardRenderer implements Renderer3d {
   private size: [number, number] | null = null; // the board's size in mm: a show of the same size keeps the camera
   private box: number[] = [0, 0, 1, 1]; // the scene's view_box: the plate's size
   private shaped: string[] = []; // the parts drawn as shapes, which the plate leaves out
+  private readonly composer: EffectComposer;
+  private readonly outline: OutlinePass;
   private shown = 0; // the number of the newest show, step or clear: an older plate that ends after it is dropped
 
   constructor(private readonly holder: HTMLElement, private readonly label: string, lost: () => void) {
@@ -148,6 +166,15 @@ export class ThreeBoardRenderer implements Renderer3d {
     sun.position.set(-60, 160, -40);
     sun.castShadow = true;
     this.world.add(sun);
+    // P1949: the outline of the step's own meshes. The composer draws only when `draw` runs (on a step, a turn or a size change), as the plain render did: about 30 ms a frame in the trial.
+    this.composer = new EffectComposer(this.renderer, new WebGLRenderTarget(1, 1, { samples: 4, type: HalfFloatType }));
+    this.composer.addPass(new RenderPass(this.world, this.camera));
+    this.outline = new OutlinePass(new Vector2(1, 1), this.world, this.camera);
+    Object.assign(this.outline, { edgeStrength: 10, edgeThickness: 4, edgeGlow: 0 });
+    this.outline.visibleEdgeColor.set(RING);
+    this.outline.hiddenEdgeColor.set(RING);
+    this.composer.addPass(this.outline);
+    this.composer.addPass(new OutputPass());
     this.controls = new OrbitControls(this.camera, canvas);
     this.controls.maxPolarAngle = Math.PI / 2; // P1891: the board is one plane seen from above; under it, it is not drawn and the parts would float
     this.controls.addEventListener("change", () => this.draw());
@@ -191,7 +218,8 @@ export class ThreeBoardRenderer implements Renderer3d {
     top.map = plate;
     top.color.set(0xffffff);
     top.needsUpdate = true;
-    light(board, view.step);
+    light(board, view.step, view.dim);
+    this.outline.selectedObjects = outlined(board, view.step);
     this.renderer.domElement.setAttribute("aria-label", labelOf(this.label, view.line));
     this.draw();
   }
@@ -251,6 +279,7 @@ export class ThreeBoardRenderer implements Renderer3d {
       }
     });
     this.board = null;
+    this.outline.selectedObjects = [];
     this.size = null;
   }
 
@@ -260,12 +289,15 @@ export class ThreeBoardRenderer implements Renderer3d {
     const height = Math.round(width / 1.5); // the stage's 3:2
     this.renderer.setPixelRatio(this.holder.ownerDocument.defaultView?.devicePixelRatio ?? 1);
     this.renderer.setSize(width, height, false);
+    this.composer.setPixelRatio(this.renderer.getPixelRatio());
+    this.composer.setSize(width, height);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
     this.draw();
   }
 
   private draw(): void {
-    this.renderer.render(this.world, this.camera);
+    if (this.outline.selectedObjects.length > 0) this.composer.render();
+    else this.renderer.render(this.world, this.camera);
   }
 }
