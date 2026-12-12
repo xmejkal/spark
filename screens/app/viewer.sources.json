@@ -1,6 +1,6 @@
 {
   "bun": "1.4.2",
-  "bundle": "d93903dc6fcbc07ff074895eed551df794c928e889b59e0e4305cf6ae842c5fc",
+  "bundle": "6cc48ccacfa0bfb9782d9502a3f848284abdf2fca1b1136b8d975d86c3f8c270",
   "sources": {
     "src/add_surface_view.ts": "ee7373c1e6808ad5a06f558de4a3e74dcf6721509ffe319d41b8337f2fc2cddf",
     "src/app.ts": "c9a8fdc3dd4ede48645ae3554a29aa9ab3f371d49d2448686dc31f1d3a8718d3",
@@ -42,7 +42,7 @@
     "src/revalidator.ts": "ec592c7f5f2a90e6e85eaaccb0a7f9591927a0bb0d4f00fc33ce873e99d9132a",
     "src/safe_svg.ts": "044fd668d494479be353eaa58bb5800db71294aa88870e989515159cfabb8243",
     "src/scenario_view.ts": "3f2945ac07edc0c90acd5a2981bef008f85bb5749be0c5d0ec8d0ae9bc821b42",
-    "src/scene.ts": "89f860e08e5d057897ddb46a8b5083fa38262cca12e8f63113f3a0f65b0b2819",
+    "src/scene.ts": "3fc7bd6071d526d8696636f875627db3aba6e2bc8b7e95319b92040d940c7cba",
     "src/screen.ts": "dcccd3e68ac5c21b0a0e3bff1e743e2cdfa04dc9eb582de7b7514a4750ef6e61",
     "src/shopping_view.ts": "40b9bea9490ec53f28f6f31e8d7d6b710d2f4d89951413e05376950d0379381d",
     "src/step_veil.ts": "4096a100605a3936ccb5bc24c662cd15df9bd66ae18178c79dbfe0d7bebbe022",

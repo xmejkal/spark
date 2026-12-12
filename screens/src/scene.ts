@@ -18,7 +18,18 @@ export interface Part {
   moves_with?: string; // the id of the part this one only moves with (a resistor, with the part its leg joins): spark refuses its edit, so it has no grab (P1646)
   words?: string; // what a person reads and Claude is told of the part, as Python wrote it (P1483); a part with none is not pickable
   pins: { pin: string; hole: string; step: number | null }[];
-  family?: Family; // P1889: the family the 2D picture draws it by; a part with none has no key, and the 3D view says it is unknown
+  family?: Family; // P1889: the family the 2D picture draws it by; a part with none has no key
+  body?: Body; // P2037: the 3D body the core picked (a breadboard part's); a perfboard part has none
+}
+// Which maker gave a part its 3D body (P2037): `made_by` null means it lies flat, and each decline says why, with the fields it lacked.
+export interface Body {
+  made_by: string | null;
+  declines: { maker: string; reason: string; missing: string[] }[];
+}
+// The words of the parts that lie flat (P2037): `words` holds `{parts}` once, for the sheet's names of the parts shown at the step.
+export interface BodyNote {
+  words: string;
+  parts: string[];
 }
 // Which family a part is (data/part-families.json) and its own values, as Python's picture_makers.family_of gives them. `assumed` only when
 // spark chose the family (the circuit's resistor with a value and no record), as the 2D sheet says.
@@ -28,6 +39,7 @@ export interface Family {
   assumed?: true;
   sizes?: Record<string, number | number[] | null>; // P1893: the family's _mm facts, a verified value or null
   conventions?: Record<string, number | number[]>; // P1893: its _mm drawing choices, spark's own, never a datasheet fact
+  bands?: string[]; // P2037: a resistor's band colours by name (the core's ohms rule), never a hex
 }
 export interface Join {
   kind: string;
@@ -98,6 +110,7 @@ export interface Scene {
   view_box: [number, number, number, number] | null;
   svg: string | null;
   undrawn: string | null; // P1717: with the picture, Python's one sentence for the jumpers not drawn, or null
+  body_notes: BodyNote[] | null; // P2037: with the picture, the flat parts' words; null on a perfboard or with no picture
   fingerprint: string | null; // show-layout's sha256 of what the scene is drawn from (P1579); null in an edit-layout's scene
   history: History | null; // show-layout's counts of undo and redo (P1579); null in an edit-layout's scene
   before_power: BeforePower | null; // show-layout's items to check before power (P888); null in an edit-layout's scene
@@ -129,13 +142,17 @@ const okPin = (x: unknown): boolean => isObj(x) && isStr(x.pin) && isStr(x.hole)
 const isLength = (v: unknown): boolean => Number.isFinite(v) || (Array.isArray(v) && v.every((n) => Number.isFinite(n)));
 const okLengths = (v: unknown, nulls: boolean): boolean =>
   v === undefined || (isObj(v) && Object.values(v).every((n) => (nulls && n === null) || isLength(n)));
+const okStrings = (v: unknown): boolean => Array.isArray(v) && v.every(isStr);
 const okFamily = (f: unknown): boolean =>
   isObj(f) && isStr(f.id) && isObj(f.parameters) && (f.assumed === undefined || f.assumed === true) && okLengths(f.sizes, true) &&
-  okLengths(f.conventions, false);
+  okLengths(f.conventions, false) && (f.bands === undefined || okStrings(f.bands));
+const okDecline = (d: unknown): boolean => isObj(d) && isStr(d.maker) && isStr(d.reason) && okStrings(d.missing);
+const okBody = (b: unknown): boolean => isObj(b) && (b.made_by === null || isStr(b.made_by)) && Array.isArray(b.declines) && b.declines.every(okDecline);
+const okBodyNote = (x: unknown): boolean => isObj(x) && isStr(x.words) && okStrings(x.parts);
 const okPart = (x: unknown): boolean =>
   isObj(x) && isStr(x.id) && (x.step === null || isInt(x.step)) && isInt(x.turn) && Array.isArray(x.pins) && x.pins.every(okPin) &&
   (x.words === undefined || isStr(x.words)) && (x.moves_with === undefined || isStr(x.moves_with)) &&
-  (x.family === undefined || okFamily(x.family));
+  (x.family === undefined || okFamily(x.family)) && (x.body === undefined || okBody(x.body));
 const okJoin = (x: unknown): boolean =>
   isObj(x) && isStr(x.kind) && Array.isArray(x.holes) && Array.isArray(x.ends) && isInt(x.step) &&
   (x.allowed_holes === undefined || (Array.isArray(x.allowed_holes) && x.allowed_holes.every((e) => Array.isArray(e) && e.every(isStr))));
@@ -199,6 +216,7 @@ export function readScene(value: unknown): Scene {
     view_box: (viewBox ?? null) as Scene["view_box"],
     svg: (svg ?? null) as string | null,
     undrawn: (undrawn ?? null) as string | null,
+    body_notes: value.body_notes == null ? null : list<BodyNote>("body_notes", value.body_notes, okBodyNote, false),
     fingerprint: (fingerprint ?? null) as string | null,
     history: (history ?? null) as History | null,
     before_power: (power ?? null) as BeforePower | null,

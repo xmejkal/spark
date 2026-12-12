@@ -187,6 +187,52 @@
                     "type": "number"
                   }
                 }
+              },
+              "bands": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "body": {
+            "type": "object",
+            "required": [
+              "made_by",
+              "declines"
+            ],
+            "properties": {
+              "made_by": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "declines": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "maker",
+                    "reason",
+                    "missing"
+                  ],
+                  "properties": {
+                    "maker": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string"
+                    },
+                    "missing": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
               }
             }
           },
@@ -541,6 +587,30 @@
         "string",
         "null"
       ]
+    },
+    "body_notes": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "object",
+        "required": [
+          "words",
+          "parts"
+        ],
+        "properties": {
+          "words": {
+            "type": "string"
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
     },
     "fingerprint": {
       "type": "string"

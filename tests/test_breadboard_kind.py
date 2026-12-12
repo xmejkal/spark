@@ -185,6 +185,37 @@ class TheSceneTest(unittest.TestCase):
         self.assertEqual(({pin["pin"]: pin["step"] for pin in r1["pins"]}, r1["step"]), ({"1": 6, "2": 4}, 4))
 
 
+class TheBodyTest(unittest.TestCase):
+    """P2037: each part carries the core's `body`, with and without --svg, and --svg adds `body_notes`, the flat parts but the board."""
+
+    @classmethod
+    def setUpClass(cls):
+        project = copied("button-light")
+        cls.plain, _, _ = shown(project)
+        cls.drawn, _, _ = shown(project, svg=True)
+
+    def test_the_three_parts_stand_by_their_family_and_the_board_lies_flat(self):
+        for scene in (self.plain, self.drawn):
+            bodies = {part["id"]: part["body"] for part in scene["parts"]}
+            self.assertEqual({id_ for id_, body in bodies.items() if body["made_by"] == "family"}, {"TactileButton", "LedRed5mm", "R1"})
+            self.assertEqual(bodies["board"], {"made_by": None, "declines": [{"maker": "family", "reason": "the part names no family", "missing": []}]})
+
+    def test_the_resistor_s_family_carries_its_band_names(self):
+        resistor = next(part for part in self.plain["parts"] if part["id"] == "R1")
+        self.assertEqual(resistor["family"]["bands"], ["orange", "orange", "brown", "gold"])
+
+    def test_the_notes_come_with_svg_only_and_name_no_board(self):
+        self.assertNotIn("body_notes", self.plain)
+        self.assertEqual(self.drawn["body_notes"], [])
+
+    def test_a_stopped_plan_writes_no_body_and_no_note(self):
+        kind = BreadboardSurfaceKind()
+        with in_store():
+            read = kind.read(copied("button-light"), BREADBOARD_REF)
+        scene = kind.scene(read, planned_layout.PlannedLayout(None, drawing.NotDrawnError("no room", drawing.NO_HOLE_LEFT, "R1"), []), False, True)
+        self.assertEqual((scene["parts"], scene["body_notes"]), (None, None))
+
+
 class TheFindingsTest(unittest.TestCase):
     """D11: a plan that stops, a drawing that joins differently, a move not kept and a build that cannot be read."""
 

@@ -154,10 +154,15 @@ _FAMILY = {"type": "object", "required": ["id", "parameters"], "properties": {
     "id": _STRING, "parameters": {"type": "object"}, "assumed": {"const": True},
     # P1893: the family's _mm facts (a verified value, else null) and its _mm drawing choices, each a number or a list of numbers
     "sizes": {"type": "object", "additionalProperties": {"type": ["number", "array", "null"], "items": {"type": "number"}}},
-    "conventions": {"type": "object", "additionalProperties": {"type": ["number", "array"], "items": {"type": "number"}}}}}
+    "conventions": {"type": "object", "additionalProperties": {"type": ["number", "array"], "items": {"type": "number"}}},
+    "bands": {"type": "array", "items": _STRING}}}  # P2037: a resistor's band colours by name, never a hex
+_BODY = {"type": "object", "required": ["made_by", "declines"], "properties": {  # P2037: the maker that answered, null when the part lies flat
+    "made_by": {"type": ["string", "null"]},
+    "declines": {"type": "array", "items": {"type": "object", "required": ["maker", "reason", "missing"], "properties": {
+        "maker": _STRING, "reason": _STRING, "missing": {"type": "array", "items": _STRING}}}}}}
 _PART = {"type": "object", "required": ["id", "step", "turn", "pins"], "properties": {
     "id": _STRING, "step": {"type": ["integer", "null"]}, "turn": {"type": "integer"},
-    "words": _STRING, "moves_with": _STRING, "family": _FAMILY, "picture": _PICTURE, "links": {"type": "array", "items": _LINK}, "label": _LABEL, "pins": {"type": "array", "items": {"type": "object", "required": ["pin", "hole", "step"],
+    "words": _STRING, "moves_with": _STRING, "family": _FAMILY, "body": _BODY, "picture": _PICTURE, "links": {"type": "array", "items": _LINK}, "label": _LABEL, "pins": {"type": "array", "items": {"type": "object", "required": ["pin", "hole", "step"],
                                         "properties": {"pin": _STRING, "hole": _STRING,
                                                        "step": {"type": ["integer", "null"]}}}}}}
 _JOIN = {"type": "object", "required": ["kind", "holes", "ends", "step"], "properties": {
@@ -180,7 +185,7 @@ _JOIN_EDIT = {"type": "object", "required": ["ends", "holes", "kept"], "properti
 
 #: The one list of the scene's keys, schema 1, as a JSON Schema: `data` of show-layout, and its `data_keys` in this
 #: order (docs/guide/agents/layout.md says what each holds). `view_box`, `svg` and `undrawn` (P1717) come only with `--svg`, `fingerprint` only on an answer with no findings. `edits` came
-#: with the layout record (P1237 L3), `join_edits` with its join edits (L4), and a join's optional `tight` with P1523, a breadboard join's optional `allowed_holes` with P1746, a part's optional `words` with P1483, a part's optional `picture` with P1450 L4 (only with `--svg`), a step's optional `spotlight` with P1549, a breadboard step's optional `holes` with P1267 (its `words` end with them), a part's optional `moves_with` with P1646, a part's optional `links` with P1540, a part's optional `label` with P1537 (a perfboard's, only with `--svg`), a surface's optional `thickness_mm` with P1891, a surface's optional `outline` with P1892 (only with `--svg`), a part's optional `family` with P1889 (`assumed` only for a family spark chose), a family's optional `sizes` and `conventions` with P1893, `fingerprint` and `history` with P1579, `before_power` with P888 (show-layout only), so the schema stays 1.
+#: with the layout record (P1237 L3), `join_edits` with its join edits (L4), and a join's optional `tight` with P1523, a breadboard join's optional `allowed_holes` with P1746, a part's optional `words` with P1483, a part's optional `picture` with P1450 L4 (only with `--svg`), a step's optional `spotlight` with P1549, a breadboard step's optional `holes` with P1267 (its `words` end with them), a part's optional `moves_with` with P1646, a part's optional `links` with P1540, a part's optional `label` with P1537 (a perfboard's, only with `--svg`), a surface's optional `thickness_mm` with P1891, a surface's optional `outline` with P1892 (only with `--svg`), a part's optional `family` with P1889 (`assumed` only for a family spark chose), a family's optional `sizes` and `conventions` with P1893, a part's optional `body` (a breadboard's), a family's optional `bands` and `body_notes` (only with `--svg`) with P2037, `fingerprint` and `history` with P1579, `before_power` with P888 (show-layout only), so the schema stays 1.
 SCENE_SCHEMA = {
     "type": "object",
     "required": ["schema", "surface", "surfaces", "holes", "parts", "joins", "steps", "edits", "join_edits"],
@@ -201,6 +206,8 @@ SCENE_SCHEMA = {
         "view_box": dict(_NUMBERS, type=["array", "null"], minItems=4, maxItems=4),
         "svg": {"type": ["string", "null"]},
         "undrawn": {"type": ["string", "null"]},  # P1717: with `svg`, the one sentence for the jumpers not drawn, or null
+        "body_notes": {"type": ["array", "null"], "items": {"type": "object", "required": ["words", "parts"], "properties": {  # P2037: with `svg`
+            "words": _STRING, "parts": {"type": "array", "items": _STRING}}}},
         "fingerprint": _STRING,
         "before_power": {"type": "object", "required": ["items", "records"], "properties": {  # P888
             "items": {"type": "array", "items": {"type": "object", "required": ["kind", "subject", "pin", "record", "said", "users"], "properties": {

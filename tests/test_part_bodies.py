@@ -33,6 +33,13 @@ def _part(part_id, block=None, **change):
     return part
 
 
+def _no_bands(part_id):
+    """A deep copy of the fixture's part with no `family.bands`: a value the 4-band code cannot hold."""
+    part = copy.deepcopy(PARTS[part_id])
+    part["family"].pop("bands", None)
+    return part
+
+
 def _flat(part):
     """The one decline of a part that lies flat, as (reason, missing)."""
     body = part_bodies.body_of(part)
@@ -92,7 +99,7 @@ class TheFamilyBodyTest(unittest.TestCase):
         self.assertEqual(_flat(_part("LedRed5mm", "parameters", lens_color="ultraviolet"))[1], ["family.parameters.lens_color"])
 
     def test_a_resistor_with_no_bands_declines(self):
-        self.assertEqual(_flat(PARTS["R1"])[1], ["family.parameters.ohms"])
+        self.assertEqual(_flat(_no_bands("R1"))[1], ["family.parameters.ohms"])
 
     def test_a_part_on_fewer_than_two_pins_declines(self):
         part = copy.deepcopy(PARTS["LedRed5mm"])
@@ -105,12 +112,13 @@ class TheFamilyBodyTest(unittest.TestCase):
 
 class TheBodyNotesTest(unittest.TestCase):
     def _parts(self):
-        parts = copy.deepcopy(list(PARTS.values()))
+        parts = [_no_bands(part_id) if part_id == "R1" else copy.deepcopy(part) for part_id, part in PARTS.items()]
         for part in parts:
             part["body"] = part_bodies.body_of(part)
         return parts
 
     def test_the_flat_parts_but_the_board(self):
+        """The resistor with no bands lies flat; the board, which lies flat too, is left out."""
         self.assertEqual(part_bodies.body_notes(self._parts()), [{"words": part_bodies.FLAT_WORDS, "parts": ["R1"]}])
 
     def test_no_flat_part_gives_no_note(self):

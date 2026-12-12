@@ -7,6 +7,7 @@ renderer (`planned_layout`), so the picture is the sheet's `breadboard.svg`.
 """
 
 from spark.breadboard import drawing
+from spark.breadboard import part_bodies
 from spark.breadboard import part_pictures
 from spark.breadboard import picture_makers
 from spark.breadboard import planned_layout
@@ -81,6 +82,8 @@ class BreadboardJsonScene:
                    "title": BREADBOARD.capitalize()}  # the make of the person's board is not known: its kind names it (P1545)
         shape = SceneLayout(layout.geometry.surface, layout.parts, layout.jumpers) if layout else None
         data = self.scene.render(surface, shape, steps, find_put_in_steps(steps) if layout else {}, all_holes)
+        for part in data["parts"] or ():  # P2037: the core picks each part's 3D body, and says why one lies flat
+            part["body"] = part_bodies.body_of(part)
         if layout:
             self._allowed(data["joins"], layout)
             holes = drawing.StepHoles.of(layout, steps)  # P1267: each step says its holes, as the sheet's step does
@@ -98,5 +101,6 @@ class BreadboardJsonScene:
             data["surface"]["outline"] = [round_px(box.left), round_px(box.top), round_px(box.right - box.left), round_px(box.bottom - box.top)] if box else None
             data["svg"] = self.picture.text(scene) if scene else None
             data["undrawn"] = scene.undrawn_words() if scene else None  # P1717: the line under the picture; the sentence is Python's
+            data["body_notes"] = part_bodies.body_notes(data["parts"]) if scene else None  # P2037: the 3D caption's flat parts
         return data
 # --- end MVP ---
