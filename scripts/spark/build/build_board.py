@@ -108,8 +108,12 @@ RESEARCH_FIX_ON_PAGE = ("Open Claude Code in this project, paste this line and p
 RESEARCH_LINE = '/spark:research "%s"'
 PLAIN_ID = r"[a-z0-9][a-z0-9._-]*"
 #: An ok row on the page (P1854): no tool version, and the simulation row without its long note. A core that is not the measured one stays said (P51).
-OTHER_CORE_ON_PAGE = "built with another version of the board tool than spark was measured on"
+OTHER_CORE_ON_PAGE = "spark has not been tested with this version of the program that builds boards"
+UNKNOWN_CORE_ON_PAGE = "the version of the program that builds boards could not be read"
 SIMULATED_ON_PAGE = "the simulator's files are written; no simulation ran"
+#: What stays of the simulation's long note: that it has limits (P37), and that a test cannot read the board's prints (P190).
+LIMITS_ON_PAGE = "; things it cannot show: %s"
+NO_SERIAL_ON_PAGE = "; a test cannot read what the board prints"
 
 
 def stage_words(stage):
@@ -132,10 +136,13 @@ def stage_words(stage):
 def ok_words(stage):
     """`detail_on_page` of an ok stage row, `{}` when the page says its `detail` as it is."""
     if stage.name == SIMULATION.name:
-        return {"detail_on_page": SIMULATED_ON_PAGE}
+        limits = re.search(r"what it cannot show \((\d+)\):", stage.detail)
+        return {"detail_on_page": SIMULATED_ON_PAGE + (LIMITS_ON_PAGE % limits[1] if limits else "")
+                + (NO_SERIAL_ON_PAGE if "no serial monitor is wired" in stage.detail else "")}
     if stage.name != BUILD.name:
         return {}
-    said = re.sub(r", tsci [^;]*", "", stage.detail)
+    said = stage.detail.replace(", tsci unknown", ", " + UNKNOWN_CORE_ON_PAGE)
+    said = re.sub(r", tsci [^;]*", "", said)
     said = re.sub(r"the documents were measured on core [^;]*", OTHER_CORE_ON_PAGE, said)
     return {"detail_on_page": said} if said != stage.detail else {}
 

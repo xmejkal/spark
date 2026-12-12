@@ -435,6 +435,9 @@ def _kept_pins(requirements, destination, finished):
 RAILS_WHY = ("the power rails (%s) and the other rules named from this build, because the file named no rail. Every value you "
              "stated stays, but a // note is rewritten and a list you emptied is filled again. To change them, edit physics.rails. A file that names no rail gets them again at the next build")
 
+#: The same on the `--web` page, without the words of the file.
+RAILS_WHY_ON_PAGE = "spark added your power lines (%s) to the project's rules, because they named none. Your values stay."
+
 
 def keep_rails(destination, requirements_file, stages, kept):
     """
@@ -453,7 +456,8 @@ def keep_rails(destination, requirements_file, stages, kept):
     except OSError as refused:
         return [{"file": str(target), "did": NOT_KEPT, "why": str(refused), "line": "not kept: %s — %s" % (target, refused)}]
     why = " ".join([RAILS_WHY % ", ".join(rails)] + notes)
-    return [{"file": str(target), "did": MERGED, "why": why, "line": "merged into %s — %s" % (target, why)}] if rails else []
+    on_page = " ".join([RAILS_WHY_ON_PAGE % ", ".join(rails)] + notes)
+    return [{"file": str(target), "did": MERGED, "why": why, "why_on_page": on_page, "line": "merged into %s — %s" % (target, why)}] if rails else []
 
 
 # --- MVP ---

@@ -20,7 +20,7 @@
  {
   "file": "scripts/spark/build/build_board.py",
   "name": "P1854: an ok build row says no tool version (test_build_page_words.StageWordsTest.test_an_ok_build_row_says_no_tool_version_and_keeps_its_notes)",
-  "find": "said = re.sub(r\", tsci [^;]*\", \"\", stage.detail)",
+  "find": "said = re.sub(r\", tsci [^;]*\", \"\", said)",
   "replace": "said = stage.detail"
  },
  {
@@ -58,5 +58,35 @@
   "name": "P1854: an unchecked line in its page form (design_check_view.test, the unchecked line)",
   "find": "result.unchecked_on_page ?? result.unchecked",
   "replace": "result.unchecked"
+ },
+ {
+  "file": "scripts/spark/checks/check_design.py",
+  "name": "P1854: a board's own line keeps its name (test_design_page_words.LineOnPageTest.test_a_shorter_line_keeps_the_board_and_the_files)",
+  "find": "return \"%s: %s\" % (board, row) if named else row",
+  "replace": "return row"
+ },
+ {
+  "file": "scripts/spark/checks/check_design.py",
+  "name": "P1854: an ambiguous input keeps its files (test_design_page_words.LineOnPageTest.test_a_shorter_line_keeps_the_board_and_the_files)",
+  "find": "if code == check_codes.INPUT_AMBIGUOUS:",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/checks/check_design.py",
+  "name": "P1854: only the no-rail line takes its words (test_design_page_words.LineOnPageTest.test_a_shorter_line_keeps_the_board_and_the_files)",
+  "find": "NO_RAIL_LINE if line.startswith(NO_RAIL_LINE) else code",
+  "replace": "NO_RAIL_LINE"
+ },
+ {
+  "file": "scripts/spark/build/build_board.py",
+  "name": "P1854: an unread version stays said (test_build_page_words.StageWordsTest.test_an_ok_row_keeps_what_it_cannot_show_and_an_unread_version)",
+  "find": "\", \" + UNKNOWN_CORE_ON_PAGE)",
+  "replace": "\"\")"
+ },
+ {
+  "file": "scripts/spark/build/build_board.py",
+  "name": "P1854: the simulation row keeps its limits and serial warning (test_build_page_words.StageWordsTest.test_an_ok_row_keeps_what_it_cannot_show_and_an_unread_version)",
+  "find": "(NO_SERIAL_ON_PAGE if \"no serial monitor is wired\" in stage.detail else \"\")",
+  "replace": "\"\""
  }
 ]

@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 
-from spark.checks import check, check_design as words  # noqa: E402
+from spark.checks import check, check_design as words, physics_check  # noqa: E402
 from spark.core.result import Refusal  # noqa: E402
 from spark.firmware.firmware_check import check_step  # noqa: E402
 from spark.core.result import OperationResult  # noqa: E402
@@ -237,6 +237,16 @@ def fixture_text(name):
     for step in hosted["next"]:
         step.pop("line", None)  # the line holds this copy's own path: a fixture must read the same in any copy of the tree
     return json.dumps(hosted, indent=1, ensure_ascii=False) + "\n"
+
+class LineOnPageTest(unittest.TestCase):
+    def test_a_shorter_line_keeps_the_board_and_the_files(self):
+        header = Refusal("kitchen: --offline but no cached header at /x", "no_cached_header")
+        self.assertTrue(words.line_on_page(header).startswith("kitchen: spark has no copy"))
+        two = Refusal("rules is ambiguous: /a.json, /b.json \u2014 name one with --rules", "input_ambiguous")
+        self.assertEqual(words.line_on_page(two), "rules is ambiguous: /a.json, /b.json. In Claude Code, Claude picks one with you.")
+        rails = next("%s: %s" % (f.subject, f.detail) for f in physics_check.run([], {}) if f.subject == "physics.rails")
+        self.assertTrue(words.line_on_page(rails).startswith("no power line"))
+        self.assertEqual(words.line_on_page("physics.rails: another thing"), "physics.rails: another thing")
 
 
 class FixturesTest(unittest.TestCase):

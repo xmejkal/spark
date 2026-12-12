@@ -128,13 +128,18 @@ def counts_of(counts, problems, unmeasured):
 
 #: What marks a line that names a command: a script, a flag or a slash command. The page never shows one (P1790, P1854).
 COMMAND_MARKS = (".py", " --", "/spark:")
-#: The page form of a reason or an unchecked line, by its refusal's code, else by the subject before its first colon (P1854). A line with
+#: How physics_check's line starts when no rail is described; another line about the rails keeps its own words.
+NO_RAIL_LINE = "physics.rails: no rail is described"
+#: The page form of a reason or an unchecked line, by its refusal's code, else by NO_RAIL_LINE (P1854). A line with
 #: no row that names a command says COMMAND_IN_LINE_ON_PAGE.
 UNCHECKED_ON_PAGE = {
     check_codes.NO_RULE_STATED: "no rule about your parts is written yet. In Claude Code, Claude writes the project's rules with you.",
-    "physics.rails": "no power line has its voltage and current stated, so wire current, capacitor ratings and resistor power were not "
+    check_codes.NO_CACHED_HEADER: "spark has no copy of this board's pin list yet. In Claude Code, Claude fetches it with you.",
+    NO_RAIL_LINE: "no power line has its voltage and current stated, so wire current, capacitor ratings and resistor power were not "
                      "checked. In Claude Code, Claude fills them in with you.",
 }
+#: After the files of an ambiguous input, in the place of the flag that chooses one.
+PICKS_ONE_ON_PAGE = ". In Claude Code, Claude picks one with you."
 COMMAND_IN_LINE_ON_PAGE = "a part of this check needs a step in Claude Code. Ask Claude about it."
 
 
@@ -150,8 +155,16 @@ def fix_on_page(problem, fix):
 def line_on_page(line):
     """The page form of a check's own `line` (a reason or an unchecked item): its row in UNCHECKED_ON_PAGE, else the line itself when it
     names no command."""
-    row = UNCHECKED_ON_PAGE.get(getattr(line, "code", None)) or UNCHECKED_ON_PAGE.get(line.split(":")[0])
-    return row or (COMMAND_IN_LINE_ON_PAGE if any(mark in line for mark in COMMAND_MARKS) else line)
+    code = getattr(line, "code", None)
+    if code == check_codes.INPUT_AMBIGUOUS:
+        named = re.findall(r"\w+ is ambiguous: [^—]+?(?= — )", line)  # the input and its files; how to choose is the CLI's
+        if named:
+            return "; ".join(named) + PICKS_ONE_ON_PAGE
+    row = UNCHECKED_ON_PAGE.get(NO_RAIL_LINE if line.startswith(NO_RAIL_LINE) else code)
+    if row:
+        board, named, _ = line.partition(": --offline")  # a board's own line names it first, and the page keeps the name
+        return "%s: %s" % (board, row) if named else row
+    return COMMAND_IN_LINE_ON_PAGE if any(mark in line for mark in COMMAND_MARKS) else line
 
 
 def says_of(result, missing):
