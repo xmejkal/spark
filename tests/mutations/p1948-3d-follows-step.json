@@ -73,9 +73,9 @@
  },
  {
   "file": "screens/src/viewer_3d.ts",
-  "name": "P1948 review: the plate keeps a pick's ring and a drag's marks (viewer_3d.test.ts: trimPlate removes the wires, the ring, the marks)",
-  "find": "\"g[data-step], [data-ring], .drag-marks\"",
-  "replace": "\"g[data-step]\""
+  "name": "P1948 review: the plate keeps a pick's ring and a drag's marks (viewer_3d.test.ts: trimPlate removes the ring and the marks)",
+  "find": "\"[data-ring], .drag-marks\"",
+  "replace": "\"[data-ring]\""
  },
  {
   "file": "screens/src/viewer_3d.ts",
