@@ -162,6 +162,31 @@
               },
               "assumed": {
                 "const": true
+              },
+              "sizes": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": [
+                    "number",
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "number"
+                  }
+                }
+              },
+              "conventions": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": [
+                    "number",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "number"
+                  }
+                }
               }
             }
           },

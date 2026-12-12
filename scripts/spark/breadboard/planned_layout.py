@@ -76,7 +76,8 @@ EDITABLE_DRAWING = next(renderer for renderer in DRAWING_RENDERERS
 
 #: What a plan reads, as names the scene's `fingerprint` hashes (P1579; a folder by its files, a root's by `<root>:`): the requirements, the build,
 #: the Wokwi diagram whose moves the plan keeps, the wiring record, and every layer of part and board records the design loader reads (the
-#: project's own, the store's shelf with its boards, spark's library). Written by hand from what the loader reads (a raised row).
+#: project's own, the store's shelf with its boards, spark's library), and the three files of spark's data/ that the scene reads (the
+#: families' sizes, the breadboards, the Wokwi geometry, P1893). Written by hand from what the loader reads (a raised row).
 PLAN_INPUTS = (
     "requirements.json",
     built_circuit.CIRCUIT.as_posix(),
@@ -87,6 +88,9 @@ PLAN_INPUTS = (
     "boards",
     "spark:parts",
     "spark:boards",
+    "spark:data/part-families.json",
+    "spark:data/breadboards.json",
+    "spark:data/wokwi-geometry.json",
     "store:" + store.PLACES["shelf"],
 )
 

@@ -118,20 +118,43 @@ class ThePartsWordsTest(unittest.TestCase):
         self.assertEqual(render()["parts"][0]["words"], "R1 \u00b7 1 in a1, 2 in b1")
 
 
+def _picked(family):
+    """A scene family's id, parameters and assumed, without the numbers (P1893) that another test pins."""
+    return {key: value for key, value in family.items() if key in ("id", "parameters", "assumed")}
+
+
 class ThePartsFamilyTest(unittest.TestCase):
-    """P1889: `parts[].family`, the family the 2D picture draws a part by (`picture_makers.family_of`), for the 3D view's shapes."""
+    """P1889: `parts[].family`, the family the 2D picture draws a part by (`picture_makers.family_of`), for the 3D view's shapes, with its
+    numbers since P1893 (`picture_makers.scene_family_of`)."""
 
     Recorded = collections.namedtuple("Recorded", "id rotate holes covered record attrs")
 
     def scene_part(self, record, attrs=None):
-        from spark.breadboard.picture_makers import family_of
+        from spark.breadboard.picture_makers import scene_family_of
         layout = SceneLayout(LAYOUT.surface, [self.Recorded("P", 0, {"1": A}, [], record, attrs)], [])
-        return JsonScene(lambda hole: [hole.x, 0], family=family_of).render(SURFACE, layout, Steps(), PUT_IN)["parts"][0]
+        return JsonScene(lambda hole: [hole.x, 0], family=scene_family_of).render(SURFACE, layout, Steps(), PUT_IN)["parts"][0]
+
+    def test_the_family_rule_is_made_once_a_scene_for_every_part(self):
+        """P1893 (A1): one read of the families file a scene, not one a part."""
+        from spark.breadboard.picture_makers import scene_family_of
+        made = []
+        layout = SceneLayout(LAYOUT.surface, [self.Recorded(name, 0, {"1": A}, [], None, {"value": "330"}) for name in ("R1", "R2")], [])
+        JsonScene(lambda hole: [hole.x, 0], family=lambda: made.append(1) or scene_family_of()).render(SURFACE, layout, Steps(), PUT_IN)
+        self.assertEqual(made, [1])
 
     def test_the_led_record_s_family_is_the_key(self):
         import json
         led = json.loads((ROOT / "parts" / "led-red-5mm.json").read_text())
-        self.assertEqual(self.scene_part(led)["family"], {"id": "led-round-5mm", "parameters": {"lens_color": "red"}})
+        self.assertEqual(self.scene_part(led)["family"], {
+            "id": "led-round-5mm", "parameters": {"lens_color": "red"},
+            "sizes": {"lens_diameter_mm": 5.0, "flange_diameter_mm": 5.9, "lead_spacing_mm": 2.54, "lead_size_mm": 0.5,
+                      "height_mm": 8.6, "flange_thickness_mm": 1.0},
+            "conventions": {"flat_from_center_mm": 2.5}})
+
+    def test_a_family_the_file_lacks_has_no_numbers(self):
+        """P1893: the numbers come from the families file; a family it lacks gives none, and the 3D view lays the part flat."""
+        family = self.scene_part({"family": {"id": "no-such-family", "parameters": {}}})["family"]
+        self.assertEqual(family, {"id": "no-such-family", "parameters": {}})
 
     def test_a_record_with_no_family_block_or_a_broken_one_has_no_key(self):
         for record in ({"name": "A board"}, {"family": {"id": "x"}}, {"family": "led"}):
@@ -140,14 +163,14 @@ class ThePartsFamilyTest(unittest.TestCase):
 
     def test_only_the_value_resistor_carries_assumed(self):
         """The circuit's resistor has no record: spark chose its 1/4 W family, as the 2D sheet says; a recorded part's is its own."""
-        self.assertEqual(self.scene_part(None, {"value": "330"})["family"],
+        self.assertEqual(_picked(self.scene_part(None, {"value": "330"})["family"]),
                          {"id": "resistor-axial-quarter-watt", "parameters": {"ohms": "330"}, "assumed": True})
         self.assertNotIn("assumed", self.scene_part({"family": {"id": "tactile-button-6mm", "parameters": {}}})["family"])
         self.assertNotIn("family", self.scene_part(None, {}))
 
     def test_a_record_that_is_no_dict_is_no_record_as_the_2d_picture_reads_it(self):
         """The 2D picture reads a broken record as none (picture_makers.MadePartPictures), so a part with a value is the assumed resistor."""
-        self.assertEqual(self.scene_part("led", {"value": "330"})["family"],
+        self.assertEqual(_picked(self.scene_part("led", {"value": "330"})["family"]),
                          {"id": "resistor-axial-quarter-watt", "parameters": {"ohms": "330"}, "assumed": True})
 
     def test_a_kind_with_no_family_rule_writes_no_key(self):

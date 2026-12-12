@@ -124,6 +124,30 @@ describe("the board's outline (P1892)", () => {
   });
 });
 
+describe("a family's sizes and conventions (P1893)", () => {
+  const data = (): any => answer("button-light-xiao").data;
+  const led = (scene: any) => scene.parts.find((part: any) => part.id === "LedRed5mm");
+  const withSizes = (sizes: unknown) =>
+    readScene({ ...data(), parts: data().parts.map((part: any) => (part.id === "LedRed5mm" ? { ...part, family: { ...part.family, sizes } } : part)) });
+  test("the fixture's LED reads its height, 8.6, and its flat's place, 2.5", () => {
+    const scene = readScene(data());
+    expect(led(scene).family.sizes.height_mm).toBe(8.6);
+    expect(led(scene).family.conventions.flat_from_center_mm).toBe(2.5);
+  });
+  test("a size of null and a list of numbers read; a family with no sizes reads as before", () => {
+    expect(led(withSizes({ height_mm: null })).family.sizes.height_mm).toBeNull();
+    expect(led(withSizes({ x_mm: [1, 2] })).family.sizes.x_mm).toEqual([1, 2]);
+    expect(led(withSizes(undefined)).family.sizes).toBeUndefined();
+  });
+  test("a size in words, a list with a word and sizes that are no object are refused", () => {
+    for (const sizes of [{ height_mm: "8.6" }, { x_mm: [1, "2"] }, [8.6], 8.6]) expect(() => withSizes(sizes)).toThrow(SceneError);
+  });
+  test("a convention of null is refused", () => {
+    const parts = data().parts.map((part: any) => (part.id === "LedRed5mm" ? { ...part, family: { ...part.family, conventions: { x_mm: null } } } : part));
+    expect(() => readScene({ ...data(), parts })).toThrow(SceneError);
+  });
+});
+
 describe("what the reader refuses", () => {
   const data = (): any => answer("button-light-xiao").data;
   test("an unknown schema, with its number", () => {
