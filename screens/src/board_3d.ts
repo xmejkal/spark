@@ -53,12 +53,28 @@ const NEEDS: Record<Look3d["kind"], string[]> = {
 };
 
 // The 3D look of a family, or null for none, a family with no shape here (the XIAO and every other board stay flat) or one whose
-// shape lacks a size (P1893): a null size is one that no datasheet verified, and it is never filled.
+// shape lacks a size (P1893): a null size is one that no datasheet verified, and it is never filled. A size of the wrong form, or a
+// pair that no part can have, lies flat too (review R2, A3), so a broken file never draws a wrong shape with no caption.
 export function lookOf(family: Family | undefined): Look3d | null {
   const look = family ? shapeOf(family) : null;
   if (!look) return null;
   const sizes = Object.fromEntries(Object.entries({ ...family!.conventions, ...family!.sizes }).filter(([, value]) => value !== null)) as Lengths;
-  return NEEDS[look.kind].every((name) => name in sizes) ? { ...look, sizes } : null;
+  return NEEDS[look.kind].every((name) => fitsAs(name, sizes[name], look)) && fitsTogether(look, sizes as Record<string, number>) ? { ...look, sizes } : null;
+}
+
+// A needed number is a finite length above 0; the band centres are a list of finite numbers, one for each band.
+function fitsAs(name: string, value: unknown, look: Shape3d): boolean {
+  if (name === "band_centers_mm") {
+    return Array.isArray(value) && value.length >= (look.kind === "resistor" ? look.bands.length : 0) && value.every((x) => Number.isFinite(x));
+  }
+  return typeof value === "number" && Number.isFinite(value) && value > 0;
+}
+
+// The pairs a body must hold: the LED's flat inside its flange, and the button's plunger above its body.
+function fitsTogether(look: Shape3d, mm: Record<string, number>): boolean {
+  if (look.kind === "led") return mm.flat_from_center_mm <= mm.flange_diameter_mm / 2;
+  if (look.kind === "button") return mm.height_mm > mm.body_height_mm;
+  return true;
 }
 
 // The kind of shape and the look of a family's parameters, with no size yet.

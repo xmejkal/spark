@@ -182,6 +182,14 @@ describe("a part whose size is not known lies flat and says so (P1893)", () => {
     wire(parts, unsized, null, fake().renderer);
     expect(parts.caption.textContent).toContain("Flat: Kingbright L-7113ID 5 mm red LED.");
   });
+
+  test("a resistor with three band centres for its four bands lies flat and is named, never drawn wrong (review R2)", () => {
+    const parts = shell();
+    const short = { ...flatBoard, parts: flatBoard.parts!.map((part) =>
+      part.id === "R1" ? { ...part, family: { ...part.family!, conventions: { ...part.family!.conventions, band_centers_mm: [-2.5, -1.4, -0.5] } } } : part) };
+    wire(parts, short, null, fake().renderer);
+    expect(parts.caption.textContent).toBe("Turn. Flat: R1. Board flat. Wires flat.");
+  });
 });
 
 describe("the caption says what lies flat (P1891)", () => {

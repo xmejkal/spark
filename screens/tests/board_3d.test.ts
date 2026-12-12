@@ -83,6 +83,22 @@ describe("the parts' looks (P1889 step 6)", () => {
     expect(lookOf({ id: "tactile-button-6mm", parameters: {} })).toBeNull(); // a family with no numbers at all
   });
 
+  test("P1893 (review R2, A3): a needed size of the wrong form, or a pair no part can have, lies flat", () => {
+    const lookWith = (id: string, block: "sizes" | "conventions", change: Record<string, unknown>) =>
+      board3dOf({ ...xiao, parts: xiao.parts!.map((part) =>
+        part.id === id ? { ...part, family: { ...part.family!, [block]: { ...part.family![block], ...change } as any } } : part) })!
+        .parts.find((part) => part.id === id)!.look;
+    // the resistor's four bands need four centres: one number, three, or none draws a band at the body's middle
+    for (const centres of [2.5, [-2.5, -1.4, -0.5], []]) expect(lookWith("R1", "conventions", { band_centers_mm: centres })).toBeNull();
+    expect(lookWith("R1", "conventions", { band_centers_mm: [-2.5, -1.4, -0.5, "2.175"] })).toBeNull();
+    expect(lookWith("LedRed5mm", "conventions", { flat_from_center_mm: 3.5 })).toBeNull(); // the flat outside the flange's 2.95
+    expect(lookWith("LedRed5mm", "sizes", { height_mm: [8.6] })).toBeNull();
+    expect(lookWith("TactileButton", "sizes", { height_mm: 3.0 })).toBeNull(); // the plunger's top under the body's
+    expect(lookWith("TactileButton", "sizes", { body_mm: 0 })).toBeNull();
+    expect(lookWith("TactileButton", "sizes", { body_mm: -6 })).toBeNull();
+    expect(lookWith("LedRed5mm", "conventions", { flat_from_center_mm: 2.95 })!.kind).toBe("led"); // the flat on the rim still fits
+  });
+
   test("P1893 (A7): the LED lists its anode first, so its last pin is the cathode, where the flat is drawn", () => {
     expect(xiao.parts!.find((part) => part.id === "LedRed5mm")!.pins.map((pin) => pin.pin)).toEqual(["A", "K"]);
   });
