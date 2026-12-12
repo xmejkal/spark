@@ -21,7 +21,7 @@ describe("buildBoard", () => {
     const plane = all[0];
     expect(plane.geometry).toBeInstanceOf(PlaneGeometry);
     const { width, height } = (plane.geometry as PlaneGeometry).parameters;
-    expect([width, height]).toEqual([356.75 / PX_PER_MM, 257.915 / PX_PER_MM]); // P1892: on the flat copy, was 360 x 280
+    expect([width, height]).toEqual([348.699 / PX_PER_MM, 283.4 / PX_PER_MM]); // P2029: was 356.75 x 257.915 (P1892: on the flat copy, 360 x 280 before)
     expect(plane.position.y).toBe(0);
     expect(plane.geometry.getAttribute("normal").getY(0)).toBeCloseTo(1, 9);
     expect(plane.geometry.getAttribute("normal").getZ(0)).toBeCloseTo(0, 9);
@@ -62,10 +62,10 @@ describe("buildBoard", () => {
     const normal = slab.geometry.getAttribute("normal");
     const up = [...Array(uv.count).keys()].filter((i) => normal.getY(i) > 0.5);
     const us = up.map((i) => uv.getX(i)), vs = up.map((i) => uv.getY(i));
-    expect(Math.min(...us)).toBeCloseTo(0.0764, 3);
-    expect(Math.max(...us)).toBeCloseTo(0.9462, 3);
-    expect(Math.min(...vs)).toBeCloseTo(0.1489, 3);
-    expect(Math.max(...vs)).toBeCloseTo(0.9256, 3);
+    expect(Math.min(...us)).toBeCloseTo(0.0551, 3); // P2029: 0.0764, 0.9462, 0.1489 and 0.9256 before the view box grew
+    expect(Math.max(...us)).toBeCloseTo(0.9449, 3);
+    expect(Math.min(...vs)).toBeCloseTo(0.2027, 3);
+    expect(Math.max(...vs)).toBeCloseTo(0.9095, 3);
   });
 
   test("the 3D sources fetch nothing and hold no loader (the PO's two conditions for three)", () => {

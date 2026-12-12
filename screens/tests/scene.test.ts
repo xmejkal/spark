@@ -63,7 +63,7 @@ describe("the scene of button-light-xiao", () => {
     expect(scene.joins?.map((j) => j.step)).toEqual([5, 6, 7, 8, 9]);
   });
   test("the picture and its view box", () => {
-    expect(scene.view_box).toEqual([-17.2, -15.557, 356.75, 257.915]); // P1892: was [-17.2, -26.1, 360, 280], before the record's body
+    expect(scene.view_box).toEqual([-9.15, -22, 348.699, 283.4]); // P2029: was [-17.2, -15.557, 356.75, 257.915] (P1892; [-17.2, -26.1, 360, 280] before the record's body), before the rails moved and the wires went inside
     expect(scene.svg?.startsWith("<svg ")).toBe(true);
   });
 });
