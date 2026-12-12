@@ -65,7 +65,7 @@ class ListProjects(Operation):
 
     def run(self, *, outside):
         try:
-            listed = store.projects()
+            listed = store.projects_in_view()
         except store.StoreError as broken:  # a StoreError is no SparkError: the runner would crash on it
             raise SparkError("%s", str(broken), code=broken.code)
         found = existing_projects(listed)

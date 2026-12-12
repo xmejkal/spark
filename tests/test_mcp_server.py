@@ -2966,6 +2966,47 @@ class TheFirmwareOnTheWebTest(ScratchStore):
         self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
 
 
+class ProjectsInViewTest(ScratchStore):
+    """P1943: over one project (`--http`, `--online`, `--web`) the tools read and list only that project; over stdio, every listed project."""
+
+    LINK = {"items": [{"entry": "x", "label": "X", "count": 1, "is": {"part": "only-in-q"}}], "dry_run": True}
+
+    def setUp(self):
+        super().setUp()
+        self.project, self.other = Path(self.store.name) / "p", Path(self.store.name) / "q"
+        for folder in (self.project, self.other):
+            shutil.copytree(GOLDEN, folder)
+        (self.other / "parts").mkdir(exist_ok=True)
+        (self.other / "parts" / "only-in-q.json").write_text(json.dumps({"id": "only-in-q", "name": "a part only q holds", "kind": "sensor"}))
+        (Path(self.store.name) / "projects.json").write_text(json.dumps({"p": str(self.project.resolve()), "q": str(self.other.resolve())}))
+
+    def one_project_policies(self):
+        return calls.HttpPolicy(str(self.project)), calls.WebPolicy(str(self.project))
+
+    def test_list_projects_gives_the_one_project_over_one_project_and_every_one_over_stdio(self):
+        for make_policy in self.one_project_policies():
+            _, structured, is_error = calls.result_of("list-projects", {}, make_policy)
+            self.assertEqual((is_error, [row["name"] for row in structured["data"]["projects"]]), (False, ["p"]), type(make_policy).__name__)
+        _, structured, _ = calls.result_of("list-projects", {})
+        self.assertEqual([row["name"] for row in structured["data"]["projects"]], ["p", "q"])
+
+    def test_drawer_set_links_no_record_of_another_project_over_one_project_and_does_over_stdio(self):
+        for make_policy in self.one_project_policies():
+            _, structured, _ = calls.result_of("drawer-set", self.LINK, make_policy)
+            self.assertEqual(structured["data"]["changes"], [], type(make_policy).__name__)
+            self.assertIn('no record called {"part": "only-in-q"}', structured["problems"][0]["sentence"])
+        _, structured, _ = calls.result_of("drawer-set", dict(self.LINK, project=str(self.project)))
+        self.assertEqual((structured["status"], structured["data"]["changes"][0]["entry"]), ("ok", "x"))
+
+    def test_every_linkable_reader_sees_one_project_and_the_list_s_writers_still_read_the_whole_list(self):
+        from spark.records import store
+        from spark.sourcing import drawer
+        with store.only_project(self.project / "boards" / ".."):
+            self.assertNotIn("q", {where for _, _, where, _ in drawer.linkable(self.project)})
+            self.assertEqual(sorted(store.projects()), ["p", "q"])
+        self.assertIn(("part", "only-in-q", "q"), {row[:3] for row in drawer.linkable(self.project)})
+
+
 class OneProjectTest(ScratchStore):
     """P1687 fix pass, P1842, P1943: the one project of a `--web`, `--http` or `--online` start, with no SDK: resolved once, a spark project (its brief or requirements.json), no shared place, and on the store's list (decision 15)."""
 

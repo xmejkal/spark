@@ -291,7 +291,8 @@ def result_of(name, given, make_policy=McpRunPolicy, reporter=None):
     host's (P1687): a `--web` start passes its `WebPolicy`, and `reporter` (P1700) takes the call's events in place of stderr."""
     served, op = _served(name, make_policy, reporter)
     given_values = {} if given is None else given
-    answer = served.run(op, served.policy.values_for(served.registry.get(op), given_values), replies=served.policy.replies_of(given_values))
+    with served.policy.store_view():
+        answer = served.run(op, served.policy.values_for(served.registry.get(op), given_values), replies=served.policy.replies_of(given_values))
     for line in answer.diagnostics:
         print(line, file=sys.stderr)
     envelope = served.policy.for_host(_without_store(answer.envelope))

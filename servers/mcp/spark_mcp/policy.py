@@ -6,6 +6,7 @@ the fix of a `project` names the checkout's folder of that name when there is on
 listed schema, on every Operation, because a model never sets them; `preset` holds the values the server sets on a preview
 runner (`dry_run`); `listed_schema` lists each required path with no default."""
 
+import contextlib
 import getpass
 import os
 import re
@@ -115,6 +116,10 @@ class McpRunPolicy(RunPolicy):
         self.not_served = {} if not_served is None else not_served  # Operation name -> the dests this host neither lists nor takes
         self.app_ops = tuple(app_ops)
         self.checkout = None if checkout is None else Path(checkout)
+
+    def store_view(self):
+        """The context of a run: stdio reads and lists every listed project, as the CLI does."""
+        return contextlib.nullcontext()
 
     @staticmethod
     def expanded(value):
@@ -261,6 +266,10 @@ class OneProjectRunPolicy(McpRunPolicy):
     def _is_list(operation, dest):
         """Whether the project place `dest` is a list whose token 0 is the project (its schema is an array), not the whole value."""
         return any(takes_many(argument) for argument in operation.arguments if argument.dest == dest)
+
+    def store_view(self):
+        """The context of a run (P1943): over one project, the tools read and list only that project."""
+        return store.only_project(self.project)
 
     def _fills(self, operation):
         """The Operation's `fills_in` for this start's project: each place, and any path it derives from the project's files."""

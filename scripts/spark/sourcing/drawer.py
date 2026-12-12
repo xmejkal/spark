@@ -180,7 +180,7 @@ def linkable(project=None):
     """
     found = [(kind, record_id, layer, path) for kind in ("part", "board")
              for record_id, (layer, path) in find_nearest_records(kind, project).items()]
-    for name, folder in store.projects().items():
+    for name, folder in store.projects_in_view().items():
         found += [("part", path.stem, name, path) for path in sorted((folder / "parts").glob("*.json"))]
         found += [("board", path.stem, name, path) for path in sorted((folder / "boards").glob("*.json"))
                   if path.name not in board_records.NOT_A_BOARD]

@@ -11,6 +11,7 @@ This module owns *where* and *how bytes move*; `record_kind` owns what a record 
 
 import atexit
 import contextlib
+import contextvars
 import hashlib
 import json
 import os
@@ -427,6 +428,26 @@ def projects():
     if not isinstance(listed, dict) or not all(isinstance(folder, str) for folder in listed.values()):
         raise StoreError("%s is not an object of project folders — fix it, or delete it and run /spark:init in each project", path, code=records_codes.RECORD_FILE_BROKEN)
     return {name: Path(folder) for name, folder in listed.items()}
+
+
+_ONLY_PROJECT = contextvars.ContextVar("spark_only_project", default=None)
+
+
+@contextlib.contextmanager
+def only_project(folder):
+    """While it holds, in this context, `projects_in_view` gives only the listed project at `folder` (P1943): over one project, the tools read
+    and list only that project. `projects` stays the whole list, which its writers and the name checks read."""
+    token = _ONLY_PROJECT.set(Path(folder).resolve())
+    try:
+        yield
+    finally:
+        _ONLY_PROJECT.reset(token)
+
+
+def projects_in_view():
+    """{name: folder} of the projects a run may read and list: `projects()`, or only the project of the `only_project` that holds."""
+    listed, only = projects(), _ONLY_PROJECT.get()
+    return listed if only is None else {name: folder for name, folder in listed.items() if folder.resolve() == only}
 
 
 # --- MVP --- P431 (OC6): a project's name is two things, the one on the list and the one it will have
