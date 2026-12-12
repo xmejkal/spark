@@ -36,8 +36,8 @@ before the suite runs. A tree with no page_script.ts, from before P1061, has not
 
 The browser walk (P1839, tools/browser_walk.py): after the rows and before the suite, a push that changes what the walk
 walks (browser_walk.WALKED), at `--full` and on a doubt, walks the free path of the --web page in WebKit on a scratch store,
-about 13 to 18 s; it presses 3D on the breadboard step, and the walk line quotes that step. A push that changes none of it says `walk: not run`. A walk that found a fault exits 1; one that could not run
-(no bun, MCP venv or MicroPython file, or a server that did not start) exits 2, before the suite, and keeps no record. A
+about 14 s; it presses 3D on the breadboard step, and the walk line quotes that step. A push that changes none of it says `walk: not run`. A walk that found a fault exits 1; one that could not run
+(no bun, MCP venv or MicroPython file, a server that did not start, or a browser with no WebGL2) exits 2, before the suite, and keeps no record. A
 walk that ran appends one line per phase to <store>/walks.jsonl, which `tools/board.py status` reads, and its seconds are
 the step `walk`.
 

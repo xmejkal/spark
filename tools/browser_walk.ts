@@ -119,6 +119,7 @@ const labelEnds = (line: string) => js(`document.querySelector("#canvas3d canvas
 const readout = () => js(`document.getElementById("readout").textContent`) as Promise<string>;
 const PAGE_WORDS = `(() => { const d = document.getElementById("sheet").dataset, r = document.getElementById("readout").dataset; return { grab: d.holeGrabLabel, enter: d.holeEnterLabel, hover: r.hoverLabel, picked: r.label }; })()`;
 // Move over the canvas on a grid until the page names a part under the pointer (its readout says so); null when no point does. The place is the page's own answer, never a pixel.
+// The hover writes the readout in the same task as the event, so each point is read at once.
 const FIND_PART = `(() => {
   const host = document.getElementById("canvas3d"), canvas = host.querySelector("canvas"), box = canvas.getBoundingClientRect(), says = document.getElementById("readout");
   const fire = (type, x, y, buttons) => host.dispatchEvent(new PointerEvent(type, { pointerId: 1, pointerType: "mouse", isPrimary: true, buttons, clientX: x, clientY: y, bubbles: true }));
@@ -151,6 +152,7 @@ await step("breadboard", "the 3D view draws, picks a part, follows the step line
     process.exit(2);
   }
   const words = await js(PAGE_WORDS);
+  if (!words.hover || !words.picked || !words.grab || !words.enter) throw new Error(`the page has no readout words to read: ${JSON.stringify(words)}`);
   const why = await js(`document.getElementById("reason3d").textContent`);
   if (await js(`document.querySelector('#switch3d button[data-view3d="on"]').getAttribute("aria-disabled") === "true"`)) throw new Error(`the 3D button is greyed out: ${why}`);
   await press(/^3D$/);
@@ -163,7 +165,8 @@ await step("breadboard", "the 3D view draws, picks a part, follows the step line
   if (place === null) throw new Error("the 3D view names no part under the pointer anywhere on the canvas");
   await js(CLICK_AT(place));
   await until("the pick's line in the readout", async () => (await readout()).startsWith(words.picked));
-  if ((await readout()).includes(words.grab)) throw new Error("the readout holds the 2D drag hint in 3D");
+  const picked3d = await readout();
+  if (picked3d.includes(words.grab) || picked3d.includes(words.enter)) throw new Error(`the readout holds the 2D drag hint in 3D: "${picked3d}"`);
   // Back or Next, whichever is enabled, then the other: each time the step line changes and the canvas's label follows it.
   const stepTo = async (id: string) => {
     const before = (await js(`document.getElementById("step").textContent`)) as string;
@@ -179,10 +182,13 @@ await step("breadboard", "the 3D view draws, picks a part, follows the step line
   await home();
   await press(/Wiring:/);
   const again = (await js(`document.getElementById("step").textContent`)) as string;
-  await until("the 3D view to stay on", () => js(`document.body.dataset.view3d === "on" && document.getElementById("no3d").hidden && !!document.querySelector("#canvas3d canvas")?.getAttribute("aria-label")?.endsWith(" " + document.getElementById("step").textContent + ".")`)).catch(() => { throw new Error(`the 3D view did not stay on when the board was drawn again at "${again}"`); });
+  await until("the 3D view to stay on", async () => (await js(`document.body.dataset.view3d === "on" && document.getElementById("no3d").hidden`)) && (await labelEnds(again))).catch(() => { throw new Error(`the 3D view did not stay on when the board was drawn again at "${again}"`); });
+  // The new drawing's own follow must work, not the old label or the draw still pending: the first step may be drawn by that draw, the second only by follow.
+  await stepTo(first);
+  await stepTo(first === "back" ? "next" : "back");
   await press(/^2D$/);
   await until("2D back", () => js(`document.querySelector('#switch3d button[data-view3d="off"]').getAttribute("aria-pressed") === "true" && document.querySelector('#switch3d button[data-view3d="on"]').getAttribute("aria-pressed") === "false" && !document.body.hasAttribute("data-view3d") && document.getElementById("stage3d").hidden && !!document.getElementById("sheet").offsetParent && document.querySelectorAll("svg [data-part], svg g.part").length >= 3`)).catch(() => { throw new Error("the 2D / 3D switch did not give 2D back"); });
-  // The readout is the 2D view's again: the picked part's line with the enter hint of the drag (the pick stays), none of 3D's.
+  // The readout is the 2D view's again: the drag's hint (the redraw cleared the pick), none of 3D's.
   await until("the 2D readout", async () => (await readout()).includes(words.enter)).catch(async () => { throw new Error(`the readout did not give the 2D drag hint back: "${await readout()}"`); });
   await home();
 });

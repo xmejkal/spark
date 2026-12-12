@@ -2,7 +2,7 @@
 """
 The automatic walk (P1839), the browser walk: the free path of spark's --web page, walked in a real WebKit by bun (tools/browser_walk.ts).
 
-    python3 tools/browser_walk.py                                # walk this checkout, print the step lines (about 13 to 18 s)
+    python3 tools/browser_walk.py                                # walk this checkout, print the step lines (about 14 s)
     python3 tools/browser_walk.py record PHASE passed --by NAME  # a walk by a person of a phase, into <store>/walks.jsonl
 
 The walk starts a server on a new empty scratch store and a scratch copy of a button-and-LED project, so it never reads
