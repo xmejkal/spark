@@ -1,0 +1,62 @@
+[
+ {
+  "file": "scripts/spark/breadboard/breadboard_json_scene.py",
+  "name": "P1891: a guess fills the breadboard's unknown thickness (test_breadboard_kind: the surface literal says None)",
+  "find": "\"thickness_mm\": None,",
+  "replace": "\"thickness_mm\": 8.3,"
+ },
+ {
+  "file": "screens/src/scene.ts",
+  "name": "P1891: a thickness of 0 is read (scene.test.ts: 0 throws)",
+  "find": "surface.thickness_mm > 0",
+  "replace": "surface.thickness_mm >= 0"
+ },
+ {
+  "file": "screens/src/scene.ts",
+  "name": "P1891: an absent thickness stays undefined (scene.test.ts: no key gives null)",
+  "find": "thickness_mm: surface.thickness_mm ?? null",
+  "replace": "thickness_mm: surface.thickness_mm"
+ },
+ {
+  "file": "screens/src/board_3d.ts",
+  "name": "P1891: the board drops the scene's thickness (board_3d.test.ts: the copy gives 2.5)",
+  "find": "thickness: scene.surface.thickness_mm",
+  "replace": "thickness: null"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1891: the plane faces down (viewer_3d.test.ts: its normal is [0, 1, 0])",
+  "find": "rotateX(-Math.PI / 2)",
+  "replace": "rotateX(Math.PI / 2)"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1891: the plate loses its wires (viewer_3d.test.ts: trimPlate keeps the wires)",
+  "find": "\"[data-ring], .drag-marks\"",
+  "replace": "\"g[data-step], [data-ring], .drag-marks\""
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P1891: the caption hides that the board lies flat (switch_3d.test.ts: the board sentence)",
+  "find": "board.thickness === null ? words.flatBoard : undefined",
+  "replace": "false ? words.flatBoard : undefined"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P1891: the wire sentence shows with no wire (switch_3d.test.ts: no jumper, no wire sentence)",
+  "find": "wires ? words.flatWires : undefined",
+  "replace": "true ? words.flatWires : undefined"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P1891: the step's caption counts every jumper (switch_3d.test.ts: step 1 has no wire sentence)",
+  "find": "now.step.wires.length > 0",
+  "replace": "(scene.joins ?? []).length > 0"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1891: a turn can go under the one-plane board, where it is not drawn (viewer_3d.test.ts: the camera stays above it)",
+  "find": "    this.controls.maxPolarAngle = Math.PI / 2;",
+  "replace": "    this.controls.maxPolarAngle = Math.PI;"
+ }
+]

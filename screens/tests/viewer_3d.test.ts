@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, type QuadraticBezierCurve3, SphereGeometry, TubeGeometry } from "three";
-import { board3dOf, BOARD_THICKNESS_MM, step3dAt, WIRE_RISE_MM } from "../src/board_3d";
+import { Color, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SphereGeometry } from "three";
+import { board3dOf, PX_PER_MM, step3dAt } from "../src/board_3d";
 import { sceneOf } from "../src/scene";
 import { VEIL } from "../src/step_veil";
 import { buildBoard, buildParts, DIM_3D, labelOf, light, outlined, trimPlate } from "../src/viewer_3d";
@@ -13,27 +13,16 @@ const meshes = (): Mesh[] => buildBoard(board, null).children as Mesh[];
 const colourOf = (mesh: Mesh): string => ((mesh.material as MeshStandardMaterial).color).getHexString();
 
 describe("buildBoard", () => {
-  test("one slab and one tube for each wire", () => {
+  test("one flat plane, face up at y 0, the board's size, with no thickness and no tube (P1891)", () => {
     const all = meshes();
-    expect(all.length).toBe(1 + 5);
-    expect(all.filter((mesh) => mesh.geometry instanceof TubeGeometry).length).toBe(5);
-  });
-
-  test("the slab is the board's size and its thickness, its top at y 0", () => {
-    const slab = meshes().find((mesh) => mesh.geometry instanceof BoxGeometry)!;
-    const { width, height, depth } = (slab.geometry as BoxGeometry).parameters;
-    expect([width, height, depth]).toEqual([board.size[0], BOARD_THICKNESS_MM, board.size[1]]);
-    expect(slab.position.y + height / 2).toBeCloseTo(0, 9);
-  });
-
-  test("each tube runs from its wire's one hole to its other on the slab's top, and arches up between", () => {
-    const tubes = meshes().filter((mesh) => mesh.geometry instanceof TubeGeometry);
-    board.wires.forEach((wire, i) => {
-      const curve = (tubes[i].geometry as TubeGeometry).parameters.path as QuadraticBezierCurve3;
-      expect(curve.getPoint(0).toArray()).toEqual([wire.from[0], 0, wire.from[1]]);
-      expect(curve.getPoint(1).toArray()).toEqual([wire.to[0], 0, wire.to[1]]);
-      expect(curve.getPoint(0.5).y).toBeCloseTo(WIRE_RISE_MM, 9);
-    });
+    expect(all.length).toBe(1);
+    const plane = all[0];
+    expect(plane.geometry).toBeInstanceOf(PlaneGeometry);
+    const { width, height } = (plane.geometry as PlaneGeometry).parameters;
+    expect([width, height]).toEqual([360 / PX_PER_MM, 280 / PX_PER_MM]);
+    expect(plane.position.y).toBe(0);
+    expect(plane.geometry.getAttribute("normal").getY(0)).toBeCloseTo(1, 9);
+    expect(plane.geometry.getAttribute("normal").getZ(0)).toBeCloseTo(0, 9);
   });
 
   test("the 3D sources fetch nothing and hold no loader (the PO's two conditions for three)", () => {
@@ -65,17 +54,24 @@ describe("buildParts (P1889 step 6)", () => {
 });
 
 describe("light (P1948)", () => {
+  const COLOURS = ["#ff0000", "#00ff00", "#0000ff", "#ffff00", "#00ffff"];
   const made = () => {
     const world = buildBoard(board, null);
+    // no jumper has a mesh yet (P1891): five plain meshes stand for the jumpers of steps 5 to 9, so `light` keeps its tests
+    COLOURS.forEach((colour, i) => {
+      const wire = new Mesh(new SphereGeometry(1), new MeshStandardMaterial({ color: colour }));
+      wire.userData.step = 5 + i;
+      world.add(wire);
+    });
     world.add(buildParts(board));
     return world;
   };
-  const tubes = (world: Group) => world.children.filter((c): c is Mesh => c instanceof Mesh && c.geometry instanceof TubeGeometry);
+  const tubes = (world: Group) => world.children.filter((c): c is Mesh => c instanceof Mesh && c.userData.step !== undefined);
   const shapes = (world: Group) => world.children.find((c) => c instanceof Group)!.children;
 
-  test("each tube carries its wire's step and each shape its part", () => {
+  test("each wire mesh carries its step and each shape its part", () => {
     const world = made();
-    expect(tubes(world).map((t) => t.userData.step)).toEqual(board.wires.map((w) => w.step));
+    expect(tubes(world).map((t) => t.userData.step)).toEqual([5, 6, 7, 8, 9]);
     expect(shapes(world).map((s) => s.userData.part).sort()).toEqual(["LedRed5mm", "R1", "TactileButton"]);
   });
 
@@ -96,6 +92,7 @@ describe("light (P1948)", () => {
   test("at step 6 jumper 6 keeps its colour, jumpers 5 and 6 show and the later ones hide; a later step puts the colours back", () => {
     const world = made();
     const base = tubes(world).map(colourOf);
+    expect(base).toEqual(["ff0000", "00ff00", "0000ff", "ffff00", "00ffff"]);
     light(world, step3dAt(scene, 6, false, 9));
     expect(tubes(world).map((t) => t.visible)).toEqual([true, true, false, false, false]);
     expect(colourOf(tubes(world)[1])).toBe(base[1]);
@@ -167,17 +164,21 @@ describe("trimPlate (P1948)", () => {
     const wire = el(), ring = el(), marks = el(), shaped = el("LedRed5mm"), flat = el("board");
     const attributes: Record<string, string> = { style: "height:auto" };
     const root = {
-      querySelectorAll: (selector: string) => ({ "g[data-step], [data-ring], .drag-marks": [wire, ring, marks], "[data-part]": [shaped, flat] })[selector] ?? [],
+      querySelectorAll: (selector: string) => ({ "[data-ring], .drag-marks": [ring, marks], "g[data-step], [data-ring], .drag-marks": [wire, ring, marks], "[data-part]": [shaped, flat] })[selector] ?? [],
       setAttribute: (n: string, v: string) => void (attributes[n] = v),
       removeAttribute: (n: string) => void delete attributes[n],
     };
     return { root, wire, ring, marks, shaped, flat, attributes };
   };
 
-  test("it removes the wires, a pick's ring, a drag's marks and the shaped parts, keeps the others, and sets the size", () => {
+  test("it keeps the wires and the others, removes a pick's ring, a drag's marks and the shaped parts, and sets the size", () => {
     const f = fake();
     trimPlate(f.root as unknown as Element, 360, 280, ["LedRed5mm"]);
-    expect([f.wire, f.ring, f.marks, f.shaped, f.flat].map((x) => x.removed)).toEqual([true, true, true, true, false]);
+    expect([f.wire, f.ring, f.marks, f.shaped, f.flat].map((x) => x.removed)).toEqual([false, true, true, true, false]);
     expect(f.attributes).toEqual({ width: "360", height: "280" });
   });
+});
+
+test("P1891: the board is one plane, so the camera stays above it (no turn shows its undrawn back)", () => {
+  expect(readFileSync(join(import.meta.dir, "..", "src", "viewer_3d.ts"), "utf8")).toContain("this.controls.maxPolarAngle = Math.PI / 2;");
 });
