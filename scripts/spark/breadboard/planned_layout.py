@@ -148,12 +148,17 @@ def load_part_inputs(read):
 def load_drawing_inputs(read):
     """(geometry, catalog) the layout is planned on: the part inputs, and for a board drawn from its own record, spark's
     63-column breadboard (P412), else Wokwi's half board. The surface is a copy that carries the record it stands for
-    (P1892, `record_of`), loaded with the project, so the project's own copy or the shelf's wins."""
+    (P1892, `record_of`), loaded with the project, so the project's own copy or the shelf's wins. A body narrower or
+    shorter than the span of the surface's holes is `surface_record_broken`."""
     geometry, catalog = load_part_inputs(read)
     if geometry.part(catalog[wiring_steps.THE_BOARD].type).get("full_surface"):
         geometry = geometry.with_surface(drawing.BreadboardSurface.load_full())
     surface = copy.copy(geometry.surface)
-    surface.record = record_of(surface.type, read.built.project)
+    surface.record = record = record_of(surface.type, read.built.project)
+    xs, ys = [hole.x for hole in surface.holes], [hole.y for hole in surface.holes]
+    if record and (record.width_mm * surface_record.PX_PER_MM < max(xs) - min(xs)
+                   or record.height_mm * surface_record.PX_PER_MM < max(ys) - min(ys)):
+        raise surface_record.broken(record.id, "its body_mm is smaller than the span of the holes it is drawn round")
     return geometry.with_surface(surface), catalog
 
 

@@ -118,5 +118,11 @@
   "name": "P1892: a board of holes with a physical block is drawn as a module (test_part_shape: a board of holes is declined though it has a physical block)",
   "find": " or record.get(\"kind\") in BOARDS_OF_HOLES:",
   "replace": ":"
+ },
+ {
+  "file": "scripts/spark/breadboard/planned_layout.py",
+  "name": "P1892: a body narrower than its holes is drawn (test_surface_record: a body narrower than the holes stops the plan)",
+  "find": "record.width_mm * surface_record.PX_PER_MM < max(xs) - min(xs)",
+  "replace": "record.width_mm * surface_record.PX_PER_MM < 0"
  }
 ]

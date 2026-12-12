@@ -91,7 +91,17 @@ class TheProjectsCopyTest(unittest.TestCase):
                                      label_measure.PxLabelMeasure(7)).box()
         self.assertAlmostEqual(box.right - box.left, 377.95, delta=0.01)
 
-    def test_a_broken_copy_in_the_project_stops_the_plan_with_board_record_broken(self):
+    def test_a_body_narrower_than_the_holes_stops_the_plan_with_surface_record_broken(self):
+        with in_store():
+            record = part_records.load("pololu-4000")
+        record["body_mm"]["width"] = 10
+        folder = self.project_with(json.dumps(record))
+        with in_store(), self.assertRaises(SparkError) as refused:
+            sheet._plan_layout(sheet._read_build(folder / "requirements.json"))
+        self.assertEqual(refused.exception.code, "surface_record_broken")
+        self.assertIn("smaller than the span of the holes", str(refused.exception))
+
+    def test_a_broken_copy_in_the_project_stops_the_plan_with_surface_record_broken(self):
         folder = self.project_with("{ not json")
         with in_store(), self.assertRaises(SparkError) as refused:
             sheet._plan_layout(sheet._read_build(folder / "requirements.json"))

@@ -103,7 +103,7 @@ change only the `--json` answer: the text view lists the parts and the joins.
   be read is exit 2 (`layout_record_unreadable`, `layout_record_newer`, `layout_record_key_unknown`); its fix says to
   move `.spark/layout-edits.json` aside, never to delete it.
 - A surface record that a breadboard is drawn from and that cannot be used (a project's or the shelf's copy of
-  `pololu-4000` that is no JSON, or a body that is not above 0) is exit 2 with `surface_record_broken` (P1892): its
+  `pololu-4000` that is no JSON, a body that is not above 0, or one smaller than the span of the holes) is exit 2 with `surface_record_broken` (P1892): its
   sentence names the record and the cause, and its fix says to correct or remove that copy.
 - Two sessions on one project: `edit`, `undo`, `redo` and `add` write the record only when the file is still the text
   the run read. If another session wrote in between, the run is exit 2 with `layout_record_changed`, nothing is

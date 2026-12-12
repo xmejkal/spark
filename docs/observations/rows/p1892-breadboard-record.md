@@ -17,7 +17,7 @@ then the build. This file holds the acted, raised and rejected findings only. 20
 | 9 | risk 5's figure | plan lens L9 | acted | 8.66 px, 2.29 mm, in the plan |
 | 10 | the reader belongs to every board of holes | architecture lens A1 | acted | `scripts/spark/layout/surface_record.py`; the perfboard moves onto it in [P2016 #2863](https://github.com/xmejkal/spark/issues/2863) |
 | 11 | the project layer is missing | architecture lens A2 | acted | `planned_layout.record_of` loads with `read.built.project`; `test_surface_record.test_a_project_s_own_copy_of_another_width_changes_the_body_in_the_same_process` (377.95 px), row 4 |
-| 12 | a broken shelf or project record stops every half-board build | architecture lens A3 | acted | its own code `surface_record_broken` in `layout_codes.SURFACE_RECORD_CODES`, out of `EDIT_CODES`; `test_a_broken_copy_in_the_project_stops_the_plan_with_board_record_broken`, row 17 |
+| 12 | a broken shelf or project record stops every half-board build | architecture lens A3 | acted | its own code `surface_record_broken` in `layout_codes.SURFACE_RECORD_CODES`, out of `EDIT_CODES`; `test_a_broken_copy_in_the_project_stops_the_plan_with_surface_record_broken`, row 17 |
 | 13 | `surface.record` gains a second meaning | architecture lens A5 | acted | one meaning, written in `surface_kind.py` (`SurfaceRef`), `breadboard_json_scene.py`, `docs/guide/agents/layout.md` and `docs/guide/words.md` |
 | 14 | `BoardMarks` should not grow a fourth field | architecture lens A6 | acted | the record rides on the surface (`BreadboardSurface.record`) |
 | 15 | the names `outline`, `body_mm`, the board's body and `BoardLook.outline` | architecture lens A8 | acted | `words.md` names the first three as one thing and sets `BoardLook.outline` apart |
