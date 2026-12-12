@@ -797,7 +797,7 @@ class TheStoryRunTest(unittest.TestCase):
 
 
 class TheFastChecksComeFirstTest(unittest.TestCase):
-    """P1982: nine checks of seconds run first, a red one stops the gate before the walk and the story run, and the story run leaves them out."""
+    """P1982: ten checks of seconds run first, a red one stops the gate before the walk and the story run, and the story run leaves them out."""
     GREEN = "import unittest\nclass T(unittest.TestCase):\n    def test_lint(self): pass\n"
     RED = "import unittest\nclass T(unittest.TestCase):\n    def test_lint(self): self.fail('ruff found one')\n"
     LEFT = ("import tempfile, unittest\nclass T(unittest.TestCase):\n"
@@ -840,6 +840,15 @@ class TheFastChecksComeFirstTest(unittest.TestCase):
         self.assertEqual(code, check_commit.EXIT_PROBLEMS, said)
         self.assertRegex(said, r"fast checks: Ran 1 tests in [\d.]+ s \(test_architecture: the story run leaves them out\) / FAILED")
         self.assertRegex(said, r"  repeat: python3 -m unittest tests\.test_architecture\.T")
+        self.assertNotIn("story run:", said)
+        self.assertEqual(steps, ["archive", "checks", "rows", "fast", "gate"])
+
+    def test_a_red_json_contracts_test_stops_the_gate_in_the_fast_step(self):
+        red = "import unittest\nclass T(unittest.TestCase):\n    def test_code(self): self.fail('a code has no fix')\n"
+        code, said, steps = self.gate({"tests/test_json_contracts.py": red, "a.py": "def one(): return 1  # a comment\n"})
+        self.assertEqual(code, check_commit.EXIT_PROBLEMS, said)
+        self.assertRegex(said, r"fast checks: Ran 1 tests in [\d.]+ s \(test_json_contracts: the story run leaves them out\) / FAILED")
+        self.assertRegex(said, r"  repeat: python3 -m unittest tests\.test_json_contracts\.T")
         self.assertNotIn("story run:", said)
         self.assertEqual(steps, ["archive", "checks", "rows", "fast", "gate"])
 
@@ -918,8 +927,7 @@ class TheFastChecksComeFirstTest(unittest.TestCase):
         self.assertEqual(check_commit.fast_tests_in(tree), ())
         for name in ("test_map.py", "test_suite_runs.py", "test_other.py"):
             (tree / "tests" / name).write_text("")
-        self.assertEqual(check_commit.fast_tests_in(tree), (
-            "test_suite_runs.TheSlowMarkTest.test_every_mark_in_the_suite_names_its_seconds_and_its_date", "test_map"))
+        self.assertEqual(check_commit.fast_tests_in(tree), ("test_suite_runs", "test_map"))
 
 
 if __name__ == "__main__":

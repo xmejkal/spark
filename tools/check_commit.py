@@ -41,10 +41,10 @@ about 12 s. A push that changes none of it says `walk: not run`. A walk that fou
 walk that ran appends one line per phase to <store>/walks.jsonl, which `tools/board.py status` reads, and its seconds are
 the step `walk`.
 
-The fast checks (P1982): after the rows and before the walk, one `unittest` run of FAST_TESTS, nine checks of seconds that read
-the tree (ruff, the architecture rules, the observation rows, the `@slow` reasons, the journey picture, the doc blocks, the magic strings, the code map and
-test_self_confirmation), about 56 s together. A red one prints its red tests, a `repeat:` line and `fast checks: fix these first`,
-and stops the gate before the walk and the story run (a red push costs 56 s, not the story run's minutes). All nine run, so one
+The fast checks (P1982): after the rows and before the walk, one `unittest` run of FAST_TESTS, ten checks of seconds that read
+the tree (ruff, the architecture rules, the observation rows, the journey picture, the doc blocks, the magic strings, the JSON contracts, the suite's runs,
+the code map and test_self_confirmation), about 60 s together. A red one prints its red tests, a `repeat:` line and `fast checks: fix these first`,
+and stops the gate before the walk and the story run (a red push costs 60 s, not the story run's minutes). All ten run, so one
 push shows every red one (a module with a syntax error stops the runner at once, and only that one is named). A green one prints `fast checks: Ran N tests in S s (<modules>: the story run leaves them out) / OK`,
 and the story run leaves those modules out (the parentheses stay out when it left none). A skipped test shows in the verdict,
 `OK (skipped=N)`, and the gate still exits 0: a skipped ruff is shown, not refused (P2009 #2853 adds the refusal).
@@ -99,12 +99,12 @@ RUN_FULL = "full"
 #: The test module that runs the page script's own tests with node (P829): it skips without node, and a skip is no pass.
 NODE_TEST = "test_flow_script"
 #: The fast checks (P1982): tests of seconds that read the tree, measured on 2026-12-12 at load 8, alone: test_lint 0.7 s,
-#: test_observation_rows 0.8, test_journey 0.9, test_doc_blocks 1.6, test_no_magic_strings 2.4, the `@slow` reasons test 5.0,
+#: test_observation_rows 0.8, test_journey 0.9, test_doc_blocks 1.6, test_no_magic_strings 2.4,
 #: test_map 14.2 and test_self_confirmation 15.9; together 38.6 s. With test_architecture (P1901's push lost a 22-minute run to 6 of its failures) the nine run
-#: 162 tests in 56.4 s, measured as the gate runs them at load 3. test_docs (28.6 s) is not seconds, so it stays in the story run.
+#: 162 tests in 56.4 s. P1326 and P1870 each lost a push to test_json_contracts (2.1 s) and test_suite_runs (3.1 s), so they join: the ten run
+#: 230 tests in 59.8 s (1 skipped, test_json_contracts' `@slow` look-gate-grant-doctor rerun), measured as the gate runs them at load 3. test_docs (28.6 s) is not seconds, so it stays in the story run.
 FAST_TESTS = ("test_lint", "test_architecture", "test_observation_rows", "test_journey", "test_doc_blocks", "test_no_magic_strings",
-              "test_suite_runs.TheSlowMarkTest.test_every_mark_in_the_suite_names_its_seconds_and_its_date",
-              "test_map", "test_self_confirmation")
+              "test_json_contracts", "test_suite_runs", "test_map", "test_self_confirmation")
 RUN_FAST = "fast checks"
 FAST_FIX = "  %s: fix these first; the walk and the story run did not start (P1982)" % RUN_FAST
 #: The dotted name a red test line gives, "tests.test_map.T.test_x" in "FAIL: test_x (tests.test_map.T.test_x)" (3.10: the class).
@@ -490,7 +490,7 @@ def measure(tree, full=False, story=None, tests=None):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="The mutation rows' anchors, the fast checks (nine checks of seconds, P1982), the browser walk of the --web page when the push changes what it walks (tools/browser_walk.py), then the suite on the tree as committed: the story run by default.")
+    parser = argparse.ArgumentParser(description="The mutation rows' anchors, the fast checks (ten checks of seconds, P1982), the browser walk of the --web page when the push changes what it walks (tools/browser_walk.py), then the suite on the tree as committed: the story run by default.")
     parser.add_argument("commit", nargs="?", default="HEAD", help="the commit to measure (default HEAD)")
     parser.add_argument("--full", action="store_true",
                         help="the full run: every test, the slow ones too; a sweep at the end of a wave or an epic, or when the PO asks")

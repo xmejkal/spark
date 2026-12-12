@@ -88,5 +88,11 @@
   "name": "P1982 architecture-not-fast: test_architecture is left out of the fast checks (test_check_commit.TheFastChecksComeFirstTest.test_a_red_architecture_test_stops_the_gate_in_the_fast_step)",
   "find": "\"test_lint\", \"test_architecture\", \"test_observation_rows\"",
   "replace": "\"test_lint\", \"test_observation_rows\""
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1982 json-contracts-not-fast: test_json_contracts is left out of the fast checks (test_check_commit.TheFastChecksComeFirstTest.test_a_red_json_contracts_test_stops_the_gate_in_the_fast_step)",
+  "find": "              \"test_json_contracts\", \"test_suite_runs\", \"test_map\"",
+  "replace": "              \"test_suite_runs\", \"test_map\""
  }
 ]
