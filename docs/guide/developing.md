@@ -178,7 +178,7 @@ It reports:
   or `(no card of its 2 has a Status)`. A draft or a pull request is no card. Above 50 points, or a look not whole, a last line says what the read cost ([P811](https://github.com/xmejkal/spark/issues/1153)): `backlog: the board read cost 3 GraphQL points in 3 calls; 3,997 of 5,000 left this hour`.
 
 The full run, `SPARK_HOME=<scratch> python3 tools/check_commit.py --full` (or `SPARK_HOME=<scratch> python3 tools/check_commit.py <commit> --full`), is the same
-gate with every test, the slow ones too. It prints `<commit> as committed, full run: Ran M tests in S s / OK`. It runs
+gate with every test, the slow ones too, among them the clean-install walk (`tools/clean_install.py`, P1870), which runs setup and the first steps from an empty HOME on a `git archive` (by hand: `--python`, `--path` or `--network`, which installs tscircuit and is the PO's). It prints `<commit> as committed, full run: Ran M tests in S s / OK`. It runs
 at a sweep: the end of a wave or an epic, or when the PO asks. A defect only a slow test catches can reach main between sweeps, and the sweep finds it (P714).
 
 Run the board part yourself — `--help` lists its rules and exit codes — and the status and the day-close beside it
