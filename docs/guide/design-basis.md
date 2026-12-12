@@ -186,6 +186,9 @@ How to read this page:
 - `op:tally`
   - Effects: none, it only reads. Data keys: picks, from_store, owned, cost, built, line, picks_line, work_line, gloss, needs, needs_picked, needs_line, to_get, to_get_line.
   - Summary: the cost line: the picks, how many came from the store (known to spark before the project: its library, your store, your projects) and how many you own, and what the project's steps cost
+- `op:shopping-list`
+  - Effects: none, it only reads. Data keys: project, title, date, rows, sellers, unlinked, not_picked, not_on_list, line, remarks, arrival.
+  - Summary: the parts this project's picks need that you own none of, with their maker and numbers, and a search link per number for each seller your brief names. Spark shows no prices and places no order
 - `op:needs-set`
   - Effects: writes. Data keys: changes, written, basis_noted, fingerprint.
   - Summary: set a project's needs from a JSON list in FILE (- for stdin): every write sets, never adds. A write that defines a need, or [], also notes the goal and the must lines

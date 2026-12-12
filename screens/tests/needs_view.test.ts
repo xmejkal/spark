@@ -420,7 +420,7 @@ test("P1731: a refused tally, and a tally of a folder that is not listed (no dat
 });
 
 const WORDS = { refused: "refused", busy: "Running…", needsBusy: "Loading the candidates and the cost line…", needsWorkFold: "What this project cost to make", needsAside: "Aside", needsNoCandidates: "none", home: "Home", needsToGet: "To get", needsHeldHere: "{n} held by this project", needsFree: "{free} of {owned} free",
-  needsKeep: "Keep this pick", needsOwnedNow: "I have this part now", needsOwnedCount: "How many", needsOwnedYes: "I have it", needsOwnedNo: "I will order it", needsOwnedFew: "Say how many you own: 1 or more." };
+  needsKeep: "Keep this pick", needsOwnedNow: "I have this part now", needsOwnedCount: "How many", needsOwnedYes: "I have it", needsOwnedNo: "I will order it", needsOwnedFew: "Say how many you own: 1 or more.", needsShopping: "Shopping list (print)" };
 function painted(script: (op: string, values: Record<string, unknown>, n: number) => RunResult = realScript) {
   const noPicture = (op: string, v: Record<string, unknown>, n: number): RunResult => (op === "make-picture" ? done({ op, status: "problems", data: {} }) : script(op, v, n)); // the fake DOM has no DOMParser
   const runner = new ScriptRunner(noPicture);
@@ -669,4 +669,20 @@ test("P1900: the tally box draws a to_get_line that is not empty, and no empty o
   empty.screen.open("needs");
   await settle();
   expect(empty.root.find("tally-to-get").length).toBe(0);
+});
+
+test("P1901: Shopping list (print) shows beside a to_get_line that is not empty, never without one, and opens shopping-list", async () => {
+  const LINE = "To get: Joystick. On the needs screen, open the need and press “I have this part now” when you have it.";
+  const shopping = (p: ReturnType<typeof painted>) => p.root.all().filter((e) => e.name === "button" && e.textContent === "Shopping list (print)");
+  const withLine = painted((op, v, n) => (op === "tally" ? done({ ...real.tally, data: { ...real.tally.data, to_get_line: LINE } }) : realScript(op, v, n)));
+  withLine.screen.open("needs");
+  await settle();
+  expect(shopping(withLine).length).toBe(1);
+  shopping(withLine)[0].click();
+  await settle();
+  expect(withLine.runner.of("shopping-list").length).toBe(1);
+  const empty = painted((op, v, n) => (op === "tally" ? done({ ...real.tally, data: { ...real.tally.data, to_get_line: "" } }) : realScript(op, v, n)));
+  empty.screen.open("needs");
+  await settle();
+  expect(shopping(empty).length).toBe(0);
 });

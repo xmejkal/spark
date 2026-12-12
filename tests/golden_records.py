@@ -232,6 +232,8 @@ CASES = [
     Case("parts-tally-could-not-run-no-transcript.json", "parts.py", ["--tally", PROJECT, "--json"], 2,
          (LISTED, STEPPED)),
     Case("parts-tally-could-not-run-not-listed.txt", "parts.py", ["--tally", PROJECT], 2),
+    Case("parts-shopping-list-ok.txt", "parts.py", ["--shopping-list", PROJECT], 0, (LISTED, PICKED)),
+    Case("parts-shopping-list-could-not-run-not-listed.txt", "parts.py", ["--shopping-list", PROJECT], 2),
     Case("parts-describe-ok.txt", "parts.py", ["--describe"], 0),
     # --- boards.py: one Case per flag, and a refusal ---
     Case("boards-path-ok.txt", "boards.py", ["--path"] + WITH, 0),

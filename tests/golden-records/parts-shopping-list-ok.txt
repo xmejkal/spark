@@ -1,0 +1,11 @@
+  Shopping list for button light: 2 parts you own none of yet. Spark shows no prices: each link opens the seller's search for the part's number.
+  1 × DFRobot FireBeetle 2 ESP32-S3  number one of DFR0975, DFR1145  for brain (compute control)
+      its facts: parts.py --offer firebeetle2-esp32s3 --project <project-dir>
+      when it arrives: parts.py --pick <project-dir> brain=firebeetle2-esp32s3 --owned N
+  1 × Kingbright L-7113ID 5 mm red LED  maker kingbright, number L-7113ID  for light (indicate status)
+      its facts: parts.py --offer led-red-5mm --project <project-dir>
+      when it arrives: parts.py --pick <project-dir> light=led-red-5mm --owned N
+  Not on this list: any resistor that the parts need, a breadboard and jumper wires. The breadboard sheet lists them after the build.
+  Your brief names no sellers, so no part has a link. Name where you buy, local first, in a FILE such as {"sellers": ["laskakit", "gme"]}, and run the step below.
+  When a part arrives, say so. On the needs screen, open the need and press “I have this part now” when you have it.
+  next: init_project.py --project <project-dir> --answers FILE --dry-run — name the sellers in the brief: write FILE first, and the run without --dry-run writes them on the person's yes

@@ -4483,11 +4483,15 @@ class TheGoalOperationsRunOnTheCoreTest(unittest.TestCase):
             equals, _ = run_json(["--match=" + str(project)])
             ambiguous, code = run_json(["--ne", str(project)])
         self.assertEqual((need["op"], needs["op"], equals["op"]), ("need", "needs", "match"))
-        self.assertEqual((code, ambiguous["status"], ambiguous["unchecked"][0]["sentence"][:22]), (2, "could-not-run", "unrecognized arguments"))  # P726 PR 3
+        # P1901 (the coordinator, 2026-12-12): a prefix of several flags is refused with the flags it could match, not as unrecognized
+        self.assertEqual((code, ambiguous["status"], ambiguous["unchecked"][0]["sentence"]),
+                         (2, "could-not-run", "ambiguous option: --ne could match --need, --needs, --needs-set, --needs-drop"))  # P726 PR 3
         with in_store(Path(tempfile.mkdtemp())):  # P726 PR 2: the fifteen join the rule
-            show, show_code = run_json(["--sh", "nosuch"])
+            offer, offer_code = run_json(["--o", "nosuch"])  # P1901: --sh fits --show and --shopping-list now; --o fits --offer alone
+            show_or_shopping, show_code = run_json(["--sh", "nosuch"])
             promote_or_project, code = run_json(["--pro", "x"])
-        self.assertEqual((show["op"], show_code, code, promote_or_project["unchecked"][0]["sentence"][:16]), ("show", 1, 2, "ambiguous option"))  # PromoteRecord's own parser
+        self.assertEqual((offer["op"], offer_code, code, promote_or_project["unchecked"][0]["sentence"][:16]), ("offer", 1, 2, "ambiguous option"))  # PromoteRecord's own parser
+        self.assertEqual((show_code, show_or_shopping["unchecked"][0]["sentence"]), (2, "ambiguous option: --sh could match --show, --shopping-list"))
 
     def test_a_unique_prefix_picks_its_operation_as_argparse_did(self):
         project = Path(tempfile.mkdtemp())

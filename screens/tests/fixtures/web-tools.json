@@ -681,6 +681,27 @@
    }
   },
   {
+   "name": "shopping-list",
+   "description": "the parts this project's picks need that you own none of, with their maker and numbers, and a search link per number for each seller your brief names. Spark shows no prices and places no order",
+   "inputSchema": {
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
+   }
+  },
+  {
    "name": "requirements",
    "description": "the picks as the project's requirements.json: the board, and every part pick with a record — one that owes only its outline or its simulation is written with a warning, one that owes more is refused; a catalog one goes onto the shelf; what the file already holds stays; board_only when the board itself serves every need; it names each entry that spark wrote for a pick that is gone (data.unexplained), and removes them on the person's yes in --replies (or --reply on the CLI and the page)",
    "inputSchema": {
