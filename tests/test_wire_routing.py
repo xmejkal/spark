@@ -504,6 +504,25 @@ class TheTrackGridTest(unittest.TestCase):
         self.assertEqual(len(gap), 3)
 
 
+class TheNumbersInsideTheBodyTest(unittest.TestCase):
+    """P1892 (the refuter's R2): on the half board, which stands for a record, the column numbers sit between the rails and
+    rows a and j, out of the wire obstacles, so a rail jumper into row a runs as straight as it did with no number there."""
+
+    def test_a_rail_jumper_into_5t_a_runs_as_straight_as_before_the_numbers_moved(self):
+        layout, _, _ = routed("button-light-xiao")
+        surface = layout.geometry.surface
+        a = next(hole for hole in surface.holes if hole.name == "5t.a")
+        rail = next(hole for hole in surface.holes if hole.name == "tn.4")  # the rail hole nearest column 5, 1.6 px off it
+        layout = layout._replace(jumpers=[layout.jumpers[0]._replace(one=rail, other=a, step=1)], parts=[])
+        obstacles = _obstacles(layout, ())
+        path = wire_routing.TrackJumperRouter().routing(layout, obstacles).paths[1]
+        # the points of the same jumper on the code before P1892, when no number lay between the rail and row a
+        self.assertEqual((path.points, path.fallback), (((62.8, 22.3), (62.8, 27), (64.4, 27), (64.4, 51)), ""))
+        grid = wire_routing.TrackGrid(surface, obstacles)
+        above = [(grid.cell(a.x, a.y)[0], v) for v in range(grid.cell(a.x, 27)[1], grid.cell(a.x, a.y)[1])]
+        self.assertEqual([cell for cell in above if cell in grid.blocked], [])
+
+
 class TheStraightWayTest(unittest.TestCase):
     """P1559 stage 2: a way between two holes of one column is two points, though their x differ by a float's dust."""
 

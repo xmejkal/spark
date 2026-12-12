@@ -7,14 +7,17 @@ cannot read (`built_circuit.NotBuiltError`); any SparkError raised under the she
 """
 
 import collections
+import copy
+import json
 from pathlib import Path
 
 from spark.core.errors import SparkError
 from spark.core.outcomes import COULD_NOT_RUN
 from spark.design import built_circuit
 from spark.design import loader
-from spark.layout import layout_edits
+from spark.layout import board_record, layout_edits
 from spark.records import store
+from spark.sourcing import part_records
 from spark.breadboard import bench_changes
 from spark.breadboard import breadboard_codes
 from spark.breadboard import breadboard_scene
@@ -144,11 +147,29 @@ def load_part_inputs(read):
 
 def load_drawing_inputs(read):
     """(geometry, catalog) the layout is planned on: the part inputs, and for a board drawn from its own record, spark's
-    63-column breadboard (P412), else Wokwi's half board."""
+    63-column breadboard (P412), else Wokwi's half board. The surface is a copy that carries the record it stands for
+    (P1892, `record_of`), loaded with the project, so the project's own copy or the shelf's wins."""
     geometry, catalog = load_part_inputs(read)
-    if not geometry.part(catalog[wiring_steps.THE_BOARD].type).get("full_surface"):
-        return geometry, catalog
-    return geometry.with_surface(drawing.BreadboardSurface.load_full()), catalog
+    if geometry.part(catalog[wiring_steps.THE_BOARD].type).get("full_surface"):
+        geometry = geometry.with_surface(drawing.BreadboardSurface.load_full())
+    surface = copy.copy(geometry.surface)
+    surface.record = record_of(surface.type, read.built.project)
+    return geometry.with_surface(surface), catalog
+
+
+def record_of(surface_type, project):
+    """The BoardRecord that a breadboard surface of `surface_type` stands for (data/breadboards.json's `records`), loaded
+    from the project's parts/, the shelf or the library; None for a type with no entry. A record that cannot be loaded or
+    read stops the plan with `board_record_broken`, its message naming the record and the cause."""
+    records = json.loads(Path(drawing.BREADBOARDS_FILE).read_text()).get("records", {})
+    record_id = records.get(surface_type)
+    if record_id is None:
+        return None
+    try:
+        record = part_records.load_or_refuse(record_id, project)
+    except SparkError as stopped:
+        raise board_record.broken(record_id, str(stopped)) from stopped
+    return board_record.BoardRecord.of(record)
 
 
 def plan_layout(read):

@@ -12,6 +12,7 @@ from pathlib import Path
 
 from spark.breadboard import wire_routing
 from spark.breadboard.drawing import BREADBOARDS_FILE
+from spark.layout.board_record import PX_PER_MM
 from spark.breadboard.spacing import BodyBox
 
 
@@ -29,22 +30,33 @@ class BoardMarks(collections.namedtuple("BoardMarks", "surface sizes measure")):
     """Value: the marks printed on one breadboard `surface`, at the `sizes` of a BoardPalette (px): the body, the gap
     band between its halves, the rail holes and which rail is +, the row letters and column numbers (`texts`), each
     rail's line (`rail_lines`) and its sign (`signs`), each mark's baseline through the drop of the `measure` (a
-    `label_measure.LabelMeasure`), and the boxes that a wire (`obstacles`) and a pill (`sign_boxes`) keep clear of.
-    It draws nothing."""
+    `label_measure.LabelMeasure`), and the boxes that a wire (`obstacles`) and a pill (`sign_boxes`, `number_boxes`)
+    keep clear of. It draws nothing."""
 
     def box(self):
-        """The board's body: every hole and `board_pad` round them."""
+        """The board's body. On a surface with a record (P1892), the record's body in px, centred on the terminal holes:
+        its x middle is the columns' middle and its y middle the gap's. The centring is a derivation: the record's drawing
+        gives no hole place it rests on. With no record, every hole and `board_pad` round them."""
+        record = self.surface.record
+        if record:
+            columns = [hole.x for hole in self.surface.terminal]
+            centre, middle = (min(columns) + max(columns)) / 2, self._gap_middle()
+            half_width, half_height = record.width_mm * PX_PER_MM / 2, record.height_mm * PX_PER_MM / 2
+            return BodyBox(centre - half_width, middle - half_height, centre + half_width, middle + half_height)
         holes, pad = self.surface.holes, self.sizes["board_pad"]
         return BodyBox(min(hole.x for hole in holes) - pad, min(hole.y for hole in holes) - pad,
                        max(hole.x for hole in holes) + pad, max(hole.y for hole in holes) + pad)
 
-    def gap_band(self):
-        """The band across the board's body between its two halves, `gap_band` high, about the middle between the last
-        top row and the first bottom row."""
-        surface, box = self.surface, self.box()
+    def _gap_middle(self):
+        """The y of the middle between the last top row and the first bottom row."""
+        surface = self.surface
         top, bottom = surface.top_letters, [letter for letter in surface.letters_y if letter not in surface.top_letters]
-        middle = (surface.letters_y[top[-1]] + surface.letters_y[bottom[0]]) / 2
-        return BodyBox(box.left, middle - self.sizes["gap_band"] / 2, box.right, middle + self.sizes["gap_band"] / 2)
+        return (surface.letters_y[top[-1]] + surface.letters_y[bottom[0]]) / 2
+
+    def gap_band(self):
+        """The band across the board's body between its two halves, `gap_band` high, about the gap's middle."""
+        box, half = self.box(), self.sizes["gap_band"] / 2
+        return BodyBox(box.left, self._gap_middle() - half, box.right, self._gap_middle() + half)
 
     def rail_holes(self):
         """The holes of the rails: those in no column."""
@@ -61,16 +73,27 @@ class BoardMarks(collections.namedtuple("BoardMarks", "surface sizes measure")):
         return middle + self.measure.mark_drop(size)
 
     def texts(self):
-        """(text, x, y of its middle, font size) of each row letter, at the left edge, then each column number (1 and
-        every `numbers_every`), above the top rails and below the bottom rails."""
-        surface, sizes = self.surface, self.sizes
+        """(text, x, y of its middle, font size) of each row letter, then each column number: `letters` + `numbers`."""
+        return self.letters() + self.numbers()
+
+    def letters(self):
+        """(text, x, y of its middle, font size) of each row letter, at the left edge."""
+        surface = self.surface
         left = min(hole.x for hole in surface.terminal) - surface.pitch
-        letters = [(letter, left, y, sizes["letters"]) for letter, y in surface.letters_y.items()]
+        return [(letter, left, y, self.sizes["letters"]) for letter, y in surface.letters_y.items()]
+
+    def numbers(self):
+        """(text, x, y of its middle, font size) of each column number (1 and every `numbers_every`). On a surface with a
+        record (P1892), one pitch outside the terminal strip, beside rows a and j, as the record's drawing prints them, so
+        they lie inside its body; with none, one pitch past the outer rails (the code before P1892)."""
+        surface, sizes = self.surface, self.sizes
         columns = sorted({hole.column: hole.x for hole in surface.terminal}.items())
         said = [(column, x) for column, x in columns if column == 1 or column % sizes["numbers_every"] == 0]
-        return letters + [(str(column), x, y, sizes["numbers"]) for y in (
-            min(hole.y for hole in surface.holes) - surface.pitch, max(hole.y for hole in surface.holes) + surface.pitch)
-            for column, x in said]
+        if surface.record:
+            rows = (min(hole.y for hole in surface.terminal) - surface.pitch, max(hole.y for hole in surface.terminal) + surface.pitch)
+        else:
+            rows = (min(hole.y for hole in surface.holes) - surface.pitch, max(hole.y for hole in surface.holes) + surface.pitch)
+        return [(str(column), x, y, sizes["numbers"]) for y in rows for column, x in said]
 
     def rail_lines(self):
         """(its rail, its holes' y, its line's y, left, right) of each rail: the line lies on the side of its holes away
@@ -89,11 +112,16 @@ class BoardMarks(collections.namedtuple("BoardMarks", "surface sizes measure")):
         size = self.sizes["rail_sign"]
         return [(rail, left - self.surface.pitch, self.baseline(row_y, size)) for rail, row_y, _, left, _ in self.rail_lines()]
 
+    @staticmethod
+    def _text_box(text, x, y, size):
+        """A printed text's box: 0.6 of its size wide a character, 0.8 of it high, about its middle."""
+        return BodyBox(x - 0.3 * size * len(text), y - 0.4 * size, x + 0.3 * size * len(text), y + 0.4 * size)
+
     def obstacles(self, bodies):
-        """The Obstacles a wire keeps clear of: the board, the `bodies`, each letter's and number's box (0.6 of its
-        size wide a character, 0.8 of it high), and each rail's line."""
-        marks = [BodyBox(x - 0.3 * size * len(text), y - 0.4 * size, x + 0.3 * size * len(text), y + 0.4 * size)
-                 for text, x, y, size in self.texts()]
+        """The Obstacles a wire keeps clear of: the board, the `bodies`, each letter's box and, on a surface with no
+        record, each number's box (`_text_box`), and each rail's line. On a surface with a record the numbers lie between
+        a rail and its row, so a wire may cross them, as it crosses a sign (P1892, `number_boxes`)."""
+        marks = [self._text_box(*text) for text in self.letters() + ([] if self.surface.record else self.numbers())]
         return wire_routing.Obstacles(self.box(), tuple(bodies), tuple(marks),
                                       tuple((y, left, right) for _, _, y, left, right in self.rail_lines()))
 
@@ -104,3 +132,9 @@ class BoardMarks(collections.namedtuple("BoardMarks", "surface sizes measure")):
         size = self.sizes["rail_sign"]
         return tuple(BodyBox(x - 0.3 * size, middle - 0.4 * size, x + 0.3 * size, middle + 0.6 * size)
                      for (_, middle, *_), (_, x, _) in zip(self.rail_lines(), self.signs()))
+
+    def number_boxes(self):
+        """The box of each column number on a surface with a record, which a pill, a caption and a move's tag keep clear
+        of (a wire may pass it, so `obstacles` leaves it out, P1892); none on a surface with no record, whose numbers are
+        in `obstacles`."""
+        return tuple(self._text_box(*text) for text in self.numbers()) if self.surface.record else ()

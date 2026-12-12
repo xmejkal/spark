@@ -211,10 +211,10 @@ class BreadboardSceneMaker:
         bodies = [BodyBox.of(part, layout.geometry.part(part.type)) for part in layout.parts]
         obstacles = marks.obstacles(bodies)
         paths = self.router.route(layout, obstacles)
-        pills = self.pill_layout.place(layout.jumpers, paths,
-                                       obstacles._replace(marks=obstacles.marks + marks.sign_boxes()))
+        printed = marks.sign_boxes() + marks.number_boxes()  # what a wire may cross and a pill or a caption may not (P1892)
+        pills = self.pill_layout.place(layout.jumpers, paths, obstacles._replace(marks=obstacles.marks + printed))
         captions = PartCaption(self.measure, surface.pitch).place(layout.parts, bodies, bodies + [
-            LightBox(*box) for box in obstacles.marks + marks.sign_boxes()] + wire_boxes(layout.jumpers, paths, pills))
+            LightBox(*box) for box in obstacles.marks + printed] + wire_boxes(layout.jumpers, paths, pills))
         joined = frozenset(self._joined_groups(layout))
         parts = tuple(self._part(part, layout.geometry.part(part.type), body, captions[part.id], joined)
                       for part, body in zip(layout.parts, bodies))

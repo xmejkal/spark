@@ -766,6 +766,16 @@ class ThePillsTest(unittest.TestCase):
                                                                      max(piece[0][0], piece[1][0]), max(piece[0][1], piece[1][1])), 6)]
                     self.assertEqual((pill.free, bool(on or beside)), (True, True), (step, pill))
 
+    def test_no_pill_and_no_caption_of_the_half_board_meets_a_number(self):
+        # P1892: the half board's numbers sit inside its body, out of the wire obstacles, and a pill and a caption keep clear
+        with in_store():
+            made = breadboard_scene.BreadboardSceneMaker().make(sheet._plan_layout(sheet._read_build(XIAO / "requirements.json")))
+        numbers = made.marks.number_boxes()
+        self.assertEqual(len(numbers), 14)
+        placed = [("pill", one.jumper.step, one.pill.box()) for one in made.jumpers] + [("caption", part.part.id, part.caption.box()) for part in made.parts]
+        self.assertEqual([(kind, name) for kind, name, box in placed for number in numbers
+                          if boxes_meet((box.left, box.top, box.right, box.bottom), tuple(number), 0)], [])
+
 
 def affine(transform):
     """The matrix (a, b, c, d, e, f) of an SVG transform list: translate, rotate about a point, scale and matrix."""
