@@ -786,8 +786,9 @@ class TheWalksBoardTest(unittest.TestCase):
 
 
 def does_something_for_the_board(definition):
-    """True when the part asks the host for a pin (a need is a signal), carries a rail, or is a board of holes (kind "perfboard", P1528)."""
-    return bool(definition.get("needs") or definition.get("power") or definition.get("kind") == "perfboard")
+    """True when the part asks the host for a pin (a need is a signal), carries a rail, or is a board of holes (a kind of
+    part_facts.BOARDS_OF_HOLES: the perfboard, P1528, and the breadboard, P1892)."""
+    return bool(definition.get("needs") or definition.get("power") or definition.get("kind") in part_facts.BOARDS_OF_HOLES)
 
 
 class TheShippedLibraryTest(unittest.TestCase):
@@ -808,7 +809,7 @@ class TheShippedLibraryTest(unittest.TestCase):
         would have made the contract reject the category the library most needed.
 
         The real rule underneath is that a part must do SOMETHING: ask for a pin, or carry a
-        rail, or be a board of holes that carries parts (P1528, kind "perfboard"). One that does
+        rail, or be a board of holes that carries parts (P1528, P1892: part_facts.BOARDS_OF_HOLES). One that does
         neither is inert, and would be emitted as a component nothing can ever connect to.
         """
         for part_id in record_kind.available():
@@ -819,7 +820,9 @@ class TheShippedLibraryTest(unittest.TestCase):
 
     def test_a_board_of_holes_does_something_by_carrying_parts_and_no_other_kind_is_exempt(self):
         self.assertTrue(does_something_for_the_board({"id": "a-sensor", "kind": "sensor", "needs": [{"signal": "OUT"}]}))
+        self.assertEqual(part_facts.BOARDS_OF_HOLES, ("perfboard", "breadboard"))  # P1892: only the boards of holes
         self.assertTrue(does_something_for_the_board({"id": "a-board", "kind": "perfboard", "needs": []}))
+        self.assertTrue(does_something_for_the_board({"id": "a-breadboard", "kind": "breadboard", "needs": []}))
         self.assertFalse(does_something_for_the_board({"id": "a-sensor", "kind": "sensor", "needs": []}))
 
     def test_the_speaker_terminal_owes_nothing_and_says_what_it_does(self):
