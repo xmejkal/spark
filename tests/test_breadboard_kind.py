@@ -253,6 +253,7 @@ class TheJoinWithNoWayTest(unittest.TestCase):
             cls.fresh = cls.kind.plan(cls.project, read)
             edits = LayoutEdits({}).with_part("breadboard", "breadboard", PartEdit("LedRed5mm", "A", "12b.j", 0))
             cls.walled = cls.kind.plan(cls.project, read, edits)
+            cls.read = read
             cls.epaper_project = copied("epaper")
             read = cls.kind.read(cls.epaper_project, BREADBOARD_REF)
             edits = LayoutEdits({}).with_part("breadboard", "breadboard", PartEdit("Epaper2in9BwrMhEtLive", "D/C", "20b.j", 0))
@@ -271,6 +272,19 @@ class TheJoinWithNoWayTest(unittest.TestCase):
         self.assertTrue(any("LedRed5mm" in one.sentence for one in found), [one.sentence for one in found])
         self.assertTrue(all(one.sentence.startswith("the jumper of step %s (%s)" % (one.sentence.split()[4], one.subject)) for one in found))
         self.assertEqual(len(found), len({one.subject for one in found}))
+
+    def test_the_scene_says_in_its_own_key_that_the_steps_still_give_the_holes_and_the_join_words_do_not(self):
+        """P1717: the line under the picture is the scene's `undrawn` (only with the picture), null when every jumper is drawn; the refusal's
+        words, the finding's sentence, stay as they were, because a refused move shows them while it says to pick another hole."""
+        steps = sorted(int(one.sentence.split()[4]) for one in self.no_way(self.walled))
+        said = "Step %d still gives its two holes, so wire it from the steps." % steps[0]
+        with in_store():
+            walled = self.kind.scene(self.read, self.walled, False, True)
+            plain = self.kind.scene(self.read, self.walled, False, False)
+            fresh = self.kind.scene(self.read, self.fresh, False, True)
+        self.assertEqual((len(steps), walled["undrawn"], fresh["undrawn"]), (1, said, None))
+        self.assertNotIn("undrawn", plain)
+        self.assertTrue(all("still give" not in one.sentence + one.fix for one in self.no_way(self.walled)))
 
     def test_the_epaper_that_lies_across_the_way_to_the_rail_is_named_though_no_end_is_next_to_it(self):
         found = [one for one in self.no_way(self.epaper) if "step 10 " in one.sentence]

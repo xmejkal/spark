@@ -32,6 +32,7 @@ from spark.layout import layout_operations, surface_kind  # noqa: E402
 from spark.breadboard import before_power, breadboard_kind, planned_layout, sheet, wire_routing  # noqa: E402
 from spark.core.codes import BAD_ARGUMENT  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
+from spark.flow import sheet_reading  # noqa: E402
 from spark.layout.kind_for import SURFACE_KINDS, kind_for, kind_with, surface_of  # noqa: E402
 from spark.perfboard.perfboard_kind import PerfboardSurfaceKind  # noqa: E402
 from spark.layout.layout_edits import LayoutEdits, SurfaceEdits  # noqa: E402
@@ -314,6 +315,49 @@ class TheSeenFingerprintTest(unittest.TestCase):
         self.assertIn("nothing is built at", out)
 
 
+class TheStaleSheetNoteTest(unittest.TestCase):
+    """P1966: a kept sheet drawn from other layout edits than the record's now is said by a note, on the --seen path too, with the build as the next
+    step. A build from other requirements is not here: show-layout refuses it already."""
+
+    def project(self, drawn_parts):
+        """button-light-xiao with a kept sheet whose built-from.json drew `drawn_parts`; the layout record holds none."""
+        project = Path(tempfile.mkdtemp()) / "button-light-xiao"
+        shutil.copytree(DATA / "button-light-xiao", project)
+        self.addCleanup(shutil.rmtree, project.parent, True)
+        (project / "breadboard.md").write_text("# the sheet\n")
+        built_from = project / "dist" / "board" / "built-from.json"
+        requirements = json.loads((project / "requirements.json").read_text())
+        built_from.write_text(json.dumps({"requirements": requirements, "layout_edits": {"parts": drawn_parts}}))
+        return project
+
+    def shown(self, project, *flags):
+        return run_cli(["show", "--project", str(project), *flags])[1]
+
+    def test_a_sheet_from_other_layout_edits_is_noted_and_offers_the_build(self):
+        project = self.project([{"part": "R1"}])
+        answer = json.loads(self.shown(project, "--json"))
+        self.assertEqual((answer["status"], [note["code"] for note in answer["notes"]]), ("ok", ["sheet_stale"]))
+        self.assertEqual([step["op"] for step in answer["next"]], ["build-board"])
+        self.assertIn("Press Build the board.", answer["notes"][0]["sentence_on_page"])
+        self.assertIn(answer["notes"][0]["sentence"], self.shown(project))
+
+    def test_a_current_sheet_has_no_note_and_no_next(self):
+        answer = json.loads(self.shown(self.project([]), "--json"))
+        self.assertEqual((answer.get("notes") or [], answer.get("next") or []), ([], []))
+
+    def test_a_scene_the_caller_holds_still_says_the_sheet_is_stale(self):
+        project = self.project([{"part": "R1"}])
+        seen = json.loads(self.shown(project, "--json"))["data"]["fingerprint"]
+        answer = json.loads(self.shown(project, "--json", "--seen", seen))
+        self.assertEqual([note["code"] for note in answer["notes"]], ["scene_current", "sheet_stale"])
+        self.assertEqual([step["op"] for step in answer["next"]], ["build-board"])
+
+    def test_a_kept_sheet_with_no_built_from_record_is_stale_not_a_crash(self):
+        project = self.project([])
+        (project / "dist" / "board" / "built-from.json").unlink()
+        self.assertIsNotNone(sheet_reading.why_sheet_stale(project))
+
+
 class TheFilesOfTheRealKindsTest(unittest.TestCase):
     """P1579: each real kind names the files its plan reads, so a rebuild, a Wokwi move, a wiring change or a changed part record changes the fingerprint."""
 
@@ -413,7 +457,7 @@ class TheSceneEditsTest(unittest.TestCase):
         data = json.loads(out)["data"]
         self.assertEqual(code, 0)  # an edit not kept is a note, as a move not kept is
         self.assertEqual(data["edits"], [dict(parts[0], kept=True), dict(parts[1], kept=False)])
-        self.assertEqual(tuple(data), tuple(key for key in ShowLayout.data_keys if key not in ("view_box", "svg")))
+        self.assertEqual(tuple(data), tuple(key for key in ShowLayout.data_keys if key not in ("view_box", "svg", "undrawn")))
         self.assertEqual(schema_errors(data, surface_kind.SCENE_SCHEMA), [])
         tactile = next(part for part in data["parts"] if part["id"] == "TactileButton")
         self.assertEqual(tactile["pins"][0], {"pin": "A", "hole": "50t.e", "step": 2})

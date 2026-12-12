@@ -122,6 +122,14 @@ export function refuseStrip(doc: Document, text: string | null, preview: Preview
   }
 }
 
+// P1717: the line under the picture for the jumpers not drawn: the scene's own sentence, or hidden when it has none. Only a new picture changes it, a refusal leaves it.
+export function showUndrawn(doc: Document, text: string | null): void {
+  const line = doc.getElementById("undrawn");
+  if (!line) return;
+  line.textContent = text ?? "";
+  line.hidden = text === null;
+}
+
 // The board's title (P1545) at the top row's left; no title hides the h1 (a perfboard's comes with its own card).
 export function showTitle(doc: Document, title: string | null): void {
   const h1 = doc.getElementById("title"); // a shell with no title shows none
@@ -182,6 +190,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   for (const name of ["tabindex", "role", "aria-label"]) sheet.removeAttribute(name);
   const mounted = mount(sheet, scene, words.dataset.unsafe); // the refusal's words are the shell's own
   showTitle(doc, scene.surface.title);
+  showUndrawn(doc, scene.undrawn);
   const first = firstStep(scene);
   if (first === null) throw new Error("The scene has no steps.");
   const last = lastStep(scene) ?? first;

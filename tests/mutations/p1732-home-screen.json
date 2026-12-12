@@ -68,8 +68,8 @@
  {
   "file": "scripts/spark/flow/guide.py",
   "name": "P1732: a station's screen-reader words are empty (test_flow.TheStationWordsTest)",
-  "find": "said=flow_codes.STATION_SAID % \", \".join(spoken)",
-  "replace": "said=\"\""
+  "find": "said=heard))",
+  "replace": "said=\"\"))"
  },
  {
   "file": "scripts/spark/flow/show_flow.py",

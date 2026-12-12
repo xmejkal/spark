@@ -94,6 +94,7 @@ export interface Scene {
   join_edits: JoinEdit[];
   view_box: [number, number, number, number] | null;
   svg: string | null;
+  undrawn: string | null; // P1717: with the picture, Python's one sentence for the jumpers not drawn, or null
   fingerprint: string | null; // show-layout's sha256 of what the scene is drawn from (P1579); null in an edit-layout's scene
   history: History | null; // show-layout's counts of undo and redo (P1579); null in an edit-layout's scene
   before_power: BeforePower | null; // show-layout's items to check before power (P888); null in an edit-layout's scene
@@ -158,6 +159,8 @@ export function readScene(value: unknown): Scene {
   }
   const svg = value.svg;
   if (svg !== null && svg !== undefined && !isStr(svg)) throw new SceneError("The scene's svg is not text.");
+  const undrawn = value.undrawn;
+  if (undrawn !== null && undrawn !== undefined && !isStr(undrawn)) throw new SceneError("The scene's undrawn is not text.");
   const fingerprint = value.fingerprint;
   if (fingerprint !== null && fingerprint !== undefined && !isStr(fingerprint)) throw new SceneError("The scene's fingerprint is not text.");
   const history = value.history;
@@ -180,6 +183,7 @@ export function readScene(value: unknown): Scene {
     join_edits: list<JoinEdit>("join_edits", value.join_edits, okJoinEdit, false) as JoinEdit[],
     view_box: (viewBox ?? null) as Scene["view_box"],
     svg: (svg ?? null) as string | null,
+    undrawn: (undrawn ?? null) as string | null,
     fingerprint: (fingerprint ?? null) as string | null,
     history: (history ?? null) as History | null,
     before_power: (power ?? null) as BeforePower | null,

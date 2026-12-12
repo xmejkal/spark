@@ -91,5 +91,6 @@ class BreadboardJsonScene:
                 part["picture"] = part_pictures.picture_key(pictures[part["id"]])
             data["view_box"] = list(self.picture.view_box(scene)) if scene else None
             data["svg"] = self.picture.text(scene) if scene else None
+            data["undrawn"] = scene.undrawn_words() if scene else None  # P1717: the line under the picture; the sentence is Python's
         return data
 # --- end MVP ---

@@ -40,7 +40,7 @@ from spark.build.build_record import BUILD_RECORD_FILE, EARLIER_DIST, BuildRecor
 from spark.core import zone_time  # noqa: E402
 from spark.flow.phase_readers import Offer, PartsNeed, Phase, SimulateReader  # noqa: E402
 from spark.breadboard.sheet import have_of  # noqa: E402
-from spark.flow.flow_codes import effect_lines, picked_sentence  # noqa: E402
+from spark.flow.flow_codes import RAILS_MESSAGE, effect_lines, picked_sentence  # noqa: E402
 from spark.flow import flow_codes, page_script_words  # noqa: E402
 from spark.flow import flow_page, run_request  # noqa: E402
 from spark.flow import checks_reading, deploy_reading, page_words, wired_board  # noqa: E402
@@ -988,11 +988,15 @@ def stations_said(*rows, said, note_says, step=None, firmware_step=None):
     """The `stations` of the shown guide with the words of P1732: `name`, `shown_mark` and `word` (`said` maps a phase to its
     (mark, word), else not checked) and `note_says` (a phase to its note's words, else None). `step` is the Wiring station's step
     (P1770), the Needs and the Parts stations' is the needs step (P1823, P1257), and the Firmware station's is `firmware_step` (P1831), and every other station's step is None. A test with no step says its Wiring note in `note_says`."""
+    rows = stations(*rows)
+    not_done = {each["phase"]: NOT_STARTED for each in rows if each["note"] == "not-done"}  # P1965
+    said = dict(said, **not_done)
+    note_says = dict(note_says, **{phase: word for phase, (_mark, word) in not_done.items()})
     return [dict(each, name=STATION_NAMES[each["phase"]], shown_mark=said.get(each["phase"], NOT_CHECKED)[0],
                  word=said.get(each["phase"], NOT_CHECKED)[1], note_says=note_says.get(each["phase"]),
                  step=step if each["phase"] == "breadboard" else (needs_step_shown() if each["phase"] in ("needs", "parts") else firmware_step if each["phase"] == "firmware" else None),
-                 said=": %s, %s" % (each["place"], said.get(each["phase"], NOT_CHECKED)[1]),
-                 **({"note_says_on_page": BUILD_FIRST_ON_PAGE} if note_says.get(each["phase"]) == BUILD_FIRST else {})) for each in stations(*rows)]  # P1758: the page's caption beside the chat's
+                 said="" if each["phase"] in not_done else ": %s, %s" % (each["place"], said.get(each["phase"], NOT_CHECKED)[1]),
+                 **({"note_says_on_page": BUILD_FIRST_ON_PAGE} if note_says.get(each["phase"]) == BUILD_FIRST else {})) for each in rows]  # P1758: the page's caption beside the chat's
 
 
 UNBUILT = [{"key": "pcb", "name": "PCB", "said": "not built"}, {"key": "case", "name": "Case", "said": "not built"}]
@@ -1029,13 +1033,13 @@ class TheGuideTest(FlowTest):
                     "says": "Two jobs, in any order: wire the breadboard (9 steps, power off), and ask Claude to write the "
                             "firmware. Spark cannot see your wiring. Keep main.py thin, with the code in modules it calls, so "
                             "the free checks can import them."},
-            "done": ["idea", "requirements (no needs or picks behind it)", "build (no simulation)"],
+            "done": ["requirements (no needs or picks behind it)", "build (no simulation)"],
             "later": ["simulate (no Wokwi model of this board)", "deploy"], "set_aside": [], "no_simulation": NO_MODEL,
             "simulation": {"line": NO_MODEL, "grey": True, "check": NO_CHECK},  # P1209: no firmware and no check record
             "no_open_phase": None, "wired": {"sheet_at": sheet_at(project), "deploy_at": None},  # P1044: the fixture keeps a sheet
             "gate_a": None,  # P1220: no board log yet
             # P1119: the two jobs: the breadboard is now beside the firmware, so it is in no list
-            "unbuilt": UNBUILT, "perfboard": NO_PERFBOARD_FRESH, "stations": stations_said(("idea", "done", None), ("needs", "done", "not-done"), ("parts", "done", "not-done"),
+            "unbuilt": UNBUILT, "perfboard": NO_PERFBOARD_FRESH, "stations": stations_said(("idea", "later", "not-done"), ("needs", "later", "not-done"), ("parts", "later", "not-done"),
                                  ("requirements", "done", "no-picks"), ("build", "done", "no-model"), ("breadboard", "now", None),
                                  ("firmware", "now", None), ("simulate", "later", "no-model"), ("deploy", "later", None),
                                  said={"build": ("?", "could not run"), "firmware": NOT_STARTED, "simulate": NOT_STARTED, "deploy": NOT_STARTED},
@@ -1075,7 +1079,7 @@ class TheGuideTest(FlowTest):
         said, code = show(project)
         guide = said["data"]["guide"]
         self.assertEqual((code, guide["now"]["phase"], guide["no_simulation"]), (0, "firmware", NO_MODEL))
-        self.assertEqual(guide["done"], ["idea", "requirements (no needs or picks behind it)", "build (no simulation)"])
+        self.assertEqual(guide["done"], ["requirements (no needs or picks behind it)", "build (no simulation)"])
         self.assertEqual(says(said, "build"), ["board only: nothing to wire, no board was built"])
 
     def test_the_project_stands_where_the_guide_says_now(self):
@@ -1105,13 +1109,13 @@ class TheGuideTest(FlowTest):
                     "changes": None, "with_wiring": True, "command": None, "no_command": NO_LINE_TO_TYPE_SAYS, "button_says": None, "heading": "NOW (deploy), by your terminal", "heading_on_page": "NOW (deploy)", "says_on_page": "When the breadboard is wired, plug the board into USB. Look at the board first, then run the deploy line in your own terminal.", "design_checks": DESIGN_NOW, "design_checks_on_page": DESIGN_NOW_PAGE,
                     "says": "When the breadboard is wired, plug the board into USB. Ask Claude to look at it first, then "
                             "run the deploy in your terminal."},
-            "done": ["idea", "requirements (no needs or picks behind it)", "build (no simulation)", "breadboard (spark cannot see it)", "firmware"],
+            "done": ["requirements (no needs or picks behind it)", "build (no simulation)", "breadboard (spark cannot see it)", "firmware"],
             "later": ["simulate (no Wokwi model of this board)"], "set_aside": [], "no_simulation": NO_MODEL, "no_open_phase": None,
             "simulation": {"line": NOT_RUN_YET + " " + NO_MODEL, "grey": False, "check": NO_CHECK},  # P1209: firmware, no record
             "wired": {"sheet_at": sheet_at(project), "deploy_at": None},  # P1044: the fixture keeps a sheet
             "gate_a": {"shut_by": [], "fact": "no-model", "says": "No simulator run: none covers this board."},  # P1220: the deploy is now
             # P1119: a simulate with no model is later, though it stands before the deploy now
-            "unbuilt": UNBUILT, "perfboard": NO_PERFBOARD_FRESH, "stations": stations_said(("idea", "done", None), ("needs", "done", "not-done"), ("parts", "done", "not-done"),
+            "unbuilt": UNBUILT, "perfboard": NO_PERFBOARD_FRESH, "stations": stations_said(("idea", "later", "not-done"), ("needs", "later", "not-done"), ("parts", "later", "not-done"),
                                  ("requirements", "done", "no-picks"), ("build", "done", "no-model"), ("breadboard", "done", "unseen"),
                                  ("firmware", "done", None), ("simulate", "later", "no-model"), ("deploy", "now", None),
                                  said={"build": ("?", "could not run"), "simulate": NOT_STARTED, "deploy": NOT_STARTED},
@@ -1125,7 +1129,7 @@ class TheGuideTest(FlowTest):
                 guide = show(a_project_built_with_no_simulation(code))[0]["data"]["guide"]
                 self.assertEqual((guide["now"]["phase"], guide["now"]["says"], guide["now"]["offer"], guide["no_simulation"]),
                                  ("build", "The build phase could not run. Ask Claude to read you why.", "build", None))
-                self.assertEqual(guide["done"], ["idea", "requirements (no needs or picks behind it)"])
+                self.assertEqual(guide["done"], ["requirements (no needs or picks behind it)"])
 
     def test_a_board_only_build_of_a_board_wokwi_has_no_model_of_is_passed_and_the_firmware_is_one_job(self):
         project = a_board_only_project("could-not-run")
@@ -1136,7 +1140,7 @@ class TheGuideTest(FlowTest):
         self.assertEqual((guide["now"]["phase"], guide["now"]["says"]),
                          ("firmware", "Ask Claude in the chat to write the firmware for this board. Keep main.py thin, with the "
                           "code in modules it calls, so the free checks can import them."))
-        self.assertEqual(guide["done"], ["idea", "requirements (no needs or picks behind it)", "build (no simulation)"])
+        self.assertEqual(guide["done"], ["requirements (no needs or picks behind it)", "build (no simulation)"])
 
     def test_a_build_of_a_board_wokwi_has_no_model_of_is_stale_when_the_parts_list_changed(self):
         project = a_project_built_with_no_simulation()
@@ -1168,7 +1172,7 @@ class TheGuideTest(FlowTest):
         guide = show(project)[0]["data"]["guide"]
         self.assertEqual((guide["now"]["phase"], guide["now"]["by"], guide["now"]["says"]),
                          ("simulate", ["claude", "your terminal"], FREE_PATH_SAYS))
-        self.assertEqual(guide["done"], ["idea", "requirements (no needs or picks behind it)", "build", "breadboard (spark cannot see it)", "firmware"])
+        self.assertEqual(guide["done"], ["requirements (no needs or picks behind it)", "build", "breadboard (spark cannot see it)", "firmware"])
 
     def test_an_old_image_on_a_board_wokwi_has_no_model_of_is_counted_as_done(self):
         guide = show(an_image(a_firmware(a_project_built_with_no_simulation())))[0]["data"]["guide"]
@@ -1390,7 +1394,7 @@ class TheGuideTest(FlowTest):
         self.assertEqual((guide["now"]["phase"], guide["now"]["by"], guide["now"]["needs"], guide["now"]["says"], guide["set_aside"]),
                          ("parts", ["you"], ["soil"], "1 need has no part yet: soil. Pick a part for each, or ask Claude to set one aside.",
                           ["wet", "dry"]))
-        self.assertEqual(guide["done"], ["idea", "needs"])
+        self.assertEqual(guide["done"], ["needs"])
 
     def test_several_needs_with_no_pick_are_a_counted_plural(self):
         project = with_needs(Path(tempfile.mkdtemp()) / "plant-alarm", [
@@ -1413,14 +1417,14 @@ class TheGuideTest(FlowTest):
         phases, _ = read_flow(project)
         guide = guide_of(project, phases, steps=lambda _project: None)
         self.assertEqual((guide["now"]["phase"], guide["done"]),
-                         ("firmware", ["idea", "requirements (no needs or picks behind it)", "build", "breadboard (spark cannot see it)"]))
+                         ("firmware", ["requirements (no needs or picks behind it)", "build", "breadboard (spark cannot see it)"]))
 
     def test_a_project_whose_last_need_was_dropped_lists_no_needs_or_parts_as_done(self):
         project = with_needs(a_built_project(), [])
         phases, _ = read_flow(project)
         guide = guide_of(project, phases, steps=lambda _project: None)
         self.assertEqual((guide["now"]["phase"], guide["done"]),
-                         ("firmware", ["idea", "requirements (no needs or picks behind it)", "build", "breadboard (spark cannot see it)"]))
+                         ("firmware", ["requirements (no needs or picks behind it)", "build", "breadboard (spark cannot see it)"]))
 
     def test_every_need_set_aside_with_a_requirements_file_that_cannot_be_read_keeps_the_requirements_now(self):
         project = with_needs(Path(tempfile.mkdtemp()) / "plant-alarm", [
@@ -1439,7 +1443,7 @@ class TheGuideTest(FlowTest):
             "says": "Every need is set aside, so no pick can make the parts list. Tell Claude which need to bring back, "
                     "then pick a part."})
         self.assertEqual((guide["done"], guide["later"], guide["set_aside"]), (
-            ["idea", "needs"], ["requirements", "build", "breadboard", "firmware", "simulate", "deploy"], ["soil", "wet"]))
+            ["needs"], ["requirements", "build", "breadboard", "firmware", "simulate", "deploy"], ["soil", "wet"]))
 
     def test_the_build_record_keeps_the_code_of_a_stage_that_did_not_end_ok_and_no_detail(self):
         from spark.build import kept_files
@@ -1496,12 +1500,25 @@ class TheStationsTest(unittest.TestCase):
 
     def test_no_picks_is_given_only_before_now(self):
         before = stations_of(ALL_OK, PHASES.index("build"), set(), None, no_picks=True)
-        self.assertEqual(before[1:4], stations(("needs", "done", "not-done"), ("parts", "done", "not-done"),
+        self.assertEqual(before[1:4], stations(("needs", "later", "not-done"), ("parts", "later", "not-done"),
                                                ("requirements", "done", "no-picks")))
         self.assertEqual(self.lists(before)[0], ["idea", "requirements (no needs or picks behind it)"])
         after = stations_of(phases_of(*[(phase, None) for phase in PHASES]), 0, set(), None, no_picks=True)
         self.assertEqual({row["note"] for row in after}, {None})
         self.assertEqual(self.lists(after)[1], PHASES[1:])
+
+    def test_an_idea_with_no_goal_before_now_is_not_done_and_says_not_started(self):
+        phases = phases_of(*[(phase, None if phase == "idea" else OK) for phase in PHASES])
+        phases[0] = phases[0]._replace(says=["the brief holds no goal"])
+        row = stations_of(phases, PHASES.index("firmware"), set(), None)[0]
+        self.assertEqual(row, {"phase": "idea", "place": "later", "note": "not-done"})
+        shown = with_words([row], {phase.phase: phase for phase in phases})[0]
+        self.assertEqual((shown["word"], shown["shown_mark"], shown["note_says"], shown["said"]), ("not started", "\u25cb", "not started", ""))
+
+    def test_a_brief_that_cannot_be_read_is_not_said_as_not_started(self):
+        phases = phases_of(*[(phase, None if phase == "idea" else OK) for phase in PHASES])
+        phases[0] = phases[0]._replace(says=["the brief cannot be read: broken"])
+        self.assertEqual(stations_of(phases, PHASES.index("firmware"), set(), None)[0], {"phase": "idea", "place": "done", "note": None})
 
     def test_a_later_phase_that_is_ok_may_change_and_one_not_ok_has_no_note(self):
         rows = stations_of(phases_of(("one", "not-started"), ("two", OK), ("three", "not-started")), 0, set(), None)
@@ -1827,6 +1844,18 @@ class TheBuildOfferTest(FlowTest):
                       "this page is deleted.", build["effect"])
         self.assertTrue(build["effect"].endswith("Runs no simulation and costs nothing."))
         self.assertNotIn("history", build["effect"])
+
+    def test_a_build_says_it_names_the_rails_only_for_a_rules_file_that_names_none(self):
+        # P1872: a page never says a write that the run does not do
+        said_for = {}
+        for name, rules in (("none", {"physics": {"rails": {}}}), ("one", {"physics": {"rails": {"V33": {}}}}), ("no file", None)):
+            project = a_built_project()
+            (project / ".spark").mkdir(exist_ok=True)
+            (project / ".spark" / "rules.json").unlink(missing_ok=True)
+            if rules is not None:
+                (project / ".spark" / "rules.json").write_text(json.dumps(rules))
+            said_for[name] = RAILS_MESSAGE in offer_of(show(project)[0], "build")["effect"]
+        self.assertEqual(said_for, {"none": True, "one": False, "no file": False})
 
     def test_a_listed_project_notes_the_build_in_the_history(self):
         project = a_built_project()
@@ -2819,7 +2848,7 @@ class TheOfferStepTest(FlowTest):
     def test_show_s_text_starts_with_the_guide_s_lines_and_no_stands_at_line(self):
         lines = lines_of(self.a_hand_written_project())
         self.assertEqual(lines[:3], ["  NOW (build): Ask Claude in the chat to build the board. It takes seconds and costs nothing. [build]",
-                                      "  DONE: idea, requirements (no needs or picks behind it)",
+                                      "  DONE: requirements (no needs or picks behind it)",
                                       "  LATER: breadboard, firmware, simulate, deploy"])
         self.assertFalse([line for line in lines if "stands at" in line])
 

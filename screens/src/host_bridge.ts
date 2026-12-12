@@ -29,6 +29,8 @@ export function chooseBridge(win: Win & WebWin): HostBridge {
 // `data-<key>-on-page` replaces `data-<key>` (the one rule: a key that ends in OnPage sets its stem; a bare `onPage` sets the text).
 export function applyPageWords(doc: Pick<Document, "body" | "querySelectorAll">): void {
   if (doc.body.dataset.host !== "page") return;
+  // P1967: a style rule for the page keys on this class, so the App's bytes never name the marker.
+  doc.body.classList.add("web-page");
   doc.querySelectorAll<HTMLElement>("*").forEach((el) => {
     for (const [key, value] of Object.entries(el.dataset)) {
       if (key === "onPage") el.textContent = value ?? "";

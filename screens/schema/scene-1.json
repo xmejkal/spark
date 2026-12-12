@@ -499,6 +499,12 @@
         "null"
       ]
     },
+    "undrawn": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "fingerprint": {
       "type": "string"
     },

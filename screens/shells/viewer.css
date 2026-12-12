@@ -27,6 +27,8 @@ body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background:
 #strip:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
 #sheet { box-sizing: border-box; background: #ECEAE4; padding: 8px; border-radius: 12px; }
 #sheet svg { max-width: 100%; height: auto; }
+/* P1967: on the --web page the step words, Back and Next stay in the window. Not in the App, whose frame grows with vh. */
+body.web-page #sheet svg { max-height: 55vh; }
 #readout.refused { color: #B00020; }
 #sheet:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
 #readout { color: #15181D; font-size: 0.95rem; min-height: 1.4em; margin: 0.5rem 0 0; }
@@ -93,6 +95,8 @@ body[data-view3d="on"] #canvas3d { order: 1; }
 body[data-view3d="on"] nav { order: 2; }
 body[data-view3d="on"] :is(#tools3d, #caption3d, #no3d) { order: 3; }
 body[data-view3d="on"] #history { order: 4; }
+#undrawn { margin: 0.5rem 0 1rem; font: 600 15px/1.4 system-ui, sans-serif; color: #15181D; }  /* P1717: a line of its own under the picture */
+body[data-view3d="on"] #undrawn { order: 2; } /* P1717: under the canvas and above the nav, which comes later in the page, as under the 2D picture */
 #canvas3d canvas { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; background: #DEDCD6; border-radius: 8px; touch-action: none; }
 #tools3d { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 #stage3d button { min-height: 44px; min-width: 44px; padding: 0 14px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }

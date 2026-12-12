@@ -405,6 +405,68 @@ class ABoardWithNoWokwiPartInTheFullBuildTest(unittest.TestCase):
         self.assertEqual(did["breadboard.svg"], ("not written", "no_drawing_fact"))
         self.assertNotIn("sim", did)  # no simulation project: the converter never ran
 
+    def rails_project(self, rules=None):
+        """The FakeTscircuitEngine's build of the display on BOARD, kept into a project whose rules name no rail unless `rules`."""
+        board = dict(json.loads((ROOT / "boards" / "xiao-esp32-c6.json").read_text()), id=self.BOARD, wokwi_part_type=None)
+        stages = self.stages([{"part": "dfr0664-tft-2in", "name": "Display"}], boards=[(self.BOARD, board)])
+        requirements = self.project / "requirements.json"
+        requirements.write_text((self.workdir / "requirements.json").read_text())
+        (self.project / ".spark" / "rules.json").write_text(json.dumps(rules if rules is not None else {"physics": {"rails": {}}}))
+        return stages, requirements
+
+    def rules_entries(self, entries):
+        return [entry for entry in entries if entry["file"].endswith("rules.json")]
+
+    def test_a_finished_build_into_a_project_with_no_rail_named_names_them_and_says_how_to_change_them(self):
+        stages, requirements = self.rails_project()
+        entries = kept_files.keep_all(stages, self.workdir, kept_files.KeepAsked(str(requirements), self.project, None), FakeTscircuitExport())
+        (entry,) = self.rules_entries(entries)
+        self.assertEqual((entry["file"], entry["did"]), (str(self.project / ".spark" / "rules.json"), "merged"))
+        self.assertTrue(entry["why"].startswith("the power rails (GND, V33) and the other rules named from this build"), entry["why"])
+        self.assertIn("To change them, edit physics.rails", entry["why"])
+        self.assertEqual(sorted(json.loads((self.project / ".spark" / "rules.json").read_text())["physics"]["rails"]), ["GND", "V33"])
+
+    def test_a_requirements_file_that_would_not_read_is_a_note_in_the_entry(self):
+        stages, requirements = self.rails_project()
+        (self.project / "bad.requirements.json").write_text("{broken")
+        entries = kept_files.keep_all(stages, self.workdir, kept_files.KeepAsked(str(requirements), self.project, None), FakeTscircuitExport())
+        (entry,) = self.rules_entries(entries)
+        self.assertIn("bad.requirements.json could not be read", entry["why"])
+
+    def test_a_rules_file_that_names_a_rail_is_not_touched(self):
+        stages, requirements = self.rails_project({"physics": {"rails": {"V33": {"max_current_a": 1}}}})
+        before = (self.project / ".spark" / "rules.json").read_bytes()
+        entries = kept_files.keep_all(stages, self.workdir, kept_files.KeepAsked(str(requirements), self.project, None), FakeTscircuitExport())
+        self.assertEqual(self.rules_entries(entries), [])
+        self.assertEqual((self.project / ".spark" / "rules.json").read_bytes(), before)
+
+    def test_a_reference_design_build_with_no_requirements_file_seeds_nothing(self):
+        stages, requirements = self.rails_project()
+        entries = kept_files.keep_all(stages, self.workdir, kept_files.KeepAsked(None, self.project, None), FakeTscircuitExport())
+        self.assertEqual(self.rules_entries(entries), [])
+
+    def test_a_build_that_did_not_finish_or_wrote_no_dist_or_is_no_project_seeds_nothing(self):
+        stages, requirements = self.rails_project()
+        shutil.copytree(self.workdir / "dist", self.project / "dist")  # a circuit to name rails from, so only a guard stops the write
+        wrote = [{"file": str(self.project / "dist"), "did": "wrote"}]
+        problems = [SimpleNamespace(name="build", status=PROBLEMS)]
+        self.assertEqual(kept_files.keep_rails(self.project, requirements, problems, wrote), [])  # the build stage did not end ok
+        self.assertEqual(kept_files.keep_rails(self.project, requirements, stages, []), [])  # this build wrote no dist/
+        self.assertEqual(kept_files.keep_rails(self.project, requirements, stages, [{"file": str(self.project / "dist"), "did": "not kept"}]), [])
+        elsewhere = Path(tempfile.mkdtemp())
+        shutil.copytree(self.workdir / "dist", elsewhere / "dist")
+        self.assertEqual(kept_files.keep_rails(elsewhere, requirements, stages, [{"file": str(elsewhere / "dist"), "did": "wrote"}]), [])
+        self.assertEqual(kept_files.keep_rails(self.project, None, stages, wrote), [])  # no requirements file
+        self.assertEqual(json.loads((self.project / ".spark" / "rules.json").read_text()), {"physics": {"rails": {}}})
+
+    def test_a_file_that_refuses_the_write_is_one_not_kept_entry(self):
+        stages, requirements = self.rails_project()
+        (self.project / ".spark" / "rules.json").chmod(0o400)  # its owner made it read-only, which the writer refuses
+        entries = kept_files.keep_all(stages, self.workdir, kept_files.KeepAsked(str(requirements), self.project, None), FakeTscircuitExport())
+        (entry,) = self.rules_entries(entries)
+        self.assertEqual(entry["did"], "not kept")
+        self.assertIn("rules.json", entry["line"])
+
 
 #: P999: the FireBeetle 2 C6 on its Wokwi stand-in, the ESP32-C6 DevKitC-1, whose hand-made definition lacks GPIO14 (D3).
 STAND_IN_C6 = ROOT / "tests" / "data" / "stand-in-c6"

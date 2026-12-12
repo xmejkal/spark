@@ -113,6 +113,14 @@ test("P1758: the outcome line says could not run in words, and keeps the code wo
   expect([of("could-not-run"), of("ok"), of("problems")]).toEqual(["spark answers: could not run", "spark answers: ok", "spark answers: problems"]);
 });
 
+test("P1966: a drawn answer that ran ok has no outcome line; a problem, a write and an undrawn run keep theirs", () => {
+  const words = { outcomeRan: "spark answers: {status}", outcomeWritten: "Done. spark answers: {status}" };
+  const drawn = { _meta: { ui: { resourceUri: "ui://viewer" } } };
+  const of = (tool: object, status: string, outcome = "ran") => outcomeLine(words, { tool, answer: { status }, outcome } as unknown as ScreenState);
+  expect([of(drawn, "ok"), of(drawn, "problems"), of(drawn, "ok", "written"), of({}, "ok")]).toEqual(
+    [null, "spark answers: problems", "Done. spark answers: ok", "spark answers: ok"]);
+});
+
 test("after Keep the answer's own status heads the screen, in the shell's words of a write (P1688 fix pass, item 10)", async () => {
   const s = screenOf({ "needs-set-preview": ok("needs-set"), "needs-set": ok("needs-set") });
   s.screen.open("needs-set");

@@ -29,6 +29,7 @@ until that build.
 | `steps` | `[{number, words, holes?, spotlight?}]`, every step from 1, as the sheet numbers them. A step after the first holds `spotlight` ([P1549](https://github.com/xmejkal/spark/issues/2206)) `{holes, parts}`: what it puts in, for the App only (the MCP text to Claude drops it), on a perfboard too (P1631). |
 | `view_box` | `[left, top, width, height]` of the picture, in the same px as `at`, with `--svg` only. It holds the note lines under the board, so it is taller than the holes. |
 | `svg` | The picture's text, with `--svg` only. On a breadboard it is byte for byte the sheet's `breadboard.svg` after the next build; on a perfboard it is the board's own picture (see the last section). |
+| `undrawn` | With `--svg` only ([P1717](https://github.com/xmejkal/spark/issues/2448)): the one sentence for the jumpers the picture does not draw, "Step 8 still gives its two holes, so wire it from the steps.", or `null` when every jumper is drawn. A page shows it under the picture. |
 | `edits` | `[{part, pin, hole, turn, kept}]`, the layout record's part edits of the surface in its order (L3). `kept` is `true` or `false`, and `null` when the plan stopped. `[]` with no record. |
 | `join_edits` | `[{ends, holes, kept}]`, the record's join edits of the surface in its order (L4). `kept` is `true` or `false` (a perfboard's is a trail held through one pad, P1552), `null` when the plan stopped, as no router ran. `[]` with no record. The plan's `joins` hold the held join at its holes. |
 | `fingerprint` | The sha256 (64 hex digits) of what the scene is drawn from (P1579), below. Only on an answer with no finding, and not when a file cannot be read. |
@@ -68,6 +69,8 @@ with `--svg` so are `view_box` and `svg`; the `problems` or `unchecked` item say
 ## `--seen`: ask whether the scene you hold is current (P1579)
 
 `layout.py show --seen FINGERPRINT` (with the same flags that gave the scene) asks again with the `data.fingerprint` that you hold. When nothing the scene is drawn from has changed, `data` is `null`, the status is `ok`, and a note with the code `scene_current` says that the layout is as you hold it. Nothing is planned. Any other `--seen`, an older fingerprint or text that is no fingerprint, gives the whole scene as with no `--seen`, and a record that cannot be read is refused as ever. The viewer App sends it on its own, and the MCP server leaves it out of the tool's listed schema: Claude does not fill it. A `null` here is not "no layout": read `notes`.
+
+When the kept `breadboard.md` is not from the requirements and the layout edits now, a breadboard's answer holds one more note with the code `sheet_stale` (with `sentence_on_page` for the `--web` page), also on the `--seen` path, and `next` holds the build step ([P1966](https://github.com/xmejkal/spark/issues/2799)). The status stays `ok`. The viewer App in Claude Desktop does not draw the note yet.
 
 ## Size
 
