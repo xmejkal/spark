@@ -239,7 +239,7 @@ describe("hitPart (P1953)", () => {
   const pin = (id: string) => board.parts.find((part) => part.id === id)!.pins;
   const ledMiddle = (): [number, number] => [(pin("LedRed5mm")[0][0] + pin("LedRed5mm")[1][0]) / 2, pin("LedRed5mm")[0][1]];
 
-  test("over the LED's shape it is the LED, although a flat part's box lies under it; a shape wins over the plate", () => {
+  test("over the LED's shape it is the LED, not a flat part (that gives null here) or the plate under it", () => {
     expect(flatPartAt(board, ledMiddle())).toBeNull();
     expect(down(world(), ledMiddle())).toBe("LedRed5mm");
   });

@@ -106,12 +106,12 @@ export function buildParts(board: Board3d): Group {
 }
 
 // The part id of a mesh or of the group it stands in (buildParts sets it on the shape), or null: the plate and the slab carry none.
-export function partOf(object: Object3D | null): string | null {
+function partOf(object: Object3D | null): string | null {
   for (let at = object; at; at = at.parent) if (typeof at.userData.part === "string") return at.userData.part;
   return null;
 }
 // A mesh that light() hid, or one inside a hidden group, is not there: three's Raycaster tests layers, not `visible`.
-export const isVisible = (object: Object3D | null): boolean => {
+const isVisible = (object: Object3D | null): boolean => {
   for (let at = object; at; at = at.parent) if (at.visible === false) return false;
   return true;
 };

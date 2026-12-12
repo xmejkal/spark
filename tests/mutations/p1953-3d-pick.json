@@ -50,8 +50,8 @@
  {
   "file": "screens/src/pick_3d.ts",
   "name": "P1953: a second pointer is no pinch (pick_3d.test: a pinch picks nothing)",
-  "find": "if (down.size > 1) many = true;",
-  "replace": "if (down.size > 1) many = false;"
+  "find": "if (down.size > 1) pinch = true;",
+  "replace": "if (down.size > 1) pinch = false;"
  },
  {
   "file": "screens/src/pick_3d.ts",
@@ -100,5 +100,35 @@
   "name": "P1953: the readout in 3D shows the drag hint (breadboard_drag.test: the bare pick in 3D)",
   "find": "!onLast || in3d ? pick :",
   "replace": "!onLast ? pick :"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P1953: partOf stops at the mesh, not its group (viewer_3d.test: the LED's group gives the LED)",
+  "find": "for (let at = object; at; at = at.parent) if (typeof at.userData.part",
+  "replace": "for (let at = object; at; at = null as never) if (typeof at.userData.part"
+ },
+ {
+  "file": "screens/src/pick_3d.ts",
+  "name": "P1953: a leave keeps the old part as over (pick_3d.test: a leave clears, and the same part hovers again)",
+  "find": "    over = null;\n    picker.hover(null",
+  "replace": "    picker.hover(null"
+ },
+ {
+  "file": "screens/src/pick_3d.ts",
+  "name": "P1953: a pointerup keeps its id in down (pick_3d.test: the next tap after a tap picks)",
+  "find": "target.onpointerup = target.onpointercancel = (e) => void down.delete(e.pointerId);",
+  "replace": "target.onpointerup = target.onpointercancel = (e) => void e;"
+ },
+ {
+  "file": "screens/src/pick_3d.ts",
+  "name": "P1953: a press starts no new gesture (pick_3d.test: a pinch then a tap picks again)",
+  "find": "if (down.size === 0) [pinch",
+  "replace": "if (false) [pinch"
+ },
+ {
+  "file": "screens/src/pick_3d.ts",
+  "name": "P1953: a primary press keeps the old ids (pick_3d.test: a lost pointerup does not block the next tap)",
+  "find": "if (e.isPrimary) down.clear();",
+  "replace": ""
  }
 ]
