@@ -380,7 +380,7 @@
  {
   "file": "scripts/spark/design/needs.py",
   "name": "F12: --pick picks a board that stops without a word",
-  "find": "        notes += [\"board %s: %s\" % (key, stop)] if stop else []",
+  "find": "        notes += [PickNote(\"board %s\", key, drawer.part_name(key, paths, entries), stop)] if stop else []",
   "replace": "        notes += []"
  },
  {

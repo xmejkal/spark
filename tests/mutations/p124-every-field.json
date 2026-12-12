@@ -50,8 +50,8 @@
  {
   "file": "scripts/spark/design/pick_parts.py",
   "name": "a pick's notes leave the envelope",
-  "find": "                  notes=[_note(note) for note in notes])",
-  "replace": "                  notes=[])"
+  "find": "notes=[said_note(note) for note in notes])",
+  "replace": "notes=[])"
  },
  {
   "file": "scripts/spark/core/outcomes.py",

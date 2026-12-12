@@ -68,8 +68,8 @@
  {
   "file": "scripts/spark/design/needs.py",
   "name": "a pick says nothing of a board with no board file (final 2)",
-  "find": "    notes += [\"%s: a board needs a board file — a record in boards/ — before spark can build with it\" % key",
-  "replace": "    notes += [] and [\"%s: a board needs a board file — a record in boards/ — before spark can build with it\" % key"
+  "find": "    notes += [PickNote(\"%s\", key, drawer.part_name(key, paths, entries), \"a board needs",
+  "replace": "    notes += [] and [PickNote(\"%s\", key, drawer.part_name(key, paths, entries), \"a board needs"
  },
  {
   "file": "scripts/spark/design/needs.py",
