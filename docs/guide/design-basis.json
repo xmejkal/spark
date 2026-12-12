@@ -736,6 +736,27 @@
    "network": false
   },
   {
+   "key": "op:shopping-list",
+   "op": "shopping-list",
+   "area": "design",
+   "summary": "the parts this project's picks need that you own none of, with their maker and numbers, and a search link per number for each seller your brief names. Spark shows no prices and places no order",
+   "effects": [],
+   "data_keys": [
+    "project",
+    "date",
+    "rows",
+    "sellers",
+    "unlinked",
+    "not_picked",
+    "not_on_list",
+    "line",
+    "remarks",
+    "arrival",
+    "sellers_step"
+   ],
+   "network": false
+  },
+  {
    "key": "op:needs-set",
    "op": "needs-set",
    "area": "design",

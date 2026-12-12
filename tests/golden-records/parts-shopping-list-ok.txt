@@ -1,0 +1,7 @@
+  Shopping list for button light: 2 parts you own none of yet. Spark shows no prices: each link opens the seller's search for the part's number.
+  1 × DFRobot FireBeetle 2 ESP32-S3  numbers DFR0975, DFR1145  for brain
+      DFR0975 is the N16R8 (16 MB flash, 8 MB octal PSRAM); DFR1145 is the N4 (4 MB, no PSRAM). The header pinout is identical on both, which is why one definition covers them. DFR1154 is a DIFFERENT product - the ESP32-S3 AI Camera - and its pinout does not apply here.
+  1 × Kingbright L-7113ID 5 mm red LED  maker kingbright, number L-7113ID  for light
+  Not on this list: any resistor that the parts need, a breadboard and jumper wires. The breadboard sheet lists them after the build.
+  Your brief names no sellers, so no part has a link. Name where you buy, local first, with a FILE such as {"sellers": ["laskakit", "gme"]}: init_project.py --project <project-dir> --answers FILE --dry-run
+  When a part arrives, say so. On the needs screen, open the need and press “I have this part now” when you have it.
