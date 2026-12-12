@@ -1,0 +1,62 @@
+[
+ {
+  "file": "scripts/spark/checks/check_design.py",
+  "name": "P1854: a slash command is a command (test_design_page_words.RowsTest.test_no_slash_command_stands_in_a_fix_a_reason_or_an_unchecked_line)",
+  "find": "COMMAND_MARKS = (\".py\", \" --\", \"/spark:\")",
+  "replace": "COMMAND_MARKS = (\".py\", \" --\")"
+ },
+ {
+  "file": "scripts/spark/checks/check_design.py",
+  "name": "P1854: a reason has its page form (test_design_page_words.RowsTest.test_no_slash_command_stands_in_a_fix_a_reason_or_an_unchecked_line)",
+  "find": "COULD_NOT_LOOK % line_on_page(result[\"reason\"])",
+  "replace": "COULD_NOT_LOOK % result[\"reason\"]"
+ },
+ {
+  "file": "scripts/spark/checks/check_design.py",
+  "name": "P1854: no unchecked_on_page for lines that need none (test_design_page_words.RowsTest.test_unchecked_lines_with_no_page_form_add_no_key)",
+  "find": "if unchecked != (result.get(\"unchecked\") or []):",
+  "replace": "if True:"
+ },
+ {
+  "file": "scripts/spark/build/build_board.py",
+  "name": "P1854: an ok build row says no tool version (test_build_page_words.StageWordsTest.test_an_ok_build_row_says_no_tool_version_and_keeps_its_notes)",
+  "find": "said = re.sub(r\", tsci [^;]*\", \"\", stage.detail)",
+  "replace": "said = stage.detail"
+ },
+ {
+  "file": "scripts/spark/build/build_board.py",
+  "name": "P1854: another core stays said (test_build_page_words.StageWordsTest.test_an_ok_build_row_says_no_tool_version_and_keeps_its_notes)",
+  "find": "OTHER_CORE_ON_PAGE, said)",
+  "replace": "\"\", said)"
+ },
+ {
+  "file": "scripts/spark/build/build_board.py",
+  "name": "P1854: the simulation row drops its long note (test_build_page_words.StageWordsTest.test_an_ok_simulation_row_says_that_no_simulation_ran_and_not_the_long_note)",
+  "find": "if stage.name == SIMULATION.name:",
+  "replace": "if False:"
+ },
+ {
+  "file": "screens/src/check_view.ts",
+  "name": "P1854: a verdict takes the place of the outcome line (design_check_view.test, maker mode)",
+  "find": "outcome: verdictShown ? null :",
+  "replace": "outcome: false ? null :"
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "P1854: the stages take the place of the outcome line (build_view.test, the maker page after a build)",
+  "find": "outcome: stagesShown ? null :",
+  "replace": "outcome: false ? null :"
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "P1854: the maker lists no routine file (build_view.test, the maker page after a build)",
+  "find": "screen.mode.rawRows || !ROUTINE.includes(text(entry.did))",
+  "replace": "true"
+ },
+ {
+  "file": "screens/src/design_check_view.ts",
+  "name": "P1854: an unchecked line in its page form (design_check_view.test, the unchecked line)",
+  "find": "result.unchecked_on_page ?? result.unchecked",
+  "replace": "result.unchecked"
+ }
+]

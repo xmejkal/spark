@@ -23,7 +23,7 @@ const REAL: Timers = { every: (fn, ms) => setInterval(fn, ms), stop: (handle) =>
 // The data rows this view draws itself (the others are raw rows that only the developer mode keeps).
 const BY_VIEW = ["stages", "kept", "missing_facts", "unserved", "left_off"];
 // A kept entry's `did` that asks nothing of the person: the maker's page does not list it (P1854).
-const ROUTINE = ["wrote", "replaced", "unchanged", "merged"];
+const ROUTINE = ["wrote", "replaced", "unchanged"]; // not `merged`: spark changed a file that holds the person's values
 
 export class BuildView implements ToolView {
   private timer: unknown = null;

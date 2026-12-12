@@ -697,7 +697,7 @@ for (const maker of [true, false]) {
     p.root.find("build-run")[0].click();
     await settle();
     expect(p.root.find("outcome").length).toBe(maker ? 0 : 1);
-    expect(p.root.find("kept-row").map((row) => row.dataset.did)).toEqual(maker ? ["not written", "changed"] : ["wrote", "not written", "changed", "replaced", "unchanged", "merged"]);
+    expect(p.root.find("kept-row").map((row) => row.dataset.did)).toEqual(maker ? ["not written", "changed", "merged"] : ["wrote", "not written", "changed", "replaced", "unchanged", "merged"]);
   });
 }
 
