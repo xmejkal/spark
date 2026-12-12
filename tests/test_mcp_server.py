@@ -1023,9 +1023,9 @@ class TheToolsMatchTheCatalogueTest(ScratchStore):
                 if DELETES in effects:  # the area's own gate asks for the yes (deploy_gate), never this server
                     self.assertIn(ASKS, effects)
 
-    def test_the_five_reads_are_listed_read_only_with_the_project_required_and_no_app(self):
+    def test_the_six_reads_are_listed_read_only_with_the_project_required_and_no_app(self):
         tools = {tool["name"]: tool for tool in calls.listed()}
-        for op in ("show-flow", "needs", "match", "offer", "tally"):
+        for op in ("show-flow", "needs", "match", "offer", "tally", "shopping-list"):
             with self.subTest(op=op):
                 self.assertEqual(tools[op]["annotations"], {"readOnlyHint": True, "destructiveHint": False, "openWorldHint": False})
                 self.assertEqual(tools[op]["inputSchema"]["required"], ["project"])
@@ -2190,7 +2190,7 @@ class RoundTripTest(ScratchStore):
 
 #: The tools that `--web` serves (P1688, P1692): every tool of ALLOW, deploy as its dry run alone, in ALLOW's order with each preview after its own.
 WEB_TOOLS = ["show-layout", "edit-layout", "edit-layout-preview", "add-surface", "add-surface-preview", "make-picture", "undo-layout-edit", "redo-layout-edit",
-             "list-projects", "show-flow", "needs", "match", "offer", "tally", "requirements", "requirements-preview", "pick", "pick-preview",
+             "list-projects", "show-flow", "needs", "match", "offer", "tally", "shopping-list", "requirements", "requirements-preview", "pick", "pick-preview",
              "needs-set", "needs-set-preview", "drawer", "drawer-set", "drawer-set-preview", "build-board", "check-firmware", "check-design", "run-scenario", "init-project", "flash-image", "look", "deploy"]
 #: The places of the project that a `--web` page never names (P1688): the server fills each.
 PROJECT_PLACES = ("project", "keep", "requirements")

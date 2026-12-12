@@ -5,6 +5,7 @@ many you own, and what the project's steps cost (C-2, C-16). It writes nothing.
 """
 
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
+from spark.core.outcomes import step
 from spark.core.text_guards import flat_line
 from spark.records import store
 from spark.records.answer_operation import AnswerOperation
@@ -15,6 +16,8 @@ from spark.design import design_codes, needs, to_get
 # --- MVP ---
 #: The fix of a step whose cost is not known.
 NO_TRANSCRIPT_FIX = "mark each step with parts.py --step <project> <step> in a Claude Code session"
+#: Why the shopping list comes next, with a part to get (P1901).
+SHOPPING_WHY = "the parts to get, each with its maker, numbers and a search link per seller of the brief, to print"
 
 
 class TallyCost(AnswerOperation):
@@ -35,7 +38,7 @@ class TallyCost(AnswerOperation):
         history, plan = store.events(), needs.PickPlan(project)
         listed = plan.current
         picks = [(need["id"], pick) for need in listed for pick in need.get("pick") or []]
-        unpicked = [need["id"] for need in listed if not need.get("pick")]  # C-2: the picks are counted against the needs they serve
+        unpicked = to_get.unpicked(listed)  # C-2: the picks are counted against the needs they serve
         reused = [event for event in history if event.get("event") == "reused" and event.get("project") == name]
         from_store = sum(1 for need_id, pick in picks if dict({"event": "reused", "project": name, "need": need_id}, **pick) in reused)
         getting = to_get.rows(plan)  # P1900: the list to get, by the one rule, named once
@@ -58,5 +61,5 @@ class TallyCost(AnswerOperation):
                       + ["  " + item["sentence"] for item in unchecked] + (["  " + unreadable] if unreadable else [])
                       + ([] if built else ["  not built yet — check_spine records it when the chain runs end to end, and a board-only build records none"])
                       + (["  " + getting_line] if getting_line else []),
-                      unchecked=unchecked)
+                      unchecked=unchecked, next=[step("shopping-list", ["--shopping-list", project], SHOPPING_WHY)] if getting else [])
 # --- end MVP ---

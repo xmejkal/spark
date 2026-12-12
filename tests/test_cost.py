@@ -151,6 +151,12 @@ class TheCostLineTest(unittest.TestCase):
             parts.main(["--tally", str(self.project)])
         self.assertIn("  " + "To get: 1S LiPo. On the needs screen, open the need and press “I have this part now” when you have it.", out.getvalue())
 
+    def test_a_pick_to_get_offers_the_shopping_list_next_and_none_offers_nothing_P1901(self):
+        self.assertEqual(run(["--tally", str(self.project)])[0]["next"], [])
+        (self.home / "drawer" / "lipo.json").write_text(json.dumps({"schema": 1, "label": "1S LiPo", "count": 0}))
+        said = run(["--tally", str(self.project)])[0]
+        self.assertEqual([(step["op"], step["argv"]) for step in said["next"]], [("shopping-list", ["--shopping-list", str(self.project)])])
+
     def test_no_transcript_gives_the_work_half_its_cost_was_not_counted_and_a_gloss_of_two_P1731(self):
         self.step("gone", "2026-10-06T10:00:00+00:00")
         data = run(["--tally", str(self.project)])[0]["data"]

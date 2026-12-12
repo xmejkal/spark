@@ -1,6 +1,6 @@
 ---
 description: From a goal in words to needs, each matched against what you own and what spark knows — store first; research only for a real gap — then a part picked per need with what you own reserved, a requirements file for /spark:build, and one cost line.
-allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --step *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/flow.py show *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --needs *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --needs-set *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --needs-drop *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --move-hold *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --match *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --offer *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --audit *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --function-set *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --pick *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --fact-set *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --drawer-set *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --requirements *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --tally *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/init_project.py *)
+allowed-tools: Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --step *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/flow.py show *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --needs *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --needs-set *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --needs-drop *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --move-hold *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --match *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --offer *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --audit *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --function-set *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --pick *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --fact-set *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --drawer-set *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --requirements *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --tally *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --shopping-list *), Bash(${CLAUDE_PLUGIN_ROOT}/scripts/init_project.py *)
 ---
 
 # spark:idea
@@ -286,3 +286,14 @@ ${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --tally '<project>'
 ends the run with the cost line — "5 picks. 5 were known to spark before this project. You own 5 — 1 request, 1 document, 14 min" — counted from the
 transcripts of the steps' Claude Code sessions, tool names and counts only; under it, how many of the needs are picked, and
 what the line's words mean. Say it as it is; "its cost was not counted" is an answer too.
+
+When the tally names parts to get, its `next` is the shopping list (P1901):
+
+```
+${CLAUDE_PLUGIN_ROOT}/scripts/parts.py --shopping-list '<project>'
+```
+
+Offer it, and show its rows as a table: the count, the name, the maker and numbers, the needs, and a link per seller.
+Say no price: spark keeps none (the PO chose "Links only", 2026-12-11), and each link opens the seller's search. When the
+brief names no sellers, ask the person where they buy, local first, write `{"sellers": [...]}` in their words to a file,
+and run `sellers_step` (`init_project.py --answers FILE --dry-run`), then the same run without `--dry-run` on their yes.
