@@ -28,6 +28,8 @@ TAKEN, ALL = "taken", "all"
 COUNT_LINE = "%s: %d parts, %d joins, %d holes taken"
 STOPPED_LINE = "%s: no layout planned"
 PART_LINE, JOIN_LINE = "  %s, %s: %s", "  step %d, %s: %s"
+#: P2037: under a breadboard part's line, the maker of its 3D body, or none and why each maker declined.
+BODY_LINE, DECLINED_WORDS = "    body: %s", "%s declined: %s"
 #: The text view of a finding (its subject, when it has one, and its sentence, then its fix) and of a note.
 FINDING_LINE, FIX_LINE, NOTE_LINE = "  %s", "    fix: %s", "  %s"
 #: Value: what a scene shows: the surface id, every hole or the taken ones, and the picture or not.
@@ -51,8 +53,17 @@ def write_text_lines(scene):
     for part in scene["parts"]:
         pins = pin_list(part["pins"]) or "no pins"
         lines.append(PART_LINE % (part["id"], turn_words(part["turn"]), pins))
+        if "body" in part:
+            lines.append(BODY_LINE % body_words(part["body"]))
     lines += [JOIN_LINE % (join["step"], " to ".join(join["ends"]), ", ".join(join["holes"])) for join in scene["joins"]]
     return [printable(line) for line in lines]
+
+
+def body_words(body):
+    """A part's `body` in words: the maker that answered, or "none" and each decline (P2037)."""
+    if body["made_by"]:
+        return body["made_by"]
+    return "; ".join(["none"] + [DECLINED_WORDS % (each["maker"], each["reason"]) for each in body["declines"]])
 
 
 def write_finding_lines(findings, notes):

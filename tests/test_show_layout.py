@@ -137,6 +137,19 @@ class TheOperationTest(unittest.TestCase):
         self.assertEqual(lines, ["fake: 2 parts, 1 joins, 1 holes taken", "  Btn, turned 90: 1.l in 1t.a",
                                  "  board, not turned: no pins", "  step 7, board A5 to R1 end 1: 14t.a, 45b.f"])
 
+    def test_a_part_with_a_body_says_it_under_its_line_and_one_with_none_says_nothing(self):
+        """P2037: the core's body of a breadboard part, under the part's line; a part with no `body` key (the fake kind's,
+        a perfboard's) gets no line."""
+        from spark.layout.show_layout import write_text_lines
+        scene = {"surface": {"id": "breadboard"}, "holes": [], "joins": [], "parts": [
+            {"id": "LedRed5mm", "turn": 0, "pins": [], "body": {"made_by": "family", "declines": []}},
+            {"id": "R1", "turn": 0, "pins": [], "body": {"made_by": None, "declines": [
+                {"maker": "family", "reason": "its family gives no verified height_mm", "missing": ["height_mm"]}]}},
+            {"id": "board", "turn": 0, "pins": []}]}
+        self.assertEqual(write_text_lines(scene)[1:], ["  LedRed5mm, not turned: no pins", "    body: family",
+                                                        "  R1, not turned: no pins", "    body: none; family declined: its family gives no verified height_mm",
+                                                        "  board, not turned: no pins"])
+
     def test_the_kind_s_findings_and_notes_reach_the_result(self):
         found = Finding(outcomes.PROBLEMS, "R1 end 1", "not_joined", "R1 end 1 is not joined", "wire from the sheet's steps")
         note = {"subject": "LedRed5mm", "code": "pin-off-holes", "sentence": "LedRed5mm: its pin A is not over a hole"}
