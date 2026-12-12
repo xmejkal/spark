@@ -12,9 +12,8 @@ NextStep holds plain values only, so an event can carry it later.
 """
 
 from spark.build.project_init import init_step
-from spark.checks.check_design import design_step
 from spark.firmware.firmware_check import check_step
-from spark.firmware.free_path import look_first_step, steps_after_checks
+from spark.firmware.free_path import FREE_DESIGN_WHY, design_step, look_first_step, steps_after_checks
 from spark.firmware.firmware_scenario import paid_run_step, scenario_names
 from spark.flow import checks_reading, flow_codes
 from spark.flow.guide import gives_free_steps, image_fact
@@ -28,8 +27,6 @@ REWIRE_WHY = ("breadboard.md lists changes under Changes since. Make them on the
 PIN_NAMES_WHY = ("The pin names changed. Claude runs the free checks: the imports, the own tests and the pin names against "
                  "firmware/pins.py.")
 #: Why each free step is the simulate's first step (P1738): the free path to the look, with no simulation. None of them spends a minute or touches a board.
-FREE_DESIGN_WHY = ("The design checks first: they compare the built circuit with the facts of the board, its parts and the project's rules. "
-                   "They cost nothing and touch no board.")
 #: The scenario a step names while there is none (`firmware_scenario.scenario_names` finds the scenarios).
 SCENARIO_PLACEHOLDER = "sim/scenarios/<name>.scenario.yaml"
 #: The answers file the brief step names: Claude writes the must lines the person agreed to there, outside any repository.

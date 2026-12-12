@@ -35,6 +35,8 @@ from spark.firmware import own_tests  # noqa: E402
 from spark.core.renderers import SCRIPTS, script_of, step_command  # noqa: E402
 from spark.firmware.firmware_check import CheckFirmware, check_step  # noqa: E402
 from spark.records.check_record import CheckRecordStore  # noqa: E402
+from spark.firmware.project_secrets import is_secret_path  # noqa: E402
+from spark.checks.check_design import CheckDesign  # noqa: E402
 from fakes import FakeClock  # noqa: E402
 
 LIGHT = "from machine import Pin\nLED = Pin(2, Pin.OUT)\n"
@@ -382,11 +384,15 @@ class TheCommandTest(unittest.TestCase):
         self.assertEqual((code, json.loads(out.getvalue())["unchecked"][0]["code"]), (outcomes.EXIT_COULD_NOT_RUN, "own_tests_not_run"))
 
 
-def with_image(project, image=b"an image", verdict=None, after_firmware=True):
+def with_image(project, image=b"an image", verdict=None, after_firmware=True, design=True):
     """`project` with sim/wokwi.toml naming sim/image.bin, the image (none when `image` is None) made an hour after firmware/
-    was written (or an hour before it), and with `verdict` a run log in sim/runs/ that names it."""
+    was written (or an hour before it), with `verdict` a run log in sim/runs/ that names it, and with `design` a current record
+    of an ok check-design."""
     (project / "sim" / "runs").mkdir(parents=True)
     (project / "sim" / "wokwi.toml").write_text('[wokwi]\nversion = 1\nfirmware = "image.bin"\n')
+    if design:
+        CheckRecordStore(project, "check-design", leave_out=is_secret_path).save(
+            ("sim/wokwi.toml",), "2026-12-12T10:00:00+01:00", {"status": "ok", "data": {}, "lines": []})
     for path in (project / "firmware").rglob("*"):
         os.utime(path, (1_700_000_000, 1_700_000_000))
     if image is None:
@@ -428,6 +434,15 @@ class TheNextStepTest(unittest.TestCase):
 
     def test_after_a_passed_run_on_the_image_there_is_no_next_step(self):
         self.assertEqual(self.next_of(with_image(self.light(), verdict="passed")), [])
+
+    def test_with_no_current_design_check_the_next_step_checks_the_design_first(self):
+        self.assertEqual([op for op, _ in self.next_of(with_image(self.light(), design=False))], [CheckDesign.name])
+
+    def test_after_a_failed_run_and_newer_firmware_there_is_no_next_step(self):
+        self.assertEqual(self.next_of(with_image(self.light(), verdict="failed", after_firmware=False)), [])
+
+    def test_after_a_passed_run_and_newer_firmware_the_next_step_makes_the_image_again(self):
+        self.assertEqual([op for op, _ in self.next_of(with_image(self.light(), verdict="passed", after_firmware=False))], ["flash-image"])
 
     def test_with_no_sim_files_there_is_no_next_step(self):
         self.assertEqual(self.next_of(self.light()), [])

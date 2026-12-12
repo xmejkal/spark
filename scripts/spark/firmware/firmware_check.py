@@ -37,8 +37,8 @@ FIRMWARE_SUBJECT = "firmware"
 DETAILS = """It needs no sim/, no board and no token. It writes one file, .spark/check-firmware.json, the check record that
 `flow.py show` and the page read: the status, the counts, the result lines, the time and the sha256 of each file
 under firmware/ and tests/ (the secrets files left out), kept only when firmware/ is there. No gate reads it, so it
-blocks no deploy. When the project has a page.html, it writes that page again. After an ok check of an image that no
-run tested or failed on, `next` names the one next step: the image, or the look with --no-simulation.
+blocks no deploy. When the project has a page.html, it writes that page again. After an ok check, `next` names the one next step, unless a run already tested or failed on the
+image as it is now: the design checks, the image, or the look with --no-simulation.
 
 The import check imports each PROJECT/firmware/*.py and each package there (a folder holding __init__.py) except the boot
 files, main.py and boot.py. PROJECT defaults to `.`. Each import is a process of its own, with spark's machine stand-in first

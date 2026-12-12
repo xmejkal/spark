@@ -7,18 +7,6 @@
  },
  {
   "file": "scripts/spark/firmware/free_path.py",
-  "name": "P1854: a failed or passed run no longer stops the next step (test_check_firmware.TheNextStepTest.test_after_a_failed_run_on_the_image_there_is_no_next_step)",
-  "find": "if image.failed_runs() or image.find_passed_logs():",
-  "replace": "if False:"
- },
- {
-  "file": "scripts/spark/firmware/free_path.py",
-  "name": "P1854: a passed run no longer stops the next step (test_check_firmware.TheNextStepTest.test_after_a_passed_run_on_the_image_there_is_no_next_step)",
-  "find": " or image.find_passed_logs()",
-  "replace": ""
- },
- {
-  "file": "scripts/spark/firmware/free_path.py",
   "name": "P1854: a project with no sim files names a step (test_check_firmware.TheNextStepTest.test_with_no_sim_files_there_is_no_next_step)",
   "find": "if missing.reason != firmware_codes.NO_IMAGE:",
   "replace": "if missing.reason == firmware_codes.LOG_UNREADABLE:"
@@ -64,5 +52,35 @@
   "name": "P1854: the deploy's look press does not name the tool (screens/tests/deploy_view.test.ts)",
   "find": "screen.open(step.op, true, step.values)",
   "replace": "screen.open(step.op, false, step.values)"
+ },
+ {
+  "file": "scripts/spark/firmware/free_path.py",
+  "name": "P1854: a failed run no longer stops the next step (test_check_firmware.TheNextStepTest.test_after_a_failed_run_on_the_image_there_is_no_next_step)",
+  "find": "if image.failed_runs():",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/firmware/free_path.py",
+  "name": "P1854: a passed run no longer stops the next step (test_check_firmware.TheNextStepTest.test_after_a_passed_run_on_the_image_there_is_no_next_step)",
+  "find": "if not older and image.find_passed_logs():",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/firmware/free_path.py",
+  "name": "P1854: a passed run stops the image after newer firmware (test_check_firmware.TheNextStepTest.test_after_a_passed_run_and_newer_firmware_the_next_step_makes_the_image_again)",
+  "find": "if not older and image.find_passed_logs():",
+  "replace": "if image.find_passed_logs():"
+ },
+ {
+  "file": "scripts/spark/firmware/free_path.py",
+  "name": "P1854: the design check no longer comes first (test_check_firmware.TheNextStepTest.test_with_no_current_design_check_the_next_step_checks_the_design_first)",
+  "find": "if steps and not (design.state == RECORDED and design.current):",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/build/build_board.py",
+  "name": "P1854: an ok simulation row loses its notes (test_build_page_words.StageWordsTest.test_an_ok_simulation_row_keeps_its_notes_P1854)",
+  "find": "+ \"\".join(\"; \" + note[1] for note in NOTE_LINE.finditer(stage.detail))",
+  "replace": ""
  }
 ]

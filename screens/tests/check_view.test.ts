@@ -273,7 +273,7 @@ test("P1828: a run still out lands on the screen that a press opened, and its an
 
 test("P1854: after an ok check the step Python names is the green button, and its press opens that tool on the person's ask", async () => {
   const base = fixture("check-firmware.reaction-game.json");
-  const step = { op: "flash-image", why: "Make the flash image", label: "Make the image", effects: ["reads", "writes"], needs_yes: false, pressable: true, values: {} };
+  const step = { op: "flash-image", why: "Make the flash image first", label: "Make the image", effects: ["reads", "writes"], needs_yes: false, pressable: true, values: {} };
   const runner = new Gate(() => ran({ ...base, next: [step] }));
   const root = new El("section");
   root.attached = true;
@@ -284,6 +284,7 @@ test("P1854: after an ok check the step Python names is the green button, and it
   const next = root.withData("checkNext").filter((e) => e !== root)[0];
   expect([next.textContent, next.className, root.withData("checkAgain").filter((e) => e !== root)[0].className]).toEqual(["Make the image", "check-run", "check-next"]);
   expect(root.find("steps").length).toBe(0); // the view draws the step, so the generic list does not draw it a second time
+  expect(root.find("check-next-why").map((e) => e.textContent)).toEqual(["Make the flash image first"]); // its reason is said, above the button
   next.click();
   expect([screen.state!.tool.name, screen.state!.go]).toEqual(["flash-image", true]);
 });

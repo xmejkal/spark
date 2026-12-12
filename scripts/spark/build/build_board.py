@@ -116,6 +116,11 @@ LIMITS_ON_PAGE = "; things it cannot show: %s"
 NO_SERIAL_ON_PAGE = "; a test cannot read what the board prints"
 
 
+#: A note of the simulation row (a kept diagram, a converter warning, a part left unwired): a line at the row's first indent that is
+#: neither of the two the page says in its own words. The limits' own lines are indented further.
+NOTE_LINE = re.compile(r"^ {11}(?! |%s|%s)(.+)$" % (re.escape(LIMITS_HEAD), re.escape(NO_SERIAL_NOTE)), re.M)
+
+
 def stage_words(stage):
     """
     The page's words for one stage row (P1743). An ok build or simulation row gets `detail_on_page` (P1854: the tool's version and the
@@ -138,7 +143,8 @@ def ok_words(stage):
     if stage.name == SIMULATION.name:
         limits = re.search(re.escape(LIMITS_HEAD) + r" \((\d+)\):", stage.detail)
         return {"detail_on_page": SIMULATED_ON_PAGE + (LIMITS_ON_PAGE % limits[1] if limits else "")
-                + (NO_SERIAL_ON_PAGE if NO_SERIAL_NOTE in stage.detail else "")}
+                + (NO_SERIAL_ON_PAGE if NO_SERIAL_NOTE in stage.detail else "")
+                + "".join("; " + note[1] for note in NOTE_LINE.finditer(stage.detail))}
     if stage.name != BUILD.name:
         return {}
     said = stage.detail.replace(", tsci unknown", ", " + UNKNOWN_CORE_ON_PAGE)
