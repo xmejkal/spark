@@ -17,20 +17,17 @@ describe("board3dOf", () => {
     expect(board.origin).toEqual([-17.2, -26.1]);
   });
 
-  test("each jumper is a wire from hole to hole, in mm from the board's corner", () => {
-    const board = board3dOf(xiao)!;
-    expect(board.wires.length).toBe(5);
-    const at = (name: string) => xiao.holes!.find((hole) => hole.name === name)!.at;
-    const five = board.wires.find((wire) => wire.step === 5)!;
-    const [from, to] = [at("4b.j"), at("24b.f")];
-    expect(five.from[0]).toBeCloseTo(mm(from[0] + 17.2), 6);
-    expect(five.from[1]).toBeCloseTo(mm(from[1] + 26.1), 6);
-    expect(five.to[0]).toBeCloseTo(mm(to[0] + 17.2), 6);
-    expect(five.to[1]).toBeCloseTo(mm(to[1] + 26.1), 6);
+  test("a part's pins are in mm from the board's corner", () => {
+    const pin = xiao.parts!.find((part) => part.id === "LedRed5mm")!.pins[0];
+    const [x, y] = xiao.holes!.find((hole) => hole.name === pin.hole)!.at;
+    const [mmX, mmY] = board3dOf(xiao)!.parts.find((part) => part.id === "LedRed5mm")!.pins[0];
+    expect(mmX).toBeCloseTo(mm(x + 17.2), 6);
+    expect(mmY).toBeCloseTo(mm(y + 26.1), 6);
   });
 
-  test("shortcut: a wire's colour is its end dot's fill on the sheet", () => {
-    expect(board3dOf(xiao)!.wires.find((wire) => wire.step === 5)!.colour).toBe("#0b7a43");
+  test("the board's thickness is the scene's: null with no record, a number when the scene says one (P1891)", () => {
+    expect(board3dOf(xiao)!.thickness).toBeNull();
+    expect(board3dOf({ ...xiao, surface: { ...xiao.surface, thickness_mm: 2.5 } })!.thickness).toBe(2.5);
   });
 
   test("a perfboard and a scene with no view_box give null: 3D draws a breadboard only", () => {
@@ -39,8 +36,8 @@ describe("board3dOf", () => {
     expect(board3dOf({ ...xiao, svg: null })).toBeNull();
   });
 
-  test("a join's hole that the scene does not hold throws, never a quiet drop", () => {
-    const broken = { ...xiao, joins: xiao.joins!.map((join, i) => (i === 0 ? { ...join, holes: ["99x.z", join.holes[1]] } : join)) };
+  test("a part's pin hole that the scene does not hold throws, never a quiet drop", () => {
+    const broken = { ...xiao, parts: xiao.parts!.map((part, i) => (i === 0 ? { ...part, pins: [{ ...part.pins[0], hole: "99x.z" }, ...part.pins.slice(1)] } : part)) };
     expect(() => board3dOf(broken)).toThrow(SceneError);
   });
 });
