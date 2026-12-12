@@ -12,9 +12,9 @@ half a pitch of a part's body or of a printed letter or number is blocked. A run
 
 `TrackJumperRouter` finds each path with A* (`GridSearch` under `TrackRules`; the weights of `TrackWeights`: cell,
 outside, beside_a_line, bend and cross),
-the jumpers in the order of the lanes (shortest span first, then step), so runs nest. A wire leaves its hole half a
-pitch along its column to a track, runs on tracks only, and comes into its other hole the same way; it has at most
-`most_bends` bends, shares no piece of a track with another wire, crosses another only at a right angle and at least a
+the jumpers in the order of the lanes (shortest span first, then step), so runs nest, and once more with the undrawn
+ones first for a jumper with no way (P1717). A wire leaves its hole half a pitch along its column to a track, runs
+on tracks only, and comes into its other hole the same way; it has at most `most_bends` bends, shares no piece of a track with another wire, crosses another only at a right angle and at least a
 pitch from a bend or an end of either, keeps `end_clearance_px` from another wire's end (`is_beside_an_end`), and
 lies in a band of at most `band` wires side by side. A jumper with no such path gets one with up to `fallback_bends`
 bends, drawn
@@ -269,10 +269,26 @@ class TrackJumperRouter(JumperRouter):
         self.rail_crossing, self.weights, self.buses = rail_crossing, weights, buses
 
     def route(self, layout, obstacles):
-        return self.routing(layout, obstacles).paths
+        """The paths of one routing; if a jumper is left with no way, the paths of one retry with the undrawn jumpers first
+        (rip-up and reroute, P1717), whichever leaves fewer undrawn. A tie keeps the first, so a layout nothing can help
+        draws as before. No retry runs when the undrawn jumpers find no way even alone, among the other jumpers' holes
+        but none of their wires (P1958): the retry could not draw them either."""
+        paths = self.routing(layout, obstacles).paths
+        left = {step for step, path in paths.items() if path.fallback == NO_WAY}
+        if not left or self.undrawn_alone(layout, obstacles, left) == left:
+            return paths
+        again = self.routing(layout, obstacles, first=left).paths
+        return again if sum(path.fallback == NO_WAY for path in again.values()) < len(left) else paths
 
-    def routing(self, layout, obstacles):
-        return TrackRouting(layout, obstacles, self.weights, rail_crossing=self.rail_crossing, buses=self.buses)
+    def routing(self, layout, obstacles, first=(), alone=False):
+        """The TrackRouting of one drawing, with the steps in `first` routed before the rest, or only them if `alone`."""
+        made = type("Retry", (TrackRouting,), {"first": frozenset(first), "alone": alone}) if first else TrackRouting
+        return made(layout, obstacles, self.weights, rail_crossing=self.rail_crossing, buses=self.buses)
+
+    def undrawn_alone(self, layout, obstacles, steps):
+        """The steps of `steps` that find no way when only they are routed (the precheck of the retry, P1958)."""
+        paths = self.routing(layout, obstacles, first=steps, alone=True).paths
+        return {step for step, path in paths.items() if path.fallback == NO_WAY}
 
 
 #: Value: one search's jumper, its holes' cells, the cells next to them along their column (`legs`), its most bends, and
@@ -296,6 +312,9 @@ class TrackRouting:
     that there is no way.
     """
 
+    first = frozenset()  # the steps a retry routes first (P1717); a subclass sets it, so __init__ keeps its 5 parameters
+    alone = False  # route only the steps in `first`: the retry's precheck (P1958)
+
     def __init__(self, layout, obstacles, weights=None, rail_crossing=False, buses=None):
         self.weights, self.rail_crossing = weights or TrackWeights(), rail_crossing
         self.bus_of, self.bus_cells, self.boxes = (buses or BusFinder()).buses_of(layout), {}, {}
@@ -312,6 +331,9 @@ class TrackRouting:
                 self._widen_box(self.bus_of[jumper.step], jumper)
         self.grid_search, self.paths = GridSearch(), {}
         order = sorted(layout.jumpers, key=lambda one: (abs(one.one.x - one.other.x), one.step))
+        order.sort(key=lambda one: one.step not in self.first)  # stable: the lanes' order stays in each group
+        if self.alone:
+            order = [one for one in order if one.step in self.first]
         for most, fallback, close in self.weights.tries():
             for jumper in [one for one in order if one.step not in self.paths]:
                 cells = self._search(self._of(jumper, most, close))

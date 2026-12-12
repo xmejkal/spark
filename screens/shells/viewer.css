@@ -108,6 +108,8 @@ body[data-view3d="on"] #canvas3d { order: 1; }
 body[data-view3d="on"] nav { order: 2; }
 body[data-view3d="on"] :is(#tools3d, #caption3d, #no3d) { order: 3; }
 body[data-view3d="on"] #history { order: 4; }
+#undrawn { margin: 0.5rem 0 1rem; font: 600 15px/1.4 system-ui, sans-serif; color: #15181D; }  /* P1717: a line of its own under the picture */
+body[data-view3d="on"] #undrawn { order: 2; } /* P1717: under the canvas and above the nav, which comes later in the page, as under the 2D picture */
 #canvas3d canvas { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; background: #DEDCD6; border-radius: 8px; touch-action: none; }
 #tools3d { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 #stage3d button { min-height: 44px; min-width: 44px; padding: 0 14px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
