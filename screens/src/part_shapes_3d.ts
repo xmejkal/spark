@@ -1,6 +1,6 @@
 // spark's own shapes of three basic parts for the 3D view (P1889 step 6), first drawn in P1873's trial (docs/discovery/2026-12-11-p1873-3d-parts/
 // trial/parts-own.js): the 5 mm LED, the axial resistor and the 6 x 6 tactile button. One unit is one mm, y 0 the board's face. Every size comes
-// from the part's look (board_3d.ts lookOf): its family's cited sizes and drawing conventions (P1893); a shape holds no size of its own. What no
+// from the part's look's `lengths` (board_3d.ts lookOf): its family's cited sizes and drawing conventions (P1893); a shape holds none of its own. What no
 // datasheet dimensions is not drawn: the legs under the face, the LED's stand-off, the resistor's bulged ends, the button's cover and terminals.
 // The colours are the trial's looks, not sizes.
 import {
@@ -108,10 +108,10 @@ export function shapeOf(part: Part3d): Group | null {
   const [first, last] = [part.pins[0], part.pins[part.pins.length - 1]];
   let shape: Group;
   let turn = Math.atan2(-(last[1] - first[1]), last[0] - first[0]);
-  if (look.kind === "led") shape = led(look.lens, look.sizes);
-  else if (look.kind === "resistor") shape = resistor(look.bands, Math.hypot(last[0] - first[0], last[1] - first[1]), look.sizes);
+  if (look.kind === "led") shape = led(look.lens, look.lengths);
+  else if (look.kind === "resistor") shape = resistor(look.bands, Math.hypot(last[0] - first[0], last[1] - first[1]), look.lengths);
   else {
-    shape = button(look.sizes);
+    shape = button(look.lengths);
     turn = 0;
   }
   const [cx, cz] = middle(part.pins);

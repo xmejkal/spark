@@ -58,15 +58,15 @@ describe("board3dOf", () => {
 describe("the parts' looks (P1889 step 6)", () => {
   test("the LED, the button and the resistor have a shape from their family; the XIAO stays flat", () => {
     const looks = Object.fromEntries(board3dOf(xiao)!.parts.map((part) => [part.id, part.look]));
-    // P1893: each look carries its family's sizes and conventions, merged: the numbers its shape is built from
-    expect(looks.LedRed5mm).toEqual({ kind: "led", lens: "#e0161a", sizes: {
+    // P1893: each look carries its lengths, its family's sizes and conventions merged: the mm its shape is built from
+    expect(looks.LedRed5mm).toEqual({ kind: "led", lens: "#e0161a", lengths: {
       lens_diameter_mm: 5, flange_diameter_mm: 5.9, lead_spacing_mm: 2.54, lead_size_mm: 0.5, height_mm: 8.6, flange_thickness_mm: 1,
       flat_from_center_mm: 2.5 } });
-    expect(looks.TactileButton).toEqual({ kind: "button", sizes: {
+    expect(looks.TactileButton).toEqual({ kind: "button", lengths: {
       body_mm: 6, plunger_diameter_mm: 3.5, hole_pattern_across_mm: 6.5, hole_pattern_along_mm: 4.5, terminal_width_mm: 0.7, terminal_span_mm: 7.7,
       height_mm: 4.3, body_height_mm: 3.4, corner_dimple_from_center_mm: 2.2, corner_dimple_radius_mm: 0.45, face_inset_mm: 0.25,
       highlight_radius_mm: 0.45 } });
-    expect(looks.R1).toEqual({ kind: "resistor", bands: bandsOf("330")!, sizes: {
+    expect(looks.R1).toEqual({ kind: "resistor", bands: bandsOf("330")!, lengths: {
       body_length_mm: 6.3, body_diameter_mm: 2.4, lead_diameter_mm: 0.55, lead_spacing_mm: 15.24, band_centers_mm: [-2.5, -1.4, -0.5, 2.175],
       band_width_mm: 0.5, band_outline_mm: 0.05 } });
     expect(looks.board).toBeNull();
