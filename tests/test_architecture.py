@@ -524,8 +524,8 @@ class TheDesignAreaTest(unittest.TestCase):
     #: The modules of the area so far, by the names of its page (`areas/design.md`).
     MODULES = ["audit_records", "board_components", "board_emitter", "board_sections", "built_circuit", "circuit_ends", "copper", "design_codes", "design_operations", "entry_origin", "fab",
                "find_offers", "footprint_emitter", "list_boards", "list_needs", "loader", "match_needs", "need_requirements",
-               "needs", "needs_basis", "netlist", "pad_order", "pick_parts", "pin_assigner", "pin_assignment", "power_rails", "restricted_pins", "set_needs", "show_offer", "tally_cost",
-               "write_requirements"]
+               "needs", "needs_basis", "netlist", "owned_pick", "pad_order", "pick_parts", "pin_assigner", "pin_assignment", "power_rails", "restricted_pins", "set_needs", "show_offer", "tally_cost",
+               "to_get", "write_requirements"]
     #: Each CLI's own top-level functions: `main` and what only it uses to print. A library function back in a CLI, under
     #: any name, fails the check.
     CLIS = {"assign_pins.py": ["main"], "emit_board.py": ["main"], "emit_footprint.py": ["_report", "main"]}

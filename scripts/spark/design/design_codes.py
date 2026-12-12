@@ -88,6 +88,9 @@ NO_NEEDS_YET = codes.Code('no_needs_yet', 'the project has no needs yet: /spark:
 #: A variant of the core's BAD_ARGUMENT: `parts.py --pick` was given a word that is no NEED=ID pair (pick_parts).
 BAD_ARGUMENT_PICK_PAIRS = codes.Code(codes.BAD_ARGUMENT, codes.BAD_ARGUMENT.meaning,
                                      "parts.py --match <project> lists each need's candidates and their ids")
+#: A variant of the core's BAD_ARGUMENT: `parts.py --pick … --owned N` cannot answer "I have N" for this pick (owned_pick, P1900).
+BAD_ARGUMENT_OWNED = codes.Code(codes.BAD_ARGUMENT, codes.BAD_ARGUMENT.meaning,
+                                "follow the refusal's own fix: a pick without --owned, or the drawer set with parts.py --drawer-set")
 #: A variant of the core's BAD_ARGUMENT: the replies file `parts.py --requirements --replies` names cannot be read (entry_origin).
 BAD_ARGUMENT_REQUIREMENTS_REPLIES = codes.Code(codes.BAD_ARGUMENT, codes.BAD_ARGUMENT.meaning,
                                                'write the replies file as {"replies": {"<key>": true}} with the key of the run before, or leave out --replies')

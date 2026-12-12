@@ -1903,7 +1903,7 @@ class TheReviewRoundTest(FlowTest):
         self.a_part("x-none")
         said, _ = show(with_needs(Path(tempfile.mkdtemp()) / "plant-alarm", SOIL))
         effect = offer_of(said, "pick:soil:x-none")["effect"]
-        self.assertIn("You have none, so it goes on the list to get.", effect)
+        self.assertIn("You have none yet, so it goes on the list to get. Say when you have it.", effect)
         self.assertNotIn("Uses 1", effect)
 
     def test_a_pick_on_a_listed_project_does_not_list_it_again(self):
@@ -2376,7 +2376,7 @@ class ThePartsNeedsTest(FlowTest):
                          ["in your drawer", "in your drawer", "in your drawer", "to get"])
         self.assertEqual(have_of({"owned": 1, "held_here": 1}), "yours")
 
-    TO_GET = "You have none, so it goes on the list to get."
+    TO_GET = "You have none yet, so it goes on the list to get. Say when you have it."
 
     def pick_lines(self, pick):
         """The lines of the one need `soil` that picks `pick`, but the refused picks' line, and the parts phase's status (P1869)."""
@@ -2428,8 +2428,31 @@ class ThePartsNeedsTest(FlowTest):
         self.assertEqual(len(said_once), len(set(said_once)))
         # P1044: a pick's confirm opens with the wired sentence; the pick's own follow, then the other shared ones
         self.assertEqual([lines[0]] + lines[2:], SHARED)
-        self.assertIn("You have none, so it goes on the list to get.", lines[1])
+        self.assertIn("You have none yet, so it goes on the list to get. Say when you have it.", lines[1])
         self.assertEqual(effect_lines("Saves it. May note the choice in your history."), ["Saves it.", MAY_NOTE])
+
+    def parts_station(self, project):
+        return {each["phase"]: each for each in show(project)[0]["data"]["guide"]["stations"]}["parts"]
+
+    def test_the_parts_station_names_each_part_to_get_after_its_own_note(self):
+        # P1900: the home (--web, the App) and page.html draw the Parts station's note_says, so "every screen" names the part
+        self.a_part("x-none", {"count": 0})
+        bare = self.parts_station(with_needs(Path(tempfile.mkdtemp()) / "plant-alarm", [{"id": "soil", "does": "sense", "what": "soil-moisture"}]))
+        station = self.parts_station(with_needs(Path(tempfile.mkdtemp()) / "plant-alarm", [
+            {"id": "soil", "does": "sense", "what": "soil-moisture", "pick": [{"part": "x-none"}]}]))
+        self.assertEqual(station["note_says"], " ".join(filter(None, (bare["note_says"], "To get: Probe x-none. On the needs screen, open the need and press “I have this part now” when you have it."))))
+        owned = self.parts_station(with_needs(Path(tempfile.mkdtemp()) / "plant-alarm", [
+            {"id": "soil", "does": "sense", "what": "soil-moisture", "pick": [{"part": "x-many"}]}]))
+        self.assertNotIn("To get", owned["note_says"] or "")
+
+    def test_a_broken_needs_file_gives_the_parts_station_no_to_get_line_and_the_rest_answer(self):
+        project = Path(tempfile.mkdtemp()) / "plant-alarm"
+        (project / ".spark").mkdir(parents=True)
+        (project / ".spark" / "needs.json").write_text("{not json")
+        said, code = show(project)
+        stations = {each["phase"]: each for each in said["data"]["guide"]["stations"]}
+        self.assertEqual(code, 2)
+        self.assertNotIn("To get", stations["parts"]["note_says"] or "")
 
     def test_the_picked_sentence_names_each_pick_in_quotes(self):
         self.assertEqual(picked_sentence(["A", "B"]), "picked “A”, “B”.")
@@ -2777,7 +2800,7 @@ class TheOfferStepTest(FlowTest):
         operations = dict(STEP_OPERATIONS, **{"needs-drop": parts.DropNeedFlag})
         self.assertEqual({key: values_of(operations[step.op](), step.argv) for key, step in steps.items() if key in
                           ("pick:soil:x-many", "build", "needs-drop:soil")},
-                         {"pick:soil:x-many": ({"project_and_picks": [str(whole), "soil=x-many"], "passed_over": NO_PASSED_OVER, "dry_run": False, "seen": None}, False),
+                         {"pick:soil:x-many": ({"project_and_picks": [str(whole), "soil=x-many"], "passed_over": NO_PASSED_OVER, "owned": None, "dry_run": False, "seen": None}, False),
                           "build": ({"requirements": str(whole / "requirements.json"), "keep": whole, "sim_dir": None, "firmware": None}, False),
                           "needs-drop:soil": ({"project_and_need": [str(whole), "soil"], "dry_run": False}, False)})
         self.assertIs(values_of(PickParts(), steps["pick:soil:x-many"].argv)[0]["passed_over"], NO_PASSED_OVER)

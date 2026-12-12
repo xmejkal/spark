@@ -13,7 +13,8 @@ from spark.records.answer_operation import ANSWER_ARGUMENTS, AnswerOperation
 from spark.records.record_kind import Answer, _cannot, _note
 from spark.sourcing import drawer, record_home
 from spark.sourcing.write_answers import change_line, names_your_entries, write_lines
-from spark.design import design_codes, needs
+from spark.design import design_codes, needs, to_get
+from spark.design.owned_pick import OwnedPick
 
 # --- MVP ---
 #: The help of `--passed-over`, worded as parts.py's OPTIONS row was.
@@ -24,6 +25,23 @@ PAIRS_SENTENCE = "--pick takes the project, then NEED=ID for each pick: light=le
 #: planner refuses (a `None` would read as the flag left out).
 NO_PASSED_OVER = ()
 PAGE_KEPT_PICK = "Kept: %s"  # P1731: the page's line under a written pick, the part's name as the row shows it
+#: The help of `--owned` (P1900).
+OWNED_HELP = ("with --pick of one part you own none of: you have N, the drawer gets a new entry, linked to the part's record, "
+              "and the pick holds it (the answer to the question a preview asks)")
+#: The CLI's line of a preview's question, for the agent that relays it to the person (P1900): never answer it for them.
+ASK_LINE = "  ask the person: %s — on “I have N”: %s; on “I will order it”: keep the pick as it is"
+
+
+def kept_picks(after, asked, plan, written, ask_for):
+    """The answer's row of each need the pick names: its picks, its "Kept: …" on the page after a write (P1731), and on a
+    preview that answers no question (`ask_for`, the project, else None) the question of a part you own none of (P1900)."""
+    missing = {}
+    for need_id, pick in to_get.picks(after, plan.entries) if ask_for else ():
+        missing.setdefault(need_id, pick)
+    return [dict({"need": need["id"], "pick": need.get("pick") or []}, **(
+        {"says_on_page": PAGE_KEPT_PICK % ", ".join(plan.name_of(next(iter(one.values()))) for one in need["pick"])} if written and need.get("pick") else {}),
+                 **({"owned_question": to_get.question(plan, ask_for, need["id"], missing[need["id"]])} if need["id"] in missing else {}))
+            for need in after if need["id"] in asked]
 
 
 def what_a_pick_wrote(name, listed, history, events, new_keys, dry_run):
@@ -54,13 +72,15 @@ class PickParts(AnswerOperation):
     name = "pick"
     lists_project = True
     details = ("After a pick that wrote, next ends with the step flow.py show names now for the project, and a page.html "
-               "the project has is written again on disk, never published (P1035).")
+               "the project has is written again on disk, never published (P1035). A preview of a part you own none of asks "
+               "`owned_question`, and `--owned N` is the answer 'I have N' (P1900).")
     data_keys = ('project', 'picks', 'reserved', 'released', 'written', 'fingerprint')
     arguments = (Argument(("--pick",), "project_and_picks", str,
                           "set what each need picks (NEED=ID: a record, or a drawer entry) and reserve what you own of it — never past what another project holds; "
                           "what it notes is under `notes`: a board given a need that its own part serves says what a run does not test of the part, "
                           "and the other choice; a part whose record skips the simulation or names a stand-in says so; a need set aside is brought back by its pick (P1731)", nargs="+", metavar=("PROJECT", "NEED=ID"), path_token=0),
                  Argument(("--passed-over",), "passed_over", str, PASSED_OVER_HELP, NO_PASSED_OVER, metavar="FILE", payload=0),
+                 Argument(("--owned",), "owned", int, OWNED_HELP, None, metavar="N"),
                  ANSWER_ARGUMENTS["dry_run"], ANSWER_ARGUMENTS["seen"], COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS, WRITES)
     project_places = ("project_and_picks",)
@@ -73,7 +93,7 @@ class PickParts(AnswerOperation):
     def written_project(self, values):
         return Path(values["project_and_picks"][0])
 
-    def build_answer(self, project_and_picks, passed_over, dry_run):
+    def build_answer(self, project_and_picks, passed_over, dry_run, owned=None):
         target, given = project_and_picks[0], project_and_picks[1:]
         pairs = [tuple(one.split("=", 1)) for one in given if "=" in one]
         if not pairs or len(pairs) != len(given):
@@ -82,10 +102,12 @@ class PickParts(AnswerOperation):
         history = store.events()  # read whole before the first write: one that cannot be read refuses the pick, with nothing written
         before = needs.read(target)
         listed, keys_before = store.find_listed_name(target) is not None, needs.entry_keys(before)
-        after, changes, events, notes, problems = needs.plan_pick(target, pairs, reasons)
+        plan = needs.PickPlan(target)  # P1731: read before the write, so what names the parts cannot fail after it
+        owning = OwnedPick(plan, target).plan(pairs, owned)
+        after, holds, events, notes, problems = needs.plan_pick(target, owning.given, reasons, entries=owning.entries)
+        problems, changes = owning.problems + problems, owning.merge(holds)
         _, adopted = record_home.list_project(target, dry_run) if not problems else (None, [])  # lists the folder first
         written = not problems and not dry_run
-        plan = needs.PickPlan(target) if written else None  # P1731: read before the write, so what names the parts cannot fail after it
         if written:
             drawer.apply(changes)
             for event in events:
@@ -93,19 +115,18 @@ class PickParts(AnswerOperation):
             # the project's own file last: a store that refuses leaves it as it was, and the same pick, retried, finishes the rest
             needs.write(target, after)
         asked, name = dict(pairs), store.plan_listed_name(target)
-        picks = [dict({"need": need["id"], "pick": need.get("pick") or []}, **(
-            {"says_on_page": PAGE_KEPT_PICK % ", ".join(plan.name_of(next(iter(one.values()))) for one in need["pick"])} if written and need.get("pick") else {}))
-                 for need in after if need["id"] in asked]
+        picks = kept_picks(after, asked, plan, written, target if dry_run and owned is None and not problems else None)
         was_aside = [need["id"] for need in before if need.get("aside") and need["id"] in asked]
         cleared = [] if problems else [change_line({"need": one, "new": False, "was": {"aside": True}, "now": {"aside": None}}, dry_run) for one in was_aside]  # P1731
         said = [] if problems else cleared + ["  %s: %s" % (one["need"], ", ".join(next(iter(pick.values())) for pick in one["pick"])) for one in picks]
-        released = needs.released_holds(changes, name)
+        said += [ASK_LINE % (one["owned_question"]["sentence"], one["owned_question"]["command"]) for one in picks if "owned_question" in one]
+        released = needs.released_holds(holds, name)
         said += [] if problems else ["  %s%s: %s — no pick of this project explains it" % (
             "would release" if dry_run else "released", "" if hold["now"] == 0 else " %d of %d" % (hold["was"] - hold["now"], hold["was"]),
             hold["entry"]) for hold in released]
         wrote = [] if problems else what_a_pick_wrote(name, listed, history, events, needs.entry_keys(after) - keys_before, dry_run)
         return Answer({"project": name, "picks": picks,
-                       "reserved": [{"entry": change["entry"], "used_in": change["now"]["used_in"]} for change in changes],
+                       "reserved": [{"entry": change["entry"], "used_in": change["now"]["used_in"]} for change in holds],
                        "released": released, "written": written,
                        "adopted": record_home.adopted_ids(adopted)},
                       write_lines(changes, problems, dry_run, said + ["  %s" % note for note in notes] + wrote + record_home.adoption_lines(adopted)), problems=problems,

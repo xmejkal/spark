@@ -10,7 +10,7 @@ import type { EnvelopeView } from "./envelope_view";
 import type { OperationRunner } from "./operation_runner";
 import { PartPictures } from "./part_pictures";
 import type { ListedTool, ScreenState, ToolScreen, ToolView } from "./tool_screen";
-import { elFor, isObj, loadPages, objOf, refusalParts, rowsOf, text, valueOf, type Obj } from "./view_parts";
+import { elFor, isObj, loadPages, objOf, questionBox, refusalParts, rowsOf, text, valueOf, type Obj } from "./view_parts";
 
 export const TOOL = "drawer";
 export const SEARCH_MS = 300; // the search goes 300 ms after the typing stops
@@ -191,10 +191,7 @@ export class DrawerView implements ToolView {
     }
     const q = this.question;
     if (q !== null) {
-      const box = el("div", undefined, "drawer-question");
-      box.append(el("p", q.sentence), button(label("drawerYes"), "yes", () => void this.preview(q.yes)));
-      box.append(button(label("drawerNo"), "no", () => void this.preview(q.no)));
-      root.append(box);
+      root.append(questionBox(el, q.sentence, button(label("drawerYes"), "yes", () => void this.preview(q.yes)), button(label("drawerNo"), "no", () => void this.preview(q.no))));
     }
     const empty = this.search === "" && (this.counts.all ?? 0) === 0;
     if (empty) return this.focus(focusable, active);
