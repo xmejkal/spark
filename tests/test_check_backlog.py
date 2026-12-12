@@ -971,7 +971,7 @@ class TheWholeBoardTest(unittest.TestCase):
         self.assertEqual((code, printed), (0, "  backlog: 1 open, the limits hold; the bin: 0 open\n"
                                               "  backlog: the board read cost 60 GraphQL points in 3 calls; 3,997 of 5,000 left "
                                               "this hour\n"))
-        code, printed = self.said(gh_pages([item(1, "Idea")], cost=17)[0])  # 51: one over the floor
+        code, printed = self.said(gh_pages([item(1, "Idea")], cost=17)[0])  # 51
         self.assertIn("the board read cost 51 GraphQL points in 3 calls", printed)
         code, printed = self.said(gh_pages([item(1, "Idea")], cost=16)[0])  # 48: a whole look says its cost too (P1987)
         self.assertIn("the board read cost 48 GraphQL points in 3 calls", printed)

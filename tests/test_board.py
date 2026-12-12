@@ -625,11 +625,14 @@ class TheWholeBoardTest(unittest.TestCase):
 
     @staticmethod
     def costing(gh, cost=1):
-        """`gh`'s answers with GitHub's rateLimit added to each: the `cost` of the call and 3,997 of 5,000 left."""
+        """
+        `gh`'s answers as GitHub gives them: a copy with rateLimit (the `cost` of the call, 3,997 of 5,000 left) added
+        only when the query asked for it, as GitHub answers it.
+        """
         def ask(*args, **kwargs):
             answer = gh(*args, **kwargs)
-            if "graphql" in args and isinstance(answer, dict):
-                answer["data"]["rateLimit"] = {"cost": cost, "remaining": 3997, "limit": 5000}
+            if "graphql" in args and isinstance(answer, dict) and any("rateLimit" in a for a in args):
+                answer = {**answer, "data": {**answer["data"], "rateLimit": {"cost": cost, "remaining": 3997, "limit": 5000}}}
             return answer
         return ask
 
@@ -646,6 +649,13 @@ class TheWholeBoardTest(unittest.TestCase):
                           (gh, [])):
             code, printed = self.run_main(ask, "status")
             self.assertEqual((code, [line for line in printed.splitlines() if "GraphQL points" in line]), (0, said))
+
+    def test_the_status_counts_the_inflow_s_query_in_its_cost(self):
+        gh, _ = self.paged_gh(101)
+        ask = self.costing(lambda *args, **kwargs: INFLOW_ANSWER if "query=" + board.INFLOW in args else gh(*args, **kwargs))
+        code, printed = self.run_main(ask, "status")
+        self.assertEqual(code, 0)
+        self.assertIn("  board: the board read cost 4 GraphQL points in 4 calls; 3,997 of 5,000 left this hour", printed)
 
     def test_a_status_that_could_not_run_and_a_close_that_could_not_run_say_their_cost_too(self):
         gh, _ = self.paged_gh(1, says=130)

@@ -46,5 +46,23 @@
   "name": "P1987: the boards' pages are not counted by the status (test_board.TheWholeBoardTest)",
   "find": "read_board(number, ask, spent)",
   "replace": "read_board(number, ask)"
+ },
+ {
+  "file": "tools/board.py",
+  "name": "P1987: RATE removed from FIELDS_QUERY (test_board.TheMoveTest)",
+  "find": "FIELDS_QUERY = (\"query($p:ID!){\" + RATE + \" node(id:$p){",
+  "replace": "FIELDS_QUERY = (\"query($p:ID!){\" + \" node(id:$p){"
+ },
+ {
+  "file": "tools/board.py",
+  "name": "P1987: RATE removed from INFLOW (test_board.TheWholeBoardTest)",
+  "find": "INFLOW = (\"query($filed:String!,$closed:String!){\" + RATE + \" filed:",
+  "replace": "INFLOW = (\"query($filed:String!,$closed:String!){\" + \" filed:"
+ },
+ {
+  "file": "tools/board.py",
+  "name": "P1987: the inflow's cost is not counted (test_board.TheWholeBoardTest)",
+  "find": "inflow_of(utc_today(now), ask, spent)",
+  "replace": "inflow_of(utc_today(now), ask)"
  }
 ]

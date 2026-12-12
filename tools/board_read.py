@@ -4,7 +4,7 @@ The one reader of the GitHub Projects boards (P811), shared by the pre-push gate
 day-close (board.py). It asks GitHub's GraphQL API for what the limits and the status need and nothing more: one query
 per 100 items of a board, page after page until the whole board is read (P168), each field by its name. A page costs 1
 point of the 5,000 an hour that GitHub allows the account, and every answer carries what it cost (rateLimit), so a
-caller can say what a read spent; every GraphQL call of the board tools is asked through asked(), so each says its cost (P1987). Stdlib only; it imports neither of its two callers.
+caller can say what a read spent; every GraphQL read of the board tools is asked through asked(), so each says its cost (P1987). Stdlib only; it imports neither of its two callers.
 
     from board_read import read_board, to_items, unread
     project = read_board(2, ask)            # ask(*gh_args) -> the answer as JSON; spent=[] collects the costs
@@ -82,7 +82,7 @@ def open_parent(parent):
 def asked(ask, spent, *args):
     """
     `ask`'s answer's data for the GraphQL call `args`, its rateLimit added to `spent` when it carries one; any failure is
-    Unreadable. The one way every GraphQL call of the board tools is asked, so each says what it cost (P1987).
+    Unreadable. The one way every GraphQL read of the board tools is asked, so each says what it cost (P1987).
     """
     try:
         data = ask("api", "graphql", *args)["data"]

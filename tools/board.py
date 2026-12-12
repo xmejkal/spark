@@ -938,9 +938,10 @@ def main(argv=None, ask=None):
         _say_cost(spent)
         return 0
     spent = []
-    code = _close_main(args, today, spent)
-    _say_cost(spent)
-    return code
+    try:
+        return _close_main(args, today, spent)
+    finally:  # a day-close POST that raised still says what the reads cost
+        _say_cost(spent)
 
 
 def _close_main(args, today, spent):
