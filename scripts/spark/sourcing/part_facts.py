@@ -17,6 +17,13 @@ from spark.sourcing.part_records import any_record, load, PartError, validate
 from spark.sourcing.part_rules import conflicts_of
 
 
+def skus(record):
+    """The maker's exact part numbers of a record as it writes them: its `sku`, a text or, on a board, a list (P737); each
+    a text that is not blank. The one reader of the field: the drawer's match, the DFRobot wiki page and the shopping list."""
+    sku = record.get("sku")
+    return [one for one in (sku if isinstance(sku, list) else [sku]) if isinstance(one, str) and one.strip()]
+
+
 def printed_names(part):
     """`{wiring name: silkscreen text}` for every pin whose silkscreen differs from its name."""
     out = {}

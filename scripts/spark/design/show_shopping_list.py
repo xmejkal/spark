@@ -17,7 +17,7 @@ from spark.core.text_guards import flat_line
 from spark.records import store
 from spark.records.answer_operation import AnswerOperation
 from spark.records.record_kind import Answer, _cannot
-from spark.sourcing import brief_choices
+from spark.sourcing import brief_choices, part_facts
 from spark.sourcing.seller_links import SellerLinks
 from spark.design import design_codes, needs, to_get
 
@@ -55,8 +55,8 @@ def _row(plan, project, pick, need_ids, name, links, sellers):
     """One part to get: its facts from its record, else from its drawer entry's `part_number`, and its links."""
     kind, key = next(iter(pick.items()))
     record, entry = _record(plan, pick), (plan.entries.get(key) or {}) if kind == "entry" else {}
-    sku, number = record.get("sku"), entry.get("part_number") or {}
-    numbers = [each for each in (sku if isinstance(sku, list) else [sku]) if isinstance(each, str) and each]
+    number = entry.get("part_number") or {}
+    numbers = part_facts.skus(record)
     numbers = numbers or ([number["number"]] if isinstance(number.get("number"), str) else [])
     maker = record.get("vendor") if record else number.get("maker")
     note = record.get("//sku")
