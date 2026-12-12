@@ -51,8 +51,9 @@ Each was re-recorded from the run, by the repository's own command where it has 
 | `test_breadboard_scene.TheUndrawnWordsTest` | the one-pass router under the undrawn steps | the sheet's router | the premise "none undrawn" holds again |
 | `test_breadboard_kind` (LED in 12b.j) | 1 step undrawn (5), "Step 5 still gives its two holes ..." | 2 steps (5 and 8), "Steps 5 and 8 still give their holes ..." | row 11 |
 | `test_wire_pills.TheLabelsStayOffOtherWiresTest` | 9 holes | 3 kept, 6 pinned as refused; the "lie across" test reads 11b.f | row 11 |
-| `test_edit_layout` join edit on the half board | `8b.j`, `bn.5` | `8b.j`, `bn.7` | `bn.1` to `bn.5` are refused (row 11); `bn.6` to `bn.12` stand |
+| `test_edit_layout` join edit on the half board | `8b.j`, `bn.5` | `8b.j`, `bn.7` | `bn.1` to `bn.5` are refused (row 11); `bn.6`, `bn.7`, `bn.8` and `bn.12` stand |
 | `test_undo_layout_edit.TheUndrawnJumperIsSaidTest` | button to `20t.e`, step 8, one "not drawn" | `15t.e` (`20t.e` fixes step 5 now), step 5, two "not drawn" | row 11 |
+| `tests/golden-records/parts-index-passages-ok-dry-run.txt` (not named in the plan) | `the passage index would hold 333 passages from 12 record files` | `334 passages` | the record `pololu-4000` has one more block with a note, `rails_mm`; `SPARK_ACCEPT=parts python3 -m unittest tests.test_golden_records` |
 | `screens/tests/fixtures/*` fingerprints (the record changed, so `PLAN_INPUTS` hashes new bytes) | `button-light.scene` `8cc4a7bf0b27`, `.holes` `b918adca2263`, `xiao` `de6a1f210683` and seven more | `c999ba6b61cf`, `390d7b2fa898`, `d077f8c05ec2` and seven more | `python3 tests/test_screens_contract.py --write`; nine of ten fixtures change their fingerprint only. `button-light-xiao.scene.json` also its rail holes' `at`, its `svg` and `view_box` |
 | TS pins (`board_3d`, `scene`, `viewer_3d` tests) | view box `[-17.2, -15.557, 356.75, 257.915]`, outline x 7.21, y 5.08 mm, uv 0.0764 / 0.9462 / 0.1489 / 0.9256 | `[-9.15, -22, 348.699, 283.4]`, 5.08, 6.78, 0.0551 / 0.9449 / 0.2027 / 0.9095 | the picture's box follows what is drawn; each new value computed from the new fixture |
 
