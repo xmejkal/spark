@@ -28,5 +28,11 @@
   "name": "P1981: the rule runs whenever a bus speed is stated, whatever the capacitance (test_check_physics: a null capacitance)",
   "find": "    if buses and not waits_for:",
   "replace": "    if buses and hertz:"
+ },
+ {
+  "file": "scripts/spark/checks/physics_check.py",
+  "name": "P1981: an absent capacitance key is no longer taken as 50 pF (test_check_physics: the default of P107)",
+  "find": "physics.get(\"i2c_bus_capacitance_pf\", 50)",
+  "replace": "physics.get(\"i2c_bus_capacitance_pf\")"
  }
 ]

@@ -466,6 +466,12 @@ class ANamedBusWaitsForItsBusSpeedTest(unittest.TestCase):
         self.assertNotIn("bus speed", findings[0].fix)
         self.assertIn("find the bus capacitance", findings[0].fix)
 
+    def test_an_absent_capacitance_key_is_taken_as_50_pf_P107(self):
+        # 4.7 kohm at 50 pF rises in 199 ns, inside the 300 ns of 400 kHz; at 100 pF it would rise in 398 ns.
+        findings = self._run(i2c_hz=400_000)
+        self.assertEqual(findings, [])
+        self.assertEqual([f.severity for f in self._run(i2c_hz=400_000, i2c_bus_capacitance_pf=100)], ["problem"])
+
     def test_the_line_reaches_the_check_as_unmeasured_and_the_status_stays_ok(self):
         from spark.checks import check
         folder = Path(tempfile.mkdtemp())
