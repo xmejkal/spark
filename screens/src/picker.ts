@@ -50,8 +50,15 @@ export interface PickerHooks {
 export function svgRing(g: RadioEl): Ring {
   const group = g as unknown as SVGGraphicsElement;
   let rects: { casing: SVGRectElement; ring: SVGRectElement } | null = null;
-  const make = (): NonNullable<typeof rects> => {
-    const box = group.getBBox();
+  // A group that is not drawn (the 2D sheet while the 3D view is on) has an empty box, or none: no ring is made, and the next set tries again.
+  const make = (): NonNullable<typeof rects> | null => {
+    let box: DOMRect;
+    try {
+      box = group.getBBox();
+    } catch {
+      return null;
+    }
+    if (box.width === 0 && box.height === 0) return null;
     const rect = (): SVGRectElement => {
       const r = document.createElementNS(group.namespaceURI, "rect") as SVGRectElement;
       for (const [k, v] of Object.entries({ x: box.x, y: box.y, width: box.width, height: box.height, fill: "none", "pointer-events": "none", "data-ring": "" })) {
@@ -96,6 +103,10 @@ export const inRadiogroup = (target: unknown): boolean =>
 
 export interface Picker {
   pick: Pick;
+  // Pick a part by its id, as a click on it does (the 3D view's pick): a part the step hides changes nothing.
+  choose(id: string | null): void;
+  // The pointer is over a part, or over none (null), as pointerover and pointerleave are: the words go only to a mouse or a pen.
+  hover(id: string | null, pointerType: string): void;
   // After the step or the face changed: clear a pick the step hides, and set each radio's state and tab stop.
   refresh(): void;
 }
@@ -155,11 +166,17 @@ export function wirePicker(mounted: PickerMount, scene: Scene, hooks: PickerHook
     return el && id !== undefined && el.dataset.pin === undefined && radios.has(id) ? id : null;
   };
 
-  mounted.svg.addEventListener("click", (e) => {
-    const id = idOf(e.target);
+  const choose = (id: string | null): void => {
     if (id !== null && pick.choose(id, hooks.step())) picked(id);
     else if (id !== null) radios.get(id)?.[0]?.el.focus(); // a click on the picked part keeps it picked
-  });
+  };
+  const hover = (id: string | null, pointerType: string): void => {
+    for (const [other, group] of radios) for (const { ring } of group) if (other !== pick.picked) ring.set(other === id ? "hover" : null);
+    if (pointerType !== "mouse" && pointerType !== "pen") return;
+    const shown = id !== null && id !== pick.picked && pick.order(hooks.step()).includes(id);
+    hooks.hovered?.(shown ? (words.get(id) ?? null) : null);
+  };
+  mounted.svg.addEventListener("click", (e) => choose(idOf(e.target)));
   mounted.svg.addEventListener("keydown", (e) => {
     const id = idOf(e.target);
     if (id === null) return;
@@ -177,17 +194,11 @@ export function wirePicker(mounted: PickerMount, scene: Scene, hooks: PickerHook
       if (pick.choose(id, hooks.step())) picked(id);
     }
   });
-  mounted.svg.addEventListener("pointerover", (e) => {
-    const id = hoverId(e.target);
-    for (const [other, group] of radios) for (const { ring } of group) if (other !== pick.picked) ring.set(other === id ? "hover" : null);
-    if (e.pointerType !== "mouse" && e.pointerType !== "pen") return;
-    const shown = id !== null && id !== pick.picked && pick.order(hooks.step()).includes(id);
-    hooks.hovered?.(shown ? (words.get(id) ?? null) : null);
-  });
+  mounted.svg.addEventListener("pointerover", (e) => hover(hoverId(e.target), e.pointerType));
   mounted.svg.addEventListener("pointerleave", () => {
     for (const [other, group] of radios) for (const { ring } of group) if (other !== pick.picked) ring.set(null);
     hooks.hovered?.(null);
   });
   refresh();
-  return { pick, refresh };
+  return { pick, refresh, choose, hover };
 }

@@ -12,6 +12,7 @@ import type { Scene } from "./scene";
 import { type ContextSink, pickLine, tellPick, writeReadout } from "./context_sink";
 import type { OperationRunner } from "./operation_runner";
 import { inRadiogroup, wirePicker } from "./picker";
+import { type Target3d, wirePick3d } from "./pick_3d";
 import { type ChangeFocus, escapeLooks, wireChangeList } from "./change_list";
 import { drawMarks } from "./preview_marks";
 import { drawVeil } from "./step_veil";
@@ -43,6 +44,7 @@ const renderer3d = (doc: Document): Renderer3d => ({
   reset: () => three?.reset(),
   zoom: (factor) => three?.zoom(factor),
   clear: () => three?.clear(),
+  partAt: (x, y) => three?.partAt(x, y) ?? null,
 });
 // The shell's 3D parts (switch_3d.ts), or null for a shell that has no 3D switch.
 const parts3d = (doc: Document): Switch3d | null => {
@@ -173,8 +175,9 @@ export const restHint = (sheet: HTMLElement): string => {
 };
 
 // The readout's line with no hover: on the last step of a breadboard with a drag, the hint when nothing is picked, and the pick's line with the enter hint after it.
-export const atRest = (pick: string, hint: string, enter: string, onLast: boolean): string =>
-  !onLast ? pick : pick === "" ? hint : enter === "" ? pick : `${pick}${/[.!?]$/.test(pick) ? "" : "."} ${enter}`; // P1651: the part's words end without a stop
+// In 3D (P1953) a drag turns the board and Enter moves nothing, so the line is the pick's alone.
+export const atRest = (pick: string, hint: string, enter: string, onLast: boolean, in3d = false): string =>
+  !onLast || in3d ? pick : pick === "" ? hint : enter === "" ? pick : `${pick}${/[.!?]$/.test(pick) ? "" : "."} ${enter}`; // P1651: the part's words end without a stop
 
 // The enter hint of a pick's line: none for a part that only moves with another (its words say why, and Enter would do nothing; P1646).
 export const enterFor = (scene: Scene, picked: string | null, enter: string): string =>
@@ -221,22 +224,24 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   let dragHeld = (): boolean => false; // the drag holds a part: the picker leaves it the arrows
   wireFaces(control, [...control.querySelectorAll<HTMLButtonElement>("button")], mounted, faceWas, (name) => faceChanged(name));
   const switch3d = parts3d(doc);
+  let switched = (): void => {}; // P1953: set below, once the picker exists; wireSwitch3d can call it at once
+  const renderer = renderer3d(doc);
   let wholeBoard = (): boolean => false; // P1949: wired below, once paint exists
   // P1948: the 3D view follows the step; the view reads the step and the mounted picture as they are when it is drawn
   const follow3d = switch3d
-    ? wireSwitch3d(switch3d, scene, preview, renderer3d(doc), canDraw3d(doc), () => ({
+    ? wireSwitch3d(switch3d, scene, preview, renderer, canDraw3d(doc), () => ({
         step: step3dAt(scene, n, preview !== null, last),
         picture: mounted.svg,
         line: stepLine(n, last, preview !== null && !preview.written),
         dim: !wholeBoard(),
-      }))
+      }), () => switched())
     : () => {};
   const readout = byId(doc, "readout");
   const label = readout.dataset.label ?? "";
   let line = "";
   let enterHint = ""; // and ends a pick's line, there
   let rest = ""; // a breadboard whose drag is wired says on its last step how to move something, while nothing is hovered, picked or held
-  const shownLine = (): string => atRest(line, rest, enterFor(scene, picker.pick.picked, enterHint), n === last);
+  const shownLine = (): string => atRest(line, rest, enterFor(scene, picker.pick.picked, enterHint), n === last, doc.body.dataset.view3d === "on");
   const picked = wireTellCopy(byId(doc, "pickbar"), byId(doc, "tell") as HTMLButtonElement, byId(doc, "copy") as HTMLButtonElement, byId(doc, "told"), {
     line: () => line,
     send: host.send,
@@ -261,6 +266,13 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   writeReadout(readout, "", null); // a new picture has no pick: no old readout, and no buttons (picked() hides the bar)
   picked();
   control.onclick = () => picker.refresh(); // a face change hides parts from a screen reader
+  if (switch3d) {
+    wirePick3d(byId(doc, "canvas3d") as unknown as Target3d, renderer.partAt, picker);
+    switched = () => {
+      picker.refresh(); // a pick made in 3D gets its ring in 2D
+      writeReadout(readout, shownLine(), null);
+    };
+  }
   const shown = control.querySelector<HTMLButtonElement>('button[aria-pressed="true"]')?.dataset.face ?? "";
   if (host.drag && host.runner?.available()) {
     const dragged = wireDrag({

@@ -1,11 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, PlaneGeometry, SphereGeometry } from "three";
-import { board3dOf, PX_PER_MM, step3dAt } from "../src/board_3d";
+import { BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, PlaneGeometry, Raycaster, SphereGeometry, Vector3 } from "three";
+import { board3dOf, flatPartAt, PX_PER_MM, step3dAt } from "../src/board_3d";
 import { sceneOf } from "../src/scene";
 import { VEIL } from "../src/step_veil";
-import { buildBoard, buildParts, DIM_3D, labelOf, light, outlined, trimPlate } from "../src/viewer_3d";
+import { buildBoard, buildParts, DIM_3D, hitPart, labelOf, light, outlined, trimPlate } from "../src/viewer_3d";
 
 const scene = sceneOf(JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light-xiao.scene.json"), "utf8")));
 const board = board3dOf(scene)!;
@@ -224,4 +224,37 @@ describe("trimPlate (P1948)", () => {
 
 test("P1891: the board is one plane, so the camera stays above it (no turn shows its undrawn back)", () => {
   expect(readFileSync(join(import.meta.dir, "..", "src", "viewer_3d.ts"), "utf8")).toContain("this.controls.maxPolarAngle = Math.PI / 2;");
+});
+
+describe("hitPart (P1953)", () => {
+  // A real Raycaster straight down at a point (mm from the plate's corner), on the board and its parts: no WebGL is needed.
+  const world = (of = board): Group => {
+    const group = buildBoard(of, null);
+    group.add(buildParts(of));
+    group.updateMatrixWorld(true);
+    return group;
+  };
+  const down = (group: Group, at: [number, number], of = board): string | null =>
+    hitPart(new Raycaster(new Vector3(at[0], 100, at[1]), new Vector3(0, -1, 0)).intersectObject(group, true), of);
+  const pin = (id: string) => board.parts.find((part) => part.id === id)!.pins;
+  const ledMiddle = (): [number, number] => [(pin("LedRed5mm")[0][0] + pin("LedRed5mm")[1][0]) / 2, pin("LedRed5mm")[0][1]];
+
+  test("over the LED's shape it is the LED, not a flat part (that gives null here) or the plate under it", () => {
+    expect(flatPartAt(board, ledMiddle())).toBeNull();
+    expect(down(world(), ledMiddle())).toBe("LedRed5mm");
+  });
+  test("a shape that the step has not placed (hidden) falls through to what the plate gives there", () => {
+    const group = world();
+    group.traverse((object) => void (object.userData.part === "LedRed5mm" && (object.visible = false)));
+    expect(down(group, ledMiddle())).toBe(flatPartAt(board, ledMiddle()));
+    expect(down(group, ledMiddle())).toBeNull();
+  });
+  test("over the XIAO it is the board, on the slab (8.3 mm) and on the flat plate (no thickness)", () => {
+    expect(down(world(), [24, 35])).toBe("board");
+    expect(down(world(flat), [24, 35], flat)).toBe("board");
+  });
+  test("on the table beside the slab (the margin) and off the board it is null", () => {
+    expect(down(world(), [1, 1])).toBeNull();
+    expect(down(world(), [-20, 35])).toBeNull();
+  });
 });
