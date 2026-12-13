@@ -153,6 +153,48 @@ class TheGateEnforcesTheBoardTest(unittest.TestCase):
             self.assertEqual(check_commit.main(["HEAD"]), check_commit.EXIT_PROBLEMS)
 
 
+class ThePrePushHookChecksAPushedReleaseTagTest(unittest.TestCase):
+    """
+    P2069 #2933: tools/pre-push runs `check_backlog.py --tag` for each pushed refs/tags/v* and then check_commit.py. A fake
+    python3 first on PATH reads its stdin, as gh would, writes its arguments to a file and exits as the case says.
+    """
+
+    ZEROS = "0" * 40
+    SHA = "a" * 40
+
+    def push(self, lines, tag_exit=0):
+        with tempfile.TemporaryDirectory() as scratch:
+            fake = Path(scratch) / "python3"
+            log = Path(scratch) / "calls"
+            fake.write_text('#!/bin/sh\ncat >/dev/null\necho "$@" >>"%s"\ncase "$1" in *check_backlog.py) exit %d ;; esac\n' % (log, tag_exit))
+            fake.chmod(0o755)
+            done = subprocess.run(["sh", str(ROOT / "tools" / "pre-push")], input="".join(line + "\n" for line in lines), cwd=ROOT,
+                                  capture_output=True, text=True, timeout=30,
+                                  env=dict(os.environ, PATH=scratch + os.pathsep + os.environ["PATH"]))
+            calls = [call.split("tools/")[-1] for call in log.read_text().splitlines()] if log.exists() else []
+        return done.returncode, calls
+
+    def ref(self, name, local=None):
+        return "%s %s %s %s" % (name, local or self.SHA, name, self.ZEROS)
+
+    def test_a_refused_tag_stops_the_push_before_the_suite_runs(self):
+        code, calls = self.push([self.ref("refs/tags/v0.11.1")], tag_exit=1)
+        self.assertEqual((code, calls), (1, ["check_backlog.py --tag v0.11.1"]))
+
+    def test_a_passed_tag_goes_on_to_the_suite_and_a_branch_push_asks_no_tag(self):
+        self.assertEqual(self.push([self.ref("refs/tags/v0.11.1")]), (0, ["check_backlog.py --tag v0.11.1", "check_commit.py"]))
+        self.assertEqual(self.push([self.ref("refs/heads/main"), self.ref("refs/tags/nightly")], tag_exit=1), (0, ["check_commit.py"]))
+
+    def test_two_pushed_tags_are_both_asked(self):
+        # the guard's gh reads stdin; the hook keeps it off the loop's, so the second line is not eaten
+        code, calls = self.push([self.ref("refs/tags/v0.11.1"), self.ref("refs/tags/v0.11.2")])
+        self.assertEqual(calls, ["check_backlog.py --tag v0.11.1", "check_backlog.py --tag v0.11.2", "check_commit.py"])
+
+    def test_a_deleted_tag_is_not_asked(self):
+        code, calls = self.push(["(delete) %s refs/tags/v0.11.1 %s" % (self.ZEROS, self.SHA)], tag_exit=1)
+        self.assertEqual((code, calls), (0, ["check_commit.py"]))
+
+
 class TheGateNeedsNodeForThePageScriptTest(unittest.TestCase):
     """P829 PR 3: test_flow_script skips without node, and a skip is no pass, so a story run that holds it stops."""
 
