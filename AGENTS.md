@@ -62,9 +62,12 @@ These are the PO's standing rules for work on spark itself. Where a decision is 
   arguments and prints. Every interface is a thin layer over the core, with no logic of its own. Today the frontends
   are the CLI, for people and for agents (with `--json`), and the MCP server. The page and spark's skills, commands
   and agents reach the core through the CLI. Later come an app, a website, an API and code
-  callers. An agent prompt never repeats its logic. Each PR keeps every interface current. A page feature with no
-  CLI path is not done. The `--help`, the docs and spark's skills, commands and agents name the new command and its
-  next step. Help text is written once and reused by each interface. Keep each part ready to add an interface, but
+  callers. An agent prompt never repeats its logic. Every action is a core Operation that the CLI runs, so a page
+  feature with no CLI path is not done. A screen offers what its device allows. Where a device cannot do an action one
+  way, look for another way to do it there, and the person picks which actions a device shows. Each PR names the
+  interfaces it touches and keeps each of them current
+  ([P2109](https://github.com/xmejkal/spark/issues/2975), the PO, 2026-12-13). The `--help`, the docs and spark's
+  skills, commands and agents name the new command and its next step. Help text is written once and reused by each interface. Keep each part ready to add an interface, but
   build no layer for an interface that does not exist yet
   ([P1254](https://github.com/xmejkal/spark/issues/1812), the PO, 2026-11-26). When a fix touches a script, take
   the small refactor toward this shape if it makes the code simpler
