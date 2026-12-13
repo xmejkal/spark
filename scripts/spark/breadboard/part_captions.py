@@ -19,8 +19,8 @@ class PartCaption:
     the body. Then, with no such place free, the nearest free place within FARTHEST pitches of the body, first clear
     of everything, then over a printed letter, number or rail sign (`LabelPlacer.place_near`, P1512). With no free
     place at all, the caption sits above its body, left-aligned. The canvas holds it wherever it lies. Given the board's
-    outline as `bounds` (P2039), every try and near place must lie inside it; with none free inside, a clear near place
-    outside it comes before the place above the body.
+    outline as `bounds` (P2039), every try and near place must lie inside it; with none inside, clear or over a printed
+    mark, a clear near place outside it comes before the place above the body.
     """
 
     #: The space between a caption and its body, and the space it keeps from everything else, in px; its font weight.
@@ -43,7 +43,7 @@ class PartCaption:
     def place(self, parts, bodies, taken, bounds=None):
         """{part id: Label} of `parts`, in order, their BodyBoxes `bodies`; `taken` lists the BodyBoxes a caption keeps
         clear of, each placed caption's added. With `bounds`, the board's outline (P2039): if a place inside it exists,
-        a caption takes it. With none free, it takes a clear place near its body outside the outline, or else sits above its body as before (the canvas holds it)."""
+        a caption takes it, a clear one first, then one over a printed mark. With none, it takes a clear place near its body outside the outline, or else sits above its body as before (the canvas holds it)."""
         placer, captions = LabelPlacer(taken, self.CLEAR, bounds), {}
         for part, body in zip(parts, bodies):
             words, named = self.words(part)
