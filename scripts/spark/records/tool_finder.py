@@ -42,8 +42,7 @@ DOWNLOADS = store.place("downloads")
 PROJECT_FILE = Path(".spark") / "tools.json"
 #: Keys of a tools file that are not tools.
 RESERVED = ("roles", "contracts")
-#: The fields of a tool entry that a project's own tools list cannot set, and that are ignored there: the name of the
-#: variable that holds an account's token comes only from spark's defaults and the person's own list (P1784).
+#: The fields a project's own tools list cannot set, ignored there: a token's variable is spark's or the person's (P1784).
 PERSON_ONLY_FIELDS = ("account_env",)
 #: The install managers tried in order, each with the program that has to be there for it to apply.
 #: apt comes last and its lines carry sudo, so they are shown to the person and never run.
@@ -94,8 +93,7 @@ def _read(path):
 
 
 def merged(project=None, personal=None):
-    """The three layers as one list: tools merged field by field, roles key by key, the project winning, except the
-    PERSON_ONLY_FIELDS, which a project's list cannot set."""
+    """The three layers as one list: tools merged field by field, roles key by key, the project winning but PERSON_ONLY_FIELDS."""
     lists = {"tools": {}, "roles": {}, "contracts": {}}
     paths = [DEFAULTS, Path(personal) if personal else PERSONAL]
     if project:
@@ -112,8 +110,7 @@ def merged(project=None, personal=None):
             hidden = [name for name in [key] + (needs if isinstance(needs, list) else []) if isinstance(name, str) and not name.isprintable()]
             if hidden:
                 raise ToolError("%s: the entry %r has a name with a character a terminal cannot print: %r", path, key, hidden[0], code=records_codes.TOOLS_LIST_BROKEN)
-            lists["tools"].setdefault(key, {}).update(
-                {field: given for field, given in value.items() if layer < 2 or field not in PERSON_ONLY_FIELDS})  # layer 2: the project's
+            lists["tools"].setdefault(key, {}).update({field: given for field, given in value.items() if layer < 2 or field not in PERSON_ONLY_FIELDS})
         if not isinstance(data.get("roles") or {}, dict):
             raise ToolError("%s: `roles` is not an object — it maps a job to a tool, e.g. {\"pdf-text\": \"pdftotext\"}", path, code=records_codes.TOOLS_LIST_BROKEN)
         lists["roles"].update(data.get("roles") or {})
