@@ -1,0 +1,2 @@
+--- stderr ---
+cannot emit a board: Y asks for A0 (GPIO4), which is already taken

@@ -19,6 +19,7 @@ how a board gets built around a pin map that was never satisfiable.
 
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
@@ -354,18 +355,23 @@ class TheDocumentedInvocationTest(unittest.TestCase):
 
     @staticmethod
     def _main(argv, cwd):
+        code, out, _ = TheDocumentedInvocationTest._run(argv, cwd)
+        return code, out
+
+    @staticmethod
+    def _run(argv, cwd):
         import contextlib
         import io
         import os
-        out = io.StringIO()
+        out, err = io.StringIO(), io.StringIO()
         was = os.getcwd()
         os.chdir(cwd)
         try:
-            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                 code = assign_pins.main(argv)
         finally:
             os.chdir(was)
-        return code, out.getvalue()
+        return code, out.getvalue(), err.getvalue()
 
     @staticmethod
     def _project(requirements):
@@ -1315,15 +1321,71 @@ class TheAssignPinsOperationTest(unittest.TestCase):
         line = next(text for text in (root / "pins.py").read_text().splitlines() if text.startswith("STATUS_LED = "))
         self.assertIn("; the board drives it;", line)
 
-    def test_a_refusal_keeps_the_library_note_before_it(self):
+    def test_the_library_note_is_on_stderr_and_never_on_stdout_in_text_and_json_for_a_refusal_and_an_answer(self):
+        # P673: it was on stdout before a refusal's text, and dropped under --json
         import json
         import tempfile
         root = Path(tempfile.mkdtemp())  # no .spark and no boards/active.json up from here: the library's parts and boards
-        (root / "requirements.json").write_text(json.dumps({"board": "firebeetle2-esp32s3", "parts": [],
-                                                            "signals": [{"name": "X", "pin": "D99"}]}))
-        code, out = TheDocumentedInvocationTest._main(["requirements.json"], root)
-        self.assertEqual(code, 1)
-        self.assertLess(out.index("note: no project up from the requirements file"), out.index("cannot place every signal"))
+        note = "note: no project up from the requirements file"
+        refusal = {"board": "firebeetle2-esp32s3", "parts": [], "signals": [{"name": "X", "pin": "D99"}]}
+        for requirements, expected in ((refusal, 1), ({"board": "firebeetle2-esp32s3", "parts": ["l9110s-module"]}, 0)):
+            (root / "requirements.json").write_text(json.dumps(requirements))
+            for flags in ([], ["--json"]):
+                code, out, err = TheDocumentedInvocationTest._run(["requirements.json", *flags], root)
+                self.assertEqual(code, expected)
+                self.assertIn(note, err)
+                self.assertNotIn(note, out)
+                if flags:
+                    json.loads(out)
+
+    def test_each_code_of_an_impossible_design_exits_1_and_the_build_scripts_say_the_same(self):
+        # P671: one refusal, one code. All nine ImpossibleError codes (design_codes) through assign_pins.py, emit_board.py and
+        # check_spine.py. The part is the l9110s module on the firebeetle board, whose record the project may trim.
+        import contextlib
+        import io
+        import json
+        import os
+        import emit_board
+        import check_spine
+        base = {"board": "firebeetle2-esp32s3", "parts": ["l9110s-module"]}
+        wake = [{"name": "W%d" % n, "needs": ["wake"]} for n in range(30)]
+        cases = {"unknown_bus": [{"name": "X", "bus": "can"}], "not_a_bus_line": [{"name": "XYZ", "bus": "spi"}],
+                 "bus_line_not_on_board": [{"name": "SDA", "bus": "i2c"}], "unknown_need": [{"name": "A", "needs": ["teleport"]}],
+                 "no_such_pin": [{"name": "A", "pin": "D99"}], "named_pin_unsuitable": [{"name": "BTN_BOOT", "pin": "D9"}],
+                 "pin_taken": [{"name": "A", "pin": "D13"}, {"name": "B", "pin": "D13"}], "no_pin_left": wake,
+                 # pin_module and onboard_lines raise it, so only `assign_pins.py --emit-pins` and `--keep`'s pin map reach it:
+                 # the build's own `assign` places the signal, and a requirements file cannot spell a name Python rejects
+                 "signal_name_unusable": [{"name": "ONBOARD_LED"}]}
+        for wanted, signals in cases.items():
+            with self.subTest(code=wanted):
+                root = TheDocumentedInvocationTest._project(dict(base, signals=signals))
+                if wanted == "bus_line_not_on_board":  # a project's own board record, with no SDA and SCL labelled
+                    record = json.loads((ROOT / "boards" / "firebeetle2-esp32s3.json").read_text())
+                    record["pins"] = {label: gpio for label, gpio in record["pins"].items() if label not in ("SDA", "SCL")}
+                    (root / "boards").mkdir()
+                    (root / "boards" / "firebeetle2-esp32s3.json").write_text(json.dumps(record))
+                was = os.getcwd()
+                os.chdir(root)
+                emit = ["--emit-pins", "pins.py"] if wanted == "signal_name_unusable" else []
+                try:
+                    exits, spine = [], io.StringIO()
+                    with mock.patch.dict(os.environ, {"SPARK_HOME": str(root / "home")}):
+                        for main, argv, out in ((assign_pins.main, emit, io.StringIO()), (emit_board.main, [], io.StringIO()),
+                                                (check_spine.main, ["--json"], spine)):
+                            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                                exits.append(main(["requirements.json"] + argv))
+                finally:
+                    os.chdir(was)
+                schematic = next(stage for stage in json.loads(spine.getvalue())["stages"] if stage["name"] == "schematic")
+                if wanted == "signal_name_unusable":
+                    # the build's own `assign` does not raise it: this fixture's exit 1 comes from other stages, and a design that
+                    # otherwise builds exits 0 with no pins.py, the bug P2129 #3019 fixes (the PR 2 refuter's run)
+                    self.assertEqual((exits[:2], schematic["status"]), ([1, 0], "ok"))
+                else:
+                    self.assertEqual((exits, schematic["status"], schematic["code"]), ([1, 1, 1], "problems", wanted))
+                envelope = json.loads(TheDocumentedInvocationTest._main(
+                    ["requirements.json", "--json"] + emit, root)[1])
+                self.assertEqual([item["code"] for item in envelope["problems"]], [wanted])
 
     def test_a_pin_map_that_cannot_be_written_is_a_coded_refusal_naming_the_file(self):
         import json
@@ -1334,6 +1396,18 @@ class TheAssignPinsOperationTest(unittest.TestCase):
         self.assertEqual((code, [item["code"] for item in envelope["unchecked"]]), (2, ["pin_map_not_written"]))
         self.assertIn("pins.py", envelope["unchecked"][0]["sentence"])
         self.assertTrue(envelope["unchecked"][0]["fix"])
+
+    def test_the_library_note_is_on_stderr_when_the_pin_map_cannot_be_written(self):
+        # P673: the note is a diagnostics line of the write failure too, as of a refusal and an answer
+        import json
+        import tempfile
+        root = Path(tempfile.mkdtemp())  # no .spark up from here: the library's parts and boards
+        (root / "requirements.json").write_text(json.dumps({"board": "firebeetle2-esp32s3", "parts": ["l9110s-module"]}))
+        (root / "pins.py").mkdir()
+        code, out, err = TheDocumentedInvocationTest._run(["requirements.json", "--emit-pins", "pins.py"], root)
+        self.assertEqual(code, 2)
+        self.assertIn("note: no project up from the requirements file", err)
+        self.assertNotIn("note: no project up from the requirements file", out)
 
     def test_the_script_holds_no_logic_of_its_own(self):
         self.assertEqual([name for name in vars(assign_pins) if name in ("assign", "pin_module", "loader")], [])

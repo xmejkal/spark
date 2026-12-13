@@ -29,6 +29,7 @@ from spark.design import loader
 from spark.design import design_codes
 from spark.design import footprint_emitter
 
+from spark.core.outcomes import COULD_NOT_RUN
 from spark.core.result import Refusal
 from spark.design.board_components import (duplicate_component_names, parts_without_a_footprint,
                                            parts_without_a_pinout, parts_without_an_outline, place)
@@ -60,11 +61,12 @@ class RefusedInputError(Exception):
     `code` (design_codes) is the refused input's own: the DesignError's or the ImpossibleError's, or the footprint's (P700).
     """
 
-    def __init__(self, stage, why, code):
+    def __init__(self, stage, why, code, status=COULD_NOT_RUN):
         super().__init__(REFUSED_INPUT_MESSAGE % why if stage == SCHEMATIC_STAGE else why)
         self.stage = stage
         self.why = why
         self.code = code
+        self.status = status
 
 
 def read_inputs(path, project, board_id=None):
@@ -82,8 +84,9 @@ def read_inputs(path, project, board_id=None):
     except (loader.DesignError, pin_assigner.ImpossibleError) as broken:
         # Everything wrong with the INPUT is could-not-run: the file was never a design. Reading
         # it used to happen above this `try`, and a malformed file was a traceback with exit 1 —
-        # which reads as "problems found" to anything that knows three outcomes.
-        raise RefusedInputError(SCHEMATIC_STAGE, str(broken), broken.code) from broken
+        # which reads as "problems found" to anything that knows three outcomes. The one exception is
+        # an ImpossibleError, which carries its own status: the design was read and asks the impossible (P671).
+        raise RefusedInputError(SCHEMATIC_STAGE, str(broken), broken.code, broken.status) from broken
     no_footprint = footprint_emitter.why_no_footprint(board) or footprint_emitter.why_wrong_kind(board)  # --- MVP --- (P434): `place` does arithmetic on them
     if no_footprint:
         raise RefusedInputError(FOOTPRINT_STAGE, no_footprint, no_footprint.code)

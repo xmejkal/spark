@@ -75,7 +75,7 @@ class TheStopRuleTest(unittest.TestCase):
         emitter = ARecordingEmitter()
         _, stages = a_build({"board": "xiao-esp32-c6", "parts": ["led-red-5mm"], "signals": [{"name": "X", "needs": ["teleport"]}]},
                             emitter=emitter)
-        self.assertEqual((stages[-1].name, stages[-1].status), ("schematic", COULD_NOT_RUN))
+        self.assertEqual((stages[-1].name, stages[-1].status), ("schematic", PROBLEMS))  # P671: unknown_need is an ImpossibleError
         self.assertIn("X asks for teleport", stages[-1].detail)
         self.assertEqual(emitter.emitted, 0)
 
