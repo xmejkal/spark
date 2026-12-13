@@ -1361,7 +1361,7 @@ class EachRefusalHasItsCodeTest(ProjectCase):
         printed = log.read_text().split("--- wokwi-cli printed ---")[1].split()
         self.assertIn("PATH", printed)
         self.assertFalse({"WOKWI_CLI_TOKEN", "PROJECT_PICKED_SECRET"} & set(printed), printed)
-        self.assertIn(scenario_run.PROJECT_SIMULATOR, told)
+        self.assertIn("the project's tools list picks its own simulator, so spark does not pass your Wokwi account variable to it", told)
 
 
 class TheRunSentencesOnOneLineTest(ProjectCase):
