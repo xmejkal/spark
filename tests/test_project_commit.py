@@ -287,6 +287,21 @@ class TheHooksGitDirTest(Isolated):
         self.assertEqual(git(other, "rev-parse", "HEAD"), before)
 
 
+class TheChildEnvironmentTest(Isolated):
+    def test_git_and_its_hooks_get_only_the_child_variables_and_the_config_it_names_P1784(self):
+        root, hooks = a_repository()
+        with_brief(root)
+        seen = root.parent / "seen.txt"
+        a_hook(hooks, 'env | cut -d= -f1 > "%s"' % seen)
+        (root / BRIEF).write_text(NEW)
+        with mock.patch.dict(os.environ, SPARK_MCP_TOKEN="t", OTHER_SECRET="s"):
+            sha, said = ProjectCommit(root).commit(BRIEF, "spark: must")
+        names = seen.read_text().split()
+        self.assertIsNone(said)
+        self.assertIn("GIT_CONFIG_GLOBAL", names)
+        self.assertFalse({"SPARK_MCP_TOKEN", "OTHER_SECRET"} & set(names), names)
+
+
 class WhatGitTracksTest(Isolated):
     """P1150: two read-only reads of git's index, for `build/ignore_list.IgnoreList`."""
 
