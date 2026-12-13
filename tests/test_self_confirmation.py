@@ -138,6 +138,7 @@ MAY_READ = {
     "board_records.WOKWI_DEFINITION": "a documents key's NAME, used to build a fixture — vocabulary, not a value",
     "picture_makers.BUILD_MAKERS": "the build's order under test (P946), compared with a literal; never an expectation taken from it",
     "test_part_bodies.py:part_bodies.FLAT_WORDS": "the words under test (P2037), compared with a literal; never an expectation taken from it",
+    "test_part_bodies.py:part_bodies.FLAT_NOTE": "the words under test (P2037 PR 2b-1), compared with a literal; never an expectation taken from it",
     "part_bodies.FAMILY_BODIES": "one side of the viewer contract (P2037): compared with board_3d.ts's KINDS, the other side",
     "part_bodies.LENS_COLORS": "one side of the viewer contract (P2037): compared with board_3d.ts's LENSES, the other side",
     "part_bodies.BODY_MAKERS": "one side of the viewer contract (P2037): its names compared with board_3d.ts's BODIES, the other side",

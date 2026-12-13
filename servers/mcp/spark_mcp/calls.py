@@ -191,7 +191,7 @@ def listed(make_policy=McpRunPolicy):
     for row in served.describe()["operations"]:
         op = row["op"]
         dry = op in served.policy.dry_only
-        tools.append(_tool(served.registry[op], row, op, served.registry[op]().effects_of(served.policy.dry_only[op].preset) if dry else served.registry[op].effects,
+        tools.append(_tool(served.registry[op], row, op, served.registry[op]().effects_of(served.policy.dry_only[op].preset) if dry else served.registry[op]().widest_effects(),
                            " " + DRY_ONLY_SAYS % served.policy.dry_only[op].cost if dry else "", served.policy))
         if op in previewed:
             tools.append(_tool(previews.registry[op], previewed[op], tool_name(op, True), previews.registry[op]().effects_of(PREVIEW_PRESET),

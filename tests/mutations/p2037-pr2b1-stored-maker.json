@@ -15,7 +15,7 @@
  {"file": "servers/mcp/spark_mcp/calls.py", "name": "P2037 PR 2b-1: 27 the base64 tool is listed on every host", "find": "if isinstance(make_policy, WebPolicy) else None  # only", "replace": "if True else None  # only"},
  {"file": "servers/mcp/spark_mcp/calls.py", "name": "P2037 PR 2b-1: 28 the base64 tool is served on every host", "find": "if name == BASE64_TOOL and isinstance(make_policy, WebPolicy):", "replace": "if name == BASE64_TOOL:"},
  {"file": "servers/mcp/spark_mcp/calls.py", "name": "P2037 PR 2b-1: 29 the base64 tool takes a file to write", "find": "BASE64_NOT_SERVED = {\"show-model\": (\"output\",)}", "replace": "BASE64_NOT_SERVED = {}"},
- {"file": "scripts/spark/sourcing/show_model.py", "name": "P2037 PR 2b-1: 30 the class says reads alone, so the tool's hints say read-only", "find": "effects = (READS, WRITES)  # the widest", "replace": "effects = (READS,)  # the widest"},
+ {"file": "scripts/spark/sourcing/show_model.py", "name": "P2037 PR 2b-1: 30 the widest run is reads alone, so the tool's hints say read-only", "find": "    def widest_effects(self):\n        return (READS, WRITES)", "replace": "    def widest_effects(self):\n        return (READS,)"},
  {"file": "screens/src/switch_3d.ts", "name": "P2037 PR 2b-1: 31 a part with a body and no look is not named in flat_note", "find": "part.made && !part.look", "replace": "false"},
  {"file": "screens/src/switch_3d.ts", "name": "P2037 PR 2b-1: 32 an unloaded part keeps its other notes", "find": "note.parts.filter((id) => !unloaded.includes(id))", "replace": "note.parts"}
 ]

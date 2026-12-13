@@ -199,6 +199,11 @@ class Operation:
         deploy's `--dry-run` does (P655). `run_operation` builds the outside from this, so every frontend declares the same."""
         return self.effects
 
+    def widest_effects(self):
+        """The effects of the widest run this Operation can make: `effects`, unless a flag adds to them (show-model's `--write-model`). What a
+        frontend lists as the tool's hints, so a client asks before the run that writes (`effects_of` narrows for the call that was made)."""
+        return self.effects
+
     @classmethod
     def path_arguments(cls):
         """The paths this Operation takes, as `(dest, index)`: each `Path` kind (index None, the value itself) and each token that
