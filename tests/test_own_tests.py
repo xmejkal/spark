@@ -241,9 +241,10 @@ class TheIsolatedChildTest(unittest.TestCase):
 
     def test_the_child_gets_only_the_names_it_needs_P1678(self):
         seen = []
-        allowed = {"PATH": "/bin", "HOME": "/h", "LANG": "C", "LC_ALL": "C", "LC_CTYPE": "C", "TMPDIR": "/t", "TZ": "UTC"}
+        allowed = {"PATH": "/bin", "HOME": "/h", "LANG": "C", "LC_ALL": "C", "LC_CTYPE": "C", "TMPDIR": "/t", "TZ": "UTC", "PYTHONPATH": "/p"}
         environ = dict(allowed, SSH_AUTH_SOCK="/a", AWS_SECRET_ACCESS_KEY="k", DATABASE_URL="u", GITHUB_TOKEN="t", FOO="f",
-                       GIT_AUTH="g", PASSPHRASE="p", LANGUAGE_X="x", MYPATH="m", SPARK_HOME="/s", SPARK_HOME_X="y", LC_API_TOKEN="t")
+                       GIT_AUTH="g", PASSPHRASE="p", LANGUAGE_X="x", MYPATH="m", SPARK_HOME="/s", SPARK_HOME_X="y", LC_API_TOKEN="t",
+                       PYTHONPATHX="x", SPARK_PASS_ENV="FOO")
         IsolatedPython(lambda command, **options: seen.append(options["env"]) or subprocess.CompletedProcess(command, 0, "", ""),
                        environ).call("c.py", [], Path("."), 1)
         self.assertEqual(seen[0], allowed)

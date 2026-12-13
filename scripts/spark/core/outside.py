@@ -54,6 +54,7 @@ CHILD_VARIABLES = re.compile(
     r"|LANG|LC_(?:ALL|CTYPE|COLLATE|MESSAGES|MONETARY|NUMERIC|TIME)"  # the text encoding and locale of what the child prints
     r"|TMPDIR"  # where `tempfile` makes a child's folders
     r"|TZ"  # the zone a child's times are read in
+    r"|PYTHONPATH"  # where a Python tool started as `python -m` finds its modules; an `-I` child ignores it
 )
 #: The setting that holds more variable names for every child, exact names separated by spaces: a person behind a proxy
 #: lists `HTTPS_PROXY` there. Default: none. Layer: the person's environment only, never a project file.

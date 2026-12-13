@@ -1814,8 +1814,8 @@ class TheChildEnvironmentTest(unittest.TestCase):
 
     def test_a_child_gets_the_child_variables_and_no_other_name(self):
         kept = {"PATH": "/bin", "HOME": "/h", "LANG": "C", "LC_ALL": "C", "LC_CTYPE": "C", "LC_COLLATE": "C", "LC_MESSAGES": "C",
-                "LC_MONETARY": "C", "LC_NUMERIC": "C", "LC_TIME": "C", "TMPDIR": "/t", "TZ": "UTC"}
-        environ = dict(kept, MYPATH="m", SPARK_HOME="/s", SPARK_HOME_X="y", LC_API_TOKEN="t", SSH_AUTH_SOCK="/a", FOO="f")
+                "LC_MONETARY": "C", "LC_NUMERIC": "C", "LC_TIME": "C", "TMPDIR": "/t", "TZ": "UTC", "PYTHONPATH": "/p"}
+        environ = dict(kept, PYTHONPATHX="x", MYPATH="m", SPARK_HOME="/s", SPARK_HOME_X="y", LC_API_TOKEN="t", SSH_AUTH_SOCK="/a", FOO="f")
         self.assertEqual(child_environment(environ), kept)
         self.assertEqual(child_environment(environ, ("FOO", "NOT_SET")), dict(kept, FOO="f"))
 
