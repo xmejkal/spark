@@ -22,7 +22,6 @@ pin names are the part's hole names, and each pin lies within `PIN_TOLERANCE_MM`
 """
 
 import collections
-import hashlib
 import math
 from pathlib import Path
 
@@ -33,7 +32,7 @@ from spark.breadboard.part_captions import PartCaption
 from spark.breadboard.picture_check import PictureCheck
 from spark.breadboard.picture_transform import PictureTransform
 from spark.layout import surface_record
-from spark.records import board_records, record_kind, store
+from spark.records import kept_file, record_kind, store
 from spark.sourcing import part_families
 
 #: Value: what a maker uses to run: the tools.json entries it calls, the inputs it reads (words), the cost of one run
@@ -140,35 +139,15 @@ class StoredPictureMaker(PartPictureMaker):
             return Decline(self.NAME, "no kept picture for %s" % request.view, (
                 "pictures.%s: parts.py --keep-picture FILE --part %s --made-by WORD --likeness near --credit LINE --project ." % (request.view, record.get("id")),))
         documents = record.get("documents") if isinstance(record.get("documents"), dict) else {}
-        entry = documents.get(block.get("document")) if isinstance(block.get("document"), str) else None
-        if not board_records.names_a_kept_file(entry):
-            return Decline(self.NAME, "the document %r names no kept file" % (block.get("document"),), ())
-        data = self.kept_bytes(entry)
+        data, why = kept_file.read(documents, block.get("document"), (lambda: store.place("sources"), lambda: self.spark_sources))
         if data is None:
-            return Decline(self.NAME, "the kept file is not in the store", ())
-        if hashlib.sha256(data).hexdigest() != entry["sha256"]:
-            return Decline(self.NAME, "the kept file's bytes are not the ones kept", ())
+            return Decline(self.NAME, why, ())
         problems = PictureCheck(request.shape).problems(data) if request.shape else []
         if problems or request.shape is None:
             return Decline(self.NAME, "the picture breaks %s at %s" % problems[0][:2] if problems else "the record has no frame", ())
         picture = part_pictures.read_picture(data.decode("utf-8"))
         return PictureCandidate(picture.markup, picture.view_box, block.get("made_by"), block.get("likeness"), block.get("credit"),
                                 dict(request.shape.pins))
-
-
-    def kept_bytes(self, entry):
-        """The bytes of a kept file: the person's store first, then spark's own `data/sources` (P1450 L4), each under its sha256.
-        The first root that holds the file whole wins; else the first that holds one (so its bytes can be refused); else None."""
-        found = []
-        for root in (lambda: store.place("sources"), lambda: self.spark_sources):
-            try:
-                data = (root() / entry["sha256"] / entry["file"]).read_bytes()
-            except (OSError, store.StoreError):
-                continue
-            if hashlib.sha256(data).hexdigest() == entry["sha256"]:
-                return data
-            found.append(data)
-        return found[0] if found else None
 
 
 class FramePictureMaker(PartPictureMaker):
