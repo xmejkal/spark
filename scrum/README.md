@@ -6,7 +6,7 @@
   into Ready is the commitment.
 - The limits are in [the stage table](#the-flow--an-items-stages).
 - The PO orders Ready. Claude builds and merges when the gates pass; the PO merges the rules, the working agreements, a release, a tag and anything that needs his bench.
-- Where things stand: `python3 tools/board.py status`; the push gate by hand: `python3 tools/check_backlog.py`; the
+- Where things stand: `python3 tools/board.py status`, every card as JSON: `board.py list --json`; the push gate by hand: `python3 tools/check_backlog.py`; the
   day-close, printed and not posted: `python3 tools/board.py close --dry-run "<line>"`. A card moves only with
   `python3 tools/board.py move <card> <stage>` (P1021), which checks the limits first. `--dry-run` writes nothing.
 - An agent's launch names its card, which stands in its working stage first
