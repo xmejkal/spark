@@ -30,6 +30,8 @@ BANDS = 4
 LENS_COLORS = ("red", "green", "yellow", "blue", "white")
 #: The words of the flat parts, with `{parts}` once: the viewer places the sheet's names of the parts shown at the step.
 FLAT_WORDS = "Flat, as its shape or size is not known: {parts}."
+#: The words for a part whose body the core made but this screen could not draw (its model did not load), `{parts}` once: the scene's `flat_note`.
+FLAT_NOTE = "Flat on this screen, as its model did not load: {parts}."
 
 #: Value: what a family's body needs: the names of its lengths (part_shapes_3d.ts builds it from them), the pair rule they
 #: must hold and its reason, and `wrong(family)`, (reason, field) of a parameter that gives no body, else None.

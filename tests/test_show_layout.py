@@ -524,7 +524,7 @@ class TheSceneEditsTest(unittest.TestCase):
         data = json.loads(out)["data"]
         self.assertEqual(code, 0)  # an edit not kept is a note, as a move not kept is
         self.assertEqual(data["edits"], [dict(parts[0], kept=True), dict(parts[1], kept=False)])
-        left_out = ("view_box", "svg", "undrawn", "body_notes", "finished_words")  # P1854: a board with an edit not kept is not called complete
+        left_out = ("view_box", "svg", "undrawn", "body_notes", "flat_note", "finished_words")  # P1854: a board with an edit not kept is not called complete
         self.assertEqual(tuple(data), tuple(key for key in ShowLayout.data_keys if key not in left_out))
         self.assertEqual(schema_errors(data, surface_kind.SCENE_SCHEMA), [])
         tactile = next(part for part in data["parts"] if part["id"] == "TactileButton")

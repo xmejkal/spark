@@ -209,6 +209,10 @@ class TheBodyTest(unittest.TestCase):
         self.assertNotIn("body_notes", self.plain)
         self.assertEqual(self.drawn["body_notes"], [])
 
+    def test_the_flat_note_is_the_core_s_words_with_the_parts_named_once_and_comes_with_svg_only(self):
+        self.assertNotIn("flat_note", self.plain)
+        self.assertEqual(self.drawn["flat_note"], "Flat on this screen, as its model did not load: {parts}.")
+
     def test_a_resistor_with_no_bands_lies_flat_and_the_note_names_it_in_the_schema(self):
         """Review R2: a non-empty `body_notes` through the scene and its schema, with and without --svg."""
         from test_show_layout import schema_errors
@@ -234,7 +238,7 @@ class TheBodyTest(unittest.TestCase):
         with in_store():
             read = kind.read(copied("button-light"), BREADBOARD_REF)
         scene = kind.scene(read, planned_layout.PlannedLayout(None, drawing.NotDrawnError("no room", drawing.NO_HOLE_LEFT, "R1"), []), False, True)
-        self.assertEqual((scene["parts"], scene["body_notes"]), (None, None))
+        self.assertEqual((scene["parts"], scene["body_notes"], scene["flat_note"]), (None, None, None))
 
 
 class TheFindingsTest(unittest.TestCase):

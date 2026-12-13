@@ -170,6 +170,11 @@ describe("each part's body, a resistor's bands and the flat notes (P2037)", () =
       expect(() => withPart("board", { body })).toThrow(SceneError);
     }
   });
+  test("the flat note reads as the core's words, null with no key", () => {
+    expect(readScene(data()).flat_note).toBe("Flat on this screen, as its model did not load: {parts}.");
+    const { flat_note, ...bare } = data();
+    expect(readScene(bare).flat_note).toBeNull();
+  });
   test("band names that are not text are refused", () => {
     const family = { ...part(readScene(data()), "R1").family, bands: ["orange", 1] };
     expect(() => withPart("R1", { family })).toThrow(SceneError);
