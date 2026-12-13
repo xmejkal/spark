@@ -97,6 +97,14 @@ class TheAnswerTest(MakePictureTest):
         self.assertTrue(data["credit"].endswith("2023-09-27 (ohms 330)."), data["credit"])
         self.assertNotIn("wattage or tolerance", data["credit"])
 
+    def test_a_value_with_a_k_suffix_is_drawn_and_checked_as_its_ohms_P2052(self):
+        written, plain = (run(RESISTOR[:-1] + [value])[0] for value in ("ohms=4.7k", "ohms=4700"))
+        seen = [(said["status"], said["data"]["likeness"],
+                 [element.get("fill") for element in ElementTree.fromstring(said["data"]["svg"]).iter(SVG + "rect")])
+                for said in (written, plain)]
+        self.assertEqual(seen[0], seen[1])
+        self.assertEqual(seen[0][2][1:], ["#ffff00", "#cc99ff", "#ff0000", "#ffcc99"])  # yellow, violet, red, gold
+
     def test_a_record_gives_its_family_picture_with_its_pins_on_the_holes_after_the_makers_that_declined(self):
         said, code = run(["--make-picture", "led-red-5mm"])
         data = said["data"]
