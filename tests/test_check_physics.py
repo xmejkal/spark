@@ -772,7 +772,7 @@ class AMisspeltSeverityIsNotASilentPassTest(unittest.TestCase):
         import io
         import json as json_module
         original = physics_check.run
-        physics_check.run = lambda circuit, rules, loads=None, signals=None: [self._misspelt()]
+        physics_check.run = lambda circuit, rules, loads=None, signals=None, supply_nets=(): [self._misspelt()]
         try:
             import tempfile
             root = Path(tempfile.mkdtemp())
@@ -828,7 +828,7 @@ class AMisspeltSeverityIsNotASilentPassTest(unittest.TestCase):
         (root / "circuit.json").write_text(json_module.dumps([net("V33")]))
         (root / "rules.json").write_text("{}")
         original = physics_check.run
-        physics_check.run = lambda circuit, rules, loads=None, signals=None: [self._misspelt()]
+        physics_check.run = lambda circuit, rules, loads=None, signals=None, supply_nets=(): [self._misspelt()]
         try:
             chosen = next(c for c in check.CHECKS if c.name == "physics")
             result = chosen.run({"circuit": str(root / "circuit.json"),
