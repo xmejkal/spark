@@ -30,6 +30,8 @@ STOPPED_LINE = "%s: no layout planned"
 PART_LINE, JOIN_LINE = "  %s, %s: %s", "  step %d, %s: %s"
 #: P2037: under a breadboard part's line, the maker of its 3D body, or flat and why each maker declined.
 BODY_LINE, DECLINED_WORDS = "    body: %s", "%s declined: %s"
+#: P2037 PR 2: a stored body's model (the file's sha256 begun, its triangles) and what nobody verified of it.
+STORED_WORDS, UNVERIFIED_WORDS = ", model %s, %d triangles", "; not verified: %s"
 #: The text view of a finding (its subject, when it has one, and its sentence, then its fix) and of a note.
 FINDING_LINE, FIX_LINE, NOTE_LINE = "  %s", "    fix: %s", "  %s"
 #: Value: what a scene shows: the surface id, every hole or the taken ones, and the picture or not.
@@ -62,7 +64,8 @@ def write_text_lines(scene):
 def body_words(body):
     """A part's `body` in words: the maker that answered, or "flat" and each decline (P2037)."""
     if body["made_by"]:
-        return body["made_by"]
+        return body["made_by"] + (STORED_WORDS % (body["model"]["sha256"][:12], body["model"]["triangles"]) if "model" in body else "") \
+            + (UNVERIFIED_WORDS % ", ".join(item["words"] for item in body["not_verified"]) if body.get("not_verified") else "")
     return "; ".join(["flat"] + [DECLINED_WORDS % (each["maker"], each["reason"]) for each in body["declines"]])
 
 

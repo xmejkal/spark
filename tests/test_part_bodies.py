@@ -7,13 +7,20 @@ family whose needed sizes are verified and fit together, declines with its reaso
 """
 
 import copy
+import hashlib
 import json
+import os
+import shutil
 import sys
+import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import suite_temp  # noqa: E402,F401
+import made_up_glb  # noqa: E402
+from test_kept_model import record_for  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
@@ -132,6 +139,72 @@ class TheBodyNotesTest(unittest.TestCase):
         self.assertEqual(part_bodies.FLAT_WORDS, "Flat, as its shape or size is not known: {parts}.")
         for note in part_bodies.body_notes(self._parts()):
             self.assertEqual(note["words"].count("{parts}"), 1)
+
+
+class TheStoredBodyTest(unittest.TestCase):
+    """P2037 #2894 PR 2b-1: a board whose record keeps a model gets the `stored` body, in front of the family's."""
+
+    def setUp(self):
+        self.home = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.home, True)
+        each = mock.patch.dict(os.environ, {"SPARK_HOME": self.home})
+        each.start()
+        self.addCleanup(each.stop)
+        data = made_up_glb.glb()
+        place = Path(self.home) / "sources" / hashlib.sha256(data).hexdigest()
+        place.mkdir(parents=True)
+        (place / "rough.glb").write_bytes(data)
+        self.data, self.record = data, dict(record_for(data), wokwi_part_type="board-xiao-esp32-c6")  # Wokwi's drawing turns the frame 180 degrees
+
+    def body(self, turn=0, record=False):
+        part = dict(copy.deepcopy(PARTS["board"]), turn=turn)
+        return part_bodies.body_of(part, self.record if record is False else record)
+
+    def test_a_valid_block_gives_the_stored_body_with_its_facts(self):
+        body = self.body()
+        self.assertEqual((body["made_by"], body["declines"]), ("stored", []))
+        self.assertEqual(body["model"], {"sha256": hashlib.sha256(self.data).hexdigest(), "bytes": len(self.data), "triangles": 12,
+                                         "box_mm": {"lo": [-8.89, 0.0, -11.90], "hi": [8.89, 4.84, 10.41]}})
+        self.assertEqual(body["seat"], {"turn_deg": 0, "lift_mm": 0})
+        self.assertEqual(body["not_verified"], [{"name": "thickness_mm", "words": "board thickness", "value": 1.6, "origin": "a guess"}])
+
+    def test_the_turn_is_the_part_s_and_the_frame_s_and_the_model_s_end(self):
+        """0 + 180 (the frame) + 180 (the USB end at -z) gives 0; 90 gives 90; a USB end at +z gives the frame's alone."""
+        self.assertEqual([self.body(turn)["seat"]["turn_deg"] for turn in (0, 90, 270)], [0, 90, 270])
+        plus = dict(self.record, models={"rough": dict(self.record["models"]["rough"], seat=dict(self.record["models"]["rough"]["seat"], usb_end="+z",
+                                                                                                    box_mm={"lo": [-8.89, 0.0, -10.41], "hi": [8.89, 4.84, 11.90]}))})
+        self.assertEqual(self.body(0, plus)["seat"]["turn_deg"], 180)
+
+    def test_a_record_with_no_models_block_is_not_the_makers_and_leaves_no_decline(self):
+        without = {key: value for key, value in self.record.items() if key != "models"}
+        for record in (without, None):
+            self.assertEqual(self.body(0, record), {"made_by": None, "declines": [{"maker": "family", "reason": "the part names no family", "missing": []}]})
+        self.assertEqual(part_bodies.body_of(PARTS["LedRed5mm"], {"id": "led"}), FAMILY)
+
+    def test_a_block_that_fails_its_check_declines_with_the_reason_and_the_family_is_asked_next(self):
+        record = dict(self.record, models={"rough": dict(self.record["models"]["rough"], triangles=99)})
+        body = self.body(0, record)
+        self.assertEqual(body["made_by"], None)
+        self.assertEqual([each["maker"] for each in body["declines"]], ["stored", "family"])
+        self.assertIn("its triangles are 12", body["declines"][0]["reason"])
+
+
+class TheStoredNotesTest(unittest.TestCase):
+    STORED = {"id": "board", "body": {"made_by": "stored", "declines": [], "not_verified": [
+        {"name": "thickness_mm", "words": "board thickness", "value": 1.6, "origin": "x"},
+        {"name": "shield_height_mm", "words": "shield height", "value": 2.0, "origin": "x"},
+        {"name": "usb_socket_mm", "words": "USB socket", "value": [1, 2, 3], "origin": "x"}]}}
+
+    def test_a_stored_part_adds_what_is_not_verified_and_where_it_sits(self):
+        notes = part_bodies.body_notes([self.STORED])
+        self.assertEqual(notes, [{"words": "{parts}: board thickness, shield height and USB socket not verified.", "parts": ["board"]},
+                                 {"words": "On the board's face, as its header height is not known: {parts}.", "parts": ["board"]}])
+        for note in notes:
+            self.assertEqual(note["words"].count("{parts}"), 1)
+
+    def test_a_stored_part_with_nothing_unverified_adds_only_where_it_sits(self):
+        part = dict(self.STORED, body=dict(self.STORED["body"], not_verified=[]))
+        self.assertEqual([note["words"] for note in part_bodies.body_notes([part])], ["On the board's face, as its header height is not known: {parts}."])
 
 
 if __name__ == "__main__":

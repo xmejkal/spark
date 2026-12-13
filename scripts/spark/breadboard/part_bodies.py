@@ -4,22 +4,26 @@ giving the body, as the picture's makers give a picture (`picture_makers.Picture
 as `parts[].body` and the viewer draws the shape it names; a part that no maker answered lies flat, and `body_notes`
 says why.
 
-    body_of(part)  ->  {"made_by": "family" or None, "declines": [{maker, reason, missing}]}
-    body_notes(parts)  ->  [{"words": FLAT_WORDS, "parts": [the flat ids]}]  ([] with no flat part)
+    body_of(part, record)  ->  {"made_by": "stored", "family" or None, "declines": [{maker, reason, missing}], and for "stored" its model, seat, not_verified}
+    body_notes(parts)  ->  [{"words": FLAT_WORDS, "parts": [the flat ids]}, and a stored body's two notes]  ([] with no note)
 
-A part is the scene's part dict (`JsonScene`): its `pins` and its `family` ({id, parameters, sizes, conventions, bands}).
-`FamilyBodyMaker` answers for a part of a family in `FAMILY_BODIES` whose needed sizes are verified and fit together. It
-writes no file and reads none.
+A part is the scene's part dict (`JsonScene`): its `pins` and its `family` ({id, parameters, sizes, conventions, bands}); its
+record is the placed part's. `StoredBodyMaker` answers for a record that keeps a model (`kept_model`): the facts and the seat, never the
+file. `FamilyBodyMaker` answers for a part of a family in `FAMILY_BODIES` whose needed sizes are verified and fit together. It
+writes no file.
 """
 
 import collections
 
-from spark.breadboard import picture_makers
+from spark.breadboard import part_captions, part_shape, picture_makers
+from spark.core.result import Refusal
 from spark.design import circuit_ends
-from spark.sourcing import part_families
+from spark.sourcing import kept_model, part_families
 
-#: Value: a maker's answer: its name, as the scene's `body.made_by`.
-PartBody = collections.namedtuple("PartBody", "made_by")
+#: Value: what a maker is asked: the scene's part dict and its record (the placed part's, None for a part with none).
+BodyRequest = collections.namedtuple("BodyRequest", "part record")
+#: Value: a maker's answer: its name, as the scene's `body.made_by`, and a stored body's `model`, `seat` and `not_verified`.
+PartBody = collections.namedtuple("PartBody", "made_by model seat not_verified", defaults=(None, None, None))
 #: A maker that does not answer, as the picture's makers say it: its name, why, and the fields it lacked.
 Decline = picture_makers.Decline
 #: Service: the makers asked in their order; `first(part)` gives the first answer and every Decline before it.
@@ -32,6 +36,8 @@ LENS_COLORS = ("red", "green", "yellow", "blue", "white")
 FLAT_WORDS = "Flat, as its shape or size is not known: {parts}."
 #: The words for a part whose body the core made but this screen could not draw (its model did not load), `{parts}` once: the scene's `flat_note`.
 FLAT_NOTE = "Flat on this screen, as its model did not load: {parts}."
+#: The words that a stored body adds, `{parts}` once each: what nobody verified (`%s` is the list), and why the model sits on the board's face.
+NOT_VERIFIED_WORDS, HEADER_WORDS = "{parts}: %s not verified.", "On the board's face, as its header height is not known: {parts}."
 
 #: Value: what a family's body needs: the names of its lengths (part_shapes_3d.ts builds it from them), the pair rule they
 #: must hold and its reason, and `wrong(family)`, (reason, field) of a parameter that gives no body, else None.
@@ -69,12 +75,33 @@ def _fits_as(name, value):
 
 
 class PartBodyMaker:
-    """Strategy: one way to give a part its body. `make(part)` gives a PartBody or a Decline, and never raises."""
+    """Strategy: one way to give a part its body. `make(request)` gives a PartBody or a Decline (whose reason None says the part is not
+    this maker's: `body_of` leaves it out), and never raises."""
 
     NAME = None
 
-    def make(self, _part):
+    def make(self, _request):
         raise NotImplementedError
+
+
+class StoredBodyMaker(PartBodyMaker):
+    """Strategy: the kept 3D model of the part's record (P2037 PR 2): its facts (never the file) and its seat, the turn being the part's, the
+    frame's (`part_shape.frame_turn`) and the model's USB end's (`kept_model.MODEL_TURN`). A record with no `models` block is not its part;
+    one whose model the check refuses declines with the check's reason, and the next maker is asked."""
+
+    NAME = "stored"
+
+    def make(self, request):
+        if not kept_model.has_block(request.record):
+            return Decline(self.NAME, None, ())
+        found = kept_model.model_of(request.record)
+        if isinstance(found, Refusal):
+            return Decline(self.NAME, str(found), ())
+        facts = found[0]
+        seat = facts["seat"]
+        turn = (request.part["turn"] + part_shape.frame_turn(request.record) + kept_model.MODEL_TURN[seat["usb_end"]]) % 360
+        model = {"sha256": facts["sha256"], "bytes": facts["bytes"], "triangles": facts["triangles"], "box_mm": seat["box_mm"]}
+        return PartBody(self.NAME, model, {"turn_deg": turn, "lift_mm": 0}, facts["not_verified"])
 
 
 class FamilyBodyMaker(PartBodyMaker):
@@ -84,7 +111,8 @@ class FamilyBodyMaker(PartBodyMaker):
 
     NAME = "family"
 
-    def make(self, part):
+    def make(self, request):
+        part = request.part
         family = part.get("family") or {}
         if len(part.get("pins") or ()) < 2:
             return Decline(self.NAME, "it stands on fewer than two pins", ())
@@ -102,22 +130,40 @@ class FamilyBodyMaker(PartBodyMaker):
         return Decline(self.NAME, wrong[0], (wrong[1],)) if wrong else PartBody(self.NAME)
 
 
-#: The order the scene asks the makers in. P2037 PR 2 puts `stored` first.
-BODY_MAKERS = (FamilyBodyMaker,)
-CHAIN = BodyMakerChain([maker() for maker in BODY_MAKERS])
+#: The order the scene asks the makers in: a kept model, then the family's shape.
+BODY_MAKERS = (StoredBodyMaker, FamilyBodyMaker)
 
 
-def body_of(part):
-    """The scene's `body` of one part: the maker that answered (None for none, so the part lies flat) and every decline
-    before it, each {maker, reason, missing}."""
-    made = CHAIN.first(part)
-    return {"made_by": made.candidate.made_by if made.candidate else None,
-            "declines": [{"maker": each.maker, "reason": each.reason, "missing": list(each.missing)} for each in made.declines]}
+def default_chain():
+    """The makers of BODY_MAKERS in a chain: what `BreadboardJsonScene` asks, and `body_of` when it is given no other."""
+    return BodyMakerChain([maker() for maker in BODY_MAKERS])
+
+
+def body_of(part, record=None, chain=None):
+    """The scene's `body` of one part: the maker that answered (None for none, so the part lies flat), every decline before it, each
+    {maker, reason, missing} (a maker that said the part is not its own, with no reason, is left out), and for a stored body its
+    `model`, `seat` and `not_verified`. `record` is the placed part's; `chain` is the makers asked (`default_chain`)."""
+    made = (chain or default_chain()).first(BodyRequest(part, record))
+    candidate = made.candidate
+    body = {"made_by": candidate.made_by if candidate else None,
+            "declines": [{"maker": each.maker, "reason": each.reason, "missing": list(each.missing)} for each in made.declines if each.reason is not None]}
+    if candidate and candidate.model:
+        body.update(model=candidate.model, seat=candidate.seat, not_verified=candidate.not_verified)
+    return body
 
 
 def body_notes(parts):
-    """The scene's `body_notes`: the flat note with the ids of the parts no maker answered, the board left out (it is the
-    plate, and its own caption says when it lies flat), or [] with no flat part."""
+    """The scene's `body_notes`: the flat note with the ids of the parts no maker answered, the board left out (it is the plate, and its
+    own caption says when it lies flat); then, for the stored parts, what nobody verified of each (one note for the parts that share the
+    words) and where they sit; [] with none of these."""
     flat = [part["id"] for part in parts
             if part.get("body", {}).get("made_by") is None and part["id"] != circuit_ends.THE_BOARD]
-    return [{"words": FLAT_WORDS, "parts": flat}] if flat else []
+    notes = [{"words": FLAT_WORDS, "parts": flat}] if flat else []
+    stored = [part for part in parts if part.get("body", {}).get("made_by") == StoredBodyMaker.NAME]
+    unsaid = {}
+    for part in stored:
+        names = [item["words"] for item in part["body"].get("not_verified") or [] if isinstance(item, dict)]
+        if names:
+            unsaid.setdefault(NOT_VERIFIED_WORDS % part_captions.listed(names), []).append(part["id"])
+    notes += [{"words": words, "parts": ids} for words, ids in unsaid.items()]
+    return notes + ([{"words": HEADER_WORDS, "parts": [part["id"] for part in stored]}] if stored else [])

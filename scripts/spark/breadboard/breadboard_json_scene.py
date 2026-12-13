@@ -40,11 +40,12 @@ class BreadboardJsonScene:
     picture draws, and `picture` draws it: the sheet's own (`planned_layout.SCENE_MAKER` and its SVG renderer).
     """
 
-    def __init__(self, maker=None, picture=None):
+    def __init__(self, maker=None, picture=None, bodies=None):
         self.scene = JsonScene(lambda hole: [round_px(hole.x), round_px(hole.y)], spotlight=True, family=picture_makers.scene_family_of)
         self.maker = maker or planned_layout.SCENE_MAKER
         self.picture = picture or next(renderer for renderer in planned_layout.DRAWING_RENDERERS
                                        if isinstance(renderer, svg_diagram.SvgBreadboardDiagram))
+        self.bodies = bodies or part_bodies.default_chain()  # P2037: the makers of each part's 3D body, asked in their order
         self._made = {}
 
     def made(self, layout):
@@ -82,8 +83,8 @@ class BreadboardJsonScene:
                    "title": BREADBOARD.capitalize()}  # the make of the person's board is not known: its kind names it (P1545)
         shape = SceneLayout(layout.geometry.surface, layout.parts, layout.jumpers) if layout else None
         data = self.scene.render(surface, shape, steps, find_put_in_steps(steps) if layout else {}, all_holes)
-        for part in data["parts"] or []:  # P2037: the core picks each part's 3D body, and says why one lies flat (a stopped plan: no parts)
-            part["body"] = part_bodies.body_of(part)
+        for part, placed in zip(data["parts"] or [], layout.parts if layout else []):  # P2037: the core picks each part's 3D body from its record, and says why one lies flat (a stopped plan: no parts)
+            part["body"] = part_bodies.body_of(part, getattr(placed, "record", None), self.bodies)
         if layout:
             self._allowed(data["joins"], layout)
             past = self.made(layout).off_board_pieces()  # P2029: the pieces of each join's drawn wire past the board's edge

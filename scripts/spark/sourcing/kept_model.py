@@ -23,13 +23,19 @@ LEVEL = "rough"
 #: The seat's `centre`: the model's x and z zero is the middle of the pins.
 CENTRE = "pins-middle"
 #: The degrees that a model with its USB end at `usb_end` is turned from spark's frame, which has the USB end at +z (`part_shape.frame_turn`).
-#: PR 2a reads only its keys, to know the ends; the turn itself is used from PR 2b-1 (`StoredBodyMaker`).
+#: The seat check reads its keys, to know the ends; `StoredBodyMaker` adds the turn to the part's.
 MODEL_TURN = {"-z": 180, "+z": 0}
 _JSON_CHUNK = 0x4E4F534A  # "JSON", little-endian
 
 
 def _refused(why):
     return Refusal("the kept model is refused: " + why, sourcing_codes.MODEL_REFUSED)
+
+
+def has_block(record):
+    """Whether the record names a rough model at all: a record with none is no model's to check (`StoredBodyMaker` leaves such a part to the next maker)."""
+    models = record.get("models") if isinstance(record, dict) else None
+    return isinstance(models, dict) and LEVEL in models
 
 
 def model_of(record):
