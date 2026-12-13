@@ -1199,8 +1199,12 @@ def placed(number, milestone, status="Build", closed=False):
     return item(number, status, slice_=None, milestone=milestone, closed=closed)
 
 
-def board_of(*cards, with_map=True):
-    return [*cards, *([mapped()] if with_map else [])]
+def board_of(*cards, with_map=True, held=True):
+    """The board of `cards` and the map. With `held`, each card the map lists and `cards` lack is on it too, closed, so a
+    test names only the cards it is about."""
+    given = {card["content"]["number"] for card in cards}
+    rest = [item(n, "Done", slice_=None, closed=True) for n in (11, 15) if held and n not in given]
+    return [*cards, *rest, *([mapped()] if with_map else [])]
 
 
 class TheTagTest(unittest.TestCase):
@@ -1238,24 +1242,37 @@ class TheTagTest(unittest.TestCase):
     def test_an_open_map_card_on_no_milestone_refuses_every_tag_and_a_closed_one_does_not(self):
         base = placed(50, "v0.12.0 A")
         said = self.said("v0.12.0", base, item(15, "Build", slice_="v0.11 X"))
-        self.assertEqual(said, ["refactor card #15 P15 — x of the map #2928 is on no milestone"])
+        self.assertEqual(said, ["refactor card #15 P15 — x of the map #2928 is on no milestone that starts with a version"])
         self.assertEqual(self.said("v0.12.0", base, item(15, "Build", slice_=None, closed=True), item(11, "Done", slice_=None)), [])
 
     def test_a_slice_is_never_read(self):
         # a card on a slice that looks like the tag, with no milestone, counts only by rule (b), never by rule (a)
         said = self.said("v0.12.0", placed(50, "v0.12.0 A"), item(11, "Build", slice_="v0.12.0 The board turns"))
-        self.assertEqual(said, ["refactor card #11 P11 — x of the map #2928 is on no milestone"])
+        self.assertEqual(said, ["refactor card #11 P11 — x of the map #2928 is on no milestone that starts with a version"])
 
     def test_a_number_in_the_maps_prose_or_inside_a_line_is_no_map_card(self):
-        self.assertEqual(check_backlog.refactor_cards(board_of()), {11, 12, 15})
+        # P2069 review: a ticked line (#12) is a card the map marks done, so only the open lines are read
+        self.assertEqual(check_backlog.refactor_cards(board_of()), {11, 15})
         self.assertEqual(self.said("v0.12.0", placed(50, "v0.12.0 A"), placed(99, "v0.12.0 A"), placed(13, "v0.12.0 A")), [])
+
+    def test_a_map_card_on_a_milestone_that_starts_with_no_version_refuses_every_tag(self):
+        # the PR review: such a card would escape both rules, so it counts as a card on no milestone (rule b)
+        said = self.said("v0.12.0", placed(50, "v0.12.0 A"), placed(11, "Later stuff"), placed(15, "v0.12.0: x"))
+        self.assertEqual(said, ["refactor card #11 P11 — x of the map #2928 is on no milestone that starts with a version",
+                                "refactor card #15 P15 — x of the map #2928 is on no milestone that starts with a version"])
+
+    def test_a_map_card_the_board_does_not_hold_refuses_the_tag(self):
+        # the PR review: a card the board does not hold cannot be read, so the tag waits until it is back or its line is ticked
+        said = self.said("v0.12.0", placed(50, "v0.12.0 A"), placed(11, "v0.13.0 B"), held=False)
+        self.assertEqual(said, ["refactor card #15 of the map #2928 is not on the board, so the tag cannot be checked — put it back on "
+                                "the board, or tick its line in the map when it is done"])
 
     def test_no_map_on_the_board_is_unread(self):
         with self.assertRaises(check_backlog.MapUnread):
             self.said("v0.12.0", placed(50, "v0.12.0 A"), with_map=False)
 
     def test_a_tag_that_is_no_version_or_names_no_release_is_refused(self):
-        for tag in ("v0.12", "0.12.0", "v0.12.0-rc1", "v9.9.9"):
+        for tag in ("v0.12", "0.12.0", "v0.12.0-rc1", "v9.9.9", ""):
             with self.subTest(tag=tag):
                 self.assertEqual(self.said(tag, placed(50, "v0.12.0 A")), ["no milestone of the board starts with %s — the tag names no release" % tag])
 

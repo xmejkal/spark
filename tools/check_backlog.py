@@ -99,14 +99,18 @@ RELEASE_HOLDS = ('the slice "%s" holds %d card(s) the PO did not pick (%s) — m
 #: The refactoring map (P2065), a card whose body lists the refactor cards as task lines. `--tag` refuses a release tag
 #: while one of them is open (P2069 #2933; the PO, 2026-12-13, on #2918: "Yes, refuse", "Number in run order").
 REFACTOR_MAP = 2928
-#: A map line, `- [ ] #899 P671 …`: its first number is the card. A number in the map's prose is not read.
-MAP_LINE = re.compile(r"^- \[[ xX]\] #(\d+)", re.M)
+#: A map line not ticked, `- [ ] #899 P671 …`: its first number is the card. A ticked line, `- [x]`, is a card the map
+#: marks done, and a number in the map's prose is not read.
+MAP_LINE = re.compile(r"^- \[ \] #(\d+)", re.M)
 #: A release tag, or the first word of a milestone's title (`v0.11.1 No wrong board passes`): three whole numbers.
 VERSION = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
 #: What `--tag` says of a map card that holds the tag (rule a: on the tag's milestone or an earlier one), of one on no
-#: milestone (rule b), and of a tag no milestone of the board names.
+#: milestone or on one that starts with no version (rule b), of one the board does not hold, and of a tag no milestone
+#: of the board names.
 TAG_HOLDS = "refactor card %s of the map #%d is open on %s"
-MAP_CARD_UNPLACED = "refactor card %s of the map #%d is on no milestone"
+MAP_CARD_UNPLACED = "refactor card %s of the map #%d is on no milestone that starts with a version"
+MAP_CARD_MISSING = ("refactor card #%d of the map #%d is not on the board, so the tag cannot be checked — put it back on "
+                    "the board, or tick its line in the map when it is done")
 TAG_NO_RELEASE = "no milestone of the board starts with %s — the tag names no release"
 IN_FLIGHT = ("Discovery", "Design", "Build", "Review")
 #: From the commitment on (Ready, Build, Review) a card carries its Needed by and slice; in Idea, Discovery and Design
@@ -373,20 +377,23 @@ def tag_problems(items, tag):
     """
     The sentences that refuse release tag `tag` (P2069), from milestones only, never a slice: rule (a), an open map card
     on the milestone whose first word is the tag, or on an earlier one by version; rule (b), any open map card on no
-    milestone. One sentence says so when no milestone starts with the tag, or the tag is no version. MapUnread passes up.
+    milestone, or on one whose first word is no version. A map card the board does not hold refuses too, since it
+    cannot be read. One sentence says so when no milestone starts with the tag, or the tag is no version. MapUnread
+    passes up.
     """
     firsts = {(e.get("milestone") or "").split(" ")[0] for e in items}
     if version_of(tag) is None or tag not in firsts:
         return [TAG_NO_RELEASE % tag]
     mapped = refactor_cards(items)
-    said = []
+    held = {entry["content"].get("number") for entry in items if entry["content"].get("repo") == TITLE}
+    said = [MAP_CARD_MISSING % (number, REFACTOR_MAP) for number in sorted(mapped - held)]
     for entry in items:
         if entry["content"].get("number") not in mapped or entry["content"].get("repo") != TITLE or not is_open(entry):
             continue
         word = (entry.get("milestone") or "").split(" ")[0]
-        if not entry.get("milestone"):
+        if version_of(word) is None:
             said.append(MAP_CARD_UNPLACED % (_name(entry), REFACTOR_MAP))
-        elif (version_of(word) or (1 << 30,)) <= version_of(tag):
+        elif version_of(word) <= version_of(tag):
             said.append(TAG_HOLDS % (_name(entry), REFACTOR_MAP, word))
     return said
 
@@ -468,7 +475,7 @@ def cost_line(spent, who="backlog"):
 #: KNOWN, so the help cannot drift from the numbers the gate holds a board to or the stages it knows.
 CHECKS = """\
 The pre-push gate over the two GitHub Projects boards, spark's and the bin's, read through the
-PO's own gh login. tools/check_commit.py runs it at every push; it takes no arguments.
+PO's own gh login. tools/check_commit.py runs it at every push, with no arguments.
 `--tag vX.Y.Z` asks about one release tag instead (P2069, tools/pre-push runs it for each pushed tag).
 
 It fails on:
@@ -494,8 +501,9 @@ It fails on:
 
 `--tag vX.Y.Z` reads the board once and refuses the tag while an open refactor card of the map #%(map)d (a
 task line `- [ ] #N` of its body) is on the milestone whose title starts with the tag, or on an earlier
-milestone by version, or is on no milestone; and while no milestone starts with the tag. Slices are
-not read.
+milestone by version, or is on no milestone (or on one that starts with no version), or is not on
+the board; and while no milestone starts with the tag. A ticked line of the map is a card done. Slices
+are not read.
 
 The stages it knows: %(known)s. A card in any other stage
 is could-not-run naming it, and nothing is judged; a card with no Status is in Idea, and said. The
@@ -523,7 +531,7 @@ exit codes:
 
 
 def _parser():
-    """The gate's command line: no arguments; `--help` says what it checks and what its exit codes mean, and asks gh nothing."""
+    """The gate's command line: no arguments for the gate, or `--tag NAME`; `--help` says what it checks and what its exit codes mean, and asks gh nothing."""
     parser = argparse.ArgumentParser(
         prog="check_backlog.py", formatter_class=argparse.RawDescriptionHelpFormatter,
         description=CHECKS % {"release": RELEASE_SLICE, "picked": textwrap.fill(", ".join("#%d" % n for n in sorted(RELEASE_CARDS)), 92, subsequent_indent="    "),
@@ -579,7 +587,7 @@ def main(argv=()):
     line comes last, on every run that got an answer (P1987).
     """
     args = _parser().parse_args(list(argv))
-    if args.tag:
+    if args.tag is not None:  # an empty tag is a tag that names no release, never the plain gate
         code, lines, spent = _tag_gate(args.tag)
     else:
         code, lines, _whole, spent = _gate()

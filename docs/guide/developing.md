@@ -195,7 +195,8 @@ python3 tools/board.py move '<card>' Build --dry-run
 `--tag vX.Y.Z` ([P2069](https://github.com/xmejkal/spark/issues/2933)) asks about a release tag instead of the limits. It reads
 the board once and refuses the tag (exit 1) while an open refactor card of [the map #2928](https://github.com/xmejkal/spark/issues/2928)
 (a task line `- [ ] #N` of its body) is on the milestone whose title starts with the tag, or on an earlier one by version, or is on
-no milestone; a tag that no milestone starts with, and a board it could not read, exit 1 too (the tag waits). Exit 0 means the tag
+no milestone (or on one whose title starts with no version), or is not on the board. A ticked line, `- [x]`, is a card the map marks
+done. A tag that no milestone starts with, and a board it could not read, exit 1 too (the tag waits). Exit 0 means the tag
 may go. `tools/pre-push` runs it for each pushed `refs/tags/v*`; `gh release create` makes its tag on GitHub with no push, so run it
 by hand first.
 
