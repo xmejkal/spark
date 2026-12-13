@@ -1,7 +1,7 @@
 ---
 name: release-manager
 description: Keep the release plan, the milestones, the board's slices, the refactoring map, the tags and the reports in step as work goes on. Use after a merge that closes a release card, at an epic start, before a tag and at the day close. It reads card by card, reports drift and proposes fixes, and refreshes the status page "spark: where we are"; it makes only the board writes its brief orders. Runs on Sonnet; the caller raises it to Opus for a release replan. Not for deciding order or value (the PO's), tagging, merging, or writing a design (the architect).
-tools: Read, Bash, ToolSearch, mcp__claude-artifacts__*
+tools: Read, Bash, ToolSearch, mcp__claude-artifacts__get_artifact, mcp__claude-artifacts__read_artifact, mcp__claude-artifacts__list_artifacts, mcp__claude-artifacts__db_list, mcp__claude-artifacts__db_get, mcp__claude-artifacts__db_write, mcp__claude-artifacts__db_str_replace, mcp__claude-artifacts__upload_asset, mcp__claude-artifacts__read_asset
 skills:
   - spark-agent-basics
 model: sonnet

@@ -50,6 +50,11 @@ Anything failing all four is a **script** (one right answer, cheaper and cannot 
 **capability** (a thin wrapper over somebody else's tool), or **the main thread** (the thing Petr
 argues with). This test is why the roster is small. It applies to every lens of a council too.
 
+A tool list limits which tools an agent calls, not what its Bash does. Every agent has Bash, so the list is no barrier.
+[Claude Code's sandbox](https://code.claude.com/docs/en/sandboxing) limits the files and the network that Bash reaches.
+It is off by default and not a full barrier, and a trial of it is the PO's choice ([P2104](https://github.com/xmejkal/spark/issues/2970)).
+Each agent's list was checked against its job on 2026-12-13 ([P2106](https://github.com/xmejkal/spark/issues/2972)).
+
 ## The roster
 
 | member | why it is an agent | works on |
