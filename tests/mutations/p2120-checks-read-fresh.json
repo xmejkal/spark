@@ -1,0 +1,56 @@
+[
+ {
+  "file": "scripts/spark/design/built_circuit.py",
+  "name": "build_refusal gives None for a refusal of read_built",
+  "find": "        return Refusal(str(refused), refused.code)",
+  "replace": "        return None"
+ },
+ {
+  "file": "scripts/spark/design/built_circuit.py",
+  "name": "build_refusal looks for requirements.json one folder too low",
+  "find": "    requirements = circuit_path.parents[2] / board_records.REQUIREMENTS_NAME",
+  "replace": "    requirements = circuit_path.parents[1] / board_records.REQUIREMENTS_NAME"
+ },
+ {
+  "file": "scripts/spark/design/built_circuit.py",
+  "name": "build_refusal no longer gives None for a missing circuit",
+  "find": "    if not circuit_path.is_file() or circuit_path.parent.parent.name != \"dist\":",
+  "replace": "    if circuit_path.parent.parent.name != \"dist\":"
+ },
+ {
+  "file": "scripts/spark/checks/check.py",
+  "name": "every_check never asks for the build's refusal",
+  "find": "(refusal := built_circuit.build_refusal(inputs[\"circuit\"]))",
+  "replace": "(refusal := None)"
+ },
+ {
+  "file": "scripts/spark/checks/check_design.py",
+  "name": "a refused build is told with the code of an unusable project again",
+  "find": "Finding.of(COULD_NOT_RUN, None, said[\"reason\"].code, str(said[\"reason\"]))",
+  "replace": "Finding.of(COULD_NOT_RUN, None, check_codes.PROJECT_UNUSABLE, str(said[\"reason\"]))"
+ },
+ {
+  "file": "scripts/spark/checks/physics_check.py",
+  "name": "check_physics reads a stale build",
+  "find": "    if stale := built_circuit.build_refusal(circuit_path):  # P2120; shortcut: until P2064 #2927 makes this an Operation",
+  "replace": "    if False:  # P2120; shortcut: until P2064 #2927 makes this an Operation"
+ },
+ {
+  "file": "scripts/spark/checks/build_check.py",
+  "name": "check_footprints reads a stale build",
+  "find": "    return path, built_circuit.build_refusal(path)  # P2120; shortcut: until P2064 #2927 makes this an Operation",
+  "replace": "    return path, None  # P2120; shortcut: until P2064 #2927 makes this an Operation"
+ },
+ {
+  "file": "scripts/spark/checks/rules_check.py",
+  "name": "compare_design reads a stale build",
+  "find": "    if stale := built_circuit.build_refusal(circuit_path):  # P2120; shortcut: until P2064 #2927 makes this an Operation",
+  "replace": "    if False:  # P2120; shortcut: until P2064 #2927 makes this an Operation"
+ },
+ {
+  "file": "scripts/check_bom.py",
+  "name": "check_bom reads a stale build",
+  "find": "    if args.circuit and (stale := built_circuit.build_refusal(args.circuit)):  # P2120; shortcut: until P2064 #2927 makes this an Operation",
+  "replace": "    if False:  # P2120; shortcut: until P2064 #2927 makes this an Operation"
+ }
+]
