@@ -162,7 +162,7 @@ def body_notes(parts):
     stored = [part for part in parts if part.get("body", {}).get("made_by") == StoredBodyMaker.NAME]
     unsaid = {}
     for part in stored:
-        names = [item["words"] for item in part["body"].get("not_verified") or [] if isinstance(item, dict)]
+        names = [item["words"] for item in part["body"].get("not_verified") or []]
         if names:
             unsaid.setdefault(NOT_VERIFIED_WORDS % part_captions.listed(names), []).append(part["id"])
     notes += [{"words": words, "parts": ids} for words, ids in unsaid.items()]

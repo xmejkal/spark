@@ -35,17 +35,15 @@ def _refused(why):
 def has_block(record):
     """Whether the record names a rough model at all: a record with none is no model's to check (`StoredBodyMaker` leaves such a part to the next maker)."""
     models = record.get("models") if isinstance(record, dict) else None
-    return isinstance(models, dict) and LEVEL in models
+    return isinstance(models, dict) and isinstance(models.get(LEVEL), dict)
 
 
 def model_of(record):
     """(the facts, the bytes) of the record's kept model, or a Refusal. The facts: sha256, bytes (the count), triangles, seat,
     not_verified, made_by and credit. Never raises for a record or a file that is broken."""
-    record = record if isinstance(record, dict) else {}
-    models = record.get("models") if isinstance(record.get("models"), dict) else {}
-    block = models.get(LEVEL)
-    if not isinstance(block, dict):
+    if not has_block(record):
         return _refused("the record has no models.%s block" % LEVEL)
+    block = record["models"][LEVEL]
     documents = record.get("documents")
     data, why = kept_document.read(documents, block.get("document"), (lambda: store.place("sources"),), MODEL_MAX_BYTES)
     if data is None:
@@ -61,8 +59,22 @@ def model_of(record):
     why = _seat_problem(seat, sha, record.get("physical"))
     if why:
         return _refused(why)
-    return {"sha256": sha, "bytes": len(data), "triangles": triangles, "seat": seat, "not_verified": block.get("not_verified") or [],
+    unsaid = block.get("not_verified") or []
+    why = _not_verified_problem(unsaid)
+    if why:
+        return _refused(why)
+    return {"sha256": sha, "bytes": len(data), "triangles": triangles, "seat": seat, "not_verified": unsaid,
             "made_by": block.get("made_by"), "credit": block.get("credit")}, data
+
+
+def _not_verified_problem(items):
+    """The reason `not_verified` is no list of {name, words, origin, value}, the scene's form (surface_kind `_BODY`), or None."""
+    if not isinstance(items, list):
+        return "its not_verified is not a list"
+    for item in items:
+        if not (isinstance(item, dict) and "value" in item and all(isinstance(item.get(key), str) for key in ("name", "words", "origin"))):
+            return "an item of its not_verified lacks a name, words, value or origin (each text but the value)"
+    return None
 
 
 def _glb(data):

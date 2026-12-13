@@ -509,6 +509,22 @@ class TheStoredBodyTest(unittest.TestCase):
         self.assertIn("differs", str(refused.exception))
         self.assertIn("build again in the project folder: `check_spine.py requirements.json --keep .`", str(refused.exception))
 
+    def test_a_part_gets_its_own_record_by_id_whatever_the_order_of_the_layout(self):
+        project, store = copied("button-light-xiao"), tempfile.mkdtemp()
+        made_up_glb.keep_model(project, store)
+        with mock.patch.dict(os.environ, {"SPARK_HOME": store}):
+            kind = BreadboardSurfaceKind()
+            read = kind.read(project, BREADBOARD_REF)
+            plan = kind.plan(project, read)
+            parts = list(plan.layout.parts)
+            reversed_plan = plan._replace(layout=plan.layout._replace(parts=parts[::-1])) if hasattr(plan.layout, "_replace") else None
+            if reversed_plan is None:
+                self.skipTest("the layout is no namedtuple")
+            scene = kind.scene(read, reversed_plan, False, True)
+        made = {part["id"]: part["body"]["made_by"] for part in scene["parts"]}
+        self.assertEqual(made["board"], "stored")
+        self.assertNotIn("stored", [by for part_id, by in made.items() if part_id != "board"])
+
     def test_a_board_that_keeps_none_is_not_stored(self):
         scene, _, _ = shown(copied("button-light-xiao"), svg=True)
         self.assertNotIn("stored", [part["body"]["made_by"] for part in scene["parts"]])

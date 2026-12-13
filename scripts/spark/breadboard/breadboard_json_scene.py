@@ -83,8 +83,9 @@ class BreadboardJsonScene:
                    "title": BREADBOARD.capitalize()}  # the make of the person's board is not known: its kind names it (P1545)
         shape = SceneLayout(layout.geometry.surface, layout.parts, layout.jumpers) if layout else None
         data = self.scene.render(surface, shape, steps, find_put_in_steps(steps) if layout else {}, all_holes)
-        for part, placed in zip(data["parts"] or [], layout.parts if layout else []):  # P2037: the core picks each part's 3D body from its record, and says why one lies flat (a stopped plan: no parts)
-            part["body"] = part_bodies.body_of(part, getattr(placed, "record", None), self.bodies)
+        records = {placed.id: placed.record for placed in layout.parts} if layout else {}  # by id, never by position: a part never gets another's model
+        for part in data["parts"] or []:  # P2037: the core picks each part's 3D body from its record, and says why one lies flat (a stopped plan: no parts)
+            part["body"] = part_bodies.body_of(part, records.get(part["id"]), self.bodies)
         if layout:
             self._allowed(data["joins"], layout)
             past = self.made(layout).off_board_pieces()  # P2029: the pieces of each join's drawn wire past the board's edge
