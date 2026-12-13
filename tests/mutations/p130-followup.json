@@ -8,8 +8,8 @@
  {
   "file": "scripts/spark/firmware/scenario_run.py",
   "name": "the token's name is hard-coded, so the tool entry's account_env is ignored",
-  "find": "token = simulator.entry.get(\"account_env\", \"WOKWI_CLI_TOKEN\")\n",
-  "replace": "token = \"WOKWI_CLI_TOKEN\"\n"
+  "find": "    return simulator.entry.get(\"account_env\", DEFAULT_ACCOUNT_VARIABLE)\n",
+  "replace": "    return DEFAULT_ACCOUNT_VARIABLE\n"
  },
  {
   "file": "scripts/spark/firmware/scenario_run.py",
