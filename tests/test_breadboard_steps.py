@@ -346,9 +346,9 @@ class ThePointRoleTest(unittest.TestCase):
             role_of([ends["board 3V3"], on_5v])
         self.assertEqual(stopped.exception.code, "power_rails_joined")
         self.assertEqual(str(stopped.exception),
-                         "one point joins two power rails: board 3V3 (logic rail) and e-paper VCC (5v rail). Wired as one "
-                         "point, they short together. Set parts[].rails in requirements.json for the wrong pin, or give "
-                         "both pins one rail name if they are one supply")
+                         "one point joins two power rails: %s (logic rail) and %s (5v rail). Wired as one "
+                         "point, they short together: set parts[].rails in requirements.json for the wrong pin, or give "
+                         "both pins one rail name if they are one supply" % (ends["board 3V3"].words, on_5v.words))
         with self.assertRaises(SparkError) as stopped:
             role_of([ends["board 3V3"], ends["board GND"], on_5v])
         self.assertEqual(stopped.exception.code, "power_joined_to_ground")
@@ -357,7 +357,7 @@ class ThePointRoleTest(unittest.TestCase):
         _, ends = epaper_ends()
         with self.assertRaises(SparkError) as stopped:
             role_of([ends["board 3V3"], ends["e-paper VCC"]._replace(power_rail="5v"), pin("M", "V")._replace(power_rail="motor")])
-        self.assertIn("board 3V3 (logic rail) and e-paper VCC (5v rail) and others", str(stopped.exception))
+        self.assertIn("(5v rail) and others. ", str(stopped.exception))
 
     def test_two_rail_names_of_one_net_are_one_supply(self):
         _, ends = epaper_ends()

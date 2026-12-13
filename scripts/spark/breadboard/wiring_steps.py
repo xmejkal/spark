@@ -22,7 +22,7 @@ import collections
 from spark.records import board_pads
 from spark.breadboard import breadboard_codes
 from spark.core.errors import SparkError
-from spark.design import circuit_ends
+from spark.design import circuit_ends, power_rails
 from spark.design.circuit_ends import BOARD, PART, RESISTOR, THE_BOARD, CircuitEnds, ends_of, natural_key, off_board_supplies, points
 
 # The same objects, until N-K (P1386) renames their callers.
@@ -35,8 +35,6 @@ ANCHOR_ORDER = (PART, RESISTOR, BOARD)
 
 #: What a point's jumpers carry, read from the ends' rails (P947): power, ground, a signal, or not known.
 POWER, GROUND, SIGNAL, UNKNOWN = "power", "ground", "signal", "unknown"
-#: The rail a record gives every ground pin.
-GROUND_RAIL = "ground"
 #: One connection point: its ends (the board's first), the supply from off the board on it, and whether it goes on a rail.
 StepPoint = collections.namedtuple("StepPoint", "ends supply rail")
 #: One step: its words, and the two diagram names it joins (None for a step that only places something).
@@ -136,26 +134,44 @@ def anchor_for(point):
     return RowAnchor(next(end for kind in ANCHOR_ORDER for end in point.ends if end.kind == kind))
 
 
-def refuse_power_joined_to_ground(ends):
-    """Raise a SparkError (`power_joined_to_ground`) naming both ends, and what to do next, when one point has an end on the ground rail and an
-    end on another rail: wired as one point, it shorts that supply."""
-    ground = [end for end in ends if end.power_rail == GROUND_RAIL]
-    powered = [end for end in ends if end.power_rail and end.power_rail != GROUND_RAIL]
+def is_ground(end):
+    """Whether an end's rail is a ground net, as the generator reads it (`power_rails.GROUND_NETS`): `gnd` is ground."""
+    return power_rails.net_name_for_rail(end.power_rail) in power_rails.GROUND_NETS
+
+
+def refuse_shorted_rails(ends):
+    """Raise a SparkError naming both ends, and what to do next, when one point would short two supplies: an end on
+    a ground rail and an end on another rail (`power_joined_to_ground`), or ends on two power rails that name two nets
+    (`power_rails_joined`; `logic` and `v33` name one net, `power_rails.net_name_for_rail`, so they are one supply)."""
+    ground = [end for end in ends if is_ground(end)]
+    powered = [end for end in ends if end.power_rail and not is_ground(end)]
     if ground and powered:
         raise SparkError("one point joins the ground pin %s and the pin %s on the %s rail: wired as one point, it shorts that supply. "
                          "Decide which of the two is wrong, the ground pin or the other, and correct that pin's rail in its record",
                          ground[0].words, powered[0].words, powered[0].power_rail,
                          code=breadboard_codes.POWER_JOINED_TO_GROUND)
+    others = [end for end in powered if net_of(end) != net_of(powered[0])]
+    if others:
+        raise SparkError("one point joins two power rails: %s (%s rail) and %s (%s rail)%s. Wired as one point, they short "
+                         "together: " + breadboard_codes.POWER_RAILS_JOINED.fix,
+                         powered[0].words, powered[0].power_rail, others[0].words, others[0].power_rail,
+                         " and others" if len({net_of(end) for end in powered}) > 2 else "",
+                         code=breadboard_codes.POWER_RAILS_JOINED)
+
+
+def net_of(end):
+    """The net an end's rail names (`power_rails.net_name_for_rail`)."""
+    return power_rails.net_name_for_rail(end.power_rail)
 
 
 def role_of(ends):
-    """What a point carries, from its ends' rails: ground when one end is on the ground rail, power when one is on
-    another rail, not known when no rail is and a record says nothing of an end, else a signal. A point with a ground end and
-    a power end is refused (`refuse_power_joined_to_ground`)."""
-    refuse_power_joined_to_ground(ends)
-    rails = [end.power_rail for end in ends]
-    if GROUND_RAIL in rails:
+    """What a point carries, from its ends' rails: ground when one end is on a ground rail, power when one is on
+    another rail, not known when no rail is and a record says nothing of an end, else a signal. A point that joins
+    ground and power, or two power rails of two nets, is refused (`refuse_shorted_rails`)."""
+    refuse_shorted_rails(ends)
+    if any(is_ground(end) for end in ends):
         return GROUND
+    rails = [end.power_rail for end in ends]
     if any(rails):
         return POWER
     return UNKNOWN if None in rails else SIGNAL

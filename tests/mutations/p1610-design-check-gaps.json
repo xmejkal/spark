@@ -20,7 +20,7 @@
  {
   "file": "scripts/spark/breadboard/wiring_steps.py",
   "name": "role_of does not refuse",
-  "find": "    refuse_power_joined_to_ground(ends)\n",
+  "find": "    refuse_shorted_rails(ends)\n",
   "replace": ""
  },
  {

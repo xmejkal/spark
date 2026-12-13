@@ -1,5 +1,5 @@
 [
- {"file": "scripts/spark/breadboard/wiring_steps.py", "name": "P947: ground and power swapped", "find": "    if GROUND_RAIL in rails:\n        return GROUND\n    if any(rails):\n        return POWER", "replace": "    if GROUND_RAIL in rails:\n        return POWER\n    if any(rails):\n        return GROUND"},
+ {"file": "scripts/spark/breadboard/wiring_steps.py", "name": "P947: ground and power swapped", "find": "        return GROUND\n    rails = [end.power_rail for end in ends]\n    if any(rails):\n        return POWER", "replace": "        return POWER\n    rails = [end.power_rail for end in ends]\n    if any(rails):\n        return GROUND"},
  {"file": "scripts/spark/breadboard/wiring_steps.py", "name": "P947: an end the records say nothing of is a signal", "find": "    return UNKNOWN if None in rails else SIGNAL", "replace": "    return SIGNAL"},
  {"file": "scripts/spark/design/circuit_ends.py", "name": "P947: the board pad's rail is not read", "find": "    found = next((name for name in list(port.get(\"port_hints\") or []) + [pad] if name in power_pads), None)", "replace": "    found = None"},
  {"file": "scripts/spark/design/circuit_ends.py", "name": "P947: a part pin's rail is not read", "find": "    entry = next((one for one in power if isinstance(one, dict) and one.get(\"pin\") == pin), None)", "replace": "    entry = None"},
