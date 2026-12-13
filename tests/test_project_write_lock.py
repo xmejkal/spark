@@ -5,7 +5,9 @@ run that writes a project it names, so the CLI, stdio, `--http` and `--web` refu
     python3 -m unittest tests.test_project_write_lock
 """
 
+import contextlib
 import errno
+import io
 import os
 import shutil
 import subprocess
@@ -23,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 
+import breadboard  # noqa: E402
 from spark.core.cli import DEFAULT_RUN, run_operation  # noqa: E402
 from spark.core.codes import WRITE_RUNNING  # noqa: E402
 from spark.core.follow_up import FollowUp  # noqa: E402
@@ -220,6 +223,23 @@ class FollowUpUnderLockTest(Held):
         run_operation(Writer(), {"project": str(self.project)}, None, lambda effects, reporter: None,
                       DEFAULT_RUN._replace(follow_up=probe))
         self.assertEqual(probe.taken, [False])
+
+
+class BreadboardTest(Held):
+    """P1909: breadboard.py holds the write lock of the sheet's folder."""
+
+    def test_breadboard_py_is_refused_while_another_process_writes_the_sheets_folder(self):
+        other = Path(self.temp.name) / "other"
+        shutil.copytree(GOLDEN, other)
+        self.child()
+        before = (tree_of(self.project), tree_of(other))
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, {"SPARK_HOME": self.temp.name + "/store"}), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = breadboard.main([str(other / "requirements.json"), "--out", str(self.project / "breadboard.md")])
+        self.assertEqual(code, 2, err.getvalue())
+        self.assertIn("still running on this project", err.getvalue())
+        self.assertIn("fix: wait", err.getvalue())
+        self.assertEqual((tree_of(self.project), tree_of(other)), before)
 
 
 class PermissionDeniedTest(Held):
