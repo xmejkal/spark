@@ -170,8 +170,8 @@ class InitProject(Operation):
             return answers
         try:
             reply = RepliesStore(given["replies"]).load().get(NAME_KEY) if given.get("replies") else None
-        except SparkError as refusal:  # a replies file that cannot be read: the refusal's finding and its line, as every refusal here
-            return refused_answer(refusal)
+        except SparkError as refusal:  # a replies file that cannot be read: its finding, and the core's refusal line with its fix (P913)
+            return refused_answer(refusal)._replace(diagnostics=[PastedLine("%s (%s); fix: %s" % (refusal, refusal.code, refusal.fix))])
         if reply is not None and isinstance(reply.value, str) and reply.value.strip():
             return dict(answers or {}, name=reply.value.strip())
         path = Path(given["replies"]) if given.get("replies") else RepliesStore.for_project(project).path

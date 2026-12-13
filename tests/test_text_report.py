@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from fakes import Stream  # noqa: E402
 from spark.core import outcomes  # noqa: E402
-from spark.core.renderers import PERSON_FIRST_MESSAGE, PlainPainter, RichPainter, TextReport, painter_for  # noqa: E402
+from spark.core.renderers import PlainPainter, RichPainter, TextReport, painter_for  # noqa: E402
 from spark.core.result import MARK_OK, MARK_STOP, MARK_UNCHECKED, MARK_WARNING, Finding, Headline, NextStep, OperationResult  # noqa: E402
 from spark.core.text_style import PLAIN, TextStyle, text_style_of  # noqa: E402
 from suite_runs import needs_rich  # noqa: E402
@@ -131,8 +131,7 @@ class TheLayoutTest(unittest.TestCase):
         plain_step = TextReport.render(a_result(steps=[STEP._replace(needs_yes=False, env=None)]), PLAIN, "look").split("\n")
         self.assertEqual(plain_step[-3:], ["  Next:", "    why: erases ALL of the flash", "    %s --project /p --token ab12-cd34" % DEPLOY])
         person = TextReport.render(a_result(steps=[STEP._replace(needs_yes=False, needs_person="the person")]), PLAIN, "look")
-        self.assertIn("\n  Next:%s\n" % PERSON_FIRST_MESSAGE, person)
-        self.assertEqual(PERSON_FIRST_MESSAGE, " you first, as its why says.")
+        self.assertIn("\n  Next: you first, as its why says.\n", person)
 
     def test_the_blocker_comes_first_and_next_points_at_its_section(self):
         # the review of #1549: refuter 1 (an unknown field with no token) and SF2 (a stop points at Problems)

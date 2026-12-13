@@ -1357,7 +1357,8 @@ class AMissingRepliesFileIsRefusedWithItsLineTest(unittest.TestCase):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = init_project.main(["--project", str(root), "--replies", str(missing), "--json"])
-        self.assertEqual((code, json.loads(out.getvalue())["unchecked"][0]["code"], str(missing) in err.getvalue()), (2, "bad_argument", True), err.getvalue())
+        self.assertEqual((code, json.loads(out.getvalue())["unchecked"][0]["code"], err.getvalue().count("\n"), str(missing) in err.getvalue(), "(bad_argument); fix: " in err.getvalue()),
+                         (2, "bad_argument", 1, True, True), err.getvalue())
 
 # --- end MVP ---
 

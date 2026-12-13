@@ -235,7 +235,7 @@ def _guarded_result(operation, values, outside, build_outside, reporter):
         try:
             world = outside or build_outside(operation.effects_of(values), reporter)
         except SparkError as refused:  # P913: the build's views print no finding for it, so stderr says it, as for the lock
-            return _refused_result(refused)._replace(diagnostics=added + [_refusal_line(refused)])
+            return _refused_result(refused)._replace(diagnostics=[_refusal_line(refused)])
         result = operation.run(**values, outside=world if world is None else world._replace(add_diagnostics=added.extend))
     except SparkError as refused:
         result = _refused_result(refused)
