@@ -20,3 +20,4 @@ Card: [P2117 #2990](https://github.com/xmejkal/spark/issues/2990). This file hol
 | 14 | the suite_temp test repeats the baseline check | lens 6 | acted | the test is dropped; the reason stays in the docs |
 | 15 | the docs line names `enterContext` and puts the instruction last | lens 7 | acted | the instruction is first, `clear=True` only for a bare environment; `enterContext` is dropped because README.md:105 says Python 3.9 or newer and it needs 3.11 |
 | 16 | the constant `ENVIRON_WRITES` | lens 8 | acted | `ENVIRON_WRITING_METHODS`; the row anchors follow |
+| 17 | after the merge of main, `tests/suite_temp.py` holds a second process-wide write, `XDG_CACHE_HOME` (P2031 #2883), and T6 refused it | merge | acted | the entry is 2, and the docs name both writes and their reasons |

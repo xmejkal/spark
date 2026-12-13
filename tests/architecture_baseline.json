@@ -176,7 +176,7 @@
 "T2:tests/test_tools.py:mock.patch": 44,
 "T4:scripts/spark/records/store.py:sys.modules": 2,
 "T6:tests/fakes.py:os.environ": 3,
-"T6:tests/suite_temp.py:os.environ": 1,
+"T6:tests/suite_temp.py:os.environ": 2,
 "T6:tests/test_board.py:os.environ": 1,
 "T6:tests/test_check_spine.py:os.environ": 2,
 "T6:tests/test_clean_install.py:os.environ": 1,
