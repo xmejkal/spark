@@ -30,7 +30,7 @@ from spark.layout.surface import Hole  # noqa: E402
 DATA = ROOT / "tests" / "data" / "breadboard"
 #: The walk's fixture and those of the golden sheets with a picture (the rebuild's runs as its golden only), and the
 #: wake-button, whose states P1351 measured.
-FIXTURES = ("walk-c6", "button-light-xiao", "button-light", "epaper", "wake-button")
+FIXTURES = ("walk-c6-routes", "button-light-xiao", "button-light", "epaper", "wake-button")
 #: The two axes of a run, as the router names them.
 HORIZONTAL, VERTICAL = "h", "v"
 NS = {"svg": "http://www.w3.org/2000/svg"}
@@ -216,7 +216,7 @@ class TheRoutesTest(unittest.TestCase):
         # power and ground go through the rails, so the five rail wires (3, 4, 5, 8, 9) keep the rules and the four
         # dashed are signals (they were 7, 8, 9 and 11 of 9, now 6, 7, 10 and 11 of 11)
         # P1351: the estimate's ties put wire 6 on 4 bends, so 3 are dashed
-        _, _, routing = self.routed["walk-c6"]
+        _, _, routing = self.routed["walk-c6-routes"]
         self.assertEqual({step: path.fallback for step, path in routing.paths.items()},
                          {3: "", 4: "", 5: "", 6: "", 8: "", 9: "", 12: "", 13: "", 7: "bends", 10: "bends",
                           11: "bends"})
@@ -251,7 +251,7 @@ class TheRoutesTest(unittest.TestCase):
         # (P1351). P1356: each fixture's, pinned before the search moves (the design's PR 15). P1892: the XIAO's 20111 became
         # 20983 when the half board took its record's body and its numbers moved inside it. P2029: 23993, its grid ends inside the body
         self.assertEqual({fixture: routing.expanded for fixture, (_, _, routing) in self.routed.items()},
-                         {"walk-c6": 133191, "button-light-xiao": 23993, "button-light": 12497, "epaper": 241253,
+                         {"walk-c6-routes": 133191, "button-light-xiao": 23993, "button-light": 12497, "epaper": 241253,
                           "wake-button": 412})
 
 
@@ -260,7 +260,7 @@ class TheNumbersTest(unittest.TestCase):
     change. The wire px are the Manhattan pieces of each drawn path."""
 
     NUMBERS = {
-        "walk-c6": ((54, 8, [7, 10, 11], 6019), 133191),
+        "walk-c6-routes": ((54, 8, [7, 10, 11], 6019), 133191),
         "button-light-xiao": ((26, 8, [5, 9], 1423), 23993),  # P2029: (20, 4, [], 1324) and 20983 before its grid ended inside the body;  # P1892: 1344 px and 20111 states before the half board stood for its record
         "button-light": ((20, 4, [], 970), 12497),
         "epaper": ((52, 8, [5, 6, 11, 12], 4061), 241253),
@@ -478,7 +478,7 @@ class TheFallbackTest(unittest.TestCase):
 
     def test_a_dashed_wire_is_dashed_in_its_colour_only(self):
         # P953 PR 3: the XIAO has no dashed wire now (its 7 was), so the walk's dashed wire 7 (P1351: wire 6 is solid now) and its solid wire 3
-        layout, _, _ = routed("walk-c6")
+        layout, _, _ = routed("walk-c6-routes")
         root = ElementTree.fromstring(svg_diagram.SvgBreadboardDiagram().text(breadboard_scene.BreadboardSceneMaker().make(layout)))
         under, color = root.find("svg:g[@data-step='7']", NS).findall("svg:path", NS)
         self.assertEqual((under.get("stroke-dasharray"), color.get("stroke-dasharray")), (None, "4 2"))
@@ -623,14 +623,14 @@ class TheRailCrossingTest(unittest.TestCase):
 
     #: Each fixture: the hash of the one-pass paths (main's, measured on origin/main d8a22fbe), the bends and the dashed
     #: wires with the member off and on, and the states the searches took with it on.
-    TABLE = {"walk-c6": ("86a62f9371f5", (54, 3), (50, 3), 134015),
+    TABLE = {"walk-c6-routes": ("86a62f9371f5", (54, 3), (50, 3), 134015),
              "button-light-xiao": ("d55751256f99", (26, 2), (20, 1), 9681),  # P2029: 243f220fd6f0, (20, 0), (18, 0) and 16997 before the grid ended inside the body;  # P1892: 72fee7855f89 and 16161 before the record
              "button-light": ("7e5aa4efc6a8", (20, 0), (16, 0), 12487),
              "epaper": ("285bcba6ec54", (52, 4), (48, 4), 242696),
              "wake-button": ("6562b17c1914", (16, 0), (12, 0), 395)}
     #: The hash of each fixture's rail-crossing paths, measured on origin/main 7ce855ab before bus-together (P1587): a member
     #: added beside rail-crossing keeps these byte for byte.
-    RAIL_CROSSING_HASHES = {"walk-c6": "48f58356ab98", "button-light-xiao": "3e7ecb154eb3", "button-light": "3736939e3681",
+    RAIL_CROSSING_HASHES = {"walk-c6-routes": "48f58356ab98", "button-light-xiao": "3e7ecb154eb3", "button-light": "3736939e3681",
                             "epaper": "dd973223c6f8", "wake-button": "13e13cec516d"}
 
     @classmethod
@@ -666,10 +666,10 @@ class TheRailCrossingTest(unittest.TestCase):
                 self.assertLessEqual(routing.expanded, 1.05 * self.off[fixture][2].expanded)  # never 5% more (the XIAO's takes 20% less)
 
     def test_the_walk_s_wire_8_runs_straight_over_the_hole_of_the_plus_rail(self):
-        layout, _, routing = self.on["walk-c6"]
+        layout, _, routing = self.on["walk-c6-routes"]
         path = routing.paths[8]
         self.assertEqual((path.bends, len(path.points), path.fallback), (0, 2, ""))
-        self.assertEqual(self.off["walk-c6"][2].paths[8].bends, 4)
+        self.assertEqual(self.off["walk-c6-routes"][2].paths[8].bends, 4)
         hole = next(hole for hole in layout.geometry.surface.holes if hole.name == "bp.7")
         self.assertTrue(touches(path.points, BodyBox(hole.x, hole.y, hole.x, hole.y), 1))
 
@@ -689,7 +689,7 @@ class TheRailCrossingTest(unittest.TestCase):
 
     def test_ends_listed_the_other_way_round_pass_over_the_hole_all_the_same(self):
         # a moved wire keeps its end order (kept_moves), so a wire listed rail-first must route as one listed rail-last
-        layout, bodies, _ = self.off["walk-c6"]
+        layout, bodies, _ = self.off["walk-c6-routes"]
         swapped = [one._replace(one=one.other, other=one.one) if one.step == 8 else one for one in layout.jumpers]
         layout = layout._replace(jumpers=swapped)
         routing = wire_routing.TrackJumperRouter(rail_crossing=True).routing(layout, _obstacles(layout, bodies))
@@ -734,7 +734,7 @@ class TheRailCrossingTest(unittest.TestCase):
     def open_cell(self, rail_crossing=True, held=False):
         """(routing, the cell of the walk's bp.7, wire 8's search): the walk with wire 8 to bn.7, a wire 99 that ends on bp.7
         when `held`, no wire taken."""
-        layout, bodies, _ = self.off["walk-c6"]
+        layout, bodies, _ = self.off["walk-c6-routes"]
         if held:
             one = next(hole for hole in layout.geometry.surface.holes if hole.name == "bp.7")
             other = next(hole for hole in layout.geometry.surface.holes if hole.name == "1t.a")
@@ -819,7 +819,7 @@ class TheBusTogetherFixturesTest(unittest.TestCase):
                                      len(breadboard_numbers.numbers_of(self.rail[fixture][2]).dashed))
 
     def test_more_of_the_bus_runs_beside_a_mate_than_in_rail_crossing(self):
-        for fixture in ("epaper", "walk-c6"):
+        for fixture in ("epaper", "walk-c6-routes"):
             with self.subTest(fixture):
                 layout = self.together[fixture][0]
                 beside, total = beside_a_mate(layout, self.together[fixture][2])
@@ -827,7 +827,7 @@ class TheBusTogetherFixturesTest(unittest.TestCase):
                 self.assertGreater(beside / total, rail_beside / rail_total)
 
     def test_the_epaper_and_the_walk_draw_another_picture_than_rail_crossing(self):
-        for fixture in ("epaper", "walk-c6"):
+        for fixture in ("epaper", "walk-c6-routes"):
             with self.subTest(fixture):
                 self.assertNotEqual(path_hash(self.together[fixture][2]), TheRailCrossingTest.RAIL_CROSSING_HASHES[fixture])
 
@@ -844,7 +844,7 @@ class TheBusFinderTest(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.routed = {fixture: routed(fixture) for fixture in ("epaper", "walk-c6", "button-light", "wake-button")}
+        cls.routed = {fixture: routed(fixture) for fixture in ("epaper", "walk-c6-routes", "button-light", "wake-button")}
 
     def test_the_base_finds_none_the_null_object_of_one_pass_and_rail_crossing(self):
         layout, _, _ = self.routed["epaper"]
@@ -857,7 +857,7 @@ class TheBusFinderTest(unittest.TestCase):
         self.assertEqual(len(set(found.values())), 1)
 
     def test_the_walk_s_six_signal_wires_are_one_bus_too(self):
-        layout, _, _ = self.routed["walk-c6"]
+        layout, _, _ = self.routed["walk-c6-routes"]
         self.assertEqual(sorted(wire_routing.SamePartsBusFinder().buses_of(layout)), [6, 7, 10, 11, 12, 13])
 
     def test_a_project_with_no_two_wires_between_two_parts_has_no_bus(self):

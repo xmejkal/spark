@@ -526,7 +526,7 @@ class TheJoinedPadsTest(unittest.TestCase):
             layout = sheet._plan_layout(read)
         self.assertEqual(len(layout.jumpers), 10)
         self.assertEqual({jumper.step: (jumper.one.name, jumper.other.name) for jumper in layout.jumpers if jumper.role != "signal"},
-                         {3: ("7b.j", "bp.5"), 4: ("49b.f", "bp.23"), 7: ("9b.j", "bn.7"), 8: ("48b.f", "bn.23")})
+                         {3: ("7b.j", "bp.5"), 4: ("49b.f", "bp.23"), 8: ("9b.j", "bn.7"), 9: ("48b.f", "bn.23")})
         keys = [change for change in bench_changes.describe(read.steps.anchored()) if change.source.startswith("board 3V3")]
         self.assertEqual([(change.key, change.source) for change in keys], [(("board", "board 3V3"), "board 3V3")])
 

@@ -256,6 +256,7 @@ class TheBuildDrawsAKeptPictureTest(unittest.TestCase):
             change(home, record)
         (project / "parts" / EPAPER.name).write_text(json.dumps(record, indent=2))
         with mock.patch.dict(os.environ, {"SPARK_HOME": home}):
+            sheet.record_built_from(project / "requirements.json", project / sheet.BUILT_FROM)  # P2111: built with this record
             read = sheet._read_build(project / "requirements.json")
             layout = drawing.BreadboardPlanner(*sheet._drawing_inputs(read)).plan(read.steps)
             pictures = MadePartPictures(PictureMakerChain([StoredPictureMaker()]))

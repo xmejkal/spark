@@ -1,0 +1,6 @@
+The walk-c6 project (`../walk-c6/`) as it was built on 2026-11-20 (P953, main 7c82991b), kept for `tests/test_wire_routing.py`, which pins the
+routes, the wire counts and the search states of that circuit (the board's SCL and SDA wired to the e-paper's Busy and Reset).
+`../walk-c6/` was built again for P2111 (#2981) and its pins moved (SCL and SDA to D11 and MISO), so its routes are not these.
+
+`dist/board/circuit.json` is the old build, kept as it was, and `built-from.json` was stamped with `sheet.record_built_from` so that it
+reads: it is NOT a build of today's assigner, and only the router reads it. Do not use it for a golden or a sheet.

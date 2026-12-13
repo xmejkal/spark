@@ -927,7 +927,7 @@ class TheRailSeatingTest(unittest.TestCase):
         # the walk: board 3V3 in row j, 3V3_2 in row a, the e-paper's VCC in row j: all three to the bottom + rail
         walk = self.rail_jumpers("walk-c6")
         self.assertEqual({step: one.split(".")[0] for step, (_, one) in walk.items()},
-                         {3: "bp", 4: "bp", 5: "bp", 8: "bn", 9: "bn"})
+                         {3: "bp", 4: "bp", 5: "bp", 9: "bn", 10: "bn"})
 
     def test_a_tie_takes_the_first_end_s_side(self):
         surface = drawing.BreadboardSurface.load_full()
@@ -970,7 +970,7 @@ class TheRailSeatingTest(unittest.TestCase):
                              and box.top - half < hole.y < box.bottom + half]
                     self.assertEqual(under, [], part.id)
         self.assertEqual(self.rail_jumpers("walk-c6"), {3: ("7b.j", "bp.5"), 4: ("11t.a", "bp.9"), 5: ("49b.f", "bp.23"),
-                                                        8: ("9b.j", "bn.7"), 9: ("48b.f", "bn.23")})
+                                                        9: ("9b.j", "bn.7"), 10: ("48b.f", "bn.23")})
 
     def test_a_rail_hole_reads_top_plus_rail_hole_n(self):
         self.assertEqual(drawing.hole_label(drawing.Hole("tp.3", 0, 0, "tp", 0)), "top + rail, hole 3")
@@ -1199,6 +1199,7 @@ class ABoardWhoseRecordLacksAFactIsRefusedWithItsCodeTest(unittest.TestCase):
         (project / "boards" / "active.json").write_text(json.dumps({"schema": 1, "board": "firebeetle2-esp32s3"}))
         (project / "breadboard.svg").write_text("<svg/>")
         with in_store():
+            sheet.record_built_from(project / "requirements.json", project / sheet.BUILT_FROM)  # P2111: built with this record
             written = sheet.write(project / "requirements.json", project / "breadboard.md")
         self.assertEqual([(one.path.name, one.code, one.subject) for one in written.not_written],
                          [("breadboard.json", "no_header_fact", "physical.header"), ("breadboard.svg", "no_header_fact", "physical.header")])

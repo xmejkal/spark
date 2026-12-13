@@ -655,8 +655,8 @@ class ThePillsTest(unittest.TestCase):
         words = {int(group.get("data-step")): pill_of(group).findall("svg:text", NS)[1].text
                  for group in root.findall(".//svg:g[@class='wire']", NS)}
         self.assertEqual(words, {3: "3V3 to + rail", 4: "3V3_2 to + rail", 5: "VCC to + rail", 6: "CS to D3",
-                                 7: "D/C to D7", 8: "GND to - rail", 9: "GND to - rail", 10: "SDI to MOSI",
-                                 11: "SCLK to SCK", 12: "Busy to SCL", 13: "Reset to SDA"})
+                                 7: "D/C to D7", 8: "Reset to D11", 9: "GND to - rail", 10: "GND to - rail",
+                                 11: "Busy to MISO", 12: "SDI to MOSI", 13: "SCLK to SCK"})
 
     def test_the_number_is_in_the_disc_before_the_words(self):
         for name, text in self.pictures.items():
@@ -894,10 +894,10 @@ class TheLabelsTest(unittest.TestCase):
         self.assertEqual((words.count("3V3_2"), words.count("3V3")), (1, 1))
 
     def test_a_used_pad_reads_bold_yellow_and_the_others_dim_each_with_a_dark_outline(self):
-        # read from the walk's sheet: the board's ends are 3V3, 3V3_2, D3, D7, GND, MOSI, SCK, SCL and SDA; every e-paper pad
+        # read from the walk's sheet: the board's ends are 3V3, 3V3_2, D3, D7, D11, GND, MISO, MOSI and SCK (P2111: the walk built again); every e-paper pad
         labels = [text for text, _ in pad_labels(self.walk)]
         used = sorted(text.text for text in labels if text.get("fill") == "#ffd34d")
-        self.assertEqual(used, sorted(["3V3", "3V3_2", "D3", "D7", "GND", "MOSI", "SCK", "SCL", "SDA", "VCC", "GND", "SDI",
+        self.assertEqual(used, sorted(["3V3", "3V3_2", "D3", "D7", "D11", "GND", "MISO", "MOSI", "SCK", "VCC", "GND", "SDI",
                                        "SCLK", "CS", "D/C", "Reset", "Busy"]))
         for text in labels:
             with self.subTest(text.text):
@@ -998,9 +998,9 @@ class TheNoteTest(unittest.TestCase):
         self.assertEqual(lines, {
             "walk-c6": ["DFRobot FireBeetle 2 ESP32-C6: pads, row side and USB end not verified.",
                         "MH-ET LIVE 2.9 Inch E-paper Module: pads and header side not verified. MH-ET LIVE 2.9 Inch E-paper Module: no top view "
-                        "(pictures.breadboard-top: parts.py --keep-picture FILE --part",
-                        "epaper-2in9-bwr-mh-et-live --made-by WORD --likeness near --credit LINE --project .)",  # wraps at the sheet's width (L1); P1719: the command that runs
-                        "wires 7, 10 and 11 bend more than 4 times to go around the parts and are drawn dashed"],
+                        "(pictures.breadboard-top: parts.py --keep-picture FILE --part epaper-2in9-bwr-",
+                        "mh-et-live --made-by WORD --likeness near --credit LINE --project .)",  # wraps at the sheet's width (L1); P1719: the command that runs; P2111: the walk built again, so it wraps one word later
+                        "wires 6, 7, 11 and 12 bend more than 4 times to go around the parts and are drawn dashed"],
             "button-light": ["DFRobot FireBeetle 2 ESP32-S3: pads, USB end and the pads in a dashed ring not verified."]})
 
     def test_a_long_note_line_wraps_inside_the_sheet_and_says_the_part_by_its_shown_name(self):
