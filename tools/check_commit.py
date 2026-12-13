@@ -84,7 +84,7 @@ import gate_times  # noqa: E402  (beside this file, P1568)
 import browser_walk  # noqa: E402  (beside this file, P1839)
 import board  # noqa: E402  (beside this file) it owns the walks file's name
 from spark.core.outcomes import EXIT_FOR, EXIT_OK as EXIT_OK, EXIT_PROBLEMS as EXIT_PROBLEMS, EXIT_COULD_NOT_RUN, status_of  # noqa: E402
-from suite_runs import GATE_ARCHIVE, GATE_TREE, SLOW_PREFIX  # noqa: E402
+from suite_runs import GATE_ARCHIVE, GATE_TREE, SLOW_PREFIX, TOOL_MISSING  # noqa: E402
 import story_tests  # noqa: E402  (beside this file)
 import mutate  # noqa: E402  (beside this file, P897) the rows' own anchor and compile checks
 from suite_lines import TEST_NAMED, red_tests  # noqa: E402  (beside this file, P797)
@@ -452,11 +452,46 @@ def suite_line(said, run, slow_skipped, scope=None):
     return " / ".join(["full run: Ran {:,} tests in {:.1f} s".format(total, seconds)] + verdict)
 
 
+def skips_with(prefix, said):
+    """
+    What follows `prefix` in each skip line of `said`, a -v run's stderr, whose reason starts with it. unittest prints a reason
+    with repr, so one that holds an apostrophe is in double quotes, and a skip in setUpClass or setUpModule is a bare `skipped '...'`
+    line on Python 3.9 and 3.10. shortcut: a test that writes to stderr with no newline before it skips misses its line here, and
+    is not counted; upgrade when one does.
+    """
+    found = re.compile(r"(?:^| \.\.\. )skipped (['\"])%s(.*)\1\s*$" % re.escape(prefix))
+    return [matched.group(2) for matched in map(found.search, said.splitlines()) if matched]
+
+
+def counted(number, thing):
+    return "%d %s%s" % (number, thing, "" if number == 1 else "s")
+
+
+def unchecked_lines(run, tool_skips, ran):
+    """
+    The could-not-run lines of a run (P1813): one that skipped tests for a missing tool (`tool_skips`, from `skips_with`
+    TOOL_MISSING, each `<tool>; <fix>`), and one that ran no test (`ran` 0). A test that could not run for a missing tool is not a pass.
+    """
+    label = run if run == RUN_FAST else run + " run"
+    lines = []
+    if tool_skips:
+        tools = {}
+        for rest in tool_skips:
+            tool, _, fix = rest.partition("; ")
+            tools.setdefault(tool, [0, fix or "no install command; ask the person"])[0] += 1
+        lines.append("could not run: the %s skipped %s because a tool is missing, and a skip is no pass (P1813):" % (label, counted(len(tool_skips), "test")))
+        lines += ["  %s (%s): %s" % (tool, counted(number, "test"), fix) for tool, (number, fix) in tools.items()]
+    if ran == 0:
+        lines.append("could not run: the %s ran no test, and a run of none is no pass (P1813)" % label)
+    return lines
+
+
 def measure(tree, full=False, story=None, tests=None):
     """
-    (suite verdict line, ok, left, red) for the tree at `tree`. `left` is what the suite left in
+    (suite verdict line, ok, left, red, unchecked) for the tree at `tree`. `left` is what the suite left in
     the empty temp folder it was given (P172), None when that could not be listed; the folder goes once counted.
     `red` are the lines that name each red test and its error (P797), empty when the run is green.
+    `unchecked` (P1813) are the could-not-run lines, empty when every test ran: tests skipped for a missing tool, or a run of none.
     The quick run (P425) sets SPARK_SUITE=quick, so the tests marked slow skip; `full` runs every test.
     A `story` in the state CHOSEN runs only its modules (P714), as a quick run does; any other runs the whole suite.
     `tests` (P1982), the fast checks, run only those, in the same way.
@@ -474,7 +509,7 @@ def measure(tree, full=False, story=None, tests=None):
         env.update({"TMPDIR": temp, GATE_TREE: GATE_ARCHIVE})
         if not full:
             env["SPARK_SUITE"] = "quick"
-        suite = subprocess.run([sys.executable, "-m", "unittest"] + what + ([] if full else ["-v"]),
+        suite = subprocess.run([sys.executable, "-m", "unittest"] + what + ["-v"],  # -v in every run: the skip lines are counted (P1813)
                                cwd=str(tree), capture_output=True, text=True, env=env)
         left = leftovers(temp)
     finally:
@@ -483,10 +518,13 @@ def measure(tree, full=False, story=None, tests=None):
     last_line_said = (suite.stderr + suite.stdout).splitlines()[-1:]  # a test module that cannot compile stops the runner before any verdict
     # The verdict's own `skipped=N` caps the count: a failure's traceback can embed a child's -v lines.
     skipped_in_all = sum(int(count) for line in suite_said for count in re.findall(r"skipped=(\d+)", line))
-    slow_skipped = min(skipped_in_all, sum(1 for line in suite.stderr.splitlines() if " ... skipped '%s" % SLOW_PREFIX in line))
+    slow_skipped = min(skipped_in_all, len(skips_with(SLOW_PREFIX, suite.stderr)))
+    tool_skips = skips_with(TOOL_MISSING, suite.stderr)[:skipped_in_all]
+    ran = next((int(found.group(1)) for found in map(re.compile(r"Ran (\d+) tests?").match, suite_said) if found), None)
     # The mutation rows' anchors are checked before the suite, in `gate` (`refused_rows`, P897), not here: this only runs tests.
-    ok = suite.returncode == 0
-    return suite_line(suite_said or last_line_said, run, slow_skipped, scope), ok, left, [] if ok else red_tests(suite.stderr + suite.stdout)
+    ok = suite.returncode == 0 or (suite.returncode == 5 and ran == 0)  # Python 3.12 and later exit 5 for NO TESTS RAN
+    return (suite_line(suite_said or last_line_said, run, slow_skipped, scope), ok, left,
+            [] if ok else red_tests(suite.stderr + suite.stdout), unchecked_lines(run, tool_skips, ran))
 
 
 def main(argv=None):
@@ -546,17 +584,19 @@ def gate(root, commit, scratch, full=False, which=shutil.which, run=subprocess.r
             fast = () if full else fast_tests_in(scratch)  # a sweep runs every test once, and no fast step stops it early
             if fast:  # no step and no line for a tree with none of them
                 with times.step("fast"):
-                    line, fast_ok, fast_left, fast_red = measure(scratch, story=story, tests=fast)
+                    line, fast_ok, fast_left, fast_red, fast_unchecked = measure(scratch, story=story, tests=fast)
                 print("%s as committed, %s" % (short, line))
                 for red in red_shown(fast_red):
                     print("    " + red)
-                if not fast_ok or fast_left != []:
+                for said in fast_unchecked:  # a test that could not run is no pass (P1813)
+                    print(said)
+                if not fast_ok or fast_left != [] or fast_unchecked:
                     print(repeat_line(fast, fast_red))
                     if not fast_ok:
                         print(FAST_FIX)
                     if fast_left != []:  # None: the folder could not be listed, which is no "fix these first"
                         print("  " + temp_line(fast_left))
-                    return EXIT_FOR[status_of(problems=not fast_ok or bool(fast_left), unchecked=fast_left is None)]
+                    return EXIT_FOR[status_of(problems=not fast_ok or bool(fast_left), unchecked=fast_left is None or bool(fast_unchecked))]
                 rest = tuple(name for name in story.modules if name not in fast)
                 story = dataclasses.replace(story, modules=rest) if rest else story  # an empty list would discover the whole tree; a quick run has none to drop
             if walking:
@@ -573,10 +613,12 @@ def gate(root, commit, scratch, full=False, which=shutil.which, run=subprocess.r
             elif (scratch / browser_walk.SCRIPT).is_file():  # a tree from before P1839 prints nothing, as the drift check does
                 print("walk: not run — this push changes no file the page, the build or the walk reads")
             with times.step("suite"):
-                suite, ok, left, red = measure(scratch, full=full, story=story)
+                suite, ok, left, red, unchecked = measure(scratch, full=full, story=story)
             print("%s as committed, %s" % (short, suite))
             for line in red_shown(red):  # a red push names its tests (P797)
                 print("    " + line)
+            for line in unchecked:  # a test that could not run is no pass (P1813)
+                print(line)
             if story is not None and story.state == story_tests.QUICK_RUN:
                 print("  no story run: " + story.why)
             if left != []:
@@ -596,7 +638,7 @@ def gate(root, commit, scratch, full=False, which=shutil.which, run=subprocess.r
             if not full:
                 print("  {} run: the seconds above are the tests alone; the board check and the size line come on top, "
                       "{:.0f} s for the whole gate".format(story.run_word(), time.monotonic() - began))
-            return EXIT_FOR[status_of(problems=not ok or backlog != 0 or bool(left), unchecked=left is None)]
+            return EXIT_FOR[status_of(problems=not ok or backlog != 0 or bool(left), unchecked=left is None or bool(unchecked))]
     finally:  # a push that stops early still keeps the steps it ran; a write that fails never changes the exit code (P1568)
         reason = times.append(store.home() / gate_times.FILE, short, times.run or run_word)
         if reason:

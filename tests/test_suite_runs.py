@@ -146,20 +146,20 @@ class TheSlowMarkTest(unittest.TestCase):
 
 class TheQuickRunAndTheFullRunSayWhatTheyRanTest(unittest.TestCase):
     def test_the_quick_line_counts_the_slow_skip_and_not_the_real_one(self):
-        line, ok, left, _ = check_commit.measure(tiny_tree())
+        line, ok, left, _, _ = check_commit.measure(tiny_tree())
         self.assertTrue(ok, line)
         self.assertEqual(left, [])
         self.assertEqual(seconds_hidden(line), "quick run: Ran 3 of 4 tests in S s "
                          "(1 slow test skipped; the full run is check_commit.py --full) / OK (skipped=2)")
 
     def test_the_full_line_names_every_test_it_ran(self):
-        line, ok, left, _ = check_commit.measure(tiny_tree(), full=True)
+        line, ok, left, _, _ = check_commit.measure(tiny_tree(), full=True)
         self.assertTrue(ok, line)
         self.assertEqual(seconds_hidden(line), "full run: Ran 4 tests in S s / OK (skipped=1)")
 
     def test_the_full_run_runs_the_slow_tests_even_when_the_gate_s_own_environment_says_quick(self):
         with mock.patch.dict(os.environ, {"SPARK_SUITE": "quick"}):
-            line, ok, left, _ = check_commit.measure(tiny_tree(), full=True)
+            line, ok, left, _, _ = check_commit.measure(tiny_tree(), full=True)
         self.assertEqual(seconds_hidden(line), "full run: Ran 4 tests in S s / OK (skipped=1)")
 
     def test_two_slow_tests_are_said_in_the_plural(self):
@@ -168,13 +168,13 @@ class TheQuickRunAndTheFullRunSayWhatTheyRanTest(unittest.TestCase):
             "class U(unittest.TestCase):\n"
             "    @slow('another pretend build, 3 s on 2026-10-26')\n"
             "    def test_slow_two(self): pass\n")})
-        line, ok, left, _ = check_commit.measure(tree)
+        line, ok, left, _, _ = check_commit.measure(tree)
         self.assertEqual(seconds_hidden(line), "quick run: Ran 3 of 5 tests in S s "
                          "(2 slow tests skipped; the full run is check_commit.py --full) / OK (skipped=3)")
 
     def test_a_failure_is_said_after_the_counts(self):
         tree = tiny_tree({"tests/test_f.py": "import unittest\n\n\nclass F(unittest.TestCase):\n    def test_f(self): self.fail('x')\n"})
-        line, ok, left, _ = check_commit.measure(tree)
+        line, ok, left, _, _ = check_commit.measure(tree)
         self.assertFalse(ok)
         self.assertTrue(line.startswith("quick run: Ran 4 of 5 tests in "), line)
         self.assertTrue(line.endswith("/ FAILED (failures=1, skipped=2)"), line)
@@ -184,7 +184,7 @@ class TheQuickRunAndTheFullRunSayWhatTheyRanTest(unittest.TestCase):
         tree = tiny_tree({"tests/test_f.py": ("import unittest\n\n\nclass F(unittest.TestCase):\n"
                                               "    def test_f(self): self.fail('x')\n"
                                               "    def test_e(self): raise KeyError('k')\n")})
-        line, ok, left, red = check_commit.measure(tree)
+        line, ok, left, red, _ = check_commit.measure(tree)
         self.assertFalse(ok)
         named = sorted(each.split(" (")[0] for each in red)  # 3.11+ adds the method to the brackets
         self.assertEqual(named, ["AssertionError: x", "ERROR: test_e", "FAIL: test_f", "KeyError: 'k'"], red)
@@ -195,7 +195,7 @@ class TheQuickRunAndTheFullRunSayWhatTheyRanTest(unittest.TestCase):
         tree = tiny_tree({"tests/test_g.py": ("import os, unittest\nfrom suite_runs import GATE_ARCHIVE, GATE_TREE\n\n\n"
                                               "class G(unittest.TestCase):\n"
                                               "    def test_g(self): self.assertEqual(os.environ.get(GATE_TREE), GATE_ARCHIVE)\n")})
-        line, ok, left, red = check_commit.measure(tree)
+        line, ok, left, red, _ = check_commit.measure(tree)
         self.assertTrue(ok, red)
 
     def test_a_red_push_names_the_first_red_tests_and_counts_the_rest(self):
@@ -211,10 +211,91 @@ class TheQuickRunAndTheFullRunSayWhatTheyRanTest(unittest.TestCase):
             "import unittest\n\n\nclass T(unittest.TestCase):\n"
             "    def test_a(self): pass\n"
             "    def test_quotes(self): self.fail(\"a child said ... skipped 'slow: a pretend build\")\n")})
-        line, ok, left, _ = check_commit.measure(tree)
+        line, ok, left, _, _ = check_commit.measure(tree)
         self.assertFalse(ok)
         self.assertEqual(seconds_hidden(line), "quick run: Ran 2 of 2 tests in S s "
                          "(0 slow tests skipped; the full run is check_commit.py --full) / FAILED (failures=1)")
+
+
+#: Three tests that could not run for a missing tool (two for node, one for pdftotext), and one that ran.
+TOOL_SKIPS = ("import os, sys, unittest\nsys.path.insert(0, os.path.dirname(__file__))\nfrom suite_runs import needs_tool\n\n\n"
+              "class N(unittest.TestCase):\n"
+              "    @needs_tool(None, 'node')\n    def test_n1(self): pass\n"
+              "    @needs_tool(None, 'node')\n    def test_n2(self): pass\n"
+              "    @needs_tool(None, 'pdftotext')\n    def test_p(self): pass\n"
+              "    def test_ran(self): pass\n")
+
+
+class ATestThatCouldNotRunForAMissingToolIsNotAPassTest(unittest.TestCase):
+    """P1813 #2587: `measure` counts the skips whose reason starts with TOOL_MISSING and says could-not-run for them, in every run."""
+
+    NODE_AND_PDFTOTEXT = ["  node (2 tests): /spark:setup add node", "  pdftotext (1 test): /spark:setup add pdftotext"]
+
+    def said(self, run):
+        return ["could not run: the %s skipped 3 tests because a tool is missing, and a skip is no pass (P1813):" % run] + self.NODE_AND_PDFTOTEXT
+
+    def test_a_quick_run_names_each_missing_tool_and_its_fix(self):
+        line, ok, left, red, unchecked = check_commit.measure(tiny_tree({"tests/test_n.py": TOOL_SKIPS}))
+        self.assertTrue(ok, line)
+        self.assertEqual(unchecked, self.said("quick run"))
+
+    def test_a_full_run_counts_them_too(self):
+        unchecked = check_commit.measure(tiny_tree({"tests/test_n.py": TOOL_SKIPS}), full=True)[4]
+        self.assertEqual(unchecked, self.said("full run"))
+
+    def test_a_story_run_and_the_fast_checks_count_them_too(self):
+        tree = tiny_tree({"tests/test_n.py": TOOL_SKIPS})
+        story = check_commit.story_tests.StoryTests(("test_n",), check_commit.story_tests.CHOSEN, None, 10)
+        self.assertEqual(check_commit.measure(tree, story=story)[4], self.said("story run"))
+        self.assertEqual(check_commit.measure(tree, story=story, tests=("test_n",))[4], self.said("fast checks"))
+
+    def test_a_plain_skip_and_a_slow_skip_are_not_tool_skips(self):
+        self.assertEqual(check_commit.measure(tiny_tree())[4], [], "tiny_tree has one slow skip and one plain skip")
+
+    def test_a_failure_that_quotes_a_tool_skip_line_counts_none(self):
+        # A traceback can hold a child run's -v lines; the verdict's own skipped=N (none here) caps the count.
+        tree = tiny_tree({"tests/test_t.py": (
+            "import unittest\n\n\nclass T(unittest.TestCase):\n"
+            "    def test_quotes(self): self.fail(\"a child said ... skipped 'tool missing: node; /spark:setup add node'\")\n")})
+        line, ok, left, red, unchecked = check_commit.measure(tree)
+        self.assertFalse(ok)
+        self.assertEqual(unchecked, [])
+
+    def test_a_skip_in_set_up_class_and_in_set_up_module_is_counted(self):
+        tree = tiny_tree({"tests/test_t.py": (
+            "import os, sys, unittest\nsys.path.insert(0, os.path.dirname(__file__))\nfrom suite_runs import tool_missing\n\n\n"
+            "class C(unittest.TestCase):\n"
+            "    @classmethod\n    def setUpClass(cls): raise unittest.SkipTest(tool_missing('bun'))\n"
+            "    def test_x(self): pass\n\n\n"
+            "class Plain(unittest.TestCase):\n    def test_ran(self): pass\n"),
+            "tests/test_m.py": (
+            "import os, sys, unittest\nsys.path.insert(0, os.path.dirname(__file__))\nfrom suite_runs import tool_missing\n\n\n"
+            "def setUpModule(): raise unittest.SkipTest(tool_missing('bun'))\n\n\n"
+            "class M(unittest.TestCase):\n    def test_y(self): pass\n")})
+        unchecked = check_commit.measure(tree)[4]
+        self.assertEqual(unchecked[1:], ["  bun (2 tests): /spark:setup add bun"], unchecked)
+
+    def test_a_reason_that_holds_an_apostrophe_is_counted_in_its_double_quotes(self):
+        tree = tiny_tree({"tests/test_t.py": (
+            "import os, sys, unittest\nsys.path.insert(0, os.path.dirname(__file__))\nfrom suite_runs import needs_tool\n\n\n"
+            "class T(unittest.TestCase):\n    @needs_tool(None, \"the converter's packages\", 'bun install')\n    def test_x(self): pass\n")})
+        self.assertEqual(check_commit.measure(tree)[4][1:], ["  the converter's packages (1 test): bun install"])
+
+    def test_a_slow_skip_with_an_apostrophe_is_counted_as_slow(self):
+        tree = tiny_tree({"tests/test_t.py": (
+            "import os, sys, unittest\nsys.path.insert(0, os.path.dirname(__file__))\nfrom suite_runs import slow\n\n\n"
+            "class T(unittest.TestCase):\n    @slow(\"it's a pretend build, 9 s on 2026-12-13\")\n    def test_x(self): pass\n"
+            "    def test_y(self): pass\n")})
+        self.assertIn("(1 slow test skipped;", check_commit.measure(tree)[0])
+
+    def test_a_run_of_no_test_is_could_not_run_in_every_run(self):
+        empty = {"tests/test_t.py": "import unittest\n"}
+        for word, options in (("quick run", {}), ("full run", {"full": True})):
+            with self.subTest(run=word):
+                line, ok, left, red, unchecked = check_commit.measure(tiny_tree(empty), **options)
+                self.assertTrue(ok, line)
+                self.assertEqual(unchecked, ["could not run: the %s ran no test, and a run of none is no pass (P1813)" % word])
+        self.assertEqual(check_commit.measure(tiny_tree())[4], [])
 
 
 def gate_said(argv, left=()):
@@ -223,7 +304,7 @@ def gate_said(argv, left=()):
 
     def measured(tree, full=False, story=None):
         asked.append(full and story is None)  # a full run is given no story (P714)
-        return "quick run: Ran 1 of 2 tests in 1.0 s (1 slow test skipped) / OK", True, list(left), []
+        return "quick run: Ran 1 of 2 tests in 1.0 s (1 slow test skipped) / OK", True, list(left), [], []
 
     archived = []
     with mock.patch.object(check_commit, "archive", side_effect=lambda root, commit, into: archived.append(commit)), \
