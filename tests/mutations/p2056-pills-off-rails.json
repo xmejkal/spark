@@ -32,8 +32,8 @@
  {
   "file": "scripts/spark/breadboard/breadboard_scene.py",
   "name": "P2056: the maker passes the pills no rail boxes (test_wire_pills: no pill of the led sheet lies on another rail)",
-  "find": "bounds,\n                                           marks.rail_hole_boxes())",
-  "replace": "bounds)"
+  "find": "printed), bounds, marks.rail_hole_boxes())",
+  "replace": "printed), bounds)"
  },
  {
   "file": "scripts/spark/breadboard/board_marks.py",
