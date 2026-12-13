@@ -30,7 +30,7 @@ from spark.records import store
 # Read here and, as board_records' own names, by pin_assigner, restricted_pins, onboard_parts and the tests (P724).
 from spark.records.board_rules import (ADC2_UNUSABLE_WITH_WIFI, adc2_unread_gpio, GPIO_MAX, GPIO_MIN,  # noqa: F401
                                        BAND_WORDS, is_gpio, is_pin_map_constant, PIN_ROLES, POWER_FUNCTIONS,
-                                       RADIO_FUNCTIONS)
+                                       RADIO_FUNCTIONS, WOKWI_DEFINITION)
 
 #: Board definitions ship with this plugin as a LIBRARY, so a project can adopt a verified one
 #: without copying a file it would then have to maintain. A project may still keep its own in
@@ -392,9 +392,6 @@ def shown_what(function):
     return what
 
 
-#: The `documents` entry of a board record that holds its Wokwi definition: the JSON of the Wokwi part type.
-WOKWI_DEFINITION = "wokwi-board"
-
 _COMMENT = re.compile(r"/\*.*?\*/", re.S)
 _GPIO = re.compile(r"GPIO([0-9]+)")
 
@@ -562,6 +559,13 @@ def resolve(project: Path) -> Path:
 BOARD = record_kind.RecordKind("board", SUPPORTED_SCHEMA, REQUIRED_KEYS, board_rules.RULES)
 #: Every way a board definition breaks the contract, and with `for_fab=True` the fab contract too. Empty means it holds.
 validate = BOARD.validate
+
+
+def simulation_problems(board: dict, path) -> list:
+    """What a simulation needs of the record and `validate` does not ask (`board_rules.SIMULATION_RULES`): `--validate`
+    and the build's simulation stage run it. `path` is the record's file, or None."""
+    validation = record_kind.Validation(path, (), False)
+    return [problem for rule in board_rules.SIMULATION_RULES for problem in rule(board, validation)]
 
 
 #: Separates the levels of a key path given to --get, e.g. `physical.width_mm`.

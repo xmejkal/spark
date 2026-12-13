@@ -16,6 +16,8 @@ a file instead of re-implementing a lookup.
     python3 -m unittest discover -s tests
 """
 
+import contextlib
+import io
 import json
 import os
 import re
@@ -1737,6 +1739,70 @@ class TheC6StandInFixtureTest(unittest.TestCase):
         self.assertEqual((part.state, part.gpios, part.is_stand_in),
                          ("recorded", frozenset(range(0, 24)) - {14}, True))
         self.assertEqual(board["pins"]["D3"], 14)
+
+
+WALKED_DFR1117 = ROOT / "docs/discovery/2026-11-10-p735-dfrobot-records/walk/dfr1117/beetle-esp32-c6.json"
+
+
+class AStandInCitesItsWokwiDefinitionTest(unittest.TestCase):
+    """P744: a stand-in's record must cite its kept Wokwi definition, or `--validate` refuses it. `load` still takes it:
+    only a simulation needs the definition (SIMULATION_RULES, not RULES)."""
+
+    MISSING = ('wokwi_is_stand_in is true, but documents cites no "wokwi-board", so spark cannot tell which GPIOs the '
+               'simulation reaches. Keep the stand-in\'s Wokwi definition (parts.py --keep <its board.json> --url <its '
+               'URL at a commit>) and cite it as documents["wokwi-board"].')
+    NOT_KEPT = MISSING.replace('cites no "wokwi-board"', 'cites "wokwi-board" without keeping it')
+
+    def _validate(self, record):
+        root = project(record["id"], own={record["id"]: record})
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = boards.main(["--validate", "--project", str(root)])
+        return code, out.getvalue(), root
+
+    def test_validate_refuses_the_walked_dfr1117_record(self):
+        code, said, _ = self._validate(json.loads(WALKED_DFR1117.read_text()))
+        self.assertEqual(code, 1)
+        self.assertIn("beetle-esp32-c6 (project): 1 problem(s)", said)
+        self.assertIn("- " + self.MISSING, said)
+
+    def test_validate_refuses_a_definition_kept_false(self):
+        record = json.loads((STAND_IN_C6 / "boards" / "firebeetle2-esp32c6.json").read_text())
+        record["documents"]["wokwi-board"] = dict(record["documents"]["wokwi-board"], kept=False)  # names its kept file, but says kept false
+        code, said, _ = self._validate(record)
+        self.assertEqual(code, 1)
+        self.assertIn("- " + self.NOT_KEPT, said)
+
+    def test_validate_refuses_a_definition_that_names_no_kept_file(self):
+        record = json.loads((STAND_IN_C6 / "boards" / "firebeetle2-esp32c6.json").read_text())
+        record["documents"]["wokwi-board"] = {"url": record["documents"]["wokwi-board"]["url"]}  # cited, never kept
+        code, said, _ = self._validate(record)
+        self.assertEqual(code, 1)
+        self.assertIn("- " + self.NOT_KEPT, said)
+
+    def test_a_documents_that_is_no_object_is_refused_not_a_traceback(self):
+        record = json.loads(WALKED_DFR1117.read_text())
+        record["documents"] = []
+        self.assertEqual(board_rules.stand_in_definition_problems(record, None), [self.MISSING])
+
+    def test_no_simulation_rule_reads_the_validation_path(self):
+        self.assertEqual(board_records.simulation_problems(json.loads(WALKED_DFR1117.read_text()), None), [self.MISSING])
+
+    def test_load_still_takes_a_stand_in_with_no_definition(self):
+        fixture = json.loads((ROOT / "tests" / "data" / "boards" / "lilygo-t-display.json").read_text())
+        self.assertNotIn("wokwi-board", fixture.get("documents", {}))
+        root = project(fixture["id"], own={fixture["id"]: fixture})
+        self.assertEqual(board_records.load(root, fixture["id"])["id"], fixture["id"])
+
+    def test_a_board_that_is_no_stand_in_needs_no_definition(self):
+        record = json.loads(WALKED_DFR1117.read_text())
+        del record["wokwi_is_stand_in"]
+        self.assertEqual(board_records.simulation_problems(record, None), [])
+
+    def test_a_stand_in_that_cites_its_definition_passes(self):
+        record = json.loads((STAND_IN_C6 / "boards" / "firebeetle2-esp32c6.json").read_text())
+        self.assertEqual(board_records.simulation_problems(record, None), [])
+        self.assertEqual(self._validate(record)[0], 0)
 
 
 # --- end MVP ---

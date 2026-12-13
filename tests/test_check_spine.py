@@ -3589,6 +3589,7 @@ class EachStopOfTheBuildCarriesItsCodeTest(unittest.TestCase):
         "tool_cannot_build", "design_not_built", "stage_timed_out", "part_stranded", "design_not_built", "not_routed",
         "simulation_fact_missing", "diagram_unwired", "every_part_skipped", "chip_not_compiled",
         "board_not_in_wokwi", "pin_not_in_wokwi_part",  # P977: the board with no Wokwi part has its own code; P999: a pin it lacks
+        "stand_in_definition_missing",  # P744: a stand-in whose record cites no kept Wokwi definition
         "board_only", "simulation_fact_missing",
         "broken.code", "stage_timed_out", "stage_crashed",
     ]

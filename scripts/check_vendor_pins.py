@@ -15,21 +15,28 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from spark.checks.vendor_pins_check import ARDUINO_ESP32_REPO, check_board, wrote_note  # noqa: E402
+from spark.checks.vendor_pins_check import ARDUINO_ESP32_REPO, check_board, notes, wrote_note  # noqa: E402
 from spark.core.outcomes import EXIT_OK as EXIT_OK, EXIT_COULD_NOT_RUN as EXIT_COULD_NOT_RUN, EXIT_FOR, EXIT_PROBLEMS as EXIT_MISMATCH, status_of  # noqa: E402, F401
+
+
+#: The text of `--help`.
+DESCRIPTION = ("Compare a board definition against the vendor's own pin header: the Arduino core's "
+               "pins_arduino.h for the variant its vendor.arduino_variant names. Without --offline it "
+               "fetches the header with the GitHub CLI gh and keeps it in .spark/cache/ of the project that "
+               "owns the board file (the nearest folder up from it holding boards/active.json or .spark/), and "
+               "a line that kept a header ends with the file it wrote. "
+               "A board spark ships is owned by spark, so a live run refreshes spark's own copy: check those "
+               "with --offline unless asked to refresh them. "
+               "A live run on a board file no project owns is refused before anything is fetched. "
+               "A label that is its own GPIO number, as on a board whose silkscreen prints GPIO numbers, is held "
+               "to that number and named in a note. The vendor's header can name D<N> as another GPIO. Then the "
+               "check cannot tell the two apart, and it ends could-not-run.")
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="check_vendor_pins.py",
-        description="Compare a board definition against the vendor's own pin header: the Arduino core's "
-                    "pins_arduino.h for the variant its vendor.arduino_variant names. Without --offline it "
-                    "fetches the header with the GitHub CLI gh and keeps it in .spark/cache/ of the project that "
-                    "owns the board file (the nearest folder up from it holding boards/active.json or .spark/), and "
-                    "a line that kept a header ends with the file it wrote. "
-                    "A board spark ships is owned by spark, so a live run refreshes spark's own copy: check those "
-                    "with --offline unless asked to refresh them. "
-                    "A live run on a board file no project owns is refused before anything is fetched.")
+        description=DESCRIPTION)
     parser.add_argument("boards", nargs="+", help="board definition files")
     parser.add_argument("--offline", action="store_true",
                         help="never fetch: read the header a live run kept, the project's first, then spark's own; "
@@ -38,7 +45,8 @@ def main(argv=None):
                         help="the GitHub repository holding the variant headers (default: %(default)s)")
     parser.add_argument("--json", action="store_true",
                         help="a JSON list, one entry per board, for a caller that is not a person; a live run "
-                             "that kept a header adds wrote, the path of that file")
+                             "that kept a header adds wrote, the path of that file; by_number lists the labels held to "
+                             "their own GPIO number")
     args = parser.parse_args(argv)
 
     results = [check_board(Path(p), args.offline, args.repo) for p in args.boards]
@@ -55,9 +63,8 @@ def main(argv=None):
                      result["compared"], result["source"], wrote_note(result)))
             for problem in result.get("problems", []):
                 print("      - %s" % problem)
-            if result.get("not_recorded"):
-                print("      note: the vendor also defines %s, which this board file does not "
-                      "record" % ", ".join(result["not_recorded"]))
+            for note in notes(result):
+                print("      note: " + note)
 
     # Its own word for "ran, and the answer is no" is `mismatch`; the exit code is the shared
     # rule all the same (P42). Giving every payload one shape is P43's.
