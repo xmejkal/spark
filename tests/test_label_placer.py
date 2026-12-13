@@ -107,6 +107,15 @@ class TheNearTest(unittest.TestCase):
         heavy = [Box(-30, -30, 40, 40)]
         self.assertEqual(LabelPlacer(heavy, 0).place_near([Dot(0, 0)], lambda: LabelPlacer.near(Dot(0, 0), self.AROUND, 6, 2), Dot(99, 99)), Dot(99, 99))
 
+    def test_with_outside_a_label_takes_a_clear_place_outside_the_bounds_before_the_fallback(self):
+        # P2039: the bounds hold only the taken box, so every clear near place lies outside them
+        taken, bounds = [Box(0, 0, 10, 10)], Box(0, 0, 10, 10)
+        def near():
+            return LabelPlacer.near(Dot(0, 0), self.AROUND, 6, 2)
+        outside = LabelPlacer(taken, 1, bounds).place_near([Dot(0, 0)], near, Dot(99, 99), outside=True)
+        self.assertEqual((outside != Dot(99, 99), outside.box().gap(Box(0, 0, 10, 10)) > 1), (True, True))
+        self.assertEqual(LabelPlacer(taken, 1, bounds).place_near([Dot(0, 0)], near, Dot(99, 99)), Dot(99, 99))
+
 
 if __name__ == "__main__":
     unittest.main()

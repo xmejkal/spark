@@ -63,7 +63,7 @@ describe("the scene of button-light-xiao", () => {
     expect(scene.joins?.map((j) => j.step)).toEqual([5, 6, 7, 8, 9]);
   });
   test("the picture and its view box", () => {
-    expect(scene.view_box).toEqual([-9.15, -15.557, 348.699, 324.867]); // P2029: was [-17.2, -15.557, 356.75, 257.915] (P1892; [-17.2, -26.1, 360, 280] before the record's body), before the wires went inside the body
+    expect(scene.view_box).toEqual([-9.15, -15.557, 348.699, 267.515]); // P2039: was 324.867 high, with pill 7 below the board. P2029: was [-17.2, -15.557, 356.75, 257.915] (P1892; [-17.2, -26.1, 360, 280] before the record's body), before the wires went inside the body
     expect(scene.svg?.startsWith("<svg ")).toBe(true);
   });
 });

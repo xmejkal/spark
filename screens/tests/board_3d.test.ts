@@ -16,7 +16,7 @@ describe("board3dOf", () => {
     const board = board3dOf(xiao)!;
     // P2029: was 356.75 x 257.915 at [-17.2, -15.557] (P1892; 360 x 280 at [-17.2, -26.1] before the record's body), before the wires went inside the body
     expect(board.size[0]).toBeCloseTo(mm(348.699), 6);
-    expect(board.size[1]).toBeCloseTo(mm(324.867), 6);
+    expect(board.size[1]).toBeCloseTo(mm(267.515), 6); // P2039: was 324.867, with pill 7 below the board
     expect(board.origin).toEqual([-9.15, -15.557]);
   });
 

@@ -1,6 +1,6 @@
 """
 `LabelPlacer` (P1537, P1591): the one place where a label finds its room. A label takes the first of its tries that is clear of
-everything taken (by `clear` px), else its fallback (and, with `bounds`, only a try inside them), and then is taken itself, so the next label keeps clear of it. The tries are the
+everything taken (by `clear` px), else its fallback (and, with `bounds`, only a try inside them; `place_near`'s `outside` lets a clear place outside them come before the fallback, P2039), and then is taken itself, so the next label keeps clear of it. The tries are the
 caller's Strategy, in the order it prefers: the breadboard's captions (`part_captions`), the perfboard's labels
 (`perfboard.part_labels`) and the preview's tags (`move_preview`) each bring their own. A try is a `Label`, or anything else with a `box()` that gives a `Box`.
 """
@@ -93,13 +93,14 @@ class LabelPlacer:
                     found.append((gap, one._replace(x=one.x + dx, y=one.y + dy)))
         return [moved for _, moved in sorted(found, key=lambda pair: pair[0])]
 
-    def place_near(self, tries, near, fallback):
+    def place_near(self, tries, near, fallback, outside=False):
         """The first of `tries` that is clear and in the bounds, else the first of `near()` (a function that gives `near`'s list, called only then) that is clear, else one that covers only LightBoxes,
-        else `fallback`; its box is taken from now on. A label so never lies over a part, a wire or another label while a place by its own thing is free (P1512)."""
+        else, with `outside` (True: a clear place outside the bounds may be taken, P2039), one of `near()` that is clear outside the bounds, else `fallback`; its box is taken from now on. A label so never lies over a part, a wire or another label while a place by
+        its own thing is free (P1512)."""
         found = self.clear_of(tries)
         if not found:
             places = near()
-            found = self.clear_of(places) or self.clear_of(places, light=True) or fallback
+            found = self.clear_of(places) or self.clear_of(places, light=True) or (outside and self.clear_of(places, within=False)) or fallback
         self.taken.append(found.box())
         return found
 
