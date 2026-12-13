@@ -1006,7 +1006,7 @@ class TheToolsMatchTheCatalogueTest(ScratchStore):
             with self.subTest(tool=tool["name"]):
                 preview = tool["name"] in calls.PREVIEW_TOOLS
                 operation = operation_catalogue.CATALOGUE[tool["name"].removesuffix(calls.PREVIEW_SUFFIX) if preview else tool["name"]]
-                effects = operation().effects_of(calls.PREVIEW_PRESET if preview else calls.DRY_RUN_PRESET) if preview or tool["name"] in calls.DRY_ONLY else operation.effects
+                effects = operation().effects_of(calls.PREVIEW_PRESET if preview else calls.DRY_RUN_PRESET) if preview or tool["name"] in calls.DRY_ONLY else operation().widest_effects()  # P2037 PR 2b-1: the widest run's, so show-model says it can write
                 self.assertEqual(tool["annotations"], hints_of(effects))
                 self.assertTrue(tool["description"].startswith(summary_of(operation)))
                 hidden = calls.policy(preview).hidden(operation)
