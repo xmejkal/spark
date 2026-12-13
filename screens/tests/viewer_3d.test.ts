@@ -22,7 +22,7 @@ describe("buildBoard", () => {
     const plane = all[0];
     expect(plane.geometry).toBeInstanceOf(PlaneGeometry);
     const { width, height } = (plane.geometry as PlaneGeometry).parameters;
-    expect([width, height]).toEqual([348.699 / PX_PER_MM, 324.867 / PX_PER_MM]); // P2029: was 356.75 x 257.915 (P1892: on the flat copy, 360 x 280 before)
+    expect([width, height]).toEqual([348.699 / PX_PER_MM, 267.515 / PX_PER_MM]); // P2039: was 324.867 high, with pill 7 below the board. P2029: was 356.75 x 257.915 (P1892: on the flat copy, 360 x 280 before)
     expect(plane.position.y).toBe(0);
     expect(plane.geometry.getAttribute("normal").getY(0)).toBeCloseTo(1, 9);
     expect(plane.geometry.getAttribute("normal").getZ(0)).toBeCloseTo(0, 9);
@@ -65,8 +65,8 @@ describe("buildBoard", () => {
     const us = up.map((i) => uv.getX(i)), vs = up.map((i) => uv.getY(i));
     expect(Math.min(...us)).toBeCloseTo(0.0551, 3); // P2029: 0.0764, 0.9462, 0.1489 and 0.9256 before the view box changed (the wires lie inside the body, one runs past the foot)
     expect(Math.max(...us)).toBeCloseTo(0.9449, 3);
-    expect(Math.min(...vs)).toBeCloseTo(0.3243, 3);
-    expect(Math.max(...vs)).toBeCloseTo(0.9409, 3);
+    expect(Math.min(...vs)).toBeCloseTo(0.1794, 3); // P2039: 0.3243 and 0.9409 before the view box lost pill 7's 57.4 px below the board
+    expect(Math.max(...vs)).toBeCloseTo(0.9282, 3);
   });
 
   test("the 3D sources fetch nothing and hold no loader (the PO's two conditions for three)", () => {

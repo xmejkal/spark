@@ -1,0 +1,62 @@
+[
+ {
+  "file": "scripts/spark/breadboard/board_marks.py",
+  "name": "P2039: every board is bounded, a board with no record too (test_board_marks: the bounds are the outline with a record and none without)",
+  "find": "return self.box() if self.surface.record else None",
+  "replace": "return self.box()"
+ },
+ {
+  "file": "scripts/spark/breadboard/wire_pills.py",
+  "name": "P2039: the pill placer gets no bounds (test_wire_pills: a pill with bounds takes the free place inside them)",
+  "find": "[one.box() for one in pills.values()], self.CLEAR, bounds)",
+  "replace": "[one.box() for one in pills.values()], self.CLEAR)"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_scene.py",
+  "name": "P2039: the maker passes the pills no bounds (test_wire_pills: every pill and caption of the half board lies inside its outline)",
+  "find": "obstacles._replace(marks=obstacles.marks + printed), bounds)",
+  "replace": "obstacles._replace(marks=obstacles.marks + printed), None)"
+ },
+ {
+  "file": "scripts/spark/breadboard/part_captions.py",
+  "name": "P2039: the caption placer gets no bounds (test_wire_pills: a caption whose place above lies outside goes below its body)",
+  "find": "placer, captions = LabelPlacer(taken, self.CLEAR, bounds), {}",
+  "replace": "placer, captions = LabelPlacer(taken, self.CLEAR), {}"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_scene.py",
+  "name": "P2039: the maker passes the captions no bounds (test_wire_pills: every pill and caption lies inside after a move of pin A, at 11b.f)",
+  "find": "wire_boxes(layout.jumpers, paths, pills), bounds)",
+  "replace": "wire_boxes(layout.jumpers, paths, pills), None)"
+ },
+ {
+  "file": "scripts/spark/breadboard/wire_pills.py",
+  "name": "P2039: the fallback is not clamped (test_wire_pills: a pill with no free place inside lies just inside, not free)",
+  "find": "return _clamped(pill, bounds) if bounds else pill",
+  "replace": "return pill"
+ },
+ {
+  "file": "scripts/spark/breadboard/wire_pills.py",
+  "name": "P2039: the clamp keeps x (test_wire_pills: a pill with no free place inside lies just inside, not free)",
+  "find": "x=pill.x + max(0, bounds.left - box.left) - max(0, box.right - bounds.right),",
+  "replace": "x=pill.x,"
+ },
+ {
+  "file": "scripts/spark/breadboard/wire_pills.py",
+  "name": "P2039: the clamp keeps y (test_wire_pills: a pill with no free place inside lies just inside, not free)",
+  "find": "y=pill.y + max(0, bounds.top - box.top) - max(0, box.bottom - bounds.bottom))",
+  "replace": "y=pill.y)"
+ },
+ {
+  "file": "scripts/spark/layout/label_placer.py",
+  "name": "P2039: a label never takes a clear place outside the bounds (test_label_placer: with outside a label takes a clear place outside the bounds; test_wire_pills: no caption covers another wire after a move)",
+  "find": " or (outside and self.clear_of(places, within=False)) or fallback",
+  "replace": " or fallback"
+ },
+ {
+  "file": "scripts/spark/breadboard/part_captions.py",
+  "name": "P2039: the captions do not ask for a clear place outside (test_wire_pills: no pill and no caption covers another wire after a move)",
+  "find": "caption, outside=True)",
+  "replace": "caption)"
+ }
+]

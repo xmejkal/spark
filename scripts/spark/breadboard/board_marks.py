@@ -47,6 +47,11 @@ class BoardMarks(collections.namedtuple("BoardMarks", "surface sizes measure")):
         return BodyBox(min(hole.x for hole in holes) - pad, min(hole.y for hole in holes) - pad,
                        max(hole.x for hole in holes) + pad, max(hole.y for hole in holes) + pad)
 
+    def bounds(self):
+        """The outline that a pill and a caption lie inside (P2039), passed to their placers as `bounds`. None on a
+        surface with no record, whose box is a drawing convention."""
+        return self.box() if self.surface.record else None
+
     def _gap_middle(self):
         """The y of the middle between the last top row and the first bottom row."""
         surface = self.surface

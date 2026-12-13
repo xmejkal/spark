@@ -21,7 +21,7 @@ import suite_temp  # noqa: E402,F401
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.breadboard import board_marks, label_measure, sheet, wire_pills, wire_routing  # noqa: E402
+from spark.breadboard import board_marks, label_measure, part_captions, planned_layout, sheet, wire_pills, wire_routing  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
 from spark.layout.label_placer import Box  # noqa: E402
 from test_breadboard_svg import NS, boxes_meet, caption_box, captions, pill_box, pill_of, segments, wires  # noqa: E402
@@ -106,13 +106,78 @@ class TheLabelsStayOffOtherWiresTest(unittest.TestCase):
                     self.assertTrue(any(boxes_meet(box, (min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])), 30.8)
                                         for a, b in segments(color)), (hole, group.get("data-step")))
 
-    def test_the_gnd_and_k_pills_of_the_pin_at_11b_i_stand_turned(self):
+    def test_the_gnd_and_k_pills_of_the_pin_at_11b_i_lie_across(self):
         root, _ = self.covers("11b.i")
         turned = {group.get("data-step"): "rotate" in (pill_of(group).get("transform") or "")
                   for group in root.findall("svg:g[@class='wire']", NS)}
-        # P2029: this pins today's look: both stand turned (on main they lay across), as wire 5 bends more inside the body and the room
-        # for a pill changed. P2039 (#2896) places the pills again
-        self.assertEqual((turned["7"], turned["8"]), (True, True))
+        # a pin of the look: P2029 had both turned, (True, True); with the outline as their bounds (P2039) they lie across again
+        self.assertEqual((turned["7"], turned["8"]), (False, False))
+
+
+class TheLabelsLieInsideTheOutlineTest(unittest.TestCase):
+    """P2039 (#2896): on a board with a record, every pill and caption lies inside the board's outline, on the PO's LED
+    project and the library's, in each member of breadboard-track-routing, and after a move of the LED's pin A."""
+
+    def assertInside(self, box, outline, what):
+        self.assertTrue(outline[0] <= box[0] and outline[1] <= box[1] and box[2] <= outline[2] and box[3] <= outline[3], (what, box, outline))
+
+    def test_every_pill_and_caption_of_the_half_board_lies_inside_its_outline(self):
+        for fixture in ("button-light-xiao", "button-light-xiao-library"):
+            layout = planned(fixture)
+            for member in planned_layout.TRACK_ROUTINGS:
+                with self.subTest(fixture=fixture, routing=member):
+                    scene = planned_layout.scene_maker_for(member).make(layout)
+                    outline = tuple(scene.marks.box())
+                    for jumper in scene.jumpers:
+                        self.assertInside(tuple(jumper.pill.box()), outline, jumper.pill.words)
+                    for part in scene.parts:
+                        self.assertInside(tuple(part.caption.box()), outline, part.caption.words)
+
+    def test_the_gnd_pill_lies_inside_on_the_led_sheet(self):
+        # the PO's LED sheet: on main after P2029, pill 7 stood turned below the board, from y 201.7 to 261.3
+        scene = planned_layout.scene_maker_for("rail-crossing").make(planned("button-light-xiao"))  # the sheet's routing
+        pill = next(jumper.pill for jumper in scene.jumpers if jumper.pill.step == 7)
+        self.assertEqual((pill.words, pill.free, pill.turned), ("GND to - rail", True, False))
+        self.assertLessEqual(pill.box().bottom, scene.marks.box().bottom)
+
+    def test_every_pill_and_caption_lies_inside_after_a_move_of_pin_a(self):
+        # 9b.f: pill 5 would lie off the left edge (the plan refuter's R2); 11b.f: the button's caption would lie outside
+        for hole in ("9b.f", "11b.f"):
+            with self.subTest(hole):
+                project = copied("button-light-xiao")
+                self.assertEqual(edit_pin_a(project, hole), 0)
+                data = shown(project)
+                left, top, width, height = data["surface"]["outline"]
+                outline, root = (left, top, left + width, top + height), ElementTree.fromstring(data["svg"])
+                for group in root.findall(".//svg:g[@class='wire']", NS):
+                    self.assertInside(pill_box(pill_of(group)), outline, group.get("data-step"))
+                for words, caption in captions(root).items():
+                    self.assertInside(caption_box(caption), outline, words)
+
+
+class TheCaptionInsideTheOutlineTest(unittest.TestCase):
+    """P2039: a caption takes a place inside the bounds it is given, and the scene maker gives it the board's outline."""
+
+    class Seven:
+        """A label measure whose every caption is size 7 and 30 px wide."""
+
+        @staticmethod
+        def caption(words):
+            return 7, 30
+
+    def test_a_caption_whose_place_above_lies_outside_goes_below_its_body(self):
+        part, body = CaptionedPart("LED", {"name": "LED"}), BodyBox(100, 100, 140, 120)
+        free = part_captions.PartCaption(self.Seven(), 9.6).place([part], [body], [])["LED"].box()
+        bounded = part_captions.PartCaption(self.Seven(), 9.6).place([part], [body], [], Box(0, 100, 300, 300))["LED"].box()
+        self.assertEqual((free.bottom < body.top, bounded.top > body.bottom), (True, True))
+
+
+CaptionedPart = collections.namedtuple("CaptionedPart", "id record")
+
+
+def planned(fixture):
+    with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
+        return sheet._plan_layout(sheet._read_build(DATA / fixture / "requirements.json"))
 
 
 Hole = collections.namedtuple("Hole", "x y")
@@ -135,10 +200,20 @@ class TheNearPillTest(unittest.TestCase):
 
     BODY = Box(40, -20, 160, 20)
 
-    def placed(self, marks=(), wire_two=False):
+    def placed(self, marks=(), wire_two=False, bounds=None):
         jumpers = [Jumper(1, "a", Hole(100, 0), Hole(100, 6))] + ([Jumper(2, "b", Hole(0, 27), Hole(200, 27))] if wire_two else [])
         paths = {1: Way([(100, 0), (100, 6)])} | ({2: Way([(0, 27), (200, 27)])} if wire_two else {})
-        return wire_pills.PillLayout(4.0, 3.4, Twenty()).place(jumpers, paths, Room([self.BODY], list(marks)))[1]
+        return wire_pills.PillLayout(4.0, 3.4, Twenty()).place(jumpers, paths, Room([self.BODY], list(marks)), bounds)[1]
+
+    def test_a_pill_with_bounds_takes_the_free_place_inside_them(self):
+        # P2039: with no bounds it lies below the body (the first test); bounds that end at y 25 leave only the place above
+        pill = self.placed(bounds=Box(0, -40, 200, 25))
+        self.assertEqual((pill.free, tuple(round(value, 6) for value in pill.box())), (True, (80, -34, 100, -24)))
+
+    def test_a_pill_with_no_free_place_inside_lies_just_inside_not_free(self):
+        # P2039: bounds that hold no free place leave the fallback on the stub, turned, centred (100, 3), clamped on both axes
+        pill = self.placed(bounds=Box(98, -20, 160, 8))
+        self.assertEqual((pill.free, tuple(round(value, 6) for value in pill.box())), (False, (98, -12, 108, 8)))
 
     def test_it_lies_across_at_the_nearer_of_two_free_places(self):
         pill = self.placed()
