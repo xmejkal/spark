@@ -138,7 +138,8 @@ class TheRecordsTest(unittest.TestCase):
 
     def test_two_records_that_differ_are_named_in_one_sentence(self):
         project = self.built()
-        self.copy_of(project, "tactile-button")  # a copy now wins over spark's record
+        (project / "parts").mkdir()  # a copy of the same bytes now wins over spark's record: only its name differs
+        shutil.copy(ROOT / "parts" / "tactile-button.json", project / "parts")
         board = project / "boards" / "xiao-esp32-c6-fresh.json"
         board.write_text(board.read_text().rstrip() + "\n\n")  # a record edited in place
         self.assertEqual(str(self.refusal(project)),
@@ -153,6 +154,19 @@ class TheRecordsTest(unittest.TestCase):
         self.assertEqual(str(self.refusal(project)),
                          "the part records led-red-5mm (the project copy parts/led-red-5mm.json) and tactile-button (the project copy "
                          "parts/tactile-button.json) differ from the ones dist/board/circuit.json was built with: " + AGAIN)
+
+    def test_a_board_record_of_the_shelf_that_wins_after_the_build_is_a_board_record(self):
+        project = self.built()
+        board = project / "boards" / "xiao-esp32-c6-fresh.json"
+        shelf = Path(os.environ["SPARK_HOME"]) / "shelf" / "boards"
+        shelf.mkdir(parents=True)
+        (shelf / board.name).write_text(board.read_text())
+        board.unlink()
+        sheet.record_built_from(project / "requirements.json", project / built_circuit.BUILT_FROM)  # built with the shelf's record
+        built_circuit.read_built(project / "requirements.json")
+        (shelf / board.name).write_text((shelf / board.name).read_text() + "\n")
+        self.assertIn("the board record xiao-esp32-c6-fresh (the shelf's record shelf/boards/xiao-esp32-c6-fresh.json) differs",
+                      str(self.refusal(project)))
 
     def test_a_record_that_the_shelf_holds_is_named_by_its_layer(self):
         project = self.built()

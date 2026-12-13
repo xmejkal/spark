@@ -1,0 +1,65 @@
+[
+ {
+  "file": "scripts/spark/design/built_circuit.py",
+  "name": "P2111: the build hashes only the board record, not the part records (test_breadboard_keep.TheBuiltFromEditsTest.test_each_record_the_build_read_is_in_the_record)",
+  "find": "for _, _, name in _current_records(project, requirements) if name])",
+  "replace": "for kind, _, name in _current_records(project, requirements) if name and kind == \"board\"])",
+  "tier": "critical"
+ },
+ {
+  "file": "scripts/spark/design/built_circuit.py",
+  "name": "P2111: records are compared by name only, so a record edited in place is not named (test_built_circuit.TheRecordsTestTest.test_two_records_that_differ_are_named_in_one_sentence)",
+  "find": "if before.get((kind, record_id), {}) != now.get((kind, record_id), {}))",
+  "replace": "if set(before.get((kind, record_id), {})) != set(now.get((kind, record_id), {})))",
+  "tier": "critical"
+ },
+ {
+  "file": "scripts/spark/design/built_circuit.py",
+  "name": "P2111: records are compared by sha256 only, so a copy that now wins is not named (test_built_circuit.TheRecordsTest.test_two_records_that_differ_are_named_in_one_sentence)",
+  "find": "if before.get((kind, record_id), {}) != now.get((kind, record_id), {}))",
+  "replace": "if sorted(before.get((kind, record_id), {}).values()) != sorted(now.get((kind, record_id), {}).values()))",
+  "tier": "critical"
+ },
+ {
+  "file": "scripts/spark/design/built_circuit.py",
+  "name": "P2111: a build with no records_sha256 passes (test_built_circuit.TheRecordsTest.test_a_build_that_kept_no_record_hashes_cannot_be_checked)",
+  "find": "    if not isinstance(recorded, dict) or not isinstance(built_from.get(\"requirements\"), dict):\n        return None",
+  "replace": "    if not isinstance(recorded, dict) or not isinstance(built_from.get(\"requirements\"), dict):\n        return []",
+  "tier": "critical"
+ },
+ {
+  "file": "scripts/spark/design/built_circuit.py",
+  "name": "P2111: a board record's kind comes from the first folder, not the parent folder (test_built_circuit.TheRecordsTest.test_a_board_record_of_the_shelf_that_wins_after_the_build_is_a_board_record)",
+  "find": "file = Path(name.split(\":\")[-1])\n    return (\"board\" if file.parent.name == \"boards\" else \"part\"), file.stem",
+  "replace": "file = Path(name.split(\":\")[-1])\n    return (\"board\" if file.parts[0] == \"boards\" else \"part\"), file.stem",
+  "tier": "critical"
+ },
+ {
+  "file": "scripts/spark/design/built_circuit.py",
+  "name": "P2111: the read skips the records check (test_built_circuit.TheRecordsTest.test_a_project_copy_that_wins_after_the_build_is_refused_and_named)",
+  "find": "    if refusal := record_refusal(project, kept, CIRCUIT.as_posix()):\n        raise refusal\n",
+  "replace": "",
+  "tier": "critical"
+ },
+ {
+  "file": "scripts/spark/breadboard/sheet.py",
+  "name": "P2111: the build writes no records_sha256 (test_breadboard_keep.TheBuiltFromEditsTest.test_each_record_the_build_read_is_in_the_record)",
+  "find": "Path(out).write_text(json.dumps({\"requirements\": requirements, BUILT_FROM_EDITS: edits, built_circuit.RECORDS_SHA256: records},\n                                    indent=1) + \"\\n\")",
+  "replace": "Path(out).write_text(json.dumps({\"requirements\": requirements, BUILT_FROM_EDITS: edits}, indent=1) + \"\\n\")",
+  "tier": "critical"
+ },
+ {
+  "file": "scripts/spark/flow/phase_readers.py",
+  "name": "P2111: a build with no record hashes is stale, not could-not-run (test_flow.TheSheetEditsTest.test_a_build_that_kept_no_record_hashes_makes_the_breadboard_could_not_run)",
+  "find": "COULD_NOT_RUN if code == design_codes.BUILT_FROM_UNKNOWN_RECORDS else flow_codes.STALE",
+  "replace": "flow_codes.STALE",
+  "tier": "critical"
+ },
+ {
+  "file": "scripts/spark/flow/sheet_reading.py",
+  "name": "P2111: the flow does not ask whether a record differs (test_flow.TheSheetEditsTest.test_a_record_that_differs_after_the_build_makes_the_sheet_stale_and_its_next_is_the_build)",
+  "find": "    if why := why_records_differ(project):\n        return why\n",
+  "replace": "",
+  "tier": "critical"
+ }
+]
