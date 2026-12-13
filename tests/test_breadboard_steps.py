@@ -339,6 +339,47 @@ class ThePointRoleTest(unittest.TestCase):
         self.assertIsInstance(stopped.exception, sheet.REFUSALS)
         self.assertEqual(planned_layout.refusal_code(stopped.exception), "power_joined_to_ground")
 
+    def test_a_point_on_two_power_rails_is_refused_naming_both_pins_and_both_rails(self):
+        _, ends = epaper_ends()
+        on_5v = ends["e-paper VCC"]._replace(power_rail="5v")
+        with self.assertRaises(SparkError) as stopped:
+            role_of([ends["board 3V3"], on_5v])
+        self.assertEqual(stopped.exception.code, "power_rails_joined")
+        self.assertEqual(str(stopped.exception),
+                         "one point joins two power rails: board 3V3 (logic rail) and e-paper VCC (5v rail). Wired as one "
+                         "point, they short together. Set parts[].rails in requirements.json for the wrong pin, or give "
+                         "both pins one rail name if they are one supply")
+        with self.assertRaises(SparkError) as stopped:
+            role_of([ends["board 3V3"], ends["board GND"], on_5v])
+        self.assertEqual(stopped.exception.code, "power_joined_to_ground")
+
+    def test_three_power_rails_in_one_point_say_and_others(self):
+        _, ends = epaper_ends()
+        with self.assertRaises(SparkError) as stopped:
+            role_of([ends["board 3V3"], ends["e-paper VCC"]._replace(power_rail="5v"), pin("M", "V")._replace(power_rail="motor")])
+        self.assertIn("board 3V3 (logic rail) and e-paper VCC (5v rail) and others", str(stopped.exception))
+
+    def test_two_rail_names_of_one_net_are_one_supply(self):
+        _, ends = epaper_ends()
+        self.assertEqual(role_of([ends["board 3V3"], ends["e-paper VCC"]._replace(power_rail="v33")]), "power")
+        self.assertEqual(role_of([ends["board 3V3"]._replace(power_rail="5V"), ends["e-paper VCC"]._replace(power_rail="5v")]),
+                         "power")
+
+    def test_a_rail_named_gnd_is_ground_as_the_generator_reads_it(self):
+        _, ends = epaper_ends()
+        self.assertEqual(role_of([ends["board GND"], ends["e-paper GND"]._replace(power_rail="gnd")]), "ground")
+        with self.assertRaises(SparkError) as stopped:
+            role_of([ends["e-paper GND"]._replace(power_rail="gnd"), ends["e-paper VCC"]])
+        self.assertEqual(stopped.exception.code, "power_joined_to_ground")
+
+    def test_the_two_rail_refusal_reaches_wiring_and_is_one_of_the_sheet_s_refusals(self):
+        read, _ = epaper_ends()
+        record = dict(read.built.parts[0], power=[{"pin": "VCC", "rail": "5v", "direction": "in"}])
+        with self.assertRaises(SparkError) as stopped:
+            wiring(read.built.board, read.circuit, [record], read.resistors, sheet.BOARD_COMPONENT)
+        self.assertIsInstance(stopped.exception, sheet.REFUSALS)
+        self.assertEqual(planned_layout.refusal_code(stopped.exception), "power_rails_joined")
+
     def test_an_end_whose_record_says_nothing_makes_the_role_not_known(self):
         _, ends = epaper_ends()
         self.assertEqual(role_of([ends["board A5"], pin("Btn", "A")._replace(power_rail=None)]), "unknown")
