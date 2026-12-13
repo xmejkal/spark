@@ -1,7 +1,7 @@
 ---
 name: ux-designer
 description: Walk what works today in spark's screens and propose one UX system (places, journeys, states, movement, words) and the features by value. Use for a UX walk, a design study or the UX part of a discovery. It proposes, the PO decides. Not for a build or a code review.
-tools: Read, Bash, Write, Skill, ToolSearch, mcp__graphify__*, mcp__Claude_Browser__*
+tools: Read, Bash, Write, ToolSearch, mcp__graphify__*, mcp__Claude_Browser__*
 skills:
   - spark-agent-basics
   - spark-role-agent
