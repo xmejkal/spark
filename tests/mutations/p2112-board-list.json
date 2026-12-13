@@ -1,0 +1,38 @@
+[
+ {
+  "file": "tools/board.py",
+  "name": "P2112: the list drops no body (TheSavedBoardTest the fields and no body)",
+  "find": "if k != \"body\"}",
+  "replace": "if k != \"bodyx\"}"
+ },
+ {
+  "file": "tools/board.py",
+  "name": "P2112: the saved read's age is not said when nothing was spent (TheSavedBoardTest a list after a status)",
+  "find": "if not spent and _from_saved(reader):",
+  "replace": "if False and _from_saved(reader):"
+ },
+ {
+  "file": "tools/board.py",
+  "name": "P2112: the cost line goes to stdout, into the JSON (TheSavedBoardTest the json alone)",
+  "find": "with contextlib.redirect_stdout(sys.stderr):\n            _say_cost",
+  "replace": "if True:\n            _say_cost"
+ },
+ {
+  "file": "tools/board.py",
+  "name": "P2112: a spark board read in part is not could-not-run (TheSavedBoardTest a spark board read in part)",
+  "find": "            elif name == \"spark\":\n                raise RuntimeError(why)",
+  "replace": "            elif name == \"spark\":\n                pass"
+ },
+ {
+  "file": "tools/board.py",
+  "name": "P2112: a bin with no Status on any card is kept (TheSavedBoardTest a bin with no status)",
+  "find": "if name != \"spark\" and why is None and check_backlog.no_status_on(items):",
+  "replace": "if False:"
+ },
+ {
+  "file": "tools/board.py",
+  "name": "P2112: a board that could not run exits 0 (TheSavedBoardTest a spark board read in part)",
+  "find": "file=sys.stderr)\n        return 1\n    finally:",
+  "replace": "file=sys.stderr)\n        return 0\n    finally:"
+ }
+]

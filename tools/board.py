@@ -936,8 +936,8 @@ def _list_main():
                 raise RuntimeError(why)
             else:
                 print("board: the %s board is left out — %s" % (name, why), file=sys.stderr)
-    except FAILURES as unreachable:  # RuntimeError, OSError, a node of the wrong shape: could-not-run, never a traceback
-        print("board: %s — %s" % (COULD_NOT_RUN, unreachable), file=sys.stderr)
+    except FAILURES as unlisted:  # RuntimeError, OSError, a node of the wrong shape: could-not-run, never a traceback
+        print("board: %s — %s" % (COULD_NOT_RUN, unlisted), file=sys.stderr)
         return 1
     finally:
         with contextlib.redirect_stdout(sys.stderr):

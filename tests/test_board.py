@@ -794,6 +794,11 @@ class TheSavedBoardTest(unittest.TestCase):
         code, out, err = self.listed(gh)
         self.assertEqual((code, sorted(json.loads(out)), err), (0, ["spark"], "board: the bin board is left out — it holds 25 items, 1 were read\n"))
 
+    def test_a_bin_with_no_status_on_any_card_is_left_out_with_its_reason(self):
+        gh, _ = self.whole.paged_gh(2, bin_cards=[unstaged(19, "B19 — e")])
+        code, out, err = self.listed(gh)
+        self.assertEqual((code, sorted(json.loads(out)), err), (0, ["spark"], "board: the bin board is left out — no card of its 1 has a Status\n"))
+
 
 class TheStageTest(unittest.TestCase):
     """
