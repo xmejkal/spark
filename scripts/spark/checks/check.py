@@ -43,7 +43,7 @@ from pathlib import Path
 
 from spark.records import board_records, records_codes
 from spark.build import build_record
-from spark.design import fab, loader, power_rails
+from spark.design import built_circuit, fab, loader, power_rails
 from spark.checks import check_codes
 from spark.checks.checked_folder import FOLDER, PROJECT, CheckedFolder
 from spark.core.outcomes import OK, PROBLEMS, COULD_NOT_RUN, SKIPPED, answer
@@ -487,6 +487,8 @@ def every_check(project=None, boards=(), circuit=None, rules=None, package=None)
         return {"tool": "check_all", "status": COULD_NOT_RUN, "reason": refusal}, {}, None
     values = {"project": project, "boards": [boards] if isinstance(boards, str) else list(boards or ()), "circuit": circuit, "rules": rules, "package": package}
     inputs, resolved, ambiguous = inputs_for(values, checked)
+    if inputs.get("circuit") and "circuit" not in ambiguous and (refusal := built_circuit.build_refusal(inputs["circuit"])):
+        return {"tool": "check_all", "status": COULD_NOT_RUN, "reason": refusal}, inputs, checked  # P2120: a stale build is read by no check
     results = run(inputs, ambiguous)
     result = {"tool": "check_all", "status": verdict(results), "unmeasured": unmeasured_in(results),
               "resolved": resolved, "results": results}

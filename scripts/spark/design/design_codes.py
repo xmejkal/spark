@@ -103,7 +103,7 @@ RECORD_FILE_BROKEN_AUDIT = codes.Code("record_file_broken", "a file spark reads 
                                       "fix the record that `subject` names, then run `parts.py --audit` again")
 #: built_circuit.read_built (P1380): a NotBuiltError, the build that a plan reads is missing, stale, failed or unreadable. Each
 #: asks to build again, but a failed build first asks to fix what failed.
-NOT_BUILT = codes.Code("not_built", "nothing is built yet, or the build did not finish, so there is no circuit to wire",
+NOT_BUILT = codes.Code("not_built", "nothing is built yet, or the build did not finish, so there is no circuit to wire or check",
                        "build again: `check_spine.py` with the requirements file and `--keep .`, or /spark:build in Claude Code, then run again")
 BUILT_FROM_OTHER_REQUIREMENTS = codes.Code(
     "built_from_other_requirements", "the built circuit was built from other requirements than the file names now",
@@ -116,7 +116,7 @@ BUILT_FROM_UNKNOWN_RECORDS = codes.Code(
     "built_from_unknown_records", "the build kept no readable sha256 of its part and board records, or one of them cannot be read, so spark cannot check them",
     "build again in the project folder: `check_spine.py` with the requirements file and `--keep .`, or /spark:build")
 BUILD_FAILED = codes.Code(
-    "build_failed", "the last build failed, so its circuit is not a board to wire",
+    "build_failed", "the last build failed, so its circuit is not a board to wire or check",
     "fix each error type that the message lists from the last build, then build again: `check_spine.py` with the requirements file "
     "and `--keep .`, or /spark:build")
 BUILD_UNREADABLE = codes.Code(

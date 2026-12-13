@@ -18,7 +18,7 @@ from spark.core.result import Finding, OperationResult
 from spark.core.text_guards import plural
 from spark.core.zone_time import stamp
 from spark.firmware.firmware_check import check_step
-from spark.design import loader
+from spark.design import design_codes, loader
 from spark.records.board_records import PROJECT_BOARDS_DIR, REQUIREMENTS_GLOB, REQUIREMENTS_NAME
 from spark.records.check_record import (NOT_KEPT_SENTENCE, CheckRecordStore, answer_not_saved, answer_saved, input_name,
                                         record_file)
@@ -135,6 +135,12 @@ NO_RAIL_LINE = "physics.rails: no rail is described"
 UNCHECKED_ON_PAGE = {
     check_codes.NO_RULE_STATED: "no rule about your parts is written yet. In Claude Code, Claude writes the project's rules with you.",
     check_codes.NO_CACHED_HEADER: "spark has no copy of this board's pin list yet. In Claude Code, Claude fetches it with you.",
+    design_codes.NOT_BUILT: "nothing is built yet. In Claude Code, Claude builds the board with you.",
+    design_codes.BUILT_FROM_OTHER_REQUIREMENTS: "the board was built from other requirements than the project has now. In Claude Code, Claude builds it again with you.",
+    design_codes.BUILT_FROM_OTHER_RECORDS: "a part or board record is not the one the board was built with. In Claude Code, Claude builds it again with you.",
+    design_codes.BUILT_FROM_UNKNOWN_RECORDS: "the build kept no fingerprint of its part and board records, so they cannot be compared. In Claude Code, Claude builds it again with you.",
+    design_codes.BUILD_FAILED: "the last build failed. In Claude Code, Claude fixes what failed and builds again with you.",
+    design_codes.BUILD_UNREADABLE: "the build cannot be read whole. In Claude Code, Claude builds it again with you.",
     NO_RAIL_LINE: "no power line has its voltage and current stated, so wire current, capacitor ratings and resistor power were not "
                      "checked. In Claude Code, Claude fills them in with you.",
 }
@@ -348,7 +354,7 @@ class CheckDesign(Operation):
         """Every check over `project` and `paths` (boards, circuit, rules, package, each a plain value), its answer saved (`save_answer`)."""
         said, inputs, checked = check.every_check(project, **paths)
         if "reason" in said:
-            findings = [Finding.of(COULD_NOT_RUN, None, check_codes.PROJECT_UNUSABLE, str(said["reason"]))]
+            findings = [Finding.of(COULD_NOT_RUN, None, said["reason"].code, str(said["reason"]))]
         else:
             findings = page_findings(check.findings_of(said["results"]), said["results"])  # P1790: the page's words beside the chat's
             said = with_page_words(said, inputs)
