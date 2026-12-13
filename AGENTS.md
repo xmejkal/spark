@@ -69,8 +69,8 @@ These are the PO's standing rules for work on spark itself. Where a decision is 
   spark's skills, commands and agents name the new command and its next step. Help text is written once and reused by
   each interface. Keep each part ready to add an interface, but build no layer for an interface that does not exist yet
   ([P1254](https://github.com/xmejkal/spark/issues/1812), the PO, 2026-11-26). When a fix touches a script, take the
-  small refactor toward this shape if it makes the code simpler ([v0.13,
-  #94](https://github.com/xmejkal/spark/issues/94) moves each area onto the core, one PR per area).
+  small refactor toward this shape if it makes the code simpler
+  ([v0.13, #94](https://github.com/xmejkal/spark/issues/94) moves each area onto the core, one PR per area).
 - Stay ready for other devices, and build nothing for them yet. A new action is a core Operation, as above. An answer
   carries its meaning as data and as the core's words, never only as a picture. A screen learns what the device can do
   from its host bridge (`screens/src/host_bridge.ts`), which gets a method when a screen first needs one, and never
