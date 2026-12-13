@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { Preview } from "../src/envelope";
 import { type Scene, sceneOf } from "../src/scene";
 import { cannot3d, type Switch3d, wireSwitch3d } from "../src/switch_3d";
-import { step3dAt } from "../src/board_3d";
+import { board3dOf, step3dAt } from "../src/board_3d";
 import type { Renderer3d, View3d } from "../src/viewer_3d";
 
 const fixture = (name: string): Scene =>
@@ -13,7 +13,8 @@ const breadboard = fixture("button-light-xiao");
 // The half board as it was before P1892: no record, so no thickness and no outline, and the caption says "Board flat."
 const flatBoard: Scene = { ...breadboard, surface: { ...breadboard.surface, thickness_mm: null, outline: null } };
 const perfboard = fixture("button-light.perfboard");
-// P2037: the core's answer that `ids` lie flat: each gets a body no maker gave, and the scene's note names them, in the core's words.
+// P2037: the words here are not the core's FLAT_WORDS ("Flat, as its shape or size is not known: {parts}."): the test only needs a sentence with `{parts}`.
+// The core's answer that `ids` lie flat: each gets a body no maker gave, and the scene's note names them, in the core's words.
 const flatAs = (scene: Scene, ids: string[]): Scene => ({
   ...scene,
   parts: scene.parts!.map((part) => (ids.includes(part.id) ? { ...part, body: { made_by: null, declines: [{ maker: "family", reason: "x", missing: [] }] } } : part)),
@@ -194,6 +195,26 @@ describe("wireSwitch3d", () => {
     expect(parts.caption.textContent).toBe("Turn. Assumed: R1. Board flat. Wires flat.");
     wire(parts, flatAs(flatBoard, ["TactileButton"]), null, fake().renderer); // P2037: the core says it lies flat
     expect(parts.caption.textContent).toBe("Turn. Flat: 6x6 mm tactile push button. Assumed: R1. Board flat. Wires flat.");
+  });
+});
+
+describe("a part with a model that this screen does not load lies flat and says so (P2037 PR 2b-1)", () => {
+  const model = fixture("button-light-model");
+
+  test("the board's stored body has no look yet: flat_note names it, and its other notes (not verified, on the face) leave", () => {
+    const parts = shell();
+    wire(parts, model, null, fake().renderer);
+    const name = board3dOf(model)!.parts.find((part) => part.id === "board")!.name;
+    expect(model.body_notes!.map((note) => note.words).join(" ")).toContain("not verified");
+    expect(parts.caption.textContent).toContain(model.flat_note!.replace("{parts}", name));
+    expect(parts.caption.textContent).not.toContain("not verified");
+    expect(parts.caption.textContent).not.toContain("header height");
+  });
+
+  test("a part whose family gave it a look is not named in flat_note", () => {
+    const parts = shell();
+    wire(parts, breadboard, null, fake().renderer);
+    expect(parts.caption.textContent).not.toContain("did not load");
   });
 });
 

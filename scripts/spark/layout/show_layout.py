@@ -125,7 +125,9 @@ class ShowLayout(Operation):
 edits (each part edit of .spark/layout-edits.json with kept), history (the counts of layout.py undo and redo), finished_words (what a finished board says on its last step, on a board of more than one step and no finding), before_power (what to check before power, as facts: items, each with kind, subject, pin, record, said and users, and records, the ids that parts.py --show shows whole; the client words each item from its kind, and breadboard.md holds the sheet's text; it is there also when the plan stops, and edit-layout's scene leaves it out), fingerprint (the sha256 of what the scene is drawn from, only on an answer with no finding) and view_box, svg, undrawn and body_notes with --svg (undrawn is the one sentence for the jumpers not drawn, or null; body_notes the words and ids of the parts that lie flat in 3D, null on a perfboard or a stopped plan; docs/guide/agents/layout.md says what each key holds; a breadboard step holds number, words, holes, from and to). A hole's taken_by is
 {"part": ID}, {"join": STEP} or null; with --holes all, a hole under a body is
 {"part": ID, "body": true}. When the plan stops, holes, parts and joins are null. Each breadboard part holds body,
-{made_by, declines: [{maker, reason, missing}]}: the maker of its 3D body, or null when it lies flat, and why each maker declined.
+{made_by, declines: [{maker, reason, missing}]}: the maker of its 3D body, or null when it lies flat, and why each maker declined; a stored body
+also holds model {sha256, bytes, triangles, box_mm}, seat {turn_deg, lift_mm} and not_verified [{name, words, value, origin}]. flat_note is the words
+for a part whose body the core made but a screen did not load (never a path or the file).
 
 After you move a part in Wokwi and before the next build, this shows the moved part, as the next build will draw it.
 

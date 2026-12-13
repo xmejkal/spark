@@ -18,6 +18,7 @@ export interface Part3d {
   pins: [number, number][]; // mm, as a wire's ends
   look: Look3d | null; // null: no maker gave it a body (the core's `body.made_by`), so it lies flat in the plate
   assumed: boolean; // spark chose its family (the circuit's resistor), as the 2D sheet says
+  made: boolean; // a maker gave it a body (the core's `body.made_by`): with no look here, its model did not load and `flatNote` names it (P2037 PR 2b-1)
 }
 export interface Board3d {
   size: [number, number]; // mm: the scene's view_box, with the picture's white margin
@@ -26,6 +27,7 @@ export interface Board3d {
   outline: [number, number, number, number] | null; // mm from the plate's corner: the body [left, top, width, height] (P1892), null with no record
   parts: Part3d[];
   notes: BodyNote[]; // P2037: the core's words for the parts that lie flat, each with `{parts}` (the scene's body_notes)
+  flatNote: string | null; // P2037: the core's words, with `{parts}`, for a part that has a body whose model this screen did not load (the scene's flat_note)
 }
 
 // The lens colours an LED family names (parameters.lens_color), as the 3D lens: a look, not a fact. The core's LENS_COLORS
@@ -88,9 +90,10 @@ export function board3dOf(scene: Scene): Board3d | null {
     pins: part.pins.map((pin) => mm(pin.hole)),
     look: lookOf(part),
     assumed: part.family?.assumed === true,
+    made: !!part.body?.made_by,
   }));
   const body = scene.surface.outline;
-  return { size: [w / PX_PER_MM, h / PX_PER_MM], origin: [x, y], thickness: scene.surface.thickness_mm, parts, outline: body && outlineMm(body, x, y), notes: scene.body_notes ?? [] };
+  return { size: [w / PX_PER_MM, h / PX_PER_MM], origin: [x, y], thickness: scene.surface.thickness_mm, parts, outline: body && outlineMm(body, x, y), notes: scene.body_notes ?? [], flatNote: scene.flat_note };
 }
 
 // Half a hole pitch: how far from its pins' box a point still hits a flat part. A reach for a pointer, not a size.
