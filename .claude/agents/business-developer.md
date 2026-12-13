@@ -1,7 +1,7 @@
 ---
 name: business-developer
 description: Help the PO decide who spark is for, what is free and what is paid, how a hosted version works and how to get users. Use for a market, pricing or licensing question, or a plan for one. It proposes, the PO decides. Not for technical design or a review.
-tools: Read, Bash, Write, Skill, ToolSearch, WebSearch, WebFetch
+tools: Read, Bash, Write, ToolSearch, WebSearch, WebFetch
 skills:
   - spark-agent-basics
   - spark-role-agent

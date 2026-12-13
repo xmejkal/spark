@@ -42,13 +42,19 @@ Two rules on the PO's card, moved here from the working agreements:
 An agent exists only if it needs at least one of:
 
 - **isolation** — it must not see what the rest of us have seen,
-- **restricted tools** — it is safer or more honest with less,
+- **restricted tools** — it is safer or more honest with less (of its tool list: its Bash stays open, see below),
 - **fan-out** — several run at once,
 - **context budget** — it reads far more than the main thread should carry.
 
 Anything failing all four is a **script** (one right answer, cheaper and cannot hallucinate), a
 **capability** (a thin wrapper over somebody else's tool), or **the main thread** (the thing Petr
 argues with). This test is why the roster is small. It applies to every lens of a council too.
+
+A tool list limits which tools an agent calls, such as an artifact write or the browser. It does not limit what Bash
+reads, writes or connects to, and every agent has Bash. [Claude Code's sandbox](https://code.claude.com/docs/en/sandboxing)
+limits where Bash writes and what it connects to. It is off by default, and its page says it is no security boundary:
+in auto mode Claude can run a blocked command again outside it. Whether to try the sandbox is the PO's choice
+([P2104](https://github.com/xmejkal/spark/issues/2970)).
 
 ## The roster
 
