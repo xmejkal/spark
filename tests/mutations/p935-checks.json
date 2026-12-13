@@ -8,7 +8,7 @@
  {
   "file": "scripts/spark/checks/check_codes.py",
   "name": "the fab package's export command is changed to a vague one",
-  "find": "of the fab package, or export one with `npx --no tsci export board.tsx -f gerbers -o board-gerbers.zip`\")",
+  "find": "of the fab package, or export one with `npx --no tsci export \\\"$PWD/dist/board/circuit.json\\\" -f gerbers -o \\\"$PWD/board-gerbers.zip\\\"`\")",
   "replace": "of the fab package, or export it first\")"
  },
  {

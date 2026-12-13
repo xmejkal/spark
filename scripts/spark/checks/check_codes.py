@@ -59,9 +59,9 @@ HEADER_NOT_KEPT = codes.Code("header_not_kept", "the vendor header was fetched b
                              "make the folder that holds the file the sentence names writable, then run again")
 #: check_bom.py.
 NO_PACKAGE = codes.Code("no_package", "there is no fab package at the path given: export it first",
-                        "in the project folder, give the path of the fab package, or export one with `npx --no tsci export board.tsx -f gerbers -o board-gerbers.zip`")
+                        "in the project folder, give the path of the fab package, or export one with `npx --no tsci export \"$PWD/dist/board/circuit.json\" -f gerbers -o \"$PWD/board-gerbers.zip\"`")
 NO_BOM_IN_PACKAGE = codes.Code("no_bom_in_package", "the fab package holds no bom.csv, so there is no order to check",
-                               "in the project folder, export the package again with `npx --no tsci export board.tsx -f gerbers -o board-gerbers.zip`, which writes bom.csv")
+                               "in the project folder, export the package again with `npx --no tsci export \"$PWD/dist/board/circuit.json\" -f gerbers -o \"$PWD/board-gerbers.zip\"`, which writes bom.csv")
 
 #: Each code and the one sentence that says what it means.
 CODES = {code: code.meaning for code in (
