@@ -81,6 +81,7 @@ class TheShowModelTest(unittest.TestCase):
             self.assertEqual((code, said["unchecked"][0]["code"]), (2, "bad_argument"), flag)
         for run in (self.parts("--show-model", "xiao", "--help"), self.parts("--help"), self.parts("--describe")):
             self.assertNotIn("answer-base64", run.stdout)
+        self.assertNotIn("answer_base64", self.parts("--describe", "--json").stdout)  # the listing's arguments are named by their dest
 
     def test_no_stdout_of_a_show_model_run_holds_base64(self):
         for argv in (["--show-model", "xiao", "--project", "."], ["--show-model", "xiao", "--project", ".", "--json"],

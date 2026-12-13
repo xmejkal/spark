@@ -120,7 +120,7 @@ class TheKeptModelTest(unittest.TestCase):
     def test_the_seat_s_box_must_fit_the_outline_within_the_tolerance(self):
         data = made_up_glb.glb()
         self.keep(data)
-        cases = {"wide": dict(box_mm={"lo": [-9.5, 0, -11.9], "hi": [9.5, 4.84, 10.41]}), "shorter": dict(box_mm={"lo": [-8.89, 0, -10.0], "hi": [8.89, 4.84, 10.4]}),
+        cases = {"wide": dict(box_mm={"lo": [-9.25, 0, -11.9], "hi": [9.25, 4.84, 10.41]}), "shorter": dict(box_mm={"lo": [-8.89, 0, -10.0], "hi": [8.89, 4.84, 10.4]}),
                  "opposite": dict(box_mm={"lo": [-8.89, 0, -11.9], "hi": [8.89, 4.84, 10.7]}), "no box_mm": dict(box_mm={"lo": [0, 0]})}
         for why, seat in cases.items():
             with self.subTest(why):
@@ -137,7 +137,7 @@ class TheKeptModelTest(unittest.TestCase):
     def test_a_usb_end_that_has_no_turn_and_a_centre_that_is_not_the_pins_middle_are_refused(self):
         data = made_up_glb.glb()
         self.keep(data)
-        self.refused(record_for(data, usb_end="up"), "usb_end")
+        self.refused(record_for(data, usb_end="up", box_mm={"lo": [-8.89, 0, -10.5], "hi": [8.89, 4.84, 10.5]}), "one of")  # a box that fits either end
         self.refused(record_for(data, centre="corner"), "centre")
 
     def test_the_usb_end_decides_which_end_may_overhang(self):

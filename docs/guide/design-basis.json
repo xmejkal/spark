@@ -401,6 +401,26 @@
    "network": false
   },
   {
+   "key": "op:show-model",
+   "op": "show-model",
+   "area": "sourcing",
+   "summary": "the kept 3D model of a board or part of the project, after its check: sha256, bytes, triangles, seat and what is not verified (the model, never its bytes)",
+   "effects": [],
+   "data_keys": [
+    "record",
+    "sha256",
+    "bytes",
+    "triangles",
+    "seat",
+    "not_verified",
+    "made_by",
+    "credit",
+    "written",
+    "base64"
+   ],
+   "network": false
+  },
+  {
    "key": "op:read",
    "op": "read",
    "area": "sourcing",

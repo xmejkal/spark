@@ -144,6 +144,7 @@ under a name is worse than no record.
 - `short_name` — what a person calls the part on the bench, a plain noun (`e-paper`); the sheet's steps use it.
 - `pictures` — never write it by hand. `parts.py --keep-picture` writes it with the picture's `documents` entry (P946):
   one block per view (`breadboard-top`), `{document, made_by, likeness, credit, verified}`.
+- `models` of a board — never write it by hand: it holds a kept 3D model's seat and what nobody verified. `parts.py --show-model <id> --project .` checks it (P2037 #2894).
 - `physical.features` and `physical.colour` of a board — never write them by hand. For a DFRobot board, keep the maker's
   top view and dimension drawing first with `parts.py --find-documents <board> --project .` (P952; it reaches the
   network, so Claude Code asks). Measure the maker's top view in its

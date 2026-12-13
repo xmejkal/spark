@@ -1,0 +1,18 @@
+# P2037 PR 2a: the model check and `show-model`: rows
+
+Card: [P2037 #2894](https://github.com/xmejkal/spark/issues/2894). The plan (round 3, after the council) is PR 2a's: one kept-file
+reader, the model check, `parts.py --show-model` and `--write-model`. These rows are what the build found where the plan was
+wrong or silent. The council's own findings are in the plan's table. This file holds the acted, raised and rejected findings only.
+
+| # | claim | source | status | evidence / where it went |
+| --- | --- | --- | --- | --- |
+| 1 | `board_records.kept_file` does not fit: `board_records.py` has 599 of 600 lines (R1), and the plan names `tests/test_board_records.py`, which does not exist | the build, step a1 | acted | the reader is `kept_file.read` in a new `records/kept_file.py`; its tests are `tests/test_kept_file.py`; `TheRecordsAreaTest.MODULES` gains `kept_file` |
+| 2 | "a grep found no mutation row on `kept_bytes`", but two rows anchored on it | `tools/mutate.py --anchors` | acted | `p1450-p1467.json` (L4's wrong-bytes row) and `p946-part-pictures.json` (the sha256 compare) moved to `kept_file.py`; each mutant was run by hand against its test and failed it |
+| 3 | `ShowModel` as a class that declares WRITES breaks `test_every_write_operation_narrows_its_effects_on_a_dry_run` and would label every read of the facts a write on the MCP server | the build, step a3 | acted | the class declares READS, and `effects_of` adds WRITES for a run that gives `--write-model` and no `--dry-run`, as the plan's tests say |
+| 4 | the plan's `ShowModel` has no `--dry-run`, and the house rule is that an Operation that writes takes one (`test_describe_lists_exactly_what_the_parser_accepts` states it) | the build, step a3 | acted | `--dry-run` says what `--write-model` would write and writes nothing; a test and row 34 |
+| 5 | `Path.write_bytes` in `show_model.py` breaks the architecture rule T1 (only an Adapter writes a file) | the build, `tests.test_architecture` | acted | the file is written by `store.replace_file`, whole or not at all |
+| 6 | a new `--show-model` flag makes `--sh` fit three flags, and every `parts.py` Operation needs a golden case | the build, `tests.test_parts`, `tests.test_golden_records` | acted | `test_an_exact_flag_wins_over_the_flags_it_is_a_prefix_of` names `--show-model` in its expected sentence (the sentence is argparse's, and the new flag is the only change); `tests/golden_records.py` gains the library refusal case; `parts-describe-ok.txt` gains one line |
+| 7 | `test_each_describe_row_and_its_operation_agree` compares `--describe`'s arguments with every Argument of the class | the build, `tests.test_parts` | acted | it leaves out `screen_only` ones, as the plan names for `test_describe_lists_exactly_what_the_parser_accepts` |
+| 8 | a test that reads `kept_model.MODEL_TURN` or `MODEL_MAX_BYTES` as its expectation fails `test_self_confirmation` | the build, `tests.test_self_confirmation` | acted | the tests give the numbers as literals, the file over the limit is a real 900 KB one, and the test of `MODEL_TURN` alone is dropped: the two ends are tested through the seat |
+| 9 | the "wide" seat in the plan's table is 19 mm, so the mutant `> FIT_MM` to `> 1` would survive | the build, mutation row 11a | acted | the test's box is 18.5 mm wide (0.7 mm over) |
+| 10 | `tests/test_mcp_server.py` is not touched by 2a, so row 32 (`inside_project`) has no MCP killer yet | the plan, step b1-3 | acted | `tests/test_show_model.py` calls `McpRunPolicy._inside_project_refusal` on `ShowModel` for a file outside and inside the project; b1-3 adds the stdio call |
