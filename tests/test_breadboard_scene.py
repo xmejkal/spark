@@ -26,7 +26,7 @@ import suite_temp  # noqa: E402,F401
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.breadboard import board_marks, breadboard_scene, drawing, label_measure, part_pictures, sheet, svg_diagram, wire_routing, wiring_steps, wokwi_diagram  # noqa: E402
+from spark.breadboard import board_marks, breadboard_scene, drawing, label_measure, part_pictures, planned_layout, sheet, svg_diagram, wire_routing, wiring_steps, wokwi_diagram  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
 
 DATA = ROOT / "tests" / "data" / "breadboard"
@@ -430,7 +430,8 @@ class TheUndrawnWordsTest(unittest.TestCase):
 
         class Undrawn(wire_routing.JumperRouter):
             def route(self, layout, obstacles):
-                paths = wire_routing.TrackJumperRouter().route(layout, obstacles)
+                # P2029: the sheet's router: one-pass draws wire 9 dashed (it bends more than 4 times to stay inside the body), and the note says so
+                paths = planned_layout.TRACK_ROUTER_OF[planned_layout.DEFAULT_TRACK_ROUTING].route(layout, obstacles)
                 return {step: wire_routing.JumperPath((), 0, wire_routing.NO_WAY) if step in undrawn else path for step, path in paths.items()}
 
         return breadboard_scene.BreadboardSceneMaker(router=Undrawn()).make(layout)

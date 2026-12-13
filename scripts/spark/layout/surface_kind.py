@@ -165,7 +165,8 @@ _JOIN = {"type": "object", "required": ["kind", "holes", "ends", "step"], "prope
     "ends": {"type": "array", "items": _STRING, "minItems": 1, "maxItems": 2}, "step": {"type": "integer"},
     "tight": {"type": "array", "items": {"type": "object", "required": ["hole", "beside_hole"],
                                          "properties": {"hole": _STRING, "beside_hole": _STRING}}},
-    "allowed_holes": {"type": "array", "items": {"type": "array", "items": _STRING}}}}
+    "allowed_holes": {"type": "array", "items": {"type": "array", "items": _STRING}},
+    "off_board_pieces": {"type": "integer", "minimum": 0, "description": "A breadboard join's drawn wire: how many of its pieces lie past the board's edge (0 when it runs inside or is not drawn, P2029). A wire runs past the edge only where no way inside the board's outline is free."}}}
 _STEP = {"type": "object", "required": ["number", "words"], "properties": {"number": {"type": "integer"}, "words": _STRING,
          "holes": {"type": ["string", "null"]},
          "from": {"type": ["string", "null"]}, "to": {"type": ["string", "null"]},  # P1267 PR 2: a step's jumper holes, as its words say them

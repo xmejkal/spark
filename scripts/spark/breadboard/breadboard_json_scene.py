@@ -83,6 +83,9 @@ class BreadboardJsonScene:
         data = self.scene.render(surface, shape, steps, find_put_in_steps(steps) if layout else {}, all_holes)
         if layout:
             self._allowed(data["joins"], layout)
+            past = self.made(layout).off_board_pieces()  # P2029: the pieces of each join's drawn wire past the board's edge
+            for join, jumper in zip(data["joins"], layout.jumpers):
+                join["off_board_pieces"] = past[jumper.step]
             holes = drawing.StepHoles.of(layout, steps)  # P1267: each step says its holes, as the sheet's step does
             for step in data["steps"]:
                 step["holes"] = holes.get(step["number"])

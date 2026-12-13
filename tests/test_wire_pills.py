@@ -106,11 +106,13 @@ class TheLabelsStayOffOtherWiresTest(unittest.TestCase):
                     self.assertTrue(any(boxes_meet(box, (min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])), 30.8)
                                         for a, b in segments(color)), (hole, group.get("data-step")))
 
-    def test_the_gnd_and_k_pills_of_the_pin_at_11b_i_lie_across(self):
+    def test_the_gnd_and_k_pills_of_the_pin_at_11b_i_stand_turned(self):
         root, _ = self.covers("11b.i")
         turned = {group.get("data-step"): "rotate" in (pill_of(group).get("transform") or "")
                   for group in root.findall("svg:g[@class='wire']", NS)}
-        self.assertEqual((turned["7"], turned["8"]), (False, False))
+        # P2029: this pins today's look: both stand turned (on main they lay across), as wire 5 bends more inside the body and the room
+        # for a pill changed. P2039 (#2896) places the pills again
+        self.assertEqual((turned["7"], turned["8"]), (True, True))
 
 
 Hole = collections.namedtuple("Hole", "x y")

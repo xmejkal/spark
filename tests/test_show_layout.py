@@ -45,14 +45,15 @@ from spark.layout.surface_kind import SurfaceKind, SurfaceRef  # noqa: E402
 from spark.records.paths_privacy import paths_privacy  # noqa: E402
 
 DATA = ROOT / "tests" / "data" / "breadboard"
-#: The words of JSON Schema the walker knows: SCENE_SCHEMA uses no other (`exclusiveMinimum` since P1892, `additionalProperties` since P1893).
-WORDS = {"type", "required", "properties", "items", "enum", "const", "minItems", "maxItems", "exclusiveMinimum", "additionalProperties"}
+#: The words of JSON Schema the walker knows: SCENE_SCHEMA uses no other (`exclusiveMinimum` since P1892, `additionalProperties` since P1893, `minimum` and the note `description` since P2029).
+WORDS = {"type", "required", "properties", "items", "enum", "const", "minItems", "maxItems", "exclusiveMinimum", "additionalProperties",
+         "minimum", "description"}
 TYPES = {"object": dict, "array": list, "string": str, "integer": int, "number": (int, float), "boolean": bool,
          "null": type(None)}
 
 
 def schema_errors(value, schema, at="data"):
-    """Each place where `value` breaks `schema`, read with the ten WORDS only; an unknown word is an error too."""
+    """Each place where `value` breaks `schema`, read with the WORDS only; an unknown word is an error too."""
     errors = ["%s: the schema word %s is not known" % (at, word) for word in set(schema) - WORDS]
     kinds = schema.get("type")
     if kinds is not None:
@@ -67,6 +68,8 @@ def schema_errors(value, schema, at="data"):
         errors.append("%s: %r is not one of %r" % (at, value, schema["enum"]))
     if "exclusiveMinimum" in schema and isinstance(value, (int, float)) and value <= schema["exclusiveMinimum"]:
         errors.append("%s: %r is not above %r" % (at, value, schema["exclusiveMinimum"]))
+    if "minimum" in schema and isinstance(value, (int, float)) and value < schema["minimum"]:
+        errors.append("%s: %r is below %r" % (at, value, schema["minimum"]))
     if isinstance(value, dict):
         errors += ["%s: %s is missing" % (at, key) for key in schema.get("required", ()) if key not in value]
         for key, inner in schema.get("properties", {}).items():

@@ -14,17 +14,17 @@ const mm = (px: number) => px / PX_PER_MM;
 describe("board3dOf", () => {
   test("the board's size is the scene's view_box, in mm", () => {
     const board = board3dOf(xiao)!;
-    // P1892: was 360 x 280 at [-17.2, -26.1], before the record's body
-    expect(board.size[0]).toBeCloseTo(mm(356.75), 6);
-    expect(board.size[1]).toBeCloseTo(mm(257.915), 6);
-    expect(board.origin).toEqual([-17.2, -15.557]);
+    // P2029: was 356.75 x 257.915 at [-17.2, -15.557] (P1892; 360 x 280 at [-17.2, -26.1] before the record's body), before the wires went inside the body
+    expect(board.size[0]).toBeCloseTo(mm(348.699), 6);
+    expect(board.size[1]).toBeCloseTo(mm(324.867), 6);
+    expect(board.origin).toEqual([-9.15, -15.557]);
   });
 
   test("a part's pins are in mm from the board's corner", () => {
     const pin = xiao.parts!.find((part) => part.id === "LedRed5mm")!.pins[0];
     const [x, y] = xiao.holes!.find((hole) => hole.name === pin.hole)!.at;
     const [mmX, mmY] = board3dOf(xiao)!.parts.find((part) => part.id === "LedRed5mm")!.pins[0];
-    expect(mmX).toBeCloseTo(mm(x + 17.2), 6);
+    expect(mmX).toBeCloseTo(mm(x + 9.15), 6);
     expect(mmY).toBeCloseTo(mm(y + 15.557), 6); // P1892: was y + 26.1
   });
 
@@ -36,7 +36,7 @@ describe("board3dOf", () => {
 
   test("the outline is the body in mm from the plate's corner, null with none (P1892)", () => {
     const [ox, oy, ow, oh] = board3dOf(xiao)!.outline!;
-    expect(ox).toBeCloseTo(7.21, 2);
+    expect(ox).toBeCloseTo(5.08, 2);
     expect(oy).toBeCloseTo(5.08, 2);
     expect(ow).toBeCloseTo(82.1, 2);
     expect(oh).toBeCloseTo(53.0, 2);
