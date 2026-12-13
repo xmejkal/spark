@@ -4,6 +4,7 @@ to compile, what the simulator's project file says. No simulator and no compiler
 the compiler is a script that writes a file, the way `fake_tsci` stands in for tscircuit.
 """
 
+import hashlib
 import json
 import os
 import stat
@@ -455,6 +456,17 @@ class TheBoardsOwnGpiosAreLimitsTooTest(unittest.TestCase):
         work = Path(tempfile.mkdtemp())
         self.assertEqual(sim_project.write_limits(work, None, kept_definition_board()), [self.BUTTON])
         self.assertIn("ONBOARD_BUTTON (GPIO9)", (work / "WHAT-THIS-CANNOT-SHOW.md").read_text())
+class TheWokwiHeaderKeepsItsLicenseTest(unittest.TestCase):
+    """P2085: spark keeps Wokwi's `chips/wokwi-api.h` only with its MIT notice beside it, which names the file's sha256."""
+
+    def test_the_notice_names_the_header_s_own_sha256_and_holds_the_mit_text_P2085(self):
+        notice = (ROOT / "chips" / "LICENSE-wokwi-api.md").read_text()
+        header = hashlib.sha256((ROOT / "chips" / "wokwi-api.h").read_bytes()).hexdigest()
+        self.assertIn("sha256: " + header, notice)
+        self.assertIn("Copyright (c) 2023 Uri Shaked", notice)
+        self.assertIn("Permission is hereby granted, free of charge", notice)
+
+
 # --- end MVP ---
 
 
