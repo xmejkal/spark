@@ -50,7 +50,8 @@ function familyLook(family: Family): Look3d {
   return { kind: "button", lengths };
 }
 // The look of each maker the core may name in `body.made_by` (part_bodies.py BODY_MAKERS, test_screens_contract).
-const BODIES: Record<string, (family: Family) => Look3d> = { family: familyLook };
+// `stored` (a kept model) has no look until the model loader of PR 2b-2: the part lies flat here, and the scene's `flat_note` names it.
+const BODIES: Record<string, (family: Family) => Look3d | null> = { family: familyLook, stored: () => null };
 
 // The 3D look of a part, or null when it lies flat: no maker gave it a body, or a maker this viewer has no look for.
 export function lookOf(part: Part): Look3d | null {

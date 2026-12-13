@@ -36,6 +36,7 @@ from spark.layout.surface_kind import SurfaceRef  # noqa: E402
 from test_breadboard_keep import (BUTTON_ONLY, FULL, PITCH_PX, build, change_requirements, diagram, edit, holes_of,  # noqa: E402
                                   keep_edits, move, new_project)
 from test_breadboard_match import moved  # noqa: E402
+import made_up_glb  # noqa: E402
 
 DATA = ROOT / "tests" / "data" / "breadboard"
 BREADBOARD_REF = SurfaceRef("breadboard", "breadboard", None)
@@ -475,6 +476,33 @@ class TheFreshPlanTest(unittest.TestCase):
             first, second = kind.plan(project, read), kind.plan(project, read)
             self.assertIsNot(kind.json_scene.made(first.layout), kind.json_scene.made(second.layout))
             self.assertEqual(kind.join_ways(first), kind.join_ways(second))
+
+
+class TheStoredBodyTest(unittest.TestCase):
+    """P2037 PR 2b-1: a board record that keeps a model gives the board a stored body: facts and seat, no path and no file's bytes."""
+
+    def test_a_board_that_keeps_a_model_is_stored_and_the_scene_holds_no_path_and_no_base64(self):
+        project, store = copied("button-light-xiao"), tempfile.mkdtemp()
+        sha = made_up_glb.keep_model(project, store)
+        with mock.patch.dict(os.environ, {"SPARK_HOME": store}):
+            kind = BreadboardSurfaceKind()
+            read = kind.read(project, BREADBOARD_REF)
+            scene = kind.scene(read, kind.plan(project, read), False, True)
+        board = next(part for part in scene["parts"] if part["id"] == "board")
+        self.assertEqual((board["body"]["made_by"], board["body"]["declines"]), ("stored", []))
+        self.assertEqual(board["body"]["model"]["sha256"], sha)
+        self.assertEqual((board["body"]["seat"]["lift_mm"], board["body"]["seat"]["turn_deg"]), (0, board["turn"] % 360))  # the frame's half turn and the model's cancel
+        self.assertEqual([each["name"] for each in board["body"]["not_verified"]], ["thickness_mm", "shield_height_mm"])
+        others = [part["body"] for part in scene["parts"] if part["id"] != "board"]
+        self.assertTrue(others and all(body["declines"] == [] or body["made_by"] is None for body in others))
+        text = json.dumps(scene)
+        self.assertNotIn("rough.glb", text)
+        self.assertNotIn("base64", text)
+        self.assertIn("board thickness and shield height not verified", json.dumps(scene["body_notes"]))
+
+    def test_a_board_that_keeps_none_is_not_stored(self):
+        scene, _, _ = shown(copied("button-light-xiao"), svg=True)
+        self.assertNotIn("stored", [part["body"]["made_by"] for part in scene["parts"]])
 
 
 class TheRendererTest(unittest.TestCase):
