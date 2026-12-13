@@ -2327,6 +2327,7 @@ class TheShowModelToolsTest(unittest.TestCase):
         self.assertFalse(tools["show-model"]["annotations"]["readOnlyHint"])  # `--write-model` writes a file
         self.assertTrue(tools["show-model-base64"]["annotations"]["readOnlyHint"])
         self.assertNotIn("output", tools["show-model-base64"]["inputSchema"]["properties"])
+        self.assertEqual(tools["show-model-base64"]["_meta"]["ui"]["visibility"], ["app"])  # its answer holds the file's bytes: the page's, not the model's
 
     def test_the_base64_tool_is_listed_on_web_alone_and_a_call_by_its_name_elsewhere_is_no_tool(self):
         for host in ("stdio", "http"):

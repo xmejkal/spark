@@ -215,7 +215,7 @@ def _tool(operation, row, name, effects, says, rules):
     meta, ui = rules.tool_meta(operation, effects), {}
     if name in APP_FOR:
         ui["resourceUri"] = meta[LEGACY_URI_KEY] = APP_FOR[name]
-    visibility = ["model", "app"] if name in APP_WRITES else visibility_of(effects)
+    visibility = ["model", "app"] if name in APP_WRITES else ["app"] if name == BASE64_TOOL else visibility_of(effects)  # the bytes are the page's, never the model's
     if visibility:
         ui["visibility"] = visibility
     if ui:

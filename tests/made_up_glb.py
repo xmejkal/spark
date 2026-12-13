@@ -41,7 +41,7 @@ def glb(box_m=BOX_M, *, images=False, uri=False, required=False, mesh_count=1, h
     return b"glTF" + struct.pack("<II", 2, total if header_length is None else header_length) + chunks
 
 
-def keep_model(project, store, board="xiao-esp32-c6-fresh"):
+def keep_model(project, store, board="xiao-esp32-c6-fresh", restamp=True):
     """Make the project's board record `board` keep a rough model of `glb()` (P2037 PR 2b-1): the file in `store`'s sources/<sha256>/, its
     `documents` entry and a `models.rough` block with a seat that fits the record's 17.8 x 21.0 mm. Returns the file's sha256."""
     data = glb()
@@ -57,6 +57,8 @@ def keep_model(project, store, board="xiao-esp32-c6-fresh"):
                                   "not_verified": [{"name": "thickness_mm", "words": "board thickness", "value": 1.6, "origin": "a guess"},
                                                    {"name": "shield_height_mm", "words": "shield height", "value": 2.0, "origin": "a guess"}]}}
     path.write_text(json.dumps(record, indent=1) + "\n")
+    if not restamp:  # a person who adds the block by hand, before any build
+        return sha
     built = Path(project) / "dist" / "board" / "built-from.json"  # the build's check of the record's sha256 would refuse the changed record
     stamp = json.loads(built.read_text())
     stamp["records_sha256"]["boards/%s.json" % board] = hashlib.sha256(path.read_bytes()).hexdigest()

@@ -500,6 +500,15 @@ class TheStoredBodyTest(unittest.TestCase):
         self.assertNotIn("base64", text)
         self.assertIn("board thickness and shield height not verified", json.dumps(scene["body_notes"]))
 
+    def test_a_record_with_a_new_models_block_is_refused_until_the_next_build_and_the_refusal_says_so(self):
+        project, store = copied("button-light-xiao"), tempfile.mkdtemp()
+        made_up_glb.keep_model(project, store, restamp=False)  # what the person did: the block, and no build yet
+        with mock.patch.dict(os.environ, {"SPARK_HOME": store}), self.assertRaises(SparkError) as refused:
+            BreadboardSurfaceKind().read(project, BREADBOARD_REF)
+        self.assertIn("xiao-esp32-c6-fresh", str(refused.exception))
+        self.assertIn("differs", str(refused.exception))
+        self.assertIn("build again in the project folder: `check_spine.py requirements.json --keep .`", str(refused.exception))
+
     def test_a_board_that_keeps_none_is_not_stored(self):
         scene, _, _ = shown(copied("button-light-xiao"), svg=True)
         self.assertNotIn("stored", [part["body"]["made_by"] for part in scene["parts"]])
