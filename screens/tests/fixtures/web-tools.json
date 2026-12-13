@@ -1489,6 +1489,81 @@
      ]
     }
    }
+  },
+  {
+   "name": "show-model",
+   "description": "the kept 3D model of a board or part of the project, after its check: sha256, bytes, triangles, seat and what is not verified (never its content). With --write-model it also writes the model's file",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "part_id": {
+      "type": "string",
+      "description": "the kept 3D model of a board or part of the project, after its check: sha256, bytes, triangles, seat and what is not verified (never its content). With --write-model it also writes the model's file",
+      "metavar": "PART"
+     },
+     "output": {
+      "type": "string",
+      "description": "with --show-model: write the model's file here (a .glb)",
+      "metavar": "FILE"
+     },
+     "dry_run": {
+      "type": "boolean",
+      "description": "with an operation that has an effect: say what it would do, and do nothing",
+      "default": false
+     }
+    },
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads",
+     "writes"
+    ],
+    "spark/project": "button-light",
+    "ui": {
+     "visibility": [
+      "model"
+     ]
+    }
+   }
+  },
+  {
+   "name": "show-model-base64",
+   "description": "the kept 3D model of a board or part of the project, after its check: sha256, bytes, triangles, seat and what is not verified (never its content). With --write-model it also writes the model's file Reads only: the same run as `show-model` with the file's bytes as base64 in `data.base64`, for the page's loader; nothing is written.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "part_id": {
+      "type": "string",
+      "description": "the kept 3D model of a board or part of the project, after its check: sha256, bytes, triangles, seat and what is not verified (never its content). With --write-model it also writes the model's file",
+      "metavar": "PART"
+     },
+     "dry_run": {
+      "type": "boolean",
+      "description": "with an operation that has an effect: say what it would do, and do nothing",
+      "default": false
+     }
+    },
+    "additionalProperties": false,
+    "required": []
+   },
+   "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads"
+    ],
+    "spark/project": "button-light"
+   }
   }
  ]
 }
