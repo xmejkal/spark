@@ -3,7 +3,7 @@
   "file": "scripts/spark/checks/vendor_pins_check.py",
   "name": "P744: a number label is looked up in the header again (test_check_vendor_pins.TheWalkedBeetleTest)",
   "find": "        if label.isascii() and label.isdigit():",
-  "replace": "    if False:"
+  "replace": "        if False:"
  },
  {
   "file": "scripts/spark/checks/vendor_pins_check.py",
