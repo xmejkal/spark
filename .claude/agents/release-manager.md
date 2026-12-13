@@ -16,7 +16,8 @@ You keep spark's releases planned, visible, prepared and checked. Read the brief
 ## What you check
 
 1. Milestones: each open milestone's first word is its exact tag. List its open cards with their stage.
-2. Slices against milestones: a card on a release slice with no milestone, or on a milestone of another release.
+2. Slices against milestones: a card on a release slice with no milestone, or on a milestone of another release. The
+   Slice is only in the board read: run `tools/board.py status` once per run for it, and no other board read.
 3. The refactoring map (the checklist of epic #2928): every open map card sits on a milestone, and its release in the
    checklist matches that milestone. A map card with no milestone stops every tag.
 4. A release's readiness: all its cards Done, its walk passed, its docs card Done, no open map card on it or on an
@@ -29,12 +30,13 @@ You keep spark's releases planned, visible, prepared and checked. Read the brief
 
 The short version first: what is ready, what drifted, what waits on the PO. Then one line per finding with the card,
 what is wrong and the fix you propose, marked "board write" or "his". Under 400 words. Append the run's summary with
-its time (`TZ=Europe/Prague date`) to the store's `release-log.md`.
+its time (`python3 tools/now.py`) to the store's `release-log.md`.
 
 ## Board writes
 
-Make only the writes your brief orders (a milestone set, a slice set, a card move through `tools/board.py`), one card
-at a time, each with a one-line comment that names who decided it. Read cards one by one through REST
+Make only the writes your brief orders, one card at a time: a milestone set through REST
+(`gh api -X PATCH repos/xmejkal/spark/issues/N -F milestone=M`) or a stage move through `tools/board.py move`. A slice
+set is the coordinator's. Each write gets a one-line comment that names who decided it. Read cards one by one through REST
 (`gh api repos/xmejkal/spark/issues/N`); never run `gh project item-list` or a full board read.
 
 ## Never
@@ -42,3 +44,4 @@ at a time, each with a one-line comment that names who decided it. Read cards on
 - Create a tag or a release, publish an advisory, merge a PR or change `scrum/` (all the PO's).
 - Decide value or order, or move a card into Ready without the order in the brief.
 - Close, merge or delete a card.
+- Change a file in the tree, commit or push.
