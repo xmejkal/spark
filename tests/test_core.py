@@ -491,6 +491,28 @@ class TheScreenOnlyArgumentTest(unittest.TestCase):
         self.assertIs(checked_values(Screened(), {"secret": True})["secret"], True)
 
 
+class TheBuilderRefusesTest(unittest.TestCase):
+    """P913: a SparkError raised while the outside is built says one line on stderr, in text and with --json."""
+
+    @staticmethod
+    def _refusing(project, effects, reporter, values):
+        raise SparkError("the replies file %s cannot be read", "/p/none.json", code="bad_argument", fix="run once without --replies")
+
+    def test_each_renderer_in_both_modes_says_the_path_the_code_and_the_fix_once_on_stderr(self):
+        import contextlib
+        import io
+
+        class Flat(Toy):
+            json_renderer = FixFlatJsonLine
+        for operation in (Toy(), Flat()):
+            for argv in ([], ["--json"]):
+                out, err = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = run_cli(TEXT, operation, argv, outside_builder=self._refusing)
+                self.assertEqual((code, err.getvalue()), (2, "the replies file /p/none.json cannot be read (bad_argument); fix: run once without --replies\n"),
+                                 (type(operation).__name__, argv))
+
+
 class RunCliTest(unittest.TestCase):
     def test_ok_prints_the_lines_without_json_and_the_envelope_with_it_and_exits_0(self):
         self.assertEqual(cli("--what", "ok", "--left"), (0, "  what   ok\n  left   True\n", ""))

@@ -573,7 +573,8 @@ class ResearchPartTest(unittest.TestCase):
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = research.main(["--part", "x-mod", "--project", str(self.project), "--replies", str(self.project / "none.json")])
-        self.assertEqual((code, out.getvalue()[:33], "cannot be read" in out.getvalue()), (2, "  bad_argument: the replies file ", True))
+        self.assertEqual((code, out.getvalue(), err.getvalue().startswith("the replies file "), "cannot be read" in err.getvalue(), "(bad_argument); fix: " in err.getvalue()),
+                         (2, "", True, True, True))
 
     def test_an_unknown_id_and_a_library_record_carry_their_fixes(self):
         # P935 PR 2: the fixes moved onto the sourcing Codes, pinned as the person reads them

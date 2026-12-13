@@ -226,12 +226,16 @@ def _guarded_result(operation, values, outside, build_outside, reporter):
     `build_outside(operation.effects_of(values), reporter)` when None. A
     SparkError is one Finding of its status. Any other exception, the builder's too, is a crash: one unchecked Finding with
     code `crash` and the class in its sentence, and in `diagnostics` the op and the class, the fix, and the traceback,
-    never in the envelope (an exception's message can carry a home path, so it goes to stderr, on one line). The world's
+    never in the envelope (an exception's message can carry a home path, so it goes to stderr, on one line). A SparkError
+    raised while the outside is built also says `_refusal_line` in `diagnostics`, in text and `--json` (P913). The world's
     `add_diagnostics` is this run's list (P840): its lines lead the diagnostics, whatever the end, a crash too. A world
     the builder gives as None stays None."""
     added = []
     try:
-        world = outside or build_outside(operation.effects_of(values), reporter)
+        try:
+            world = outside or build_outside(operation.effects_of(values), reporter)
+        except SparkError as refused:  # P913: the build's views print no finding for it, so stderr says it, as for the lock
+            return _refused_result(refused)._replace(diagnostics=added + [_refusal_line(refused)])
         result = operation.run(**values, outside=world if world is None else world._replace(add_diagnostics=added.extend))
     except SparkError as refused:
         result = _refused_result(refused)

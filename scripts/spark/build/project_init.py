@@ -17,6 +17,7 @@ from pathlib import Path
 from spark.build import ai_files, build_codes, ignore_list
 from spark.build.project_refusals import NOTHING_TO_DO, board_differs, boards_offered, why_board_refused, why_project_refused
 from spark.build.project_setup import PROJECT_TEMPLATE, answers_in, design_in, find_circuit, nets_in, package_file, rules_for, unanswered_fields, write, write_brief
+from spark.core.errors import SparkError
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, RUNS, WRITES, Argument, Operation
 from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
 from spark.core.replies import EITHER, VALUE, Question, RepliesStore, needs_reply_findings
@@ -167,7 +168,10 @@ class InitProject(Operation):
         if given.get("dry_run") or not (given.get("ask_name") or given.get("replies")) or (answers or {}).get("name") \
                 or Brief.from_project(project).name:
             return answers
-        reply = RepliesStore(given["replies"]).load().get(NAME_KEY) if given.get("replies") else None  # a SparkError: run_operation says it
+        try:
+            reply = RepliesStore(given["replies"]).load().get(NAME_KEY) if given.get("replies") else None
+        except SparkError as refusal:  # a replies file that cannot be read: the refusal's finding and its line, as every refusal here
+            return refused_answer(refusal)
         if reply is not None and isinstance(reply.value, str) and reply.value.strip():
             return dict(answers or {}, name=reply.value.strip())
         path = Path(given["replies"]) if given.get("replies") else RepliesStore.for_project(project).path
