@@ -188,7 +188,7 @@ class EveryJsonPayloadKeepsItsShapeTest(unittest.TestCase):
         code, payload = payload_of(lambda: check_vendor_pins.main(
             ["--offline", "--json", str(ROOT / "boards" / (BOARD + ".json"))]))
         self.assertIsInstance(payload, list, "it emits a bare list today; if that changed, P43 did it")
-        self.assertEqual(sorted(payload[0]), ["board", "compared", "not_recorded", "problems", "source", "status"])
+        self.assertEqual(sorted(payload[0]), ["board", "by_number", "compared", "not_recorded", "problems", "source", "status"])
         self.assertIn(payload[0]["status"], (outcomes.OK, outcomes.PROBLEMS, outcomes.COULD_NOT_RUN, "mismatch"))
         self.assertIn(code, (outcomes.EXIT_OK, outcomes.EXIT_PROBLEMS, outcomes.EXIT_COULD_NOT_RUN))
 
@@ -211,7 +211,7 @@ class EveryJsonPayloadKeepsItsShapeTest(unittest.TestCase):
                 mock.patch.object(vendor_pins_check, "PLUGIN_ROOT", stand_in):
             code, payload = payload_of(lambda: check_vendor_pins.main(["--json", str(board)]))
         self.assertEqual(sorted(payload[0]),
-                         ["board", "compared", "not_recorded", "problems", "source", "status", "wrote"])
+                         ["board", "by_number", "compared", "not_recorded", "problems", "source", "status", "wrote"])
         self.assertTrue(payload[0]["source"].endswith("variants/%s/pins_arduino.h" % variant), payload[0]["source"])
         self.assertEqual(code, outcomes.EXIT_OK)
 
@@ -692,7 +692,7 @@ class EveryCodeHoldsItsFixTest(unittest.TestCase):
                 self.assertTrue(code.fix.strip())
                 self.assertEqual((type(code), code.meaning), (Code, breadboard_codes.CODES[code]))
 
-    #: P935 PR 4: the fix of each of the checks' 19 codes, as the PO read it (the plan check changed seven)
+    #: P935 PR 4: the fix of each of the checks' 20 codes, as the PO read it (the plan check changed seven)
     CHECK_FIXES = {
         "no_circuit":
             "give the path of the built circuit, usually dist/board/circuit.json, or build the board first with /spark:build",
@@ -731,6 +731,8 @@ class EveryCodeHoldsItsFixTest(unittest.TestCase):
             "fix what gh says in the sentence (`gh auth status` shows your sign-in), then run again",
         "header_not_kept":
             "make the folder that holds the file the sentence names writable, then run again",
+        "number_label_unclear":
+            "look at the silkscreen. If it prints D3, name the label D3 and run again. If it prints 3, compare that pin with the vendor's pinout by hand",
         "no_package":
             "in the project folder, give the path of the fab package, or export one with `npx --no tsci export \"$PWD/dist/board/circuit.json\" -f gerbers -o \"$PWD/board-gerbers.zip\"`",
         "no_bom_in_package":
@@ -739,7 +741,7 @@ class EveryCodeHoldsItsFixTest(unittest.TestCase):
 
     def test_the_checks_codes_hold_the_fix_the_po_read(self):
         self.assertEqual({str(code): code.fix for code in check_codes.CODES}, self.CHECK_FIXES)
-        self.assertEqual(len(check_codes.CODES), 19)
+        self.assertEqual(len(check_codes.CODES), 20)
 
     #: P935 PR 5: the fix of each of the build's 29 codes, as the PO read it (the plan check changed twelve; P1058 adds
     #: file_refused and tools_list_broken for his read; P999 adds pin_not_in_wokwi_part for his read)

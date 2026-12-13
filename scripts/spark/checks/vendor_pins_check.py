@@ -18,6 +18,12 @@ drawn for marketing and are rasterised; on the project this came from, two heade
 off a vendor's board render as "NC" and were in fact GROUND — a mistake that survived every
 other check, because those checks all read the same wrong file.
 
+NUMBER LABELS
+Some boards print GPIO numbers on the silkscreen, and no vendor header names them. A label that is its own GPIO
+number (`"4": 4`) is held to that number and named in `by_number`; `"4": 5` is a mismatch. When the header names `D4`
+as another GPIO, the check cannot tell whether the silkscreen prints 4 or D4, and the board is `could-not-run` with
+the code `number_label_unclear`.
+
 WHAT IT DOES WHEN IT CANNOT REACH THE VENDOR
 It fails. A verification tool that silently degrades to "no news is good news" the moment a
 network call fails is worse than no tool, because it still prints a tick. `--offline` uses a
@@ -83,17 +89,34 @@ def parse_pins(header: str) -> dict:
 
 
 def compare(board: dict, vendor_pins: dict):
-    """Every way the board file and the vendor's header disagree."""
-    problems, compared = [], 0
+    """
+    Every way the board file and the vendor's header disagree: `problems, compared, missing, by_number, unclear`.
+
+    A label that is only ASCII digits is a number label. The silkscreen of some boards prints GPIO numbers, which no
+    vendor header names, so a number label is held to its own GPIO and listed in `by_number`, in GPIO order, and it
+    does not count in `compared`. When the header names `D<N>` as another GPIO, the check cannot tell whether the
+    silkscreen prints N or D<N>: that label goes to `unclear`, as (label, the D-name's GPIO).
+    """
+    problems, compared, by_number, unclear = [], 0, [], []
     ours = board.get("pins") or {}
 
     for label, gpio in sorted(ours.items(), key=lambda pin: pin[1]):
+        if label.isascii() and label.isdigit():
+            if gpio != int(label):
+                problems.append(
+                    "%s = GPIO%d in the board file, but a label that is a number names its own GPIO, GPIO%s. "
+                    "Fix the number, or name the label as the silkscreen prints it." % (label, gpio, label))
+            elif vendor_pins.get("D" + label) not in (None, gpio):
+                unclear.append((label, vendor_pins["D" + label]))
+            else:
+                by_number.append(label)
+            continue
         theirs = vendor_pins.get(label)
         if theirs is None:
             problems.append(
                 "%s = GPIO%d in the board file, but the vendor's header defines no pin called "
-                "%r. Either the label is invented or it is printed on the board under another "
-                "name — say which in a comment." % (label, gpio, label))
+                "%r. Either the label is invented or the board prints it under another name: name it as the "
+                "vendor's header does, or by its GPIO number if that is what the silkscreen prints." % (label, gpio, label))
             continue
         compared += 1
         if theirs != gpio:
@@ -105,7 +128,7 @@ def compare(board: dict, vendor_pins: dict):
     # pin nobody can use because it is undocumented here, or a transcription that stopped early.
     missing = [name for name, gpio in sorted(vendor_pins.items(), key=lambda pin: pin[1])
                if name not in ours and not NOT_A_SILKSCREEN_LABEL.match(name)]
-    return problems, compared, missing
+    return problems, compared, missing, by_number, unclear
 
 
 #: spark's own folder, defined once in board_records.py: the boards it ships come with their vendor headers
@@ -244,10 +267,17 @@ def check_board(path: Path, offline: bool, repo: str):
     if not vendor_pins:
         result = unchecked_board(path, Refusal("parsed no pin definitions out of %s" % source, check_codes.HEADER_HAS_NO_PINS))
     else:
-        problems, compared, missing = compare(board, vendor_pins)
-        result = {"board": path.stem, "status": "mismatch" if problems else "ok",
-                  "source": source, "compared": compared,
-                  "problems": problems, "not_recorded": missing}
+        problems, compared, missing, by_number, unclear = compare(board, vendor_pins)
+        if unclear and not problems:
+            label, d_gpio = unclear[0]
+            result = unchecked_board(path, Refusal(
+                "%s is labelled by its GPIO number, but the vendor's header names D%s as GPIO%d, so the check cannot "
+                "tell whether the silkscreen prints %s or D%s" % (label, label, d_gpio, label, label),
+                check_codes.NUMBER_LABEL_UNCLEAR))
+        else:
+            result = {"board": path.stem, "status": "mismatch" if problems else "ok",
+                      "source": source, "compared": compared,
+                      "problems": problems, "not_recorded": missing, "by_number": by_number}
     if wrote:
         result["wrote"] = str(wrote)
     return result

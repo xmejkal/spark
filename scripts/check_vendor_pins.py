@@ -29,7 +29,10 @@ def main(argv=None):
                     "a line that kept a header ends with the file it wrote. "
                     "A board spark ships is owned by spark, so a live run refreshes spark's own copy: check those "
                     "with --offline unless asked to refresh them. "
-                    "A live run on a board file no project owns is refused before anything is fetched.")
+                    "A live run on a board file no project owns is refused before anything is fetched. "
+                    "A label that is its own GPIO number, as on a board whose silkscreen prints GPIO numbers, is held "
+                    "to that number and named in a note. The vendor's header can name D<N> as another GPIO. Then the "
+                    "check cannot tell the two apart, and it ends could-not-run.")
     parser.add_argument("boards", nargs="+", help="board definition files")
     parser.add_argument("--offline", action="store_true",
                         help="never fetch: read the header a live run kept, the project's first, then spark's own; "
@@ -38,7 +41,8 @@ def main(argv=None):
                         help="the GitHub repository holding the variant headers (default: %(default)s)")
     parser.add_argument("--json", action="store_true",
                         help="a JSON list, one entry per board, for a caller that is not a person; a live run "
-                             "that kept a header adds wrote, the path of that file")
+                             "that kept a header adds wrote, the path of that file; by_number lists the labels held to "
+                             "their own GPIO number")
     args = parser.parse_args(argv)
 
     results = [check_board(Path(p), args.offline, args.repo) for p in args.boards]
@@ -55,6 +59,10 @@ def main(argv=None):
                      result["compared"], result["source"], wrote_note(result)))
             for problem in result.get("problems", []):
                 print("      - %s" % problem)
+            if result.get("by_number"):
+                print("      note: %s are labelled by their GPIO number. The vendor's header names none of them, so "
+                      "each was held only to its own number. Look at the board to make sure that the silkscreen "
+                      "prints numbers." % ", ".join(result["by_number"]))
             if result.get("not_recorded"):
                 print("      note: the vendor also defines %s, which this board file does not "
                       "record" % ", ".join(result["not_recorded"]))
