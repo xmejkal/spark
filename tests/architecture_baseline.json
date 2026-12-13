@@ -189,7 +189,7 @@
 "T6:tests/test_import_firmware.py:os.environ": 1,
 "T6:tests/test_look.py:os.environ": 1,
 "T6:tests/test_mcp_bearer.py:os.environ": 2,
-"T6:tests/test_mcp_bench.py:os.environ": 1,
+"T6:tests/test_mcp_bench.py:os.environ": 2,
 "T6:tests/test_mcp_server.py:os.environ": 12,
 "T6:tests/test_parts.py:os.environ": 3,
 "T6:tests/test_store.py:os.environ": 13,
