@@ -29,7 +29,7 @@ from spark.records import board_records  # noqa: E402
 from spark.firmware import scenario_run  # noqa: E402
 from spark.firmware import sim_project  # noqa: E402
 from micropython_fakes import fake_interpreter  # noqa: E402
-from fakes import program_world  # noqa: E402
+from fakes import FAKE_TOOL_VARIABLES, program_world  # noqa: E402
 
 GOLDEN_DIR = ROOT / "tests" / "golden"
 FAKE_MODULES = ROOT / "tests" / "fake_modules"
@@ -173,7 +173,7 @@ def build_project(folder):
     scenario.write_text('name: s\nversion: 1\nsteps:\n  - wait-serial: "LED on"\n')
     micropython = project / "micropython.bin"
     micropython.write_bytes(fake_interpreter())
-    told = {"FAKE_WOKWI_SERIAL": "ready\nLED on\n", "FAKE_WOKWI_EXIT": "0",
+    told = {"FAKE_WOKWI_SERIAL": "ready\nLED on\n", "FAKE_WOKWI_EXIT": "0", "SPARK_PASS_ENV": FAKE_TOOL_VARIABLES,
             "FAKE_WOKWI_OUT": '[s] Expected text matched: "ready"\n', "FAKE_WOKWI_ERR": ""}
     with mock.patch.dict(os.environ, told):
         scenario_run.ScenarioRun(project, scenario, micropython=micropython, outside=program_world(project)).run(FAKE_WOKWI_CLI)
@@ -193,11 +193,12 @@ COLOUR_VARIABLES = ("FORCE_COLOR", "NO_COLOR")
 def child_env(store, flash_id_file, devs_file):
     """The environment of a child: the parent's without SPARK_* (ACCEPT_VARIABLE too), without a secret and without
     FORCE_COLOR and NO_COLOR (P1032: a shell that sets them changes no golden), then the fakes
-    first on PYTHONPATH, `store` as SPARK_HOME, and the canned flash id and device list. HOME stays the parent's: the
+    first on PYTHONPATH, `store` as SPARK_HOME, the stand-in tools' variables in SPARK_PASS_ENV (P1784), and the canned
+    flash id and device list. HOME stays the parent's: the
     bench reads esptool's version from the person's own site-packages, under it."""
     env = {name: value for name, value in os.environ.items()
            if not name.startswith("SPARK_") and not SECRET_NAME.search(name.upper()) and name not in COLOUR_VARIABLES}
-    env.update(PYTHONPATH=str(FAKE_MODULES), SPARK_HOME=str(store), TZ="UTC", PYTHONDONTWRITEBYTECODE="1",
+    env.update(PYTHONPATH=str(FAKE_MODULES), SPARK_HOME=str(store), SPARK_PASS_ENV=FAKE_TOOL_VARIABLES, TZ="UTC", PYTHONDONTWRITEBYTECODE="1",
                FAKE_ESPTOOL_FLASH_ID_FILE=str(CANNED / flash_id_file), FAKE_MPREMOTE_DEVS_FILE=str(CANNED / devs_file))
     return env
 

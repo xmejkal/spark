@@ -23,6 +23,11 @@ from spark.core.replies import TYPED_BY, Reply  # noqa: E402
 
 #: The store the suite started with: the constants of board_grant (the grant lines) were made with it, at import (P463).
 IMPORT_HOME = os.environ["SPARK_HOME"]
+#: The variables the stand-in tools read (fake esptool, mpremote, wokwi-cli and tsci), as the setting `SPARK_PASS_ENV`
+#: holds them: a program that spark starts gets only the variables it needs (P1784), so a test names these in the setting.
+FAKE_TOOL_VARIABLES = " ".join(("FAKE_ESPTOOL_FLASH_ID_FILE", "FAKE_MPREMOTE_DEVS_FILE", "FAKE_BOARD", "FAKE_WOKWI_SERIAL",
+                                "FAKE_WOKWI_NOISE", "FAKE_WOKWI_SEEN", "FAKE_WOKWI_OUT", "FAKE_WOKWI_ERR", "FAKE_WOKWI_EXIT",
+                                "FAKE_TSCI_CIRCUIT", "FAKE_TSCI_DANGLING"))
 
 
 def line_made_at_import(line):

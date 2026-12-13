@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
 from suite_runs import needs_littlefs  # noqa: E402
 from micropython_fakes import fake_interpreter  # noqa: E402
-from fakes import FakeToolFinder, program_world  # noqa: E402
+from fakes import FAKE_TOOL_VARIABLES, FakeToolFinder, program_world  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -394,7 +394,7 @@ class ProjectCase(unittest.TestCase):
 
     def run_with(self, serial="ready\n", exit_code=0, out=READY_MATCHED, err="", run=None):
         """The run's (status, sentence, log), wokwi-cli the fake CLI, started by `run` (None: a ProgramRunner's)."""
-        told = {"FAKE_WOKWI_SERIAL": serial, "FAKE_WOKWI_EXIT": str(exit_code), "FAKE_WOKWI_OUT": out,
+        told = {"SPARK_PASS_ENV": FAKE_TOOL_VARIABLES, "FAKE_WOKWI_SERIAL": serial, "FAKE_WOKWI_EXIT": str(exit_code), "FAKE_WOKWI_OUT": out,
                 "FAKE_WOKWI_ERR": err, "FAKE_WOKWI_SEEN": str(self.seen)}
         with mock.patch.dict(os.environ, told):
             return scenario_run.ScenarioRun(self.project, self.scenario, micropython=self.micropython,
@@ -406,7 +406,7 @@ class ProjectCase(unittest.TestCase):
 
         def test_world(project, effects, reporter, values=None):  # the core's world, with the fake simulator found
             return build_outside_world(effects, reporter, find_tool=self.finder.find)
-        told = {"FAKE_WOKWI_SERIAL": "ready\n", "FAKE_WOKWI_OUT": READY_MATCHED, "FAKE_WOKWI_EXIT": str(exit_code),
+        told = {"SPARK_PASS_ENV": FAKE_TOOL_VARIABLES, "FAKE_WOKWI_SERIAL": "ready\n", "FAKE_WOKWI_OUT": READY_MATCHED, "FAKE_WOKWI_EXIT": str(exit_code),
                 "FAKE_WOKWI_SEEN": str(self.seen), **fake}
         env = {name: value for name, value in os.environ.items() if name != "WOKWI_CLI_TOKEN"}
         env.update(told, **({"WOKWI_CLI_TOKEN": token} if token else {}))
@@ -447,7 +447,7 @@ class TheRunTest(ProjectCase):
     @needs_littlefs
     def test_a_project_named_relative_to_here_hands_the_cli_an_absolute_scenario(self):
         # P236: wokwi-cli reads --scenario from inside sim/, so `sim/scenarios/x` became `sim/sim/scenarios/x`.
-        told = {"FAKE_WOKWI_SERIAL": "ready\n", "FAKE_WOKWI_EXIT": "0", "FAKE_WOKWI_OUT": READY_MATCHED,
+        told = {"SPARK_PASS_ENV": FAKE_TOOL_VARIABLES, "FAKE_WOKWI_SERIAL": "ready\n", "FAKE_WOKWI_EXIT": "0", "FAKE_WOKWI_OUT": READY_MATCHED,
                 "FAKE_WOKWI_ERR": "", "FAKE_WOKWI_SEEN": str(self.seen)}
         here = os.getcwd()
         try:
@@ -549,7 +549,7 @@ class TheLogNamesTheImageTest(ProjectCase):
         c6 = self.project / "c6.bin"
         c6.write_bytes(fake_interpreter(head=b"\xe9C6"))
         found = tool_finder.Tool("micropython-xiao-esp32c6", None, {}, [str(c6)])
-        told = {"FAKE_WOKWI_SERIAL": "ready\n", "FAKE_WOKWI_EXIT": "0", "FAKE_WOKWI_OUT": READY_MATCHED,
+        told = {"SPARK_PASS_ENV": FAKE_TOOL_VARIABLES, "FAKE_WOKWI_SERIAL": "ready\n", "FAKE_WOKWI_EXIT": "0", "FAKE_WOKWI_OUT": READY_MATCHED,
                 "FAKE_WOKWI_ERR": "", "FAKE_WOKWI_SEEN": str(self.seen)}
         real = tool_finder.ToolFinder(self.project).find
         find_tool = FakeToolFinder({"micropython-xiao-esp32c6": found}, fall_back=lambda name, project: real(name)).find
@@ -874,7 +874,7 @@ class TheRunLeavesAnOriginalScenarioAndALogTest(ProjectCase):
     def test_a_run_that_outlives_its_wall_clock_still_leaves_a_log(self):
         # The minutes were spent, so the log is written (RX1).
         with mock.patch.object(scenario_run, "STARTUP_ALLOWANCE_S", 0):
-            told = {"FAKE_WOKWI_SERIAL": "ready\n", "FAKE_WOKWI_SEEN": str(self.seen)}
+            told = {"SPARK_PASS_ENV": FAKE_TOOL_VARIABLES, "FAKE_WOKWI_SERIAL": "ready\n", "FAKE_WOKWI_SEEN": str(self.seen)}
             with mock.patch.dict(os.environ, told):
                 status, said, log = scenario_run.ScenarioRun(self.project, self.scenario, micropython=self.micropython,
                                                               timeout_ms=1, outside=program_world(self.project)).run(FAKE_CLI)
