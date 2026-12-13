@@ -14,9 +14,10 @@ and it should be fully usable without ai but way better with ai
 however the ai is deployed, however spark is deployed and running. and even fully ai should be possible when one just watches, confirms, etc, but we want to design the licensing ao that people want to use it but dont need to
 ```
 
-So a person can do everything in spark without an AI. An AI makes it much better, from help beside the person to doing
-the work while the person watches and confirms. This holds however the AI and spark are deployed. People buy the paid
-part because they want it, not because they must (the discovery: [P2099](https://github.com/xmejkal/spark/issues/2965)).
+So spark is fully usable without an AI, though not every interface offers the same things. An AI makes it much better,
+from help beside the person to doing the work while the person watches and confirms. This holds however the AI and spark
+are deployed. People buy the paid part because they want it, not because they must (the discovery:
+[P2099](https://github.com/xmejkal/spark/issues/2965)).
 
 ### The platform under spark stays in the background
 
@@ -38,8 +39,8 @@ collects its gaps and research as work goes on. No release gives it its own work
 Imagine in the very future it xoulds be used with a camera and a mechanical hand, as inputs and intefaces like some talking, display or a projector projecting on reality, etc... just for the vision, not that we would do it now
 ```
 
-They added: "for the architecture and sems etc.." So the architecture and its seams keep this in mind. A design names a
-place by hole or part, not by a screen point, and keeps what was planned apart from what was seen.
+They added: "for the architecture and sems etc.." So the architecture and its seams keep this in mind. The seams that
+this asks for are not agreed yet ([P2103](https://github.com/xmejkal/spark/issues/2969)).
 
 Spark builds nothing for it now. The rule that keeps it possible is already in `AGENTS.md`: stay ready for other devices.
 
