@@ -23,6 +23,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from spark.breadboard import breadboard_codes  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
 from spark.core.codes import Code  # noqa: E402
+from spark.core.result import Refusal  # noqa: E402
 from spark.design import built_circuit  # noqa: E402
 from spark.design import design_codes  # noqa: E402
 
@@ -205,6 +206,55 @@ class TheRecordsTest(unittest.TestCase):
         self.assertEqual(code, "built_from_unknown_records")
         self.assertIn("breadboard.md could not be checked against its part and board records: ", sentence)
         self.assertIn("Permission denied", sentence)
+
+
+class TheBuildRefusalTest(unittest.TestCase):
+    """P2120: `build_refusal` turns read_built's refusal of a circuit path into the core's Refusal, or gives None."""
+
+    def setUp(self):
+        self.home = mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()})
+        self.home.start()
+        self.addCleanup(self.home.stop)
+        self.records = TheRecordsTest()
+        self.project = self.records.built()
+        self.circuit = self.project / "dist" / "board" / "circuit.json"
+
+    def test_a_fresh_build_gives_none(self):
+        self.assertIsNone(built_circuit.build_refusal(self.circuit))
+
+    def test_edited_requirements_give_read_built_s_sentence_and_code(self):
+        requirements = self.project / "requirements.json"
+        data = json.loads(requirements.read_text())
+        data["parts"] = data["parts"][:-1]
+        requirements.write_text(json.dumps(data))
+        refused = built_circuit.build_refusal(self.circuit)
+        with self.assertRaises(built_circuit.NotBuiltError) as said:
+            built_circuit.read_built(requirements)
+        self.assertEqual((str(refused), refused.code), (str(said.exception), "built_from_other_requirements"))
+        self.assertIsInstance(refused, Refusal)
+
+    def test_a_project_copy_edited_after_the_build_gives_other_records(self):
+        self.records.copy_of(self.project, "tactile-button")
+        self.assertEqual(built_circuit.build_refusal(self.circuit).code, "built_from_other_records")
+
+    def test_no_built_from_gives_not_built(self):
+        (self.project / "dist" / "board" / "built-from.json").unlink()
+        self.assertEqual(built_circuit.build_refusal(self.circuit).code, "not_built")
+
+    def test_a_circuit_with_no_requirements_is_read_as_given(self):
+        board = Path(tempfile.mkdtemp()) / "dist" / "board"
+        board.mkdir(parents=True)
+        shutil.copy(self.circuit, board / "circuit.json")
+        self.assertIsNone(built_circuit.build_refusal(board / "circuit.json"))
+
+    def test_a_missing_circuit_gives_none(self):
+        self.circuit.unlink()
+        self.assertIsNone(built_circuit.build_refusal(self.circuit))
+
+    def test_requirements_that_are_not_json_give_the_loader_s_code(self):
+        (self.project / "requirements.json").write_text("{")
+        refused = built_circuit.build_refusal(self.circuit)
+        self.assertEqual(refused.code, "requirements_unreadable")
 
 
 class TheReadTest(unittest.TestCase):
