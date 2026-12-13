@@ -17,6 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+from suite_runs import needs_tool  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 #: The script's own tests, named here so tools/story_tests.py maps a change of either file to this module.
@@ -32,7 +33,7 @@ TS_SOURCES = (FLOW / "page_script.ts", FLOW / "tsconfig.json", FLOW / "artifact_
 
 class PageScriptTest(unittest.TestCase):
 
-    @unittest.skipIf(NODE is None, "node is not installed: check_commit stops a story run that holds this test")
+    @needs_tool(NODE is not None, "node")
     def test_the_page_script_s_own_tests_pass(self):
         run = subprocess.run([NODE, "--test", "--test-reporter=tap", str(JS_TESTS)], capture_output=True, text=True, cwd=str(ROOT), timeout=120)
         said = run.stdout + run.stderr

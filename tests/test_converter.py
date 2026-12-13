@@ -22,6 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+from suite_runs import needs_tool  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -57,9 +58,8 @@ def node():
 
 
 class TheConvertersOwnSuiteTest(unittest.TestCase):
-    @unittest.skipUnless(shutil.which("bun"), "bun is not installed; check_commit.py insists on it")
-    @unittest.skipUnless((CONVERTER / "node_modules").is_dir(),
-                         "development only: run `bun install` in tools/circuit-to-wokwi")
+    @needs_tool(shutil.which("bun"), "bun")
+    @needs_tool((CONVERTER / "node_modules").is_dir(), "the converter's packages", "bun install --frozen-lockfile in tools/circuit-to-wokwi")
     def test_it_passes(self):
         result = subprocess.run(["bun", "run", "test"], cwd=str(CONVERTER),
                                 capture_output=True, text=True, timeout=300)
@@ -103,13 +103,13 @@ class ItRefusesToGuessTest(unittest.TestCase):
         return subprocess.run(node() + [str(BUNDLE), *args], cwd=str(CONVERTER),
                               capture_output=True, text=True, timeout=120, env=env)
 
-    @unittest.skipUnless(node(), "node is not installed")
+    @needs_tool(node(), "node")
     def test_no_board_named_is_refused_with_a_sentence(self):
         said = self.run_cli(["--circuit", "x", "--out", "y", "--chips", "z"], env_board=False)
         self.assertNotEqual(said.returncode, 0, "it converted without knowing which board")
         self.assertIn("SPARK_BOARD_JSON", said.stderr + said.stdout)
 
-    @unittest.skipUnless(node(), "node is not installed")
+    @needs_tool(node(), "node")
     def test_no_paths_given_is_refused_with_a_sentence(self):
         said = self.run_cli([])
         self.assertNotEqual(said.returncode, 0, "it ran with no design to convert")
@@ -161,7 +161,7 @@ class TheBundleConvertsOnNodeTest(unittest.TestCase):
                              "connected_source_net_ids": ["source_net_%d" % index]})
         self.circuit.write_text(json.dumps(elements))
 
-    @unittest.skipUnless(node(), "node is not installed")
+    @needs_tool(node(), "node")
     def test_it_writes_a_diagram_and_then_finds_it_up_to_date(self):
         import tempfile
         here = Path(tempfile.mkdtemp())
@@ -176,7 +176,7 @@ class TheBundleConvertsOnNodeTest(unittest.TestCase):
         checked = self.convert("--check")
         self.assertIn("up to date", checked.stdout, checked.stderr)
 
-    @unittest.skipUnless(node(), "node is not installed")
+    @needs_tool(node(), "node")
     def test_a_part_record_s_mapping_reaches_the_diagram(self):
         # The second bundle converted, and ignored the records: bun put two copies of lib/mapping.ts
         # in it, cli.ts loaded the records into one and the emitter read the other — the quickstart's
@@ -200,7 +200,7 @@ class TheBundleConvertsOnNodeTest(unittest.TestCase):
         self.assertTrue(any("valve1:A" in "%s-%s" % (wire[0], wire[1]) for wire in diagram["connections"]),
                         "the record's pin map did not reach the wires")
 
-    @unittest.skipUnless(node(), "node is not installed")
+    @needs_tool(node(), "node")
     def test_a_full_build_s_stand_ins_reach_the_diagram_and_a_scenario_may_press_one(self):
         # P792: the FireBeetle's own LED and button, from the netlist spark writes for them, beside a project's part;
         # the scenario's part-id check (P399) then finds onboard_button, with no Wokwi run.
@@ -288,7 +288,7 @@ class TheC6StandInConvertsOnNodeTest(unittest.TestCase):
         self.mapping.write_text(json.dumps({"Led": LED}))
         return self.convert("--circuit", str(self.circuit))
 
-    @unittest.skipUnless(node(), "node is not installed")
+    @needs_tool(node(), "node")
     def test_a_pad_is_wired_by_its_gpio_number_and_the_serial_monitor_by_tx_and_rx(self):
         done = self.led_on("SDA")
         self.assertEqual(done.returncode, 0, done.stderr + done.stdout)
@@ -297,13 +297,13 @@ class TheC6StandInConvertsOnNodeTest(unittest.TestCase):
         self.assertIn(["mcu:TX", "$serialMonitor:RX"], wires)
         self.assertIn(["mcu:RX", "$serialMonitor:TX"], wires)
 
-    @unittest.skipUnless(node(), "node is not installed")
+    @needs_tool(node(), "node")
     def test_d3_is_refused_because_the_devkit_has_no_pin_14(self):
         done = self.led_on("D3")
         self.assertNotEqual(done.returncode, 0, done.stdout)
         self.assertIn('"14" is not a pin of board-esp32-c6-devkitc-1', done.stderr + done.stdout)
 
-    @unittest.skipUnless(node(), "node is not installed")
+    @needs_tool(node(), "node")
     def test_the_board_only_path_wires_the_boards_own_led_and_button_to_pins_the_devkit_has(self):
         # as `build_service.board_alone` runs it: the netlist alone, no circuit
         done = self.convert("--netlist", str(self.onboard_input()))
@@ -311,7 +311,7 @@ class TheC6StandInConvertsOnNodeTest(unittest.TestCase):
         self.assertIn(["mcu:15", "onboard_led:A"], self.wires())
         self.assertIn(["mcu:9", "onboard_button:1.l"], self.wires())
 
-    @unittest.skipUnless(node(), "node is not installed")
+    @needs_tool(node(), "node")
     def test_the_full_build_adds_the_boards_own_led_and_button_beside_a_part(self):
         # as `BuildService._simulation` runs it on a stand-in board: the circuit, then --add-netlist (P792)
         self.write_circuit({"Mcu": ["D6", "GND1"], "Led": ["A", "C"]},

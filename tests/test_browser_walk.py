@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
-from suite_runs import slow  # noqa: E402
+from suite_runs import slow, tool_missing  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -233,7 +233,7 @@ class TheWalkCatchesAFaultTest(unittest.TestCase):
     def test_a_renamed_pin_name_fails_the_firmware_step_with_the_pages_words(self):
         refused = browser_walk.refusal(ROOT)
         if refused:
-            self.skipTest(refused)  # check_commit's refusal stops --full without bun, the venv or the file, so this skip is no pass
+            self.skipTest(tool_missing("the walk's tools", refused))  # check_commit's refusal stops --full without bun, the venv or the file, so this skip is no pass
         firmware = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, firmware, True)
         shutil.copytree(ROOT / browser_walk.FIRMWARE, firmware, dirs_exist_ok=True)

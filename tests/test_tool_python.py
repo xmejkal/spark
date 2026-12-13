@@ -19,6 +19,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+from suite_runs import tool_missing  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -77,7 +78,7 @@ class TheVenvTest(unittest.TestCase):
             subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(cls.root / "venv")], check=True,
                            capture_output=True)
         except (OSError, subprocess.CalledProcessError) as cannot:
-            raise unittest.SkipTest("python3 -m venv is not available here: %s" % cannot)
+            raise unittest.SkipTest(tool_missing("the venv module", "python3 -m venv failed here: %s" % cannot))
         cls.python = str(cls.root / "venv" / "bin" / "python3")
         site = next((cls.root / "venv" / "lib").glob("python*/site-packages"))
         cls.site = site

@@ -25,6 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+from suite_runs import needs_tool  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -235,7 +236,7 @@ class TheAppBundleIsCurrentTest(unittest.TestCase):
         self.assertEqual(hashlib.sha256((APP / "viewer.html").read_bytes()).hexdigest(), self.manifest()["bundle"],
                          "viewer.html changed after the manifest was written; rebuild with: %s" % REBUILD)
 
-    @unittest.skipUnless(shutil.which("bun"), "bun is not installed; check_commit.screens_refusal stops the gate")
+    @needs_tool(shutil.which("bun"), "bun")
     def test_a_rebuild_gives_the_committed_bytes(self):
         manifest = self.manifest()
         said = subprocess.run(["bun", "--version"], capture_output=True, text=True).stdout.strip()
@@ -338,12 +339,12 @@ class TheUnitIsOnePlaceTest(unittest.TestCase):
 
 
 class ThePackageOwnChecksTest(unittest.TestCase):
-    @unittest.skipUnless(shutil.which("bun"), "bun is not installed; check_commit.screens_refusal stops the gate")
+    @needs_tool(shutil.which("bun"), "bun")
     def test_bun_test_passes(self):
         result = subprocess.run(["bun", "test"], cwd=str(SCREENS), capture_output=True, text=True, timeout=300)
         self.assertEqual(result.returncode, 0, "the viewer's own tests are red:\n%s" % (result.stdout + result.stderr)[-2000:])
 
-    @unittest.skipUnless(shutil.which("tsc"), "tsc is not installed; check_commit.screens_refusal stops the gate")
+    @needs_tool(shutil.which("tsc"), "tsc", "npm install -g typescript@7.0")
     def test_tsc_passes_on_src(self):
         said = subprocess.run(["tsc", "--version"], capture_output=True, text=True).stdout.strip()
         self.assertTrue(said.startswith("Version %s." % TSC_VERSION),

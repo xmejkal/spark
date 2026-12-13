@@ -15,6 +15,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+from suite_runs import tool_missing  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -176,7 +177,7 @@ class ABoardOnlyBuildWiresThemTest(unittest.TestCase):
 
     def test_walk_3_s_requirements_give_the_led_and_the_button_wired_to_the_board(self):
         if not shutil.which("node"):
-            self.skipTest("node is not installed")
+            self.skipTest(tool_missing("node"))
         workdir, stages = self.build("firebeetle2-esp32s3")
         self.assertEqual((stages[-1].name, stages[-1].status), ("simulation", check_spine.OK), stages[-1].detail)
         self.assertTrue(stages[-1].detail.startswith("the board and its own onboard_led and onboard_button, 4 wire(s) in the diagram"))
@@ -190,7 +191,7 @@ class ABoardOnlyBuildWiresThemTest(unittest.TestCase):
 
     def test_a_kept_diagram_is_merged_into_as_a_full_build_does(self):
         if not shutil.which("node"):
-            self.skipTest("node is not installed")
+            self.skipTest(tool_missing("node"))
         workdir = Path(tempfile.mkdtemp())
         kept = {"version": 1, "author": "me", "editor": "wokwi", "connections": [],
                 "parts": [{"type": "wokwi-led", "id": "onboard_led", "top": 96, "left": 192, "attrs": {}}]}
