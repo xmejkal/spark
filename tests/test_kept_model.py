@@ -113,7 +113,7 @@ class TheKeptModelTest(unittest.TestCase):
 
     def test_a_not_verified_that_is_not_the_scene_s_form_is_refused_and_never_raises(self):
         good = {"name": "n", "words": "w", "value": 1, "origin": "o"}
-        cases = {"not a list": "x", "an item that is no object": ["x"], "no words": [{k: v for k, v in good.items() if k != "words"}],
+        cases = {"not a list": "x", "an empty object": {}, "a zero": 0, "an item that is no object": ["x"], "no words": [{k: v for k, v in good.items() if k != "words"}],
                  "no value": [{k: v for k, v in good.items() if k != "value"}], "words that are no text": [dict(good, words=3)]}
         record = self.keep(made_up_glb.glb())
         for why, items in cases.items():

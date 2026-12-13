@@ -59,7 +59,7 @@ def model_of(record):
     why = _seat_problem(seat, sha, record.get("physical"))
     if why:
         return _refused(why)
-    unsaid = block.get("not_verified") or []
+    unsaid = block.get("not_verified", [])
     why = _not_verified_problem(unsaid)
     if why:
         return _refused(why)

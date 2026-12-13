@@ -1535,7 +1535,7 @@
   },
   {
    "name": "show-model-base64",
-   "description": "the kept 3D model of a board or part of the project, after its check: sha256, bytes, triangles, seat and what is not verified (never its content). With --write-model it also writes the model's file Reads only: the same run as `show-model` with the file's bytes as base64 in `data.base64`, for the page's loader; nothing is written.",
+   "description": "Reads only: the same run as `show-model` with the file's bytes as base64 in `data.base64`, for the page's loader; nothing is written.",
    "inputSchema": {
     "type": "object",
     "properties": {

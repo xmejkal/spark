@@ -198,8 +198,8 @@ def listed(make_policy=McpRunPolicy):
             tools.append(_tool(previews.registry[op], previewed[op], tool_name(op, True), previews.registry[op]().effects_of(PREVIEW_PRESET),
                                " " + PREVIEW_SAYS % op, previews.policy))
         if page and op == "show-model":
-            tools.append(_tool(page.registry[op], next(one for one in page.describe()["operations"] if one["op"] == op), BASE64_TOOL,
-                               page.registry[op]().effects_of(BASE64_PRESET), " " + BASE64_SAYS, page.policy))
+            row = next(one for one in page.describe()["operations"] if one["op"] == op)  # its own words alone: the summary's write sentence is not this tool's
+            tools.append(_tool(page.registry[op], dict(row, summary=""), BASE64_TOOL, page.registry[op]().effects_of(BASE64_PRESET), BASE64_SAYS, page.policy))
     return tools
 
 
