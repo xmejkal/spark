@@ -104,6 +104,26 @@ class TheReaderTest(unittest.TestCase):
             board_read.projects(refused)
 
 
+class TheSeamTest(unittest.TestCase):
+    """P2031 Step 1: GhBacklogReader is today's read through one seam; its item() reads one board item for 1 point."""
+
+    def test_item_asks_the_item_query_with_its_id_and_keeps_the_cost(self):
+        asks, spent = [], []
+
+        def ask(*args):
+            asks.append(args)
+            return {"data": {"rateLimit": {"cost": 1, "remaining": 9, "limit": 5000}, "node": NODE}}
+        reader = board_read.GhBacklogReader(ask, spent)
+        self.assertEqual(reader.item("PVTI_7"), NODE)
+        self.assertEqual(asks, [("api", "graphql", "-f", "query=" + board_read.ITEM_QUERY, "-f", "id=PVTI_7")])
+        self.assertEqual(len(spent), 1)
+
+    def test_the_plain_reader_is_never_saved_and_is_its_own_fresh_reader(self):
+        reader = board_read.GhBacklogReader(None)
+        self.assertEqual((reader.saved(2), reader.age(2), reader.fresh() is reader), (False, None, True))
+        reader.drop()
+
+
 class TheReadLogTest(unittest.TestCase):
     """P2031 Step 0: each run that asked GitHub appends one line to the read log."""
 

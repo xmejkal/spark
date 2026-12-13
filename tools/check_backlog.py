@@ -423,20 +423,20 @@ class PartialRead(Exception):
     """
 
 
-def _cards(number, subject, spent):
-    """The cards of the project numbered `number`, read whole (board_read), or PartialRead naming `subject`."""
-    project = board_read.read_board(number, _gh, spent)
+def _cards(number, subject, reader):
+    """The cards of the project numbered `number`, read whole through `reader` (board_read), or PartialRead naming `subject`."""
+    project = reader.board(number)
     short = board_read.unread(subject, project)
     if short:
         raise PartialRead(short)
     return board_read.to_items(project)
 
 
-def fetch(spent=None):
+def fetch(spent=None, reader=None):
     """
     (the spark project's cards, the bin project's cards, the bin's why). The projects are found by title in one call,
     and each board read whole by board_read, its tasks' parent stories in the same answer (open_parent); each answer's
-    cost is added to `spent` when given. Raised for main(): board_read.Unreadable when gh or the network could not be
+    cost is added to `spent` when given (`reader`, a BacklogReader, reads them: default GhBacklogReader). Raised for main(): board_read.Unreadable when gh or the network could not be
     reached or answered no board; LookupError for a spark project gh cannot find — the check must never quietly stop
     looking; PartialRead for a spark board read in part, of which nothing is judged (P168). The bin's board is read for
     the spark lane's flight, the expedite and its waits alone, so its failing — no project titled BIN_TITLE, a read that errors,
@@ -444,14 +444,15 @@ def fetch(spent=None):
     bin's why says what went wrong, for main() to say. board.gather() sets it aside the same way, so the two readers
     cannot disagree over the bin.
     """
-    numbers = board_read.projects(_gh, spent)
+    reader = reader or board_read.GhBacklogReader(_gh, spent)
+    numbers = reader.projects()
     if TITLE not in numbers:
         raise LookupError("no project titled %r under %s — the board cannot be checked" % (TITLE, OWNER))
-    items = _cards(numbers[TITLE], "the spark board", spent)
+    items = _cards(numbers[TITLE], "the spark board", reader)
     if BIN_TITLE not in numbers:
         return items, None, "no project titled %r under %s" % (BIN_TITLE, OWNER)
     try:
-        bin_items = _cards(numbers[BIN_TITLE], "it", spent)
+        bin_items = _cards(numbers[BIN_TITLE], "it", reader)
     except (PartialRead, board_read.Unreadable) as unread:
         return items, None, str(unread)
     if no_status_on(bin_items):  # read whole, but a shape the gate cannot place: set aside like one read in part
@@ -551,24 +552,23 @@ def _parser():
 
 def _gate():
     """
-    (exit code, lines to print, whether the look was whole, what each answer cost) — the gate, unprinted. A look that
-    was not whole is could-not-run, or spark's board judged without the bin's.
+    (exit code, lines to print, what each answer cost) — the gate, unprinted. Always read fresh (W6).
     """
     spent = []
     try:
         items, bin_items, bin_why = fetch(spent)
     except LookupError as gone:
-        return 1, ["  backlog: %s" % gone], False, spent
+        return 1, ["  backlog: %s" % gone], spent
     except PartialRead as short:
-        return 0, ["  backlog: could-not-run — %s; the limits were not checked" % short], False, spent
+        return 0, ["  backlog: could-not-run — %s; the limits were not checked" % short], spent
     except board_read.Unreadable as unreachable:
         return 0, ["  backlog: could-not-run — gh or the network could not be reached (%s); the limits were not checked"
-                   % unreachable], False, spent
+                   % unreachable], spent
     try:
         unstaged = no_stage(items, bin_items)
         said = problems(items, bin_items)
     except UnknownStage as unplaced:
-        return 0, ["  backlog: could-not-run — %s; the limits were not checked" % unplaced], False, spent
+        return 0, ["  backlog: could-not-run — %s; the limits were not checked" % unplaced], spent
     summary = "  backlog: %d open, %s" % (sum(1 for e in items if is_open(e)),
                                          "the limits hold" if not said else "%d problem(s)" % len(said))
     if bin_items is not None:
@@ -578,7 +578,7 @@ def _gate():
         lines.append("  backlog: " + unstaged)
     if bin_items is None:
         lines.append("  backlog: " + BIN_UNREAD % bin_why)
-    return (1 if said else 0), lines, bin_items is not None, spent
+    return (1 if said else 0), lines, spent
 
 
 def main(argv=()):
@@ -591,7 +591,7 @@ def main(argv=()):
     if args.tag is not None:  # an empty tag is a tag that names no release, never the plain gate
         code, lines, spent = _tag_gate(args.tag)
     else:
-        code, lines, _whole, spent = _gate()
+        code, lines, spent = _gate()
     if spent:
         lines.append(cost_line(spent))
     board_read.log_read(spent)

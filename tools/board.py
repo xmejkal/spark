@@ -44,7 +44,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import check_backlog  # noqa: E402
 from now import stamp_now  # noqa: E402
 import board_read  # noqa: E402
-from board_read import FAILURES, RATE, Unreadable, asked, cause, read_board, to_items, unread  # noqa: E402
+from board_read import FAILURES, RATE, Unreadable, asked, cause, to_items, unread  # noqa: E402
 from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
 from spark.flow.flow_codes import PHASES  # noqa: E402  (the walk's phases: the product's one list)
 from spark.records import store  # noqa: E402
@@ -667,7 +667,7 @@ def move(boards, project_id, fields, number, stage, waiting_on, today, ask, dry_
     return 0, [said]
 
 
-def gather(timeout=CLOSE_TIMEOUT, ask=None, now=None, spent=None, inflow=True):
+def gather(timeout=CLOSE_TIMEOUT, ask=None, now=None, spent=None, inflow=True, reader=None):
     """
     (both boards, their open PRs, the spark board's closes, its id, why the bin's board was set aside or None, the
     inflow: (filed, closed), or the cause it could not be read as a string). The spark board read only in part (unread()) is RuntimeError: the status and the close say could-not-run over it, and judge
@@ -678,12 +678,14 @@ def gather(timeout=CLOSE_TIMEOUT, ask=None, now=None, spent=None, inflow=True):
     is asked last, so a board not read asks no search and waits no second time. Every read goes through `ask` (gh's
     arguments in, the answer's JSON out; default: gh, giving up after `timeout` seconds). `now` is the clock, an aware
     datetime (default: the real one), which sets the inflow's UTC date. The cost of each answer is added to `spent` when
-    given (P1987). `inflow` False asks no search and hands back None: a move reads no inflow.
+    given (P1987). `inflow` False asks no search and hands back None: a move reads no inflow. `reader` (a BacklogReader,
+    default GhBacklogReader over `ask`) reads each board (P2031).
     """
     ask = ask or (lambda *args: _gh(*args, timeout=timeout))
+    reader = reader or board_read.GhBacklogReader(ask, spent)
     boards, prs, closes, project_id, bin_why = [], [], [], None, None
     for name, number, repo in BOARDS:
-        project = read_board(number, ask, spent)
+        project = reader.board(number)
         items = to_items(project)
         if name == "spark":
             short = unread("the spark board", project)

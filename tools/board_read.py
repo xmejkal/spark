@@ -40,17 +40,21 @@ MOST_PAGES = 50
 RATE = "rateLimit{cost remaining limit}"
 #: The projects of OWNER by title: the gate finds its boards by their titles, not their numbers.
 PROJECTS = "query($login:String!){%s user(login:$login){projectsV2(first:100){nodes{number title}}}}" % RATE
+#: What a board item's node asks (QUERY's items, ITEM_QUERY's one item): the item's id, its issue and the four fields.
+NODE = """id content{... on Issue{number title createdAt closed stateReason body repository{name} labels(first:10){nodes{name}} parent{number closed} milestone{title}}}
+  status:fieldValueByName(name:"Status"){... on ProjectV2ItemFieldSingleSelectValue{name updatedAt}}
+  slice:fieldValueByName(name:"Slice"){... on ProjectV2ItemFieldSingleSelectValue{name}}
+  waitingOn:fieldValueByName(name:"Waiting on"){... on ProjectV2ItemFieldSingleSelectValue{name}}
+  waitingSince:fieldValueByName(name:"Waiting since"){... on ProjectV2ItemFieldDateValue{date}}"""
 #: One page of a board (P168, P811): the project's id and status updates (board.py's close posts to the id and reads its
 #: day-closes from the updates), and 100 items, each with its board item's id (board.py's move writes through it, P1021)
 #: and an issue's number, title, body, when it was filed, whether it closed and why (createdAt closed stateReason, P1838; P1837 reads them too), repository, labels, parent story and milestone title (P2069), and the four fields the limits and the status read, each asked by its name — a renamed field answers null, which is
 #: a card with no Status (check_backlog.no_status_on). A draft or a pull request answers an empty content.
 QUERY = """query($login:String!,$number:Int!,$after:String){%s user(login:$login){projectV2(number:$number){id
- items(first:100,after:$after){totalCount pageInfo{hasNextPage endCursor} nodes{id content{... on Issue{number title createdAt closed stateReason body repository{name} labels(first:10){nodes{name}} parent{number closed} milestone{title}}}
-  status:fieldValueByName(name:"Status"){... on ProjectV2ItemFieldSingleSelectValue{name updatedAt}}
-  slice:fieldValueByName(name:"Slice"){... on ProjectV2ItemFieldSingleSelectValue{name}}
-  waitingOn:fieldValueByName(name:"Waiting on"){... on ProjectV2ItemFieldSingleSelectValue{name}}
-  waitingSince:fieldValueByName(name:"Waiting since"){... on ProjectV2ItemFieldDateValue{date}}}}
- statusUpdates(first:20,orderBy:{field:CREATED_AT,direction:DESC}){nodes{startDate status body}}}}}""" % RATE
+ items(first:100,after:$after){totalCount pageInfo{hasNextPage endCursor} nodes{%s}}
+ statusUpdates(first:20,orderBy:{field:CREATED_AT,direction:DESC}){nodes{startDate status body}}}}}""" % (RATE, NODE)
+#: One board item by its node id (P2031): a move reads its own card fresh with it, for 1 point.
+ITEM_QUERY = "query($id:ID!){%s node(id:$id){... on ProjectV2Item{%s}}}" % (RATE, NODE)
 #: Each field of QUERY's nodes and the key a card carries it under (the shape check_backlog reads), with the key of its
 #: value.
 FIELDS = (("status", "status", "name"), ("slice", "slice", "name"), ("waitingOn", "waiting on", "name"),
@@ -210,3 +214,37 @@ def unread(subject, project):
     if nodes and not to_items(project):
         return "%s %s" % (subject, NO_CARDS % read)
     return None
+
+
+class GhBacklogReader:
+    """
+    The seam every board read goes through (P2031): the team's boards, asked of GitHub through `ask`, the costs added to
+    `spent`. `board(number)` is read_board's project, `projects()` is {title: number}, `item(item_id)` is one board item
+    read fresh. The saved read (SavedBacklogReader) is a second member that wraps this one; `saved(number)` says whether
+    this run's board came from it, `age(number)` how old, `fresh()` is a reader that never serves one, `drop()` ends one.
+    """
+
+    def __init__(self, ask, spent=None):
+        self.ask, self.spent = ask, spent
+
+    def board(self, number):
+        return read_board(number, self.ask, self.spent)
+
+    def projects(self):
+        return projects(self.ask, self.spent)
+
+    def item(self, item_id):
+        """The board item `item_id` as a node of QUERY's items (None when GitHub knows none), 1 point."""
+        return asked(self.ask, self.spent, "-f", "query=" + ITEM_QUERY, "-f", "id=" + item_id)["node"]
+
+    def saved(self, number):
+        return False
+
+    def age(self, number):
+        return None
+
+    def fresh(self):
+        return self
+
+    def drop(self):
+        """Nothing is saved, so nothing is dropped."""
