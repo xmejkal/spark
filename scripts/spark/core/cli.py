@@ -66,13 +66,13 @@ DEFAULT_RUN = RunOptions(Privacy(), None, SystemClock())
 
 def run_operation(operation, values, outside=None, build_outside=None, options=DEFAULT_RUN):
     """The OperationResult of `operation.run(**values, outside=outside)` (see `_guarded_result`), with the steps of
-    `options.follow_up` after its own (`_followed`, P1035), masked by the run's Privacy (P605): the Operation's
+    `options.follow_up` after its own (`_followed`, P1035, run under the run's lock, so a run the lock refuses gets none, P1909), masked by the run's Privacy (P605): the Operation's
     `privacy_for(project)` when it has one, which also masks each Event and the consent question through the Reporter
     `build_outside` gets (`_privacy_and_reporter`, P1263), else `options.privacy`. With `outside` given, the core builds
     no world, so the run's Privacy masks the result and not the events, which go to the caller's `report`
     (run_request.py:209, test_deploy_gate.py:582-583). A nested run of an Operation with a `privacy_for` answers masked.
     Then `options.trace`, when given, sees the run once: the name, the masked values, the masked result and the seconds
-    of `options.clock`, the run's alone. A trace that raises adds one diagnostics line, and the result stands. A
+    of `options.clock`, the run's with its follow-up. A trace that raises adds one diagnostics line, and the result stands. A
     `privacy_for` that raises fails closed: the crash's result (`_crash_result`) at once, with no run and no trace, masked
     by `options.privacy`; its traceback lines keep their raw paths, as stderr shows them. A run that writes the project it names holds
     its `ProjectWriteLock` while it runs, and a second writer is refused `write_running` before any world is built (P1724)."""
@@ -86,12 +86,12 @@ def run_operation(operation, values, outside=None, build_outside=None, options=D
     try:
         with ProjectWriteLock(written[0]).held(operation.name) if written[0] else contextlib.nullcontext():  # P1724: one writer at a time
             result = _guarded_result(operation, values, outside, build_outside, options.reporter)
+            result = _followed(operation, values, result, options.follow_up, written)  # P1909: inside the lock, a refused run never gets here
     except SparkError as refused:  # the lock's refusal: the build's views print no finding, so stderr says it (P1724)
         result = _refused_result(refused)._replace(diagnostics=[_refusal_line(refused)])
     except Exception as crashed:  # noqa: BLE001  taking the lock failed (EPERM, a PermissionError with no path): a crash in the envelope, never a traceback alone (P1829)
         result = _crash_result(operation, crashed)
     seconds = options.clock.monotonic() - started
-    result = _followed(operation, values, result, options.follow_up, written)
     masked = options.privacy.mask_result(result)
     if options.trace is None:
         return masked
@@ -204,7 +204,7 @@ def _closing_line(follow_up, project):
 def _followed(operation, values, result, follow_up, written):
     """`result` with the follow-up's steps after its own, then one line per step (P1035), after an ok run that writes to a
     project, then its closing line unless the steps raised (P1292), then its refresh when `refreshes(result)`: a run that
-    writes, at any status but a crash (PR 2, P1069). The written project is asked once. The steps are added first, so a
+    writes, at any status but a crash or a refusal by the write lock (PR 2, P1069, P1909). The written project is asked once. The steps are added first, so a
     line that fails never drops a step. Each failure adds one diagnostics line, and the result stands."""
     steps_due, refresh_due = result.status() == outcomes.OK, refreshes(result)
     if follow_up is None or not (steps_due or refresh_due) or WRITES not in operation.effects_of(values):
