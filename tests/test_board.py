@@ -765,8 +765,10 @@ class TheSavedBoardTest(unittest.TestCase):
 
     def listed(self, ask=None):
         """(exit code, stdout, stderr) of `board.py list --json`, the boards read through `ask` (default: this test's gh)."""
-        err, out = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(out), mock.patch.object(board, "_gh", ask or self.gh):
+        err, out, kept = io.StringIO(), io.StringIO(), board._gh
+        board._gh = ask or self.gh  # T2: a test file adds no mock.patch
+        self.addCleanup(setattr, board, "_gh", kept)
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
             return board.main(["list", "--json"]), out.getvalue(), err.getvalue()
 
     def test_a_list_after_a_status_asks_no_board_and_says_on_stderr_that_it_is_from_the_saved_read(self):
