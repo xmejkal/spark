@@ -185,6 +185,24 @@ class TheRecordsTest(unittest.TestCase):
         self.assertEqual(str(refused), "dist/board/circuit.json was built before spark kept record fingerprints: build again in the "
                          "project folder to check it: `check_spine.py requirements.json --keep .`")
 
+    def test_record_hashes_that_cannot_be_read_are_said_so_never_built_before(self):
+        project = self.built()
+        kept = json.loads((project / "dist" / "board" / "built-from.json").read_text())
+        kept["records_sha256"] = list(kept["records_sha256"])  # a hand-damaged file: the key is there, its value is no table
+        (project / "dist" / "board" / "built-from.json").write_text(json.dumps(kept))
+        refused = self.refusal(project)
+        self.assertEqual(refused.code, "built_from_unknown_records")
+        self.assertIn("has record fingerprints in built-from.json that cannot be read: build again", str(refused))
+        self.assertNotIn("built before", str(refused))
+
+    def test_a_record_that_the_sheet_reader_cannot_read_is_could_not_check_never_none(self):
+        from spark.flow import sheet_reading
+        project = self.built()
+        with mock.patch.object(built_circuit, "record_refusal", side_effect=PermissionError("denied")):
+            code, sentence = sheet_reading.why_records_differ(project)
+        self.assertEqual(code, "built_from_unknown_records")
+        self.assertEqual(sentence, "breadboard.md could not be checked against its part and board records: denied")
+
 
 class TheReadTest(unittest.TestCase):
     def test_the_read_gives_the_design_its_circuit_and_its_resistors(self):

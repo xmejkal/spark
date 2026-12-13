@@ -113,7 +113,7 @@ BUILT_FROM_OTHER_RECORDS = codes.Code(
     "build again in the project folder, so that the circuit is built from the records as they are now: `check_spine.py` with the "
     "requirements file and `--keep .`, or /spark:build")
 BUILT_FROM_UNKNOWN_RECORDS = codes.Code(
-    "built_from_unknown_records", "the build kept no sha256 of its part and board records, so spark cannot check them",
+    "built_from_unknown_records", "the build kept no readable sha256 of its part and board records, or one of them cannot be read, so spark cannot check them",
     "build again in the project folder: `check_spine.py` with the requirements file and `--keep .`, or /spark:build")
 BUILD_FAILED = codes.Code(
     "build_failed", "the last build failed, so its circuit is not a board to wire",

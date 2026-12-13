@@ -39,6 +39,7 @@ DifferingRecord = collections.namedtuple("DifferingRecord", "kind record_id laye
 AGAIN = "build again in the project folder: `check_spine.py requirements.json --keep .`"
 RECORDS_DIFFER_MESSAGE = "%s from the %s %s was built with: " + AGAIN
 RECORDS_UNKNOWN_MESSAGE = "%s was built before spark kept record fingerprints: build again in the project folder to check it: `check_spine.py requirements.json --keep .`"
+RECORDS_UNREADABLE_MESSAGE = "%s has record fingerprints in built-from.json that cannot be read: " + AGAIN
 LAYER_WORDS = {"": "the project copy ", "store:": "the shelf's record ", "spark:": "spark's record "}
 
 
@@ -116,7 +117,8 @@ def record_refusal(project, built_from, subject):
     both sentences. `subject` is what was built (dist/board/circuit.json, breadboard.md)."""
     differing = differing_records(project, built_from)
     if differing is None:
-        return NotBuiltError(RECORDS_UNKNOWN_MESSAGE % subject, design_codes.BUILT_FROM_UNKNOWN_RECORDS)
+        message = RECORDS_UNREADABLE_MESSAGE if RECORDS_SHA256 in built_from else RECORDS_UNKNOWN_MESSAGE
+        return NotBuiltError(message % subject, design_codes.BUILT_FROM_UNKNOWN_RECORDS)
     if not differing:
         return None
     kinds = {record.kind for record in differing}

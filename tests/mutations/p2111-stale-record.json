@@ -61,5 +61,19 @@
   "find": "    if why := why_records_differ(project):\n        return why\n",
   "replace": "",
   "tier": "critical"
+ },
+ {
+  "file": "scripts/spark/design/built_circuit.py",
+  "name": "P2111: record hashes that cannot be read say 'built before' (test_built_circuit.TheRecordsTest.test_record_hashes_that_cannot_be_read_are_said_so_never_built_before)",
+  "find": "        message = RECORDS_UNREADABLE_MESSAGE if RECORDS_SHA256 in built_from else RECORDS_UNKNOWN_MESSAGE\n",
+  "replace": "        message = RECORDS_UNKNOWN_MESSAGE\n",
+  "tier": "critical"
+ },
+ {
+  "file": "scripts/spark/flow/sheet_reading.py",
+  "name": "P2111: a record the sheet reader cannot read gives no answer (test_built_circuit.TheRecordsTest.test_a_record_that_the_sheet_reader_cannot_read_is_could_not_check_never_none)",
+  "find": "    except OSError as error:\n        return design_codes.BUILT_FROM_UNKNOWN_RECORDS, \"%s could not be checked against its part and board records: %s\" % (sheet.SHEET, error)\n    except loader.DesignError:\n",
+  "replace": "    except (OSError, loader.DesignError):\n",
+  "tier": "critical"
  }
 ]

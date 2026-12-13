@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 from spark.breadboard import planned_layout, sheet
-from spark.design import built_circuit, loader
+from spark.design import built_circuit, design_codes, loader
 from spark.flow import flow_codes
 
 # --- MVP ---
@@ -40,10 +40,13 @@ def why_edits_not_drawn(project):
 
 def why_records_differ(project):
     """(code, sentence) of why the build of `project` is not from the part and board records now (`built_circuit.record_refusal`, P2111), or None.
-    A requirements file that cannot be read gives none: its phase says so."""
+    A requirements file that cannot be read gives none: its phase says so. A record file that cannot be read is the unknown code
+    with its cause, never a pass."""
     try:
         refusal = built_circuit.record_refusal(loader.project_for(Path(project) / "requirements.json"), built_from(project) or {}, sheet.SHEET)
-    except (OSError, loader.DesignError):
+    except OSError as error:
+        return design_codes.BUILT_FROM_UNKNOWN_RECORDS, "%s could not be checked against its part and board records: %s" % (sheet.SHEET, error)
+    except loader.DesignError:
         return None
     return (refusal.code, str(refusal)) if refusal else None
 

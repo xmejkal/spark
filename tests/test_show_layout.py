@@ -663,24 +663,23 @@ class TheProjectRecordsAreInputsTest(unittest.TestCase):
         code, out, _ = run_cli(["show", "--project", str(self.project), "--json", *flags])
         return json.loads(out)
 
-    def built_again(self):
-        """P2111: a record that differs from the one the build read refuses the scene, so the build records the changed one."""
-        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
-            sheet.record_built_from(self.project / "requirements.json", self.project / "dist" / "board" / "built-from.json")
+    def assert_refused(self, record):
+        """P2111: a record that differs from the one the build read refuses the scene, so no fingerprint is given for it.
+        (The fingerprint tests here passed only because the restamped built-from.json changed; the P2111 refuter showed it.)"""
+        answer = self.show()
+        self.assertEqual((answer["status"], answer["data"], [item["code"] for item in answer["unchecked"]]),
+                         ("could-not-run", None, ["built_from_other_records"]))
+        self.assertIn(record, answer["unchecked"][0]["sentence"])
 
-    def test_a_changed_part_record_of_the_project_gives_a_new_fingerprint(self):
-        before = self.show()["data"]["fingerprint"]
+    def test_a_changed_part_record_of_the_project_refuses_the_scene(self):
         (self.project / "parts").mkdir()
         (self.project / "parts" / "tactile-button.json").write_text((ROOT / "parts" / "tactile-button.json").read_text() + "\n")
-        self.built_again()
-        self.assertNotEqual(self.show()["data"]["fingerprint"], before)
+        self.assert_refused("tactile-button")
 
-    def test_a_changed_board_record_of_the_project_gives_a_new_fingerprint(self):
-        before = self.show()["data"]["fingerprint"]
-        board = next((self.project / "boards").glob("*.json"))
+    def test_a_changed_board_record_of_the_project_refuses_the_scene(self):
+        board = self.project / "boards" / "xiao-esp32-c6-fresh.json"
         board.write_text(board.read_text() + "\n")
-        self.built_again()
-        self.assertNotEqual(self.show()["data"]["fingerprint"], before)
+        self.assert_refused("xiao-esp32-c6-fresh")
 
     def test_a_broken_part_record_with_seen_is_could_not_run_never_current(self):
         seen = self.show()["data"]["fingerprint"]
