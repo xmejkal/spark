@@ -18,6 +18,16 @@ So a person can do everything in spark without an AI. An AI makes it much better
 the work while the person watches and confirms. This holds however the AI and spark are deployed. People buy the paid
 part because they want it, not because they must (the discovery: [P2099](https://github.com/xmejkal/spark/issues/2965)).
 
+### Far in the future
+
+**The PO, 2026-12-13, their words:**
+
+```text
+Imagine in the very future it xoulds be used with a camera and a mechanical hand, as inputs and intefaces like some talking, display or a projector projecting on reality, etc... just for the vision, not that we would do it now
+```
+
+Spark builds nothing for it now. The rule that keeps it possible is already in `AGENTS.md`: stay ready for other devices.
+
 ## What spark is
 
 **The PO's overview of the direction, 2026-10-03** — in his words *an overview, not a full process*;
