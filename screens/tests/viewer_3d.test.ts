@@ -246,25 +246,25 @@ describe("light (P1948)", () => {
 
 describe("trimPlate (P1948)", () => {
   // a plain-object element: it answers each selector with the elements the test lists, and keeps what remove() leaves
-  const el = (part?: string) => {
-    const made = { removed: false, remove: () => void (made.removed = true), getAttribute: (n: string) => (n === "data-part" ? part ?? null : null) };
+  const el = (part?: string, cls?: string) => {
+    const made = { removed: false, remove: () => void (made.removed = true), getAttribute: (n: string) => (n === "data-part" ? part ?? null : n === "class" ? cls ?? null : null) };
     return made;
   };
   const fake = () => {
-    const wire = el(), ring = el(), marks = el(), shaped = el("LedRed5mm"), flat = el("board");
+    const wire = el(), ring = el(), marks = el(), shaped = el("LedRed5mm"), flat = el("board"), caption = el("LedRed5mm", "caption");
     const attributes: Record<string, string> = { style: "height:auto" };
     const root = {
-      querySelectorAll: (selector: string) => ({ "[data-ring], .drag-marks": [ring, marks], "g[data-step], [data-ring], .drag-marks": [wire, ring, marks], "[data-part]": [shaped, flat] })[selector] ?? [],
+      querySelectorAll: (selector: string) => ({ "[data-ring], .drag-marks": [ring, marks], "g[data-step], [data-ring], .drag-marks": [wire, ring, marks], "[data-part]": [shaped, flat, caption] })[selector] ?? [],
       setAttribute: (n: string, v: string) => void (attributes[n] = v),
       removeAttribute: (n: string) => void delete attributes[n],
     };
-    return { root, wire, ring, marks, shaped, flat, attributes };
+    return { root, wire, ring, marks, shaped, flat, caption, attributes };
   };
 
-  test("it keeps the wires and the others, removes a pick's ring, a drag's marks and the shaped parts, and sets the size", () => {
+  test("it keeps the wires and the others, removes a pick's ring, a drag's marks and the shaped parts' pictures and pin dots but not their captions (P2095), and sets the size", () => {
     const f = fake();
     trimPlate(f.root as unknown as Element, 360, 280, ["LedRed5mm"]);
-    expect([f.wire, f.ring, f.marks, f.shaped, f.flat].map((x) => x.removed)).toEqual([false, true, true, true, false]);
+    expect([f.wire, f.ring, f.marks, f.shaped, f.flat, f.caption].map((x) => x.removed)).toEqual([false, true, true, true, false, false]);
     expect(f.attributes).toEqual({ width: "360", height: "280" });
   });
 });

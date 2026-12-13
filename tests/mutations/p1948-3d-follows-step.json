@@ -80,8 +80,8 @@
  {
   "file": "screens/src/viewer_3d.ts",
   "name": "P1948 review: the plate keeps the shaped parts (viewer_3d.test.ts: trimPlate removes the shaped parts)",
-  "find": "if (shaped.includes(part.getAttribute(\"data-part\") ?? \"\")) part.remove();",
-  "replace": "if (false) part.remove();"
+  "find": "&& shaped.includes(part.getAttribute(\"data-part\") ?? \"\")) part.remove();",
+  "replace": "&& false) part.remove();"
  },
  {
   "file": "screens/src/viewer_3d.ts",
