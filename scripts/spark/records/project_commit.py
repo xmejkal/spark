@@ -13,6 +13,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from spark.core.outside import ProgramRunner
+
 # --- MVP ---
 #: Why there is no commit: git does not hold the file (no git, no repository, no commit, an untracked file), HEAD is on no
 #: branch (detached, or a rebase that stopped), the person has edits git does not hold, or git did not finish in time.
@@ -20,6 +22,8 @@ UNHELD, NOT_ON_BRANCH, UNCOMMITTED, UNFINISHED = "unheld", "not-on-branch", "unc
 #: The GIT_* variables kept for spark's git: they only say where git reads its config (the person's global file, or no
 #: system file), never which repository it works on, so git reads the config it reads for the person.
 KEPT = ("GIT_CONFIG_GLOBAL", "GIT_CONFIG_NOSYSTEM")
+#: The other variables git gets beyond the child variables: where the person's own git config lives (P1784).
+CONFIG_PLACES = ("XDG_CONFIG_HOME",)
 #: Seconds git has to end after SIGTERM, before its group gets SIGKILL.
 STOP_WAIT = 5
 
@@ -35,10 +39,10 @@ class ProjectCommit:
         self.project, self.timeout = Path(project), timeout
 
     def _git(self, *args):
-        """(exit code, stdout, stderr) of git in the project, with no GIT_* variable but KEPT: a hook's GIT_DIR must not
-        steer it to another repository (P105). No git gives (127, "", why). Its output goes to files, so a hook's child
+        """(exit code, stdout, stderr) of git in the project, with its child environment and KEPT (P1784), so no GIT_*
+        variable but KEPT: a hook's GIT_DIR must not steer it to another repository (P105). No git gives (127, "", why). Its output goes to files, so a hook's child
         that keeps them open never holds spark. On a timeout it stops the group (`_stop`) and gives (None, "", UNFINISHED)."""
-        own = {name: value for name, value in os.environ.items() if not name.startswith("GIT_") or name in KEPT}
+        own = {name: value for name, value in ProgramRunner().environment(pass_env=KEPT + CONFIG_PLACES).items() if not name.startswith("GIT_") or name in KEPT}
         with tempfile.TemporaryFile("w+") as out, tempfile.TemporaryFile("w+") as err:
             try:
                 run = subprocess.Popen(["git", "-C", str(self.project), *args], stdin=subprocess.DEVNULL, stdout=out,

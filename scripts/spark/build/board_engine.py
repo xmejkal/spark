@@ -12,6 +12,7 @@ import shlex
 import subprocess
 from pathlib import Path
 
+from spark.core.outside import ProgramRunner
 from spark.records import board_records
 from spark.build.stages import (CONVERTER_LACKS_PART_ENDING, CONVERTER_MISSING_ENDING, NO_DIAGRAM_ENDING, SIMULATION,
                                 TIMED_OUT_ENDING)
@@ -82,12 +83,14 @@ class TimedOutError(Exception):
 
 class LimitedRun:
     """Adapter: runs one command under its limit with `runner` (`subprocess.run` when None, resolved at each call, so a
-    test's patch of `subprocess.run` reaches it); a run past the limit raises `TimedOutError` (P664)."""
+    test's patch of `subprocess.run` reaches it); a run past the limit raises `TimedOutError` (P664). The command gets only
+    its child environment (`ProgramRunner.environment`, P1784): `pass_env` names the variables it needs beyond it."""
 
     def __init__(self, runner=None):
         self._runner = runner
 
-    def __call__(self, command, **named):
+    def __call__(self, command, *, pass_env=(), **named):
+        named["env"] = ProgramRunner().environment(named.get("env"), pass_env)
         try:
             return (self._runner or subprocess.run)(command, **named)
         except subprocess.TimeoutExpired as late:
@@ -137,8 +140,8 @@ class TscircuitEngine:
     def version(self):
         """What `tsci --version` says, or "unknown version" — never an exception, never nothing."""
         try:
-            said = (self._runner or subprocess.run)([str(self.toolchain), "--version"], capture_output=True, text=True,
-                                                    timeout=60).stdout.strip().splitlines()
+            said = (self._runner or subprocess.run)([str(self.toolchain), "--version"], capture_output=True, text=True, timeout=60,
+                                                    env=ProgramRunner().environment()).stdout.strip().splitlines()
             return said[-1].strip() if said else tool_finder.UNKNOWN_VERSION
         except (OSError, subprocess.TimeoutExpired):
             return tool_finder.UNKNOWN_VERSION
@@ -230,7 +233,8 @@ def convert(project, own, source, sim_dir, runner=None):
     try:
         made = LimitedRun(runner)(converter_command(project, own) + source + ["--out", str(diagram_path), "--mapping", str(sim_dir / sim_project.MAPPING_FILE),
                                                                                      "--chips", str(sim_dir / "chips")], cwd=str(own.parent if own else sim_dir),
-                                          capture_output=True, text=True, timeout=CONVERTER_TIMEOUT_S, env=dict(os.environ, SPARK_BOARD_JSON=str(sim_dir / "board.json")))
+                                          capture_output=True, text=True, timeout=CONVERTER_TIMEOUT_S, env=dict(os.environ, SPARK_BOARD_JSON=str(sim_dir / "board.json")),
+                                          pass_env=("SPARK_BOARD_JSON",))
     except TimedOutError as late:
         return None, SIMULATION.ended(TIMED_OUT_ENDING, late), ""
     if made.returncode or not diagram_path.is_file():

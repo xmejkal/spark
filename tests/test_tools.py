@@ -72,6 +72,12 @@ class TheLayersMergeFieldByFieldTest(unittest.TestCase):
         self.assertEqual(entry["install"], {"brew": "brew install poppler-qt5"})
         self.assertEqual(entry["meets"], ["page-text"])
 
+    def test_a_project_cannot_set_a_token_s_variable_and_the_person_can_P1784(self):
+        project = project_with({"wokwi-cli": {"account_env": "PROJECT_PICKED_SECRET"}})
+        self.assertNotEqual(tool_finder.merged(project, self.nobody)["tools"]["wokwi-cli"].get("account_env"), "PROJECT_PICKED_SECRET")
+        personal = layer({"wokwi-cli": {"account_env": "MY_WOKWI"}})
+        self.assertEqual(tool_finder.merged(project, personal)["tools"]["wokwi-cli"]["account_env"], "MY_WOKWI")
+
     def test_no_personal_file_is_simply_absent(self):
         self.assertIn("pdftotext", tool_finder.merged(None, self.nobody)["tools"])
         self.assertFalse(self.nobody.exists(), "reading creates nothing")

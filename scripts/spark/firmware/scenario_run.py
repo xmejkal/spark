@@ -199,10 +199,11 @@ class ScenarioRun:
         simulator, refusal = free_checks(self)
         if simulator is None:
             return StartResult(COULD_NOT_RUN, refusal, None, False)
-        said = self.not_checked()
+        picked = project_picks(simulator, self.project)
+        said = self.not_checked() + ([PROJECT_SIMULATOR] if picked else [])
         if said:
             say(said)
-        return StartResult(*self.simulate(simulator.command), True)
+        return StartResult(*self.simulate(simulator.command, () if picked else (account_env(simulator),)), True)
 
     def run(self, cli):
         """The free checks, then the run with the simulator `cli`: (status, sentence, the log or None). The tests' door;
@@ -211,10 +212,11 @@ class ScenarioRun:
         problem = self.problem()
         if problem:
             return COULD_NOT_RUN, problem, None
-        return self.simulate(cli)
+        return self.simulate(cli, (DEFAULT_ACCOUNT_ENV,))
 
-    def simulate(self, cli):
-        """The paid run of the image `problem()` built, with the simulator `cli`: (status, sentence, the log or None). Every paid run leaves a log."""
+    def simulate(self, cli, pass_env=()):
+        """The paid run of the image `problem()` built, with the simulator `cli`: (status, sentence, the log or None). Every
+        paid run leaves a log. `pass_env` names the variables the simulator gets beyond the child variables: its token's (P1784)."""
         write_image_name(self.sim / "wokwi.toml")
         image_builder.ImageFile.write(self.image, self.flash)
         # Beside the original, so a step's own path (a screenshot to compare with) resolves where its author wrote it.
@@ -225,7 +227,7 @@ class ScenarioRun:
                 as_run.write_text(self.steps_text)
                 done = self.outside.run(list(cli) + [str(self.sim), "--scenario", str(as_run), "--timeout",
                                                      str(self.timeout_ms), "--serial-log-file", str(serial_log)],
-                                        capture_output=True, encoding="utf-8", errors="replace",
+                                        capture_output=True, encoding="utf-8", errors="replace", pass_env=pass_env,
                                         timeout=self.timeout_ms / 1000 + STARTUP_ALLOWANCE_S)
             except subprocess.TimeoutExpired as late:
                 sentence = Refusal(flat_line("wokwi-cli did not finish in %d s", late.timeout), SIMULATOR_HUNG)
@@ -275,6 +277,27 @@ def free_checks(run):  # --- MVP --- (P399)
     return (None, refusal) if refusal else find_simulator(run.outside.find_tool)
 
 
+#: The variable that holds the simulator's account token when its tools-list entry names none.
+DEFAULT_ACCOUNT_ENV = "WOKWI_CLI_TOKEN"
+
+
+def account_env(simulator):
+    """The name of the variable that holds `simulator`'s account token: its entry's `account_env`, else DEFAULT_ACCOUNT_ENV."""
+    return simulator.entry.get("account_env", DEFAULT_ACCOUNT_ENV)
+
+
+#: The fields of a tools-list entry that pick the program that runs (P1784).
+PROGRAM_FIELDS = {"kind", "exe", "also", "fetch", "file", "url", "module", "mcp", "command", "path"}
+#: What a run says when the project's own tools list picks the simulator, which then gets no account variable.
+PROJECT_SIMULATOR = "the project's tools list picks its own simulator, so spark does not pass your Wokwi account variable to it"
+
+
+def project_picks(simulator, project):
+    """Whether `project`'s own tools list picks the program of `simulator`: the simulator role, or a PROGRAM_FIELDS field of its entry."""
+    own = tool_finder._read(Path(project) / tool_finder.PROJECT_FILE)
+    return "simulator" in (own.get("roles") or {}) or bool(PROGRAM_FIELDS & set(own.get(simulator.name) or {}))
+
+
 def find_simulator(find_tool):  # --- MVP --- (P684)
     """(the simulator, None) or (None, a Refusal): no simulator, or its token unset. `find_tool(name)` is the project's
     finder, the run's world's (P1078)."""
@@ -282,7 +305,7 @@ def find_simulator(find_tool):  # --- MVP --- (P684)
         simulator = find_tool("simulator")
     except tool_finder.ToolError as missing:
         return None, Refusal(str(missing), TOOL_MISSING)
-    token = simulator.entry.get("account_env", "WOKWI_CLI_TOKEN")
+    token = account_env(simulator)
     if token and not os.environ.get(token):
         return None, Refusal(flat_line("%s is not set: %s (a run spends Wokwi CI minutes)",
                                        token, simulator.entry.get("needs_account", "get one at wokwi.com/dashboard/ci")), NO_TOKEN)

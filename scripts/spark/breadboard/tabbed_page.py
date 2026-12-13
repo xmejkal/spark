@@ -19,6 +19,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 
+from spark.core.outside import ProgramRunner
+
 #: Result: what one `tsci export` gave, its SVG text, or None and why there is none.
 SvgExportResult = collections.namedtuple("SvgExportResult", "svg why_missing")
 
@@ -48,7 +50,8 @@ class TscircuitExport:
             # tsci 0.0.2600 fails on a bare relative "circuit.json", so the path is always absolute.
             command = [str(self.toolchain), "export", str(Path(circuit_path).resolve()), "-f", form, "-o", str(out)]
             try:
-                run = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=self.TIMEOUT_S)
+                run = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=self.TIMEOUT_S,
+                                     env=ProgramRunner().environment())
             except subprocess.TimeoutExpired:
                 return SvgExportResult(None, "tsci export -f %s took over %d s" % (form, self.TIMEOUT_S))
             except OSError as refused:
