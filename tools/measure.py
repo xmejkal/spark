@@ -285,6 +285,9 @@ RULES = {
     "T1": "only an Adapter runs a program, reads the clock or the environment, calls the network or writes a file",
     "T2": "a test file never adds a mock.patch (mock.patch.dict on os.environ is the exception)",
     "T4": "code never branches on what is imported, as in `\"unittest\" in sys.modules`",
+    "T6": "a test file or a .py file at the top of tests/ never writes os.environ (an assignment, +=, del, or a pop, popitem, update, "
+          "setdefault, clear, __setitem__ or __delitem__ called or passed on): use mock.patch.dict(os.environ, {...}) as a decorator "
+          "or a with block (P2117 #2990)",
     "X2": "scripts/spark/ holds no main, print, input, stdin, stdout, stderr, exit, quit or os.write, by any name, outside a Renderer, the terminal adapter, the terminal and text view reporters, the terminal spinner and run_cli",
     "U1": "a leaf imports nothing of spark but a leaf of %s, matching imports no drawer, and no script reads a moved guard from its old module"
           % LEAF_PACKAGE,
@@ -692,8 +695,8 @@ def exit_alias(source, known):
     return _count("C3", source, seen)
 
 
-#: The rules that read one script. T2 reads the tests and the two clauses on the whole tree (C1 file names, U1 leaves) are in `breaches`.
-#: T1, T2, T4, X2 and C3 count the breaches of a file under one key: they say how many, not where.
+#: The rules that read one script. T2 and T6 read the tests and the two clauses on the whole tree (C1 file names, U1 leaves) are in `breaches`.
+#: T1, T2, T4, T6, X2 and C3 count the breaches of a file under one key: they say how many, not where.
 SCRIPT_RULES = (long_code, deep_nesting, many_parameters, class_without_role, effect_outside_adapter, branch_on_imports,
                 output_in_spark, leaf_imports, unnamed_error, exit_alias, raw_value_message, error_off_coded,
                 library_imports_operation)
@@ -708,6 +711,24 @@ def mock_patches(source):
             on_environ = name.endswith(".dict") and node.args and _dotted(node.args[0]) == "os.environ"
             count += 0 if on_environ else 1
     return [Breach("T2", source.file, "mock.patch", count)] if count else []
+
+
+#: T6: the methods of `os.environ` that write it.
+ENVIRON_WRITING_METHODS = {"pop", "popitem", "update", "setdefault", "clear", "__setitem__", "__delitem__"}
+
+
+def environ_writes(source):
+    """T6: the writes of `os.environ` in a test file: `os.environ[k] = v`, `+=`, `del os.environ[k]`, and a writing method called or passed."""
+    count = 0
+    for node in ast.walk(source.tree):
+        if isinstance(node, (ast.Assign, ast.Delete)):
+            targets = node.targets
+        else:
+            targets = [node.target] if isinstance(node, ast.AugAssign) else []
+        count += sum(isinstance(t, ast.Subscript) and _dotted(t.value) == "os.environ" for t in targets)
+        name = _dotted(node) if isinstance(node, ast.Attribute) else ""
+        count += name.rpartition(".")[0] == "os.environ" and name.rpartition(".")[2] in ENVIRON_WRITING_METHODS
+    return [Breach("T6", source.file, "os.environ", count)] if count else []
 
 
 def sources_of(root, paths):
@@ -752,6 +773,7 @@ def breaches(root=ROOT):
                         subclasses_of(scripts, {CODED}), operation_modules(scripts))
     found = [b for source in scripts for rule in SCRIPT_RULES for b in rule(source, known)]
     found += [b for source in sources_of(root, sorted((root / "tests").glob("test_*.py"))) for b in mock_patches(source)]
+    found += [b for source in sources_of(root, sorted((root / "tests").glob("*.py"))) for b in environ_writes(source)]
     names = collections.Counter(pathlib.PurePosixPath(s.file).name for s in scripts if not s.file.endswith("__init__.py"))
     found += [Breach("C1", s.file, "basename", 1) for s in scripts if names[pathlib.PurePosixPath(s.file).name] > 1]
     found += [Breach("U1", "scripts", "no-leaf-" + leaf, 1) for leaf in LEAVES if leaf not in stems]

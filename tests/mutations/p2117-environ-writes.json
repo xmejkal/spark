@@ -1,0 +1,74 @@
+[
+ {
+  "file": "tools/measure.py",
+  "name": "P2117 T6: an assignment is no write (test_architecture test_t6_each_form_of_a_write_of_the_environment_counts)",
+  "find": "isinstance(node, (ast.Assign, ast.Delete)):",
+  "replace": "isinstance(node, ast.Delete):"
+ },
+ {
+  "file": "tools/measure.py",
+  "name": "P2117 T6: a del is no write (test_architecture test_t6_each_form_of_a_write_of_the_environment_counts)",
+  "find": "isinstance(node, (ast.Assign, ast.Delete)):",
+  "replace": "isinstance(node, ast.Assign):"
+ },
+ {
+  "file": "tools/measure.py",
+  "name": "P2117 T6: an augmented assignment is no write (test_architecture test_t6_each_form_of_a_write_of_the_environment_counts)",
+  "find": "targets = [node.target] if isinstance(node, ast.AugAssign) else []",
+  "replace": "targets = []"
+ },
+ {
+  "file": "tools/measure.py",
+  "name": "P2117 T6: any subscript counts, not only os.environ's (test_architecture test_t6_a_read_a_string_a_patch_and_another_mapping_do_not_count)",
+  "find": "isinstance(t, ast.Subscript) and _dotted(t.value) == \"os.environ\" for t in targets",
+  "replace": "isinstance(t, ast.Subscript) for t in targets"
+ },
+ {
+  "file": "tools/measure.py",
+  "name": "P2117 T6: any method counts, a read too (test_architecture test_t6_a_read_a_string_a_patch_and_another_mapping_do_not_count)",
+  "find": "name.rpartition(\".\")[2] in ENVIRON_WRITING_METHODS",
+  "replace": "True"
+ },
+ {
+  "file": "tools/measure.py",
+  "name": "P2117 T6: a method of any object counts (test_architecture test_t6_a_read_a_string_a_patch_and_another_mapping_do_not_count)",
+  "find": "name.rpartition(\".\")[0] == \"os.environ\" and",
+  "replace": "True and"
+ },
+ {
+  "file": "tools/measure.py",
+  "name": "P2117 T6: a method passed without a call is no write (test_architecture test_t6_each_form_of_a_write_of_the_environment_counts)",
+  "find": "name = _dotted(node) if isinstance(node, ast.Attribute) else \"\"",
+  "replace": "name = _dotted(node.func) if isinstance(node, ast.Call) else \"\""
+ },
+ {
+  "file": "tools/measure.py",
+  "name": "P2117 T6: popitem is no write (test_architecture test_t6_each_form_of_a_write_of_the_environment_counts)",
+  "find": "\"pop\", \"popitem\", \"update\"",
+  "replace": "\"pop\", \"update\""
+ },
+ {
+  "file": "tools/measure.py",
+  "name": "P2117 T6: clear is no write (test_architecture test_t6_each_form_of_a_write_of_the_environment_counts)",
+  "find": "\"setdefault\", \"clear\", \"__setitem__\"",
+  "replace": "\"setdefault\", \"__setitem__\""
+ },
+ {
+  "file": "tools/measure.py",
+  "name": "P2117 T6: the dunder writes are no write (test_architecture test_t6_each_form_of_a_write_of_the_environment_counts)",
+  "find": "\"__setitem__\", \"__delitem__\"}",
+  "replace": "}"
+ },
+ {
+  "file": "tools/measure.py",
+  "name": "P2117 T6: a file at the top of tests/ outside test_*.py is not read (test_architecture test_t6_each_form_of_a_write_of_the_environment_counts)",
+  "find": "(root / \"tests\").glob(\"*.py\"))) for b in environ_writes",
+  "replace": "(root / \"tests\").glob(\"test_*.py\"))) for b in environ_writes"
+ },
+ {
+  "file": "tools/measure.py",
+  "name": "P2117 T6: a file with writes is not listed (test_architecture test_t6_each_form_of_a_write_of_the_environment_counts)",
+  "find": "    return [Breach(\"T6\", source.file, \"os.environ\", count)] if count else []",
+  "replace": "    return []"
+ }
+]

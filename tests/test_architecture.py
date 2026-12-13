@@ -60,6 +60,7 @@ class ArchitectureRules(unittest.TestCase):
     test_t1_only_an_adapter_touches_the_outside = rule_test("T1")
     test_t2_no_test_file_adds_a_mock_patch = rule_test("T2")
     test_t4_code_never_branches_on_what_is_imported = rule_test("T4")
+    test_t6_no_test_file_writes_the_environment = rule_test("T6")
     test_x2_spark_holds_no_main_print_or_exit_outside_a_renderer = rule_test("X2")
     test_u1_the_leaves_import_nothing_of_spark_but_a_leaf_of_the_core = rule_test("U1")
     test_c1_a_file_name_is_unique_and_an_exception_name_ends_in_error = rule_test("C1")
@@ -212,6 +213,24 @@ class PlantedBreachesTest(unittest.TestCase):
             "    with mock.patch.dict(os.environ, {\"A\": \"1\"}):\n        pass\n"
             "    with mock.patch.dict(sys.modules, {}):\n        pass\n")})
         self.assertEqual(measure.breaches(root), {"T2:tests/test_a.py:mock.patch": 3})
+
+    def test_t6_each_form_of_a_write_of_the_environment_counts(self):
+        root = planted({
+            "tests/test_a.py": (
+                "import os\n\n\ndef test_x(self):\n    os.environ[\"A\"] = \"1\"\n    del os.environ[\"A\"]\n    os.environ.pop(\"A\", None)\n"
+                "    os.environ.update({})\n    os.environ.setdefault(\"A\", \"1\")\n    os.environ.clear()\n    os.environ.__setitem__(\"A\", \"1\")\n"
+                "    os.environ.__delitem__(\"A\")\n    os.environ.popitem()\n    os.environ[\"B\"] += \"1\"\n"
+                "    self.addCleanup(os.environ.__setitem__, \"A\", \"1\")\n"),
+            "tests/helper.py": "import os\n\nos.environ[\"TMPDIR\"] = \"x\"\n"})
+        self.assertEqual(measure.breaches(root), {"T6:tests/helper.py:os.environ": 1, "T6:tests/test_a.py:os.environ": 11})
+
+    def test_t6_a_read_a_string_a_patch_and_another_mapping_do_not_count(self):
+        root = planted({"tests/test_b.py": (
+            "import os\nfrom unittest import mock\n\nTEXT = 'os.environ[\"A\"] = 1'\n\n\n"
+            "def test_y():\n    with mock.patch.dict(os.environ, {\"A\": \"1\"}):\n        pass\n"
+            "    other = {}\n    other[\"A\"] = os.getcwd()\n    other.pop(\"A\")\n"
+            "    return os.environ.get(\"A\"), os.environ[\"A\"], os.environ.copy(), os.environ.keys\n")})
+        self.assertEqual(measure.breaches(root), {})
 
     def test_t4_a_branch_on_what_is_imported_counts_each_read_once(self):
         root = planted({"scripts/branch.py": (
