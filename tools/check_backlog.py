@@ -594,6 +594,7 @@ def main(argv=()):
         code, lines, _whole, spent = _gate()
     if spent:
         lines.append(cost_line(spent))
+    board_read.log_read(spent)
     print("\n".join(lines))
     return code
 

@@ -730,6 +730,14 @@ class TheBacklogCheckTest(unittest.TestCase):
         self.assertEqual(len(asked), 3)
         self.assertEqual(boards_asked(asked), [(2, None), (1, None)])
 
+    def test_main_appends_one_line_to_the_read_log(self):
+        # P2031: the gate's reads are logged beside board.py's, so one file says who spends the points.
+        log = board_read.store.home() / board_read.READ_LOG
+        before = len(log.read_text().splitlines()) if log.exists() else 0
+        self.said(gh_pages([item(1, "Build")])[0])
+        lines = log.read_text().splitlines()
+        self.assertEqual((len(lines) - before, json.loads(lines[-1])["points"]), (1, 3))
+
     def test_main_counts_no_closed_card_as_open(self):
         items = [item(2, "Idea", closed=True), item(1, "Build"), item(3, "Idea", closed=True)]
         code, printed = self.said(gh_pages(items, bin_cards=[item(4, "Idea", closed=True)])[0])

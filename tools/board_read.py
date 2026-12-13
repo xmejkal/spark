@@ -4,7 +4,9 @@ The one reader of the GitHub Projects boards (P811), shared by the pre-push gate
 day-close (board.py). It asks GitHub's GraphQL API for what the limits and the status need and nothing more: one query
 per 100 items of a board, page after page until the whole board is read (P168), each field by its name. A page costs 1
 point of the 5,000 an hour that GitHub allows the account, and every answer carries what it cost (rateLimit), so a
-caller can say what a read spent; every GraphQL read of the board tools is asked through asked(), so each says its cost (P1987). Stdlib only; it imports neither of its two callers.
+caller can say what a read spent; every GraphQL read of the board tools is asked through asked(), so each says its cost (P1987). It imports neither of its
+two callers. Each run of either appends one line to the read log (log_read(), P2031), so a later look can say who spends
+the points.
 
     from board_read import read_board, to_items, unread
     project = read_board(2, ask)            # ask(*gh_args) -> the answer as JSON; spent=[] collects the costs
@@ -14,7 +16,16 @@ Every failure to read — gh missing, refused, timed out, an answer that is no J
 error, Unreadable, whose message is the cause as a could-not-run line says it (cause()).
 """
 
+import json
+import os
 import subprocess
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+from now import stamp_now  # noqa: E402
+from spark.records import store  # noqa: E402
 
 OWNER = "xmejkal"
 #: How a board read in part is said: "holds 12 items, 10 were read" (unread()).
@@ -46,6 +57,10 @@ FIELDS = (("status", "status", "name"), ("slice", "slice", "name"), ("waitingOn"
           ("waitingSince", "waiting since", "date"))
 #: What a read could not use: a missing gh, a refusal, a timeout, an answer that was no JSON or not the board's shape.
 FAILURES = (OSError, subprocess.SubprocessError, RuntimeError, ValueError, KeyError, TypeError, AttributeError)
+
+
+#: The read log's file name in the store (P2031): one JSON line per run that asked GitHub.
+READ_LOG = "board-reads.jsonl"
 
 
 class Unreadable(RuntimeError):
@@ -91,6 +106,24 @@ def asked(ask, spent, *args):
     if spent is not None and isinstance(data, dict) and data.get("rateLimit"):
         spent.append(data["rateLimit"])
     return data
+
+
+def log_read(spent, path=None, argv=None, saved_s=None):
+    """
+    Append one line to the read log `path` (default: READ_LOG in the store, P2031): when (the Prague time), the command line, the parent process's id,
+    the points spent and the calls asked. Nothing when `spent` is empty. A log that cannot be written is swallowed: it
+    never stops a push or a session start. `saved_s` is the age of a saved read that answered, else None.
+    """
+    if not spent:
+        return
+    line = {"at": stamp_now(), "argv": list(sys.argv if argv is None else argv), "ppid": os.getppid(),
+            "points": sum(each["cost"] for each in spent), "calls": len(spent), "saved_s": saved_s}
+    try:
+        descriptor = os.open(path or store.home() / READ_LOG, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        with os.fdopen(descriptor, "w") as log:
+            log.write(json.dumps(line) + "\n")
+    except OSError:
+        pass
 
 
 def projects(ask, spent=None):

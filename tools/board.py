@@ -43,6 +43,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import check_backlog  # noqa: E402
 from now import stamp_now  # noqa: E402
+import board_read  # noqa: E402
 from board_read import FAILURES, RATE, Unreadable, asked, cause, read_board, to_items, unread  # noqa: E402
 from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
 from spark.flow.flow_codes import PHASES  # noqa: E402  (the walk's phases: the product's one list)
@@ -870,6 +871,7 @@ def _say_cost(spent):
     """Print the cost line of what this run asked GitHub (P1987); nothing when no answer carried a cost."""
     if spent:
         print(check_backlog.cost_line(spent, "board"))
+    board_read.log_read(spent)
 
 
 def _move_lines(args, ask, spent):

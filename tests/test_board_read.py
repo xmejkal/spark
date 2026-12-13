@@ -5,8 +5,11 @@ item — so a page costs 1 GraphQL point (a dry run, 2026-11-13), not 101 as `gh
 and the field names are written out here (W2).
 """
 
+import json
+import os
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -99,6 +102,35 @@ class TheReaderTest(unittest.TestCase):
             raise RuntimeError("HTTP 502: Bad Gateway")
         with self.assertRaisesRegex(board_read.Unreadable, "^HTTP 502: Bad Gateway$"):
             board_read.projects(refused)
+
+
+class TheReadLogTest(unittest.TestCase):
+    """P2031 Step 0: each run that asked GitHub appends one line to the read log."""
+
+    COST = {"cost": 1, "remaining": 9, "limit": 5000}
+
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.path = Path(self.folder.name) / "board-reads.jsonl"
+
+    def test_two_runs_give_two_lines_with_every_key_and_its_value(self):
+        board_read.log_read([self.COST, self.COST], self.path, argv=["board.py", "status"])
+        board_read.log_read([self.COST], self.path, argv=["check_backlog.py"], saved_s=7)
+        first, second = [json.loads(line) for line in self.path.read_text().splitlines()]
+        self.assertEqual(sorted(first), ["argv", "at", "calls", "points", "ppid", "saved_s"])
+        self.assertRegex(first["at"], r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$")
+        self.assertEqual((first["argv"], first["ppid"], first["points"], first["calls"], first["saved_s"]),
+                         (["board.py", "status"], os.getppid(), 2, 2, None))
+        self.assertEqual((second["argv"], second["points"], second["calls"], second["saved_s"]),
+                         (["check_backlog.py"], 1, 1, 7))
+
+    def test_a_log_that_cannot_be_written_raises_nothing(self):
+        board_read.log_read([self.COST], Path(self.folder.name) / "no" / "such" / "log.jsonl")
+
+    def test_a_run_that_asked_nothing_writes_no_line(self):
+        board_read.log_read([], self.path)
+        self.assertFalse(self.path.exists())
 
 
 if __name__ == "__main__":

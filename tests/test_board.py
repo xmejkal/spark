@@ -3,6 +3,7 @@
 import contextlib
 import datetime as dt
 import io
+import json
 import os
 import subprocess
 import sys
@@ -650,6 +651,15 @@ class TheWholeBoardTest(unittest.TestCase):
             code, printed = self.run_main(ask, "status")
             self.assertEqual((code, [line for line in printed.splitlines() if "GraphQL points" in line]), (0, said))
 
+    def test_a_status_appends_one_line_to_the_read_log(self):
+        # P2031: the log says who spends the points; a run that asked nothing with a cost writes none.
+        log = board.store.home() / board_read.READ_LOG
+        before = len(log.read_text().splitlines()) if log.exists() else 0
+        gh, _ = self.paged_gh(101)
+        self.run_main(self.costing(gh), "status")
+        lines = log.read_text().splitlines()
+        self.assertEqual((len(lines) - before, json.loads(lines[-1])["calls"]), (1, 3))
+
     def test_the_status_counts_the_inflow_s_query_in_its_cost(self):
         gh, _ = self.paged_gh(101)
         ask = self.costing(lambda *args, **kwargs: INFLOW_ANSWER if "query=" + board.INFLOW in args else gh(*args, **kwargs))
@@ -1292,6 +1302,14 @@ class TheMoveTest(unittest.TestCase):
             self.assertEqual(out.splitlines()[-1], "  board: the board read cost 3 GraphQL points in 3 calls; 3,997 of 5,000 left this hour")
             self.assertNotIn("query=" + board.INFLOW, [a for args in asked for a in args])
         self.assertEqual(len(writes), 1)
+
+    def test_a_move_appends_one_line_to_the_read_log(self):
+        log = board.store.home() / board_read.READ_LOG
+        before = len(log.read_text().splitlines()) if log.exists() else 0
+        gh, _ = self.main_gh([card(6, "Ready")])
+        self.run_main(TheWholeBoardTest.costing(gh), "6", "Review", "--dry-run")
+        lines = log.read_text().splitlines()
+        self.assertEqual((len(lines) - before, json.loads(lines[-1])["points"]), (1, 3))
 
     def test_main_writes_nothing_when_the_bin_s_board_or_spark_s_was_not_read(self):
         unread = {"data": {"user": {"projectV2": {"id": "B", "statusUpdates": {"nodes": []}, "items": {
