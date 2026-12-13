@@ -268,6 +268,8 @@ Words for a pick in the App ([P1483](https://github.com/xmejkal/spark/issues/211
 | `OneProjectRunPolicy` | the MCP server's rules of a start on one project (`--web`, `--http`, `--online`; P1687, P1943) over `McpRunPolicy`'s: the project filled into each place of `fills_in` (a list's first item too) and not listed; another place, or a path outside it, refused | a list of allowed projects in `McpRunPolicy` | `spark_mcp.policy` |
 | `ToolScreen` | the journey's one generic screen of a tool (P1688): its form (`OperationForm`, from the listed `inputSchema`), its answer (`EnvelopeView`) and, for a write with no preview, its `YesCard`; the tool list decides each press (a read runs, a previewed write previews then Keep, any other write asks yes) | `screen.ts`, the board's walk of steps | `tool_screen.ts`, `operation_form.ts`, `envelope_view.ts`, `yes_card.ts` |
 
+The `ProjectWriteLock` also covers a run's follow-up (a refused run gets none), and `breadboard.py` takes it on the sheet's folder (P1909).
+
 Words for a scene that a frontend holds ([P1579](https://github.com/xmejkal/spark/issues/2242)), in `spark.layout`.
 
 | Word | Means | It is not | Where |

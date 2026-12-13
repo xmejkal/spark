@@ -86,8 +86,8 @@
  {
   "file": "scripts/breadboard.py",
   "name": "--out is ignored",
-  "find": "    out = Path(args.out) if args.out else requirements.resolve().parent / SHEET",
-  "replace": "    out = requirements.resolve().parent / SHEET"
+  "find": "    out = Path(args.out) if args.out else args.requirements.resolve().parent / SHEET",
+  "replace": "    out = args.requirements.resolve().parent / SHEET"
  },
  {
   "file": "scripts/spark/build/kept_files.py",
