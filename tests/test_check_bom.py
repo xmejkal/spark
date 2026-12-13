@@ -32,6 +32,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import check_bom  # noqa: E402
+from spark.design import built_circuit  # noqa: E402
+from stale_project import stale_circuit  # noqa: E402
 from spark.checks import order_check  # noqa: E402
 
 COLUMNS = ["Designator", "Comment", "Value", "Footprint", "JLCPCB Part #"]
@@ -212,6 +214,16 @@ class EachRefusalHasItsCodeTest(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             code = check_bom.main([str(self.no_bom())])
         self.assertEqual((code, out.getvalue()), (2, "no bom.csv in fab-gerbers.zip\n"))
+
+
+class AStaleBuildIsRefusedTest(unittest.TestCase):
+    def test_a_stale_build_is_could_not_run_with_read_built_s_sentence(self):
+        with stale_circuit() as circuit:
+            sentence = built_circuit.build_refusal(circuit)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = check_bom.main(["board-gerbers.zip", "--circuit", str(circuit)])
+            self.assertEqual((code, out.getvalue().strip()), (2, str(sentence)))
 
 
 if __name__ == "__main__":

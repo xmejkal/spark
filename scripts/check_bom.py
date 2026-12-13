@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from spark.checks.order_check import (BOM_NAME, check_design_warnings, check_duplicate_parts, check_missing_parts,  # noqa: E402
                                       order_rows)
 from spark.core.outcomes import EXIT_OK, EXIT_PROBLEMS, EXIT_COULD_NOT_RUN  # noqa: E402
+from spark.design import built_circuit  # noqa: E402
 
 
 def main(argv=None):
@@ -27,6 +28,10 @@ def main(argv=None):
     parser.add_argument("package", help="the exported fab package, e.g. board-gerbers.zip")
     parser.add_argument("--circuit", help="the built netlist, for warnings that are fatal at fab")
     args = parser.parse_args(argv)
+
+    if args.circuit and (stale := built_circuit.build_refusal(args.circuit)):  # P2120; shortcut: until P2064 #2927 makes this an Operation
+        print(stale)
+        return EXIT_COULD_NOT_RUN
 
     rows, refusal = order_rows(Path(args.package))
     if refusal:

@@ -20,6 +20,7 @@ of the board rather than of somebody's description of the board.
 import json
 from pathlib import Path
 
+from spark.design import built_circuit
 from spark.design import fab
 from spark.design import netlist
 from spark.checks import check_codes
@@ -253,6 +254,8 @@ def read_inputs(circuit_path, rules_path):
     if not circuit_path.is_file():
         return None, could_not_run("no built design at %s" % circuit_path, check_codes.NO_CIRCUIT,
                                    fix=check_codes.NO_CIRCUIT.fix)
+    if stale := built_circuit.build_refusal(circuit_path):  # P2120; shortcut: until P2064 #2927 makes this an Operation
+        return None, could_not_run(str(stale), stale.code)
     if not rules_path.is_file():
         return None, could_not_run(
             "no rules at %s" % rules_path, check_codes.NO_RULES_FILE,
