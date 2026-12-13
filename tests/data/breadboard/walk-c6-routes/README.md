@@ -4,3 +4,7 @@ routes, the wire counts and the search states of that circuit (the board's SCL a
 
 `dist/board/circuit.json` is the old build, kept as it was, and `built-from.json` was stamped with `sheet.record_built_from` so that it
 reads: it is NOT a build of today's assigner, and only the router reads it. Do not use it for a golden or a sheet.
+
+This folder is router input on purpose, not a project to build: the router tests need a fixed input, so their
+assertions stay as they were (spark-coordinator, 2026-12-13, delegated, the PO's to change). The gap that the new walk-c6
+shows, no way for step 13 (SCLK to SCK), is P2123 [#3004](https://github.com/xmejkal/spark/issues/3004).
