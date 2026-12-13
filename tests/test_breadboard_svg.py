@@ -751,7 +751,8 @@ class ThePillsTest(unittest.TestCase):
                 signs = marks.sign_boxes()
                 self.assertEqual(len(signs), 4)
                 pills = wire_pills.PillLayout(4.0, 3.4, label_measure.PxLabelMeasure(7)).place(layout.jumpers, paths,
-                                                                                                  obstacles._replace(marks=obstacles.marks + signs), marks.bounds())
+                                                                                                  obstacles._replace(marks=obstacles.marks + signs), marks.bounds(),
+                                                                                                  marks.rail_hole_boxes())
                 self.assertEqual(sorted(pills), sorted(jumper.step for jumper in layout.jumpers))
                 for step, pill in pills.items():
                     if (fixture, step) == ("button-light-xiao", 7):

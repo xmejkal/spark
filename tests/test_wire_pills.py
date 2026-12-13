@@ -256,3 +256,47 @@ class TheRailBoxesTest(unittest.TestCase):
         home = self.placed()
         near = (("bp", Box(home.x + 200, home.y, home.x + 202, home.y + 2)),)
         self.assertEqual(self.placed(near).free, True)
+
+
+def on_other_rails(jumpers, pills, rail_boxes):
+    """[(step, rail, free)] of each pill that lies on a hole of a rail that its wire does not end in."""
+    own = {jumper.step: (jumper.one.group, jumper.other.group) for jumper in jumpers}
+    return sorted({(step, rail, pill.free) for step, pill in pills.items() for rail, box in rail_boxes
+                   if rail not in own[step] and pill.box().meets(box, 0)})
+
+
+class ThePillsOffOtherRailsTest(unittest.TestCase):
+    """P2056 (#2919): on the PO's LED project and the library's, in each member of breadboard-track-routing, no pill lies
+    on a hole of a rail its wire does not end in; and after the two moves of pin A that leave one no such place, that pill
+    is not free (rows p2056)."""
+
+    def test_no_pill_of_the_led_sheet_lies_on_another_rail_but_one_pass_pill_7(self):
+        for fixture in ("button-light-xiao", "button-light-xiao-library"):
+            layout = planned(fixture)
+            for member in planned_layout.TRACK_ROUTINGS:
+                with self.subTest(fixture=fixture, routing=member):
+                    scene = planned_layout.scene_maker_for(member).make(layout)
+                    pills = {jumper.pill.step: jumper.pill for jumper in scene.jumpers}
+                    found = on_other_rails(layout.jumpers, pills, scene.marks.rail_hole_boxes())
+                    # rows p2039 row 10: on one-pass, the way back, pill 7 has no free place inside the outline: it is clamped, not free
+                    self.assertEqual(found, [(7, "bp", False)] if member == "one-pass" else [])
+
+    def pills_after_a_move(self, hole):
+        project, found = copied("button-light-xiao"), []
+        self.assertEqual(edit_pin_a(project, hole), 0)
+        real = wire_pills.PillLayout.place
+
+        def spy(layout, jumpers, paths, obstacles, bounds, rail_boxes):
+            pills = real(layout, jumpers, paths, obstacles, bounds, rail_boxes)
+            found[:] = on_other_rails(jumpers, pills, rail_boxes)
+            return pills
+        with mock.patch.object(wire_pills.PillLayout, "place", spy):
+            shown(project)
+        return found
+
+    def test_after_a_move_of_pin_a_a_pill_on_another_rail_is_not_free(self):
+        # 11b.i: pill 8 "K to - rail" has no place off the + rail bp; 17t.c: with the rails hard, pill 9 "B to - rail" has no place
+        # at all (and covers two wires), so every pill keeps its place of before: pills 6 and 7 lie on bp and tp (rows p2056)
+        for hole, expected in (("11b.i", [(8, "bp", False)]), ("17t.c", [(6, "bp", False), (7, "tp", False)])):
+            with self.subTest(hole):
+                self.assertEqual(self.pills_after_a_move(hole), expected)
