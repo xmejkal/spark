@@ -9,7 +9,7 @@ is `loader` (the design) and `pin_assigner` (the pins, and why it spends the sca
 from pathlib import Path
 
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument, Operation
-from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
+from spark.core.outcomes import COULD_NOT_RUN
 from spark.core.replies import TextFileWriter
 from spark.core.renderers import JsonDocument, JsonEnvelope
 from spark.core.result import Finding, OperationResult
@@ -77,13 +77,13 @@ class AssignPins(Operation):
         try:
             pin_map = assign(loaded.board, loaded.signals)
         except ImpossibleError as impossible:
-            return refused(PROBLEMS, impossible, NOT_PLACED, notes)
+            return refused(impossible.status, impossible, NOT_PLACED, notes)
         if emit_pins:
             try:
                 module = pin_module(loaded.board, pin_map.assignments, Path(requirements).name,
                                     loader.pulled_up(loaded.parts), loader.directions(loaded.parts))
             except ImpossibleError as impossible:
-                return refused(PROBLEMS, impossible, NOT_WRITTEN, notes)
+                return refused(impossible.status, impossible, NOT_WRITTEN, notes)
             try:
                 TextFileWriter().write(emit_pins, module)
             except OSError as why:  # the person's file: read-only, a folder, a folder that cannot be made

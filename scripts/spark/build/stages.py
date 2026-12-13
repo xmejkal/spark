@@ -64,9 +64,11 @@ class StageDefinition(namedtuple("StageDefinition", "name summary endings begins
 
     def stopped_by(self, found, hint=""):
         """The Stage of a design error `found`, which this stage could not run past: its sentence (`str`) and then `hint`,
-        and its own `code`. ValueError when a design error cannot stop this stage."""
-        self._require(DESIGN_ERROR)
-        return Stage(self.name, COULD_NOT_RUN, str(found) + hint, found.code, getattr(found, "part_id", None))
+        its own `code`, and its own `status` (PROBLEMS for a design that asks the impossible of the pins, P671, else
+        could-not-run). ValueError when a design error of that status cannot stop this stage."""
+        ending = DESIGN_PROBLEM if getattr(found, "status", COULD_NOT_RUN) == PROBLEMS else DESIGN_ERROR
+        self._require(ending)
+        return Stage(self.name, ending.status, str(found) + hint, found.code, getattr(found, "part_id", None))
 
     def _require(self, ending):
         if ending not in self.endings:
@@ -75,6 +77,8 @@ class StageDefinition(namedtuple("StageDefinition", "name summary endings begins
 
 #: The design error's own sentence and code: a requirements file that is not a design, a part record, a refused input.
 DESIGN_ERROR = StageEnding(None, COULD_NOT_RUN, "%s")
+#: A design error that is a problem found, not a file that could not be read (P671): the pins cannot be placed. Only the schematic stage has it.
+DESIGN_PROBLEM = StageEnding(None, PROBLEMS, "%s")
 #: A project that runs on the board alone (P236): every stage between the board and the simulation.
 BOARD_ONLY_ENDING = StageEnding(build_codes.BOARD_ONLY, SKIPPED, "board only: nothing to wire")
 #: A tool the build ran, past its limit (P664): the sentence names the command.
@@ -142,7 +146,7 @@ BOARD = StageDefinition("board", "the board record the requirements name, from t
 PARTS = StageDefinition("parts", "the part records the requirements name; listed only when it does not end ok",
                         (BOARD_ONLY_WITH_PARTS_ENDING, NO_PARTS_ENDING, DESIGN_ERROR, BOARD_ONLY_ENDING))
 SCHEMATIC = StageDefinition("schematic", "board.tsx, written by the board emitter with the pin map made inside it",
-                            (DESIGN_ERROR, BOARD_EMITTER_CRASHED_ENDING, SCHEMATIC_REFUSED_ENDING, BOARD_ONLY_ENDING))
+                            (DESIGN_ERROR, DESIGN_PROBLEM, BOARD_EMITTER_CRASHED_ENDING, SCHEMATIC_REFUSED_ENDING, BOARD_ONLY_ENDING))
 SCHEMATIC_NOTES = StageDefinition("schematic-notes", "what the board emitter notes about a board it wrote; listed only "
                                                      "when there is a note, and the build goes on", (SCHEMATIC_NOTED_ENDING,), begins=False)
 FOOTPRINT = StageDefinition("footprint", "the board's footprint that board.tsx imports, drawn with the design's rules",

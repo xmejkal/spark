@@ -22,9 +22,9 @@ import check_spine  # noqa: E402
 from spark.build import build_codes, stages as stage_table  # noqa: E402
 from spark.build.build_board import BuildBoard  # noqa: E402
 from spark.build.stage_help_table import StageHelpTable, StageMarkdownTable  # noqa: E402
-from spark.build.stages import (BOARD, BUILD_STAGES, DESIGN_ERROR, FOOTPRINT, NO_PARTS_ENDING, PARTS, SCHEMATIC,  # noqa: E402
+from spark.build.stages import (BOARD, BUILD_STAGES, DESIGN_ERROR, DESIGN_PROBLEM, FOOTPRINT, NO_PARTS_ENDING, PARTS, SCHEMATIC,  # noqa: E402
                                 STAGE_NAMED, StageDefinition, StageEnding)
-from spark.core.outcomes import COULD_NOT_RUN, OK, SKIPPED  # noqa: E402
+from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS, SKIPPED  # noqa: E402
 from spark.design import board_emitter  # noqa: E402
 from spark.design.loader import DesignError  # noqa: E402
 
@@ -42,6 +42,7 @@ ENDS_AS = {
     ("parts", "DESIGN_ERROR"): (None, "could-not-run"),
     ("parts", "BOARD_ONLY_ENDING"): ("board_only", "skipped"),
     ("schematic", "DESIGN_ERROR"): (None, "could-not-run"),
+    ("schematic", "DESIGN_PROBLEM"): (None, "problems"),  # P671: a design that asks the impossible of the pins
     ("schematic", "BOARD_EMITTER_CRASHED_ENDING"): ("stage_crashed", "could-not-run"),
     ("schematic", "SCHEMATIC_REFUSED_ENDING"): ("schematic_refused", "could-not-run"),
     ("schematic", "BOARD_ONLY_ENDING"): ("board_only", "skipped"),
@@ -89,7 +90,7 @@ class TheTableTest(unittest.TestCase):
         # P936, the PO 2026-11-20: a skip has its code too, so only the design error, whose code is its own, has none
         for ending in ENDINGS:
             if ending.code is None:
-                self.assertIs(ending, DESIGN_ERROR)
+                self.assertIn(ending, (DESIGN_ERROR, DESIGN_PROBLEM))
             else:
                 # P935 PR 5: by identity, so an ending holds the table's Code, never a plain word of the same letters
                 self.assertTrue(any(ending.code is held for held in build_codes.CODES), ending)
@@ -103,7 +104,7 @@ class TheTableTest(unittest.TestCase):
         calls = [node for path in (ROOT / "scripts").rglob("*.py") if path.name != "stages.py"
                  for node in ast.walk(ast.parse(path.read_text())) if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)]
         used = {node.args[0].id for node in calls if node.func.attr == "ended" and isinstance(node.args[0], ast.Name)}
-        used |= {"DESIGN_ERROR" for node in calls if node.func.attr == "stopped_by"}
+        used |= {"DESIGN_ERROR", "DESIGN_PROBLEM"} if any(node.func.attr == "stopped_by" for node in calls) else set()
         self.assertEqual(sorted(named[ending] for ending in ENDINGS if named[ending] not in used), [])
 
     def test_each_name_is_one_stage_s_and_the_emitter_names_the_table_s(self):
@@ -118,7 +119,7 @@ class EachMessageIsFilledWithPercentTest(unittest.TestCase):
 
     def test_each_ending_fills_with_one_value_per_placeholder_and_no_other_count(self):
         for ending, definition in ENDINGS.items():
-            if ending is DESIGN_ERROR:
+            if ending in (DESIGN_ERROR, DESIGN_PROBLEM):
                 continue
             placeholders = re.findall(r"%(.)", ending.message.replace("%%", ""))
             self.assertLessEqual(set(placeholders), {"s", "d"}, ending)  # a literal % is written %%
@@ -159,6 +160,17 @@ class ADefinitionMakesOnlyItsOwnStagesTest(unittest.TestCase):
         stage = FOOTPRINT.stopped_by(DesignError("no footprint for %s", "x", code="board_unusable"), "\nhint")
         self.assertEqual((stage.name, stage.status, stage.detail, stage.code),
                          ("footprint", COULD_NOT_RUN, "no footprint for x\nhint", "board_unusable"))
+
+
+    def test_stopped_by_an_error_of_status_problems_is_a_problems_stage_and_only_where_the_table_says(self):
+        # P671: the status is the error's own, picked through the table's DESIGN_PROBLEM, which only the schematic stage has
+        found = DesignError("X asks for teleport", code="unknown_need")
+        found.status = PROBLEMS
+        stage = SCHEMATIC.stopped_by(found, "\nhint")
+        self.assertEqual((stage.name, stage.status, stage.detail, stage.code), ("schematic", PROBLEMS, "X asks for teleport\nhint", "unknown_need"))
+        self.assertEqual(SCHEMATIC.stopped_by(DesignError("no", code="board_unusable")).status, COULD_NOT_RUN)
+        with self.assertRaises(ValueError):
+            FOOTPRINT.stopped_by(found)
 
 
 class TheHelpListsTheTableTest(unittest.TestCase):

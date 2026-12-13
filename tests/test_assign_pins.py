@@ -1337,6 +1337,35 @@ class TheAssignPinsOperationTest(unittest.TestCase):
                 if flags:
                     json.loads(out)
 
+    def test_each_code_of_an_impossible_design_exits_1_from_all_three_scripts(self):
+        # P671: one refusal, one code. Each ImpossibleError code, through assign_pins.py, emit_board.py and check_spine.py
+        import contextlib
+        import io
+        import json
+        import os
+        import emit_board
+        import check_spine
+        pinned = {"board": "xiao-esp32-c6", "parts": ["led-red-5mm"]}
+        cases = {"pin_taken": [{"name": "A", "pin": "D1"}, {"name": "B", "pin": "D1"}],
+                 "no_such_pin": [{"name": "A", "pin": "D99"}],
+                 "unknown_need": [{"name": "A", "needs": ["teleport"]}]}
+        for code_wanted, signals in cases.items():
+            root = TheDocumentedInvocationTest._project(dict(pinned, signals=signals))
+            was, home = os.getcwd(), os.environ.get("SPARK_HOME")
+            os.chdir(root)
+            os.environ["SPARK_HOME"] = str(root / "home")
+            try:
+                codes = []
+                for main in (assign_pins.main, emit_board.main, check_spine.main):
+                    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                        codes.append(main(["requirements.json"]))
+            finally:
+                os.chdir(was)
+                os.environ.pop("SPARK_HOME") if home is None else os.environ.update(SPARK_HOME=home)
+            self.assertEqual(codes, [1, 1, 1], code_wanted)
+            envelope = json.loads(TheDocumentedInvocationTest._main(["requirements.json", "--json"], root)[1])
+            self.assertEqual([item["code"] for item in envelope["problems"]], [code_wanted])
+
     def test_a_pin_map_that_cannot_be_written_is_a_coded_refusal_naming_the_file(self):
         import json
         root = TheDocumentedInvocationTest._project({"board": "firebeetle2-esp32s3", "parts": ["l9110s-module"]})

@@ -92,7 +92,7 @@ import them from there. Every script ends in exactly one of three outcomes, neve
 | 2 | `could-not-run` | it could not look: no input, no toolchain, or a file it could not read |
 
 `check_all.py` adds a fourth word, `skipped`: a check that was never asked, because its input was not given. That is
-not the same as one that could not look. More in the glossary:
+not the same as one that could not look. A design that asks the impossible of the pins (`pin_taken`, a strap, an unknown need) is `problems`, exit 1, from `assign_pins.py`, `emit_board.py` and `check_spine.py` alike. More in the glossary:
 [the three outcomes](../../GLOSSARY.md#the-three-outcomes--ok-problems-could-not-run) and
 [`skipped`](../../GLOSSARY.md#skipped--the-fourth-word-for-a-check-or-a-stage).
 

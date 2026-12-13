@@ -32,6 +32,7 @@ from collections import namedtuple
 from dataclasses import dataclass
 from pathlib import Path
 
+from spark.core.outcomes import PROBLEMS
 from spark.records import board_pads
 from spark.records import board_records
 from spark.design import design_codes
@@ -110,6 +111,9 @@ CAPABILITY_COST = 8
 
 class ImpossibleError(Exception):
     """Error: a requirement no pin on this board can satisfy, with the reason. `code` (design_codes) says which (P700)."""
+
+    #: A design that was read and found to ask the impossible: problems, exit 1, in every script that says it (P671).
+    status = PROBLEMS
 
     def __init__(self, message, code):
         super().__init__(message)

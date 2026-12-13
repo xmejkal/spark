@@ -1158,6 +1158,18 @@ class TheGuideTest(FlowTest):
         self.assertEqual((guide["now"]["phase"], guide["now"]["says"]),
                          ("build", "The build phase has problems. Ask Claude to go through them with you."))
 
+    def test_a_build_whose_schematic_stage_is_problems_for_a_pin_conflict_is_the_build_phase_with_problems(self):
+        # P671: the build record of a design that asks the impossible of the pins; the phase reads the status as it stands
+        project = a_built_project("problems")
+        record = BuildRecordStore(project).read()
+        record["status"] = "problems"
+        record["stages"] = [{"name": "board", "status": "ok"}, {"name": "schematic", "status": "problems", "code": "pin_taken"}]
+        BuildRecordStore(project, clock=FakeClock()).write({key: value for key, value in record.items() if key not in ("schema", "at")})
+        said = show(project)[0]
+        self.assertEqual((statuses(said)["build"], said["data"]["guide"]["now"]["says"]),
+                         ("problems", "The build phase has problems. Ask Claude to go through them with you."))
+        self.assertIn("schematic: problems", says(said, "build"))
+
     def test_a_passed_build_with_a_simulate_that_has_problems_makes_the_simulate_now(self):
         project = a_firmware(a_project_built_with_no_simulation())
         (project / "sim").mkdir()

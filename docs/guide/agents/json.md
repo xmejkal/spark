@@ -179,9 +179,9 @@ Each script's top-level keys, as `tests/test_json_contracts.py` pins them (the t
     `[????] footprint` too, in the sentence `the board definition disagrees with itself: …` (P411). A value of the wrong
     kind is named by its field, as `physical.header.pitch_mm is not a finite number` (a 400-digit number is one too).
     `emit_board.py` and the build stop at the footprint stage for it, before the schematic.
-  - A fault in the requirements file (an unknown need, two parts of one name, pins that cannot be placed) is said first,
-    under `schematic`. `emit_board.py` alone refuses that board with the same sentence, in the same order, exit 2
-    ([P407](https://github.com/xmejkal/spark/issues/532)).
+  - A fault in the requirements file is said first, under `schematic`, in `emit_board.py`'s order ([P407](https://github.com/xmejkal/spark/issues/532)): two parts of one name is `[????]`, exit 2.
+    Pins that cannot be placed (`unknown_bus`, `not_a_bus_line`, `bus_line_not_on_board`, `unknown_need`, `no_such_pin`, `named_pin_unsuitable`,
+    `pin_taken`, `no_pin_left`, `signal_name_unusable`) are a `problems` stage, `[!!  ]`, exit 1, from `assign_pins.py` and `emit_board.py` too (P671).
   - A requirements file whose `signals` or `parts` is no list, or whose `pin` is no non-empty string, is refused the same
     way, under `requirements`, naming the file and the field (`car.json: signals[0].pin is a list; write a pin name …`,
     [P438](https://github.com/xmejkal/spark/issues/583)). A `.spark/rules.json` that is a folder is refused under `schematic`.

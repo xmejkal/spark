@@ -17,14 +17,16 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from spark.core.outcomes import EXIT_OK, EXIT_COULD_NOT_RUN  # noqa: E402
+from spark.core.outcomes import EXIT_FOR, EXIT_OK, EXIT_COULD_NOT_RUN  # noqa: E402
 from spark.design import loader  # noqa: E402
 from spark.design.board_emitter import BoardEmitter, RefusedInputError  # noqa: E402
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        prog="emit_board.py", description="Turn a module list and a pin map into a board file.")
+        prog="emit_board.py", description="Turn a module list and a pin map into a board file.",
+        epilog="Exit codes: 0 written. 1 problems: no pin can take a signal (the same as assign_pins.py). "
+               "2 could not run: the input was refused or could not be read.")
     parser.add_argument("requirements")
     parser.add_argument("--project")
     parser.add_argument("--board")
@@ -38,7 +40,7 @@ def main(argv=None):
         inputs = emitter.read(args.requirements, args.project, args.board)
     except RefusedInputError as refused:
         print(refused, file=sys.stderr)
-        return EXIT_COULD_NOT_RUN
+        return EXIT_FOR[refused.status]
     # Said only when the library was fallen into, not asked for: `check_spine` passes
     # `--project` to build the reference design from it on purpose, and it reads every
     # line here as a note about the design.
