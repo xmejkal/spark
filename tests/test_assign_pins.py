@@ -1337,34 +1337,53 @@ class TheAssignPinsOperationTest(unittest.TestCase):
                 if flags:
                     json.loads(out)
 
-    def test_each_code_of_an_impossible_design_exits_1_from_all_three_scripts(self):
-        # P671: one refusal, one code. Each ImpossibleError code, through assign_pins.py, emit_board.py and check_spine.py
+    def test_each_code_of_an_impossible_design_exits_1_and_the_build_scripts_say_the_same(self):
+        # P671: one refusal, one code. All nine ImpossibleError codes (design_codes) through assign_pins.py, emit_board.py and
+        # check_spine.py. The part is the l9110s module on the firebeetle board, whose record the project may trim.
         import contextlib
         import io
         import json
         import os
         import emit_board
         import check_spine
-        pinned = {"board": "xiao-esp32-c6", "parts": ["led-red-5mm"]}
-        cases = {"pin_taken": [{"name": "A", "pin": "D1"}, {"name": "B", "pin": "D1"}],
-                 "no_such_pin": [{"name": "A", "pin": "D99"}],
-                 "unknown_need": [{"name": "A", "needs": ["teleport"]}]}
-        for code_wanted, signals in cases.items():
-            root = TheDocumentedInvocationTest._project(dict(pinned, signals=signals))
-            was, home = os.getcwd(), os.environ.get("SPARK_HOME")
-            os.chdir(root)
-            os.environ["SPARK_HOME"] = str(root / "home")
-            try:
-                codes = []
-                for main in (assign_pins.main, emit_board.main, check_spine.main):
-                    with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
-                        codes.append(main(["requirements.json"]))
-            finally:
-                os.chdir(was)
-                os.environ.pop("SPARK_HOME") if home is None else os.environ.update(SPARK_HOME=home)
-            self.assertEqual(codes, [1, 1, 1], code_wanted)
-            envelope = json.loads(TheDocumentedInvocationTest._main(["requirements.json", "--json"], root)[1])
-            self.assertEqual([item["code"] for item in envelope["problems"]], [code_wanted])
+        base = {"board": "firebeetle2-esp32s3", "parts": ["l9110s-module"]}
+        wake = [{"name": "W%d" % n, "needs": ["wake"]} for n in range(30)]
+        cases = {"unknown_bus": [{"name": "X", "bus": "can"}], "not_a_bus_line": [{"name": "XYZ", "bus": "spi"}],
+                 "bus_line_not_on_board": [{"name": "SDA", "bus": "i2c"}], "unknown_need": [{"name": "A", "needs": ["teleport"]}],
+                 "no_such_pin": [{"name": "A", "pin": "D99"}], "named_pin_unsuitable": [{"name": "BTN_BOOT", "pin": "D9"}],
+                 "pin_taken": [{"name": "A", "pin": "D13"}, {"name": "B", "pin": "D13"}], "no_pin_left": wake,
+                 # pin_module and onboard_lines raise it, so only `assign_pins.py --emit-pins` and `--keep`'s pin map reach it:
+                 # the build's own `assign` places the signal, and a requirements file cannot spell a name Python rejects
+                 "signal_name_unusable": [{"name": "ONBOARD_LED"}]}
+        for wanted, signals in cases.items():
+            with self.subTest(code=wanted):
+                root = TheDocumentedInvocationTest._project(dict(base, signals=signals))
+                if wanted == "bus_line_not_on_board":  # a project's own board record, with no SDA and SCL labelled
+                    record = json.loads((ROOT / "boards" / "firebeetle2-esp32s3.json").read_text())
+                    record["pins"] = {label: gpio for label, gpio in record["pins"].items() if label not in ("SDA", "SCL")}
+                    (root / "boards").mkdir()
+                    (root / "boards" / "firebeetle2-esp32s3.json").write_text(json.dumps(record))
+                was, home = os.getcwd(), os.environ.get("SPARK_HOME")
+                os.chdir(root)
+                os.environ["SPARK_HOME"] = str(root / "home")
+                emit = ["--emit-pins", "pins.py"] if wanted == "signal_name_unusable" else []
+                try:
+                    exits, spine = [], io.StringIO()
+                    for main, argv, out in ((assign_pins.main, emit, io.StringIO()), (emit_board.main, [], io.StringIO()),
+                                            (check_spine.main, ["--json"], spine)):
+                        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                            exits.append(main(["requirements.json"] + argv))
+                finally:
+                    os.chdir(was)
+                    os.environ.pop("SPARK_HOME") if home is None else os.environ.update(SPARK_HOME=home)
+                schematic = next(stage for stage in json.loads(spine.getvalue())["stages"] if stage["name"] == "schematic")
+                if wanted == "signal_name_unusable":
+                    self.assertEqual((exits[:2], schematic["status"]), ([1, 0], "ok"))  # the build's own `assign` does not raise it
+                else:
+                    self.assertEqual((exits, schematic["status"], schematic["code"]), ([1, 1, 1], "problems", wanted))
+                envelope = json.loads(TheDocumentedInvocationTest._main(
+                    ["requirements.json", "--json"] + emit, root)[1])
+                self.assertEqual([item["code"] for item in envelope["problems"]], [wanted])
 
     def test_a_pin_map_that_cannot_be_written_is_a_coded_refusal_naming_the_file(self):
         import json
