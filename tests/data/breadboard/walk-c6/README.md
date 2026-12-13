@@ -12,3 +12,5 @@ the breadboard picture of the walk, with the C6 drawn from its record.
 
 No photo and no kept drawing are here. The golden runs with an empty store, so the e-paper shows its frame picture,
 not the red demo screen that the walk's store keeps.
+
+`../walk-c6-routes/` is this project's older build, which `tests/test_wire_routing.py` still pins the routes of.
