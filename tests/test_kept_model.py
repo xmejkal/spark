@@ -101,6 +101,17 @@ class TheKeptModelTest(unittest.TestCase):
             with self.subTest(why):
                 self.refused(self.keep(data), why)
 
+    def test_a_buffers_or_images_that_is_not_a_list_is_refused_and_never_raises(self):
+        base = {"asset": {"version": "2.0"}}
+        cases = {"int buffers": dict(base, buffers=5), "dict buffers with a link": dict(base, buffers={"b": {"uri": "https://example.invalid/x.bin"}}),
+                 "str images": dict(base, images="x"), "dict images": dict(base, images={"i": {}})}
+        for why, gltf in cases.items():
+            with self.subTest(why):
+                self.refused(self.keep(made_up_glb.glb(raw_json=json.dumps(gltf).encode())), "not a list")
+
+    def test_a_chunk_nested_deeper_than_python_reads_is_refused_and_never_raises(self):
+        self.refused(self.keep(made_up_glb.glb(raw_json=b"[" * 200000 + b"]" * 200000)), "does not parse")
+
     def test_a_triangle_count_that_is_not_the_files_is_refused(self):
         record = self.keep(made_up_glb.glb())
         record["models"]["rough"]["triangles"] = 13
@@ -125,6 +136,17 @@ class TheKeptModelTest(unittest.TestCase):
         for why, seat in cases.items():
             with self.subTest(why):
                 self.refused(record_for(data, **seat), why)
+
+    def test_a_seat_that_is_not_centred_on_the_pins_middle_or_not_finite_is_refused(self):
+        data = made_up_glb.glb()
+        self.keep(data)
+        cases = {"centred": dict(box_mm={"lo": [100.0, 0, -11.9], "hi": [117.8, 4.84, 10.41]}),
+                 "far end": dict(box_mm={"lo": [-8.89, 0, -40.0], "hi": [8.89, 4.84, -5.0]}),
+                 "finite": dict(box_mm={"lo": [-8.89, float("nan"), -11.9], "hi": [8.89, 4.84, 10.41]})}
+        for why, seat in cases.items():
+            with self.subTest(why):
+                self.refused(record_for(data, **seat), why if why != "far end" else "end opposite")
+        self.refused(record_for(data, usb_end="+z", box_mm={"lo": [-8.89, 0, -11.9], "hi": [8.89, 4.84, 10.41]}), "end opposite")  # the USB end the other way: the far end is at -11.9, not -10.5
 
     def test_the_edges_of_the_fit_hold(self):
         data = made_up_glb.glb()

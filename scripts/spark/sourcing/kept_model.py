@@ -8,10 +8,11 @@ triangles) and what the record says (the seat, what nobody verified); it draws n
 
 import hashlib
 import json
+import math
 import struct
 
 from spark.core.result import Refusal
-from spark.records import kept_file, store
+from spark.records import kept_document, store
 from spark.sourcing import sourcing_codes
 
 #: The most a model file may hold (design section 4.4): the web page carries it whole, as base64.
@@ -22,6 +23,7 @@ LEVEL = "rough"
 #: The seat's `centre`: the model's x and z zero is the middle of the pins.
 CENTRE = "pins-middle"
 #: The degrees that a model with its USB end at `usb_end` is turned from spark's frame, which has the USB end at +z (`part_shape.frame_turn`).
+#: PR 2a reads only its keys, to know the ends; the turn itself is used from PR 2b-1 (`StoredBodyMaker`).
 MODEL_TURN = {"-z": 180, "+z": 0}
 _JSON_CHUNK = 0x4E4F534A  # "JSON", little-endian
 
@@ -39,7 +41,7 @@ def model_of(record):
     if not isinstance(block, dict):
         return _refused("the record has no models.%s block" % LEVEL)
     documents = record.get("documents")
-    data, why = kept_file.read(documents, block.get("document"), (lambda: store.place("sources"),), MODEL_MAX_BYTES)
+    data, why = kept_document.read(documents, block.get("document"), (lambda: store.place("sources"),), MODEL_MAX_BYTES)
     if data is None:
         return _refused(why)
     gltf, why = _glb(data)
@@ -73,11 +75,13 @@ def _glb(data):
         return None, "its JSON chunk runs past the end of the file"
     try:
         gltf = json.loads(data[20:20 + chunk].decode("utf-8"))
-    except ValueError:
+    except (ValueError, RecursionError):  # RecursionError: a chunk nested deeper than Python reads
         return None, "its JSON chunk does not parse"
     if not isinstance(gltf, dict):
         return None, "its JSON chunk is not an object"
-    if any(isinstance(item, dict) and "uri" in item for key in ("buffers", "images") for item in gltf.get(key) or ()):
+    if any(not isinstance(gltf.get(key, []), list) for key in ("buffers", "images")):
+        return None, "its buffers or images are not a list"
+    if any(isinstance(item, dict) and "uri" in item for item in gltf.get("buffers", [])):
         return None, "it links to something outside the file (a uri)"
     if gltf.get("images"):
         return None, "it holds a picture (images), and a model here has none"
@@ -113,15 +117,19 @@ def _seat_problem(seat, sha, physical):
     if seat.get("usb_end") not in MODEL_TURN:
         return "the seat's usb_end is not one of %s" % ", ".join(MODEL_TURN)
     try:
-        (x0, _, z0), (x1, _, z1) = box["lo"], box["hi"]
+        (x0, y0, z0), (x1, y1, z1) = box["lo"], box["hi"]
         width, length = physical["width_mm"], physical["height_mm"]
-        far = z1 if seat["usb_end"] == "-z" else z0
+        far = z1 if seat["usb_end"] == "-z" else -z0  # the far end's distance from the pins' middle
+        if not all(math.isfinite(value) for value in (x0, y0, z0, x1, y1, z1, width, length)):
+            return "the seat's box or the record's outline holds a value that is not a finite number"
+        if abs(x0 + x1) > 2 * FIT_MM:
+            return "the seat's box is not centred on the pins' middle in x, as its centre says"
         if abs(x1 - x0 - width) > FIT_MM:
             return "the seat's box is %.2f mm wide, and the record's board is %s" % (x1 - x0, width)
         if z1 - z0 < length:
             return "the seat's box is %.2f mm long, shorter than the record's %s" % (z1 - z0, length)
-        if abs(far) - length / 2 > FIT_MM:
-            return "the seat's box runs over the end opposite its usb_end"
+        if abs(far - length / 2) > FIT_MM:
+            return "the seat's box ends at %.2f mm at the end opposite its usb_end, and the board's end is at %.2f mm" % (far, length / 2)
     except (KeyError, TypeError, ValueError):
         return "the seat has no box_mm {lo, hi} of three numbers, or the record has no width_mm and height_mm"
     return None
