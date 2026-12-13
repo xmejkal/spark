@@ -6,8 +6,6 @@ ReplyStrategy from `--replies` and hands the store's `fetch` over, so the Operat
 (`TerminalReplyStrategy`) what the replies file left open; a `--json` run never builds a terminal, so its envelope stays clean.
 """
 
-from spark.core.errors import SparkError
-from spark.core.events import Event
 from spark.core.operation import JSON_DEST
 from spark.core.outside import build_outside_world
 from spark.core.replies import Terminal, reply_strategy_for

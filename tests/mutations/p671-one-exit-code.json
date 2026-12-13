@@ -1,0 +1,20 @@
+[
+ {
+  "file": "scripts/spark/core/cli.py",
+  "name": "a refusal while the outside is built says no line",
+  "find": "return _refused_result(refused)._replace(diagnostics=added + [_refusal_line(refused)])",
+  "replace": "return _refused_result(refused)"
+ },
+ {
+  "file": "scripts/spark/core/renderers.py",
+  "name": "a needs_person step says the terminal again",
+  "find": "YOU_MESSAGE if step.needs_yes else PERSON_FIRST_MESSAGE if step.needs_person",
+  "replace": "YOU_MESSAGE if step.needs_yes or step.needs_person"
+ },
+ {
+  "file": "scripts/spark/build/project_init.py",
+  "name": "init lets a missing replies file go without its line",
+  "find": "            return refused_answer(refusal)\n        if reply is not None",
+  "replace": "            raise\n        if reply is not None"
+ }
+]

@@ -48,7 +48,7 @@ after the replies file answered what it could. Enter leaves a question open. Ctr
 and leaves the rest open. An answer that does not fit the question's `kind`, or a word where the question names a unit, is said
 and the question stays open. A value the record's contract refuses is a `part_contract_broken` problem: nothing is written, and
 every typed value is kept in the replies file, where you fix the one and run again with `--replies`. A replies file with a
-problem asks nobody. A question with `cites` is asked live too, with the line `see <document>, <at>` under it, so the person
+problem asks nobody. One that cannot be read is a `bad_argument` (exit 2), with its path and fix as one line on stderr. A question with `cites` is asked live too, with the line `see <document>, <at>` under it, so the person
 reads the kept drawing at that page ([P763](https://github.com/xmejkal/spark/issues/1050)). The value they type gets the
 source `read from <document> <at>, typed in a terminal by <login>`. You run with `--json`, or with no tty, so you never see
 a prompt. The template is written for what stays open, as in run 1.
