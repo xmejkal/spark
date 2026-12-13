@@ -1158,13 +1158,16 @@ class TheGuideTest(FlowTest):
         self.assertEqual((guide["now"]["phase"], guide["now"]["says"]),
                          ("build", "The build phase has problems. Ask Claude to go through them with you."))
 
-    def test_a_build_whose_schematic_stage_is_problems_for_a_pin_conflict_is_the_build_phase_with_problems(self):
-        # P671: the build record of a design that asks the impossible of the pins; the phase reads the status as it stands
-        project = a_built_project("problems")
-        record = BuildRecordStore(project).read()
-        record["status"] = "problems"
-        record["stages"] = [{"name": "board", "status": "ok"}, {"name": "schematic", "status": "problems", "code": "pin_taken"}]
-        BuildRecordStore(project, clock=FakeClock()).write({key: value for key, value in record.items() if key not in ("schema", "at")})
+    def test_a_build_of_a_design_with_a_pin_conflict_is_the_build_phase_with_problems_not_could_not_run(self):
+        # P671: the real build (check_spine.py --keep) of two signals on one pin; its record is problems, and the phase reads it
+        import check_spine
+        project = a_built_project()
+        (project / "requirements.json").write_text(json.dumps({
+            "board": "xiao-esp32-c6-fresh", "parts": ["tactile-button", "led-red-5mm"],
+            "signals": [{"name": "BUTTON", "pin": "D1"}, {"name": "LED", "pin": "D1"}]}))
+        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
+            lines, code = run_main(check_spine.main, [str(project / "requirements.json"), "--keep", str(project), "--json"])
+        self.assertEqual((code, json.loads(lines[0])["status"]), (1, "problems"))
         said = show(project)[0]
         self.assertEqual((statuses(said)["build"], said["data"]["guide"]["now"]["says"]),
                          ("problems", "The build phase has problems. Ask Claude to go through them with you."))
