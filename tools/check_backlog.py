@@ -87,11 +87,11 @@ RELEASE_SLICE = "v0.12 The board turns"
 #: with the board, in one PR for him to merge". The list is the council's frozen v0.12 (#2802, 14:59 Prague) and the cards
 #: that joined it since, by spark-coordinator's word of 2026-12-12 (delegated): 16 done 3D cards, then P2016 #2863, P2018
 #: #2865, P2032 #2885, P2033 #2886, P2037 #2894, P2038 #2895, P2039 #2896, P2047 #2905, P2051 #2911, P2052 #2914, P2053
-#: #2915 and P2054 #2917. His merge of P2054 is his yes. A closed card of an earlier release still on the slice, or a card
+#: #2915, P2054 #2917 and P2056 #2919 (filed 2026-12-13 from P2039's build, needed by the release walk). His merge of P2054 is his yes. A closed card of an earlier release still on the slice, or a card
 #: outside the pick, is no release card. P1837 reads the same set. A card joins only by a commit that adds its number and
-#: quotes his yes. 28 cards.
+#: quotes his yes. 29 cards.
 RELEASE_CARDS = frozenset({2701, 2703, 2708, 2709, 2710, 2711, 2777, 2778, 2782, 2803, 2806, 2829, 2864, 2876, 2908, 2909,
-                           2863, 2865, 2885, 2886, 2894, 2895, 2896, 2905, 2911, 2914, 2915, 2917})
+                           2863, 2865, 2885, 2886, 2894, 2895, 2896, 2905, 2911, 2914, 2915, 2917, 2919})
 #: What problems() says of the open cards on the release's slice that the PO did not pick (P1837, #2628: the list changed
 #: on his word there: #1647 out, #2634 in, #2448 left for another project). A card joins only by a commit that adds its number and quotes his yes.
 RELEASE_HOLDS = ('the slice "%s" holds %d card(s) the PO did not pick (%s) — move each to a later slice, '
