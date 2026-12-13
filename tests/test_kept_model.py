@@ -1,0 +1,169 @@
+"""
+The model check (`spark.sourcing.kept_model`, P2037 #2894 PR 2a): a kept binary glTF and its seat against the record. The model is a
+made-up box built at run time (`tests/made_up_glb.py`), never a file of the person's.
+
+    SPARK_HOME=<scratch> python3 -m unittest tests.test_kept_model
+"""
+
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import suite_temp  # noqa: E402,F401
+import made_up_glb  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from spark.core.result import Refusal  # noqa: E402
+from spark.sourcing import kept_model, sourcing_codes  # noqa: E402
+
+LOW, HIGH = [-8.89, 0.0, -11.90], [8.89, 4.84, 10.41]
+
+
+def record_for(data, **seat):
+    """A board record that keeps `data` as its rough model, with a seat that fits it (17.8 x 21.0 mm, USB at -z)."""
+    sha = hashlib.sha256(data).hexdigest()
+    return {"id": "xiao", "physical": {"width_mm": 17.8, "height_mm": 21.0},
+            "documents": {"model-rough": {"file": "rough.glb", "sha256": sha, "kept": True}},
+            "models": {"rough": {"document": "model-rough", "made_by": "build123d", "credit": "made up for the tests", "triangles": 12,
+                                 "seat": dict({"sha256": sha, "box_mm": {"lo": LOW, "hi": HIGH}, "usb_end": "-z", "centre": "pins-middle"}, **seat),
+                                 "not_verified": [{"name": "thickness_mm", "words": "board thickness", "value": 1.6, "origin": "a guess"}]}}}
+
+
+class TheKeptModelTest(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.home, True)
+        each = mock.patch.dict(os.environ, {"SPARK_HOME": self.home})
+        each.start()
+        self.addCleanup(each.stop)
+
+    def keep(self, data):
+        place = Path(self.home) / "sources" / hashlib.sha256(data).hexdigest()
+        place.mkdir(parents=True)
+        (place / "rough.glb").write_bytes(data)
+        return record_for(data)
+
+    def refused(self, record, *words):
+        found = kept_model.model_of(record)
+        self.assertIsInstance(found, Refusal)
+        self.assertEqual(found.code, sourcing_codes.MODEL_REFUSED)
+        for word in words:
+            self.assertIn(word, found)
+
+    def test_a_valid_model_gives_its_facts_with_the_counted_triangles_and_its_bytes(self):
+        data = made_up_glb.glb()
+        facts, kept = kept_model.model_of(self.keep(data))
+        self.assertEqual(kept, data)
+        self.assertEqual((facts["sha256"], facts["bytes"], facts["triangles"]), (hashlib.sha256(data).hexdigest(), len(data), 12))
+        self.assertEqual((facts["seat"]["usb_end"], facts["made_by"], facts["credit"]), ("-z", "build123d", "made up for the tests"))
+        self.assertEqual(facts["not_verified"][0]["name"], "thickness_mm")
+
+    def test_a_record_with_no_model_block_or_no_record_is_refused(self):
+        self.refused({"id": "x"}, "no models.rough")
+        self.refused(None, "no models.rough")
+
+    def test_a_kept_file_that_is_missing_or_wrong_is_refused_with_the_reader_s_reason(self):
+        self.refused(record_for(made_up_glb.glb()), "not in the store")
+        record = self.keep(made_up_glb.glb())
+        record["documents"]["model-rough"]["sha256"] = "0" * 64
+        self.refused(record, "not in the store")
+
+    def test_a_file_over_the_limit_is_refused_by_its_size_and_never_read(self):
+        record = self.keep(made_up_glb.glb(mesh_count=12000))  # about 900 KB of meshes
+        path = Path(self.home) / "sources" / record["documents"]["model-rough"]["sha256"] / "rough.glb"
+        self.assertGreater(path.stat().st_size, kept_model.MODEL_MAX_BYTES)
+        path.chmod(0)  # a read would give another reason
+        self.addCleanup(path.chmod, 0o600)
+        self.refused(record, "over 524288 bytes")
+
+    def test_a_file_with_a_broken_header_or_chunk_is_refused_and_never_raises(self):
+        good = made_up_glb.glb()
+        broken = {"no glTF header": b"nope" + good[4:], "version": good[:4] + (3).to_bytes(4, "little") + good[8:],
+                  "header says": made_up_glb.glb(header_length=len(good) + 4), "not the JSON chunk": made_up_glb.glb(chunk_type=b"BIN\0"),
+                  "runs past the end": made_up_glb.glb(chunk_length=10 ** 6), "does not parse": made_up_glb.glb(raw_json=b"{not json"),
+                  "not an object": made_up_glb.glb(raw_json=b"[1]")}
+        for why, data in broken.items():
+            with self.subTest(why):
+                self.refused(self.keep(data), why.strip())
+
+    def test_a_link_a_picture_and_a_required_extension_are_refused(self):
+        for why, data in (("uri", made_up_glb.glb(uri=True)), ("picture", made_up_glb.glb(images=True)), ("extensionsRequired", made_up_glb.glb(required=True))):
+            with self.subTest(why):
+                self.refused(self.keep(data), why)
+
+    def test_a_triangle_count_that_is_not_the_files_is_refused(self):
+        record = self.keep(made_up_glb.glb())
+        record["models"]["rough"]["triangles"] = 13
+        self.refused(record, "triangles")
+        record = self.keep(made_up_glb.glb(mesh_count=2))
+        self.refused(record, "its triangles are 24")
+
+    def test_accessors_that_do_not_read_are_refused_and_never_raise(self):
+        data = made_up_glb.glb(raw_json=json.dumps({"meshes": [{"primitives": [{"indices": 5}]}], "accessors": []}).encode())
+        self.refused(self.keep(data), "triangles")
+
+    def test_a_seat_that_is_another_file_s_is_refused(self):
+        record = self.keep(made_up_glb.glb())
+        record["models"]["rough"]["seat"]["sha256"] = "1" * 64
+        self.refused(record, "sha256")
+
+    def test_the_seat_s_box_must_fit_the_outline_within_the_tolerance(self):
+        data = made_up_glb.glb()
+        self.keep(data)
+        cases = {"wide": dict(box_mm={"lo": [-9.5, 0, -11.9], "hi": [9.5, 4.84, 10.41]}), "shorter": dict(box_mm={"lo": [-8.89, 0, -10.0], "hi": [8.89, 4.84, 10.4]}),
+                 "opposite": dict(box_mm={"lo": [-8.89, 0, -11.9], "hi": [8.89, 4.84, 10.7]}), "no box_mm": dict(box_mm={"lo": [0, 0]})}
+        for why, seat in cases.items():
+            with self.subTest(why):
+                self.refused(record_for(data, **seat), why)
+
+    def test_the_edges_of_the_fit_hold(self):
+        data = made_up_glb.glb()
+        self.keep(data)
+        for seat in (dict(box_mm={"lo": [-8.9, 0, -10.5], "hi": [8.9, 4.84, 10.5]}),  # exactly the board's length, and 17.8 wide
+                     dict(box_mm={"lo": [-8.95, 0, -11.9], "hi": [8.95, 4.84, 10.55]})):  # 17.9 wide and 0.05 over the far end: inside FIT_MM
+            with self.subTest(seat):
+                self.assertNotIsInstance(kept_model.model_of(record_for(data, **seat)), Refusal)
+
+    def test_a_usb_end_that_has_no_turn_and_a_centre_that_is_not_the_pins_middle_are_refused(self):
+        data = made_up_glb.glb()
+        self.keep(data)
+        self.refused(record_for(data, usb_end="up"), "usb_end")
+        self.refused(record_for(data, centre="corner"), "centre")
+
+    def test_the_usb_end_decides_which_end_may_overhang(self):
+        data = made_up_glb.glb()
+        self.keep(data)
+        flipped = dict(usb_end="+z", box_mm={"lo": [-8.89, 0, -10.41], "hi": [8.89, 4.84, 11.9]})
+        self.assertNotIsInstance(kept_model.model_of(record_for(data, **flipped)), Refusal)
+        self.refused(record_for(data, usb_end="-z", box_mm=flipped["box_mm"]), "opposite")
+
+    def test_the_turn_of_each_usb_end_is_a_half_turn_apart(self):
+        self.assertEqual(kept_model.MODEL_TURN, {"-z": 180, "+z": 0})
+
+
+class TheRepositoryHoldsNoModelTest(unittest.TestCase):
+    """Spark is public: no model file and no `models` block of a person's part is in the repository."""
+
+    def test_no_record_holds_a_models_key(self):
+        for folder in ("boards", "parts", "data"):
+            for path in (ROOT / folder).rglob("*.json"):
+                record = json.loads(path.read_text(encoding="utf-8"))
+                self.assertFalse(isinstance(record, dict) and "models" in record, str(path.relative_to(ROOT)))
+
+    def test_git_lists_no_glb_and_no_gltf(self):
+        listed = subprocess.run(["git", "ls-files", "*.glb", "*.gltf"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+        self.assertEqual(listed, "")
+
+
+if __name__ == "__main__":
+    unittest.main()
