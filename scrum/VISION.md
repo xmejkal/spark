@@ -18,6 +18,18 @@ So a person can do everything in spark without an AI. An AI makes it much better
 the work while the person watches and confirms. This holds however the AI and spark are deployed. People buy the paid
 part because they want it, not because they must (the discovery: [P2099](https://github.com/xmejkal/spark/issues/2965)).
 
+### The platform under spark stays in the background
+
+**The PO, 2026-12-13, their words:**
+
+```text
+you dont ned to give too many resources to the platform now, that's just so that architects are informed and the po assisst, it cane collect gaps and research in the backgroud as we go
+```
+
+Spark is also the first system for a platform where a person and an AI work together
+([P2103](https://github.com/xmejkal/spark/issues/2969)). Architects keep it in mind when they design. The PO's assistant
+collects its gaps and research as work goes on. No release gives it its own work.
+
 ### Far in the future
 
 **The PO, 2026-12-13, their words:**
