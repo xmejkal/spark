@@ -5,6 +5,7 @@ gives the real one, and no Operation imports subprocess or the tools list itself
 `environ`) enter with their first Operation.
 """
 
+import os
 import re
 import subprocess
 from collections import namedtuple
@@ -67,14 +68,25 @@ def child_environment(environ, pass_env=()):
 class ProgramRunner:
     """Adapter: `run` runs a program on this machine, as `subprocess.run` does; the one place in the core that may (rule T1).
     `echo_fd` is the file descriptor a child's stdout goes to when the caller neither captures it nor gives `stdout` (E2:
-    fd 2 under `--json`, so the flash tool's own output stays out of the envelope), or None: as it is."""
+    fd 2 under `--json`, so the flash tool's own output stays out of the envelope), or None: as it is. `environ` is the
+    environment a child starts from, the process's own (`os.environ`) when None; every child gets only its
+    `child_environment` (P1784), and the names of the setting `PASS_ENV_SETTING` are read from it once, here."""
 
-    def __init__(self, echo_fd=None):
+    def __init__(self, echo_fd=None, environ=None):
         self.echo_fd = echo_fd
+        self.environ = os.environ if environ is None else environ
+        self.passed = tuple(self.environ.get(PASS_ENV_SETTING, "").split())
 
-    def run(self, command, **options):
+    def environment(self, env=None, pass_env=()):
+        """The child environment of `env` (this runner's `environ` when None): CHILD_VARIABLES, `pass_env` and the setting's names."""
+        return child_environment(self.environ if env is None else env, tuple(pass_env) + self.passed)
+
+    def run(self, command, *, pass_env=(), **options):
+        """`subprocess.run(command, **options)` with `env` cut to `environment`, the given `env` too; `pass_env` names the
+        variables the program needs beyond CHILD_VARIABLES."""
         if self.echo_fd is not None and "stdout" not in options and not options.get("capture_output"):
             options["stdout"] = self.echo_fd
+        options["env"] = self.environment(options.get("env"), pass_env)
         return subprocess.run(command, **options)
 
 
