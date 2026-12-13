@@ -2939,6 +2939,18 @@ class TheConverterShipsAsOneFileTest(unittest.TestCase):
         self.assertEqual((folder / "dist" / "converter.sources.sha256").read_text().strip(), digest,
                          "the converter changed and the bundle was not rebuilt: sh tools/circuit-to-wokwi/bundle.sh")
 
+    def test_the_notices_name_every_package_the_bundle_holds_P2110(self):
+        import re
+        held = set(re.findall(r"^// node_modules/((?:@[^/\n]+/)?[^/\n]+)/", self.BUNDLE.read_text(), re.MULTILINE))
+        notices = (self.BUNDLE.parent / "converter.notices.md").read_text()
+        named = set(re.findall(r"^## (\S+) ", notices, re.MULTILINE))
+        self.assertTrue(held, "bun marks each bundled file with its node_modules path")
+        self.assertEqual(held - named, set(), "the bundle holds code whose license is not in converter.notices.md: sh tools/circuit-to-wokwi/bundle.sh")
+        locked = (self.BUNDLE.parent.parent / "bun.lock").read_text()
+        for name, version, text in re.findall(r"^## (\S+) (\S+)\n.*?```text\n(.*?)\n```", notices, re.MULTILINE | re.DOTALL):
+            self.assertIn('"%s@%s"' % (name, version), locked, "the notice's version is the one bun.lock installs")
+            self.assertGreater(len(text.strip()), 100, "%s's notice holds its license text" % name)
+
     def test_the_bundle_runs_on_node_with_no_node_modules(self):
         import shutil
         import subprocess
