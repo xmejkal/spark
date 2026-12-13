@@ -1,7 +1,7 @@
 """
 The Renderers of an OperationResult (P657): `JsonEnvelope`, the default of `Operation.json_renderer`, `FlatJsonLine`,
 which the bench scripts keep, `FixFlatJsonLine`, which adds `fix` for grant, live and reach (P1055), `JsonDocument`,
-FlatJsonLine's indented sibling, which check_all keeps (P804), and `FullEnvelope`, parts.py's envelope with every key
+an indented document, which check_all and assign_pins print (P804), and `FullEnvelope`, parts.py's envelope with every key
 (P707), each a `--json` line, `full_envelope`, the dict a frontend that is not the CLI answers with (P1263); and
 `TextReport`, the text view a person reads (P1032): a result with a headline as a status line, the facts, the findings
 with their fix, a Note and the next step, painted plain or, through rich when it imports, in colour, and `StatusLine`,
@@ -101,14 +101,18 @@ class FixFlatJsonLine(FlatJsonLine):
         return FlatJsonLine.render(result._replace(data=dict(result.data, fix=result.first_fix())), tool, op)
 
 
-class JsonDocument(FlatJsonLine):
-    """Renderer: FlatJsonLine's indented sibling (P804): an OperationResult's `data` as one JSON document over several
-    lines, as `json.dumps(data, indent=2)` writes it, which check_all prints with --json. An empty text when `data` is
-    None, so nothing is printed, and a bad argument gets the usage, as FlatJsonLine's."""
+class JsonDocument:
+    """Renderer: an indented document, which check_all and assign_pins print with --json (P804): an OperationResult's
+    `data` as one JSON document over several lines, as `json.dumps(data, indent=2)` writes it. An empty text when `data`
+    is None, so nothing is printed, and a bad argument gets the usage, as FlatJsonLine's. No FlatJsonLine subclass (P1177)."""
 
     @staticmethod
     def render(result, tool, op):
         return "" if result.data is None else json.dumps(result.data, indent=2)
+
+    @staticmethod
+    def render_bad_argument(result, tool, op):
+        return None
 
 
 # --- MVP ---

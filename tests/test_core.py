@@ -26,7 +26,7 @@ from spark.core import codes, outcomes, renderers  # noqa: E402
 from spark.core.codes import Code  # noqa: E402
 from spark.core.cli import (DEFAULT_RUN, FOLLOW_FAILED_MESSAGE, REFRESH_FAILED_MESSAGE, HelpText, RunOptions, TextReport,  # noqa: E402
                              refreshes, run_cli, run_operation)
-from spark.core.renderers import FlatJsonLine, FixFlatJsonLine, FullEnvelope, JsonEnvelope, copy_line, shell_word, step_command  # noqa: E402
+from spark.core.renderers import FlatJsonLine, FixFlatJsonLine, FullEnvelope, JsonDocument, JsonEnvelope, copy_line, shell_word, step_command  # noqa: E402
 from spark.core.errors import SparkError, denied_path, permission_denied  # noqa: E402
 from spark.core.events import BEGIN, LINE, Event, Reporter, TerminalReporter  # noqa: E402
 from spark.core.view_reporter import TextViewReporter  # noqa: E402
@@ -930,6 +930,8 @@ class RunOperationTest(unittest.TestCase):
         self.assertEqual(FlatJsonLine.render(result, "t", "o"), '{"a": 1}')
         self.assertEqual(FlatJsonLine.render(OperationResult(None, [PROBLEM]), "t", "o"), "")
         self.assertIsNone(FlatJsonLine.render_bad_argument(result, "t", "o"))
+        self.assertIsNone(JsonDocument.render_bad_argument(result, "t", "o"))
+        self.assertNotIn(FlatJsonLine, JsonDocument.__mro__, "P1177: a subclass is what varies, and JsonDocument is no FlatJsonLine")
         self.assertEqual(JsonEnvelope.render_bad_argument(result, "t", "o"), JsonEnvelope.render(result, "t", "o"))
 
 
