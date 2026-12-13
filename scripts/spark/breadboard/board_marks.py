@@ -29,7 +29,7 @@ class BoardPalette(collections.namedtuple("BoardPalette", "colors sizes")):
 class BoardMarks(collections.namedtuple("BoardMarks", "surface sizes measure")):
     """Value: the marks printed on one breadboard `surface`, at the `sizes` of a BoardPalette (px): the body, the gap
     band between its halves, the rail holes and which rail is +, the row letters and column numbers (`texts`), each
-    rail's line (`rail_lines`) and its sign (`signs`), each mark's baseline through the drop of the `measure` (a
+    rail's line (`rail_lines`) and its sign (`signs`), each rail hole's box (`rail_hole_boxes`), each mark's baseline through the drop of the `measure` (a
     `label_measure.LabelMeasure`), and the boxes that a wire (`obstacles`) and a pill (`sign_boxes`, `number_boxes`)
     keep clear of. It draws nothing."""
 
@@ -66,6 +66,13 @@ class BoardMarks(collections.namedtuple("BoardMarks", "surface sizes measure")):
     def rail_holes(self):
         """The holes of the rails: those in no column."""
         return [hole for hole in self.surface.holes if not hole.column]
+
+    def rail_hole_boxes(self):
+        """(its rail, its box) of each rail hole, `rail_hole` px wide, the square the picture draws about it, which a pill
+        keeps clear of unless its wire ends in that rail (P2056). A rail hole's group is its rail's name on a breadboard
+        surface."""
+        half = self.sizes["rail_hole"] / 2
+        return tuple((hole.group, BodyBox(hole.x - half, hole.y - half, hole.x + half, hole.y + half)) for hole in self.rail_holes())
 
     @staticmethod
     def plus(rail):

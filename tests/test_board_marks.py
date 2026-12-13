@@ -167,6 +167,13 @@ class TheMarksSayWhatTheBackgroundDrewTest(unittest.TestCase):
                     self.assertAlmostEqual(box.top, row_y - 0.4 * 8.5)
                     self.assertAlmostEqual(box.bottom, row_y + 0.6 * 8.5)
 
+    def test_a_rail_hole_s_box_is_the_square_the_svg_draws_about_its_hole(self):
+        # P2056: one (rail, box) for each rail hole, rail_hole px wide, centred on the hole, the rail its group's name
+        holes, boxes, half = self.marks.rail_holes(), self.marks.rail_hole_boxes(), self.sizes["rail_hole"] / 2
+        self.assertEqual(len(boxes), len(holes))
+        for hole, (rail, box) in zip(holes, boxes):
+            self.assertEqual((rail, tuple(box)), (hole.group, (hole.x - half, hole.y - half, hole.x + half, hole.y + half)))
+
 
 if __name__ == "__main__":
     unittest.main()
