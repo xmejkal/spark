@@ -26,7 +26,7 @@ from spark.core import codes, outcomes, renderers  # noqa: E402
 from spark.core.codes import Code  # noqa: E402
 from spark.core.cli import (DEFAULT_RUN, FOLLOW_FAILED_MESSAGE, REFRESH_FAILED_MESSAGE, HelpText, RunOptions, TextReport,  # noqa: E402
                              refreshes, run_cli, run_operation)
-from spark.core.renderers import FlatJsonLine, FixFlatJsonLine, FullEnvelope, JsonEnvelope, copy_line, shell_word, step_command  # noqa: E402
+from spark.core.renderers import FlatJsonLine, FixFlatJsonLine, FullEnvelope, JsonDocument, JsonEnvelope, copy_line, shell_word, step_command  # noqa: E402
 from spark.core.errors import SparkError, denied_path, permission_denied  # noqa: E402
 from spark.core.events import BEGIN, LINE, Event, Reporter, TerminalReporter  # noqa: E402
 from spark.core.view_reporter import TextViewReporter  # noqa: E402
@@ -491,6 +491,28 @@ class TheScreenOnlyArgumentTest(unittest.TestCase):
         self.assertIs(checked_values(Screened(), {"secret": True})["secret"], True)
 
 
+class TheBuilderRefusesTest(unittest.TestCase):
+    """P913: a SparkError raised while the outside is built says one line on stderr, in text and with --json."""
+
+    @staticmethod
+    def _refusing(project, effects, reporter, values):
+        raise SparkError("the replies file %s cannot be read", "/p/none.json", code="bad_argument", fix="run once without --replies")
+
+    def test_each_renderer_in_both_modes_says_the_path_the_code_and_the_fix_once_on_stderr(self):
+        import contextlib
+        import io
+
+        class Flat(Toy):
+            json_renderer = FixFlatJsonLine
+        for operation in (Toy(), Flat()):
+            for argv in ([], ["--json"]):
+                out, err = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = run_cli(TEXT, operation, argv, outside_builder=self._refusing)
+                self.assertEqual((code, err.getvalue()), (2, "the replies file /p/none.json cannot be read (bad_argument); fix: run once without --replies\n"),
+                                 (type(operation).__name__, argv))
+
+
 class RunCliTest(unittest.TestCase):
     def test_ok_prints_the_lines_without_json_and_the_envelope_with_it_and_exits_0(self):
         self.assertEqual(cli("--what", "ok", "--left"), (0, "  what   ok\n  left   True\n", ""))
@@ -908,6 +930,8 @@ class RunOperationTest(unittest.TestCase):
         self.assertEqual(FlatJsonLine.render(result, "t", "o"), '{"a": 1}')
         self.assertEqual(FlatJsonLine.render(OperationResult(None, [PROBLEM]), "t", "o"), "")
         self.assertIsNone(FlatJsonLine.render_bad_argument(result, "t", "o"))
+        self.assertIsNone(JsonDocument.render_bad_argument(result, "t", "o"))
+        self.assertNotIn(FlatJsonLine, JsonDocument.__mro__, "P1177: a subclass is what varies, and JsonDocument is no FlatJsonLine")
         self.assertEqual(JsonEnvelope.render_bad_argument(result, "t", "o"), JsonEnvelope.render(result, "t", "o"))
 
 
