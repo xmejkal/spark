@@ -1313,6 +1313,37 @@ class EachRefusalHasItsCodeTest(ProjectCase):
 
 
 
+    def finder_of(self, simulator):
+        """The project's finder with `simulator` as the simulator: littlefs and the interpreter stay real."""
+        real = tool_finder.ToolFinder(self.project).find
+        return FakeToolFinder({"simulator": simulator}, fall_back=lambda name, project: real(name)).find
+
+    @needs_littlefs
+    def test_the_simulator_gets_its_token_named_at_the_call_P1784(self):
+        seen = []
+
+        def recording(command, **options):
+            seen.append(options.get("pass_env"))
+            return subprocess.CompletedProcess(command, 0, READY_MATCHED, "")
+        own = tool_finder.Tool("wokwi-cli", "simulator", {"account_env": "MY_WOKWI"}, FAKE_CLI)
+        with mock.patch.dict(os.environ, {"WOKWI_CLI_TOKEN": "t", "MY_WOKWI": "m"}):
+            for tool in (FAKE_SIMULATOR, own):
+                scenario_run.ScenarioRun(self.project, self.scenario, micropython=self.micropython, outside=program_world(
+                    self.project, recording, self.finder_of(tool))).start(lambda said: None)
+        self.assertEqual(seen, [("WOKWI_CLI_TOKEN",), ("MY_WOKWI",)])
+
+    @needs_littlefs
+    def test_the_token_under_the_entry_s_own_name_reaches_a_real_child_and_no_other_P1784(self):
+        prints = [sys.executable, "-c", "import os; print('own=' + os.environ.get('MY_WOKWI', 'none'), "
+                                        "'default=' + os.environ.get('WOKWI_CLI_TOKEN', 'none'))"]
+        own = tool_finder.Tool("wokwi-cli", "simulator", {"account_env": "MY_WOKWI"}, prints)
+        with mock.patch.dict(os.environ, {"WOKWI_CLI_TOKEN": "t", "MY_WOKWI": "m"}):
+            _, said, log, ran = scenario_run.ScenarioRun(self.project, self.scenario, micropython=self.micropython, outside=program_world(
+                self.project, find_tool=self.finder_of(own))).start(lambda said: None)
+        self.assertTrue(ran, said)
+        self.assertIn("own=m default=none", log.read_text())
+
+
 class TheRunSentencesOnOneLineTest(ProjectCase):
     """P1320: the toml's firmware line and the scenario's name are values: a raw line break shows as `?`, and a ToolError's
     own lines stay lines under the head."""
