@@ -39,7 +39,7 @@ wiring-record.json, which it keeps beside the sheet):
   - before you power it: each part's CONFLICT lines, the pins its record says must not float, and its warnings.
 
 It reads the built circuit (dist/board/circuit.json), the same file every check reads, so the sheet is the board that
-was built. A circuit from a failed build, or from another requirements file, is refused: build again.
+was built. A circuit from a failed build, from another requirements file, or from a part or board record that differs from the one it was built with, is refused: build again. A build from before spark kept its records' sha256 cannot be checked: build again.
 
 Exit 0: the sheet was written; 2: it could not be (nothing built, a stale or failed build, a file it cannot write, or a point that joins ground to power, or one power rail to another).
 """

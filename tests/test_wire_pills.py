@@ -279,7 +279,8 @@ class ThePillsOffOtherRailsTest(unittest.TestCase):
                     pills = {jumper.pill.step: jumper.pill for jumper in scene.jumpers}
                     found = on_other_rails(layout.jumpers, pills, scene.marks.rail_hole_boxes())
                     # rows p2039 row 10: on one-pass, the way back, pill 7 has no free place inside the outline: it is clamped, not free
-                    self.assertEqual(found, [(7, "bp", False)] if member == "one-pass" else [])
+                    # (after P2111 rebuilt the library's project, its pill 7 has a free place on one-pass too)
+                    self.assertEqual(found, [(7, "bp", False)] if (fixture, member) == ("button-light-xiao", "one-pass") else [])
 
     def pills_after_a_move(self, hole):
         project = copied("button-light-xiao")

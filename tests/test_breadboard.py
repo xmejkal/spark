@@ -122,6 +122,7 @@ class TheTwoPowerRailsCliTest(unittest.TestCase):
         (project / "parts" / "jst-ph-2-power-inlet.json").write_text(json.dumps(inlet))
         errors = io.StringIO()
         with in_store(Path(tempfile.mkdtemp())), contextlib.redirect_stderr(errors):
+            sheet.record_built_from(project / "requirements.json", project / "dist" / "board" / "built-from.json")  # P2111: built with this record
             self.assertEqual(breadboard.main([str(project / "requirements.json")]), 2)
         self.assertEqual(errors.getvalue(),
                          "breadboard.py: could not run — one point joins two power rails: JST PH 2-pin power inlet VCC (5v rail) "
@@ -282,13 +283,27 @@ class EachRefusalHasItsCodeTest(unittest.TestCase):
     def code_of(self, project):
         with in_store(Path(tempfile.mkdtemp())), self.assertRaises(sheet.NotBuiltError) as said:
             sheet.sheet(project / "requirements.json")
+        self.said = str(said.exception)
         return said.exception.code
 
     def test_each_site_of_a_stale_failed_or_missing_build(self):
+        def other_records(project):  # P2111: a project whose copy of the button, edited after the build, now wins
+            (project / ".spark").mkdir()
+            (project / "parts").mkdir()
+            record = json.loads((ROOT / "parts" / "tactile-button.json").read_text())
+            record["power"][0]["rail"] = "logic"
+            (project / "parts" / "tactile-button.json").write_text(json.dumps(record))
+
+        def no_record_hashes(project):
+            kept = project / "dist" / "board" / "built-from.json"
+            kept.write_text(json.dumps({key: value for key, value in json.loads(kept.read_text()).items() if key != "records_sha256"}))
+
         changes = {
             "not_built": lambda project: (project / "dist" / "board" / "circuit.json").unlink(),
             "built_from_other_requirements": lambda project: (project / "requirements.json").write_text(
                 json.dumps({"board": "firebeetle2-esp32s3", "parts": ["tactile-button"]})),
+            "built_from_other_records": other_records,
+            "built_from_unknown_records": no_record_hashes,
             "build_failed": lambda project: (project / "dist" / "board" / "circuit.json").write_text(
                 json.dumps([{"type": "source_trace_not_connected_error"}])),
             "build_unreadable": lambda project: (project / "dist" / "board" / "circuit.json").write_text("{"),
@@ -298,6 +313,9 @@ class EachRefusalHasItsCodeTest(unittest.TestCase):
                 project = a_copy()
                 change(project)
                 self.assertEqual(self.code_of(project), code)
+                if code.startswith("built_from_") and code.endswith("_records"):
+                    self.assertIn("build again in the project folder", self.said)
+                    self.assertIn("tactile-button" if code == "built_from_other_records" else "before spark kept record fingerprints", self.said)
 
     def test_the_record_of_what_was_built(self):
         project = a_copy()
@@ -416,8 +434,8 @@ class ASignalNothingTakesTest(unittest.TestCase):
         project = a_copy()
         wanted = dict(json.loads((project / "requirements.json").read_text()), signals=[{"name": "BUZZER", "needs": []}])
         (project / "requirements.json").write_text(json.dumps(wanted))
-        (project / "dist" / "board" / "built-from.json").write_text(json.dumps({"requirements": wanted}))
         with in_store(Path(tempfile.mkdtemp())):
+            sheet.record_built_from(project / "requirements.json", project / "dist" / "board" / "built-from.json")
             text = sheet.sheet(project / "requirements.json")
         self.assertIn("Not wired:", text)
         self.assertRegex(text, r"- BUZZER: board \S+, nothing wired to it yet")

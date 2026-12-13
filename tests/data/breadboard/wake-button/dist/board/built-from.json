@@ -4,5 +4,12 @@
   "parts": [
    "wake-button"
   ]
+ },
+ "layout_edits": {
+  "parts": []
+ },
+ "records_sha256": {
+  "parts/wake-button.json": "a5a9e3cc783bce24aeb6000795b243909ac6d2d6c321eeb5bf9f8f26c5d997ed",
+  "spark:boards/firebeetle2-esp32s3.json": "6d4b9d08e359b9ff8f739eb659e7f97007e259e6c6f9cb63affa4abb02c1f4e8"
  }
 }

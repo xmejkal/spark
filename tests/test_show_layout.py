@@ -383,8 +383,9 @@ class TheStaleSheetNoteTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, project.parent, True)
         (project / "breadboard.md").write_text("# the sheet\n")
         built_from = project / "dist" / "board" / "built-from.json"
-        requirements = json.loads((project / "requirements.json").read_text())
-        built_from.write_text(json.dumps({"requirements": requirements, "layout_edits": {"parts": drawn_parts}}))
+        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):  # an empty store; P2111: the build's own writer, with the edits it drew
+            sheet.record_built_from(project / "requirements.json", built_from)
+        built_from.write_text(json.dumps(dict(json.loads(built_from.read_text()), layout_edits={"parts": drawn_parts})))
         return project
 
     def shown(self, project, *flags):
@@ -661,17 +662,23 @@ class TheProjectRecordsAreInputsTest(unittest.TestCase):
         code, out, _ = run_cli(["show", "--project", str(self.project), "--json", *flags])
         return json.loads(out)
 
-    def test_a_changed_part_record_of_the_project_gives_a_new_fingerprint(self):
-        before = self.show()["data"]["fingerprint"]
+    def assert_refused(self, record):
+        """P2111: a record that differs from the one the build read refuses the scene, so no fingerprint is given for it.
+        (The fingerprint tests here passed only because the restamped built-from.json changed; the P2111 refuter showed it.)"""
+        answer = self.show()
+        self.assertEqual((answer["status"], answer["data"], [item["code"] for item in answer["unchecked"]]),
+                         ("could-not-run", None, ["built_from_other_records"]))
+        self.assertIn(record, answer["unchecked"][0]["sentence"])
+
+    def test_a_changed_part_record_of_the_project_refuses_the_scene(self):
         (self.project / "parts").mkdir()
         (self.project / "parts" / "tactile-button.json").write_text((ROOT / "parts" / "tactile-button.json").read_text() + "\n")
-        self.assertNotEqual(self.show()["data"]["fingerprint"], before)
+        self.assert_refused("tactile-button")
 
-    def test_a_changed_board_record_of_the_project_gives_a_new_fingerprint(self):
-        before = self.show()["data"]["fingerprint"]
-        board = next((self.project / "boards").glob("*.json"))
+    def test_a_changed_board_record_of_the_project_refuses_the_scene(self):
+        board = self.project / "boards" / "xiao-esp32-c6-fresh.json"
         board.write_text(board.read_text() + "\n")
-        self.assertNotEqual(self.show()["data"]["fingerprint"], before)
+        self.assert_refused("xiao-esp32-c6-fresh")
 
     def test_a_broken_part_record_with_seen_is_could_not_run_never_current(self):
         seen = self.show()["data"]["fingerprint"]
@@ -749,8 +756,20 @@ class TheBeforePowerTest(unittest.TestCase):
             requirements = project / "requirements.json"
             requirements.write_text(json.dumps(dict(json.loads(requirements.read_text()), changed_since_the_build=True)))
 
+        def other_records(project):  # P2111: the folder is a project whose copy of the button, edited after the build, now wins
+            (project / ".spark").mkdir()
+            (project / "parts").mkdir()
+            record = json.loads((ROOT / "parts" / "tactile-button.json").read_text())
+            record["power"][0]["rail"] = "logic"
+            (project / "parts" / "tactile-button.json").write_text(json.dumps(record))
+
+        def no_record_hashes(project):
+            kept = project / "dist" / "board" / "built-from.json"
+            kept.write_text(json.dumps({key: value for key, value in json.loads(kept.read_text()).items() if key != "records_sha256"}))
+
         for code, spoil in (("not_built", no_build), ("build_unreadable", unreadable), ("build_failed", failed),
-                            ("built_from_other_requirements", other_requirements)):
+                            ("built_from_other_requirements", other_requirements), ("built_from_other_records", other_records),
+                            ("built_from_unknown_records", no_record_hashes)):
             with self.subTest(code=code):
                 project = self.copy("button-light")
                 spoil(project)
@@ -760,6 +779,12 @@ class TheBeforePowerTest(unittest.TestCase):
                 self.assertEqual((exit_code, envelope["status"], envelope["data"], [item["code"] for item in envelope["unchecked"]]),
                                  (2, "could-not-run", None, [code]))
                 self.assertEqual(after, before)
+                said = {"built_from_other_records": "the part record tactile-button (the project copy parts/tactile-button.json) differs",
+                        "built_from_unknown_records": "was built before spark kept record fingerprints"}
+                if code in said:
+                    self.assertIn(said[code], envelope["unchecked"][0]["sentence"])
+                    self.assertIn("build again in the project folder", envelope["unchecked"][0]["sentence"])
+                    self.assertIn("build again in the project folder", envelope["unchecked"][0]["fix"])
 
 
 class TheBreadboardThroughTheCliTest(unittest.TestCase):

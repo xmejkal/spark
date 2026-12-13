@@ -18,8 +18,8 @@ The SVG still draws the rail holes as one path of squares (`svg_diagram.py`, str
 | 4 | on the moves the re-placed pill is free | plan refuter | rejected | the plan lens's rule wins: a pill that lies on another rail's hole is not `free`; at 11b.i it is pill 8 (rail-crossing, bus-together) and pills 7 and 8 (one-pass), see the leftover cases below |
 | 5 | one-pass pill 7 of the two xiao fixtures still lies on `bp` | plan probe | rejected | the existing P2039 row 10: no free place inside the outline on one-pass, clamped, not free; named and asserted in the done test |
 | 6 | the leftover cases below (a pill that still lies on another rail's hole) | the build | raised | [P2124 #3006](https://github.com/xmejkal/spark/issues/3006) on v0.12.0 |
-| 7 | three sha256 pins, six goldens, two scene fixtures, the move-led-a answer and the doc picture change | the build | acted | only pills move (the word diff of each golden); named in the PR |
-| 8 | walk-c6, rail-crossing, pill 12 moves 116.9 px, and on `bus-together` pill 11 lies at x -17.2, left of the board | the build | raised | walk-c6 has no record, so no outline bounds; the scene's extent grows. [P2124 #3006](https://github.com/xmejkal/spark/issues/3006) |
+| 7 | three sha256 pins (one recorded again after P2111's walk), six goldens, two scene fixtures, the move-led-a answer and the doc picture change | the build | acted | only pills move (the word diff of each golden); named in the PR |
+| 8 | walk-c6-routes (the old walk, which P2111 kept as a fixture), rail-crossing, pill 12 moves 116.9 px, and on `bus-together` pill 11 lies at x -17.2, left of the board | the build | raised | the walk's fixtures have no record, so no outline bounds; the scene's extent grows. [P2124 #3006](https://github.com/xmejkal/spark/issues/3006) |
 | 9 | the whole-layout return to the old places leaves 17t.c's pills 6 and 7 on bp and tp | PR refuter | acted | a per-pill rule: only the stuck pill keeps its old place; `test_after_a_move_of_pin_a_a_pill_on_another_rail_is_not_free` expects no pill on another rail at 17t.c; mutation rows 5 and 8 |
 | 10 | one-pass at 11b.i leaves pill 7 on bp, and at 17t.b pill 9 on tp | PR refuter | raised | the leftover cases below; [P2124 #3006](https://github.com/xmejkal/spark/issues/3006) |
 | 11 | `WirePill.free` is also False for a pill on another rail's hole | PR refuter | acted | the `WirePill` docstring says so; the docs have one sentence with the exception |
@@ -31,7 +31,7 @@ The SVG still draws the rail holes as one path of squares (`svg_diagram.py`, str
 
 ## The distance table
 
-Each pill that moved, from main's place to its new place (centre, px), over all 156 pills (the fixtures that plan, three routings each). Flagged: over 19.2 px (2 pitches). `rail-crossing` is the LED sheet's routing.
+Each pill that moved, from main's place to its new place (centre, px), over all 189 pills (the fixtures that plan, three routings each), on main after P2111 #2981 rebuilt the walk and the library project. Flagged: over 19.2 px (2 pitches). `rail-crossing` is the LED sheet's routing.
 
 ```
 fixture | routing | pill | main (x, y) | now (x, y) | distance | flag
@@ -44,10 +44,11 @@ button-light-xiao | rail-crossing | 6 A to D10 | 198.8, 180.6 | 210.8, 55.8 | 12
 button-light-xiao | rail-crossing | 7 GND to - rail | 57.0, 190.2 | 57.0, 195.0 | 4.8 | 
 button-light-xiao | bus-together | 6 A to D10 | 198.8, 180.6 | 210.8, 55.8 | 125.4 | over
 button-light-xiao | bus-together | 7 GND to - rail | 57.0, 190.2 | 57.0, 195.0 | 4.8 | 
-button-light-xiao-library | one-pass | 6 A to D10 | 198.8, 180.6 | 206.0, 55.8 | 125.0 | over
-button-light-xiao-library | rail-crossing | 6 A to D10 | 198.8, 180.6 | 210.8, 55.8 | 125.4 | over
+button-light-xiao-library | one-pass | 4 A to D7 | 197.6, 180.6 | 206.0, 55.8 | 125.1 | over
+button-light-xiao-library | one-pass | 7 GND to - rail | 44.2, 190.2 | 44.2, 195.0 | 4.8 | 
+button-light-xiao-library | rail-crossing | 4 A to D7 | 197.6, 180.6 | 210.8, 55.8 | 125.5 | over
 button-light-xiao-library | rail-crossing | 7 GND to - rail | 57.0, 190.2 | 57.0, 195.0 | 4.8 | 
-button-light-xiao-library | bus-together | 6 A to D10 | 198.8, 180.6 | 210.8, 55.8 | 125.4 | over
+button-light-xiao-library | bus-together | 4 A to D7 | 197.6, 180.6 | 210.8, 55.8 | 125.5 | over
 button-light-xiao-library | bus-together | 7 GND to - rail | 57.0, 190.2 | 57.0, 195.0 | 4.8 | 
 epaper | one-pass | 11 SDI to MO | 232.4, 17.4 | 64.4, 219.0 | 262.4 | over
 epaper | rail-crossing | 11 SDI to MO | 232.4, 17.4 | 64.4, 219.0 | 262.4 | over
@@ -57,20 +58,23 @@ epaper-c6-built | rail-crossing | 6 CS to D3 | 222.8, 17.4 | 93.2, 219.0 | 239.7
 epaper-c6-built | bus-together | 3 3V3 to + rail | 74.0, 220.6 (turned) | 49.0, 161.4 | 64.3 | over
 epaper-c6-built | bus-together | 9 GND to - rail | 102.8, 230.2 (turned) | 67.6, 195.0 | 49.8 | over
 wake-button | one-pass | 7 GND to - rail | 131.8, 180.6 | 131.8, 178.2 | 2.4 | 
-walk-c6 | one-pass | 12 Busy to SCL | 278.0, 17.4 | 384.6, 65.4 | 116.9 | over
-walk-c6 | rail-crossing | 12 Busy to SCL | 278.0, 17.4 | 384.6, 65.4 | 116.9 | over
-walk-c6 | bus-together | 10 SDI to MOSI | 227.6, 17.4 | 64.4, 219.0 | 259.4 | over
-walk-c6 | bus-together | 11 SCLK to SCK | 173.6, 27.0 | -17.2, 127.8 (turned) | 215.8 | over
-walk-c6 | bus-together | 12 Busy to SCL | 227.6, 36.6 | 206.0, 36.6 | 21.6 | over
+walk-c6 | one-pass | 6 CS to D3 | 222.8, 17.4 | 93.2, 219.0 | 239.7 | over
+walk-c6 | rail-crossing | 6 CS to D3 | 222.8, 17.4 | 93.2, 219.0 | 239.7 | over
+walk-c6 | bus-together | 3 3V3 to + rail | 74.0, 220.6 (turned) | 49.0, 161.4 | 64.3 | over
+walk-c6 | bus-together | 9 GND to - rail | 102.8, 230.2 (turned) | 67.6, 195.0 | 49.8 | over
+walk-c6-routes | one-pass | 12 Busy to SCL | 278.0, 17.4 | 384.6, 65.4 | 116.9 | over
+walk-c6-routes | rail-crossing | 12 Busy to SCL | 278.0, 17.4 | 384.6, 65.4 | 116.9 | over
+walk-c6-routes | bus-together | 10 SDI to MOSI | 227.6, 17.4 | 64.4, 219.0 | 259.4 | over
+walk-c6-routes | bus-together | 11 SCLK to SCK | 173.6, 27.0 | -17.2, 127.8 (turned) | 215.8 | over
+walk-c6-routes | bus-together | 12 Busy to SCL | 227.6, 36.6 | 206.0, 36.6 | 21.6 | over
 ```
 
 The pills that sat on a rail on main were mostly in a corner; most moves over 19.2 px are such a pill that had to leave a rail row (the top rails, y 12 to 22, and the bottom rails). The PO's LED sheet (`rail-crossing`) moves pill 6 by 125.4 px (it lay on `bp` at the board's bottom; it now lies on wire 6's run at the top) and pill 7 by 4.8 px.
 
 ## The leftover cases
-A pill that still lies on a hole of another rail, each `free=False`, from the probe of the baseline and of ten moves of pin A (9b.f, 10b.f, 11b.f, 11b.i, 17t.c, 19t.a, 11t.a, 17t.b, 19t.b, 17t.a) in every routing:
+After the merge of main (P2111), the library project's pill 7 finds a free place on one-pass, so its leftover case is gone. A pill that still lies on a hole of another rail, each `free=False`, from the probe of the baseline and of ten moves of pin A (9b.f, 10b.f, 11b.f, 11b.i, 17t.c, 19t.a, 11t.a, 17t.b, 19t.b, 17t.a) in every routing:
 ```
 button-light-xiao          one-pass                     pill 7 GND to - rail   on bp   no free place inside the outline; clamped (P2039 row 10)
-button-light-xiao-library  one-pass                     pill 7 GND to - rail   on bp   the same
 button-light-xiao          move 11b.i, rail-crossing    pill 8 K to - rail     on bp   no place off the + rail; it keeps its old place
 button-light-xiao          move 11b.i, bus-together     pill 8 K to - rail     on bp   the same
 button-light-xiao          move 11b.i, one-pass         pill 7 GND to - rail   on bp   the same

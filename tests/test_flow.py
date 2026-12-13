@@ -5588,7 +5588,9 @@ class TheSheetEditsTest(FlowTest):
 
     def test_an_older_build_with_no_record_of_its_edits_is_stale_only_while_the_layout_record_holds_one(self):
         project = self.built_with_the_record()
-        (project / sheet_module.BUILT_FROM).write_text(json.dumps({"requirements": json.loads((project / "requirements.json").read_text())}))
+        kept = json.loads((project / sheet_module.BUILT_FROM).read_text())  # P2111: only the edits key is dropped, so this still tests the edits rule
+        del kept["layout_edits"]
+        (project / sheet_module.BUILT_FROM).write_text(json.dumps(kept))
         self.assertEqual(self.the_breadboard(project)[2][0], None)
         TheGuideTest.with_layout_record(project, TheGuideTest.PERFBOARD_RECORD)
         self.assertEqual(self.the_breadboard(project)[2][0], None)
@@ -5611,6 +5613,39 @@ class TheSheetEditsTest(FlowTest):
         sheet_module.record_built_from(project / "requirements.json", project / sheet_module.BUILT_FROM)
         (project / ".spark" / "layout-edits.json").unlink()
         self.assertEqual(self.the_breadboard(project)[2], ("stale", ["breadboard.md is from other layout edits than .spark/layout-edits.json"]))
+
+    BUTTON_COPY = ("the part record tactile-button (the project copy parts/tactile-button.json) differs from the one breadboard.md was "
+                   "built with: build again in the project folder: `check_spine.py requirements.json --keep .`")
+
+    def with_a_button_copy(self, project):
+        """P2111: the folder is a project, and its copy of the button, edited after the build, wins over spark's record."""
+        (project / ".spark").mkdir(exist_ok=True)
+        (project / "parts").mkdir()
+        record = json.loads((ROOT / "parts" / "tactile-button.json").read_text())
+        record["power"][0]["rail"] = "logic"
+        (project / "parts" / "tactile-button.json").write_text(json.dumps(record))
+
+    def test_a_record_that_differs_after_the_build_makes_the_sheet_stale_and_its_next_is_the_build(self):
+        project = self.built_with_the_record()
+        self.assertEqual(self.the_breadboard(project)[2], (None, ["breadboard.md, spark does not judge the wiring"]))
+        self.with_a_button_copy(project)
+        said, code, breadboard = self.the_breadboard(project)
+        self.assertEqual(breadboard, ("stale", [self.BUTTON_COPY]))
+        self.assertEqual(table(said)["build"][0], "ok")
+        self.assertEqual(said["data"]["stands_at"], "breadboard")
+        self.assertEqual(said["next"][0]["op"], "build-board")
+
+    def test_a_build_that_kept_no_record_hashes_makes_the_breadboard_could_not_run(self):
+        project = self.built_with_the_record()
+        kept = json.loads((project / sheet_module.BUILT_FROM).read_text())
+        del kept["records_sha256"]
+        (project / sheet_module.BUILT_FROM).write_text(json.dumps(kept))
+        said, code, breadboard = self.the_breadboard(project)
+        self.assertEqual(breadboard, ("could-not-run", [
+            "breadboard.md was built before spark kept record fingerprints: build again in the project folder to check it: "
+            "`check_spine.py requirements.json --keep .`"]))
+        self.assertEqual(table(said)["build"][0], "ok")
+        self.assertEqual((said["data"]["guide"]["now"]["says"], said["next"]), (flow_codes.COULD_NOT_RUN_NOW % "breadboard", []))
 
 
 if __name__ == "__main__":

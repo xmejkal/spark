@@ -13,7 +13,7 @@ from spark.build import project_setup
 from spark.build.build_record import BUILD_RECORD_FILE, BuildRecordStore, earlier_dist, sha256_of
 from spark.build.stages import BUILD, SIMULATION
 from spark.breadboard import sheet
-from spark.design import entry_origin, need_requirements, needs, needs_basis
+from spark.design import design_codes, entry_origin, need_requirements, needs, needs_basis
 from spark.firmware import firmware_codes
 from spark.firmware.project_image import DeployError, ProjectImage
 from spark.flow import checks_reading, deploy_reading, flow_codes, offer_steps, sheet_reading
@@ -383,8 +383,9 @@ class BreadboardReader(PhaseReader):
         if stale:
             return self.phase(flow_codes.STALE, [flow_codes.SHEET_STALE_MESSAGE])
         read_requirements(project)  # a file that is no JSON raises here
-        if why := sheet_reading.why_sheet_stale(project):  # P1413: also a layout edit after the build
-            return self.phase(flow_codes.STALE, [why])
+        if why := sheet_reading.why_sheet_stale(project):  # P1413: also a layout edit after the build; P2111: a record that differs
+            code, sentence = why  # a build that kept no record hashes cannot be checked: could-not-run, never a pass
+            return self.phase(COULD_NOT_RUN if code == design_codes.BUILT_FROM_UNKNOWN_RECORDS else flow_codes.STALE, [sentence])
         return self.phase(None, [flow_codes.SHEET_NOT_JUDGED_MESSAGE])
 
 
