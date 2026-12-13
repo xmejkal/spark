@@ -633,7 +633,7 @@ with no parent story, or only a closed one, counts as a card like any other (`co
 
 ### Slice
 
-A step on the story map: a step of the journey that ends in something a command or a bench log proves
+A step on the story map: a part of the journey that ends in something a command or a bench log proves
 ([`scrum/STORY_MAP.md`](scrum/STORY_MAP.md#the-slices-in-order)). On the board it is the Project's *Slice* field — one
 of the map's slices, or `team tools` or `desk lane`. The gate asks a card for a slice or a milestone from Ready on, never in Idea,
 Discovery or Design ([the flow](scrum/README.md#the-flow--an-items-stages)). **The failure behind it:** while the gate

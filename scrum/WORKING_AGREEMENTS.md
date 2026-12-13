@@ -270,7 +270,7 @@ an open card on the release's slice that is not in it (an epic and a riding task
 PO's yes, and the commit that adds its number quotes that yes. A small fix or gap that the release needs can be created
 and done at once (the PO, 2026-12-11, 13:47). A release tag waits while a refactor card of the map
 [#2928](https://github.com/xmejkal/spark/issues/2928) is open on its milestone or an earlier one, or while any open map
-card is on no milestone (the PO, 2026-12-13 10:29: "Yes, refuse").
+card is on no milestone, on one that starts with no version, or off the board (the PO, 2026-12-13 10:29: "Yes, refuse").
 
 **When every card of a release's list is done, the rest is ordered again.** All remaining and new cards get a new
 order by value and priority, with low-hanging fruit first. Then the next release's card list is frozen, with the PO's yes.
