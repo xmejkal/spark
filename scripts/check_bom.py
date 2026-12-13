@@ -29,15 +29,11 @@ def main(argv=None):
     parser.add_argument("--circuit", help="the built netlist, for warnings that are fatal at fab. " + built_circuit.REFUSED_HELP)
     args = parser.parse_args(argv)
 
-    if args.circuit and (stale := built_circuit.build_refusal(args.circuit)):  # P2120; shortcut: until P2064 #2927 makes this an Operation
-        print(stale)
-        return EXIT_COULD_NOT_RUN
-
-    rows, refusal = order_rows(Path(args.package))
+    stale = args.circuit and built_circuit.build_refusal(args.circuit)  # P2120; shortcut: until P2064 #2927 makes this an Operation
+    rows, refusal = (None, stale) if stale else order_rows(Path(args.package))
     if refusal:
         print(refusal)
         return EXIT_COULD_NOT_RUN
-
     problems = check_duplicate_parts(rows) + check_missing_parts(rows)
     if args.circuit:
         problems += check_design_warnings(Path(args.circuit))

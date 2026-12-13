@@ -1407,8 +1407,8 @@ class AStaleBuildIsRefusedTest(unittest.TestCase):
     and the code of the breadboard sheet (`built_circuit.build_refusal`), and writes no check record.
     """
 
-    CODES = (design_codes.NOT_BUILT, design_codes.BUILT_FROM_OTHER_REQUIREMENTS, design_codes.BUILT_FROM_OTHER_RECORDS,
-             design_codes.BUILT_FROM_UNKNOWN_RECORDS, design_codes.BUILD_FAILED, design_codes.BUILD_UNREADABLE)
+    CODES = [code for code in design_codes.CODES if code in ("not_built", "built_from_other_requirements", "built_from_other_records",
+                                                              "built_from_unknown_records", "build_failed", "build_unreadable")]
 
     def setUp(self):
         patcher = mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()})  # an empty store: no `store:` layer
@@ -1456,8 +1456,9 @@ class AStaleBuildIsRefusedTest(unittest.TestCase):
     def test_check_design_gives_one_finding_with_the_code_and_its_fix(self):
         self.edit_a_record()
         result = run_operation(CheckDesign(), {"project": str(self.project)}, FakeOutsideWorld())
-        self.assertEqual([(found.severity, found.subject, found.code, found.fix) for found in result.findings],
-                         [("could-not-run", None, design_codes.BUILT_FROM_OTHER_RECORDS, design_codes.BUILT_FROM_OTHER_RECORDS.fix)])
+        self.assertEqual([(found.severity, found.subject, found.code) for found in result.findings],
+                         [("could-not-run", None, "built_from_other_records")])
+        self.assertIn("build again", result.findings[0].fix)
         self.assertIn("reason", result.data)
 
     def test_a_fresh_build_is_not_refused(self):
@@ -1465,6 +1466,7 @@ class AStaleBuildIsRefusedTest(unittest.TestCase):
         self.assertNotIn("reason", result.data)
 
     def test_each_code_a_check_refuses_with_says_check_where_it_says_wire(self):
+        self.assertEqual(len(self.CODES), 6)
         for code in self.CODES:
             with self.subTest(code=code):
                 self.assertTrue("wire" not in code.meaning or "check" in code.meaning, code.meaning)

@@ -50,7 +50,7 @@
  {
   "file": "scripts/check_bom.py",
   "name": "check_bom reads a stale build",
-  "find": "    if args.circuit and (stale := built_circuit.build_refusal(args.circuit)):  # P2120; shortcut: until P2064 #2927 makes this an Operation",
-  "replace": "    if False:  # P2120; shortcut: until P2064 #2927 makes this an Operation"
+  "find": "    stale = args.circuit and built_circuit.build_refusal(args.circuit)  # P2120; shortcut: until P2064 #2927 makes this an Operation",
+  "replace": "    stale = None  # P2120; shortcut: until P2064 #2927 makes this an Operation"
  }
 ]

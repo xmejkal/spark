@@ -33,8 +33,7 @@ run exits non-zero as well. "I asked for nothing and was told everything is fine
 form of the failure this file exists to prevent, and it is exactly what an agent gets when it
 builds its command wrong — which is not hypothetical: an earlier `spark-review` skill named two
 inputs by hand and left two of the checks permanently unasked. The skill now runs
-`check_all.py --project .`, which discovers all of them; this docstring said otherwise for four
-days after that changed (audit B18, 2026-09-29). Five checks running clean will and should exit
+`check_all.py --project .`, which discovers all of them. Five checks running clean will and should exit
 0; only the all-skipped case is caught here.
 """
 
@@ -478,10 +477,10 @@ def run(inputs, ambiguous=None):
 
 
 def every_check(project=None, boards=(), circuit=None, rules=None, package=None):
-    """(the dict `check_all.py --json` prints, the inputs the checks were given after the flags' merge, the CheckedFolder),
-    for the five inputs as plain values (P804, P1255): a refusal (`tool`, `status` could-not-run, `reason`), {} and None when
-    `project` names no usable folder, else `tool`, `status`, `unmeasured`, `resolved`, `results` and, when a folder was
-    checked, `project`. `run` is the loop over the checks; this finds their inputs first. Writes nothing."""
+    """(the dict `check_all.py --json` prints, the inputs the checks were given after the flags' merge, the CheckedFolder), for the
+    five inputs as plain values (P804, P1255): a refusal (`tool`, `status` could-not-run, `reason`) when `project` names no usable
+    folder ({} and None) or the circuit is a stale build (P2120), else `tool`, `status`, `unmeasured`, `resolved`, `results` and,
+    for a folder, `project`. `run` is the loop over the checks; this finds their inputs first. Writes nothing."""
     checked, refusal = CheckedFolder.named(project)
     if refusal:
         return {"tool": "check_all", "status": COULD_NOT_RUN, "reason": refusal}, {}, None
@@ -493,8 +492,7 @@ def every_check(project=None, boards=(), circuit=None, rules=None, package=None)
     result = {"tool": "check_all", "status": verdict(results), "unmeasured": unmeasured_in(results),
               "resolved": resolved, "results": results}
     if checked:
-        # the project the build reads (P319), resolved as `loader.project_for` resolves it; null for none, never
-        # the plugin's own folder
+        # the project the build reads (P319), as `loader.project_for` resolves it; null for none, never the plugin's own folder
         result["project"] = None if loader.is_library(checked.project) else str(checked.project.resolve())
     return result, inputs, checked
 
