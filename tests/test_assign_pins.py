@@ -1378,7 +1378,9 @@ class TheAssignPinsOperationTest(unittest.TestCase):
                     os.environ.pop("SPARK_HOME") if home is None else os.environ.update(SPARK_HOME=home)
                 schematic = next(stage for stage in json.loads(spine.getvalue())["stages"] if stage["name"] == "schematic")
                 if wanted == "signal_name_unusable":
-                    self.assertEqual((exits[:2], schematic["status"]), ([1, 0], "ok"))  # the build's own `assign` does not raise it
+                    # the build's own `assign` does not raise it: this fixture's exit 1 comes from other stages, and a design that
+                    # otherwise builds exits 0 with no pins.py, the bug P2129 #3019 fixes (the PR 2 refuter's run)
+                    self.assertEqual((exits[:2], schematic["status"]), ([1, 0], "ok"))
                 else:
                     self.assertEqual((exits, schematic["status"], schematic["code"]), ([1, 1, 1], "problems", wanted))
                 envelope = json.loads(TheDocumentedInvocationTest._main(
