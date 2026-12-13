@@ -81,18 +81,17 @@ LIMITS = {"Discovery": 2, "Design": 4, "Review": 3}
 #: Every stage the gate knows (P167), in the board's order.
 STAGES = ("Idea", "Discovery", "Design", "Ready", "Build", "Review", "Done")
 #: The board's Slice of the release being built (P1838's status reads it; P1837's guard reads it too).
-RELEASE_SLICE = "v0.11 The LED on the breadboard"
-#: The cards of the release, by issue number (the PO, 2026-12-10, on #2642: D6 puts v0.11's cards on the slice; D7 names it; the
-#: list is spark-main's, then 13 cards, P1717 #2448, P1854 #2657 and P1870 #2679 among them): a closed card of an earlier release
-#: still on the slice, or a card outside the pick, is no release card. P1837 reads the same set. A card joins only by a
-#: commit that adds its number and quotes his yes.
-#: Joined on the PO's yes in spark-main's question dialog, 2026-12-11: P1872 #2685 at 07:31 Prague ("v0.11 (Recommended)"
-#: to "P1872: ... Which release?") and P1900 #2723 at 07:45 Prague ("v0.11 (Recommended)" to "Your ask is card P1900
-#: #2723 ... Which release should it go in?"), and P1901 #2725 at 07:48 Prague ("v0.11 (Recommended)" to "Which release for
-#: the shopping list?"). 16 cards.
-#: Joined on the PO's words of 2026-12-11, 13:47 ("small fixes and gaps can be created and done immediatelly if they're
-#: neede for the release") and about 15:00 ("Yes, fix them now"): P1965 #2798, P1966 #2799 and P1967 #2800. 19 cards.
-RELEASE_CARDS = frozenset({2643, 1597, 2607, 637, 75, 2287, 482, 1258, 2028, 1904, 2448, 2657, 2679, 2685, 2723, 2725, 2798, 2799, 2800})
+RELEASE_SLICE = "v0.12 The board turns"
+#: The cards of the release, by issue number. v0.11 was done on 2026-12-12 (P1854 #2657 the last). The PO's answer (d) of
+#: 2026-12-12 on #2802: "when v0.11 is done, the team moves check_backlog's freeze to v0.12 and aligns VISION and STORY_MAP
+#: with the board, in one PR for him to merge". The list is the council's frozen v0.12 (#2802, 14:59 Prague) and the cards
+#: that joined it since, by spark-coordinator's word of 2026-12-12 (delegated): 16 done 3D cards, then P2016 #2863, P2018
+#: #2865, P2032 #2885, P2033 #2886, P2037 #2894, P2038 #2895, P2039 #2896, P2047 #2905, P2051 #2911, P2052 #2914, P2053
+#: #2915 and P2054 #2917. His merge of P2054 is his yes. A closed card of an earlier release still on the slice, or a card
+#: outside the pick, is no release card. P1837 reads the same set. A card joins only by a commit that adds its number and
+#: quotes his yes. 28 cards.
+RELEASE_CARDS = frozenset({2701, 2703, 2708, 2709, 2710, 2711, 2777, 2778, 2782, 2803, 2806, 2829, 2864, 2876, 2908, 2909,
+                           2863, 2865, 2885, 2886, 2894, 2895, 2896, 2905, 2911, 2914, 2915, 2917})
 #: What problems() says of the open cards on the release's slice that the PO did not pick (P1837, #2628: the list changed
 #: on his word there: #1647 out, #2634 in, #2448 left for another project). A card joins only by a commit that adds its number and quotes his yes.
 RELEASE_HOLDS = ('the slice "%s" holds %d card(s) the PO did not pick (%s) — move each to a later slice, '
