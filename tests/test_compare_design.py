@@ -6,6 +6,7 @@ as connecting to nothing, and the finding named neither component nor pin (I10).
 """
 
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -374,3 +375,24 @@ class ASupplyNetTest(unittest.TestCase):
         self.assertIn("MOTOR6V", supplies)
         self.assertTrue({"GND", "SPEAKER_P", "SPEAKER"}.isdisjoint(supplies))
         self.assertEqual(power_rails.supply_nets(None), ())
+
+    def test_check_all_times_the_pull_up_and_says_its_voltage_is_unread(self):
+        # P1898, fails today: rules says "nothing pulls it up" and physics has no line for Sensor.SDA.
+        motor = ROOT / "tests/data/breadboard/motor"
+        elements = json.loads((motor / "dist/board/circuit.json").read_text())
+        net_id = next(e["source_net_id"] for e in elements if e.get("name") == "MOTOR6V")
+        added = circuit({"Sensor": ["SDA"], "Rpu": ["pin1", "pin2"]}, pin_to_pin=[("Sensor.SDA", "Rpu.pin1")], resistors=("Rpu",))
+        elements += json.loads(re.sub(r"source_(component|port)_(\d)", r"added_\1_\2", json.dumps(added)))
+        next(e for e in elements if e.get("name") == "Rpu")["resistance"] = 10000
+        elements.append({"type": "source_trace", "source_trace_id": "t_rpu", "connected_source_port_ids": ["added_port_1_1"],  # Rpu.pin2
+                         "connected_source_net_ids": [net_id]})
+        folder = Path(tempfile.mkdtemp())
+        (folder / "circuit.json").write_text(json.dumps(elements))
+        (folder / "rules.json").write_text(json.dumps({"i2c_buses": ["Sensor.SDA"], "physics": {
+            "i2c_hz": 400000, "i2c_bus_capacitance_pf": 100, "rails": {}}}))
+        inputs = {"circuit": str(folder / "circuit.json"), "rules": str(folder / "rules.json"), "project": str(motor)}
+        results = {c.name: c.run(inputs) for c in check.CHECKS if c.name in ("rules-vs-netlist", "physics")}
+        self.assertEqual(results["rules-vs-netlist"]["status"], "could-not-run", results)
+        self.assertEqual(results["rules-vs-netlist"]["problems"], [])
+        self.assertIn("MOTOR6V", "".join(results["rules-vs-netlist"]["unchecked"]))
+        self.assertIn("847 ns", "".join(results["physics"]["problems"]), results["physics"])
