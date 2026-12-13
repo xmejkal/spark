@@ -60,6 +60,7 @@ class ArchitectureRules(unittest.TestCase):
     test_t1_only_an_adapter_touches_the_outside = rule_test("T1")
     test_t2_no_test_file_adds_a_mock_patch = rule_test("T2")
     test_t4_code_never_branches_on_what_is_imported = rule_test("T4")
+    test_t6_no_test_file_writes_the_environment = rule_test("T6")
     test_x2_spark_holds_no_main_print_or_exit_outside_a_renderer = rule_test("X2")
     test_u1_the_leaves_import_nothing_of_spark_but_a_leaf_of_the_core = rule_test("U1")
     test_c1_a_file_name_is_unique_and_an_exception_name_ends_in_error = rule_test("C1")
@@ -212,6 +213,24 @@ class PlantedBreachesTest(unittest.TestCase):
             "    with mock.patch.dict(os.environ, {\"A\": \"1\"}):\n        pass\n"
             "    with mock.patch.dict(sys.modules, {}):\n        pass\n")})
         self.assertEqual(measure.breaches(root), {"T2:tests/test_a.py:mock.patch": 3})
+
+    def test_t6_each_form_of_a_write_of_the_environment_counts(self):
+        root = planted({
+            "tests/test_a.py": (
+                "import os\n\n\ndef test_x(self):\n    os.environ[\"A\"] = \"1\"\n    del os.environ[\"A\"]\n    os.environ.pop(\"A\", None)\n"
+                "    os.environ.update({})\n    os.environ.setdefault(\"A\", \"1\")\n    os.environ.clear()\n    os.environ.__setitem__(\"A\", \"1\")\n"
+                "    os.environ.__delitem__(\"A\")\n    os.environ.popitem()\n    os.environ[\"B\"] += \"1\"\n"
+                "    self.addCleanup(os.environ.__setitem__, \"A\", \"1\")\n"),
+            "tests/helper.py": "import os\n\nos.environ[\"TMPDIR\"] = \"x\"\n"})
+        self.assertEqual(measure.breaches(root), {"T6:tests/helper.py:os.environ": 1, "T6:tests/test_a.py:os.environ": 11})
+
+    def test_t6_a_read_a_string_a_patch_and_another_mapping_do_not_count(self):
+        root = planted({"tests/test_b.py": (
+            "import os\nfrom unittest import mock\n\nTEXT = 'os.environ[\"A\"] = 1'\n\n\n"
+            "def test_y():\n    with mock.patch.dict(os.environ, {\"A\": \"1\"}):\n        pass\n"
+            "    other = {}\n    other[\"A\"] = os.getcwd()\n    other.pop(\"A\")\n"
+            "    return os.environ.get(\"A\"), os.environ[\"A\"], os.environ.copy(), os.environ.keys\n")})
+        self.assertEqual(measure.breaches(root), {})
 
     def test_t4_a_branch_on_what_is_imported_counts_each_read_once(self):
         root = planted({"scripts/branch.py": (
@@ -625,7 +644,7 @@ class TheRecordsAreaTest(unittest.TestCase):
     `boards.py` and `tools.py`."""
     RECORDS = ROOT / "scripts" / "spark" / "records"
     #: The modules of the area so far, by the names of its page (`areas/records.md`).
-    MODULES = ["answer_operation", "board_pads", "board_records", "board_rules", "brief", "check_record", "chip_table", "deploy_record_store", "fact_needs", "folder_walk", "launcher",
+    MODULES = ["answer_operation", "board_pads", "board_records", "board_rules", "brief", "check_record", "chip_table", "deploy_record_store", "fact_needs", "folder_walk", "kept_document", "launcher",
                "missing_facts", "onboard_parts", "paths_privacy", "project_commit", "project_view", "provenance", "record_kind", "records_codes", "registered_project_store",
                "setup_report", "storage", "store", "tool_choices",
                "tool_finder", "tool_python", "versions"]
@@ -681,17 +700,17 @@ class TheRecordsAreaTest(unittest.TestCase):
 class TheSourcingAreaTest(unittest.TestCase):
     """W6-S2 (P717), W6-S3a (P720), W6-S3b (P721) and P726 PR 2: the sourcing area holds the pull-up band and the part rules in
     `scripts/spark/sourcing/part_rules.py`, the part records, the part facts, the datasheets, the drawer, the write
-    helpers, the twenty-six sourcing Operations on the core (one module each, on `part_operation.PartOperation`, in
+    helpers, the twenty-seven sourcing Operations on the core (one module each, on `part_operation.PartOperation`, in
     `sourcing_operations.OPERATIONS`), the matchers, the cost of a run and the leaf `sourcing_codes`. Its `__init__.py`
     imports nothing, and each module imports alone. Checks read the band from there, so no module imports the checks area
     for it. `scripts/` keeps the CLIs `cost.py`, `main` alone, and `parts.py`, the registry, the route, the help epilog and
     the one flag shape (P726 PR 3)."""
     SOURCING = ROOT / "scripts" / "spark" / "sourcing"
     #: The modules of the area, by the names of its page (`areas/sourcing.md`).
-    MODULES = ["brief_choices", "datasheets", "drawer", "fetch_documents", "find_documents", "find_kept", "find_passages", "import_drawer", "index_passages", "keep_file", "keep_picture",
+    MODULES = ["brief_choices", "datasheets", "drawer", "fetch_documents", "find_documents", "find_kept", "find_passages", "import_drawer", "index_passages", "keep_file", "keep_picture", "kept_model",
                "list_catalog", "list_drawer", "list_parts", "list_signals", "list_unverified", "make_picture", "mark_step", "matching", "offers", "part_facts", "part_families",
                "part_operation", "part_records", "part_rules", "passage_index", "passages", "picture_frame", "promote_record", "read_datasheet", "record_home", "resolve_sources",
-               "retriever", "run_cost", "seller_links", "set_drawer", "set_facts", "set_features", "set_function", "show_part", "sourcing_codes", "sourcing_operations",
+               "retriever", "run_cost", "seller_links", "set_drawer", "set_facts", "set_features", "set_function", "show_model", "show_part", "sourcing_codes", "sourcing_operations",
                "validate_parts", "vendor_documents", "write_answers", "write_skeleton"]
     #: `parts.py`'s own top-level names since P726 PR 3: the CLI's flag shape of `DropNeed`, the route to the Operations on
     #: the core, the help epilog and `main`. The text printer's rule is `record_kind.Answer.text_lines` and `run_cli`'s.
@@ -735,7 +754,7 @@ class TheSourcingAreaTest(unittest.TestCase):
                 "print(sorted(s.OPERATIONS)); print([op for op, cls in s.OPERATIONS.items() if cls.name != op or not issubclass(cls, Operation)])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
         self.assertEqual(run.stdout.split("\n")[:2], ["['catalog', 'drawer', 'drawer-import', 'drawer-set', 'fact-set', 'features-set', 'fetch', 'find-documents', 'find-passages', 'function-set', 'index-passages', 'keep', 'keep-picture', 'kept', "
-                                                     "'list', 'make-picture', 'picture-frame', 'promote', 'read', 'show', 'signals', 'skeleton', 'sources', 'step', 'unverified', 'validate']", "[]"], run.stderr)
+                                                     "'list', 'make-picture', 'picture-frame', 'promote', 'read', 'show', 'show-model', 'signals', 'skeleton', 'sources', 'step', 'unverified', 'validate']", "[]"], run.stderr)
 
     def test_the_first_argument_of_every_parts_operation_is_its_flag(self):
         # P726 PR 2: parts.py routes by that flag, and a PartError's subject is its value (`PartOperation.answer_refusal`)

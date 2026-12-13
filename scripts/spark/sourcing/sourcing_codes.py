@@ -82,9 +82,13 @@ NO_PICTURE = codes.Code("no_picture", "no maker gave a picture of the part that 
 NO_SUCH_FAMILY = codes.Code("no_such_family", "data/part-families.json has no family of the id asked for",
                       "parts.py --make-picture --family ID, with one of the ids listed above (data.families with --json)")
 
+#: show_model (P2037 #2894): the check of a kept 3D model (`kept_model`) refused it; the sentence names the rule.
+MODEL_REFUSED = codes.Code("model_refused", "the record's kept 3D model or its seat breaks a rule of the check: the sentence names it",
+                     "the builder writes the model and its seat again, then parts.py --show-model PART --project . says why")
+
 #: Each code and the one sentence that says what it means.
 CODES = {code: code.meaning for code in (
     NO_SUCH_PART, LIBRARY_RECORD, OTHER_PROJECT_RECORD, PART_CONTRACT_BROKEN, PROMOTION_WOULD_OVERWRITE, STEP_LINE_BROKEN, NO_STEP_MARKED, STEP_WITHOUT_SESSION,
     NO_TRANSCRIPT, TRANSCRIPT_UNREADABLE, TRANSCRIPT_ENDS_EARLY, UNKNOWN_MATCHER, NO_SKU, NO_DOCUMENT_LIST, MORE_DOCUMENTS,
-    NO_VENDOR_FINDER, NO_TOP_VIEW, NO_DIMENSION_DRAWING, NO_PASSAGE_INDEX, PASSAGE_INDEX_OLDER, NO_FTS5, NO_PICTURE, NO_SUCH_FAMILY)}
+    NO_VENDOR_FINDER, NO_TOP_VIEW, NO_DIMENSION_DRAWING, NO_PASSAGE_INDEX, PASSAGE_INDEX_OLDER, NO_FTS5, NO_PICTURE, NO_SUCH_FAMILY, MODEL_REFUSED)}
 # --- end MVP ---

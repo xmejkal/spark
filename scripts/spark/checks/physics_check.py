@@ -377,9 +377,9 @@ def volts_in(value):
         return None
 
 
-def check_i2c_rise_time(board, buses, bus_hz, capacitance_pf):
-    """Can the pull-up actually pull the bus up in the time the bus speed allows? A pull-up is a resistor with an end on a
-    power net (`rules_check.pull_ups_on`), so a series resistor does not count."""
+def check_i2c_rise_time(board, buses, bus_hz, capacitance_pf, supply_nets=()):
+    """Can the pull-up actually pull the bus up in the time the bus speed allows? A pull-up is a resistor whose far end is on a
+    power net (`Netlist.power_nets`, `rules_check.pull_ups_on`), so a series resistor does not count."""
     findings = []
     limit_ns = I2C_MAX_RISE_NS.get(bus_hz)
     if limit_ns is None:
@@ -387,7 +387,7 @@ def check_i2c_rise_time(board, buses, bus_hz, capacitance_pf):
                         "no rise-time limit known for %g Hz" % bus_hz, severity="could-not-run")]
 
     for line in buses:
-        pullups = rules_check.pull_ups_on(board, rules_check.nets_for_line(board, line))  # P122: `Component.PIN` too
+        pullups = rules_check.pull_ups_on(board, rules_check.nets_for_line(board, line), supply_nets)  # P122: `Component.PIN` too
         if not pullups:
             continue
         unusable = [name for name, ohms in pullups
@@ -413,7 +413,7 @@ def check_i2c_rise_time(board, buses, bus_hz, capacitance_pf):
     return findings
 
 
-def check_i2c_bus(board, buses, physics):
+def check_i2c_bus(board, buses, physics, supply_nets=()):
     """The I2C bus the rules name, or one that its net names show: the rise time, or what it waits for (P1981)."""
     hertz = physics.get("i2c_hz")
     findings = []
@@ -426,7 +426,7 @@ def check_i2c_bus(board, buses, physics):
     waits_for = [name for name, value in (("physics.i2c_hz", hertz), ("physics.i2c_bus_capacitance_pf", capacitance))
                  if value is None or (name == "physics.i2c_hz" and not value)]
     if buses and not waits_for:
-        findings += check_i2c_rise_time(board, buses, hertz, capacitance)
+        findings += check_i2c_rise_time(board, buses, hertz, capacitance, supply_nets)
     elif buses:
         asks = {"physics.i2c_hz": "decide the bus speed with the person now",
                 "physics.i2c_bus_capacitance_pf": "find the bus capacitance (the bus parts' datasheets and the wiring)"}
@@ -469,7 +469,7 @@ def check_what_no_rule_examined(signals, i2c_buses=()):
                             severity=NOT_EXAMINED) for signal in signals or () if "adc" in (signal.get("needs") or ())]
 
 
-def run(circuit, rules, loads=None, signals=None):
+def run(circuit, rules, loads=None, signals=None, supply_nets=()):
     """
     Every physics rule, and an honest answer about the ones that could not run.
 
@@ -510,7 +510,7 @@ def run(circuit, rules, loads=None, signals=None):
                 "and leaves the numbers null, which is where they have stayed.",
             severity="could-not-run"))
 
-    findings += check_i2c_bus(board, rules.get("i2c_buses"), physics)
+    findings += check_i2c_bus(board, rules.get("i2c_buses"), physics, supply_nets)
     return findings + check_what_no_rule_examined(signals, rules.get("i2c_buses"))
 
 
