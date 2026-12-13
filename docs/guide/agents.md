@@ -167,7 +167,7 @@ skill: its design-reviewer agents, then its last step, the fabrication gate.
   - a design-rule check, then a person's look at the layout. The check:
 
 ```sh
-npx --no tsci export board.tsx -f kicad_pcb -o board.kicad_pcb
+npx --no tsci export "$PWD/dist/board/circuit.json" -f kicad_pcb -o "$PWD/board.kicad_pcb"
 kicad-cli pcb drc --exit-code-violations --format json -o drc.json board.kicad_pcb
 ```
 

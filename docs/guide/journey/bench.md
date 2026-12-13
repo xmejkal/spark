@@ -194,4 +194,4 @@ The `spark-reverse-engineer` skill writes a bench protocol, but for a board reve
 
 `look.py --json` and `deploy.py --json` print one envelope for Claude. It holds the token, the stops, the stage, the
 yes and the next step for you ([P213](https://github.com/xmejkal/spark/issues/192)). On 2026-11-22 a breadboard wired from
-its sheet ran an e-paper clock, with no simulation ([P934](https://github.com/xmejkal/spark/issues/1323)). spark's hardware step is [P79](https://github.com/xmejkal/spark/issues/16).
+its sheet ran an e-paper clock, with no simulation ([P934](https://github.com/xmejkal/spark/issues/1323)). The PCB after the breadboard is the epic [P2066](https://github.com/xmejkal/spark/issues/2930).

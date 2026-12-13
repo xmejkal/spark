@@ -31,7 +31,7 @@ and its traces are not sized for current until each rail's current is stated. Wh
    export ran here; `kicad-cli` was not installed, so the check did not:
 
 ```sh
-npx --no tsci export board.tsx -f kicad_pcb -o board.kicad_pcb
+npx --no tsci export "$PWD/dist/board/circuit.json" -f kicad_pcb -o "$PWD/board.kicad_pcb"
 ```
 
 <!-- output: run 2026-10-06, spark 0.6.0 -->
@@ -40,10 +40,10 @@ Exported to board.kicad_pcb!
 ```
 
 7. **Have a person look at the layout.**
-8. **The fab package:**
+8. **The fab package,** from the last build (the run below exported `board.tsx`, which needs react: [P2074](https://github.com/xmejkal/spark/issues/2939)):
 
 ```sh
-npx --no tsci export board.tsx -f gerbers -o board-gerbers.zip
+npx --no tsci export "$PWD/dist/board/circuit.json" -f gerbers -o "$PWD/board-gerbers.zip"
 ```
 
 <!-- output: run 2026-10-06, spark 0.6.0 -->

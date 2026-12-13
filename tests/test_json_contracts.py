@@ -732,9 +732,9 @@ class EveryCodeHoldsItsFixTest(unittest.TestCase):
         "header_not_kept":
             "make the folder that holds the file the sentence names writable, then run again",
         "no_package":
-            "in the project folder, give the path of the fab package, or export one with `npx --no tsci export board.tsx -f gerbers -o board-gerbers.zip`",
+            "in the project folder, give the path of the fab package, or export one with `npx --no tsci export \"$PWD/dist/board/circuit.json\" -f gerbers -o \"$PWD/board-gerbers.zip\"`",
         "no_bom_in_package":
-            "in the project folder, export the package again with `npx --no tsci export board.tsx -f gerbers -o board-gerbers.zip`, which writes bom.csv",
+            "in the project folder, export the package again with `npx --no tsci export \"$PWD/dist/board/circuit.json\" -f gerbers -o \"$PWD/board-gerbers.zip\"`, which writes bom.csv",
     }
 
     def test_the_checks_codes_hold_the_fix_the_po_read(self):
