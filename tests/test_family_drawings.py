@@ -72,6 +72,9 @@ class TheAxialResistorDrawingTest(unittest.TestCase):
         self.assertEqual([element.get("fill") for element in rects(drawn("4700")[2])[1:]],
                          ["#ffff00", "#cc99ff", "#ff0000", "#ffcc99"])
 
+    def test_a_value_with_a_k_suffix_gets_the_bands_of_its_ohms_as_in_3d_P2052(self):
+        self.assertEqual(drawn("4.7k")[0], drawn("4700")[0])
+
     def test_a_value_the_code_cannot_hold_raises(self):
         with self.assertRaises(ValueError) as raised:
             family_drawings.AxialResistorDrawing().svg(FAMILY, {"ohms": "332"})
