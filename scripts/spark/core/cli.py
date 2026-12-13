@@ -289,14 +289,14 @@ def parser_for(text, operation):
         if argument.group and argument.group not in groups:
             groups[argument.group] = parser.add_mutually_exclusive_group()
         target = groups[argument.group] if argument.group else parser
+        shown = argparse.SUPPRESS if argument.screen_only else argument.help
         if argument.kind is bool:
-            target.add_argument(*argument.flags, dest=argument.dest, action="store_true", required=argument.required,
-                                help=argparse.SUPPRESS if argument.screen_only else argument.help)
+            target.add_argument(*argument.flags, dest=argument.dest, action="store_true", help=shown, required=argument.required)
         else:
             counted = {key: value for key, value in (("nargs", argument.nargs), ("metavar", argument.metavar)) if value is not None}
             counted.update({"action": "append"} if argument.repeats else {})
             named = {} if not argument.flags[0].startswith("-") else {"dest": argument.dest, "required": argument.required}
-            target.add_argument(*argument.flags, type=argument.kind, default=argument.default, help=argument.help,
+            target.add_argument(*argument.flags, type=argument.kind, default=argument.default, help=shown,
                                 choices=argument.choices, **named, **counted)
     return parser
 

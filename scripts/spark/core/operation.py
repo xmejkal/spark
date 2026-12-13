@@ -235,8 +235,8 @@ class Operation:
     def input_schema(self):
         """The JSON Schema of `run`'s values, an MCP tool's `inputSchema` (P605): a property per Argument but `json`,
         which is the frontend's, and `required` lists the dests the person must give (left out when none, as draft 4 asks). A
-        group of arguments that exclude each other is not in it yet."""
-        shown = [argument for argument in self.arguments if argument.dest != JSON_DEST]
+        group of arguments that exclude each other is not in it yet. A `screen_only` argument is not in it: a screen's tool presets it."""
+        shown = [argument for argument in self.arguments if argument.dest != JSON_DEST and not argument.screen_only]
         schema = {"type": "object", "properties": {argument.dest: _argument_schema(argument) for argument in shown},
                   "additionalProperties": False}
         required = [argument.dest for argument in shown if argument.required]

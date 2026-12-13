@@ -116,7 +116,7 @@ How to read this page:
   - Summary: one part's picture from spark's picture makers, an SVG in mm. It reads the record (PART) or the family (--family). It holds the pins to the holes as the build does. It writes nothing
 - `op:show-model`
   - Effects: none, it only reads. Data keys: record, sha256, bytes, triangles, seat, not_verified, made_by, credit, written, base64.
-  - Summary: the kept 3D model of a board or part of the project, after its check: sha256, bytes, triangles, seat and what is not verified (the model, never its bytes)
+  - Summary: the kept 3D model of a board or part of the project, after its check: sha256, bytes, triangles, seat and what is not verified (never its content). With --write-model it also writes the model's file
 - `op:read`
   - Effects: none, it only reads. Data keys: facts, pages_read.
   - Summary: read a datasheet page by page and stop where every --want fact is on a table row

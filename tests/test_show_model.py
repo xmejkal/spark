@@ -93,8 +93,20 @@ class TheShowModelTest(unittest.TestCase):
         from spark.sourcing.show_model import ShowModel as Operation
         os.environ["SPARK_HOME"] = self.home
         self.addCleanup(os.environ.pop, "SPARK_HOME", None)
-        answer = Operation().build_answer(part_id="xiao", project=self.project, file=None, dry_run=False, answer_base64=True)
+        answer = Operation().build_answer(part_id="xiao", project=self.project, output=None, dry_run=False, answer_base64=True)
         self.assertEqual(base64.b64decode(answer.data["base64"]), self.data)
+
+    def test_the_text_shows_the_credit_and_a_failed_write_names_the_file_the_person_gave(self):
+        run = self.parts("--show-model", "xiao", "--project", ".")
+        self.assertIn("made up for the tests", run.stdout)
+        said, code = self.json("--show-model", "xiao", "--project", ".", "--write-model", "nodir/x.glb")
+        sentence = said["unchecked"][0]["sentence"]
+        self.assertEqual((code, said["unchecked"][0]["code"]), (2, "file_refused"))
+        self.assertIn("nodir/x.glb", sentence)
+        self.assertNotIn(".part", sentence)
+
+    def test_the_listing_says_that_it_writes_a_file_with_write_model(self):
+        self.assertIn("--write-model", self.parts("--describe").stdout.split("--show-model")[1].split("\n")[0])
 
     def test_an_unknown_part_a_refused_model_and_the_library_record_are_refused_with_their_codes(self):
         said, code = self.json("--show-model", "no-such-board", "--project", ".")
@@ -108,17 +120,18 @@ class TheShowModelTest(unittest.TestCase):
 
     def test_the_effects_are_reads_alone_and_with_a_file_writes_too(self):
         operation = ShowModel()
-        self.assertEqual(operation.effects_of({"file": None, "dry_run": False}), (READS,))
-        self.assertEqual(operation.effects_of({"file": "o.glb", "dry_run": True}), (READS,))
-        self.assertEqual(operation.effects_of({"file": "o.glb", "dry_run": False}), (READS, WRITES))
+        self.assertEqual(operation.effects_of({"output": None, "dry_run": False}), (READS,))
+        self.assertEqual(operation.effects_of({"output": "o.glb", "dry_run": True}), (READS,))
+        self.assertEqual(operation.effects_of({"output": "o.glb", "dry_run": False}), (READS, WRITES))
 
-    def test_the_mcp_policy_refuses_a_file_outside_the_project_and_takes_one_inside(self):
+    def test_the_mcp_policy_takes_a_glb_of_the_project_and_refuses_a_record_or_a_file_outside(self):
         sys.path.insert(0, str(ROOT / "servers" / "mcp"))
         from spark_mcp.policy import McpRunPolicy
         (self.project / "requirements.json").write_text("{}", encoding="utf-8")
-        outside, inside = (McpRunPolicy._inside_project_refusal(ShowModel(), {"project": str(self.project), "file": file}) for file in ("/tmp/out.glb", "model.glb"))
-        self.assertIn("not inside the project", outside.sentence)
-        self.assertIsNone(inside)
+        refused = [McpRunPolicy._inside_project_refusal(ShowModel(), {"project": str(self.project), "output": output})
+                   for output in ("/tmp/out.glb", "requirements.json", "boards/xiao.json", "boards/xiao.glb", "../x.glb", "model.glb")]
+        self.assertEqual([item is None for item in refused], [False, False, False, False, False, True])
+        self.assertIn("not inside the project", refused[0].sentence)
 
 
 if __name__ == "__main__":

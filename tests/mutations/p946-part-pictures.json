@@ -1,7 +1,6 @@
 [
  {"file": "scripts/spark/breadboard/picture_makers.py", "name": "P946: the chain gives the last candidate, not the first", "find": "            return MadePictureResult(made, tuple(declines))", "replace": "            declines.append(made)\n            continue"},
  {"file": "scripts/spark/breadboard/picture_makers.py", "name": "P946: the chain sorts its makers by name", "find": "        self.makers = list(makers)", "replace": "        self.makers = sorted(makers, key=lambda maker: maker.NAME)"},
- {"file": "scripts/spark/records/kept_file.py", "name": "P946: the stored maker skips the sha256 compare (now kept_file.read's)", "find": "        if hashlib.sha256(data).hexdigest() == entry[\"sha256\"]:", "replace": "        if True:"},
  {"file": "scripts/spark/breadboard/picture_check.py", "name": "P946: the viewBox tolerance is 1 mm", "find": "VIEW_BOX_TOLERANCE_MM = 0.1", "replace": "VIEW_BOX_TOLERANCE_MM = 1.0"},
  {"file": "scripts/spark/breadboard/picture_check.py", "name": "P946: an image takes any href", "find": "                if name != \"href\" or tag != \"image\" or not is_embedded_jpeg(value):", "replace": "                if name != \"href\" or tag != \"image\":"},
  {"file": "scripts/spark/breadboard/picture_check.py", "name": "P946: the APP1 search is skipped", "find": "        if raw[at + 1] == 0xE1:", "replace": "        if False:"},

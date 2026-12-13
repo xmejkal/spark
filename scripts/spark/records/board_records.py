@@ -16,7 +16,6 @@ nobody has verified, and it is better to say so than to either block that work o
 unverified footprint reach a gerber.
 """
 
-import hashlib
 import json
 import re
 from dataclasses import dataclass
@@ -24,6 +23,7 @@ from typing import Optional
 from pathlib import Path
 from spark.records import board_rules
 from spark.records import chip_table
+from spark.records import kept_document
 from spark.records import record_kind
 from spark.records import records_codes
 from spark.records import store
@@ -397,7 +397,6 @@ WOKWI_DEFINITION = "wokwi-board"
 
 _COMMENT = re.compile(r"/\*.*?\*/", re.S)
 _GPIO = re.compile(r"GPIO([0-9]+)")
-_SHA256 = re.compile(r"[0-9a-f]{64}")
 
 
 #: The component of a limit about the board's own GPIOs as a whole, and the sentences for a definition spark could not
@@ -438,18 +437,6 @@ class SimulatedPart:
         return self.why_not_read() or "the Wokwi definition of %s has no pin on GPIO%d" % (self.board_id, gpio)
 
 
-def names_a_kept_file(entry):
-    """
-    True when a `documents` entry is a table whose `sha256` is 64 lowercase hex characters and whose `file` is a plain
-    name (`store.file_name_problem`, and no backslash and no `..`): the only entries that name a place under the store's
-    `sources`. Any other would be joined into a path that leaves it (an absolute `sha256`) or opens something else.
-    """
-    if not isinstance(entry, dict) or not isinstance(entry.get("sha256"), str) or not isinstance(entry.get("file"), str):
-        return False
-    name = entry["file"]
-    return bool(_SHA256.fullmatch(entry["sha256"])) and not store.file_name_problem(name) and "\\" not in name and ".." not in name
-
-
 def read_simulated_part(board):
     """
     The board's Wokwi definition, kept in the store under the sha256 its record names, as a SimulatedPart. Never None,
@@ -466,13 +453,10 @@ def read_simulated_part(board):
     if not isinstance(documents, dict) or WOKWI_DEFINITION not in documents:
         return SimulatedPart(outcomes.NONE_RECORDED, board_id)
     not_kept = SimulatedPart(outcomes.NOT_CHECKED, board_id, why=WHY_NOT_KEPT)
-    entry = documents[WOKWI_DEFINITION]
-    if not names_a_kept_file(entry):
+    payload, _ = kept_document.read(documents, WOKWI_DEFINITION, (lambda: store.place("sources"),))
+    if payload is None:
         return not_kept
     try:
-        payload = (store.place("sources") / entry["sha256"] / entry["file"]).read_bytes()
-        if hashlib.sha256(payload).hexdigest() != entry["sha256"]:
-            return not_kept
         text = payload.decode("utf-8", "replace")
         try:
             definition = json.loads(text)

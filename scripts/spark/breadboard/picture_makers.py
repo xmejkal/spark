@@ -32,7 +32,7 @@ from spark.breadboard.part_captions import PartCaption
 from spark.breadboard.picture_check import PictureCheck
 from spark.breadboard.picture_transform import PictureTransform
 from spark.layout import surface_record
-from spark.records import kept_file, record_kind, store
+from spark.records import kept_document, record_kind, store
 from spark.sourcing import part_families
 
 #: Value: what a maker uses to run: the tools.json entries it calls, the inputs it reads (words), the cost of one run
@@ -139,7 +139,7 @@ class StoredPictureMaker(PartPictureMaker):
             return Decline(self.NAME, "no kept picture for %s" % request.view, (
                 "pictures.%s: parts.py --keep-picture FILE --part %s --made-by WORD --likeness near --credit LINE --project ." % (request.view, record.get("id")),))
         documents = record.get("documents") if isinstance(record.get("documents"), dict) else {}
-        data, why = kept_file.read(documents, block.get("document"), (lambda: store.place("sources"), lambda: self.spark_sources))
+        data, why = kept_document.read(documents, block.get("document"), (lambda: store.place("sources"), lambda: self.spark_sources))
         if data is None:
             return Decline(self.NAME, why, ())
         problems = PictureCheck(request.shape).problems(data) if request.shape else []
