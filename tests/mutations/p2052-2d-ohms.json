@@ -1,8 +1,8 @@
 [
  {
   "file": "scripts/spark/breadboard/family_drawings.py",
-  "name": "P2052: the 2D resistor passes its raw value to the code, so \"4.7k\" raises (test_family_drawings: \"4.7k\" draws as \"4700\")",
-  "find": "code.bands(part_families.ohms_of(ohms))",
-  "replace": "code.bands(ohms)"
+  "name": "P2052: the 2D resistor reads its raw value, so \"4.7k\" raises (test_family_drawings: \"4.7k\" draws as \"4700\")",
+  "find": "ohms = part_families.ohms_of((parameters or {}).get(\"ohms\"))",
+  "replace": "ohms = (parameters or {}).get(\"ohms\")"
  }
 ]
