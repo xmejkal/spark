@@ -6,6 +6,7 @@ and the engine's runner. The codes and the limit are literals here, as in test_c
 """
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -13,6 +14,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
@@ -169,6 +171,41 @@ class TheEngineRunsWithTheRunnerItIsGivenTest(unittest.TestCase):
         self.assertIs(engine.found_from(ROOT), engine)
         self.assertIs(board_engine.TscircuitEngine(None, runner=runner)._runner, runner)
 
+
+
+class TheBuildsChildrenGetOnlyTheirVariablesTest(unittest.TestCase):
+    """P1784: every program that spark starts gets only the variables it needs, the build's too."""
+
+    def test_a_limited_run_gives_a_real_child_only_the_child_variables(self):
+        names = [sys.executable, "-c", "import json, os; print(json.dumps(sorted(os.environ)))"]
+        with mock.patch.dict(os.environ, SPARK_MCP_TOKEN="t", ANTHROPIC_API_KEY="k"):
+            seen = set(json.loads(board_engine.LimitedRun()(names, capture_output=True, text=True).stdout))
+        self.assertIn("PATH", seen)
+        self.assertFalse(seen & {"SPARK_MCP_TOKEN", "ANTHROPIC_API_KEY"}, seen)
+
+    def test_the_engine_s_version_asks_with_only_the_child_variables(self):
+        envs = []
+
+        def recording(command, **named):
+            envs.append(named["env"])
+            return subprocess.CompletedProcess(command, 0, "1.0\n", "")
+        with mock.patch.dict(os.environ, SPARK_MCP_TOKEN="t"):
+            board_engine.TscircuitEngine(Path("/x/tsci"), runner=recording).version()
+        self.assertIn("PATH", set(envs[0]))
+        self.assertNotIn("SPARK_MCP_TOKEN", set(envs[0]))
+
+    def test_the_converter_gets_its_board_file_and_no_other_variable(self):
+        envs = []
+        project = Path(tempfile.mkdtemp())
+        (project / ".spark").mkdir()
+        (project / ".spark" / "tools.json").write_text(json.dumps(a_converter_shim(project, {})))
+        sim_dir = project / "work" / "sim"
+        sim_dir.mkdir(parents=True)
+        with mock.patch.dict(os.environ, SPARK_MCP_TOKEN="t"):
+            board_engine.convert(project, None, ["--circuit", "c.json"], sim_dir,
+                                 lambda command, **named: envs.append(named["env"]) or subprocess.CompletedProcess(command, 1, "", ""))
+        self.assertIn("SPARK_BOARD_JSON", set(envs[0]))
+        self.assertNotIn("SPARK_MCP_TOKEN", set(envs[0]))
 
 
 class AnEngineBuildPastItsLimitKeepsTheStagesBeforeItTest(unittest.TestCase):

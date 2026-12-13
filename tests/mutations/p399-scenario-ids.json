@@ -32,8 +32,8 @@
  {
   "file": "scripts/spark/firmware/scenario_run.py",
   "name": "what could not be compared is never printed",
-  "find": "        said = self.not_checked()\n",
-  "replace": "        said = []\n"
+  "find": "        said = self.not_checked() + ",
+  "replace": "        said = [] + "
  },
  {
   "file": "scripts/spark/firmware/scenario_steps.py",

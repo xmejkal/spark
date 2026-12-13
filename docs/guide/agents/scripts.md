@@ -53,6 +53,7 @@ the `[????]` rows. An `[ok  ]` row of a Python tool names the Python that runs i
   comes from npm or Homebrew.
 - **Node, for the simulation stage,** plus `wokwi-cli` to compile any chip that has no up-to-date binary. That compile
   runs locally and spends no Wokwi minutes ([`commands/build.md`](../../../commands/build.md)).
+- **Only the variables a program needs** ([P1784](https://github.com/xmejkal/spark/issues/2536)): the list and `SPARK_PASS_ENV` are in [the MCP server's README](../../../servers/mcp/README.md).
 - **For the rest:**
   - pdftotext, for `parts.py --read`, the datasheet-reader's step;
   - curl, which `tools.py --install` runs for every download;

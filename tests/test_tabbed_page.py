@@ -5,6 +5,7 @@ The page (P271, #307): page.html, the breadboard, schematic and PCB in three tab
 """
 
 import base64
+import os
 import re
 import shutil
 import subprocess
@@ -106,6 +107,16 @@ class TscircuitExportTest(unittest.TestCase):
     def test_a_timeout_says_so(self):
         result = self.run_with(side_effect=subprocess.TimeoutExpired("tsci", 60))
         self.assertEqual("tsci export -f pcb-svg took over 60 s", result.why_missing)
+
+    def test_the_export_child_gets_only_the_child_variables_P1784(self):
+        with tempfile.TemporaryDirectory() as scratch:
+            tsci = Path(scratch) / "tsci"
+            tsci.write_text('#!/bin/sh\nprintf "<svg>%s</svg>" "$(env | cut -d= -f1 | tr \'\\n\' \' \')" > "$6"\n')
+            tsci.chmod(0o755)
+            with mock.patch.dict(os.environ, SPARK_MCP_TOKEN="t"):
+                result = TscircuitExport(str(tsci)).export_svg(Path(scratch) / "circuit.json", "pcb-svg")
+        self.assertIn(" PATH ", " " + result.svg[5:-6])
+        self.assertNotIn("SPARK_MCP_TOKEN", result.svg)
 
     @slow("the real tsci exports a circuit to SVG, 1 test, 2.4 s on 2026-10-26")
     @unittest.skipUnless(shutil.which("tsci"), "tsci is not installed")
