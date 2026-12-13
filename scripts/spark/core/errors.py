@@ -54,3 +54,9 @@ def permission_denied(error):
     path = denied_path(error.filename)
     return SparkError("spark has no permission to open %s", path, code=PERMISSION_DENIED, fix=PERMISSION_DENIED.fix % printable(str(path)))
 # --- end MVP ---
+
+
+def refusal_line(refused):
+    """The diagnostics line of a refusal that a view prints no finding for: the sentence, the code and the fix, masked as
+    any line (P913, P671)."""
+    return "%s (%s); fix: %s" % (printable(str(refused)), refused.code, printable(refused.fix))
