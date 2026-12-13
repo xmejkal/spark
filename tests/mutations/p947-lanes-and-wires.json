@@ -17,6 +17,6 @@
  {"file": "scripts/spark/sourcing/drawer.py", "name": "P947: --fact-set does not write short_name", "find": "SHEET_KEYS = (\"legs\", \"host_requirements\", \"short_name\")", "replace": "SHEET_KEYS = (\"legs\", \"host_requirements\")"},
  {"file": "scripts/spark/sourcing/drawer.py", "name": "P947: a blank short_name is taken", "find": "    if \"short_name\" in values and not _words(values[\"short_name\"]):", "replace": "    if False:"},
  {"file": "scripts/spark/sourcing/part_records.py", "name": "P947: a module's header_order is taken", "find": "    problems += [HEADER_ORDER_RULE] if \"header_order\" in physical else []", "replace": "    problems += []"},
- {"file": "scripts/spark/design/circuit_ends.py", "name": "P947 review: an amplifier's speaker output is power", "find": "    if entry is None or (entry.get(\"polarity\") and power_rails.net_for(entry) in made):", "replace": "    if entry is None:"},
+ {"file": "scripts/spark/design/circuit_ends.py", "name": "P947 review: an amplifier's speaker output is power", "find": "    if entry is None or (power_rails.is_pair_side(entry) and power_rails.net_for(entry) in made):", "replace": "    if entry is None:"},
  {"file": "scripts/spark/breadboard/wire_routing.py", "name": "P947 review: two legs may share a column", "find": " and not self._runs_along(jumper, y, legs)]", "replace": "]"}
 ]

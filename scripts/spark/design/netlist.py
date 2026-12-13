@@ -85,8 +85,14 @@ class Netlist:
         """Every net's name, for a rule that asks whether a thing exists before asking about it."""
         return [net.get("name") for net in self.nets.values() if net.get("name")]
 
-    def power_nets(self):
-        return {net_id for net_id, net in self.nets.items() if net.get("is_power")}
+    def power_nets(self, supply_nets=()):
+        """
+        Ids of the nets that supply: tscircuit's `is_power`, or a name in `supply_nets` (an iterable of net names, from the
+        part records: `power_rails.supply_nets`) that it does not flag as ground. tscircuit's guess leaves MOTOR6V unflagged (P1898).
+        """
+        named = set(supply_nets)
+        return {net_id for net_id, net in self.nets.items()
+                if net.get("is_power") or (net.get("name") in named and not net.get("is_ground"))}
 
     @staticmethod
     def names_of(port):
