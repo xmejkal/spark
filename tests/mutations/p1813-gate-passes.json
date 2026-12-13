@@ -7,7 +7,7 @@
  },
  {
   "file": "tools/check_commit.py",
-  "name": "P1813 cap-dropped: a failure that quotes a tool skip line is counted (test_suite_runs.ATestThatCouldNotRunForAMissingToolIsNotAPassTest.test_a_failure_that_quotes_a_tool_skip_line_counts_none)",
+  "name": "P1813 cap-dropped: a green test that prints a skip line is counted (test_suite_runs.ATestThatCouldNotRunForAMissingToolIsNotAPassTest.test_a_green_test_that_prints_a_skip_line_is_not_a_skip)",
   "find": "skips_with(TOOL_MISSING, suite.stderr)[:skipped_in_all]",
   "replace": "skips_with(TOOL_MISSING, suite.stderr)"
  },
@@ -26,13 +26,13 @@
  {
   "file": "tools/check_commit.py",
   "name": "P1813 story-unchecked-ignored: the story and quick run exit 0 with a tool skip (test_check_commit.ATestThatCouldNotRunStopsTheGateTest.test_the_quick_and_the_story_run_print_the_lines_and_exit_2)",
-  "find": "bool(left), unchecked=left is None or bool(unchecked))]",
+  "find": "bool(left), unchecked=left is None or bool(could_not_run))]",
   "replace": "bool(left), unchecked=left is None)]"
  },
  {
   "file": "tools/check_commit.py",
   "name": "P1813 fast-unchecked-ignored: the fast checks exit 0 with a tool skip (test_check_commit.TheFastChecksComeFirstTest.test_a_fast_check_that_could_not_run_stops_the_gate_before_the_story_run)",
-  "find": "fast_left is None or bool(fast_unchecked))]",
+  "find": "fast_left is None or bool(fast_could_not_run))]",
   "replace": "fast_left is None)]"
  },
  {
@@ -58,5 +58,17 @@
   "name": "P1813 bare-skip-line-dropped: a skip in setUpClass or setUpModule is not counted (test_suite_runs.ATestThatCouldNotRunForAMissingToolIsNotAPassTest.test_a_skip_in_set_up_class_and_in_set_up_module_is_counted)",
   "find": "(?:^| \\.\\.\\. )skipped",
   "replace": "\\ \\.\\.\\. skipped"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1813 failure-block-not-cut: a failure that quotes a tool skip line is counted when the run has a skip of its own (test_suite_runs.ATestThatCouldNotRunForAMissingToolIsNotAPassTest.test_a_failure_that_quotes_a_tool_skip_line_counts_none)",
+  "find": "before = FAILURE_BLOCK.split(said, maxsplit=1)[0]",
+  "replace": "before = said"
+ },
+ {
+  "file": "tools/check_commit.py",
+  "name": "P1813 first-ran-line: a Ran line that a test printed is the verdict (test_suite_runs.ATestThatCouldNotRunForAMissingToolIsNotAPassTest.test_a_green_test_that_prints_a_ran_line_does_not_make_the_run_one_of_no_test)",
+  "find": "ran_at = max((at for at, line in enumerate(said) if line.startswith(\"Ran \")), default=None)",
+  "replace": "ran_at = min((at for at, line in enumerate(said) if line.startswith(\"Ran \")), default=None)"
  }
 ]

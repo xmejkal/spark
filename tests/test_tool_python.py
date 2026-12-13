@@ -77,8 +77,8 @@ class TheVenvTest(unittest.TestCase):
         try:
             subprocess.run([sys.executable, "-m", "venv", "--without-pip", str(cls.root / "venv")], check=True,
                            capture_output=True)
-        except (OSError, subprocess.CalledProcessError) as cannot:
-            raise unittest.SkipTest(tool_missing("the venv module", "python3 -m venv failed here: %s" % cannot))
+        except (OSError, subprocess.CalledProcessError):
+            raise unittest.SkipTest(tool_missing("the venv module", "brew install python"))
         cls.python = str(cls.root / "venv" / "bin" / "python3")
         site = next((cls.root / "venv" / "lib").glob("python*/site-packages"))
         cls.site = site

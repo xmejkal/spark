@@ -921,7 +921,7 @@ class TheFastChecksComeFirstTest(unittest.TestCase):
     RED = "import unittest\nclass T(unittest.TestCase):\n    def test_lint(self): self.fail('ruff found one')\n"
     LEFT = ("import tempfile, unittest\nclass T(unittest.TestCase):\n"
             "    def test_lint(self): tempfile.mkstemp(prefix='left-')\n")
-    SKIPPED = "import unittest\nclass T(unittest.TestCase):\n    @unittest.skip('no ruff')\n    def test_lint(self): pass\n"
+    SKIPPED = "import unittest\nclass T(unittest.TestCase):\n    @unittest.skip('no symlinks here')\n    def test_lint(self): pass\n"
 
     def gate(self, files, *, full=False, measuring=None):
         """(exit code, what it printed, the steps kept) for a branch that adds `files` to TheStoryRunTest.MAIN."""

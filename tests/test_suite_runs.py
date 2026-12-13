@@ -220,9 +220,9 @@ class TheQuickRunAndTheFullRunSayWhatTheyRanTest(unittest.TestCase):
 #: Three tests that could not run for a missing tool (two for node, one for pdftotext), and one that ran.
 TOOL_SKIPS = ("import os, sys, unittest\nsys.path.insert(0, os.path.dirname(__file__))\nfrom suite_runs import needs_tool\n\n\n"
               "class N(unittest.TestCase):\n"
-              "    @needs_tool(None, 'node')\n    def test_n1(self): pass\n"
-              "    @needs_tool(None, 'node')\n    def test_n2(self): pass\n"
-              "    @needs_tool(None, 'pdftotext')\n    def test_p(self): pass\n"
+              "    @needs_tool(None, 'node', '/spark:setup add node')\n    def test_n1(self): pass\n"
+              "    @needs_tool(None, 'node', '/spark:setup add node')\n    def test_n2(self): pass\n"
+              "    @needs_tool(None, 'pdftotext', '/spark:setup add pdftotext')\n    def test_p(self): pass\n"
               "    def test_ran(self): pass\n")
 
 
@@ -246,7 +246,7 @@ class ATestThatCouldNotRunForAMissingToolIsNotAPassTest(unittest.TestCase):
     def test_a_story_run_and_the_fast_checks_count_them_too(self):
         tree = tiny_tree({"tests/test_n.py": TOOL_SKIPS})
         story = check_commit.story_tests.StoryTests(("test_n",), check_commit.story_tests.CHOSEN, None, 10)
-        self.assertEqual(check_commit.measure(tree, story=story)[4], self.said("story run"))
+        self.assertEqual(check_commit.measure(tree, story=story).could_not_run, self.said("story run"))
         self.assertEqual(check_commit.measure(tree, story=story, tests=("test_n",))[4], self.said("fast checks"))
 
     def test_a_plain_skip_and_a_slow_skip_are_not_tool_skips(self):
@@ -256,21 +256,38 @@ class ATestThatCouldNotRunForAMissingToolIsNotAPassTest(unittest.TestCase):
         # A traceback can hold a child run's -v lines; the verdict's own skipped=N (none here) caps the count.
         tree = tiny_tree({"tests/test_t.py": (
             "import unittest\n\n\nclass T(unittest.TestCase):\n"
+            "    @unittest.skip('a plain skip')\n    def test_plain(self): pass\n"
             "    def test_quotes(self): self.fail(\"a child said ... skipped 'tool missing: node; /spark:setup add node'\")\n")})
         line, ok, left, red, unchecked = check_commit.measure(tree)
         self.assertFalse(ok)
+        self.assertEqual(unchecked, [], "the run has a skip of its own, so the verdict's skipped=1 does not cap it: the failure block is cut")
+
+    def test_a_green_test_that_prints_a_skip_line_is_not_a_skip(self):
+        # no failure block cuts it off: the verdict's skipped=N, here none, is the cap
+        tree = tiny_tree({"tests/test_t.py": (
+            "import sys, unittest\n\n\nclass T(unittest.TestCase):\n"
+            "    def test_a(self): sys.stderr.write(\"\\na child said ... skipped 'tool missing: node; /spark:setup add node'\\n\")\n")})
+        self.assertEqual(check_commit.measure(tree).could_not_run, [])
+
+    def test_a_green_test_that_prints_a_ran_line_does_not_make_the_run_one_of_no_test(self):
+        tree = tiny_tree({"tests/test_t.py": (
+            "import sys, unittest\n\n\nclass T(unittest.TestCase):\n"
+            "    def test_a(self): sys.stderr.write('\\nRan 0 tests in 0.000s\\nOK\\n')\n")})
+        line, ok, left, red, unchecked = check_commit.measure(tree)
+        self.assertTrue(ok, line)
         self.assertEqual(unchecked, [])
+        self.assertIn("Ran 1 of 1 tests", line)
 
     def test_a_skip_in_set_up_class_and_in_set_up_module_is_counted(self):
         tree = tiny_tree({"tests/test_t.py": (
             "import os, sys, unittest\nsys.path.insert(0, os.path.dirname(__file__))\nfrom suite_runs import tool_missing\n\n\n"
             "class C(unittest.TestCase):\n"
-            "    @classmethod\n    def setUpClass(cls): raise unittest.SkipTest(tool_missing('bun'))\n"
+            "    @classmethod\n    def setUpClass(cls): raise unittest.SkipTest(tool_missing('bun', '/spark:setup add bun'))\n"
             "    def test_x(self): pass\n\n\n"
             "class Plain(unittest.TestCase):\n    def test_ran(self): pass\n"),
             "tests/test_m.py": (
             "import os, sys, unittest\nsys.path.insert(0, os.path.dirname(__file__))\nfrom suite_runs import tool_missing\n\n\n"
-            "def setUpModule(): raise unittest.SkipTest(tool_missing('bun'))\n\n\n"
+            "def setUpModule(): raise unittest.SkipTest(tool_missing('bun', '/spark:setup add bun'))\n\n\n"
             "class M(unittest.TestCase):\n    def test_y(self): pass\n")})
         unchecked = check_commit.measure(tree)[4]
         self.assertEqual(unchecked[1:], ["  bun (2 tests): /spark:setup add bun"], unchecked)
@@ -365,31 +382,36 @@ class TheToolSkipHasOneFormTest(unittest.TestCase):
     """P1813 #2587: a skip for a missing tool says `tool missing: <tool>; <fix>`, so the gate can count it as could-not-run."""
 
     def test_the_reason_names_the_tool_and_one_fix(self):
-        self.assertEqual(suite_runs.tool_missing("node"), "tool missing: node; /spark:setup add node")
+        self.assertEqual(suite_runs.tool_missing("node", "/spark:setup add node"), "tool missing: node; /spark:setup add node")
         self.assertEqual(suite_runs.tool_missing("ruff", "uv tool install ruff==0.17.1"), "tool missing: ruff; uv tool install ruff==0.17.1")
 
     def test_the_mark_skips_where_the_tool_is_not_found_and_says_the_reason(self):
         for found in (None, ""):
-            marked = suite_runs.needs_tool(found, "bun")(lambda: None)
+            marked = suite_runs.needs_tool(found, "bun", "/spark:setup add bun")(lambda: None)
             self.assertEqual((marked.__unittest_skip__, marked.__unittest_skip_why__), (True, "tool missing: bun; /spark:setup add bun"))
-        self.assertFalse(getattr(suite_runs.needs_tool("/usr/bin/bun", "bun")(lambda: None), "__unittest_skip__", False))
+        self.assertFalse(getattr(suite_runs.needs_tool("/usr/bin/bun", "bun", "/spark:setup add bun")(lambda: None), "__unittest_skip__", False))
 
-    WORDS = re.compile(r"not installed|not found|is not there|not available|no tsci", re.IGNORECASE)
+    WORDS = re.compile(r"not installed|not found|is not there|not available|missing|\bno (tsci|ruff|node|bun|tsc|curl|git|zsh|bash|pdftotext|littlefs|rich|mpremote|esptool)\b",
+                       re.IGNORECASE)
+    MAKERS = {"tool_missing", "needs_tool"}
 
     def test_a_skip_that_says_a_tool_is_missing_starts_with_the_prefix(self):
-        # The guard: a new "x is not installed" skip that the gate would pass as a green skip fails here.
+        # The guard: a new "x is not installed" skip that the gate would pass as a green skip fails here. Only a call of a
+        # maker (or a name that suite_runs holds as a tool_missing reason) is safe; any other reason is read for its words.
         skippers = {"skipTest", "skipUnless", "skipIf", "skip", "SkipTest"}
         said = []
         for path in sorted(TESTS.glob("test_*.py")):
             for node in ast.walk(ast.parse(path.read_text())):
-                if not (isinstance(node, ast.Call) and getattr(node.func, "attr", getattr(node.func, "id", "")) in skippers and node.args):
+                if not (isinstance(node, ast.Call) and getattr(node.func, "attr", getattr(node.func, "id", "")) in skippers):
                     continue
-                reason = node.args[-1]  # skipUnless(found, reason), skipTest(reason)
-                if isinstance(reason, ast.Call):  # tool_missing(...) or needs_tool(...)
-                    continue
-                pieces = [each.value for each in ast.walk(reason) if isinstance(each, ast.Constant) and isinstance(each.value, str)]
-                if pieces and self.WORDS.search(" ".join(pieces)) and not pieces[0].startswith(suite_runs.TOOL_MISSING):
-                    said.append("%s:%d %s" % (path.name, node.lineno, pieces[0]))
+                for reason in [each.value for each in node.keywords if each.arg == "reason"] or node.args[-1:]:  # skipUnless(found, reason), skipTest(reason)
+                    made = {getattr(each.func, "attr", getattr(each.func, "id", "")) for each in ast.walk(reason) if isinstance(each, ast.Call)}
+                    held = isinstance(reason, ast.Name) and str(getattr(suite_runs, reason.id, "")).startswith(suite_runs.TOOL_MISSING)
+                    pieces = [each.value for each in ast.walk(reason) if isinstance(each, ast.Constant) and isinstance(each.value, str)]
+                    if made & self.MAKERS or held or (pieces and pieces[0].startswith(suite_runs.TOOL_MISSING)):
+                        continue
+                    if self.WORDS.search(" ".join(pieces)):
+                        said.append("%s:%d %s" % (path.name, node.lineno, " ".join(pieces)[:80]))
         self.assertEqual(said, [], "start the reason with suite_runs.TOOL_MISSING: use suite_runs.tool_missing or needs_tool")
 
 

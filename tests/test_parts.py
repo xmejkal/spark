@@ -2438,7 +2438,7 @@ class ReadingADatasheetStopsWhenItHasWhatItNeedsTest(unittest.TestCase):
         import shutil
         import tempfile
         if not shutil.which("pdftotext"):
-            self.skipTest(tool_missing("pdftotext"))
+            self.skipTest(tool_missing("pdftotext", "/spark:setup add pdftotext"))
         pdf = Path(tempfile.mkdtemp()) / "ds.pdf"
         pdf.write_bytes(_tiny_pdf([["FEATURES", "Small and bright"],
                                    ["Parameter      Symbol      Max.      Unit", "DC Forward Current      IF      30      mA"],

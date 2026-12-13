@@ -173,7 +173,7 @@ class ThePrintedDeployLineTest(unittest.TestCase):
         self.assertTrue(line.startswith(self.prefix()), line)
         self.assertTokenAfter(line)
 
-    @needs_tool(shutil.which("curl"), "curl", "install curl")
+    @needs_tool(shutil.which("curl"), "curl", "brew install curl")
     def test_the_lines_for_your_own_build_run_in_a_new_shell_and_the_look_then_gives_a_token(self):
         own = self.folder / "my-micropython.bin"
         own.write_bytes(fake_interpreter(size=0xA000))

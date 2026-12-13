@@ -33,7 +33,7 @@ TS_SOURCES = (FLOW / "page_script.ts", FLOW / "tsconfig.json", FLOW / "artifact_
 
 class PageScriptTest(unittest.TestCase):
 
-    @needs_tool(NODE is not None, "node")
+    @needs_tool(NODE is not None, "node", "/spark:setup add node")
     def test_the_page_script_s_own_tests_pass(self):
         run = subprocess.run([NODE, "--test", "--test-reporter=tap", str(JS_TESTS)], capture_output=True, text=True, cwd=str(ROOT), timeout=120)
         said = run.stdout + run.stderr

@@ -236,7 +236,7 @@ class TheAppBundleIsCurrentTest(unittest.TestCase):
         self.assertEqual(hashlib.sha256((APP / "viewer.html").read_bytes()).hexdigest(), self.manifest()["bundle"],
                          "viewer.html changed after the manifest was written; rebuild with: %s" % REBUILD)
 
-    @needs_tool(shutil.which("bun"), "bun")
+    @needs_tool(shutil.which("bun"), "bun", "/spark:setup add bun")
     def test_a_rebuild_gives_the_committed_bytes(self):
         manifest = self.manifest()
         said = subprocess.run(["bun", "--version"], capture_output=True, text=True).stdout.strip()
@@ -339,7 +339,7 @@ class TheUnitIsOnePlaceTest(unittest.TestCase):
 
 
 class ThePackageOwnChecksTest(unittest.TestCase):
-    @needs_tool(shutil.which("bun"), "bun")
+    @needs_tool(shutil.which("bun"), "bun", "/spark:setup add bun")
     def test_bun_test_passes(self):
         result = subprocess.run(["bun", "test"], cwd=str(SCREENS), capture_output=True, text=True, timeout=300)
         self.assertEqual(result.returncode, 0, "the viewer's own tests are red:\n%s" % (result.stdout + result.stderr)[-2000:])

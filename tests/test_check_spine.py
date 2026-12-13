@@ -53,7 +53,7 @@ from spark.build import kept_files, kept_traces  # noqa: E402
 from spark.build import build_board  # noqa: E402
 from spark.core.events import Event  # noqa: E402
 from spark.build.stages import BUILD_STAGES, DESIGN_ERROR, Stage  # noqa: E402
-from suite_runs import slow, needs_tool, tool_missing  # noqa: E402
+from suite_runs import slow, needs_tool, NO_NODE  # noqa: E402
 from spark.design import loader  # noqa: E402
 from spark.design import board_emitter  # noqa: E402
 from spark.design import board_sections  # noqa: E402
@@ -66,6 +66,8 @@ from spark.records import store  # noqa: E402
 from spark.breadboard import tabbed_page  # noqa: E402
 from spark.flow import phase_readers  # noqa: E402
 import test_converter  # noqa: E402
+
+needs_tsci = needs_tool(board_engine.find_toolchain(ROOT), "tsci", "/spark:setup add tscircuit")
 from fakes import FakeBuildService, FakeOutsideWorld, FakeRequirementsBuild, FakeToolFinder, FakeTscircuitEngine, run_build_board  # noqa: E402
 from spark.core import outcomes  # noqa: E402
 from spark.core.cli import run_operation  # noqa: E402
@@ -2036,7 +2038,8 @@ class APourShortTsciReportsIsMeasuredTest(unittest.TestCase):
 
 
 @slow("one tscircuit build of the walk's C6 board, about 7 s on 2026-11-20")
-@needs_tool(test_converter.node() and board_engine.find_toolchain(ROOT), "node and tsci", "/spark:setup add node and /spark:setup add tscircuit")
+@test_converter.needs_node
+@needs_tsci
 class TheWalksC6BoardBuildsForRealTest(unittest.TestCase):
     """P957 (#1365): the walk P934's requirements and its C6 board file (14-pin row first), with the e-paper's record,
     built by the real board engine. tsci reports a pour short on the MOSI trace that its copper does not make. Since
@@ -2064,7 +2067,8 @@ class TheWalksC6BoardBuildsForRealTest(unittest.TestCase):
 
 # --- MVP --- (P512, #708) Done when: an SPI and an I2C part build with 0 errors on both shipped boards
 @slow("four tscircuit builds, about 5 s each, 19.0 s on 2026-11-02")
-@needs_tool(test_converter.node() and board_engine.find_toolchain(ROOT), "node and tsci", "/spark:setup add node and /spark:setup add tscircuit")
+@test_converter.needs_node
+@needs_tsci
 class AnSpiOrI2cPartBuildsOnEveryShippedBoardTest(unittest.TestCase):
     """
     P512: the emitter traced `.Mcu > .MOSI` where the pad is MO (FireBeetle 2) and `.Mcu > .SDA` where it is D4 (XIAO
@@ -2104,7 +2108,10 @@ class AnSpiOrI2cPartBuildsOnEveryShippedBoardTest(unittest.TestCase):
         self.assertRegex(pin_assigner.pin_module_for(self.requirements).module, r"(?m)^TFT_DC = 11\b")
 
 
-@needs_tool(test_converter.node() and board_engine.find_toolchain(ROOT), "node and tsci", "/spark:setup add node and /spark:setup add tscircuit")
+@test_converter.needs_node
+
+
+@needs_tsci
 class TheAmplifierAloneBuildsForRealTest(unittest.TestCase):
     """P864 (#1230): the board and the DFR0954 with no speaker terminal build with the real board engine, with no fake."""
 
@@ -2955,7 +2962,7 @@ class TheConverterShipsAsOneFileTest(unittest.TestCase):
         import shutil
         import subprocess
         if not shutil.which("node"):
-            self.skipTest(tool_missing("node"))
+            self.skipTest(NO_NODE)
         alone = Path(tempfile.mkdtemp()) / "converter.mjs"
         shutil.copy(self.BUNDLE, alone)
         done = subprocess.run(["node", str(alone)], capture_output=True, text=True, timeout=60)
@@ -3482,7 +3489,9 @@ class ARebuildMergesIntoTheKeptDiagramTest(unittest.TestCase):
             check_spine.main([str(self.FIXTURE / "requirements.json"), "--keep", str(into)])
         return out.getvalue()
 
-    @needs_tool(test_converter.node() and board_engine.find_toolchain(ROOT), "node and tsci", "/spark:setup add node and /spark:setup add tscircuit")
+    @test_converter.needs_node
+
+    @needs_tsci
     def test_a_second_build_keeps_a_moved_part_a_hand_added_part_and_its_wire(self):
         into = Path(tempfile.mkdtemp()) / "project"
         first = self.build(into)
@@ -3501,7 +3510,9 @@ class ARebuildMergesIntoTheKeptDiagramTest(unittest.TestCase):
         self.assertIn("kept from your diagram: ", second)
         self.assertIn("hand-added: mine", second)
 
-    @needs_tool(test_converter.node() and board_engine.find_toolchain(ROOT), "node and tsci", "/spark:setup add node and /spark:setup add tscircuit")
+    @test_converter.needs_node
+
+    @needs_tsci
     def test_a_hand_added_led_passes_and_an_unwired_one_is_a_warning(self):
         # P497: the linter knows wokwi-led's attributes, not the handAdded mark, and warns on a part in no wire
         into = Path(tempfile.mkdtemp()) / "project"
@@ -3520,7 +3531,9 @@ class ARebuildMergesIntoTheKeptDiagramTest(unittest.TestCase):
         self.assertNotIn("wired was added by hand and has no wire yet", second)
         self.assertNotIn("no diagram was produced", second)
 
-    @needs_tool(test_converter.node() and board_engine.find_toolchain(ROOT), "node and tsci", "/spark:setup add node and /spark:setup add tscircuit")
+    @test_converter.needs_node
+
+    @needs_tsci
     def test_a_failing_rebuild_prints_no_hand_added_warning(self):
         # P497: a blocking problem (a misspelt attribute) beside an unwired hand-added part: the build stops and warns nothing
         into = Path(tempfile.mkdtemp()) / "project"
@@ -3533,7 +3546,9 @@ class ARebuildMergesIntoTheKeptDiagramTest(unittest.TestCase):
         self.assertIn("colr", second)
         self.assertNotIn("was added by hand and has no wire yet", second)
 
-    @needs_tool(test_converter.node() and board_engine.find_toolchain(ROOT), "node and tsci", "/spark:setup add node and /spark:setup add tscircuit")
+    @test_converter.needs_node
+
+    @needs_tsci
     def test_a_full_build_on_a_board_heard_without_wires_gives_no_serial_warning(self):
         # P468: the XIAO's Wokwi part has no TX and RX, so its diagram gets no $serialMonitor wires, and its record says a
         # run heard it without them

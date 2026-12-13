@@ -233,7 +233,7 @@ class TheWalkCatchesAFaultTest(unittest.TestCase):
     def test_a_renamed_pin_name_fails_the_firmware_step_with_the_pages_words(self):
         refused = browser_walk.refusal(ROOT)
         if refused:
-            self.skipTest(tool_missing("the walk's tools", refused))  # check_commit's refusal stops --full without bun, the venv or the file, so this skip is no pass
+            self.skipTest(tool_missing("the walk's tools", "python3 tools/browser_walk.py"))  # check_commit's refusal stops --full without bun, the venv or the file, so this skip is no pass
         firmware = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, firmware, True)
         shutil.copytree(ROOT / browser_walk.FIRMWARE, firmware, dirs_exist_ok=True)

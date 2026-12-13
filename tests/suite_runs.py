@@ -6,7 +6,7 @@ what the test runs and its measured seconds with the date. `SPARK_SUITE=quick` s
 `tools/check_commit.py` sets it for its quick run; a plain `python3 -m unittest discover -s tests` runs all.
 The skip's reason starts with SLOW_PREFIX, so the gate counts the slow skips apart from the real ones.
 A test that cannot run for a missing tool or program skips with a reason that starts with TOOL_MISSING (`needs_tool`,
-`tool_missing`), and the gate says could-not-run for it: a test that could not run for a missing tool is not a pass (P1813).
+`tool_missing`), and the gate says could-not-run for it (the rule is in the docstring of `tools/check_commit.py`, P1813).
 This module is not named `test_*.py`, so the suite never loads it as tests.
 """
 
@@ -39,20 +39,23 @@ def slow(reason):
 TOOL_MISSING = "tool missing: "
 
 
-def tool_missing(tool, fix=None):
-    """The reason of a skip for a missing `tool`: `tool missing: <tool>; <fix>`. The fix is one command, by default `/spark:setup add <tool>`."""
-    return "%s%s; %s" % (TOOL_MISSING, tool, fix or "/spark:setup add " + tool)
+def tool_missing(tool, fix):
+    """The reason of a skip for a missing `tool`: `tool missing: <tool>; <fix>`. The fix is one command that a person can run."""
+    return "%s%s; %s" % (TOOL_MISSING, tool, fix)
 
 
-def needs_tool(found, tool, fix=None):
+def needs_tool(found, tool, fix):
     """A `unittest.skipUnless(found, ...)` whose reason is `tool_missing(tool, fix)`."""
     return unittest.skipUnless(found, tool_missing(tool, fix))
 
 
+#: The reason of a skip for a missing node, which several tests use (P1813).
+NO_NODE = tool_missing("node", "/spark:setup add node")
+
 #: A test that builds or checks a flash image needs the littlefs package (P452); data/tools.json holds how to install it.
 needs_littlefs = needs_tool(importlib.util.find_spec("littlefs"), "the littlefs package", "/spark:setup add littlefs-python")
 #: A test of the text view's colour needs the rich package (P1032); data/tools.json holds how to install it. A skip is no pass.
-needs_rich = needs_tool(importlib.util.find_spec("rich"), "the rich package")
+needs_rich = needs_tool(importlib.util.find_spec("rich"), "the rich package", "/spark:setup add rich")
 
 
 def planted_folder(parent, name, age):

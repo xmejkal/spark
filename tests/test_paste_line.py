@@ -70,7 +70,7 @@ class ThePastedLineRunsTest(unittest.TestCase):
             with self.subTest(shell=name):
                 shell = shutil.which(name)
                 if shell is None:
-                    self.skipTest(tool_missing(name, "install " + name))
+                    self.skipTest(tool_missing(name, "brew install " + name))
                 before = (snapshot(self.home), snapshot(self.cwd))
                 ran = subprocess.run([shell, "-c", line], cwd=self.cwd, env=self.env(), capture_output=True, timeout=30)
                 self.assertEqual(ran.returncode, 0, ran.stderr)

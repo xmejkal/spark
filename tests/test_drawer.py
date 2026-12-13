@@ -15,7 +15,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
-from suite_runs import tool_missing  # noqa: E402
+from suite_runs import NO_NODE  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -912,7 +912,7 @@ class TheDfrobotExtractorTest(unittest.TestCase):
     def test_a_dollar_in_a_name_and_a_price_line_are_told_apart(self):
         node = shutil.which("node")
         if not node:
-            self.skipTest(tool_missing("node"))
+            self.skipTest(NO_NODE)
         page = ("Order Details\n3 Items\nGravity: Analog Capacitive Soil Moisture Sensor- Corrosion Resistant\n\n$5.90\n"
                 "SKU: SEN0193\nx 8\n$1 Mystery Box\n\n$1.00\nSKU: MYST01-Raspberry Pi\nx 1\n"
                 "Fermion: I2S 3W Class D Amplifier\n\n$4.50\nSKU: DFR0954\nx 2\n")
@@ -927,7 +927,7 @@ class TheDfrobotExtractorTest(unittest.TestCase):
     def test_a_line_whose_count_cannot_be_read_is_not_counted_as_read(self):
         node = shutil.which("node")
         if not node:
-            self.skipTest(tool_missing("node"))
+            self.skipTest(NO_NODE)
         page = ("Order Details\n3 Items\nProbe\n\n$5.90\nSKU: SEN0193\nx 8\nAmp\n\n$4.50\nSKU: DFR0954\nquantity unknown\n"
                 "Speaker\n\n$2.00\nSKU: FIT0502\nx 2\n")
         done = subprocess.run([node, "-e", "process.stdout.write(JSON.stringify(require(process.argv[1]).parseOrder("

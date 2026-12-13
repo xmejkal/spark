@@ -668,7 +668,7 @@ class AMutationRunInACopyTest(unittest.TestCase):
         finally:
             __import__("shutil").rmtree(copy.parent)
 
-    @needs_tool(shutil.which("git"), "git", "install git")
+    @needs_tool(shutil.which("git"), "git", "brew install git")
     def test_the_copy_holds_what_a_commit_could_hold_and_leaves_out_what_git_ignores(self):
         # P807: an ignored folder (124 MB of .superpowers/ once) was copied for every run; an untracked file still goes.
         root = Path(tempfile.mkdtemp()) / "tree"
@@ -690,7 +690,7 @@ class AMutationRunInACopyTest(unittest.TestCase):
             shutil.rmtree(copy.parent)
             shutil.rmtree(root.parent)
 
-    @needs_tool(shutil.which("git"), "git", "install git")
+    @needs_tool(shutil.which("git"), "git", "brew install git")
     def test_only_a_repository_at_the_root_decides_what_is_ignored(self):
         # P807: a tree with no .git of its own inside an outer repository is copied whole, whatever the outer one ignores.
         outer = Path(tempfile.mkdtemp()) / "outer"

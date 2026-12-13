@@ -67,6 +67,7 @@ from spark.sourcing.make_picture import MakePicture  # noqa: E402
 GOLDEN = ROOT / "tests" / "data" / "breadboard" / "button-light-xiao"
 #: The venv is in the default store: a test process runs with a scratch SPARK_HOME (store.py), never the person's.
 VENV_PYTHON = venv_python()
+needs_mcp_venv = needs_tool(VENV_PYTHON.is_file(), "the MCP venv", "servers/mcp/setup.sh")
 FIXTURES_P1743 = ROOT / "screens" / "tests" / "fixtures" / "p1743"
 
 
@@ -1447,7 +1448,7 @@ def free_port():
         return probe.getsockname()[1]
 
 
-@needs_tool(VENV_PYTHON.is_file(), "the MCP venv", "servers/mcp/setup.sh")
+@needs_mcp_venv
 class HttpRoundTripTest(unittest.TestCase):
     """P1451, P1943: `python -m spark_mcp --http --project` in one process for the class, on loopback, and the one project's tools of stdio."""
 
@@ -1784,7 +1785,7 @@ except KeyboardInterrupt:
 """
 
 
-@needs_tool(VENV_PYTHON.is_file(), "the MCP venv", "servers/mcp/setup.sh")
+@needs_mcp_venv
 class TheQuitTest(unittest.TestCase):
     """P1661: `__main__.quit_as_interrupt` makes a SIGTERM the Ctrl-C of a running call, so a deploy cut in its flash takes the interrupt
     path that tests/test_mcp_bench.py shows writes "flash not finished"; between calls the SIGTERM ends the server as it would."""
@@ -1816,7 +1817,7 @@ server.serve_web(HttpTransportSettings(port=int(sys.argv[1])), "/x")
 """
 
 
-@needs_tool(VENV_PYTHON.is_file(), "the MCP venv", "servers/mcp/setup.sh")
+@needs_mcp_venv
 class TheWebStartTest(unittest.TestCase):
     def test_a_start_from_a_pipe_with_no_browser_stops_with_2_and_shows_no_token_P1819(self):
         said = subprocess.run([str(VENV_PYTHON), "-c", WEB_PROBE, str(free_port())], capture_output=True, text=True, timeout=60,
@@ -1847,7 +1848,7 @@ print(seen, server.calling)
 """
 
 
-@needs_tool(VENV_PYTHON.is_file(), "the MCP venv", "servers/mcp/setup.sh")
+@needs_mcp_venv
 class TheCallingFlagTest(unittest.TestCase):
     """P1661 fix pass: `call_tool` sets `calling` for the length of the call (so `on_quit` interrupts only then) and clears it after a
     normal return and after an exception. It runs in the venv, which holds the SDK that `__main__` imports."""
@@ -1894,7 +1895,7 @@ print(order, given) if sys.argv[1] == "http" else print(order)
 """
 
 
-@needs_tool(VENV_PYTHON.is_file(), "the MCP venv", "servers/mcp/setup.sh")
+@needs_mcp_venv
 class TheWebCallTest(unittest.TestCase):
     """P1690 decision 13: a `--web` call runs in a worker thread, so a read answers while a build runs; stdio keeps the main thread."""
 
@@ -2136,7 +2137,7 @@ class Client:
         self.process.stderr.close()
 
 
-@needs_tool(VENV_PYTHON.is_file(), "the MCP venv", "servers/mcp/setup.sh")
+@needs_mcp_venv
 class RoundTripTest(ScratchStore):
     def setUp(self):
         super().setUp()
@@ -3172,7 +3173,7 @@ class WebClient:
         return frame["result"]
 
 
-@needs_tool(VENV_PYTHON.is_file(), "the MCP venv", "servers/mcp/setup.sh")
+@needs_mcp_venv
 class WebRoundTripTest(unittest.TestCase):
     """P1687: `python -m spark_mcp --web --project P` in one process for the class: the bundle at `/`, the App's tools at /mcp behind
     the token of this start, the start's own Origin only. BROWSER=true makes the start's browser open run `true`, so no browser opens."""
