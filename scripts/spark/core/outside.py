@@ -5,6 +5,7 @@ gives the real one, and no Operation imports subprocess or the tools list itself
 `environ`) enter with their first Operation.
 """
 
+import re
 import subprocess
 from collections import namedtuple
 
@@ -41,6 +42,26 @@ def refuse_fetch(url):
 #: Each is the real thing, a Fake or a refusing stub, as `build_outside_world` chose.
 OutsideWorld = namedtuple("OutsideWorld", "run find_tool report clock make_consent replies fetch add_diagnostics",
                           defaults=(refuse_replies, refuse_fetch, None))
+
+
+#: The names of the environment variables every program that spark starts gets, and no others (P1678 for a project's own
+#: code, P1784 for every child). Each name is a whole name (`fullmatch`, case kept), and the `LC_` names are the seven
+#: locale ones. A call adds the names its own tool needs (`pass_env`), and the person adds more with `PASS_ENV_SETTING`.
+CHILD_VARIABLES = re.compile(
+    r"PATH"  # finds the programs a child starts
+    r"|HOME"  # the home folder that tools and a test's `~` look up
+    r"|LANG|LC_(?:ALL|CTYPE|COLLATE|MESSAGES|MONETARY|NUMERIC|TIME)"  # the text encoding and locale of what the child prints
+    r"|TMPDIR"  # where `tempfile` makes a child's folders
+    r"|TZ"  # the zone a child's times are read in
+)
+#: The setting that holds more variable names for every child, exact names separated by spaces: a person behind a proxy
+#: lists `HTTPS_PROXY` there. Default: none. Layer: the person's environment only, never a project file.
+PASS_ENV_SETTING = "SPARK_PASS_ENV"
+
+
+def child_environment(environ, pass_env=()):
+    """The variables of `environ` that a child gets: the names of CHILD_VARIABLES and the exact names in `pass_env`."""
+    return {name: value for name, value in environ.items() if CHILD_VARIABLES.fullmatch(name) or name in pass_env}
 
 
 class ProgramRunner:

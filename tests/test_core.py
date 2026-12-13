@@ -30,7 +30,8 @@ from spark.core.view_reporter import TextViewReporter  # noqa: E402
 from spark.core.operation import ASKS, COMMON_ARGUMENTS, JSON_DEST, READS, RUNS, WRITES, Argument, Operation  # noqa: E402
 from spark.core.follow_up import STEP_LINE, FollowUp  # noqa: E402
 from spark.core.privacy import PastedLine, Privacy  # noqa: E402
-from spark.core.outside import OutsideWorld, ProgramRunner, build_bare_outside_world, build_outside_world, refuse_replies  # noqa: E402
+from spark.core.outside import (OutsideWorld, ProgramRunner, build_bare_outside_world, build_outside_world, child_environment,  # noqa: E402
+                                refuse_replies)
 from spark.core.replies import AGENT, VALUE, GivenReplyStrategy, Question, Reply  # noqa: E402
 from spark.core.result import MARK_STOP, Finding, Headline, NextStep, OperationResult, envelope_item, output_schema  # noqa: E402
 
@@ -1806,6 +1807,17 @@ class TheFollowUpTest(unittest.TestCase):
                            outside_builder=None, outside=FakeOutsideWorld())
         self.assertEqual((code, [step["op"] for step in json.loads(out.getvalue())["next"]], follow_up.asked), (0, ["own", "then"], [Path("p")]))
         self.assertIsNone(HelpText("writing.py").follow_up)
+
+
+class TheChildEnvironmentTest(unittest.TestCase):
+    """P1784: every program that spark starts gets only the variables it needs."""
+
+    def test_a_child_gets_the_child_variables_and_no_other_name(self):
+        kept = {"PATH": "/bin", "HOME": "/h", "LANG": "C", "LC_ALL": "C", "LC_CTYPE": "C", "LC_COLLATE": "C", "LC_MESSAGES": "C",
+                "LC_MONETARY": "C", "LC_NUMERIC": "C", "LC_TIME": "C", "TMPDIR": "/t", "TZ": "UTC"}
+        environ = dict(kept, MYPATH="m", SPARK_HOME="/s", SPARK_HOME_X="y", LC_API_TOKEN="t", SSH_AUTH_SOCK="/a", FOO="f")
+        self.assertEqual(child_environment(environ), kept)
+        self.assertEqual(child_environment(environ, ("FOO", "NOT_SET")), dict(kept, FOO="f"))
 
 
 if __name__ == "__main__":
