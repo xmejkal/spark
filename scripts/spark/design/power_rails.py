@@ -170,6 +170,24 @@ def rails_without_a_source(part_list):
     return sorted(consumed - provided)
 
 
+def is_pair_side(supply):
+    """Whether a power pin is one side of a driven pair (a `polarity`): the one home of that rule (P1898)."""
+    return supply.get("polarity") in POLARITY_SUFFIX
+
+
+def supply_nets(design):
+    """
+    The nets that supply (P1898): those a part record's power pin sits on, less ground and less a side of a driven pair
+    (`is_pair_side`), which an amplifier drives. A dual-output supply whose outputs each name a `polarity` drops out too,
+    so its pull-up reads "nothing pulls it up": a false refusal, never a silent pass. `()` for no design.
+    """
+    if design is None:
+        return ()
+    members = list(design.parts) + [module_as_part(design.board)]
+    return {net for _, supply, net in power_connections(members)
+            if net not in GROUND_NETS and not is_pair_side(supply)}
+
+
 def pair_sides_without_a_driver(part_list):
     """
     The rails `rails_without_a_source` names that are one side of a driven pair (F15): every pin on one is an input naming
@@ -182,7 +200,7 @@ def pair_sides_without_a_driver(part_list):
         if supply.get("direction") != "out":
             on.setdefault(net, []).append(supply)
     return [net for net in rails_without_a_source(part_list)
-            if all(supply.get("polarity") in POLARITY_SUFFIX for supply in on[net])]
+            if all(is_pair_side(supply) for supply in on[net])]
 
 
 def outputs_in_contention(part_list):

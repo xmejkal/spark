@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.checks import check, rules_check  # noqa: E402
+from spark.design import loader, power_rails  # noqa: E402
 import compare_design  # noqa: E402
 
 
@@ -303,3 +304,18 @@ class APinTheFirmwarePullsUpTest(unittest.TestCase):
 
     def test_a_pin_the_firmware_pulls_up_still_must_be_wired(self):
         self.assertEqual([(f.subject, f.detail) for f in self.failures(wired=False)], [("Btn.A", "connects to nothing")])
+
+
+class ASupplyNetTest(unittest.TestCase):
+    def test_a_side_of_a_driven_pair_and_a_ground_are_no_supply(self):
+        # P1898, fails today (no function): the motor's rail is a supply; ground, a speaker's two sides and their pair are not.
+        board = loader.load(ROOT / "tests/data/breadboard/button-light/requirements.json").board
+        parts = [{"name": "Motor", "power": [{"pin": "VCC", "rail": "motor", "direction": "in"}]},
+                 {"name": "Motor", "power": [{"pin": "GND", "rail": "ground", "direction": "in"}]},
+                 {"name": "Amp", "power": [{"pin": "OUT_P", "rail": "speaker", "direction": "out", "polarity": "+"}]},
+                 {"name": "Terminal", "power": [{"pin": "SPK_P", "rail": "speaker", "direction": "in", "polarity": "+"}]}]
+        design = loader.Design(None, None, None, board, parts, None, None)
+        supplies = power_rails.supply_nets(design)
+        self.assertIn("MOTOR6V", supplies)
+        self.assertTrue({"GND", "SPEAKER_P", "SPEAKER"}.isdisjoint(supplies))
+        self.assertEqual(power_rails.supply_nets(None), ())
