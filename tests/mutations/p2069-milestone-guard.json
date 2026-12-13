@@ -1,0 +1,21 @@
+[
+ {"file": "tools/board_read.py", "name": "P2069: 1 to_items drops the milestone", "find": "(content.get(\"milestone\") or {}).get(\"title\")", "replace": "None"},
+ {"file": "tools/board_read.py", "name": "P2069: 2 QUERY loses milestone{title}", "find": "parent{number closed} milestone{title}}}", "replace": "parent{number closed}}}"},
+ {"file": "tools/check_backlog.py", "name": "P2069: 3 the slice rule ignores the milestone", "find": "if not entry.get(\"slice\") and not entry.get(\"milestone\"):", "replace": "if not entry.get(\"slice\"):"},
+ {"file": "tools/check_backlog.py", "name": "P2069: 4 the slice rule takes or for and", "find": "if not entry.get(\"slice\") and not entry.get(\"milestone\"):", "replace": "if not entry.get(\"slice\") or not entry.get(\"milestone\"):"},
+ {"file": "tools/check_backlog.py", "name": "P2069: 5 an earlier milestone is not read", "find": "or (1 << 30,)) <= version_of(tag)", "replace": "or (1 << 30,)) == version_of(tag)"},
+ {"file": "tools/check_backlog.py", "name": "P2069: 6 the tag matches a prefix", "find": "tag not in firsts:", "replace": "not any(f.startswith(tag) for f in firsts):"},
+ {"file": "tools/check_backlog.py", "name": "P2069: 6b a later milestone counts", "find": "or (1 << 30,)) <= version_of(tag)", "replace": "or (1 << 30,)) >= version_of(tag)"},
+ {"file": "tools/check_backlog.py", "name": "P2069: 6c versions compare as text", "find": "elif (version_of(word) or (1 << 30,)) <= version_of(tag):", "replace": "elif word <= tag:"},
+ {"file": "tools/check_backlog.py", "name": "P2069: 7 MAP_LINE reads every number", "find": "re.compile(r\"^- \\[[ xX]\\] #(\\d+)\", re.M)", "replace": "re.compile(r\"#(\\d+)\")"},
+ {"file": "tools/check_backlog.py", "name": "P2069: 8 the is_open test is dropped", "find": "or not is_open(entry):\n            continue", "replace": "or False:\n            continue"},
+ {"file": "tools/check_backlog.py", "name": "P2069: 9 rule (b) is dropped", "find": "        if not entry.get(\"milestone\"):\n            said.append(MAP_CARD_UNPLACED % (_name(entry), REFACTOR_MAP))\n        elif", "replace": "        if not entry.get(\"milestone\"):\n            pass\n        elif"},
+ {"file": "tools/check_backlog.py", "name": "P2069: 10 rule (b) counts a closed map card", "find": "        if entry[\"content\"].get(\"number\") not in mapped or entry[\"content\"].get(\"repo\") != TITLE or not is_open(entry):\n            continue", "replace": "        if entry[\"content\"].get(\"number\") not in mapped or entry[\"content\"].get(\"repo\") != TITLE:\n            continue\n        if entry.get(\"milestone\") and not is_open(entry):\n            continue"},
+ {"file": "tools/check_backlog.py", "name": "P2069: 11 a card off the map counts", "find": "if entry[\"content\"].get(\"number\") not in mapped or entry[\"content\"].get(\"repo\") != TITLE or", "replace": "if entry[\"content\"].get(\"repo\") != TITLE or"},
+ {"file": "tools/check_backlog.py", "name": "P2069: 12 no map on the board gives an empty map", "find": "    raise MapUnread(\"the refactoring map #%d is not on the board — the tag cannot be checked\" % REFACTOR_MAP)", "replace": "    return set()"},
+ {"file": "tools/check_backlog.py", "name": "P2069: 13 a tag that names no release passes", "find": "    if version_of(tag) is None or tag not in firsts:\n        return [TAG_NO_RELEASE % tag]", "replace": "    if version_of(tag) is None or tag not in firsts:\n        return []"},
+ {"file": "tools/check_backlog.py", "name": "P2069: 14 an unread board lets the tag go", "find": "        return 1, [\"  release %s: could-not-run", "replace": "        return 0, [\"  release %s: could-not-run"},
+ {"file": "tools/pre-push", "name": "P2069: 15 a refused tag does not stop the push", "find": "</dev/null || exit 1", "replace": "</dev/null || true"},
+ {"file": "tools/pre-push", "name": "P2069: 16 a deleted tag is asked", "find": "    case \"$local_sha\" in *[!0]*) ;; *) continue ;; esac", "replace": "    case \"$local_sha\" in *) ;; esac"},
+ {"file": "tools/pre-push", "name": "P2069: 17 gh may eat the next line", "find": "--tag \"${remote_ref#refs/tags/}\" </dev/null", "replace": "--tag \"${remote_ref#refs/tags/}\""}
+]
