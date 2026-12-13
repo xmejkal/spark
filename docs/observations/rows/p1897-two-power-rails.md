@@ -16,3 +16,4 @@ Card: [P1897 #2716](https://github.com/xmejkal/spark/issues/2716). The plan and 
 | 10 | the code's fix lacks "then build again", which breadboard-codes.md says | PR refuter (B) | acted | the fix ends "then build again" |
 | 11 | words.md still said "the ground rail" | PR refuter (C) | acted | "a ground rail (`gnd` too)" |
 | 12 | `net_of` was defined after its caller, and the help sentence had two "or"s | PR lens | acted | `net_of` moved up, the help says "ground to power, or one power rail to another" |
+| 13 | the CLI line's new comment moved the anchor of p692's row 6 (a refusal exits 1, not 2) | the push hook (rows) | acted | the row is re-anchored and planted once: killed by test_breadboard |
