@@ -29,7 +29,8 @@ class ShimGuardTest(unittest.TestCase):
         cls.folder = Path(tempfile.mkdtemp())
         cls.project = cls.folder / "project"
         (cls.project / "sim").mkdir(parents=True)
-        cls.shim = golden_firmware.name_the_shim(cls.project, cls.folder)
+        cls.tools_list = cls.folder / "store" / "tools.json"
+        cls.shim = golden_firmware.name_the_shim(cls.tools_list, cls.folder)
 
     def run_shim(self, token):
         env = dict(os.environ, WOKWI_CLI_TOKEN=token, FAKE_WOKWI_SERIAL="ready\n")
@@ -38,10 +39,10 @@ class ShimGuardTest(unittest.TestCase):
                               capture_output=True, text=True, timeout=golden_bench.RUN_TIMEOUT_S)
 
     def test_the_simulator_found_is_the_shim(self):
-        self.assertEqual(tool_finder.find("simulator", self.project).command, [str(self.shim)])
+        self.assertEqual(tool_finder.find("simulator", self.project, self.tools_list).command, [str(self.shim)])
 
-    def test_the_project_names_no_other_place_for_the_simulator(self):
-        entry = tool_finder.merged(self.project)["tools"]["wokwi-cli"]
+    def test_the_person_s_list_names_no_other_place_for_the_simulator(self):
+        entry = tool_finder.merged(self.project, self.tools_list)["tools"]["wokwi-cli"]
         self.assertEqual((entry["also"], entry["fetch"]), ([], None))
 
     def test_every_child_carries_the_fake_token(self):
@@ -101,16 +102,19 @@ class FirmwareGoldenTest(unittest.TestCase):
     def setUpClass(cls):
         cls.folder = Path(tempfile.mkdtemp())
         cls.project = golden_bench.build_project(cls.folder)
-        cls.shim = golden_firmware.name_the_shim(cls.project, cls.folder)
+        cls.tools_list = cls.folder / "shim-tools.json"
+        cls.shim = golden_firmware.name_the_shim(cls.tools_list, cls.folder)
         # The guard holds before any child runs: no Case starts unless the simulator found is the shim. A raise, not an
         # assert, which python -O strips.
-        if tool_finder.find("simulator", cls.project).command != [str(cls.shim)]:
+        if tool_finder.find("simulator", cls.project, cls.tools_list).command != [str(cls.shim)]:
             raise RuntimeError("the simulator found is not the shim, so no firmware golden runs")
 
     def run_case(self, case):
         work = Path(tempfile.mkdtemp(dir=self.folder))
         project, store = work / self.project.name, work / "store"
         shutil.copytree(self.project, project)
+        store.mkdir()
+        shutil.copy(self.tools_list, store / "tools.json")  # the shim, in the person's own tools list of the run's store
         code, text = golden_firmware.run_script(case, project, store)
         self.assertEqual(code, case.exit_code, text)
         scrubbed = golden_bench.scrub(text, golden_bench.replacements_of(project, store))

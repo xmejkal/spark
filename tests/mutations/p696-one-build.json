@@ -2,7 +2,7 @@
  {
   "file": "scripts/spark/firmware/scenario_run.py",
   "name": "start runs the free checks twice, so the image is built twice",
-  "find": "return StartResult(*self.simulate(simulator.command, (account_env(simulator),)), True)",
+  "find": "return StartResult(*self.simulate(simulator.command, () if picked else (account_env(simulator),)), True)",
   "replace": "return StartResult(*self.run(simulator.command), True)"
  }
 ]

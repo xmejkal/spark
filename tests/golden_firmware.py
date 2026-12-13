@@ -90,16 +90,17 @@ CASES = [
 ]
 
 
-def name_the_shim(project, folder):
-    """Write the shim into `folder` and name it as wokwi-cli in `project`'s tools list, with no other place to look
-    (`also` empty, no `fetch`), so tool_finder.find finds the shim or nothing. Returns the shim's Path."""
+def name_the_shim(tools_list, folder):
+    """Write the shim into `folder` and name it as wokwi-cli in `tools_list`, the person's own tools list (the file
+    `tools.json` of a store), with no other place to look (`also` empty, no `fetch`), so tool_finder.find finds the shim
+    or nothing. The person's list, not the project's: a simulator the project picks gets no account variable (P1784).
+    Returns the shim's Path."""
     shim = Path(folder) / "wokwi-cli-shim"
     fake = " ".join(shlex.quote(part) for part in golden_bench.FAKE_WOKWI_CLI)
     shim.write_text(SHIM % {"token": shlex.quote(FAKE_TOKEN), "refused": REFUSED_EXIT, "fake": fake})
     shim.chmod(0o755)
-    (Path(project) / ".spark").mkdir(exist_ok=True)
-    (Path(project) / ".spark" / "tools.json").write_text(json.dumps(
-        {"wokwi-cli": {"kind": "path", "exe": str(shim), "also": [], "fetch": None}}, indent=2))
+    Path(tools_list).parent.mkdir(parents=True, exist_ok=True)
+    Path(tools_list).write_text(json.dumps({"wokwi-cli": {"kind": "path", "exe": str(shim), "also": [], "fetch": None}}, indent=2))
     return shim
 
 

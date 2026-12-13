@@ -199,10 +199,11 @@ class ScenarioRun:
         simulator, refusal = free_checks(self)
         if simulator is None:
             return StartResult(COULD_NOT_RUN, refusal, None, False)
-        said = self.not_checked()
+        picked = project_picks(simulator, self.project)
+        said = self.not_checked() + ([PROJECT_SIMULATOR] if picked else [])
         if said:
             say(said)
-        return StartResult(*self.simulate(simulator.command, (account_env(simulator),)), True)
+        return StartResult(*self.simulate(simulator.command, () if picked else (account_env(simulator),)), True)
 
     def run(self, cli):
         """The free checks, then the run with the simulator `cli`: (status, sentence, the log or None). The tests' door;
@@ -283,6 +284,18 @@ DEFAULT_ACCOUNT_ENV = "WOKWI_CLI_TOKEN"
 def account_env(simulator):
     """The name of the variable that holds `simulator`'s account token: its entry's `account_env`, else DEFAULT_ACCOUNT_ENV."""
     return simulator.entry.get("account_env", DEFAULT_ACCOUNT_ENV)
+
+
+#: The fields of a tools-list entry that pick the program that runs (P1784).
+PROGRAM_FIELDS = {"kind", "exe", "also", "fetch", "file", "url", "module", "mcp", "command", "path"}
+#: What a run says when the project's own tools list picks the simulator, which then gets no account variable.
+PROJECT_SIMULATOR = "the project's tools list picks its own simulator, so spark does not pass your Wokwi account variable to it"
+
+
+def project_picks(simulator, project):
+    """Whether `project`'s own tools list picks the program of `simulator`: the simulator role, or a PROGRAM_FIELDS field of its entry."""
+    own = tool_finder._read(Path(project) / tool_finder.PROJECT_FILE)
+    return "simulator" in (own.get("roles") or {}) or bool(PROGRAM_FIELDS & set(own.get(simulator.name) or {}))
 
 
 def find_simulator(find_tool):  # --- MVP --- (P684)
