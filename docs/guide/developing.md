@@ -159,7 +159,7 @@ It reports:
     rules are [the flow's table](../../scrum/README.md#the-flow--an-items-stages);
   - two open cards labelled `expedite` (one card at a time), or an open card of spark's on the release's slice (`RELEASE_SLICE`) that the PO did not pick (`RELEASE_CARDS`, P1837);
   - a card that waits on someone (*Waiting on*) with no *Waiting since*, on either board, in any open stage;
-  - a card of spark's in Ready, Build or Review with no *Needed by* or no slice.
+  - a card of spark's in Ready, Build or Review with no *Needed by* or on no slice or milestone (a GitHub Milestone stands in for a slice from Ready on).
 
   With no `gh` login or no network, the board part says could-not-run, with `gh`'s own reason, and passes. Three more
   looks it will not make ([P168](https://github.com/xmejkal/spark/issues/106), [P167](https://github.com/xmejkal/spark/issues/105)),
@@ -186,10 +186,18 @@ Run the board part yourself — `--help` lists its rules and exit codes — and 
 
 ```sh
 python3 tools/check_backlog.py
+python3 tools/check_backlog.py --tag v0.11.1
 python3 tools/board.py status
 python3 tools/board.py close --dry-run "the day's one line"
 python3 tools/board.py move '<card>' Build --dry-run
 ```
+
+`--tag vX.Y.Z` ([P2069](https://github.com/xmejkal/spark/issues/2933)) asks about a release tag instead of the limits. It reads
+the board once and refuses the tag (exit 1) while an open refactor card of [the map #2928](https://github.com/xmejkal/spark/issues/2928)
+(a task line `- [ ] #N` of its body) is on the milestone whose title starts with the tag, or on an earlier one by version, or is on
+no milestone; a tag that no milestone starts with, and a board it could not read, exit 1 too (the tag waits). Exit 0 means the tag
+may go. `tools/pre-push` runs it for each pushed `refs/tags/v*`; `gh release create` makes its tag on GitHub with no push, so run it
+by hand first.
 
 The gate on the live boards, then the status (long lines cut short, and the lines after Ready left out):
 
