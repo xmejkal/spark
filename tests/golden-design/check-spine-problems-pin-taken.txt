@@ -1,0 +1,11 @@
+[1/7] requirements
+[2/7] board
+[3/7] parts
+[4/7] schematic
+
+  idea -> parts -> pin map -> schematic -> footprint -> build -> simulation
+
+  [ok  ] board            DFRobot FireBeetle 2 ESP32-S3
+  [!!  ] schematic        cannot emit a board: Y asks for A0 (GPIO4), which is already taken
+
+  the chain is broken

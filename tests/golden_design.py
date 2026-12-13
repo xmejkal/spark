@@ -157,6 +157,9 @@ CASES = [
          record_without("parts", "led-red-5mm", "body_mm")),
     Case("emit-board-could-not-run-no-forward-voltage.txt", "emit_board.py", [REQUIREMENTS], 2,
          record_without("parts", "led-red-5mm", "facts", "forward_voltage_v")),
+    # --- an ImpossibleError is problems here too, exit 1 (P671) ---
+    Case("emit-board-problems-pin-taken.txt", "emit_board.py", [REQUIREMENTS], 1,
+         signals({"name": "X", "pin": "A0"}, {"name": "Y", "pin": "A0"})),
     Case("emit-footprint-ok.json", "emit_footprint.py", ["--board", BOARD_ID, "--project", PROJECT, "-o", "fp.tsx",
                                                          "--json"], 0),
     Case("emit-footprint-could-not-run-no-footprint.txt", "emit_footprint.py", ["--board", BOARD_ID, "--project", PROJECT],
@@ -170,6 +173,8 @@ CASES = [
          written=("firmware/pins.py", "sim/diagram.json", "sim/wokwi.toml")),
     Case("check-spine-problems-build.txt", "check_spine.py", [REQUIREMENTS], 1,
          env={"FAKE_TSCI_CIRCUIT": FAKES_TOKEN + "/" + ERRORED_CIRCUIT}),
+    Case("check-spine-problems-pin-taken.txt", "check_spine.py", [REQUIREMENTS], 1,
+         requirements(parts=["led-red-5mm"], signals=[{"name": "X", "pin": "A0"}, {"name": "Y", "pin": "A0"}])),
     Case("check-spine-could-not-run-no-tsci.txt", "check_spine.py", [REQUIREMENTS], 2,
          ((".spark/tools.json", json.dumps({"tscircuit": {"kind": "path", "exe": "tsci", "also": [], "needs": []}})),)),
     Case("check-spine-could-not-run-requirements.txt", "check_spine.py", [REQUIREMENTS], 2, ((REQUIREMENTS, "{not json"),)),

@@ -2712,15 +2712,16 @@ class ABoardWithNoFootprintStopsAtTheFootprintStageTest(unittest.TestCase):
     def test_a_fault_in_the_requirements_is_said_before_the_footprint(self):
         # the refuter: the footprint stop hid what emit_board says first, so a person fixed the board and met the typo.
         # Reading the input and placing the pins come first, as in emit_board, then the footprint, then the rest.
-        for extra, fields, said in (
-                ({"signals": [{"name": "X", "needs": ["teleport"]}]}, (), "X asks for teleport"),
+        # P671: pins that cannot be placed (an ImpossibleError) are problems; a fault in the file is could-not-run
+        for extra, fields, said, status in (
+                ({"signals": [{"name": "X", "needs": ["teleport"]}]}, (), "X asks for teleport", "problems"),
                 ({"parts": [{"part": "led-red-5mm", "name": "A"}, {"part": "led-red-5mm", "name": "A"}]}, (),
-                 "parts[0] is called A and parts[1] A")):
+                 "parts[0] is called A and parts[1] A", "could-not-run")):
             with self.subTest(said=said):
                 project, wanted = self.project_without("physical.header", *fields, requirements=dict(
                     {"board": "xiao-esp32-c6", "parts": ["led-red-5mm"]}, **extra))
                 stages = self.run_spine(project, wanted)
-                self.assertEqual([(s.name, s.status) for s in stages], [("board", "ok"), ("schematic", "could-not-run")])
+                self.assertEqual([(s.name, s.status) for s in stages], [("board", "ok"), ("schematic", status)])
                 self.assertTrue(stages[-1].detail.startswith("cannot emit a board: "), stages[-1].detail)
                 self.assertIn(said, stages[-1].detail)
 
@@ -2800,7 +2801,7 @@ class ABoardWithNoFootprintStopsAtTheFootprintStageTest(unittest.TestCase):
             "board": "xiao-esp32-c6", "parts": ["led-red-5mm"], "signals": [{"name": "X", "needs": ["teleport"]}]})
         with mock.patch.object(board_emitter.BoardEmitter, "emit", side_effect=AssertionError("the board was emitted")):
             stages = self.run_spine(project, wanted)
-        self.assertEqual((stages[-1].name, stages[-1].status), ("schematic", check_spine.COULD_NOT_RUN))
+        self.assertEqual((stages[-1].name, stages[-1].status), ("schematic", check_spine.PROBLEMS))  # P671
         self.assertIn("X asks for teleport", stages[-1].detail)
 
     def test_pins_that_cannot_be_placed_write_no_pin_map(self):
@@ -2810,6 +2811,20 @@ class ABoardWithNoFootprintStopsAtTheFootprintStageTest(unittest.TestCase):
         self.assertEqual(said["stages"][-1]["name"], "schematic")
         self.assertEqual([entry["did"] for entry in said["kept"] if entry["file"].endswith("pins.py")], ["not written"])
         self.assertFalse((project / "firmware" / "pins.py").exists())
+
+    def test_a_pin_two_signals_ask_for_is_a_problems_stage_exit_1_and_writes_no_pin_map(self):
+        # P671: the schematic stage is problems, with the pin code, as assign_pins.py and emit_board.py answer
+        project, _ = self.project_without("physical.header", requirements={
+            "board": "xiao-esp32-c6", "parts": ["led-red-5mm"],
+            "signals": [{"name": "LED_A", "pin": "D1"}, {"name": "LED_B", "pin": "D1"}]})
+        with mock.patch.dict(os.environ, {"SPARK_HOME": str(tempfile.mkdtemp())}), \
+                contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
+            code = check_spine.main([str(project / "requirements.json"), "--json", "--keep", str(project)])
+        said = json.loads(out.getvalue())
+        self.assertEqual((code, said["status"], said["stages"][-1]["name"], said["stages"][-1]["status"], said["stages"][-1]["code"]),
+                         (1, "problems", "schematic", "problems", "pin_taken"))
+        self.assertFalse((project / "firmware" / "pins.py").exists())
+        self.assertFalse((project / "dist").exists())
 
 
 class AConverterLimitIsNotADesignFaultTest(unittest.TestCase):

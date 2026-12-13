@@ -1158,6 +1158,21 @@ class TheGuideTest(FlowTest):
         self.assertEqual((guide["now"]["phase"], guide["now"]["says"]),
                          ("build", "The build phase has problems. Ask Claude to go through them with you."))
 
+    def test_a_build_of_a_design_with_a_pin_conflict_is_the_build_phase_with_problems_not_could_not_run(self):
+        # P671: the real build (check_spine.py --keep) of two signals on one pin; its record is problems, and the phase reads it
+        import check_spine
+        project = a_built_project()
+        (project / "requirements.json").write_text(json.dumps({
+            "board": "xiao-esp32-c6-fresh", "parts": ["tactile-button", "led-red-5mm"],
+            "signals": [{"name": "BUTTON", "pin": "D1"}, {"name": "LED", "pin": "D1"}]}))
+        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
+            lines, code = run_main(check_spine.main, [str(project / "requirements.json"), "--keep", str(project), "--json"])
+        self.assertEqual((code, json.loads(lines[0])["status"]), (1, "problems"))
+        said = show(project)[0]
+        self.assertEqual((statuses(said)["build"], said["data"]["guide"]["now"]["says"]),
+                         ("problems", "The build phase has problems. Ask Claude to go through them with you."))
+        self.assertIn("schematic: problems", says(said, "build"))
+
     def test_a_passed_build_with_a_simulate_that_has_problems_makes_the_simulate_now(self):
         project = a_firmware(a_project_built_with_no_simulation())
         (project / "sim").mkdir()
