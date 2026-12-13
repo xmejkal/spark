@@ -295,8 +295,8 @@ def problems(items, bin_items=()):
         if from_spark and status in JUDGED:
             if not _section(entry["content"].get("body"), "Needed by"):
                 said.append("%s: no `Needed by` — W14: an item names the design that needs it" % _name(entry))
-            if not entry.get("slice"):
-                said.append("%s: on no slice of the story map" % _name(entry))
+            if not entry.get("slice") and not entry.get("milestone"):
+                said.append("%s: on no slice or milestone of the story map" % _name(entry))
     # A story and the task riding on it, both labelled, are one rush: the task is counted nowhere itself.
     rushed = [e for e in [*items, *bin_cards]
               if is_open(e) and not rides(e) and EXPEDITE in (e.get("labels") or [])]
@@ -422,7 +422,7 @@ It fails on:
     %(picked)s.
     An epic, and a task that rides on its story, are left out. A card joins only with his yes,
     in the commit that adds it to RELEASE_CARDS;
-  - a card of spark's in Ready, Build or Review with no `Needed by` section or on no slice: the
+  - a card of spark's in Ready, Build or Review with no `Needed by` section or on no slice or milestone: the
     commitment starts at Ready, so Idea, Discovery and Design are not asked.
 
 The stages it knows: %(known)s. A card in any other stage

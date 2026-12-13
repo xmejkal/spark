@@ -75,8 +75,8 @@ DRAFT = {"content": {}, "status": {"name": "Build", "updatedAt": "2026-11-13T10:
 
 
 def item(number, status="Ready", slice_="10 The store", needed="the PO's walking skeleton", labels=("story",), parent=None,
-         repository="xmejkal/spark", waiting=None, since=None, closed=False):
-    return {"status": status, "slice": slice_, "labels": list(labels), "parent": parent,
+         repository="xmejkal/spark", waiting=None, since=None, closed=False, milestone=None):
+    return {"status": status, "slice": slice_, "milestone": milestone, "labels": list(labels), "parent": parent,
             "waiting on": waiting, "waiting since": since,
             "content": {"number": number, "title": "P%d — x" % number, "body": BODY % needed, "repository": repository,
                         "repo": repository.split("/")[-1], "closed": closed}}
@@ -170,7 +170,15 @@ class TheBacklogCheckTest(unittest.TestCase):
                                  ["#7 P7 — x: no `Needed by` — W14: an item names the design that needs it"])
 
     def test_an_item_on_no_slice_is_named(self):
-        self.assertEqual(check_backlog.problems([item(8, slice_=None)]), ["#8 P8 — x: on no slice of the story map"])
+        self.assertEqual(check_backlog.problems([item(8, slice_=None)]), ["#8 P8 — x: on no slice or milestone of the story map"])
+
+    def test_a_milestone_stands_in_for_a_slice_from_ready_on(self):
+        # P2069: a Ready card on a milestone and no slice passes, and one on neither is still named.
+        for stage in ("Ready", "Build", "Review"):
+            with self.subTest(stage=stage):
+                self.assertEqual(check_backlog.problems([item(8, stage, slice_=None, milestone="v0.11.1 No wrong board passes")]), [])
+        self.assertEqual(check_backlog.problems([item(8, slice_=None, milestone=None)]),
+                         ["#8 P8 — x: on no slice or milestone of the story map"])
 
     def test_an_idea_card_needs_no_slice_and_no_needed_by_yet(self):
         self.assertEqual(check_backlog.problems([item(3, "Idea", slice_="", needed="")]), [])
@@ -186,7 +194,7 @@ class TheBacklogCheckTest(unittest.TestCase):
         self.assertEqual(check_backlog.problems([item(1, "Idea"), item(3, None, slice_="", needed="")]), [])
 
     def test_a_ready_card_with_no_slice_is_named(self):
-        self.assertEqual(check_backlog.problems([item(3, "Ready", slice_="")]), ["#3 P3 — x: on no slice of the story map"])
+        self.assertEqual(check_backlog.problems([item(3, "Ready", slice_="")]), ["#3 P3 — x: on no slice or milestone of the story map"])
 
     def test_a_card_in_build_or_review_is_judged(self):
         for stage in ("Build", "Review"):
@@ -201,7 +209,7 @@ class TheBacklogCheckTest(unittest.TestCase):
             with self.subTest(stage=stage):
                 self.assertEqual(check_backlog.problems([item(6, stage, labels=("epic",), slice_="", needed="")]),
                                  ["#6 P6 — x: no `Needed by` — W14: an item names the design that needs it",
-                                  "#6 P6 — x: on no slice of the story map"])
+                                  "#6 P6 — x: on no slice or milestone of the story map"])
 
     def test_a_fifth_item_in_build_passes_and_a_sixth_is_named_with_all_six(self):
         self.assertEqual(check_backlog.problems([item(n, "Build") for n in range(1, 6)]), [])
@@ -423,7 +431,7 @@ class TheBacklogCheckTest(unittest.TestCase):
         # Counted apart is not set aside: the commitment's questions (JUDGED) are asked of a card that waits, too.
         said = check_backlog.problems([item(8, "Review", needed="", slice_=None, waiting="the PO", since="2026-11-17")])
         self.assertEqual(said, ["#8 P8 — x: no `Needed by` — W14: an item names the design that needs it",
-                                "#8 P8 — x: on no slice of the story map"])
+                                "#8 P8 — x: on no slice or milestone of the story map"])
 
     def test_eight_in_flight_is_the_cap_and_passes(self):
         self.assertEqual(check_backlog.problems(eight()), [])
@@ -683,7 +691,7 @@ class TheBacklogCheckTest(unittest.TestCase):
     def test_a_parentless_task_is_judged_on_needed_by_and_slice_like_a_card(self):
         said = check_backlog.problems([item(9, "Ready", labels=("task",), parent=None, slice_="", needed="")])
         self.assertEqual(said, ["#9 P9 — x: no `Needed by` — W14: an item names the design that needs it",
-                                "#9 P9 — x: on no slice of the story map"])
+                                "#9 P9 — x: on no slice or milestone of the story map"])
 
     def test_a_wait_with_no_since_is_named(self):
         self.assertEqual(check_backlog.problems([item(3, "Discovery", waiting="the PO")]),

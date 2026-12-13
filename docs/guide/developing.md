@@ -221,7 +221,7 @@ A refusal: the gate's rules run on the board as `gh` printed it at the migration
 The other refusals read the same way, one line each, as the suite expects them: `Build (spark) holds 6 (#1, #2, #3, #4, #5, #6) — its
 limit is 5: finish one before starting another`, `In flight (spark) holds 8 (#1, #2, #3, #4, #5, #6, #7, bin #19) — its limit is 7: the
 spark lane finishes one before starting another`, `2 cards labelled expedite (#1, #2) — one at a time, on the PO's word`,
-and for a card with no slice `#8 P8 — x: on no slice of the story map`. With no `gh` login:
+and for a card with no slice `#8 P8 — x: on no slice or milestone of the story map`. With no `gh` login:
 
 <!-- output: run 2026-10-09, spark 0.7.0 -->
 ```text

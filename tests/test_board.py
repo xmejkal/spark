@@ -1017,6 +1017,14 @@ class TheMoveTest(unittest.TestCase):
         self.assertEqual(len(said), 1)
         self.assertIn("#7 P7 — c7: no `Needed by`", said[0])
 
+    def test_a_card_on_a_milestone_and_no_slice_moves_into_ready_and_one_on_neither_is_refused(self):
+        # P2069: from Ready on, a milestone stands in for a slice.
+        placed = card(7, "Idea", slice_=None)
+        placed["content"]["milestone"] = {"title": "v0.11.1 No wrong board passes"}
+        self.assertEqual(self.refusals(boards_of(placed), 7, "Ready"), [])
+        said = self.refusals(boards_of(card(8, "Idea", slice_=None)), 8, "Ready")
+        self.assertEqual(said, ["#8 P8 — c8: on no slice or milestone of the story map"])
+
     def test_a_move_to_idea_or_to_done_is_never_refused_for_a_limit(self):
         boards = boards_of(*(card(n, "Build") for n in range(1, 6)))
         self.assertEqual(self.refusals(boards, 5, "Idea"), [])
@@ -1046,10 +1054,10 @@ class TheMoveTest(unittest.TestCase):
 
     def test_the_card_is_named_as_a_whole_token_never_inside_a_longer_number_or_as_a_bin_card(self):
         self.assertTrue(board.names_card(1488, "Build (spark) holds 2 (#1, #1488) — its limit is 5"))
-        self.assertTrue(board.names_card(1488, "#1488 P1021 — x: on no slice of the story map"))
+        self.assertTrue(board.names_card(1488, "#1488 P1021 — x: on no slice or milestone of the story map"))
         self.assertFalse(board.names_card(1488, "Build (spark) holds 2 (#1, #14880) — its limit is 5"))
         self.assertFalse(board.names_card(1488, "In flight (spark) holds 9 (#1, bin #1488) — its limit is 8"))
-        self.assertFalse(board.names_card(148, "#1488 P1021 — x: on no slice of the story map"))
+        self.assertFalse(board.names_card(148, "#1488 P1021 — x: on no slice or milestone of the story map"))
 
     def test_an_unpicked_card_already_on_the_release_slice_does_not_stop_a_picked_card(self):
         # P1837: the guard names the unpicked #3001 on the board, but that old sentence never refuses a picked card's move.
