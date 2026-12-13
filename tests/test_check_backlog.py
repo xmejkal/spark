@@ -1174,7 +1174,8 @@ class TheGateSaysWhatItIsTest(unittest.TestCase):
                       "v0.12 The board turns", "the PO did not pick",
                       "The stages it knows: Idea, Discovery, Design, Ready, Build, Review, Done",
                       "exit codes:", "0 the limits hold — or could-not-run", "1 a problem",
-                      'no project titled "spark"'):
+                      'no project titled "spark"', "--tag vX.Y.Z", "the map #2928", "is on no milestone",
+                      "With --tag: 0 the tag may go; 1 it waits"):
             with self.subTest(words=words):
                 self.assertIn(words, said)
 
@@ -1182,6 +1183,97 @@ class TheGateSaysWhatItIsTest(unittest.TestCase):
         done, asked = self.gate("HEAD")
         self.assertEqual((done.returncode, asked), (2, ""))
         self.assertIn("unrecognized arguments: HEAD", done.stderr)
+
+
+MAP_BODY = "Refactoring map.\n\n- [ ] #11 P11 first\n- [x] #12 with #13 and #14\n- [ ] #15 on v0.13\n\nNot yet filed: #99 and #98.\n"
+
+
+def mapped(body=MAP_BODY):
+    """The map card, #2928, as the board holds it."""
+    card = item(2928, "Idea", slice_=None)
+    card["content"]["body"] = body
+    return card
+
+
+def placed(number, milestone, status="Build", closed=False):
+    return item(number, status, slice_=None, milestone=milestone, closed=closed)
+
+
+def board_of(*cards, with_map=True):
+    return [*cards, *([mapped()] if with_map else [])]
+
+
+class TheTagTest(unittest.TestCase):
+    """P2069 #2933: `--tag vX.Y.Z` reads milestones only, never a slice, and refuses a tag while a map card holds it."""
+
+    def said(self, tag, *cards, **kwargs):
+        return check_backlog.tag_problems(board_of(*cards, **kwargs), tag)
+
+    def test_an_open_map_card_on_the_tags_milestone_refuses_it(self):
+        said = self.said("v0.11.1", placed(11, "v0.11.1 No wrong board passes"))
+        self.assertEqual(said, ["refactor card #11 P11 — x of the map #2928 is open on v0.11.1"])
+
+    def test_a_done_or_closed_map_card_does_not_refuse(self):
+        self.assertEqual(self.said("v0.11.1", placed(11, "v0.11.1 A", status="Done"), placed(12, "v0.11.1 A", closed=True)), [])
+
+    def test_a_card_that_is_not_on_the_map_or_on_another_milestone_does_not_refuse(self):
+        self.assertEqual(self.said("v0.11.1", placed(50, "v0.11.1 A"), placed(15, "v0.13.0 B"), placed(11, "v0.11.1 A", "Done")), [])
+
+    def test_an_earlier_milestone_refuses_a_later_tag_and_a_later_one_does_not(self):
+        early, late = placed(11, "v0.11.1 A"), placed(15, "v0.13.0 B")
+        tagged = placed(50, "v0.12.0 C")
+        self.assertEqual(len(self.said("v0.12.0", early, late, tagged)), 1)
+        self.assertEqual(self.said("v0.12.0", late, tagged), [])
+
+    def test_versions_sort_as_numbers_so_v0_10_0_is_after_v0_9_0(self):
+        self.assertEqual(check_backlog.version_of("v0.10.0"), (0, 10, 0))
+        self.assertEqual(len(self.said("v0.10.0", placed(11, "v0.9.0 A"), placed(50, "v0.10.0 B"))), 1)
+        self.assertEqual(self.said("v0.9.0", placed(11, "v0.10.0 A"), placed(50, "v0.9.0 B")), [])
+
+    def test_the_tag_matches_the_first_word_exactly_never_a_prefix(self):
+        self.assertEqual(self.said("v0.12.1", placed(11, "v0.12.10 A")), ["no milestone of the board starts with v0.12.1 — the tag names no release"])
+        self.assertEqual(self.said("v0.12", placed(50, "v0.12.0 A")), ["no milestone of the board starts with v0.12 — the tag names no release"])
+        self.assertEqual(self.said("v0.12.1", placed(50, "v0.12.0 A")), ["no milestone of the board starts with v0.12.1 — the tag names no release"])
+
+    def test_an_open_map_card_on_no_milestone_refuses_every_tag_and_a_closed_one_does_not(self):
+        base = placed(50, "v0.12.0 A")
+        said = self.said("v0.12.0", base, item(15, "Build", slice_="v0.11 X"))
+        self.assertEqual(said, ["refactor card #15 P15 — x of the map #2928 is on no milestone"])
+        self.assertEqual(self.said("v0.12.0", base, item(15, "Build", slice_=None, closed=True), item(11, "Done", slice_=None)), [])
+
+    def test_a_slice_is_never_read(self):
+        # a card on a slice that looks like the tag, with no milestone, counts only by rule (b), never by rule (a)
+        said = self.said("v0.12.0", placed(50, "v0.12.0 A"), item(11, "Build", slice_="v0.12.0 The board turns"))
+        self.assertEqual(said, ["refactor card #11 P11 — x of the map #2928 is on no milestone"])
+
+    def test_a_number_in_the_maps_prose_or_inside_a_line_is_no_map_card(self):
+        self.assertEqual(check_backlog.refactor_cards(board_of()), {11, 12, 15})
+        self.assertEqual(self.said("v0.12.0", placed(50, "v0.12.0 A"), placed(99, "v0.12.0 A"), placed(13, "v0.12.0 A")), [])
+
+    def test_no_map_on_the_board_is_unread(self):
+        with self.assertRaises(check_backlog.MapUnread):
+            self.said("v0.12.0", placed(50, "v0.12.0 A"), with_map=False)
+
+    def test_a_tag_that_is_no_version_or_names_no_release_is_refused(self):
+        for tag in ("v0.12", "0.12.0", "v0.12.0-rc1", "v9.9.9"):
+            with self.subTest(tag=tag):
+                self.assertEqual(self.said(tag, placed(50, "v0.12.0 A")), ["no milestone of the board starts with %s — the tag names no release" % tag])
+
+    def test_the_gate_exits_with_the_verdict_and_an_unreadable_board_makes_the_tag_wait(self):
+        def reader(*cards):
+            return lambda spent: (board_of(*cards), None, None)
+
+        def unreadable(spent):
+            raise board_read.Unreadable("no gh")
+        self.assertEqual(check_backlog._tag_gate("v0.11.1", reader(placed(11, "v0.11.1 A")))[:2],
+                         (1, ["  release v0.11.1: refused — refactor card #11 P11 — x of the map #2928 is open on v0.11.1"]))
+        self.assertEqual(check_backlog._tag_gate("v0.11.1", reader(placed(50, "v0.11.1 A")))[:2],
+                         (0, ["  release v0.11.1: no refactor card of the map #2928 is open on it"]))
+        self.assertEqual(check_backlog._tag_gate("v0.11.1", unreadable)[:2],
+                         (1, ["  release v0.11.1: could-not-run — no gh; the tag waits"]))
+        gone = check_backlog._tag_gate("v0.11.1", lambda spent: (board_of(placed(50, "v0.11.1 A"), with_map=False), None, None))
+        self.assertEqual(gone[0], 1)
+        self.assertIn("the tag waits", gone[1][0])
 
 
 if __name__ == "__main__":

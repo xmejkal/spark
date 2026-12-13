@@ -96,6 +96,18 @@ RELEASE_CARDS = frozenset({2701, 2703, 2708, 2709, 2710, 2711, 2777, 2778, 2782,
 #: on his word there: #1647 out, #2634 in, #2448 left for another project). A card joins only by a commit that adds its number and quotes his yes.
 RELEASE_HOLDS = ('the slice "%s" holds %d card(s) the PO did not pick (%s) — move each to a later slice, '
                  "or add it to RELEASE_CARDS with his yes")
+#: The refactoring map (P2065), a card whose body lists the refactor cards as task lines. `--tag` refuses a release tag
+#: while one of them is open (P2069 #2933; the PO, 2026-12-13, on #2918: "Yes, refuse", "Number in run order").
+REFACTOR_MAP = 2928
+#: A map line, `- [ ] #899 P671 …`: its first number is the card. A number in the map's prose is not read.
+MAP_LINE = re.compile(r"^- \[[ xX]\] #(\d+)", re.M)
+#: A release tag, or the first word of a milestone's title (`v0.11.1 No wrong board passes`): three whole numbers.
+VERSION = re.compile(r"v(\d+)\.(\d+)\.(\d+)")
+#: What `--tag` says of a map card that holds the tag (rule a: on the tag's milestone or an earlier one), of one on no
+#: milestone (rule b), and of a tag no milestone of the board names.
+TAG_HOLDS = "refactor card %s of the map #%d is open on %s"
+MAP_CARD_UNPLACED = "refactor card %s of the map #%d is on no milestone"
+TAG_NO_RELEASE = "no milestone of the board starts with %s — the tag names no release"
 IN_FLIGHT = ("Discovery", "Design", "Build", "Review")
 #: From the commitment on (Ready, Build, Review) a card carries its Needed by and slice; in Idea, Discovery and Design
 #: it decides whether to build, and the PO's order into Ready is what commits. P146, docs/2026-10-06-process-design.md:
@@ -339,6 +351,59 @@ def problems(items, bin_items=()):
     return said
 
 
+class MapUnread(LookupError):
+    """The refactoring map, REFACTOR_MAP, is not on the board, so its refactor cards cannot be told (P2069)."""
+
+
+def version_of(word):
+    """`v0.14.2` as (0, 14, 2), so a version sorts as numbers; None for a word that is not `v` and three whole numbers."""
+    found = VERSION.fullmatch(word or "")
+    return tuple(int(n) for n in found.groups()) if found else None
+
+
+def refactor_cards(items):
+    """The numbers on the task lines of the map's body (MAP_LINE); MapUnread when the map is not among `items`."""
+    for entry in items:
+        if entry["content"].get("number") == REFACTOR_MAP:
+            return {int(n) for n in MAP_LINE.findall(entry["content"].get("body") or "")}
+    raise MapUnread("the refactoring map #%d is not on the board — the tag cannot be checked" % REFACTOR_MAP)
+
+
+def tag_problems(items, tag):
+    """
+    The sentences that refuse release tag `tag` (P2069), from milestones only, never a slice: rule (a), an open map card
+    on the milestone whose first word is the tag, or on an earlier one by version; rule (b), any open map card on no
+    milestone. One sentence says so when no milestone starts with the tag, or the tag is no version. MapUnread passes up.
+    """
+    firsts = {(e.get("milestone") or "").split(" ")[0] for e in items}
+    if version_of(tag) is None or tag not in firsts:
+        return [TAG_NO_RELEASE % tag]
+    mapped = refactor_cards(items)
+    said = []
+    for entry in items:
+        if entry["content"].get("number") not in mapped or entry["content"].get("repo") != TITLE or not is_open(entry):
+            continue
+        word = (entry.get("milestone") or "").split(" ")[0]
+        if not entry.get("milestone"):
+            said.append(MAP_CARD_UNPLACED % (_name(entry), REFACTOR_MAP))
+        elif (version_of(word) or (1 << 30,)) <= version_of(tag):
+            said.append(TAG_HOLDS % (_name(entry), REFACTOR_MAP, word))
+    return said
+
+
+def _tag_gate(tag, read=None):
+    """(exit code, lines to print, what each answer cost) for `--tag`. `read` is fetch by default. A look that did not run exits 1: the tag waits."""
+    spent = []
+    try:
+        items = (read or fetch)(spent)[0]
+        said = tag_problems(items, tag)
+    except (LookupError, PartialRead, board_read.Unreadable) as unread:
+        return 1, ["  release %s: could-not-run — %s; the tag waits" % (tag, unread)], spent
+    if said:
+        return 1, ["  release %s: refused — %s" % (tag, sentence) for sentence in said], spent
+    return 0, ["  release %s: no refactor card of the map #%d is open on it" % (tag, REFACTOR_MAP)], spent
+
+
 def _gh(*args):
     return json.loads(subprocess.run(["gh", *args], capture_output=True, text=True, timeout=60, check=True).stdout)
 
@@ -404,6 +469,7 @@ def cost_line(spent, who="backlog"):
 CHECKS = """\
 The pre-push gate over the two GitHub Projects boards, spark's and the bin's, read through the
 PO's own gh login. tools/check_commit.py runs it at every push; it takes no arguments.
+`--tag vX.Y.Z` asks about one release tag instead (P2069, tools/pre-push runs it for each pushed tag).
 
 It fails on:
   - a stage over its WIP limit: %(limits)s, held across both lanes;
@@ -424,6 +490,12 @@ It fails on:
     in the commit that adds it to RELEASE_CARDS;
   - a card of spark's in Ready, Build or Review with no `Needed by` section or on no slice or milestone: the
     commitment starts at Ready, so Idea, Discovery and Design are not asked.
+
+
+`--tag vX.Y.Z` reads the board once and refuses the tag while an open refactor card of the map #%(map)d (a
+task line `- [ ] #N` of its body) is on the milestone whose title starts with the tag, or on an earlier
+milestone by version, or is on no milestone; and while no milestone starts with the tag. Slices are
+not read.
 
 The stages it knows: %(known)s. A card in any other stage
 is could-not-run naming it, and nothing is judged; a card with no Status is in Idea, and said. The
@@ -446,12 +518,13 @@ exit codes:
      the read cost is said on every run that asked GitHub, in GraphQL points (P1987).
   1  a problem, each named on a line of its own — or no project titled "spark" under %(owner)s.
   2  an argument the gate does not take.
+  With --tag: 0 the tag may go; 1 it waits: refused, or the board could not be read (could-not-run).
 """
 
 
 def _parser():
     """The gate's command line: no arguments; `--help` says what it checks and what its exit codes mean, and asks gh nothing."""
-    return argparse.ArgumentParser(
+    parser = argparse.ArgumentParser(
         prog="check_backlog.py", formatter_class=argparse.RawDescriptionHelpFormatter,
         description=CHECKS % {"release": RELEASE_SLICE, "picked": textwrap.fill(", ".join("#%d" % n for n in sorted(RELEASE_CARDS)), 92, subsequent_indent="    "),
                               "limits": ", ".join("%s %d" % limit for limit in LIMITS.items()),
@@ -461,8 +534,10 @@ def _parser():
                               "waits": ", ".join("%s %d" % (lane.name, lane.waiting) for lane in LANES),
                               "slices": "; ".join("%s is %s" % (lane.name, ", ".join(lane.slices))
                                                   for lane in LANES if lane.slices),
-                              "known": ", ".join(KNOWN)},
+                              "known": ", ".join(KNOWN), "map": REFACTOR_MAP},
         epilog=EXIT_CODES % {"owner": OWNER})
+    parser.add_argument("--tag", metavar="vX.Y.Z", help="check a release tag (P2069), not the limits")
+    return parser
 
 
 def _gate():
@@ -499,12 +574,15 @@ def _gate():
 
 def main(argv=()):
     """
-    The gate, printed; its exit code. `argv` is the command line's arguments — none by default, so check_commit.py, which
+    The gate, printed; its exit code (`--tag NAME`: the release tag's guard). `argv` is the command line's arguments — none by default, so check_commit.py, which
     imports this and calls main() with a commit in its own sys.argv, is never read as asking the gate anything. The cost
     line comes last, on every run that got an answer (P1987).
     """
-    _parser().parse_args(list(argv))
-    code, lines, _whole, spent = _gate()
+    args = _parser().parse_args(list(argv))
+    if args.tag:
+        code, lines, spent = _tag_gate(args.tag)
+    else:
+        code, lines, _whole, spent = _gate()
     if spent:
         lines.append(cost_line(spent))
     print("\n".join(lines))
