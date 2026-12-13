@@ -104,8 +104,8 @@ page opens with this rule.)
 
 ## 4. A simulation run spends Wokwi CI minutes
 
-It needs a Wokwi account's token in `WOKWI_CLI_TOKEN`. A tool that needs a variable of the shell gets it only when
-its call names it (wokwi-cli's token) or when the person lists it in `SPARK_PASS_ENV`
+It needs a Wokwi account's token in `WOKWI_CLI_TOKEN`. The name of that variable comes from spark's tools list or the
+person's own (`account_env`): a project's `.spark/tools.json` that sets `account_env` is ignored for that field
 ([P1784](https://github.com/xmejkal/spark/issues/2536)). In [`commands/build.md`](../../../commands/build.md)'s words,
 *"Chips compile locally and cost nothing; a scenario run
 spends Wokwi CI minutes"*. The build's own simulation stage writes the diagram and chips, kept in `sim/` with

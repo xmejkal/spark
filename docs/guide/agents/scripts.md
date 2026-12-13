@@ -53,6 +53,12 @@ the `[????]` rows. An `[ok  ]` row of a Python tool names the Python that runs i
   comes from npm or Homebrew.
 - **Node, for the simulation stage,** plus `wokwi-cli` to compile any chip that has no up-to-date binary. That compile
   runs locally and spends no Wokwi minutes ([`commands/build.md`](../../../commands/build.md)).
+- **Only the variables a program needs** ([P1784](https://github.com/xmejkal/spark/issues/2536)). The programs that
+  the build, the bench, the firmware checks and git start get `PATH`, `HOME`, the locale names, `TMPDIR`, `TZ` and
+  `PYTHONPATH`, plus a name their own call passes (wokwi-cli's token) and the names the person lists in
+  `SPARK_PASS_ENV`. Git also gets `XDG_CONFIG_HOME` and its two `GIT_CONFIG_*` names; any other `GIT_*` name never
+  reaches it, in `SPARK_PASS_ENV` too. The other programs spark starts are the follow-up card
+  [P2068 #2932](https://github.com/xmejkal/spark/issues/2932).
 - **For the rest:**
   - pdftotext, for `parts.py --read`, the datasheet-reader's step;
   - curl, which `tools.py --install` runs for every download;
