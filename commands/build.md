@@ -185,7 +185,7 @@ Then `flow.py show --project . --json` says them as NOW, with their count in `da
 A build that did not finish (a failed build, or requirements the build refuses) leaves a `breadboard.json` that holds
 parts, with a `left alone` entry, so a typo does not wipe your moves. Only the XIAO ESP32-C6 is drawn yet, and only when no point needs a rail or a supply from off the board. Otherwise
 the line `no drawn breadboard: …` names what is missing. A line `no breadboard sheet: …` says why there is none; `${CLAUDE_PLUGIN_ROOT}/scripts/breadboard.py requirements.json` writes it
-again after a build. The build also keeps tscircuit's schematic and PCB as `dist/board/schematic.svg` and `dist/board/pcb.svg`
+again after a build; it is refused while a build holds the project (exit 2): wait, then run it again. The build also keeps tscircuit's schematic and PCB as `dist/board/schematic.svg` and `dist/board/pcb.svg`
 (an export that gave nothing removes the earlier file, and a build that did not finish removes both)
 ([P828](https://github.com/xmejkal/spark/issues/1186)). `page.html` shows the same circuit in three tabs: the breadboard picture, and tscircuit's
 schematic and PCB of the kept `dist/board/circuit.json` ([P271](https://github.com/xmejkal/spark/issues/307)). Since
