@@ -159,7 +159,7 @@ It reports:
     rules are [the flow's table](../../scrum/README.md#the-flow--an-items-stages);
   - two open cards labelled `expedite` (one card at a time), or an open card of spark's on the release's slice (`RELEASE_SLICE`) that the PO did not pick (`RELEASE_CARDS`, P1837);
   - a card that waits on someone (*Waiting on*) with no *Waiting since*, on either board, in any open stage;
-  - a card of spark's in Ready, Build or Review with no *Needed by* or no slice.
+  - a card of spark's in Ready, Build or Review with no *Needed by* or on no slice or milestone (a GitHub Milestone stands in for a slice from Ready on).
 
   With no `gh` login or no network, the board part says could-not-run, with `gh`'s own reason, and passes. Three more
   looks it will not make ([P168](https://github.com/xmejkal/spark/issues/106), [P167](https://github.com/xmejkal/spark/issues/105)),
@@ -181,11 +181,11 @@ The full run, `SPARK_HOME=<scratch> python3 tools/check_commit.py --full` (or `S
 gate with every test, the slow ones too, among them the clean-install walk (`tools/clean_install.py`, P1870), which runs setup and the first steps from an empty HOME on a `git archive` (by hand: `--python`, `--path` or `--network`, which installs tscircuit and is the PO's). It prints `<commit> as committed, full run: Ran M tests in S s / OK`. It runs
 at a sweep: the end of a wave or an epic, or when the PO asks. A defect only a slow test catches can reach main between sweeps, and the sweep finds it (P714).
 
-Run the board part yourself — `--help` lists its rules and exit codes — and the status and the day-close beside it
-(`--dry-run` posts nothing):
+Run the board part yourself (`--help` lists its rules, its exit codes and `--tag`, P2069), the status and the day-close (`--dry-run` posts nothing):
 
 ```sh
 python3 tools/check_backlog.py
+python3 tools/check_backlog.py --tag v0.11.1
 python3 tools/board.py status
 python3 tools/board.py close --dry-run "the day's one line"
 python3 tools/board.py move '<card>' Build --dry-run
@@ -221,7 +221,7 @@ A refusal: the gate's rules run on the board as `gh` printed it at the migration
 The other refusals read the same way, one line each, as the suite expects them: `Build (spark) holds 6 (#1, #2, #3, #4, #5, #6) — its
 limit is 5: finish one before starting another`, `In flight (spark) holds 8 (#1, #2, #3, #4, #5, #6, #7, bin #19) — its limit is 7: the
 spark lane finishes one before starting another`, `2 cards labelled expedite (#1, #2) — one at a time, on the PO's word`,
-and for a card with no slice `#8 P8 — x: on no slice of the story map`. With no `gh` login:
+and for a card with no slice `#8 P8 — x: on no slice or milestone of the story map`. With no `gh` login:
 
 <!-- output: run 2026-10-09, spark 0.7.0 -->
 ```text
