@@ -47,7 +47,8 @@ class PillLayout:
     an end of the wire, along its last piece. With none of these free, the pill lies across at the nearest free place
     within NEAR px of its wire (`LabelPlacer.place_near`, P1512): first clear of everything, then over a printed
     letter, number or rail sign, never over a wire, an end dot, a body or a pill. A wire with no such place gets its
-    pill on the middle of its longest run, not `free`.
+    pill on the middle of its longest run, not `free`. On a board with a record, its outline is passed as `bounds`
+    (P2039): every place outside it is skipped, and the last-resort place is clamped into it.
     """
 
     #: How far a pill slides at a time, and the space it keeps from everything it must not touch, in px.
@@ -60,9 +61,10 @@ class PillLayout:
         ring, in px: how far a wire and a dot reach. `measure` (a LabelMeasure) gives each pill's width and height."""
         self.reach, self.dot, self.measure = under_stroke / 2, end_dot, measure
 
-    def place(self, jumpers, paths, obstacles):
+    def place(self, jumpers, paths, obstacles, bounds=None):
         """{step: WirePill} of every jumper, `paths` its JumperPaths and `obstacles` the drawing's
-        `wire_routing.Obstacles`, whose bodies and marks (the rail signs among them) a pill keeps clear of."""
+        `wire_routing.Obstacles`, whose bodies and marks (the rail signs among them) a pill keeps clear of; with
+        `bounds` (the board's outline, P2039) every pill lies inside it."""
         blocked = list(obstacles.bodies) + [LightBox(*mark) for mark in obstacles.marks]
         dots = [Box(hole.x - self.dot, hole.y - self.dot, hole.x + self.dot, hole.y + self.dot)
                 for jumper in jumpers for hole in (jumper.one, jumper.other)]
@@ -70,10 +72,10 @@ class PillLayout:
         for jumper in sorted(jumpers, key=lambda one: one.step):
             mine = [_box(piece, 0) for piece in _pieces(paths[jumper.step].points)]
             others = [_box(piece, self.reach) for step, path in paths.items() if step != jumper.step for piece in _pieces(path.points)]
-            placer = LabelPlacer(blocked + dots + others + [one.box() for one in pills.values()], self.CLEAR)
+            placer = LabelPlacer(blocked + dots + others + [one.box() for one in pills.values()], self.CLEAR, bounds)
             pills[jumper.step] = placer.place_near(self._tries(jumper, paths[jumper.step].points),
                                                    lambda: placer.near(self._pill(jumper), mine, self.NEAR, self.NEAR_STEP),
-                                                   self._fallback(jumper, paths[jumper.step].points))
+                                                   self._fallback(jumper, paths[jumper.step].points, bounds))
         return pills
 
     def _tries(self, jumper, points):
@@ -112,11 +114,22 @@ class PillLayout:
         """The jumper's pill at (0, 0), across, free, as big as the measure says."""
         return WirePill(jumper.step, jumper.pill_words, 0, 0, False, True, *self.measure.pill(jumper.pill_words))
 
-    def _fallback(self, jumper, points):
-        """The pill on the middle of the wire's longest run, or of the line between its holes when it is not drawn."""
+    def _fallback(self, jumper, points, bounds=None):
+        """The pill on the middle of the wire's longest run, or of the line between its holes when it is not drawn;
+        clamped into `bounds` when given."""
         pieces = _pieces(points) or [((jumper.one.x, jumper.one.y), (jumper.other.x, jumper.other.y))]
         (x1, y1), (x2, y2) = max(pieces, key=_length)
-        return self._pill(jumper)._replace(x=(x1 + x2) / 2, y=(y1 + y2) / 2, turned=x1 == x2 and y1 != y2, free=False)
+        pill = self._pill(jumper)._replace(x=(x1 + x2) / 2, y=(y1 + y2) / 2, turned=x1 == x2 and y1 != y2, free=False)
+        return _clamped(pill, bounds) if bounds else pill
+
+
+def _clamped(pill, bounds):
+    """`pill` moved the least way that puts its box (`WirePill.box`, turned as drawn) inside `bounds` (P2039). The svg's
+    0.53 px white stroke round a pill can still reach 0.265 px past an edge it sits on. A pill larger than `bounds`
+    cannot occur on the half board (63.18 x 9.6 px against 310.3 x 200.3), and is not handled."""
+    box = pill.box()
+    return pill._replace(x=pill.x + max(0, bounds.left - box.left) - max(0, box.right - bounds.right),
+                         y=pill.y + max(0, bounds.top - box.top) - max(0, box.bottom - bounds.bottom))
 
 
 def _pieces(points):
