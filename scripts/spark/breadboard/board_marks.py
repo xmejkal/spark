@@ -29,8 +29,8 @@ class BoardPalette(collections.namedtuple("BoardPalette", "colors sizes")):
 class BoardMarks(collections.namedtuple("BoardMarks", "surface sizes measure")):
     """Value: the marks printed on one breadboard `surface`, at the `sizes` of a BoardPalette (px): the body, the gap
     band between its halves, the rail holes and which rail is +, the row letters and column numbers (`texts`), each
-    rail's line (`rail_lines`) and its sign (`signs`), each rail hole's box (`rail_hole_boxes`), each mark's baseline through the drop of the `measure` (a
-    `label_measure.LabelMeasure`), and the boxes that a wire (`obstacles`) and a pill (`sign_boxes`, `number_boxes`)
+    rail's line (`rail_lines`) and its sign (`signs`), each rail hole's box (`rail_hole_boxes`), each mark's baseline
+    through the drop of the `measure` (a `label_measure.LabelMeasure`), and the boxes that a wire (`obstacles`) and a pill (`sign_boxes`, `number_boxes`)
     keep clear of. It draws nothing."""
 
     def box(self):

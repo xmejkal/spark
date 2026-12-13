@@ -290,8 +290,8 @@ class ThePillsOffOtherRailsTest(unittest.TestCase):
         return on_other_rails(layout.jumpers, {jumper.pill.step: jumper.pill for jumper in scene.jumpers}, scene.marks.rail_hole_boxes())
 
     def test_after_a_move_of_pin_a_a_pill_on_another_rail_is_not_free(self):
-        # 11b.i: pill 8 "K to - rail" has no place off the + rail bp; 17t.c: with the rails hard, pill 9 "B to - rail" has no place
-        # at all (and covers two wires), so every pill keeps its place of before: pills 6 and 7 lie on bp and tp (rows p2056)
-        for hole, expected in (("11b.i", [(8, "bp", False)]), ("17t.c", [(6, "bp", False), (7, "tp", False)])):
+        # 11b.i: pill 8 "K to - rail" has no place off the + rail bp, so it keeps its old place and is not free; 17t.c: with the
+        # rails hard pill 9 has no place at all, so pill 9 keeps its old place and the others lie off the other rails (rows p2056)
+        for hole, expected in (("11b.i", [(8, "bp", False)]), ("17t.c", [])):
             with self.subTest(hole):
                 self.assertEqual(self.pills_after_a_move(hole), expected)

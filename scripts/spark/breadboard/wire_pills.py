@@ -15,6 +15,10 @@ from spark.layout.label_placer import Box, LabelPlacer, LightBox
 #: Value: a wire's sizes, in px: the white under-stroke, the colored stroke, and the end dot with its white ring.
 WireSizes = collections.namedtuple("WireSizes", "under_stroke stroke end_dot end_ring")
 
+#: Value: one run's rule for the rails (P2056): `boxes`, (rail, box) of every rail hole; `hard`, whether a pill keeps off the
+#: holes of the other rails, those its wire's holes do not name; `kept`, {step: WirePill} of pills that keep their place.
+RailRule = collections.namedtuple("RailRule", "boxes hard kept")
+
 #: A wire's sizes in the SVG's px: the praised page's 7.5, 4, 5.5 and 1.5 at its 18 px pitch, times 9.6 / 18 (the
 #: visual spec, P953).
 WIRE_SIZES_PX = WireSizes(4.0, 2.2, 3.0, 0.8)
@@ -25,7 +29,7 @@ class WirePill(collections.namedtuple("WirePill", "step words x y turned free wi
     Value: one jumper's pill (P953), the PO's "7  SDI to D11": its step's number at its left end, then its words
     (`Jumper.pill_words`). (x, y) is its centre in px; `turned` when it lies along a column, turned a quarter back so
     it reads bottom to top; `free` is False when no place clear of everything was found and it sits on the middle of
-    its wire's longest run. `width`, along its words, and `height`, across them, are the room it takes in px, as the
+    its wire's longest run, or when it lies on a hole of a rail that its wire does not end in (P2056). `width`, along its words, and `height`, across them, are the room it takes in px, as the
     view's label measure gives them (P969, `breadboard_scene.LabelMeasure`).
     """
 
@@ -48,10 +52,13 @@ class PillLayout:
     within NEAR px of its wire (`LabelPlacer.place_near`, P1512): first clear of everything, then over a printed
     letter, number or rail sign, never over a wire, an end dot, a body or a pill. A wire with no such place gets its
     pill on the middle of its longest run, not `free`. On a board with a record, its outline is passed as `bounds`
-    (P2039): every place outside it is skipped, and the last-resort place is clamped into it. A pill never lies on a rail
-    hole unless its own wire ends in that rail (P2056): the other rails' holes are given as `rail_boxes` and are hard, as a
-    body is; when no such place is free, the pill is placed again without them, where it lay before P2056, and is not `free` if it lies
-    on one. When a pill then has no place at all, where it had one before P2056, every pill keeps its place of before.
+    (P2039): every place outside it is skipped, and the last-resort place is clamped into it.
+
+    A pill never lies on a hole of a rail its wire does not end in (P2056). The holes of the other rails, those its wire's
+    holes do not name, are given as `rail_boxes` and are hard, as a body is. When no place is free off them, the pill is
+    placed again without them, in its old place, and is not `free` if it lies on one. When that leaves a pill with no
+    place at all where it had one in its old place, those pills keep their old places and the others are placed
+    again off the other rails; if one still has none, every pill keeps its old place.
     """
 
     #: How far a pill slides at a time, and the space it keeps from everything it must not touch, in px.
@@ -69,33 +76,37 @@ class PillLayout:
         `wire_routing.Obstacles`, whose bodies and marks (the rail signs among them) a pill keeps clear of; with
         `bounds` (the board's outline, P2039) every pill lies inside it; with `rail_boxes` (`BoardMarks.rail_hole_boxes`,
         P2056) it lies off every rail hole but its own wire's rails."""
-        pills, stuck = self._pass(jumpers, paths, obstacles, bounds, (rail_boxes, True))
-        if stuck and rail_boxes:  # a pill that has no place at all, where without the rails it had one: keep the places of before
-            kept, bare = self._pass(jumpers, paths, obstacles, bounds, (rail_boxes, False))
-            if stuck - bare:
-                return kept
+        rule = RailRule(rail_boxes, True, {})
+        pills, stuck = self._pass(jumpers, paths, obstacles, bounds, rule)
+        if stuck and rail_boxes:  # a pill with no place at all, where in its old place it had one: it keeps that place
+            old, bare = self._pass(jumpers, paths, obstacles, bounds, rule._replace(hard=False))
+            held = stuck - bare
+            if held:
+                again, still = self._pass(jumpers, paths, obstacles, bounds, rule._replace(kept={step: old[step] for step in held}))
+                return again if not still - bare else old
         return pills
 
-    def _pass(self, jumpers, paths, obstacles, bounds, rails):
-        """(pills, stuck) of one run in step order: `stuck` is the steps whose pill found no free place, and a pill that
-        lies on another rail's hole is not `free`. `rails` is (`rail_boxes`, `block`): with `block`, those holes are hard
-        boxes, and a pill with no place off them is placed again without them."""
-        rail_boxes, block = rails
+    def _pass(self, jumpers, paths, obstacles, bounds, rule):
+        """(pills, stuck) of one run in step order under `rule` (a RailRule): `stuck` is the steps whose pill found no free
+        place. With `rule.hard`, the holes of the other rails are hard boxes, and a pill with no place off them is placed
+        again without them. A pill on one of those holes is not `free`. The pills of `rule.kept` stay where they are."""
         blocked = list(obstacles.bodies) + [LightBox(*mark) for mark in obstacles.marks]
         dots = [Box(hole.x - self.dot, hole.y - self.dot, hole.x + self.dot, hole.y + self.dot)
                 for jumper in jumpers for hole in (jumper.one, jumper.other)]
-        pills, stuck = {}, set()
+        pills, stuck = dict(rule.kept), set()
         for jumper in sorted(jumpers, key=lambda one: one.step):
+            if jumper.step in rule.kept:
+                continue
             mine = [_box(piece, 0) for piece in _pieces(paths[jumper.step].points)]
             others = [_box(piece, self.reach) for step, path in paths.items() if step != jumper.step for piece in _pieces(path.points)]
             taken = blocked + dots + others + [one.box() for one in pills.values()]
-            rails = self._other_rail_boxes(jumper, rail_boxes)
-            pill = self._placed(jumper, paths, taken + (rails if block else []), mine, bounds)
-            if block and rails and not pill.free:  # no place off the rails: where it lay before P2056
+            other_rails = self._other_rail_boxes(jumper, rule.boxes)
+            pill = self._placed(jumper, paths, taken + (other_rails if rule.hard else []), mine, bounds)
+            if rule.hard and other_rails and not pill.free:  # no place off the other rails: its old place
                 pill = self._placed(jumper, paths, taken, mine, bounds)
             if not pill.free:
                 stuck.add(jumper.step)
-            pills[jumper.step] = pill._replace(free=pill.free and not any(pill.box().meets(box, 0) for box in rails))
+            pills[jumper.step] = pill._replace(free=pill.free and not any(pill.box().meets(box, 0) for box in other_rails))
         return pills, stuck
 
     def _placed(self, jumper, paths, taken, mine, bounds):
