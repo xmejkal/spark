@@ -213,9 +213,14 @@ class TheBodyTest(unittest.TestCase):
         """Review R2: a non-empty `body_notes` through the scene and its schema, with and without --svg."""
         from test_show_layout import schema_errors
         project = copied("button-light")
-        with mock.patch("spark.sourcing.part_families.PartFamily.bands", return_value=None):
-            plain, _, _ = shown(project)
-            drawn, _, _ = shown(project, svg=True)
+        circuit_file = project / "dist" / "board" / "circuit.json"
+        circuit = json.loads(circuit_file.read_text())
+        for element in circuit:
+            if element.get("ftype") == "simple_resistor":
+                element["display_resistance"] = ""  # a resistor with no value: no bands, so it lies flat
+        circuit_file.write_text(json.dumps(circuit))
+        plain, _, _ = shown(project)
+        drawn, _, _ = shown(project, svg=True)
         for scene in (plain, drawn):
             resistor = next(part for part in scene["parts"] if part["id"] == "R1")
             self.assertIsNone(resistor["body"]["made_by"])

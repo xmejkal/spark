@@ -119,7 +119,7 @@ class TheBodyNotesTest(unittest.TestCase):
 
     def test_the_flat_parts_but_the_board(self):
         """The resistor with no bands lies flat; the board, which lies flat too, is left out."""
-        self.assertEqual(part_bodies.body_notes(self._parts()), [{"words": part_bodies.FLAT_WORDS, "parts": ["R1"]}])
+        self.assertEqual(part_bodies.body_notes(self._parts()), [{"words": "Flat, as its shape or size is not known: {parts}.", "parts": ["R1"]}])
 
     def test_no_flat_part_gives_no_note(self):
         parts = [part for part in self._parts() if part["id"] != "R1"]
