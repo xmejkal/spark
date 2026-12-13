@@ -13,7 +13,7 @@ architecture lens (Opus) and the refuter (Opus). This file holds the acted, rais
 | 6 | `FORWARDED_CODES` needs the new forwarding sites | refuter | acted | `CheckDesign.run` and `rules_check.read_inputs` are added to the scan's allowed sites |
 | 7 | p935-checks.json's anchor line is rewritten by S2 | refuter | acted | the row's find and replace follow the line |
 | 8 | `test_the_nearest_project_wins` has a car folder that is its own project and holds no part record, so loader refuses it | build | acted | the test copies the parent's `parts/` into the car folder, so the car project holds the part |
-| 9 | a record hashes raw bytes and the repo has no .gitattributes, so a CRLF checkout would refuse every fixture | refuter | dropped | dropped because spark runs on the PO's Mac today and P2111 made the rule |
+| 9 | a record hashes raw bytes and the repo has no .gitattributes, so a CRLF checkout would refuse every fixture | refuter | rejected | dropped because spark runs on the PO's Mac today and P2111 made the rule |
 | 10 | the check record hashes no part record, so an old ok record stays current after a part record edit | plan, refuter | raised | comment on P2121 [#2995](https://github.com/xmejkal/spark/issues/2995), blocking |
 | 11 | the four lone checks call `build_refusal` until they are Operations | architecture lens | raised | comment on P2064 [#2927](https://github.com/xmejkal/spark/issues/2927) |
 | 12 | `build_refusal`'s catch-and-convert and the other two wrappers of the exception | architecture lens | raised | comment on P1864 [#2672](https://github.com/xmejkal/spark/issues/2672) |
