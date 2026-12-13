@@ -188,7 +188,7 @@ keeps them in DIR ([P116](https://github.com/xmejkal/spark/issues/50)). It does 
 stage that stopped it. `--board`, and a requirements file's `board`, name the dev board. With `--keep`, the build also
 writes:
 
-- a breadboard sheet, `breadboard.md`: the parts and how to wire them ([an example](recorded-run.md#a-recorded-run-a-button-and-an-led)). When one point joins a ground pin and a power pin, no sheet is written and the build names both pins
+- a breadboard sheet, `breadboard.md`: the parts and how to wire them ([an example](recorded-run.md#a-recorded-run-a-button-and-an-led)). When one point joins a ground pin and a power pin, or pins of two power rails, no sheet is written and the build names both pins
 - for a XIAO ESP32-C6, the same wiring drawn on a Wokwi breadboard ([P267](https://github.com/xmejkal/spark/issues/300)) and as a picture that the sheet shows ([P268](https://github.com/xmejkal/spark/issues/302))
 - for a FireBeetle 2 ESP32-S3, a picture alone, drawn from its record ([P412](https://github.com/xmejkal/spark/issues/538)). A module with no Wokwi part is drawn from its record's `physical` block, with every hole and its label, and each step names its holes ([P945](https://github.com/xmejkal/spark/issues/1348))
 - a page with the breadboard, schematic and PCB in three tabs ([P271](https://github.com/xmejkal/spark/issues/307)). Since 2026-11-17, in a project folder, it is the flow page: each phase with its status word and a mark, then the three pictures ([P827](https://github.com/xmejkal/spark/issues/1185)). The breadboard stands in the page, with a key on each wire and part and a legend of its pads ([P949](https://github.com/xmejkal/spark/issues/1353))

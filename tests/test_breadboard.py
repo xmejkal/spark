@@ -108,6 +108,29 @@ XIAO = ROOT / "tests" / "data" / "breadboard" / "button-light-xiao"
 AMPLIFIER = ROOT / "tests" / "data" / "breadboard" / "amplifier"
 
 
+class TheTwoPowerRailsCliTest(unittest.TestCase):
+    """P1897: a record changed after the build puts a 5v pin and a motor pin in one point: the CLI says it in one sentence."""
+
+    def test_the_cli_prints_one_sentence_with_no_fix_line_that_repeats_it_and_writes_no_sheet(self):
+        project = Path(tempfile.mkdtemp()) / "motor"
+        shutil.copytree(MOTOR, project)
+        (project / ".spark").mkdir()
+        (project / ".spark" / "rules.json").write_text("{}")
+        (project / "parts").mkdir()
+        inlet = json.loads((ROOT / "parts" / "jst-ph-2-power-inlet.json").read_text())
+        inlet["power"][0]["rail"] = "5v"
+        (project / "parts" / "jst-ph-2-power-inlet.json").write_text(json.dumps(inlet))
+        errors = io.StringIO()
+        with in_store(Path(tempfile.mkdtemp())), contextlib.redirect_stderr(errors):
+            self.assertEqual(breadboard.main([str(project / "requirements.json")]), 2)
+        self.assertEqual(errors.getvalue(),
+                         "breadboard.py: could not run — one point joins two power rails: JST PH 2-pin power inlet VCC (5v rail) "
+                         "and L9110S dual motor driver module VCC (motor rail). Wired as one point, they short together: set "
+                         "parts[].rails in requirements.json for the wrong pin, or give both pins one rail name if they are one "
+                         "supply, then build again\n")
+        self.assertFalse((project / "breadboard.md").exists())
+
+
 class TheAmplifierTest(unittest.TestCase):
     """P860: the DFR0954 drives SPEAKER_P and SPEAKER_N from its own supply, so the sheet asks for no supply on them."""
 
@@ -309,7 +332,7 @@ class EachRefusalHasItsCodeTest(unittest.TestCase):
 
     def test_main_catches_exactly_the_errors_that_have_a_code(self):
         # P1237 L3, approved by spark-main: a layout record that cannot be used stops the sheet with its code
-        # P1610: any SparkError under the sheet is a refusal (a layout record's LayoutRecordError, a point that joins ground and power)
+        # P1610: any SparkError under the sheet is a refusal (a layout record's LayoutRecordError, a point that joins ground and power, or two power rails)
         self.assertEqual(set(sheet.REFUSALS),
                          {sheet.NotBuiltError, loader.DesignError, store.StoreError, OSError, SparkError})
 
