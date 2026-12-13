@@ -633,11 +633,17 @@ with no parent story, or only a closed one, counts as a card like any other (`co
 
 ### Slice
 
-A milestone on the story map: a step of the journey that ends in something a command or a bench log proves
+A step on the story map: a step of the journey that ends in something a command or a bench log proves
 ([`scrum/STORY_MAP.md`](scrum/STORY_MAP.md#the-slices-in-order)). On the board it is the Project's *Slice* field — one
-of the map's slices, or `team tools` or `desk lane`. The gate asks a card for one from Ready on, never in Idea,
+of the map's slices, or `team tools` or `desk lane`. The gate asks a card for a slice or a milestone from Ready on, never in Idea,
 Discovery or Design ([the flow](scrum/README.md#the-flow--an-items-stages)). **The failure behind it:** while the gate
 asked for a slice in Idea too, an agent chose P136's "so the push gate passes" (the process design, §2).
+
+### Milestone
+
+GitHub's Milestone. It carries a release (v0.11.1, v0.13.0 and the others). Its title starts with the release's exact
+tag. The gate takes it for a slice from Ready on, and `tools/check_backlog.py --tag` reads it
+([the working agreements, W22](scrum/WORKING_AGREEMENTS.md)).
 
 ### Lane
 
