@@ -255,7 +255,7 @@ no band, and that does not mean it has none.
 exact board, a same-silicon devkit stands in and `wokwi_is_stand_in` says so — the diagram
 addresses pins by GPIO number, so a stand-in costs the silkscreen labels in the picture, and the board's own LED and button
 where the devkit has only bare header pins (P483).
-A stand-in's `documents["wokwi-board"]` entry cites the stand-in's own file, so a GPIO it reaches is a header pin and the limits say so.
+A stand-in's `documents["wokwi-board"]` entry cites the stand-in's own file, so a GPIO it reaches is a header pin and the limits say so. `boards.py --validate` refuses a stand-in whose record cites no kept `wokwi-board`, and its build ends the simulation stage `skipped` with the code `stand_in_definition_missing` (P744). `load` still takes it, and the build, the look and the deploy go on.
 
 A board whose `wokwi_part_type` is `null` still builds (P955). The full build and the board-only build end its
 simulation stage `skipped` with the code `board_not_in_wokwi` (P977, P1207), before the converter runs. The sheet, the
@@ -274,7 +274,7 @@ The FireBeetle 2 ESP32-C6 was the first board made this way ([P999](https://gith
 3. Set the five keys: `wokwi_part_type` (the devkit's type), `wokwi_pin_naming: "gpio"`, `wokwi_power_pins` (each power
    pad by the devkit's name for it, such as `"GND1": "GND.1"`), `wokwi_is_stand_in: true`, and `physical.wokwi_size_px`,
    the file's millimetres at 96 dpi. Say in the `//wokwi_part_type` note what the devkit lacks and what it adds.
-4. Run `boards.py --validate`.
+4. Run `boards.py --validate`. It refuses a stand-in that cites no kept `wokwi-board` entry (a `kept: false` entry too).
 5. Build. A design that wires a pad whose GPIO the kept definition lacks ends its simulation stage `skipped` with the code
    `pin_not_in_wokwi_part`, before the converter runs, and the detail names the signal, the pad, the GPIO and the part:
    `LED_STATUS_LED on D3 (GPIO14): Wokwi has no DFRobot FireBeetle 2 ESP32-C6, so it simulates a stand-in,
@@ -283,7 +283,7 @@ The FireBeetle 2 ESP32-C6 was the first board made this way ([P999](https://gith
    then put the next signal on the same pad: in the C6 clock, EPD_CS moved to D6 put EPD_DC on D3. Pin each signal that
    the build names until none is named ([P1310](https://github.com/xmejkal/spark/issues/1885) makes the assigner take such
    a pin last).
-   With no kept definition the guard says nothing, and the converter refuses the pin with its own words.
+   A stand-in that names no definition at all ends the stage `skipped` with `stand_in_definition_missing`. A definition that is named but missing from the store still says nothing here, and the converter refuses the pin with its own words.
 6. A known gap: a devkit that names a pin by a word, as the C6 devkit names GPIO16 and GPIO17 `TX` and `RX`, passes the
    guard, and the converter still refuses `"16"`. The assigner takes those pins last (a cost of 40), and a signal
    pinned there by name passes the guard too ([P1312](https://github.com/xmejkal/spark/issues/1888)).

@@ -541,6 +541,24 @@ class APinTheWokwiPartLacksStopsTheSimulationTest(unittest.TestCase):
         self.assertFalse((self.project / SHIM_ARGS).exists())  # the converter never ran
         self.assertEqual((verdict(stages), vouches_for_a_build(stages)), (EXIT_OK, False))
 
+    NO_DEFINITION = ('wokwi_is_stand_in is true, but documents cites no "wokwi-board", so spark cannot tell which GPIOs the '
+                     'simulation reaches. Keep the stand-in\'s Wokwi definition (parts.py --keep <its board.json> --url <its '
+                     'URL at a commit>) and cite it as documents["wokwi-board"].')
+
+    def test_a_stand_in_with_no_definition_skips_the_simulation_and_says_what_to_keep(self):
+        board = self.board()
+        board["documents"] = {key: value for key, value in board["documents"].items() if key != "wokwi-board"}
+        stages = self.build_with(board, "D6")
+        self.assertEqual([(stage.name, stage.status) for stage in stages][-2:], [("build", OK), ("simulation", SKIPPED)])
+        self.assertEqual((stages[-1].code, stages[-1].detail), ("stand_in_definition_missing", self.NO_DEFINITION))
+        self.assertFalse((self.project / SHIM_ARGS).exists())  # the converter never ran
+        self.assertEqual((verdict(stages), vouches_for_a_build(stages)), (EXIT_OK, False))
+
+    def test_a_stand_in_with_its_definition_still_simulates(self):
+        stages = self.build_with(self.board(), "D6")
+        self.assertNotEqual(stages[-1].code, "stand_in_definition_missing")
+        self.assertTrue((self.project / SHIM_ARGS).exists())
+
     def test_an_unpinned_led_lands_on_d3_and_is_named_too(self):
         # GPIO14 is the assigner's first pick on the C6 (P1310 #1885 takes a pin the definition lacks last)
         stages = self.build_with(self.board())

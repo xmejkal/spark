@@ -91,6 +91,11 @@ PIN_NOT_IN_WOKWI_PART = Code("pin_not_in_wokwi_part", "not simulated: the design
                              "{\"name\": the signal, \"pin\": the pad} to the requirements file's \"signals\", and build "
                              "again. A bus line (SPI, I2C) cannot be pinned there, because the assigner places the bus: test "
                              "the firmware on the board itself")
+#: P744: a stand-in whose record cites no kept Wokwi definition (board_rules.SIMULATION_RULES): skipped as above, so the build exits 0.
+STAND_IN_DEFINITION_MISSING = Code("stand_in_definition_missing", "not simulated: the board is a stand-in whose record cites no kept "
+                                   "Wokwi definition, so spark cannot tell which pins the simulation reaches. The board built",
+                                   "keep the stand-in's Wokwi board.json with parts.py --keep <file> --url <its URL at a commit>. "
+                                   "Cite it as documents[\"wokwi-board\"] in the board record. Build again")
 #: A stage the build skipped, which is never ok and never a problem (P936, the PO 2026-11-20): it had nothing to do.
 BOARD_ONLY = Code("board_only", "the requirements say board_only and name no part, so the project runs on the board alone "
                   "and this stage has nothing to wire", "nothing to fix: the firmware is written for the board alone; "
@@ -120,6 +125,6 @@ ANSWERS_UNUSABLE = Code("answers_unusable", "--answers names a file that is not 
 CODES = {code: code.meaning for code in (
     BOARD_UNUSABLE, BOARD_ONLY_WITH_PARTS, NO_PARTS, STAGE_CRASHED, STAGE_TIMED_OUT, SCHEMATIC_REFUSED, SCHEMATIC_NOTED,
     TOOL_MISSING, FILE_REFUSED, TOOLS_LIST_BROKEN, TOOL_CANNOT_BUILD, DESIGN_NOT_BUILT, NOT_ROUTED, PART_STRANDED, SIMULATION_FACT_MISSING, CHIP_NOT_COMPILED,
-    BOARD_NOT_IN_WOKWI, PIN_NOT_IN_WOKWI_PART, CONVERTER_LACKS_PART, NO_DIAGRAM, DIAGRAM_UNWIRED, BOARD_ONLY, EVERY_PART_SKIPPED, NO_PROJECT_FOLDER,
+    BOARD_NOT_IN_WOKWI, PIN_NOT_IN_WOKWI_PART, STAND_IN_DEFINITION_MISSING, CONVERTER_LACKS_PART, NO_DIAGRAM, DIAGRAM_UNWIRED, BOARD_ONLY, EVERY_PART_SKIPPED, NO_PROJECT_FOLDER,
     TOOLS_FILE_UNREADABLE, UNKNOWN_BOARD, ANSWERS_UNUSABLE, NOTHING_TO_DO, INPUT_AMBIGUOUS)}
 # --- end MVP ---
