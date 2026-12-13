@@ -642,7 +642,8 @@ asked for a slice in Idea too, an agent chose P136's "so the push gate passes" (
 ### Milestone
 
 GitHub's Milestone. It carries a release (v0.11.1, v0.13.0 and the others). Its title starts with the release's exact
-tag. The gate takes it for a slice from Ready on, and `tools/check_backlog.py --tag` reads it
+tag. A card in Ready, Build or Review needs a slice or a milestone, and the gate accepts either. The lanes and the
+release's card list read the slice only. `tools/check_backlog.py --tag` reads the milestone
 ([the working agreements, W22](scrum/WORKING_AGREEMENTS.md)).
 
 ### Lane
