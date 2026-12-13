@@ -29,7 +29,8 @@ BODY = "### Needed by\n\nthe PO\n\n### Value proven by\n\nx\n"
 def setUpModule():
     """P1838: main(["status"]) reads walks.jsonl from the store and asks git about a walk's commit; no test touches the PO's store or git."""
     global _env, _kept
-    _env = mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()})
+    # P2031: SPARK_BOARD_READ_SECONDS=0 is the saved read's off value, so these tests keep their fresh reads.
+    _env = mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp(), "SPARK_BOARD_READ_SECONDS": "0"})
     _env.start()
     _kept = board.on_origin_main
     board.on_origin_main = lambda commit: True
@@ -680,6 +681,67 @@ def unstaged(number, title):
     card = node(number, title, "Idea")
     card["status"] = None
     return card
+
+
+class TheSavedBoardTest(unittest.TestCase):
+    """
+    P2031: board.py reads a board through the saved read, and the push gate never does (W6). Each test has its own store
+    and the setting on, 120 s; the other tests of this module have it off (setUpModule).
+    """
+
+    def setUp(self):
+        env = mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp(), board_read.SETTING: "120"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.whole = TheWholeBoardTest()
+        gh, self.asked = self.whole.paged_gh(3)
+        self.gh = TheWholeBoardTest.costing(lambda *a, **k: INFLOW_ANSWER if "query=" + board.INFLOW in a else gh(*a, **k))
+
+    def status(self):
+        return self.whole.run_main(self.gh, "status")
+
+    def test_a_second_status_within_the_time_asks_each_board_once_and_says_it_is_from_the_saved_read(self):
+        first = self.status()
+        second = self.status()
+        self.assertEqual(self.asked, [(2, None), (1, None)])
+        self.assertEqual(first[1].splitlines()[-1], "  board: the board read cost 3 GraphQL points in 3 calls; 3,997 of 5,000 left this hour")
+        self.assertRegex(second[1].splitlines()[-1], r"^  board: the board read cost 1 GraphQL points in 1 calls; 3,997 of 5,000 "
+                                                     r"left this hour; spark's board from the saved read, \d+ s old$")
+
+    def test_the_push_gate_asks_every_page_fresh_after_a_status_saved_it(self):
+        self.status()
+        gate, gate_asked = self.whole.paged_gh(3)
+
+        def gate_gh(*args):
+            if "query=" + board_read.PROJECTS in args:
+                return {"data": {"user": {"projectsV2": {"nodes": [{"number": 2, "title": "spark"}, {"number": 1, "title": "the bin"}]}}}}
+            return gate(*args)
+        with mock.patch.object(board.check_backlog, "_gh", gate_gh), mock.patch("sys.stdout"):
+            self.assertEqual(board.check_backlog.main(), 0)
+        self.assertEqual(gate_asked, [(2, None), (1, None)])  # the gate read both boards though a saved read was there
+        self.assertEqual(len(list((board.store.home() / board_read.FOLDER).glob("board-*.json"))), 2)
+
+    def test_a_status_whose_saved_read_is_stale_reads_fresh(self):
+        self.status()
+        saved = board.store.home() / board_read.FOLDER / "board-2.json"
+        old = json.loads(saved.read_text())
+        saved.write_text(json.dumps(dict(old, started=old["started"] - 500)))
+        self.status()
+        self.assertEqual(self.asked, [(2, None), (1, None), (2, None)])
+
+    def test_a_posted_close_drops_the_saved_read_and_a_dry_run_one_keeps_it(self):
+        posts = []
+        base = self.gh
+        self.gh = lambda *a, **k: (posts.append(a) or {"data": {}}) if "query=" + board.POST in a else base(*a, **k)
+        self.status()
+        self.assertEqual(self.whole.run_main(self.gh, "close", "x", "--dry-run")[0], 0)
+        self.assertEqual((len(self.asked), posts), (2, []))  # the dry run read the saved board and kept it
+        with mock.patch.object(board, "read_retro", return_value=(3, "R11")), \
+                mock.patch.object(board, "inflow_and_retro_lines", return_value=[]):
+            self.assertEqual(self.whole.run_main(self.gh, "close", "x")[0], 0)
+        self.assertEqual(len(posts), 1)
+        self.status()
+        self.assertEqual(len(self.asked), 4)  # the post dropped it: both boards read again
 
 
 class TheStageTest(unittest.TestCase):
