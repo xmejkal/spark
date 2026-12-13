@@ -763,6 +763,44 @@ class TheSavedBoardTest(unittest.TestCase):
         log = board_read.cache_home() / board_read.READ_LOG
         self.assertEqual([oct(path.stat().st_mode & 0o777) for path in (saved, log)], ["0o600", "0o600"])
 
+    def listed(self, ask=None):
+        """(exit code, stdout, stderr) of `board.py list --json`, the boards read through `ask` (default: this test's gh)."""
+        err, out, kept = io.StringIO(), io.StringIO(), board._gh
+        board._gh = ask or self.gh  # T2: a test file adds no mock.patch
+        self.addCleanup(setattr, board, "_gh", kept)
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(out):
+            return board.main(["list", "--json"]), out.getvalue(), err.getvalue()
+
+    def test_a_list_after_a_status_asks_no_board_and_says_on_stderr_that_it_is_from_the_saved_read(self):
+        self.status()
+        code, out, err = self.listed()
+        self.assertEqual((code, self.asked), (0, [(2, None), (1, None)]))  # the boards were asked once, by the status
+        self.assertRegex(err, r"^board: spark's board from the saved read, \d+ s old\n$")
+        self.assertEqual(sorted(json.loads(out)), ["bin", "spark"])
+
+    def test_the_list_prints_the_json_alone_with_each_card_s_fields_and_no_body(self):
+        code, out, err = self.listed()
+        cards = json.loads(out)["spark"]
+        self.assertEqual((code, [c["content"]["number"] for c in cards], cards[0]["status"], cards[0]["slice"]), (0, [1, 2, 3], "Idea", "team tools"))
+        self.assertEqual(sorted(cards[0]["content"]), ["closed", "created", "number", "repo", "state_reason", "title"])
+        self.assertRegex(err, r"^  board: the board read cost 2 GraphQL points in 2 calls; 3,997 of 5,000 left this hour\n$")
+        self.assertEqual(json.loads(out)["bin"], [])
+
+    def test_a_spark_board_read_in_part_is_could_not_run_on_stderr_with_no_json(self):
+        gh, _ = self.whole.paged_gh(3, says=130)
+        code, out, err = self.listed(gh)
+        self.assertEqual((code, out, err), (1, "", "board: could-not-run — the spark board holds 130 items, 3 were read\n"))
+
+    def test_the_bin_read_in_part_is_left_out_with_its_reason_on_stderr(self):
+        gh, _ = self.whole.paged_gh(2, bin_cards=[node(19, "B19 — e", "Build")], bin_says=25)
+        code, out, err = self.listed(gh)
+        self.assertEqual((code, sorted(json.loads(out)), err), (0, ["spark"], "board: the bin board is left out — it holds 25 items, 1 were read\n"))
+
+    def test_a_bin_with_no_status_on_any_card_is_left_out_with_its_reason(self):
+        gh, _ = self.whole.paged_gh(2, bin_cards=[unstaged(19, "B19 — e")])
+        code, out, err = self.listed(gh)
+        self.assertEqual((code, sorted(json.loads(out)), err), (0, ["spark"], "board: the bin board is left out — no card of its 1 has a Status\n"))
+
 
 class TheStageTest(unittest.TestCase):
     """
@@ -1571,6 +1609,7 @@ class TheHelpTest(unittest.TestCase):
 
     def test_the_top_help_names_both_verbs_with_what_they_do(self):
         self.assert_says(self.help_of(), ("both boards", "status print the state of both boards",
+                                          "list print every card of both boards as {",
                                           "close post the day's one status update to spark's board"))
 
 

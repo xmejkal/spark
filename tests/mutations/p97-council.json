@@ -140,7 +140,7 @@
  {
   "file": "scripts/spark/design/power_rails.py",
   "name": "C-3: an input naming a side of a pair joins the shared rail",
-  "find": "    if net and (supply.get(\"direction\") == \"out\" or supply.get(\"polarity\") in POLARITY_SUFFIX):",
+  "find": "    if net and (supply.get(\"direction\") == \"out\" or is_pair_side(supply)):",
   "replace": "    if net and supply.get(\"direction\") == \"out\":"
  },
  {
@@ -410,13 +410,13 @@
  {
   "file": "scripts/spark/design/power_rails.py",
   "name": "F15: no rail is a side of a driven pair, so a terminal alone is told to pick a supply again",
-  "find": "            if all(supply.get(\"polarity\") in POLARITY_SUFFIX for supply in on[net])]",
+  "find": "            if all(is_pair_side(supply) for supply in on[net])]",
   "replace": "            if False]"
  },
  {
   "file": "scripts/spark/design/power_rails.py",
   "name": "F15: every rail nothing supplies is read as a pair side, the motor's included",
-  "find": "            if all(supply.get(\"polarity\") in POLARITY_SUFFIX for supply in on[net])]",
+  "find": "            if all(is_pair_side(supply) for supply in on[net])]",
   "replace": "            if True]"
  },
  {
