@@ -110,8 +110,8 @@
  {
   "file": "scripts/spark/breadboard/breadboard_json_scene.py",
   "name": "P2037: the body is written only with --svg (test_breadboard_kind: the three parts stand, with and without --svg)",
-  "find": "for part, placed in zip(data[\"parts\"] or [], layout.parts if layout else []):",
-  "replace": "for part, placed in (zip(data[\"parts\"] or [], layout.parts if layout else []) if svg else ()):"
+  "find": "for part in data[\"parts\"] or []:  # P2037",
+  "replace": "for part in (data[\"parts\"] or []) if svg else ():  # P2037"
  },
  {
   "file": "scripts/spark/perfboard/perfboard_kind.py",
