@@ -20,6 +20,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -63,6 +64,11 @@ FIELDS = (("status", "status", "name"), ("slice", "slice", "name"), ("waitingOn"
 FAILURES = (OSError, subprocess.SubprocessError, RuntimeError, ValueError, KeyError, TypeError, AttributeError)
 
 
+#: The saved read (P2031): its folder in the store, the setting (environment) that gives its life in seconds, 0 for off,
+#: and its default.
+FOLDER = "saved-board-read"
+SETTING = "SPARK_BOARD_READ_SECONDS"
+DEFAULT_SECONDS = 120
 #: The read log's file name in the store (P2031): one JSON line per run that asked GitHub.
 READ_LOG = "board-reads.jsonl"
 
@@ -248,3 +254,100 @@ class GhBacklogReader:
 
     def drop(self):
         """Nothing is saved, so nothing is dropped."""
+
+
+class SavedBacklogReader:
+    """
+    A BacklogReader that keeps each whole board read in the store for `seconds` and serves it to the next run (P2031),
+    so a session start and a move do not each pay for the board. It wraps `inner`, which reads what is not saved.
+    A saved read is stale, and read fresh, when it is `seconds` old or older, or when it started at or before the last
+    drop(): a write through board.py. Only board() is saved; projects() and item() always reach `inner`. Never the
+    push gate's reader: the gate reads fresh (W6).
+    """
+
+    def __init__(self, inner, folder, seconds, clock=time.time):
+        self.inner, self.folder, self.seconds, self.clock = inner, Path(folder), seconds, clock
+        self._ages = {}  # the boards this run was served, by number, each its age in whole seconds
+
+    @classmethod
+    def from_setting(cls, inner, environ=os.environ):
+        """The reader with the life that SETTING gives (a whole number of seconds): unset DEFAULT_SECONDS; not a number or below 0 is 0, off."""
+        try:
+            seconds = max(0, int(environ.get(SETTING, DEFAULT_SECONDS)))
+        except ValueError:
+            seconds = 0
+        return cls(inner, store.home() / FOLDER, seconds)
+
+    def _dropped(self):
+        """The largest time in the drops file (0 for none): a broken line is skipped."""
+        try:
+            lines = (self.folder / "drops").read_text().splitlines()
+        except OSError:
+            return 0.0
+        times = []
+        for line in lines:
+            try:
+                times.append(float(line))
+            except ValueError:
+                pass
+        return max(times, default=0.0)
+
+    def _read(self, number):
+        """The saved board `number`, or None: missing, broken, too old, from the future or started before a drop."""
+        try:
+            saved = json.loads((self.folder / ("board-%d.json" % number)).read_text())
+            started, read = saved["started"], saved["read"]
+            age = self.clock() - started
+            if 0 <= age < self.seconds and started > self._dropped():
+                self._ages[number] = int(age)
+                return read
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        return None
+
+    def _save(self, number, started, read):
+        """Keep `read`, which began at `started`, unless saving is off or a drop came after it began; a failed write is swallowed."""
+        if self.seconds == 0 or started <= self._dropped():
+            return
+        try:
+            self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            store.replace_file(self.folder / ("board-%d.json" % number), json.dumps({"started": started, "read": read}), True)
+        except OSError:
+            pass
+
+    def board(self, number):
+        read = self._read(number)
+        if read is not None:
+            return read
+        started = self.clock()  # before the read, so a write during it makes the save stale
+        project = self.inner.board(number)
+        if unread("", project) is None:
+            self._save(number, started, project)
+        return project
+
+    def projects(self):
+        return self.inner.projects()
+
+    def item(self, item_id):
+        return self.inner.item(item_id)
+
+    def saved(self, number):
+        return number in self._ages
+
+    def age(self, number):
+        return self._ages.get(number)
+
+    def fresh(self):
+        return self.inner
+
+    def drop(self):
+        """A write happened: end every saved read. One short append to the drops file, so two sessions that drop at once both keep their line."""
+        try:
+            self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            descriptor = os.open(self.folder / "drops", os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+            with os.fdopen(descriptor, "w") as drops:
+                drops.write("%f\n" % self.clock())
+            for each in self.folder.glob("board-*.json"):
+                each.unlink(missing_ok=True)
+        except OSError:
+            pass
