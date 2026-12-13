@@ -206,6 +206,13 @@ class TheMarkdownTableTest(unittest.TestCase):
             "skipped: `board_only` |",
             "| two | the second | problems: `design_not_built`, `not_routed`; could-not-run: `stage_timed_out` |"])
 
+    def test_the_design_problem_ending_says_pins_that_cannot_be_placed_in_the_help_and_the_page(self):
+        # P671: its own line, not the design error's
+        definition = StageDefinition("one", "the first", (DESIGN_ERROR, DESIGN_PROBLEM))
+        self.assertIn("problems: pins that cannot be placed, with the design's own code (design_codes)",
+                      StageMarkdownTable.render((definition,)))
+        self.assertIn("pins that cannot be placed, with the design's own code", StageHelpTable.render((definition,)))
+
     def test_the_build_operation_holds_the_table_as_data(self):
         # P936: --describe and MCP read BuildBoard.stages, never the rendered help
         self.assertIs(BuildBoard.stages, BUILD_STAGES)

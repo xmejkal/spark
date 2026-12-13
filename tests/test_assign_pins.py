@@ -1395,6 +1395,18 @@ class TheAssignPinsOperationTest(unittest.TestCase):
         self.assertIn("pins.py", envelope["unchecked"][0]["sentence"])
         self.assertTrue(envelope["unchecked"][0]["fix"])
 
+    def test_the_library_note_is_on_stderr_when_the_pin_map_cannot_be_written(self):
+        # P673: the note is a diagnostics line of the write failure too, as of a refusal and an answer
+        import json
+        import tempfile
+        root = Path(tempfile.mkdtemp())  # no .spark up from here: the library's parts and boards
+        (root / "requirements.json").write_text(json.dumps({"board": "firebeetle2-esp32s3", "parts": ["l9110s-module"]}))
+        (root / "pins.py").mkdir()
+        code, out, err = TheDocumentedInvocationTest._run(["requirements.json", "--emit-pins", "pins.py"], root)
+        self.assertEqual(code, 2)
+        self.assertIn("note: no project up from the requirements file", err)
+        self.assertNotIn("note: no project up from the requirements file", out)
+
     def test_the_script_holds_no_logic_of_its_own(self):
         self.assertEqual([name for name in vars(assign_pins) if name in ("assign", "pin_module", "loader")], [])
 # --- end MVP ---
