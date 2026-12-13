@@ -9,7 +9,7 @@ is `loader` (the design) and `pin_assigner` (the pins, and why it spends the sca
 from pathlib import Path
 
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument, Operation
-from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
+from spark.core.outcomes import COULD_NOT_RUN
 from spark.core.replies import TextFileWriter
 from spark.core.renderers import JsonDocument, JsonEnvelope
 from spark.core.result import Finding, OperationResult
@@ -39,10 +39,11 @@ class PinMapDocument(JsonDocument):
         return JsonDocument.render(result, tool, op) if result.data is not None else JsonEnvelope.render(result, tool, op)
 
 
-def refused(severity, error, template, lines=()):
-    """The answer of a refusal: one Finding of `severity` with the error's code and sentence, which is also the text, after
-    the `lines` said before it (the library note)."""
-    return OperationResult(None, [Finding.of(severity, None, error.code, str(error))], lines=[*lines, template % error])
+def refused(severity, error, template, notes=()):
+    """The answer of a refusal: one Finding of `severity` with the error's code and sentence, which is also the text, and
+    the `notes` (the library note) as diagnostics, so they are on stderr in text and with --json (P673)."""
+    return OperationResult(None, [Finding.of(severity, None, error.code, str(error))], lines=[template % error],
+                           diagnostics=list(notes))
 
 
 class AssignPins(Operation):
@@ -72,26 +73,26 @@ class AssignPins(Operation):
             loaded = loader.load(requirements, project, board)
         except loader.DesignError as broken:
             return refused(COULD_NOT_RUN, broken, NOT_LOADED)
-        lines = [loader.LIBRARY_NOTE] if not project and loader.is_library(loaded.project) else []
+        notes = [loader.LIBRARY_NOTE] if not project and loader.is_library(loaded.project) else []
         try:
             pin_map = assign(loaded.board, loaded.signals)
         except ImpossibleError as impossible:
-            return refused(PROBLEMS, impossible, NOT_PLACED, lines)
+            return refused(impossible.status, impossible, NOT_PLACED, notes)
         if emit_pins:
             try:
                 module = pin_module(loaded.board, pin_map.assignments, Path(requirements).name,
                                     loader.pulled_up(loaded.parts), loader.directions(loaded.parts))
             except ImpossibleError as impossible:
-                return refused(PROBLEMS, impossible, NOT_WRITTEN, lines)
+                return refused(impossible.status, impossible, NOT_WRITTEN, notes)
             try:
                 TextFileWriter().write(emit_pins, module)
             except OSError as why:  # the person's file: read-only, a folder, a folder that cannot be made
                 sentence = NOT_SAVED % (emit_pins, why.strerror or why)
                 return OperationResult(None, [Finding.of(COULD_NOT_RUN, None, design_codes.PIN_MAP_NOT_WRITTEN, sentence)],
-                                       lines=[*lines, sentence])
+                                       lines=[sentence], diagnostics=notes)
         # What the parts do not know about themselves travels with the answer: a map resting on unmeasured numbers must not look complete.
         open_questions = part_facts.unverified(list(dict.fromkeys(part["id"] for part in loaded.parts)), loaded.project)
-        lines.append(render(loaded.board, pin_map.assignments, pin_map.leftover))
+        lines = [render(loaded.board, pin_map.assignments, pin_map.leftover)]
         if open_questions:
             lines.append(UNVERIFIED_HEADING)
             for question in open_questions:
@@ -99,5 +100,6 @@ class AssignPins(Operation):
                 lines += [WHY_LINE % question["why_it_matters"]] if question["why_it_matters"] else []
         free = [{"pin": label, **pin} | {"can": sorted(pin["can"])} for label, pin in pin_map.leftover.items()]
         return OperationResult({"tool": "assign_pins", "board": loaded.board["id"], "unverified": open_questions,
-                                "assignments": pin_map.assignments, "free": free}, lines=lines)
+                                "assignments": pin_map.assignments, "free": free}, lines=lines,
+                               diagnostics=notes)
 # --- end MVP ---

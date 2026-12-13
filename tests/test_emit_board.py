@@ -28,6 +28,7 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+from spark.core.outcomes import EXIT_PROBLEMS  # noqa: E402
 from spark.design import pin_assigner  # noqa: E402
 from spark.design import copper  # noqa: E402
 from spark.design import loader  # noqa: E402
@@ -1066,6 +1067,15 @@ class TheDocumentedInvocationTest(unittest.TestCase):
                 self.assertEqual(err, "xiao-esp32-c6 cannot have a footprint generated — these are not recorded, and "
                                       "none of them can be derived from the rest:\n  %s\n" % gap)
 
+    def test_a_pin_two_signals_ask_for_is_problems_exit_1_with_the_reason_on_stderr(self):
+        # P671: ImpossibleError is a design that was read and found wrong: problems, like assign_pins.py's answer; F9 below stays 2
+        root = self._project()
+        (root / "requirements.json").write_text(json.dumps({"board": "firebeetle2-esp32s3", "parts": ["l9110s-module"], "signals": [
+            {"name": "LED_A", "pin": "D13"}, {"name": "LED_B", "pin": "D13"}]}))
+        code, tsx, err = self._main(["requirements.json"], root)
+        self.assertEqual((code, tsx), (EXIT_PROBLEMS, ""))
+        self.assertIn("already taken", err)
+
     def test_an_led_the_pin_cannot_light_is_could_not_run_too(self):
         # F9: the input asks the impossible, which is could-not-run like every refusal of the input here — not "problems"
         root = self._project()
@@ -1153,7 +1163,7 @@ class ReadInputsTest(unittest.TestCase):
         # P432: the note comes after the refusal check, so the refusal is the whole of stderr
         code, err = self.main_on_a_loose_file({"board": "firebeetle2-esp32s3", "parts": ["l9110s-module"],
                                                "signals": [{"name": "X", "needs": ["teleport"]}]})
-        self.assertEqual(code, emit_board.EXIT_COULD_NOT_RUN)
+        self.assertEqual(code, EXIT_PROBLEMS)  # P671: unknown_need is an ImpossibleError, so problems
         self.assertTrue(err.startswith("cannot emit a board: "), err)
         self.assertNotIn("no project up from the requirements file", err)
 

@@ -196,8 +196,8 @@ harness, a research agent — is not built until a project reaches for it.
 enters it with a *Needed by* that names the blocked design, a slice and a *Value proven by*. In Idea, Discovery and
 Design a card decides whether to build, and is asked for none of them. The push gate reads both boards — spark's
 stages and limits, and the bin's cards in the spark lane's flight — and fails the push on a spark card in Ready, Build or
-Review with no *Needed by* or no slice (`tools/check_backlog.py`). The bin's cards are asked for neither, and no
-command checks a *Value proven by*.
+Review with no *Needed by* or no slice or milestone (`tools/check_backlog.py`). The bin's cards are asked for neither,
+and no command checks a *Value proven by*.
 
 **Reuse first** (W7, merged here 2026-10-09): before building something, check whether KiCad, Wokwi or tscircuit
 already does it; if it exists and works, lift or wrap it. Petr's rule, vindicated at once: a plan to import KiCad
@@ -267,7 +267,11 @@ was set going with no item behind it. The stage clause came with P146: reads had
 **The card list of a release is frozen.** It is `RELEASE_CARDS` in `tools/check_backlog.py`. The push gate blocks
 an open card on the release's slice that is not in it (an epic and a riding task aside). A card joins only with the
 PO's yes, and the commit that adds its number quotes that yes. A small fix or gap that the release needs can be created
-and done at once (the PO, 2026-12-11, 13:47).
+and done at once (the PO, 2026-12-11, 13:47). A release tag waits while a refactor card of the map
+[#2928](https://github.com/xmejkal/spark/issues/2928) is open on its milestone or an earlier one (the PO, 2026-12-13
+10:29: "Yes, refuse"). By P2069's plan, it also waits while an open map card is on no milestone or on one whose title
+starts with no version, while a card on an unticked line of the map is not on the board, while the map itself is not
+on the board, and while no milestone's title starts with the tag (`tools/check_backlog.py --tag`).
 
 **When every card of a release's list is done, the rest is ordered again.** All remaining and new cards get a new
 order by value and priority, with low-hanging fruit first. Then the next release's card list is frozen, with the PO's yes.

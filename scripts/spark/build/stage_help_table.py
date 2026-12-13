@@ -7,6 +7,7 @@ endings (`_endings`), so the help and the page list each stage and how it can en
 import textwrap
 
 from spark.core.operation_help_table import table_cell
+from spark.core.outcomes import PROBLEMS
 
 # --- MVP ---
 #: The help's first line.
@@ -14,6 +15,8 @@ HEAD = ("The stages the build reports, in the order it runs them; the first that
         "the build, but schematic-notes does not:")
 #: What the help says of the ending a design error stops a stage with: its sentence and code are the error's own.
 DESIGN_ERROR_LINE = "a design error, with its own code (design_codes)"
+#: The same for the design error that is a problem found (P671): pins that cannot be placed.
+DESIGN_PROBLEM_LINE = "pins that cannot be placed, with the design's own code (design_codes)"
 #: The width the help is wrapped at, the indent of an ending's line and the width of its status column, in characters.
 WIDTH, INDENT, STATUS_WIDTH = 120, 6, 14
 #: The page table's head: one row per stage, its summary and its endings by status.
@@ -68,6 +71,9 @@ def _code_alone(code):
 
 
 def _said_of(ending, code_said):
-    """What is said of one ending: its code as `code_said` says it, or DESIGN_ERROR_LINE, the one ending with no code."""
-    return code_said(ending.code) if ending.code else DESIGN_ERROR_LINE
+    """What is said of one ending: its code as `code_said` says it, or the line of a design error, the two endings with no
+    code: DESIGN_PROBLEM_LINE when it is a problem found, else DESIGN_ERROR_LINE."""
+    if ending.code:
+        return code_said(ending.code)
+    return DESIGN_PROBLEM_LINE if ending.status == PROBLEMS else DESIGN_ERROR_LINE
 # --- end MVP ---

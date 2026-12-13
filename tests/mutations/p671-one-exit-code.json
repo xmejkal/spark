@@ -16,5 +16,41 @@
   "name": "init says a missing replies file without its code and fix",
   "find": "return refused_answer(refusal)._replace(diagnostics=[refusal_line(refusal)])",
   "replace": "return refused_answer(refusal)"
+ },
+ {
+  "file": "scripts/spark/design/pin_assigner.py",
+  "name": "a pin conflict is could-not-run again (the nine-code test)",
+  "find": "    status = PROBLEMS  #",
+  "replace": "    status = \"could-not-run\"  #"
+ },
+ {
+  "file": "scripts/spark/build/stages.py",
+  "name": "the stage forgets the error's status (test_check_spine, test_stages)",
+  "find": "ending = DESIGN_PROBLEM if getattr(found, \"status\", COULD_NOT_RUN) == PROBLEMS else DESIGN_ERROR",
+  "replace": "ending = DESIGN_ERROR"
+ },
+ {
+  "file": "scripts/emit_board.py",
+  "name": "emit_board exits 2 on every refusal (test_emit_board)",
+  "find": "return EXIT_FOR[refused.status]",
+  "replace": "return EXIT_COULD_NOT_RUN"
+ },
+ {
+  "file": "scripts/spark/design/board_emitter.py",
+  "name": "the refused input drops the error's status (test_emit_board, test_check_spine)",
+  "find": "broken.code, broken.status) from broken",
+  "replace": "broken.code) from broken"
+ },
+ {
+  "file": "scripts/spark/design/pin_assignment.py",
+  "name": "the library note is lost when the pin map cannot be written (test_assign_pins)",
+  "find": "lines=[sentence], diagnostics=notes)",
+  "replace": "lines=[sentence])"
+ },
+ {
+  "file": "scripts/spark/build/stage_help_table.py",
+  "name": "the help says a design problem as a design error (test_stages)",
+  "find": "return DESIGN_PROBLEM_LINE if ending.status == PROBLEMS else DESIGN_ERROR_LINE",
+  "replace": "return DESIGN_ERROR_LINE"
  }
 ]
