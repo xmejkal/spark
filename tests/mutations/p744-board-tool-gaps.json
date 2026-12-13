@@ -1,0 +1,92 @@
+[
+ {
+  "file": "scripts/spark/checks/vendor_pins_check.py",
+  "name": "P744: a number label is looked up in the header again (test_check_vendor_pins.TheWalkedBeetleTest)",
+  "find": "        if label.isascii() and label.isdigit():",
+  "replace": "    if False:"
+ },
+ {
+  "file": "scripts/spark/checks/vendor_pins_check.py",
+  "name": "P744: a number label passes whatever GPIO it holds (test_check_vendor_pins.ComparisonTest number-on-another-gpio test)",
+  "find": "            if gpio != int(label):",
+  "replace": "            if False:"
+ },
+ {
+  "file": "scripts/spark/checks/vendor_pins_check.py",
+  "name": "P744: a number label is not said (test_check_vendor_pins.ComparisonTest held-to-it-and-said test)",
+  "find": "                by_number.append(label)\n",
+  "replace": "                pass\n"
+ },
+ {
+  "file": "scripts/spark/checks/vendor_pins_check.py",
+  "name": "P744: a label with a digit in it counts as a number (test_check_vendor_pins.ComparisonTest silkscreen-read-as-a-number test)",
+  "find": "label.isascii() and label.isdigit()",
+  "replace": "any(c.isdigit() for c in label)"
+ },
+ {
+  "file": "scripts/spark/checks/vendor_pins_check.py",
+  "name": "P744: a non-ASCII digit counts as a number (test_check_vendor_pins.ComparisonTest unicode-digit test)",
+  "find": "label.isascii() and label.isdigit()",
+  "replace": "label.isdigit()"
+ },
+ {
+  "file": "scripts/spark/checks/vendor_pins_check.py",
+  "name": "P744: a D-name beside a number label is not looked at (test_check_vendor_pins.ANumberLabelBesideADNameTest could-not-run test)",
+  "find": "        elif vendor_pins.get(\"D\" + label) not in (None, gpio):",
+  "replace": "        elif False:"
+ },
+ {
+  "file": "scripts/spark/checks/vendor_pins_check.py",
+  "name": "P744: a D-name with the same GPIO is unclear too (test_check_vendor_pins.ANumberLabelBesideADNameTest same-gpio test)",
+  "find": "not in (None, gpio):",
+  "replace": "is not None:"
+ },
+ {
+  "file": "scripts/spark/checks/vendor_pins_check.py",
+  "name": "P744: an unclear label passes (test_check_vendor_pins.ANumberLabelBesideADNameTest could-not-run test)",
+  "find": "    if unclear and not problems:",
+  "replace": "    if False:"
+ },
+ {
+  "file": "scripts/spark/records/board_rules.py",
+  "name": "P744: a stand-in with no definition passes (test_boards.AStandInCitesItsWokwiDefinitionTest walked-record test)",
+  "find": "    if board.get(\"wokwi_is_stand_in\") is not True:\n        return []\n",
+  "replace": "    return []\n"
+ },
+ {
+  "file": "scripts/spark/records/board_rules.py",
+  "name": "P744: a definition kept false counts (test_boards.AStandInCitesItsWokwiDefinitionTest kept-false test)",
+  "find": "if entry is not None and not (isinstance(entry, dict) and entry.get(\"kept\") is False):",
+  "replace": "if entry is not None:"
+ },
+ {
+  "file": "scripts/spark/records/board_rules.py",
+  "name": "P744: every board is held to the stand-in rule (test_boards.AStandInCitesItsWokwiDefinitionTest no-stand-in test)",
+  "find": "board.get(\"wokwi_is_stand_in\") is not True",
+  "replace": "board.get(\"wokwi_is_stand_in\") is False"
+ },
+ {
+  "file": "scripts/spark/records/board_rules.py",
+  "name": "P744: any document counts as the definition (test_boards.AStandInCitesItsWokwiDefinitionTest walked-record test)",
+  "find": "entry = documents.get(WOKWI_DEFINITION) if isinstance(documents, dict) else None",
+  "replace": "entry = documents or None"
+ },
+ {
+  "file": "scripts/boards.py",
+  "name": "P744: --validate leaves out the simulation rules (test_boards.AStandInCitesItsWokwiDefinitionTest walked-record test)",
+  "find": " + board_records.simulation_problems(board, path)",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/build/build_service.py",
+  "name": "P744: the build simulates a stand-in with no definition (test_build_service.APinTheWokwiPartLacksStopsTheSimulationTest no-definition test)",
+  "find": "(no_wokwi_part(board) or stand_in_definition_missing(board)\n                       or pin_not_in_wokwi_part(board, board_inputs.assignments))",
+  "replace": "(no_wokwi_part(board) or pin_not_in_wokwi_part(board, board_inputs.assignments))"
+ },
+ {
+  "file": "scripts/spark/records/board_records.py",
+  "name": "P744: the contract takes the simulation rules (test_boards.AStandInCitesItsWokwiDefinitionTest load test)",
+  "find": "board_rules.RULES)\n#: Every way",
+  "replace": "board_rules.RULES + board_rules.SIMULATION_RULES)\n#: Every way"
+ }
+]

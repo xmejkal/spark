@@ -92,10 +92,8 @@ def compare(board: dict, vendor_pins: dict):
     """
     Every way the board file and the vendor's header disagree: `problems, compared, missing, by_number, unclear`.
 
-    A label that is only ASCII digits is a number label. The silkscreen of some boards prints GPIO numbers, which no
-    vendor header names, so a number label is held to its own GPIO and listed in `by_number`, in GPIO order, and it
-    does not count in `compared`. When the header names `D<N>` as another GPIO, the check cannot tell whether the
-    silkscreen prints N or D<N>: that label goes to `unclear`, as (label, the D-name's GPIO).
+    A label of ASCII digits is held to its own GPIO and listed in `by_number` (not in `compared`), as no vendor header
+    names it. If the header names `D<N>` as another GPIO, the label is `unclear`, as (label, the D-name's GPIO).
     """
     problems, compared, by_number, unclear = [], 0, [], []
     ours = board.get("pins") or {}
@@ -237,6 +235,22 @@ def unchecked_board(path, refusal):
     return {"board": path.stem, "status": "could-not-run", "reason": refusal, "code": refusal.code}
 
 
+def checked_board(path: Path, board: dict, vendor_pins: dict, source: str):
+    """The answer for one board whose vendor header was read: ok or mismatch, or could-not-run when the header holds no pin
+    or a number label is unclear."""
+    if not vendor_pins:
+        return unchecked_board(path, Refusal("parsed no pin definitions out of %s" % source, check_codes.HEADER_HAS_NO_PINS))
+    problems, compared, missing, by_number, unclear = compare(board, vendor_pins)
+    if unclear and not problems:
+        label, d_gpio = unclear[0]
+        return unchecked_board(path, Refusal(
+            "%s is labelled by its GPIO number, but the vendor's header names D%s as GPIO%d, so the check cannot "
+            "tell whether the silkscreen prints %s or D%s" % (label, label, d_gpio, label, label),
+            check_codes.NUMBER_LABEL_UNCLEAR))
+    return {"board": path.stem, "status": "mismatch" if problems else "ok", "source": source, "compared": compared,
+            "problems": problems, "not_recorded": missing, "by_number": by_number}
+
+
 def check_board(path: Path, offline: bool, repo: str):
     if not path.is_file():  # P688: a traceback said less than a sentence
         return unchecked_board(path, Refusal("no board file at %s" % path, records_codes.BOARD_FILE_MISSING))
@@ -263,21 +277,7 @@ def check_board(path: Path, offline: bool, repo: str):
             return unchecked_board(path, Refusal(str(not_kept), not_kept.code))
         source = "%s %s" % (repo, VARIANT_PATH % variant)
 
-    vendor_pins = parse_pins(header)
-    if not vendor_pins:
-        result = unchecked_board(path, Refusal("parsed no pin definitions out of %s" % source, check_codes.HEADER_HAS_NO_PINS))
-    else:
-        problems, compared, missing, by_number, unclear = compare(board, vendor_pins)
-        if unclear and not problems:
-            label, d_gpio = unclear[0]
-            result = unchecked_board(path, Refusal(
-                "%s is labelled by its GPIO number, but the vendor's header names D%s as GPIO%d, so the check cannot "
-                "tell whether the silkscreen prints %s or D%s" % (label, label, d_gpio, label, label),
-                check_codes.NUMBER_LABEL_UNCLEAR))
-        else:
-            result = {"board": path.stem, "status": "mismatch" if problems else "ok",
-                      "source": source, "compared": compared,
-                      "problems": problems, "not_recorded": missing, "by_number": by_number}
+    result = checked_board(path, board, parse_pins(header), source)
     if wrote:
         result["wrote"] = str(wrote)
     return result
@@ -286,3 +286,15 @@ def check_board(path: Path, offline: bool, repo: str):
 def wrote_note(result: dict) -> str:
     """The end of a human line: the file this run wrote, when it wrote one (P179)."""
     return "; wrote %s" % result["wrote"] if "wrote" in result else ""
+
+
+def notes(result: dict) -> list:
+    """The notes under a checked board's line: the labels held only to their own GPIO number, and the vendor's pins the record lacks."""
+    said = []
+    if result.get("by_number"):
+        said.append("%s are labelled by their GPIO number. The vendor's header names none of them, so each was held only "
+                    "to its own number. Look at the board to make sure that the silkscreen prints numbers."
+                    % ", ".join(result["by_number"]))
+    if result.get("not_recorded"):
+        said.append("the vendor also defines %s, which this board file does not record" % ", ".join(result["not_recorded"]))
+    return said
