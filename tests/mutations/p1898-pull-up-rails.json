@@ -1,0 +1,56 @@
+[
+ {
+  "file": "scripts/spark/design/netlist.py",
+  "name": "P1898: power_nets drops the supply-net term (test_netlist TheSupplyNetsArePowerNetsTest, test_compare_design APullUpToASupplyNetTest test_a_pull_up_to_a_supply_the_records_name_counts)",
+  "find": "if net.get(\"is_power\") or (net.get(\"name\") in named and not net.get(\"is_ground\"))",
+  "replace": "if net.get(\"is_power\")"
+ },
+ {
+  "file": "scripts/spark/design/netlist.py",
+  "name": "P1898: a net flagged as ground may be a supply net (test_netlist test_a_net_tscircuit_flags_as_ground_is_never_a_supply, test_compare_design test_a_pull_down_to_a_flagged_ground_is_no_pull_up_even_if_named)",
+  "find": "(net.get(\"name\") in named and not net.get(\"is_ground\"))",
+  "replace": "(net.get(\"name\") in named)"
+ },
+ {
+  "file": "scripts/spark/design/power_rails.py",
+  "name": "P1898: a side of a driven pair is a supply net (test_compare_design ASupplyNetTest test_a_side_of_a_driven_pair_and_a_ground_are_no_supply)",
+  "find": "net not in GROUND_NETS and not is_pair_side(supply)}",
+  "replace": "net not in GROUND_NETS}"
+ },
+ {
+  "file": "scripts/spark/design/power_rails.py",
+  "name": "P1898: a ground is a supply net (test_compare_design ASupplyNetTest test_a_side_of_a_driven_pair_and_a_ground_are_no_supply)",
+  "find": "net not in GROUND_NETS and not is_pair_side(supply)}",
+  "replace": "not is_pair_side(supply)}"
+ },
+ {
+  "file": "scripts/spark/checks/rules_check.py",
+  "name": "P1898: the line's own net is a far end, so a series resistor counts (test_compare_design test_a_series_resistor_on_a_line_tscircuit_takes_for_power_is_no_pull_up)",
+  "find": "yield component_name, component.get(\"resistance\"), other_ends - set(net_ids)",
+  "replace": "yield component_name, component.get(\"resistance\"), other_ends"
+ },
+ {
+  "file": "scripts/spark/checks/rules_check.py",
+  "name": "P1898: check_i2c_pullups passes no supply nets on (test_compare_design test_a_pull_up_to_a_supply_the_records_name_counts)",
+  "find": "pulled_up = pull_ups_on(netlist, net_ids, supply_nets)",
+  "replace": "pulled_up = pull_ups_on(netlist, net_ids, ())"
+ },
+ {
+  "file": "scripts/spark/checks/rules_check.py",
+  "name": "P1898: no supply net is unflagged, so no line says its voltage is unread (test_compare_design test_a_pull_up_to_an_unflagged_supply_is_named_as_unread)",
+  "find": "unflagged = netlist.power_nets(supply_nets) - netlist.power_nets()",
+  "replace": "unflagged = set()"
+ },
+ {
+  "file": "scripts/spark/checks/physics_check.py",
+  "name": "P1898: run passes no supply nets to the bus check (test_check_physics I2cRiseTimeTest test_a_pull_up_to_a_supply_the_records_name_is_timed)",
+  "find": "check_i2c_bus(board, rules.get(\"i2c_buses\"), physics, supply_nets)",
+  "replace": "check_i2c_bus(board, rules.get(\"i2c_buses\"), physics, ())"
+ },
+ {
+  "file": "scripts/spark/checks/check.py",
+  "name": "P1898: RulesCheck reads no supply nets (test_compare_design ASupplyNetTest test_check_all_times_the_pull_up_and_says_its_voltage_is_unread)",
+  "find": "power_rails.supply_nets(matched_design_in(inputs.get(\"project\"), circuit)[0])",
+  "replace": "()"
+ }
+]

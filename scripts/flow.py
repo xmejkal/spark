@@ -74,7 +74,7 @@ the picks give and is not as spark last wrote it, the phase and NOW say it was c
 spark cannot read, they name no cause. A need dropped after the
 must lines were last gone through makes the idea phase out of date, and its next step is init_project.py --answers, on the
 person's yes. After an ok run that writes to a project, the command ends its next with the step flow.py show names now (P1035):
-parts.py --pick and check_spine.py --keep. At any status but a crash, they, deploy.py (not --dry-run, P1069) and
+parts.py --pick and check_spine.py --keep. At any status but a crash or a refusal by the write lock (P1909), they, deploy.py (not --dry-run, P1069) and
 check_firmware.py (P1209) also write page.html again when the project has one (the build with --keep writes its own), and
 never publish it.
 

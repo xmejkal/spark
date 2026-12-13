@@ -67,6 +67,8 @@ ENDS_AS = {
     ("simulation", "NO_WOKWI_PART_TYPE_ENDING"): ("board_not_in_wokwi", "skipped"),
     # P999: a pin the board's kept Wokwi definition lacks is skipped the same way, with its own code
     ("simulation", "PIN_NOT_IN_WOKWI_PART_ENDING"): ("pin_not_in_wokwi_part", "skipped"),
+    # P744: a stand-in whose record cites no kept Wokwi definition is skipped the same way, with its own code
+    ("simulation", "STAND_IN_DEFINITION_MISSING_ENDING"): ("stand_in_definition_missing", "skipped"),
     ("simulation", "CHIP_NOT_COMPILED_ENDING"): ("chip_not_compiled", "could-not-run"),
     ("simulation", "TIMED_OUT_ENDING"): ("stage_timed_out", "could-not-run"),
     ("simulation", "CONVERTER_LACKS_PART_ENDING"): ("converter_lacks_part", "could-not-run"),

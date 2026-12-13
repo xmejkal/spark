@@ -7,6 +7,7 @@ one of the three was a false problem that stops a good board's build. The first 
 circuit; it is the reason this file exists.
 """
 
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -96,6 +97,19 @@ class WhatTheRulesAskItTest(unittest.TestCase):
 
     def test_components_on_a_net_nobody_named_is_empty_not_an_error(self):
         self.assertEqual(self.n.components_on("V33"), [])
+
+
+class TheSupplyNetsArePowerNetsTest(unittest.TestCase):
+    def test_the_records_supply_joins_the_flagged_one(self):
+        # P1898, fails without the argument: on the motor fixture tscircuit flags V33 and leaves MOTOR6V unflagged.
+        motor = netlist.Netlist(json.loads((ROOT / "tests/data/breadboard/motor/dist/board/circuit.json").read_text()))
+        self.assertEqual(motor.power_nets(), {motor.net_named("V33")})
+        self.assertEqual(motor.power_nets({"MOTOR6V", "V33", "V5V"}), {motor.net_named("V33"), motor.net_named("MOTOR6V")})
+
+    def test_a_net_tscircuit_flags_as_ground_is_never_a_supply(self):
+        # guard: GND stays out of the power nets even when a caller names it.
+        motor = netlist.Netlist(json.loads((ROOT / "tests/data/breadboard/motor/dist/board/circuit.json").read_text()))
+        self.assertNotIn(motor.net_named("GND"), motor.power_nets({"GND"}))
 
 
 class AMalformedElementIsNotATracebackTest(unittest.TestCase):

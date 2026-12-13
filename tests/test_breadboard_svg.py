@@ -129,7 +129,7 @@ class TheSvgTest(unittest.TestCase):
         # Seen in a render on 2026-10-16 (P268): a change to the picture is a decision, made by updating this number.
         # P949: the keys data-step and data-part, and the dot of each pin used or free, seen in a render on 2026-11-20.
         self.assertEqual(hashlib.sha256(self.text.encode()).hexdigest(),
-                         "cd2b7708c86308058a9e90f0ecf1843ce4bb53414813d28f8e4531629adeb65d")  # P2039: pill 7 lies across inside the board's outline, and the picture is 267.515 px high, not 324.867 (old pin: 156b26f3). P2029: the wires lie inside the board where a track is free (old pin: 786ef67d). P1892: the body is the record's 82.1 x 53.0 mm, the numbers sit beside rows a and j, pills 7, 8 and 9 and the LED's caption keep clear of them (old pin: 4a1bbd1e). P1450 L4: the XIAO is the dashed "no top view" box, lightly filled, its note wrapped (old pin: 1a89575a; spark-main looked at the sheets on 2026-12-05 and asked for the fill and the wrap); P1482: the dots say the record's pin names (K, A, B), no other change; before it, P1464: data-pin on each pin dot, no other change (the goldens read with it removed equal the old ones); seen in Chrome by spark-main on 2026-11-30: step 4 one dot at 24b.g, step 9 nothing at 18b.g, step 10 R1 whole. Before it, P1404: the keys on caption, labels and dots. P1240: the 6 mm button over the gap in e12, e14, f12, f14, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex, pill 7 clear of the rail signs; PR 4b: a caption per part outside its body, at its left edge (the review of PR #1379), seen in a render on 2026-11-20
+                         "d507bed382a5fc1612211542b163d5961a3d7b7190a98a6fb66ca0949f4179b6")  # P2056: no pill lies on a hole of a rail its wire does not end in, so pills 6 and 7 move (old pin: cd2b7708). P2039: pill 7 lies across inside the board's outline, and the picture is 267.515 px high, not 324.867 (old pin: 156b26f3). P2029: the wires lie inside the board where a track is free (old pin: 786ef67d). P1892: the body is the record's 82.1 x 53.0 mm, the numbers sit beside rows a and j, pills 7, 8 and 9 and the LED's caption keep clear of them (old pin: 4a1bbd1e). P1450 L4: the XIAO is the dashed "no top view" box, lightly filled, its note wrapped (old pin: 1a89575a; spark-main looked at the sheets on 2026-12-05 and asked for the fill and the wrap); P1482: the dots say the record's pin names (K, A, B), no other change; before it, P1464: data-pin on each pin dot, no other change (the goldens read with it removed equal the old ones); seen in Chrome by spark-main on 2026-11-30: step 4 one dot at 24b.g, step 9 nothing at 18b.g, step 10 R1 whole. Before it, P1404: the keys on caption, labels and dots. P1240: the 6 mm button over the gap in e12, e14, f12, f14, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex, pill 7 clear of the rail signs; PR 4b: a caption per part outside its body, at its left edge (the review of PR #1379), seen in a render on 2026-11-20
 
     def test_no_jumper_bends_on_a_hole(self):
         # The refuter (P268): a bend on a hole of another group looks like a joint that is not there.
@@ -308,7 +308,7 @@ class TheRecordBoardSvgTest(unittest.TestCase):
         # and the dot of each pin used or free, seen in a render on 2026-11-20. P946: the FireBeetle drawn from the old
         # page's group (no glow, each word upright or sideways on the sheet), BAT then on the RX edge (P1334 moved RX to the other edge, 2026-11-28), and no "row side not verified" in the note, seen in a render on 2026-11-20.
         self.assertEqual(hashlib.sha256(self.text.encode()).hexdigest(),
-                         "ad342eb525fe7c67e055a01cb96db6a56488d41de28db8748c08cb14dfa1bd69")  # P1450 L4: the FireBeetle is its kept top view, placed by its pins (old pin: ba9bad72); P1482: the dots say the record's pin names (K, A, B), no other change; before it, P1464: data-pin on each pin dot, no other change (the goldens read with it removed equal the old ones); seen in Chrome by spark-main on 2026-11-30: step 4 one dot at 24b.g, step 9 nothing at 18b.g, step 10 R1 whole. Before it, P1404: the keys on caption, labels and dots. P1351: the wires' ties break another way, wire 5 two tracks lower (y 94.2 to 113.4), seen in Chrome on 2026-11-29. Before it, P1334: the FireBeetle's 14-pin row and BAT on one edge, D10 farthest from USB-C, RX on the other, seen in Chrome on 2026-11-28. Before it, P1240: the 6 mm button over the gap in e30, e32, f30, f32, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex; PR 4b: the pads in the steps' words read bottom to top, a caption per part and its note line, seen in a render on 2026-11-20
+                         "87f2597fdd934b16ce0f5e7f2019c6b98c1deaf0aaef60f62e75a37ec8a1f8ed")  # P2056: no pill lies on a hole of a rail its wire does not end in, only pills move (old pin: ad342eb5). P1450 L4: the FireBeetle is its kept top view, placed by its pins (old pin: ba9bad72); P1482: the dots say the record's pin names (K, A, B), no other change; before it, P1464: data-pin on each pin dot, no other change (the goldens read with it removed equal the old ones); seen in Chrome by spark-main on 2026-11-30: step 4 one dot at 24b.g, step 9 nothing at 18b.g, step 10 R1 whole. Before it, P1404: the keys on caption, labels and dots. P1351: the wires' ties break another way, wire 5 two tracks lower (y 94.2 to 113.4), seen in Chrome on 2026-11-29. Before it, P1334: the FireBeetle's 14-pin row and BAT on one edge, D10 farthest from USB-C, RX on the other, seen in Chrome on 2026-11-28. Before it, P1240: the 6 mm button over the gap in e30, e32, f30, f32, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex; PR 4b: the pads in the steps' words read bottom to top, a caption per part and its note line, seen in a render on 2026-11-20
 
     def test_the_board_is_drawn_from_its_record_s_picture_with_its_credit(self):
         board = next(group for group in self.root.findall("svg:g", NS) if group.get("data-part") == wiring_steps.THE_BOARD and group.get("class") == "part")
@@ -655,8 +655,8 @@ class ThePillsTest(unittest.TestCase):
         words = {int(group.get("data-step")): pill_of(group).findall("svg:text", NS)[1].text
                  for group in root.findall(".//svg:g[@class='wire']", NS)}
         self.assertEqual(words, {3: "3V3 to + rail", 4: "3V3_2 to + rail", 5: "VCC to + rail", 6: "CS to D3",
-                                 7: "D/C to D7", 8: "GND to - rail", 9: "GND to - rail", 10: "SDI to MOSI",
-                                 11: "SCLK to SCK", 12: "Busy to SCL", 13: "Reset to SDA"})
+                                 7: "D/C to D7", 8: "Reset to D11", 9: "GND to - rail", 10: "GND to - rail",
+                                 11: "Busy to MISO", 12: "SDI to MOSI", 13: "SCLK to SCK"})
 
     def test_the_number_is_in_the_disc_before_the_words(self):
         for name, text in self.pictures.items():
@@ -751,7 +751,8 @@ class ThePillsTest(unittest.TestCase):
                 signs = marks.sign_boxes()
                 self.assertEqual(len(signs), 4)
                 pills = wire_pills.PillLayout(4.0, 3.4, label_measure.PxLabelMeasure(7)).place(layout.jumpers, paths,
-                                                                                                  obstacles._replace(marks=obstacles.marks + signs), marks.bounds())
+                                                                                                  obstacles._replace(marks=obstacles.marks + signs), marks.bounds(),
+                                                                                                  marks.rail_hole_boxes())
                 self.assertEqual(sorted(pills), sorted(jumper.step for jumper in layout.jumpers))
                 for step, pill in pills.items():
                     if (fixture, step) == ("button-light-xiao", 7):
@@ -894,10 +895,10 @@ class TheLabelsTest(unittest.TestCase):
         self.assertEqual((words.count("3V3_2"), words.count("3V3")), (1, 1))
 
     def test_a_used_pad_reads_bold_yellow_and_the_others_dim_each_with_a_dark_outline(self):
-        # read from the walk's sheet: the board's ends are 3V3, 3V3_2, D3, D7, GND, MOSI, SCK, SCL and SDA; every e-paper pad
+        # read from the walk's sheet: the board's ends are 3V3, 3V3_2, D3, D7, D11, GND, MISO, MOSI and SCK (P2111: the walk built again); every e-paper pad
         labels = [text for text, _ in pad_labels(self.walk)]
         used = sorted(text.text for text in labels if text.get("fill") == "#ffd34d")
-        self.assertEqual(used, sorted(["3V3", "3V3_2", "D3", "D7", "GND", "MOSI", "SCK", "SCL", "SDA", "VCC", "GND", "SDI",
+        self.assertEqual(used, sorted(["3V3", "3V3_2", "D3", "D7", "D11", "GND", "MISO", "MOSI", "SCK", "VCC", "GND", "SDI",
                                        "SCLK", "CS", "D/C", "Reset", "Busy"]))
         for text in labels:
             with self.subTest(text.text):
@@ -998,9 +999,9 @@ class TheNoteTest(unittest.TestCase):
         self.assertEqual(lines, {
             "walk-c6": ["DFRobot FireBeetle 2 ESP32-C6: pads, row side and USB end not verified.",
                         "MH-ET LIVE 2.9 Inch E-paper Module: pads and header side not verified. MH-ET LIVE 2.9 Inch E-paper Module: no top view "
-                        "(pictures.breadboard-top: parts.py --keep-picture FILE --part",
-                        "epaper-2in9-bwr-mh-et-live --made-by WORD --likeness near --credit LINE --project .)",  # wraps at the sheet's width (L1); P1719: the command that runs
-                        "wires 7, 10 and 11 bend more than 4 times to go around the parts and are drawn dashed"],
+                        "(pictures.breadboard-top: parts.py --keep-picture FILE --part epaper-2in9-bwr-",
+                        "mh-et-live --made-by WORD --likeness near --credit LINE --project .)",  # wraps at the sheet's width (L1); P1719: the command that runs; P2111: the walk built again, so it wraps one word later
+                        "wires 6, 7, 11 and 12 bend more than 4 times to go around the parts and are drawn dashed"],
             "button-light": ["DFRobot FireBeetle 2 ESP32-S3: pads, USB end and the pads in a dashed ring not verified."]})
 
     def test_a_long_note_line_wraps_inside_the_sheet_and_says_the_part_by_its_shown_name(self):

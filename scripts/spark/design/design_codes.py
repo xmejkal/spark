@@ -108,6 +108,13 @@ NOT_BUILT = codes.Code("not_built", "nothing is built yet, or the build did not 
 BUILT_FROM_OTHER_REQUIREMENTS = codes.Code(
     "built_from_other_requirements", "the built circuit was built from other requirements than the file names now",
     "build again from the requirements file as it is now: `check_spine.py` with the requirements file and `--keep .`, or /spark:build")
+BUILT_FROM_OTHER_RECORDS = codes.Code(
+    "built_from_other_records", "a part or board record differs from the one the circuit was built with",
+    "build again in the project folder, so that the circuit is built from the records as they are now: `check_spine.py` with the "
+    "requirements file and `--keep .`, or /spark:build")
+BUILT_FROM_UNKNOWN_RECORDS = codes.Code(
+    "built_from_unknown_records", "the build kept no readable sha256 of its part and board records, or one of them cannot be read, so spark cannot check them",
+    "build again in the project folder: `check_spine.py` with the requirements file and `--keep .`, or /spark:build")
 BUILD_FAILED = codes.Code(
     "build_failed", "the last build failed, so its circuit is not a board to wire",
     "fix each error type that the message lists from the last build, then build again: `check_spine.py` with the requirements file "
@@ -123,6 +130,7 @@ CODES = {code: code.meaning for code in (
     BOARD_UNUSABLE, RULES_REFUSED, ENTRY_PICK_GONE, UNKNOWN_BUS, NOT_A_BUS_LINE, BUS_LINE_NOT_ON_BOARD, UNKNOWN_NEED,
     NO_SUCH_PIN, NAMED_PIN_UNSUITABLE, PIN_TAKEN, NO_PIN_LEFT, SIGNAL_NAME_UNUSABLE, NO_PART_FOOTPRINT, NO_PIN_ORDER,
     NO_OUTLINE, SERIES_RESISTOR_UNSIZED, BOARD_LACKS_FOOTPRINT, BOARD_DISAGREES, DRAWER_ENTRY_DANGLING, RECORD_UNREADABLE,
-    PROJECT_NOT_LISTED, OFFER_UNKNOWN, NO_NEEDS_YET, NOT_BUILT, BUILT_FROM_OTHER_REQUIREMENTS, BUILD_FAILED, BUILD_UNREADABLE,
+    PROJECT_NOT_LISTED, OFFER_UNKNOWN, NO_NEEDS_YET, NOT_BUILT, BUILT_FROM_OTHER_REQUIREMENTS, BUILT_FROM_OTHER_RECORDS,
+    BUILT_FROM_UNKNOWN_RECORDS, BUILD_FAILED, BUILD_UNREADABLE,
     PIN_MAP_NOT_WRITTEN)}
 # --- end MVP ---

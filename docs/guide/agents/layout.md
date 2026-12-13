@@ -96,7 +96,7 @@ change only the `--json` answer: the text view lists the parts and the joins.
 - Exit 0: the layout is planned and joins the points as the steps do.
 - Exit 1, `problems`: the board has no room (`no_hole_left`, `row_full`), a jumper has no way around the parts (`join_no_way`), or the drawing joins an end differently
   from the points (`not_joined`, `joined_to_other`, `joined_to_unused`). Wire from the steps in `breadboard.md`.
-- Exit 2, `unchecked`: nothing is built (`not_built` and the other build codes of [the JSON page](json.md)), a part
+- Exit 2, `unchecked`: nothing is built or the build is not this design's (`not_built`, `built_from_other_requirements`, `built_from_other_records` (a part or board record differs from the one the build read, P2111), `built_from_unknown_records` (a build from before P2111, which kept no record hashes, or record hashes that cannot be read), `build_failed` and `build_unreadable`), a part
   spark cannot draw (`no_drawing_fact`, its fix names the research step), an unknown `--surface`
   (`unknown_surface`; on a surface with no entry its fix names `layout.py add`), the requirements, the store or a file cannot be read (`requirements_unusable`,
   `store_problem`, `file_unusable`), a point that joins a ground pin and a pin of another rail (`power_joined_to_ground`),

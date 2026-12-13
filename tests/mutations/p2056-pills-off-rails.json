@@ -1,0 +1,50 @@
+[
+ {
+  "file": "scripts/spark/breadboard/wire_pills.py",
+  "name": "P2056: the placer is given no rail boxes (test_wire_pills: no pill of the led sheet lies on another rail; a pill moves off the hole of another rail)",
+  "find": "taken + (other_rails if rule.hard else [])",
+  "replace": "taken"
+ },
+ {
+  "file": "scripts/spark/breadboard/wire_pills.py",
+  "name": "P2056: a pill's own rails are blocked too (test_wire_pills: a pill moves off the hole of another rail but keeps one of its own)",
+  "find": "if rail not in (jumper.one.group, jumper.other.group)]",
+  "replace": "if rail]"
+ },
+ {
+  "file": "scripts/spark/breadboard/wire_pills.py",
+  "name": "P2056: the rail boxes are light boxes, which a pill may cover (test_wire_pills: no pill of the led sheet lies on another rail)",
+  "find": "return [box for rail, box in rail_boxes if rail not in",
+  "replace": "return [LightBox(*box) for rail, box in rail_boxes if rail not in"
+ },
+ {
+  "file": "scripts/spark/breadboard/wire_pills.py",
+  "name": "P2056: a pill on another rail is still free (test_wire_pills: after a move of pin A a pill on another rail is not free)",
+  "find": "free=pill.free and not any(pill.box().meets(box, 0) for box in other_rails))",
+  "replace": "free=pill.free)"
+ },
+ {
+  "file": "scripts/spark/breadboard/wire_pills.py",
+  "name": "P2056: a pill with no place at all is not held in its old place, the others are not placed again (test_wire_pills: after a move of pin A at 17t.c)",
+  "find": "            if held:",
+  "replace": "            if False:"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_scene.py",
+  "name": "P2056: the maker passes the pills no rail boxes (test_wire_pills: no pill of the led sheet lies on another rail)",
+  "find": "printed), bounds, marks.rail_hole_boxes())",
+  "replace": "printed), bounds)"
+ },
+ {
+  "file": "scripts/spark/breadboard/board_marks.py",
+  "name": "P2056: a rail hole's box has no size (test_board_marks: a rail hole's box is the square the svg draws about its hole)",
+  "find": "half = self.sizes[\"rail_hole\"] / 2",
+  "replace": "half = 0"
+ },
+ {
+  "file": "scripts/spark/breadboard/wire_pills.py",
+  "name": "P2056: the held pills' old places are not kept, so every pill returns to its old place (test_wire_pills: after a move of pin A at 17t.c no pill lies on another rail)",
+  "find": "rule._replace(kept={step: old[step] for step in held})",
+  "replace": "rule"
+ }
+]

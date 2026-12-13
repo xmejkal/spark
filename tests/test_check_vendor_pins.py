@@ -87,31 +87,136 @@ class ComparisonTest(unittest.TestCase):
     def test_the_silkscreen_read_as_a_gpio_number_is_caught(self):
         # The whole reason this check exists. D3 is GPIO38; reading the label as the number
         # gives GPIO3, which is a real pin on a real chip and therefore silent everywhere else.
-        problems, compared, _ = vendor_pins_check.compare({"pins": {"D3": 3}}, self.vendor)
+        problems, compared, *_ = vendor_pins_check.compare({"pins": {"D3": 3}}, self.vendor)
         self.assertEqual(len(problems), 1)
         self.assertIn("GPIO3 in the board file but GPIO38", problems[0])
         self.assertEqual(compared, 1)
 
     def test_a_correct_map_is_silent(self):
-        problems, compared, _ = vendor_pins_check.compare(
+        problems, compared, *_ = vendor_pins_check.compare(
             {"pins": {"D3": 38, "D13": 21, "SDA": 1}}, self.vendor)
         self.assertEqual(problems, [])
         self.assertEqual(compared, 3)
 
     def test_a_label_the_vendor_never_defines_is_caught(self):
-        problems, _, _ = vendor_pins_check.compare({"pins": {"INVENTED": 15}}, self.vendor)
+        problems, *_ = vendor_pins_check.compare({"pins": {"INVENTED": 15}}, self.vendor)
         self.assertEqual(len(problems), 1)
         self.assertIn("defines no pin called", problems[0])
 
     def test_an_unrecorded_vendor_pin_is_noted_but_is_not_a_failure(self):
         # Not knowing about a pin is worth reporting; it is not a wrong pin map.
-        problems, _, missing = vendor_pins_check.compare({"pins": {"D3": 38}}, self.vendor)
+        problems, _, missing, *_ = vendor_pins_check.compare({"pins": {"D3": 38}}, self.vendor)
         self.assertEqual(problems, [])
         self.assertIn("SDA", missing)
         # Touch-sensor aliases and LED_BUILTIN are not silkscreen labels; demanding them would
         # make every board file noisy for no gain.
         self.assertNotIn("T1", missing)
         self.assertNotIn("LED_BUILTIN", missing)
+
+
+    def test_a_label_that_is_its_own_gpio_number_is_held_to_it_and_said(self):
+        problems, compared, _, by_number, unclear = vendor_pins_check.compare(
+            {"pins": {"4": 4, "SDA": 1}}, self.vendor)
+        self.assertEqual((problems, compared, by_number, unclear), ([], 1, ["4"], []))
+
+    def test_a_number_label_on_another_gpio_is_caught(self):
+        problems, compared, _, by_number, _ = vendor_pins_check.compare({"pins": {"4": 5}}, self.vendor)
+        self.assertEqual(problems, ["4 = GPIO5 in the board file, but a label that is a number names its own GPIO, GPIO4. "
+                                    "Fix the number, or name the label as the silkscreen prints it."])
+        self.assertEqual((compared, by_number), (0, []))
+
+    def test_a_unicode_digit_is_no_number_label(self):
+        problems, *_ = vendor_pins_check.compare({"pins": {"\u00b2": 2}}, self.vendor)
+        self.assertIn("defines no pin called", problems[0])
+
+
+#: The d1_mini32 shape: the header names D3 and D4 as other GPIOs, and D21 as the same one.
+D_NAMES_HEADER = """
+static const uint8_t SDA = 21;
+static const uint8_t D3 = 17;
+static const uint8_t D4 = 16;
+static const uint8_t D21 = 21;
+"""
+
+
+class ANumberLabelBesideADNameTest(unittest.TestCase):
+    def setUp(self):
+        self.vendor = vendor_pins_check.parse_pins(D_NAMES_HEADER)
+
+    def _board(self, pins):
+        directory = Path(tempfile.mkdtemp())
+        (directory / "boards").mkdir()
+        (directory / ".spark" / "cache").mkdir(parents=True)
+        (directory / ".spark" / "cache" / "v.pins_arduino.h").write_text(D_NAMES_HEADER)
+        path = directory / "boards" / "d1-mini32.json"
+        path.write_text(json.dumps({"pins": pins, "vendor": {"arduino_variant": "v"}}))
+        return path
+
+    def test_a_number_label_whose_d_name_is_another_gpio_could_not_run(self):
+        path = self._board({"3": 3})
+        result = vendor_pins_check.check_board(path, offline=True, repo="x/y")
+        self.assertEqual((result["status"], result["code"]), ("could-not-run", "number_label_unclear"))
+        self.assertEqual(str(result["reason"]),
+                         "3 is labelled by its GPIO number, but the vendor's header names D3 as GPIO17, so the check "
+                         "cannot tell whether the silkscreen prints 3 or D3")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(check_vendor_pins.main(["--offline", str(path)]), check_vendor_pins.EXIT_COULD_NOT_RUN)
+        self.assertIn("could not run: 3 is labelled by its GPIO number", out.getvalue())
+
+    def test_a_number_label_with_a_leading_zero_reads_the_same_d_name(self):
+        result = vendor_pins_check.check_board(self._board({"04": 4}), offline=True, repo="x/y")
+        self.assertEqual((result["status"], result["code"]), ("could-not-run", "number_label_unclear"))
+        self.assertEqual(str(result["reason"]),
+                         "04 is labelled by its GPIO number, but the vendor's header names D4 as GPIO16, so the check "
+                         "cannot tell whether the silkscreen prints 04 or D4")
+
+    def test_a_number_label_with_no_d_name_passes(self):
+        result = vendor_pins_check.check_board(self._board({"21": 21}), offline=True, repo="x/y")
+        self.assertEqual((result["status"], result["by_number"], result["compared"]), ("ok", ["21"], 0))
+
+    def test_a_d_name_on_the_same_gpio_is_not_unclear(self):
+        problems, _, _, by_number, unclear = vendor_pins_check.compare({"pins": {"21": 21}}, self.vendor)
+        self.assertEqual((problems, by_number, unclear), ([], ["21"], []))
+
+    def test_a_wrong_number_is_a_mismatch_before_it_is_unclear(self):
+        result = vendor_pins_check.check_board(self._board({"3": 17}), offline=True, repo="x/y")
+        self.assertEqual(result["status"], "mismatch")
+
+    def test_every_board_has_the_by_number_key(self):
+        result = vendor_pins_check.check_board(self._board({"SDA": 21}), offline=True, repo="x/y")
+        self.assertEqual(result["by_number"], [])
+
+
+#: The nine lines of DFRobot's dfrobot_beetle_esp32c6/pins_arduino.h that name pins (P735's walk, tag 3.3.12).
+BEETLE_C6_HEADER = """
+static const uint8_t LED_BUILTIN = 15;
+static const uint8_t TX = 16;
+static const uint8_t RX = 17;
+static const uint8_t SDA = 19;
+static const uint8_t SCL = 20;
+static const uint8_t SS = 4;
+static const uint8_t MOSI = 22;
+static const uint8_t MISO = 21;
+static const uint8_t SCK = 23;
+"""
+
+
+class TheWalkedBeetleTest(unittest.TestCase):
+    def test_the_dfr1117_record_passes_against_its_header(self):
+        walked = ROOT / "docs/discovery/2026-11-10-p735-dfrobot-records/walk/dfr1117/beetle-esp32-c6.json"
+        directory = Path(tempfile.mkdtemp())
+        (directory / "boards").mkdir()
+        (directory / ".spark" / "cache").mkdir(parents=True)
+        (directory / ".spark" / "cache" / "dfrobot_beetle_esp32c6.pins_arduino.h").write_text(BEETLE_C6_HEADER)
+        path = directory / "boards" / walked.name
+        path.write_text(walked.read_text())
+        result = vendor_pins_check.check_board(path, offline=True, repo="x/y")
+        self.assertEqual((result["status"], result["compared"], len(result["by_number"])), ("ok", 8, 11), result)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(check_vendor_pins.main(["--offline", str(path)]), check_vendor_pins.EXIT_OK)
+        self.assertIn("note: 4, 5, 6, 7, 16, 17, 19, 20, 21, 22, 23 are labelled by their GPIO number.", out.getvalue())
 
 
 class ARefusalIsNotAPass(unittest.TestCase):

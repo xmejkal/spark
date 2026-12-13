@@ -180,7 +180,7 @@ def planned(fixture):
         return sheet._plan_layout(sheet._read_build(DATA / fixture / "requirements.json"))
 
 
-Hole = collections.namedtuple("Hole", "x y")
+Hole = collections.namedtuple("Hole", "x y group", defaults=("",))
 Jumper = collections.namedtuple("Jumper", "step pill_words one other")
 Way = collections.namedtuple("Way", "points")
 Room = collections.namedtuple("Room", "bodies marks")
@@ -226,3 +226,73 @@ class TheNearPillTest(unittest.TestCase):
         self.assertEqual((below.free, below.y > 20), (True, True))
         above = self.placed(marks, wire_two=True)  # a wire at 27 crosses the mark below
         self.assertEqual((above.free, above.turned, above.y < -20), (True, False, True))
+
+
+class TheRailBoxesTest(unittest.TestCase):
+    """P2056 (#2919): a pill never lies on a rail hole unless its own wire ends in that rail; when no such place is
+    free, it is placed again without the rail boxes and is not free if it lies on one."""
+
+    BODY = Box(40, -20, 160, 20)
+
+    def placed(self, rail_boxes=(), ends=("", ""), bounds=None):
+        jumper = Jumper(1, "a", Hole(100, 0, ends[0]), Hole(100, 6, ends[1]))
+        return wire_pills.PillLayout(4.0, 3.4, Twenty()).place([jumper], {1: Way([(100, 0), (100, 6)])}, Room([self.BODY], []),
+                                                               bounds, rail_boxes)[1]
+
+    def test_a_pill_moves_off_the_hole_of_another_rail_but_keeps_one_of_its_own(self):
+        home = self.placed()
+        on_it = (("bp", Box(home.x - 1, home.y - 1, home.x + 1, home.y + 1)),)
+        away, own = self.placed(on_it), self.placed(on_it, ends=("", "bp"))
+        self.assertEqual((away.free, away.box().meets(on_it[0][1], 0), (own.x, own.y, own.free)), (True, False, (home.x, home.y, True)))
+
+    def test_a_pill_with_no_place_off_the_rails_keeps_its_old_place_and_is_not_free(self):
+        home = self.placed()
+        walled = (("bp", Box(-1000, -1000, 1000, 1000)),)
+        kept = self.placed(walled)
+        self.assertEqual((kept.x, kept.y, kept.free), (home.x, home.y, False))
+
+    def test_a_rail_box_far_from_the_pill_leaves_it_free(self):
+        # a rail box far from the stub changes nothing
+        home = self.placed()
+        near = (("bp", Box(home.x + 200, home.y, home.x + 202, home.y + 2)),)
+        self.assertEqual(self.placed(near).free, True)
+
+
+def on_other_rails(jumpers, pills, rail_boxes):
+    """[(step, rail, free)] of each pill that lies on a hole of a rail that its wire does not end in."""
+    own = {jumper.step: (jumper.one.group, jumper.other.group) for jumper in jumpers}
+    return sorted({(step, rail, pill.free) for step, pill in pills.items() for rail, box in rail_boxes
+                   if rail not in own[step] and pill.box().meets(box, 0)})
+
+
+class ThePillsOffOtherRailsTest(unittest.TestCase):
+    """P2056 (#2919): on the PO's LED project and the library's, in each member of breadboard-track-routing, no pill lies
+    on a hole of a rail its wire does not end in; and after the two moves of pin A that leave one no such place, that pill
+    is not free (rows p2056)."""
+
+    def test_no_pill_of_the_led_sheet_lies_on_another_rail_but_one_pass_pill_7(self):
+        for fixture in ("button-light-xiao", "button-light-xiao-library"):
+            layout = planned(fixture)
+            for member in planned_layout.TRACK_ROUTINGS:
+                with self.subTest(fixture=fixture, routing=member):
+                    scene = planned_layout.scene_maker_for(member).make(layout)
+                    pills = {jumper.pill.step: jumper.pill for jumper in scene.jumpers}
+                    found = on_other_rails(layout.jumpers, pills, scene.marks.rail_hole_boxes())
+                    # rows p2039 row 10: on one-pass, the way back, pill 7 has no free place inside the outline: it is clamped, not free
+                    # (after P2111 rebuilt the library's project, its pill 7 has a free place on one-pass too)
+                    self.assertEqual(found, [(7, "bp", False)] if (fixture, member) == ("button-light-xiao", "one-pass") else [])
+
+    def pills_after_a_move(self, hole):
+        project = copied("button-light-xiao")
+        self.assertEqual(edit_pin_a(project, hole), 0)
+        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
+            layout = planned_layout.plan_in(planned_layout.read_build(project / "requirements.json"), project).planned.layout
+        scene = planned_layout.scene_maker_for("rail-crossing").make(layout)
+        return on_other_rails(layout.jumpers, {jumper.pill.step: jumper.pill for jumper in scene.jumpers}, scene.marks.rail_hole_boxes())
+
+    def test_after_a_move_of_pin_a_a_pill_on_another_rail_is_not_free(self):
+        # 11b.i: pill 8 "K to - rail" has no place off the + rail bp, so it keeps its old place and is not free; 17t.c: with the
+        # rails hard pill 9 has no place at all, so pill 9 keeps its old place and the others lie off the other rails (rows p2056)
+        for hole, expected in (("11b.i", [(8, "bp", False)]), ("17t.c", [])):
+            with self.subTest(hole):
+                self.assertEqual(self.pills_after_a_move(hole), expected)

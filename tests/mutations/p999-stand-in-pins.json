@@ -14,14 +14,14 @@
  {
   "file": "scripts/spark/build/build_service.py",
   "name": "P999: build() does not call pin_not_in_wokwi_part (test_build_service.APinTheWokwiPartLacksStopsTheSimulationTest pinned-on-D3 test)",
-  "find": "            stopped = no_wokwi_part(board) or pin_not_in_wokwi_part(board, board_inputs.assignments)",
-  "replace": "            stopped = no_wokwi_part(board)"
+  "find": "            stopped = (no_wokwi_part(board) or stand_in_definition_missing(board)\n                       or pin_not_in_wokwi_part(board, board_inputs.assignments))",
+  "replace": "            stopped = (no_wokwi_part(board) or stand_in_definition_missing(board))"
  },
  {
   "file": "scripts/spark/build/build_service.py",
   "name": "P999: build() gives the guard no pin map (test_build_service.APinTheWokwiPartLacksStopsTheSimulationTest pinned-on-D3 test)",
-  "find": "            stopped = no_wokwi_part(board) or pin_not_in_wokwi_part(board, board_inputs.assignments)",
-  "replace": "            stopped = no_wokwi_part(board) or pin_not_in_wokwi_part(board, [])"
+  "find": "            stopped = (no_wokwi_part(board) or stand_in_definition_missing(board)\n                       or pin_not_in_wokwi_part(board, board_inputs.assignments))",
+  "replace": "            stopped = (no_wokwi_part(board) or stand_in_definition_missing(board)\n                       or pin_not_in_wokwi_part(board, []))"
  },
  {
   "file": "scripts/spark/build/build_service.py",

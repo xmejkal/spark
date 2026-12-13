@@ -79,7 +79,9 @@ def record_built_from(requirements_path, out):
         edits = planned_layout.breadboard_edits(Path(requirements_path).resolve().parent)
     except LayoutRecordError:
         edits = None  # the sheet refuses the same record a moment later, so it draws none
-    Path(out).write_text(json.dumps({"requirements": requirements, BUILT_FROM_EDITS: edits}, indent=1) + "\n")
+    records = built_circuit.hash_records(loader.project_for(requirements_path), requirements)  # P2111
+    Path(out).write_text(json.dumps({"requirements": requirements, BUILT_FROM_EDITS: edits, built_circuit.RECORDS_SHA256: records},
+                                    indent=1) + "\n")
 
 
 #: What the parts table's `have` column says of a part: the words the sheet prints, and the codes `_have` decides on.

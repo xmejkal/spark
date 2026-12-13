@@ -117,6 +117,8 @@ NO_WOKWI_PART_TYPE_ENDING = StageEnding(build_codes.BOARD_NOT_IN_WOKWI, SKIPPED,
                                         "the board record names no wokwi_part_type")
 #: A pad whose GPIO the board's kept Wokwi definition lacks (P999): skipped as above, with one line for each such pad.
 PIN_NOT_IN_WOKWI_PART_ENDING = StageEnding(build_codes.PIN_NOT_IN_WOKWI_PART, SKIPPED, "%s")
+#: A stand-in whose record cites no kept Wokwi definition (P744): skipped as above, with the rule's sentence.
+STAND_IN_DEFINITION_MISSING_ENDING = StageEnding(build_codes.STAND_IN_DEFINITION_MISSING, SKIPPED, "%s")
 CHIP_NOT_COMPILED_ENDING = StageEnding(build_codes.CHIP_NOT_COMPILED, COULD_NOT_RUN, "%s")
 #: A limit of the converter's mapping, not a defect in the design (audit B11): the converter's words follow.
 CONVERTER_LACKS_PART_ENDING = StageEnding(build_codes.CONVERTER_LACKS_PART, COULD_NOT_RUN,
@@ -151,7 +153,7 @@ BUILD = StageDefinition("build", "the board engine (tsci) builds board.tsx, and 
                          NOT_ROUTED_ENDING, BOARD_ONLY_ENDING))
 SIMULATION = StageDefinition("simulation", "the Wokwi diagram, its chips and wokwi.toml; no simulation runs",
                              (CONVERTER_MISSING_ENDING, FACT_MISSING_ENDING, NO_WOKWI_PART_TYPE_ENDING,
-                              PIN_NOT_IN_WOKWI_PART_ENDING, CHIP_NOT_COMPILED_ENDING, TIMED_OUT_ENDING, CONVERTER_LACKS_PART_ENDING, NO_DIAGRAM_ENDING,
+                              PIN_NOT_IN_WOKWI_PART_ENDING, STAND_IN_DEFINITION_MISSING_ENDING, CHIP_NOT_COMPILED_ENDING, TIMED_OUT_ENDING, CONVERTER_LACKS_PART_ENDING, NO_DIAGRAM_ENDING,
                               DIAGRAM_UNWIRED_ENDING, EVERY_PART_SKIPPED_ENDING))
 CHECK_SPINE = StageDefinition("check_spine", "not a stage the build runs: an error of the run itself that no stage caught",
                               (CHECK_SPINE_CRASHED_ENDING,), begins=False)

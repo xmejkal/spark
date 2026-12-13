@@ -233,7 +233,7 @@ class BreadboardSceneMaker:
         paths = self.router.route(layout, obstacles)
         printed = marks.sign_boxes() + marks.number_boxes()  # what a wire may cross and a pill or a caption may not (P1892)
         bounds = marks.bounds()
-        pills = self.pill_layout.place(layout.jumpers, paths, obstacles._replace(marks=obstacles.marks + printed), bounds)
+        pills = self.pill_layout.place(layout.jumpers, paths, obstacles._replace(marks=obstacles.marks + printed), bounds, marks.rail_hole_boxes())
         captions = PartCaption(self.measure, surface.pitch).place(layout.parts, bodies, bodies + [
             LightBox(*box) for box in obstacles.marks + printed] + wire_boxes(layout.jumpers, paths, pills), bounds)
         joined = frozenset(self._joined_groups(layout))

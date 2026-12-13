@@ -111,7 +111,7 @@ def part_rail(record, pin, made=frozenset()):
     if not isinstance(power, list) or not power:
         return None
     entry = next((one for one in power if isinstance(one, dict) and one.get("pin") == pin), None)
-    if entry is None or (entry.get("polarity") and power_rails.net_for(entry) in made):
+    if entry is None or (power_rails.is_pair_side(entry) and power_rails.net_for(entry) in made):
         return ""
     rail = entry.get("rail")
     return rail if isinstance(rail, str) and rail else None

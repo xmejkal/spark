@@ -19,7 +19,7 @@ from spark.build.stages import (BOARD, BOARD_EMITTER_CRASHED_ENDING, BOARD_ONLY_
                                 DIAGRAM_UNWIRED_ENDING, ENGINE_MISSING_ENDING, EVERY_PART_SKIPPED_ENDING, FACT_MISSING_ENDING,
                                 FOOTPRINT, FOOTPRINT_EMITTER_CRASHED_ENDING, NO_CIRCUIT_ENDING, NO_FOOTPRINT_HINT,
                                 NO_PARTS_ENDING, NO_WOKWI_PART_TYPE_ENDING, NOT_ROUTED_ENDING, PART_STRANDED_ENDING, PARTS,
-                                PIN_NOT_IN_WOKWI_PART_ENDING,
+                                PIN_NOT_IN_WOKWI_PART_ENDING, STAND_IN_DEFINITION_MISSING_ENDING,
                                 SCHEMATIC, SCHEMATIC_NOTED_ENDING, SCHEMATIC_NOTES, SCHEMATIC_REFUSED_ENDING, SIMULATION,
                                 STAGE_NAMED, TIMED_OUT_ENDING, TOOL_CANNOT_BUILD_ENDING, TOOLS_FILE_REFUSED_ENDING,
                                 TOOLS_LIST_BROKEN_ENDING)
@@ -239,7 +239,8 @@ class BuildService:
         built = self._build_circuit(inputs, project, board, part_list, stages)
         if built is not None:
             report(Event.begin(SIMULATION.name))  # the guards below are SIMULATION stages too
-            stopped = no_wokwi_part(board) or pin_not_in_wokwi_part(board, board_inputs.assignments)
+            stopped = (no_wokwi_part(board) or stand_in_definition_missing(board)
+                       or pin_not_in_wokwi_part(board, board_inputs.assignments))
             if stopped:
                 stages.append(stopped)
             else:
@@ -470,6 +471,14 @@ def no_wokwi_part(board):
     if not board.get("wokwi_part_type"):
         return SIMULATION.ended(NO_WOKWI_PART_TYPE_ENDING)
     return None
+
+
+def stand_in_definition_missing(board):
+    """The skipped simulation stage of a stand-in whose record cites no kept Wokwi definition (P744), with the sentence of
+    `board_records.simulation_problems`, or None. The full build runs it between `no_wokwi_part` and `pin_not_in_wokwi_part`; the
+    board-only build needs no such guard, because its own LED and button need no definition."""
+    problems = board_records.simulation_problems(board, None)
+    return SIMULATION.ended(STAND_IN_DEFINITION_MISSING_ENDING, problems[0]) if problems else None
 
 
 #: One line of `pin_not_in_wokwi_part` for a pad whose GPIO the board's own Wokwi part lacks (P999).

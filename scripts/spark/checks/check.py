@@ -43,7 +43,7 @@ from pathlib import Path
 
 from spark.records import board_records, records_codes
 from spark.build import build_record
-from spark.design import fab, loader
+from spark.design import fab, loader, power_rails
 from spark.checks import check_codes
 from spark.checks.checked_folder import FOLDER, PROJECT, CheckedFolder
 from spark.core.outcomes import OK, PROBLEMS, COULD_NOT_RUN, SKIPPED, answer
@@ -108,24 +108,26 @@ def circuit_of(inputs):
     return elements
 
 
-# Siblings are IMPORTED, inside the check that needs them so nothing loads until it runs. They
+# Check siblings are IMPORTED inside the check that needs them (the design modules at the top, P1898). They
 # were loaded by file path with `importlib`, which registers nothing in `sys.modules`: in one
 # process this file's `parts` was not `emit_board`'s `parts`, and their `PartError` classes
 # were different objects, so an `except` for one could not catch the other. Audit A7.
 class RulesCheck(Check):
     def call(self, inputs):
         from spark.checks import rules_check
-        circuit_of(inputs)  # refuse an empty netlist before comparing anything against it
-        result = rules_check.compare(inputs["circuit"], inputs["rules"])
+        circuit = circuit_of(inputs)  # refuse an empty netlist before comparing anything against it
+        supplies = power_rails.supply_nets(matched_design_in(inputs.get("project"), circuit)[0])  # P1898: the nets the records say supply
+        result = rules_check.compare(inputs["circuit"], inputs["rules"], supplies)
         if result["status"] == "could-not-run":
             return answer(unchecked=[result.get("reason") or "no reason given"])
         # The subject is the finding: "connects to nothing" four times over named nothing a
         # person could act on (irrigation diary I10).
         # P204: a pin the board's internal pull-up holds is the firmware's to set, and no netlist shows it.
-        pulled = fab.read_rules(inputs["rules"]).get("pulled_by_firmware") or []  # --- MVP --- (P455): unreachable on a bad file, compare ran first
+        rules = fab.read_rules(inputs["rules"])  # --- MVP --- (P455): unreachable on a bad file, compare ran first
         return dict(answer(problems=["[%s] %s: %s" % (p["rule"], p["subject"], p["detail"]) for p in result.get("problems", [])],
                            unmeasured=["%s: held up by the board's internal pull-up, which the firmware sets and no netlist "
-                                       "shows" % ".".join(pin) for pin in pulled]),
+                                       "shows" % ".".join(pin) for pin in rules.get("pulled_by_firmware") or []],
+                           unchecked=["[%s] %s: %s" % (p.rule, p.subject, p.detail) for p in rules_check.unread_supply_voltages(circuit, rules, supplies)]),
                     fixes=[p.get("fix") for p in result.get("problems", [])],  # P1790: each problem's own fix, in the order of `problems`
                     parts=[p["subject"].split(".")[0] if p["rule"] == "floating-input" else None for p in result.get("problems", [])])  # P1795: its component
 
@@ -134,11 +136,10 @@ class PhysicsCheck(Check):
     def call(self, inputs):
         from spark.checks import physics_check
         from spark.checks.physics_check import PROBLEM, NEEDS_MEASUREMENT, NOT_EXAMINED
-        from spark.design import power_rails
         circuit = circuit_of(inputs)
         design, notes = matched_design_in(inputs.get("project"), circuit)
         loads = power_rails.rail_loads(design.parts, design.board) if design else None
-        findings = physics_check.run(circuit, fab.read_rules(inputs["rules"]), loads, design.signals if design else None)  # --- MVP --- (P455)
+        findings = physics_check.run(circuit, fab.read_rules(inputs["rules"]), loads, design.signals if design else None, power_rails.supply_nets(design))  # --- MVP --- (P455)
 
         def of(severity):
             return ["%s: %s" % (f.subject, f.detail)
@@ -244,20 +245,20 @@ class BuildCheck(Check):
 class VendorPinsCheck(Check):
     def call(self, inputs):
         from spark.checks import vendor_pins_check
-        problems, unchecked, parts, unchecked_parts = [], [], [], []
+        problems, unchecked, parts, unchecked_parts, looks = [], [], [], [], []
         for path in inputs["boards"]:
             result = vendor_pins_check.check_board(Path(path), offline=True, repo="")
             if result["status"] == "could-not-run":
                 unchecked.append(Refusal("%s: %s" % (result["board"], result["reason"]), result["reason"].code))
                 unchecked_parts.append(result["board"])  # P1827: the part of each unchecked item, in the order of `unchecked`
             else:
-                problems += ["%s: %s" % (result["board"], p)
-                             for p in result.get("problems", [])]
+                problems += ["%s: %s" % (result["board"], p) for p in result.get("problems", [])]
                 parts += [result["board"]] * len(result.get("problems", []))  # P1795: the part of each problem, in the order of `problems`
+                looks += ["%s: %s" % (result["board"], note) for note in vendor_pins_check.notes({"by_number": result.get("by_number")})]  # P744: ask for a look
         # These went into `unmeasured` and the status stayed `ok`. In any project whose board
         # files are not this repo's, every board lands here — so the one check that looks outside
         # the project could never run there and always said it was fine.
-        return dict(answer(problems=problems, unchecked=unchecked), parts=parts, unchecked_parts=unchecked_parts)
+        return dict(answer(problems=problems, unchecked=unchecked, unmeasured=looks), parts=parts, unchecked_parts=unchecked_parts)
 
 
 class OrderCheck(Check):
