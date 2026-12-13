@@ -14,7 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from spark.checks.order_check import (BOM_NAME, check_design_warnings, check_duplicate_parts, check_missing_parts,  # noqa: E402
-                                      order_rows)
+                                      order_rows_after)
 from spark.core.outcomes import EXIT_OK, EXIT_PROBLEMS, EXIT_COULD_NOT_RUN  # noqa: E402
 from spark.design import built_circuit  # noqa: E402
 
@@ -29,11 +29,11 @@ def main(argv=None):
     parser.add_argument("--circuit", help="the built netlist, for warnings that are fatal at fab. " + built_circuit.REFUSED_HELP)
     args = parser.parse_args(argv)
 
-    stale = args.circuit and built_circuit.build_refusal(args.circuit)  # P2120; shortcut: until P2064 #2927 makes this an Operation
-    rows, refusal = (None, stale) if stale else order_rows(Path(args.package))
+    rows, refusal = order_rows_after(args.circuit, Path(args.package))
     if refusal:
         print(refusal)
         return EXIT_COULD_NOT_RUN
+
     problems = check_duplicate_parts(rows) + check_missing_parts(rows)
     if args.circuit:
         problems += check_design_warnings(Path(args.circuit))

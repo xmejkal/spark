@@ -43,7 +43,7 @@ RECORDS_UNKNOWN_MESSAGE = "%s was built before spark kept record fingerprints: b
 RECORDS_UNREADABLE_MESSAGE = "%s has record fingerprints in built-from.json that cannot be read: " + AGAIN
 #: The sentence that a check's help adds (P2120): a check that reads a built circuit refuses a stale one, as the sheet does.
 REFUSED_HELP = ("A circuit in `dist/<board>/` beside a requirements.json is refused when it is a stale build of it, with the "
-                "sentence and the code of the breadboard sheet; with no requirements.json it is read as given, its build not verified.")
+                "sentence and the code of the breadboard sheet; with no requirements.json it is read as given, and its build is not checked.")
 LAYER_WORDS = {"": "the project copy ", "store:": "the shelf's record ", "spark:": "spark's record "}
 
 
@@ -192,9 +192,9 @@ def build_refusal(circuit_path):
     is not a finished build of `<folder>/requirements.json`, else None. None too for a path that is no such circuit or has no
     requirements.json: a check reads that circuit as given (P2120)."""
     circuit_path = Path(circuit_path).resolve()
-    if not circuit_path.is_file() or circuit_path.parent.parent.name != "dist":
+    if not circuit_path.is_file() or circuit_path.parent.parent.name != CIRCUIT.parts[0]:
         return None
-    requirements = circuit_path.parents[2] / board_records.REQUIREMENTS_NAME
+    requirements = circuit_path.parents[2] / board_records.REQUIREMENTS_NAME  # <folder>/dist/<board>/circuit.json: [0] <board>, [1] dist, [2] the project folder
     if not requirements.is_file():
         return None
     try:

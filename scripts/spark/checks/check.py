@@ -347,11 +347,10 @@ def discover(checked):
             found[name] = str(matches[0])
             notes.append("%-12s %s" % (name, matches[0].relative_to(checked.folder) if root == checked.folder else matches[0]))
         elif matches:
-            # Recorded, not dropped. Leaving the input unset made every check that needed it
-            # report SKIPPED — "I was not asked" — when the truth is "there were two of these and
-            # I refused to choose". On a two-board project that turned six of seven checks off and
-            # still exited 0 with a top-level status of "ok", which is this tool's own founding
-            # rule broken at the top level.
+            # Recorded, not dropped. Leaving the input unset made every check that needed it report SKIPPED — "I was not
+            # asked" — when the truth is "there were two of these and I refused to choose". On a two-board project that
+            # turned six of seven checks off and still exited 0 with a top-level status of "ok", which is this tool's own
+            # founding rule broken at the top level.
             # absolute, so the path a reason names works as the flag from any folder (P223); the note stays relative
             ambiguous[name] = [str(m.resolve()) for m in matches]
             notes.append("%-12s AMBIGUOUS, %d matches: %s — %s"
@@ -477,17 +476,18 @@ def run(inputs, ambiguous=None):
 
 
 def every_check(project=None, boards=(), circuit=None, rules=None, package=None):
-    """(the dict `check_all.py --json` prints, the inputs the checks were given after the flags' merge, the CheckedFolder), for the
-    five inputs as plain values (P804, P1255): a refusal (`tool`, `status` could-not-run, `reason`) when `project` names no usable
-    folder ({} and None) or the circuit is a stale build (P2120), else `tool`, `status`, `unmeasured`, `resolved`, `results` and,
-    for a folder, `project`. `run` is the loop over the checks; this finds their inputs first. Writes nothing."""
+    """(the dict `check_all.py --json` prints, the inputs the checks were given after the flags' merge, the CheckedFolder),
+    for the five inputs as plain values (P804, P1255): a refusal (`tool`, `status` could-not-run, `reason`), {} and None when
+    `project` names no usable folder, else `tool`, `status`, `unmeasured`, `resolved`, `results` and, when a folder was
+    checked, `project`. A stale build is a refusal too (P2120). `run` is the loop over the checks; this finds their inputs first. Writes nothing."""
     checked, refusal = CheckedFolder.named(project)
     if refusal:
         return {"tool": "check_all", "status": COULD_NOT_RUN, "reason": refusal}, {}, None
     values = {"project": project, "boards": [boards] if isinstance(boards, str) else list(boards or ()), "circuit": circuit, "rules": rules, "package": package}
     inputs, resolved, ambiguous = inputs_for(values, checked)
-    if inputs.get("circuit") and "circuit" not in ambiguous and (refusal := built_circuit.build_refusal(inputs["circuit"])):
-        return {"tool": "check_all", "status": COULD_NOT_RUN, "reason": refusal}, inputs, checked  # P2120: a stale build is read by no check
+    circuit = inputs.get("circuit")  # an ambiguous circuit is no input, so it is refused by its own check
+    if circuit and (stale := built_circuit.build_refusal(circuit)):  # shortcut: the four lone checks ask build_refusal themselves, so fold their calls in here when P2064 #2927 makes them Operations
+        return {"tool": "check_all", "status": COULD_NOT_RUN, "reason": stale}, inputs, checked
     results = run(inputs, ambiguous)
     result = {"tool": "check_all", "status": verdict(results), "unmeasured": unmeasured_in(results),
               "resolved": resolved, "results": results}

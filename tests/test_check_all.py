@@ -1461,6 +1461,15 @@ class AStaleBuildIsRefusedTest(unittest.TestCase):
         self.assertIn("build again", result.findings[0].fix)
         self.assertIn("reason", result.data)
 
+    def test_the_refusal_has_the_page_s_words_and_no_command_or_path(self):
+        from spark.checks.check_design import COMMAND_MARKS, UNCHECKED_ON_PAGE
+        self.edit_a_record()
+        found = run_operation(CheckDesign(), {"project": str(self.project)}, FakeOutsideWorld()).findings[0]
+        self.assertEqual(found.on_page[0], UNCHECKED_ON_PAGE["built_from_other_records"])
+        for words in found.on_page:
+            self.assertFalse(any(mark in words for mark in COMMAND_MARKS) or str(self.project) in words, words)
+        self.assertIn("Run the checks again", found.on_page[1])
+
     def test_a_fresh_build_is_not_refused(self):
         result = run_operation(CheckDesign(), {"project": str(self.project)}, FakeOutsideWorld())
         self.assertNotIn("reason", result.data)
@@ -1489,7 +1498,8 @@ class TheCheckRecordIsWrittenTest(unittest.TestCase):
 
     NOT_KEPT_OUTSIDE = "did not keep the check record: an input is outside the project, spark and the store"
     NOT_KEPT_SUB_FOLDER = "did not keep the check record: a sub-folder of a project writes none"
-    BUILT = [{"type": "source_component", "source_component_id": "m", "name": "Mcu", "ftype": "simple_chip"}]
+    BUILT = [{"type": "source_component", "source_component_id": "m", "name": "Mcu", "ftype": "simple_chip"},
+             {"type": "source_component", "source_component_id": "b", "name": "TactileButton", "ftype": "simple_chip"}]
 
     def setUp(self):
         self.store = Path(tempfile.mkdtemp())
@@ -1504,8 +1514,8 @@ class TheCheckRecordIsWrittenTest(unittest.TestCase):
     def a_project(self, folder):
         (folder / "dist" / "board").mkdir(parents=True)
         (folder / "dist" / "board" / "circuit.json").write_text(json.dumps(self.BUILT))
-        (folder / "requirements.json").write_text(json.dumps({"board": "xiao-esp32-c6", "parts": []}))
-        record_build(folder)  # P2120: a finished build of a design with the board alone, as `_check_fresh` wants it
+        (folder / "requirements.json").write_text(json.dumps({"board": "xiao-esp32-c6", "parts": ["tactile-button"]}))
+        record_build(folder)  # P2120: a finished build of the board and one part, as `check_spine --keep` records it
         self.addCleanup(shutil.rmtree, folder, True)
         return folder
 
@@ -1540,7 +1550,7 @@ class TheCheckRecordIsWrittenTest(unittest.TestCase):
         self.assertEqual(record_data([{"check": "vendor-truth", "problems": ["a"], "parts": ["xiao"]}]),
                          {"problems": 1, "first_part": "xiao", "first_check": "vendor-truth"})
         circuit = [{"type": "source_component", "source_component_id": "c1", "name": "Mcu", "ftype": "simple_chip"},
-                   {"type": "source_port", "source_port_id": "p1", "source_component_id": "c1", "name": "D4"}]
+                   {"type": "source_port", "source_port_id": "p1", "source_component_id": "c1", "name": "D4"}] + self.BUILT[1:]
         (self.project / "dist" / "board" / "circuit.json").write_text(json.dumps(circuit))
         (self.project / ".spark" / "rules.json").write_text(json.dumps({"must_not_float": [["Mcu", "D4"]]}))
         self.run_on(self.project)
@@ -1558,7 +1568,7 @@ class TheCheckRecordIsWrittenTest(unittest.TestCase):
 
     def test_a_board_with_no_cached_header_is_named_in_the_result_and_counted_P1827(self):
         circuit = [{"type": "source_component", "source_component_id": "c1", "name": "Mcu", "ftype": "simple_chip"},
-                   {"type": "source_port", "source_port_id": "p1", "source_component_id": "c1", "name": "D4"}]
+                   {"type": "source_port", "source_port_id": "p1", "source_component_id": "c1", "name": "D4"}] + self.BUILT[1:]
         (self.project / "dist" / "board" / "circuit.json").write_text(json.dumps(circuit))
         board = json.loads((ROOT / "boards" / "xiao-esp32-c6.json").read_text())
         board["vendor"]["arduino_variant"] = "NOT_A_CACHED_VARIANT"

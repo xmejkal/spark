@@ -82,6 +82,7 @@ FIRMWARE_ANYWAY = "Check the firmware anyway"
 FOUND_FINDING = ('"%s" found %d problem.', '"%s" found %d problems.')
 BLIND_FINDING = '"%s" could not look.'
 RUN_AGAIN_FIX = "Read what the page says under it, then press Run the checks again."
+STALE_BUILD_FIX = "Build the board again, then press Run the checks again."
 NOTHING_ASKED_FINDING = ("No check had anything to look at, so nothing is known about the design.",
                          "Build the board first, then press Run the checks again.")
 
@@ -140,7 +141,7 @@ UNCHECKED_ON_PAGE = {
     design_codes.BUILT_FROM_OTHER_RECORDS: "a part or board record is not the one the board was built with. In Claude Code, Claude builds it again with you.",
     design_codes.BUILT_FROM_UNKNOWN_RECORDS: "the build kept no fingerprint of its part and board records, so they cannot be compared. In Claude Code, Claude builds it again with you.",
     design_codes.BUILD_FAILED: "the last build failed. In Claude Code, Claude fixes what failed and builds again with you.",
-    design_codes.BUILD_UNREADABLE: "the build cannot be read whole. In Claude Code, Claude builds it again with you.",
+    design_codes.BUILD_UNREADABLE: "the build is damaged. In Claude Code, Claude builds it again with you.",
     NO_RAIL_LINE: "no power line has its voltage and current stated, so wire current, capacitor ratings and resistor power were not "
                      "checked. In Claude Code, Claude fills them in with you.",
 }
@@ -355,6 +356,8 @@ class CheckDesign(Operation):
         said, inputs, checked = check.every_check(project, **paths)
         if "reason" in said:
             findings = [Finding.of(COULD_NOT_RUN, None, said["reason"].code, str(said["reason"]))]
+            if said["reason"].code in UNCHECKED_ON_PAGE:  # a stale build: the page draws its words, never the path or the command
+                findings = [findings[0]._replace(on_page=(line_on_page(said["reason"]), STALE_BUILD_FIX))]
         else:
             findings = page_findings(check.findings_of(said["results"]), said["results"])  # P1790: the page's words beside the chat's
             said = with_page_words(said, inputs)

@@ -8,20 +8,20 @@
  {
   "file": "scripts/spark/design/built_circuit.py",
   "name": "build_refusal looks for requirements.json one folder too low",
-  "find": "    requirements = circuit_path.parents[2] / board_records.REQUIREMENTS_NAME",
-  "replace": "    requirements = circuit_path.parents[1] / board_records.REQUIREMENTS_NAME"
+  "find": "    requirements = circuit_path.parents[2] / board_records.REQUIREMENTS_NAME  # <folder>/dist/<board>/circuit.json: [0] <board>, [1] dist, [2] the project folder",
+  "replace": "    requirements = circuit_path.parents[1] / board_records.REQUIREMENTS_NAME  # <folder>/dist/<board>/circuit.json: [0] <board>, [1] dist, [2] the project folder"
  },
  {
   "file": "scripts/spark/design/built_circuit.py",
   "name": "build_refusal no longer gives None for a missing circuit",
-  "find": "    if not circuit_path.is_file() or circuit_path.parent.parent.name != \"dist\":",
-  "replace": "    if circuit_path.parent.parent.name != \"dist\":"
+  "find": "    if not circuit_path.is_file() or circuit_path.parent.parent.name != CIRCUIT.parts[0]:",
+  "replace": "    if circuit_path.parent.parent.name != CIRCUIT.parts[0]:"
  },
  {
   "file": "scripts/spark/checks/check.py",
   "name": "every_check never asks for the build's refusal",
-  "find": "(refusal := built_circuit.build_refusal(inputs[\"circuit\"]))",
-  "replace": "(refusal := None)"
+  "find": "(stale := built_circuit.build_refusal(circuit))",
+  "replace": "(stale := None)"
  },
  {
   "file": "scripts/spark/checks/check_design.py",
@@ -32,25 +32,31 @@
  {
   "file": "scripts/spark/checks/physics_check.py",
   "name": "check_physics reads a stale build",
-  "find": "    if stale := built_circuit.build_refusal(circuit_path):  # P2120; shortcut: until P2064 #2927 makes this an Operation",
-  "replace": "    if False:  # P2120; shortcut: until P2064 #2927 makes this an Operation"
+  "find": "    if stale := built_circuit.build_refusal(circuit_path):  # shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands",
+  "replace": "    if False:  # shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands"
  },
  {
   "file": "scripts/spark/checks/build_check.py",
   "name": "check_footprints reads a stale build",
-  "find": "    return path, built_circuit.build_refusal(path)  # P2120; shortcut: until P2064 #2927 makes this an Operation",
-  "replace": "    return path, None  # P2120; shortcut: until P2064 #2927 makes this an Operation"
+  "find": "    return path, built_circuit.build_refusal(path)  # shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands",
+  "replace": "    return path, None  # shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands"
  },
  {
   "file": "scripts/spark/checks/rules_check.py",
   "name": "compare_design reads a stale build",
-  "find": "    if stale := built_circuit.build_refusal(circuit_path):  # P2120; shortcut: until P2064 #2927 makes this an Operation",
-  "replace": "    if False:  # P2120; shortcut: until P2064 #2927 makes this an Operation"
+  "find": "    if stale := built_circuit.build_refusal(circuit_path):  # shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands",
+  "replace": "    if False:  # shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands"
  },
  {
-  "file": "scripts/check_bom.py",
+  "file": "scripts/spark/checks/order_check.py",
   "name": "check_bom reads a stale build",
-  "find": "    stale = args.circuit and built_circuit.build_refusal(args.circuit)  # P2120; shortcut: until P2064 #2927 makes this an Operation",
-  "replace": "    stale = None  # P2120; shortcut: until P2064 #2927 makes this an Operation"
+  "find": "    if circuit and (stale := built_circuit.build_refusal(circuit)):",
+  "replace": "    if False:"
+ },
+ {
+  "file": "scripts/spark/checks/check_design.py",
+  "name": "a stale build's Finding has no page words",
+  "find": "findings = [findings[0]._replace(on_page=(line_on_page(said[\"reason\"]), STALE_BUILD_FIX))]",
+  "replace": "findings = findings"
  }
 ]

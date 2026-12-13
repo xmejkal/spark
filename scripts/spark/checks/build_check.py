@@ -557,4 +557,4 @@ def built_design(argument):
     path = Path(argument)
     if not path.is_file():
         return path, Refusal("no built design at %s — build it first" % path, check_codes.NO_CIRCUIT)
-    return path, built_circuit.build_refusal(path)  # P2120; shortcut: until P2064 #2927 makes this an Operation
+    return path, built_circuit.build_refusal(path)  # shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands

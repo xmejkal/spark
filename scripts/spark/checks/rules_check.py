@@ -254,7 +254,7 @@ def read_inputs(circuit_path, rules_path):
     if not circuit_path.is_file():
         return None, could_not_run("no built design at %s" % circuit_path, check_codes.NO_CIRCUIT,
                                    fix=check_codes.NO_CIRCUIT.fix)
-    if stale := built_circuit.build_refusal(circuit_path):  # P2120; shortcut: until P2064 #2927 makes this an Operation
+    if stale := built_circuit.build_refusal(circuit_path):  # shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands
         return None, could_not_run(str(stale), stale.code)
     if not rules_path.is_file():
         return None, could_not_run(
