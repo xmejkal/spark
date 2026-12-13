@@ -8,14 +8,14 @@
  {
   "file": "scripts/spark/breadboard/wire_pills.py",
   "name": "P2039: the pill placer gets no bounds (test_wire_pills: a pill with bounds takes the free place inside them)",
-  "find": "[one.box() for one in pills.values()], self.CLEAR, bounds)",
-  "replace": "[one.box() for one in pills.values()], self.CLEAR)"
+  "find": "placer = LabelPlacer(taken, self.CLEAR, bounds)",
+  "replace": "placer = LabelPlacer(taken, self.CLEAR)"
  },
  {
   "file": "scripts/spark/breadboard/breadboard_scene.py",
   "name": "P2039: the maker passes the pills no bounds (test_wire_pills: every pill and caption of the half board lies inside its outline)",
-  "find": "obstacles._replace(marks=obstacles.marks + printed), bounds)",
-  "replace": "obstacles._replace(marks=obstacles.marks + printed), None)"
+  "find": "obstacles._replace(marks=obstacles.marks + printed), bounds, marks",
+  "replace": "obstacles._replace(marks=obstacles.marks + printed), None, marks"
  },
  {
   "file": "scripts/spark/breadboard/part_captions.py",
