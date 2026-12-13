@@ -38,7 +38,7 @@
  {
   "file": "scripts/spark/design/board_emitter.py",
   "name": "the refused input drops the error's status (test_emit_board, test_check_spine)",
-  "find": "broken.code, getattr(broken, \"status\", COULD_NOT_RUN)) from broken",
+  "find": "broken.code, broken.status) from broken",
   "replace": "broken.code) from broken"
  }
 ]

@@ -41,6 +41,7 @@ from spark.records import record_kind
 from spark.sourcing import part_facts, part_records, sourcing_codes
 from spark.records import provenance
 from spark.core.errors import CodedMessageError
+from spark.core.outcomes import COULD_NOT_RUN
 
 #: What `load` returns. `parts` are the requested instances: each a copy of its record, with
 #: `_instance` set when the requirements named it.
@@ -68,6 +69,9 @@ class DesignError(CodedMessageError):
     """Error: the input cannot be loaded, and this is why. Always a sentence, never a traceback. `code` (design_codes) says
     which refusal it is, and an agent decides on it, never on the sentence (P700). A CodedMessageError (P716 row 11).
     `part_id` is the id of the part that has no record, else None (P1743, as `PartError.subject`)."""
+
+    #: A file that cannot be read as a design is could-not-run; ImpossibleError's status is PROBLEMS (P671).
+    status = COULD_NOT_RUN
 
     def __init__(self, template, *values, code, part_id=None):
         super().__init__(template, *values, code=code)

@@ -25,7 +25,7 @@ from spark.design.board_emitter import BoardEmitter, RefusedInputError  # noqa: 
 def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="emit_board.py", description="Turn a module list and a pin map into a board file.",
-        epilog="Exit codes: 0 written. 1 problems: no pin can take a signal (the same as assign_pins.py). "
+        epilog="Exit codes: 0 written. 1 problems: the pins cannot be placed (the same as assign_pins.py). "
                "2 could not run: the input was refused or could not be read.")
     parser.add_argument("requirements")
     parser.add_argument("--project")

@@ -104,7 +104,10 @@ class TheTableTest(unittest.TestCase):
         calls = [node for path in (ROOT / "scripts").rglob("*.py") if path.name != "stages.py"
                  for node in ast.walk(ast.parse(path.read_text())) if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)]
         used = {node.args[0].id for node in calls if node.func.attr == "ended" and isinstance(node.args[0], ast.Name)}
-        used |= {"DESIGN_ERROR", "DESIGN_PROBLEM"} if any(node.func.attr == "stopped_by" for node in calls) else set()
+        stops = [node for node in calls if node.func.attr == "stopped_by"]
+        used |= {"DESIGN_ERROR"} if stops else set()
+        # DESIGN_PROBLEM (P671): only the call that hands a stage a RefusedInputError, which carries the error's own status
+        used |= {"DESIGN_PROBLEM"} if any(isinstance(node.args[0], ast.Name) and node.args[0].id == "refused" for node in stops) else set()
         self.assertEqual(sorted(named[ending] for ending in ENDINGS if named[ending] not in used), [])
 
     def test_each_name_is_one_stage_s_and_the_emitter_names_the_table_s(self):
@@ -160,7 +163,6 @@ class ADefinitionMakesOnlyItsOwnStagesTest(unittest.TestCase):
         stage = FOOTPRINT.stopped_by(DesignError("no footprint for %s", "x", code="board_unusable"), "\nhint")
         self.assertEqual((stage.name, stage.status, stage.detail, stage.code),
                          ("footprint", COULD_NOT_RUN, "no footprint for x\nhint", "board_unusable"))
-
 
     def test_stopped_by_an_error_of_status_problems_is_a_problems_stage_and_only_where_the_table_says(self):
         # P671: the status is the error's own, picked through the table's DESIGN_PROBLEM, which only the schematic stage has

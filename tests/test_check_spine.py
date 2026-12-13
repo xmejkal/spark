@@ -2812,7 +2812,6 @@ class ABoardWithNoFootprintStopsAtTheFootprintStageTest(unittest.TestCase):
         self.assertEqual([entry["did"] for entry in said["kept"] if entry["file"].endswith("pins.py")], ["not written"])
         self.assertFalse((project / "firmware" / "pins.py").exists())
 
-
     def test_a_pin_two_signals_ask_for_is_a_problems_stage_exit_1_and_writes_no_pin_map(self):
         # P671: the schematic stage is problems, with the pin code, as assign_pins.py and emit_board.py answer
         project, _ = self.project_without("physical.header", requirements={

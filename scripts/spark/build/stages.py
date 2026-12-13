@@ -66,6 +66,7 @@ class StageDefinition(namedtuple("StageDefinition", "name summary endings begins
         """The Stage of a design error `found`, which this stage could not run past: its sentence (`str`) and then `hint`,
         its own `code`, and its own `status` (PROBLEMS for a design that asks the impossible of the pins, P671, else
         could-not-run). ValueError when a design error of that status cannot stop this stage."""
+        # getattr: a footprint Refusal (a str with a code) has no status and is could-not-run
         ending = DESIGN_PROBLEM if getattr(found, "status", COULD_NOT_RUN) == PROBLEMS else DESIGN_ERROR
         self._require(ending)
         return Stage(self.name, ending.status, str(found) + hint, found.code, getattr(found, "part_id", None))

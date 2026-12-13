@@ -86,7 +86,7 @@ def read_inputs(path, project, board_id=None):
         # it used to happen above this `try`, and a malformed file was a traceback with exit 1 —
         # which reads as "problems found" to anything that knows three outcomes. The one exception is
         # an ImpossibleError, which carries its own status: the design was read and asks the impossible (P671).
-        raise RefusedInputError(SCHEMATIC_STAGE, str(broken), broken.code, getattr(broken, "status", COULD_NOT_RUN)) from broken
+        raise RefusedInputError(SCHEMATIC_STAGE, str(broken), broken.code, broken.status) from broken
     no_footprint = footprint_emitter.why_no_footprint(board) or footprint_emitter.why_wrong_kind(board)  # --- MVP --- (P434): `place` does arithmetic on them
     if no_footprint:
         raise RefusedInputError(FOOTPRINT_STAGE, no_footprint, no_footprint.code)
