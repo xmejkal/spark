@@ -1303,10 +1303,11 @@ class TheMoveTest(unittest.TestCase):
 
     # main(), with a fake gh for the reads and the writes.
 
-    def main_gh(self, spark_cards, bin_answer=None, fields=None, updates=()):
+    def main_gh(self, spark_cards, bin_answer=None, fields=None, updates=(), fresh=None):
         """
         A gh that serves both boards, no PRs, the inflow, the fields (`fields`, or the board's three) and every write;
-        spark's board carries the status updates `updates`. Returns it and its writes.
+        spark's board carries the status updates `updates`. A board item asked by its id (P2031) answers the node `fresh`
+        holds under that id, else null. Returns it and its writes.
         """
         writes = []
         fields = fields or {"data": {"node": {"fields": {"nodes": [
@@ -1321,6 +1322,8 @@ class TheMoveTest(unittest.TestCase):
                 return INFLOW_ANSWER
             if "query=" + board.FIELDS_QUERY in args:
                 return fields
+            if "query=" + board_read.ITEM_QUERY in args:
+                return {"data": {"node": (fresh or {}).get(next(a for a in args if a.startswith("id=")).split("=")[1])}}
             if "query=" + board_read.QUERY in args:
                 number = int(next(a for a in args if a.startswith("number=")).split("=")[1])
                 if number == 1 and bin_answer is not None:
@@ -1406,6 +1409,85 @@ class TheMoveTest(unittest.TestCase):
         gh, writes = self.main_gh([card(4, "Ready")])
         self.assertEqual(self.run_main(gh, "5", "Build"), (1, "move: refused — #5 is not a card of spark's board\n"))
         self.assertEqual(writes, [])
+
+
+class TheSavedMoveTest(unittest.TestCase):
+    """
+    P2031 Steps 4 and 5: a move checks the limits on a saved read and reads its own card fresh, and a move that wrote
+    drops the saved read. Each test has its own store and the setting on; a first dry run saves the boards.
+    """
+
+    def setUp(self):
+        env = mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp(), board_read.SETTING: "120"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.moves = TheMoveTest()
+        self.saved = board.store.home() / board_read.FOLDER
+
+    def move(self, cards, *argv, fresh=None):
+        """(exit code, what it printed, the writes, the board pages asked) of `board.py move ARGV` over `cards`."""
+        gh, writes = self.moves.main_gh(cards, fresh=fresh)
+        pages = []
+
+        def counting(*args, **kwargs):
+            if "query=" + board_read.QUERY in args:
+                pages.append(next(a for a in args if a.startswith("number=")))
+            return gh(*args, **kwargs)
+        done, out = self.moves.run_main(TheWholeBoardTest.costing(counting), *argv)
+        return done, out, writes, pages
+
+    def saved_boards(self, cards):
+        """A dry-run move that reads both boards and saves them."""
+        self.assertEqual(self.move(cards, "9", "Review", "--dry-run")[0], 1)  # card 9 is on no board: refused, read whole
+
+    def test_a_saved_read_shows_a_card_in_ready_and_the_fresh_item_says_build_so_nothing_is_written(self):
+        self.saved_boards([card(6, "Ready")])
+        done, out, writes, pages = self.move([card(6, "Ready")], "6", "Build", fresh={"PVTI_6": card(6, "Build")})
+        self.assertEqual((done, writes, pages), (0, [], []))
+        self.assertTrue(out.startswith("#6 is already in Build, its Status was not written"), out)
+
+    def test_with_a_saved_read_the_cost_line_says_two_calls_and_that_the_board_came_from_it(self):
+        self.saved_boards([card(6, "Ready")])
+        done, out, _, pages = self.move([card(6, "Ready")], "6", "Review", "--dry-run", fresh={"PVTI_6": card(6, "Ready")})
+        self.assertEqual((done, pages), (0, []))
+        self.assertRegex(out.splitlines()[-1], r"^  board: the board read cost 2 GraphQL points in 2 calls; 3,997 of 5,000 left "
+                                               r"this hour; spark's board from the saved read, \d+ s old$")
+
+    def test_a_card_missing_from_the_saved_read_is_moved_after_a_fresh_read(self):
+        self.saved_boards([card(6, "Ready")])
+        done, out, writes, pages = self.move([card(6, "Ready"), card(7, "Ready")], "7", "Review")
+        self.assertEqual((done, len(writes), pages), (0, 1, ["number=2", "number=1"]))
+
+    def test_a_null_node_reads_both_boards_fresh(self):
+        self.saved_boards([card(6, "Ready")])
+        done, out, writes, pages = self.move([card(6, "Ready")], "6", "Review", fresh={})
+        self.assertEqual((done, len(writes), pages), (0, 1, ["number=2", "number=1"]))
+
+    def test_a_node_of_another_card_reads_both_boards_fresh(self):
+        self.saved_boards([card(6, "Ready")])
+        done, out, writes, pages = self.move([card(6, "Ready")], "6", "Review", fresh={"PVTI_6": card(5, "Ready")})
+        self.assertEqual((done, len(writes), pages), (0, 1, ["number=2", "number=1"]))
+        self.assertNotIn("saved read", out)  # the saved read was left: the cost line does not claim it
+
+    def test_the_fresh_item_keeps_its_parent_so_a_task_that_rides_is_not_counted(self):
+        # Build holds five, over its limit already: a move of a task that rides on an open story into it adds nothing.
+        built = [card(n, "Build") for n in range(1, 6)]
+        task = card(6, "Ready")
+        task["content"]["labels"] = {"nodes": [{"name": "task"}]}
+        self.saved_boards(built + [task])
+        riding = card(6, "Ready")
+        riding["content"].update(labels={"nodes": [{"name": "task"}]}, parent={"number": 3, "closed": False})
+        done, out, writes, pages = self.move(built + [task], "6", "Build", fresh={"PVTI_6": riding})
+        self.assertEqual((done, len(writes), pages, out.splitlines()[0]), (0, 1, [], "moved #6 to Build"))
+
+    def test_a_move_that_wrote_drops_the_saved_read_and_a_dry_run_keeps_it(self):
+        self.saved_boards([card(6, "Ready")])
+        self.assertTrue(list(self.saved.glob("board-*.json")))
+        self.move([card(6, "Ready")], "6", "Review", "--dry-run", fresh={"PVTI_6": card(6, "Ready")})
+        self.assertEqual(len(list(self.saved.glob("board-*.json"))), 2)
+        self.assertEqual(self.move([card(6, "Ready")], "6", "Review", fresh={"PVTI_6": card(6, "Ready")})[0], 0)
+        self.assertEqual(list(self.saved.glob("board-*.json")), [])
+        self.assertEqual(self.move([card(6, "Ready")], "6", "Review", "--dry-run")[3], ["number=2", "number=1"])
 
 
 class TheHelpTest(unittest.TestCase):

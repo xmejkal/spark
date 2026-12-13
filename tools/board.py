@@ -899,10 +899,35 @@ def _say_cost(spent, reader):
     board_read.log_read(spent, saved_s=age)
 
 
+def _with_fresh_card(boards, number, reader):
+    """
+    `boards` with spark's card `number` read fresh through its board item (1 call, P2031), in place of the saved one and
+    with its parent; None for a miss: the card is not on the saved board, holds no item id, or the item is null or not
+    this card.
+    """
+    spark = dict(boards)["spark"]
+    held = next((i for i in spark if (i["content"]["repo"], i["content"]["number"]) == ("spark", number)), None)
+    node = reader.item(held["item_id"]) if held and held.get("item_id") else None
+    fresh = to_items({"items": {"nodes": [node]}}) if node else []
+    if not fresh or (fresh[0]["content"]["repo"], fresh[0]["content"]["number"]) != ("spark", number):
+        return None
+    return [(name, [fresh[0] if i is held else i for i in items] if name == "spark" else items) for name, items in boards]
+
+
 def _move_lines(args, ask, spent, reader):
-    """(exit code, lines) of `board.py move`; the cost of each read is added to `spent`. A move reads no inflow."""
+    """
+    (exit code, lines) of `board.py move`; the cost of each read is added to `spent`. A move reads no inflow. From a saved
+    read it takes the limits' other cards, and reads its own card fresh (_with_fresh_card): what it writes and whether
+    it writes come from that card, never from a saved one (P2031). A miss reads both boards fresh, as without a saved read.
+    """
     try:
         boards, _, _, project_id, bin_why, _ = gather(ask=ask, spent=spent, inflow=False, reader=reader)
+        if reader.saved(SPARK_NUMBER):
+            refreshed = _with_fresh_card(boards, args.card, reader)
+            if refreshed is None:
+                boards, _, _, project_id, bin_why, _ = gather(ask=ask, spent=spent, inflow=False, reader=reader.fresh())
+            else:
+                boards = refreshed
     except FAILURES as unreachable:  # AttributeError too: a node of the wrong shape is could-not-run, not a traceback
         return 1, ["board: %s — %s" % (COULD_NOT_RUN, unreachable)]
     if bin_why is not None:  # the lane's flight would be counted without the bin's cards

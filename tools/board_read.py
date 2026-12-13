@@ -338,6 +338,8 @@ class SavedBacklogReader:
         return self._ages.get(number)
 
     def fresh(self):
+        """The reader that never serves a saved read, for a caller that reads again: what this run was served is no longer its read."""
+        self._ages.clear()
         return self.inner
 
     def drop(self):
