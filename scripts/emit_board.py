@@ -21,12 +21,13 @@ from spark.core.outcomes import EXIT_FOR, EXIT_OK, EXIT_COULD_NOT_RUN  # noqa: E
 from spark.design import loader  # noqa: E402
 from spark.design.board_emitter import BoardEmitter, RefusedInputError  # noqa: E402
 
+DESCRIPTION = "Turn a module list and a pin map into a board file."
+EXIT_CODES = ("Exit codes: 0 written. 1 problems: the pins cannot be placed (the same as assign_pins.py). "
+              "2 could not run: the input was refused or could not be read.")
+
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(
-        prog="emit_board.py", description="Turn a module list and a pin map into a board file.",
-        epilog="Exit codes: 0 written. 1 problems: the pins cannot be placed (the same as assign_pins.py). "
-               "2 could not run: the input was refused or could not be read.")
+    parser = argparse.ArgumentParser(prog="emit_board.py", description=DESCRIPTION, epilog=EXIT_CODES)
     parser.add_argument("requirements")
     parser.add_argument("--project")
     parser.add_argument("--board")

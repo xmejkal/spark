@@ -19,9 +19,9 @@
  },
  {
   "file": "scripts/spark/design/pin_assigner.py",
-  "name": "a pin conflict is could-not-run again (the cross-script test)",
-  "find": "    status = PROBLEMS\n",
-  "replace": "    status = \"could-not-run\"\n"
+  "name": "a pin conflict is could-not-run again (the nine-code test)",
+  "find": "    status = PROBLEMS  #",
+  "replace": "    status = \"could-not-run\"  #"
  },
  {
   "file": "scripts/spark/build/stages.py",

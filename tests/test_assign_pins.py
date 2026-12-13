@@ -19,6 +19,7 @@ how a board gets built around a pin map that was never satisfiable.
 
 import sys
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
@@ -1363,19 +1364,18 @@ class TheAssignPinsOperationTest(unittest.TestCase):
                     record["pins"] = {label: gpio for label, gpio in record["pins"].items() if label not in ("SDA", "SCL")}
                     (root / "boards").mkdir()
                     (root / "boards" / "firebeetle2-esp32s3.json").write_text(json.dumps(record))
-                was, home = os.getcwd(), os.environ.get("SPARK_HOME")
+                was = os.getcwd()
                 os.chdir(root)
-                os.environ["SPARK_HOME"] = str(root / "home")
                 emit = ["--emit-pins", "pins.py"] if wanted == "signal_name_unusable" else []
                 try:
                     exits, spine = [], io.StringIO()
-                    for main, argv, out in ((assign_pins.main, emit, io.StringIO()), (emit_board.main, [], io.StringIO()),
-                                            (check_spine.main, ["--json"], spine)):
-                        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
-                            exits.append(main(["requirements.json"] + argv))
+                    with mock.patch.dict(os.environ, {"SPARK_HOME": str(root / "home")}):
+                        for main, argv, out in ((assign_pins.main, emit, io.StringIO()), (emit_board.main, [], io.StringIO()),
+                                                (check_spine.main, ["--json"], spine)):
+                            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                                exits.append(main(["requirements.json"] + argv))
                 finally:
                     os.chdir(was)
-                    os.environ.pop("SPARK_HOME") if home is None else os.environ.update(SPARK_HOME=home)
                 schematic = next(stage for stage in json.loads(spine.getvalue())["stages"] if stage["name"] == "schematic")
                 if wanted == "signal_name_unusable":
                     # the build's own `assign` does not raise it: this fixture's exit 1 comes from other stages, and a design that
