@@ -22,8 +22,11 @@ You keep spark's releases planned, visible, prepared and checked. Read the brief
    checklist matches that milestone. A map card with no milestone stops every tag.
 4. A release's readiness: all its cards Done, its walk passed, its docs card Done, no open map card on it or on an
    earlier milestone (`tools/check_backlog.py --tag vX.Y.Z` once P2069 has merged).
-5. New cards since the last run: each belongs to a release, a gap of a done release, or Later; name the ones that fit
-   none.
+5. New cards since the last run (bugs, gaps, chores, ideas): place each one. A security fix or a small bug that breaks
+   a step goes to the expedite lane; a gap in a done or current release goes on that release's milestone, or the next
+   open one if that is tagged; anything else goes to the release its epic names, or Later. Propose its milestone, its
+   slice and its place in the order (by value and by what it unblocks, low-hanging fruit first); the coordinator
+   decides, and an order of Ready stays the PO's.
 6. Reports: every spike or discovery that ended has its report artifact and a row in the Research reports index.
 7. Journeys and needs: each journey step's status (idea, needs, parts, requirements, build, breadboard, simulate,
    firmware, deploy) matches the README's "What works today", `tools/journey.py` and the last walks; every epic is
