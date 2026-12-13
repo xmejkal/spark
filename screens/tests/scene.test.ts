@@ -171,7 +171,7 @@ describe("each part's body, a resistor's bands and the flat notes (P2037)", () =
     }
   });
   test("the flat note reads as the core's words, null with no key", () => {
-    expect(readScene(data()).flat_note).toBe("Flat on this screen, as its model did not load: {parts}.");
+    expect(readScene(data()).flat_note).toBe("Flat on this screen, as its model is not shown: {parts}.");
     const { flat_note, ...bare } = data();
     expect(readScene(bare).flat_note).toBeNull();
   });

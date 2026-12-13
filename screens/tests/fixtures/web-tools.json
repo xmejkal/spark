@@ -1562,7 +1562,12 @@
     "spark/effects": [
      "reads"
     ],
-    "spark/project": "button-light"
+    "spark/project": "button-light",
+    "ui": {
+     "visibility": [
+      "app"
+     ]
+    }
    }
   }
  ]

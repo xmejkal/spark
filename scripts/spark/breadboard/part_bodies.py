@@ -34,8 +34,8 @@ BANDS = 4
 LENS_COLORS = ("red", "green", "yellow", "blue", "white")
 #: The words of the flat parts, with `{parts}` once: the viewer places the sheet's names of the parts shown at the step.
 FLAT_WORDS = "Flat, as its shape or size is not known: {parts}."
-#: The words for a part whose body the core made but this screen could not draw (its model did not load), `{parts}` once: the scene's `flat_note`.
-FLAT_NOTE = "Flat on this screen, as its model did not load: {parts}."
+#: The words for a part whose body the core made but this screen could not draw (its model is not shown: not loaded, or not yet drawn), `{parts}` once: the scene's `flat_note`.
+FLAT_NOTE = "Flat on this screen, as its model is not shown: {parts}."
 #: The words that a stored body adds, `{parts}` once each: what nobody verified (`%s` is the list), and why the model sits on the board's face.
 NOT_VERIFIED_WORDS, HEADER_WORDS = "{parts}: %s not verified.", "On the board's face, as its header height is not known: {parts}."
 

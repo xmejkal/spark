@@ -214,7 +214,7 @@ describe("a part with a model that this screen does not load lies flat and says 
   test("a part whose family gave it a look is not named in flat_note", () => {
     const parts = shell();
     wire(parts, breadboard, null, fake().renderer);
-    expect(parts.caption.textContent).not.toContain("did not load");
+    expect(parts.caption.textContent).not.toContain("model is not shown");
   });
 });
 

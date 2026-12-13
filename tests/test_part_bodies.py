@@ -133,7 +133,7 @@ class TheBodyNotesTest(unittest.TestCase):
         self.assertEqual(part_bodies.body_notes(parts), [])
 
     def test_the_note_of_a_model_that_did_not_load_names_the_parts_once(self):
-        self.assertEqual(part_bodies.FLAT_NOTE, "Flat on this screen, as its model did not load: {parts}.")
+        self.assertEqual(part_bodies.FLAT_NOTE, "Flat on this screen, as its model is not shown: {parts}.")
 
     def test_the_words_are_the_viewer_s_and_name_the_parts_once(self):
         self.assertEqual(part_bodies.FLAT_WORDS, "Flat, as its shape or size is not known: {parts}.")

@@ -212,7 +212,7 @@ class TheBodyTest(unittest.TestCase):
 
     def test_the_flat_note_is_the_core_s_words_with_the_parts_named_once_and_comes_with_svg_only(self):
         self.assertNotIn("flat_note", self.plain)
-        self.assertEqual(self.drawn["flat_note"], "Flat on this screen, as its model did not load: {parts}.")
+        self.assertEqual(self.drawn["flat_note"], "Flat on this screen, as its model is not shown: {parts}.")
 
     def test_a_resistor_with_no_bands_lies_flat_and_the_note_names_it_in_the_schema(self):
         """Review R2: a non-empty `body_notes` through the scene and its schema, with and without --svg."""

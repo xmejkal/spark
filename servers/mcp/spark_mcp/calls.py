@@ -35,7 +35,8 @@ PREVIEWED = ("add-surface", "edit-layout", "needs-set", "pick", "requirements", 
 #: policy refuses any call whose `dry_run` is not true, and the tool lists the hints of the dry run, and `dry_run` as required and `const` true.
 DRY_ONLY = {"run-scenario": DryOnly("spends Wokwi minutes", shlex.join([str(CHECKOUT / "scripts" / "run_scenario.py"), "SCENARIO", "--project", "PROJECT"]))}
 #: The arguments that stdio and --http neither list nor take, by Operation (P1821, until P1789 #2553): `reply` answers a removal, which is
-#: the person's, and an agent's call cannot prove a person said it. --web serves it: the press is the person's.
+#: the person's, and an agent's call cannot prove a person said it. --web serves it: the press is the person's. `show-model`'s `answer_base64` is a
+#: screen's argument, no agent's: only the page's tool (BASE64_TOOL) presets it, so no other call puts a file's bytes in Claude's text.
 NOT_SERVED = {"requirements": ("reply",), "show-model": ("answer_base64",)}
 #: What `--web` serves of NOT_SERVED: the person's press (P1686). `answer_base64` of `show-model` stays refused on every host: the page gets the
 #: bytes from the one tool that presets it, BASE64_TOOL (P2037 PR 2b-1).

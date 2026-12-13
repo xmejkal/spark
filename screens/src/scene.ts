@@ -115,7 +115,7 @@ export interface Scene {
   svg: string | null;
   undrawn: string | null; // P1717: with the picture, Python's one sentence for the jumpers not drawn, or null
   body_notes: BodyNote[] | null; // P2037: with the picture, the flat parts' words; null on a perfboard or with no picture
-  flat_note: string | null; // P2037: with the picture, the words for a part whose model this screen did not load, with `{parts}` once; null on a perfboard or with no picture
+  flat_note: string | null; // P2037: with the picture, the words for a part whose model this screen does not show, with `{parts}` once; null on a perfboard or with no picture
   fingerprint: string | null; // show-layout's sha256 of what the scene is drawn from (P1579); null in an edit-layout's scene
   history: History | null; // show-layout's counts of undo and redo (P1579); null in an edit-layout's scene
   before_power: BeforePower | null; // show-layout's items to check before power (P888); null in an edit-layout's scene

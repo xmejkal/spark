@@ -215,7 +215,7 @@ SCENE_SCHEMA = {
         "undrawn": {"type": ["string", "null"]},  # P1717: with `svg`, the one sentence for the jumpers not drawn, or null
         "body_notes": {"type": ["array", "null"], "items": {"type": "object", "required": ["words", "parts"], "properties": {  # P2037: with `svg`
             "words": _STRING, "parts": {"type": "array", "items": _STRING}}}},
-        "flat_note": {"type": ["string", "null"]},  # P2037: with `svg`, the words for a part whose model did not load, `{parts}` once
+        "flat_note": {"type": ["string", "null"]},  # P2037: with `svg`, the words for a part whose model is not shown, `{parts}` once
         "fingerprint": _STRING,
         "before_power": {"type": "object", "required": ["items", "records"], "properties": {  # P888
             "items": {"type": "array", "items": {"type": "object", "required": ["kind", "subject", "pin", "record", "said", "users"], "properties": {
