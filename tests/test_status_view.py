@@ -21,16 +21,17 @@ import check_backlog  # noqa: E402
 
 TODAY = dt.date(2026, 12, 10)
 CARDS = frozenset(range(1, 50))  # the release's cards in these tests: numbers 1 to 49
+SLICE = "v0.11 The release"  # the release's slice in these tests, so a later slice is "later" whatever the real release is
 
 
 def setUpModule():
     global _kept
-    _kept = check_backlog.RELEASE_CARDS
-    check_backlog.RELEASE_CARDS = CARDS
+    _kept = check_backlog.RELEASE_CARDS, check_backlog.RELEASE_SLICE
+    check_backlog.RELEASE_CARDS, check_backlog.RELEASE_SLICE = CARDS, SLICE
 
 
 def tearDownModule():
-    check_backlog.RELEASE_CARDS = _kept
+    check_backlog.RELEASE_CARDS, check_backlog.RELEASE_SLICE = _kept
 
 
 def git_says(code):
@@ -40,7 +41,6 @@ def git_says(code):
             raise code
         return types.SimpleNamespace(returncode=code)
     return run
-SLICE = check_backlog.RELEASE_SLICE
 
 
 def card(number, title, stage, *, labels=(), waiting=None, days=1, slice_=SLICE, repo="spark", created="2026-12-01T08:00:00Z",
