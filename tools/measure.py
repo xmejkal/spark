@@ -284,6 +284,8 @@ RULES = {
     "R6": "a class docstring starts with a role word of docs/guide/patterns-and-names.md",
     "T1": "only an Adapter runs a program, reads the clock or the environment, calls the network or writes a file",
     "T2": "a test file never adds a mock.patch (mock.patch.dict on os.environ is the exception)",
+    "T6": "a test file never writes os.environ (an assignment, del, pop, update, setdefault or clear): use mock.patch.dict(os.environ, {...}) "
+          "as a decorator or a with block, or self.enterContext(mock.patch.dict(...)) (P2117 #2990)",
     "T4": "code never branches on what is imported, as in `\"unittest\" in sys.modules`",
     "X2": "scripts/spark/ holds no main, print, input, stdin, stdout, stderr, exit, quit or os.write, by any name, outside a Renderer, the terminal adapter, the terminal and text view reporters, the terminal spinner and run_cli",
     "U1": "a leaf imports nothing of spark but a leaf of %s, matching imports no drawer, and no script reads a moved guard from its old module"
@@ -710,6 +712,21 @@ def mock_patches(source):
     return [Breach("T2", source.file, "mock.patch", count)] if count else []
 
 
+#: T6: the methods of `os.environ` that write it.
+ENVIRON_WRITES = {"pop", "popitem", "update", "setdefault", "clear", "__setitem__", "__delitem__"}
+
+
+def environ_writes(source):
+    """T6: the writes of `os.environ` in a test file: `os.environ[k] = v`, `del os.environ[k]` and a call of a writing method."""
+    count = 0
+    for node in ast.walk(source.tree):
+        targets = node.targets if isinstance(node, (ast.Assign, ast.Delete)) else [getattr(node, "target", None)]
+        count += sum(isinstance(t, ast.Subscript) and _dotted(t.value) == "os.environ" for t in targets)
+        if isinstance(node, ast.Call) and _dotted(node.func).startswith("os.environ."):
+            count += _dotted(node.func).split(".")[-1] in ENVIRON_WRITES
+    return [Breach("T6", source.file, "os.environ", count)] if count else []
+
+
 def sources_of(root, paths):
     """The SourceFile of each path under `root`."""
     found = []
@@ -752,6 +769,7 @@ def breaches(root=ROOT):
                         subclasses_of(scripts, {CODED}), operation_modules(scripts))
     found = [b for source in scripts for rule in SCRIPT_RULES for b in rule(source, known)]
     found += [b for source in sources_of(root, sorted((root / "tests").glob("test_*.py"))) for b in mock_patches(source)]
+    found += [b for source in sources_of(root, sorted((root / "tests").glob("*.py"))) for b in environ_writes(source)]
     names = collections.Counter(pathlib.PurePosixPath(s.file).name for s in scripts if not s.file.endswith("__init__.py"))
     found += [Breach("C1", s.file, "basename", 1) for s in scripts if names[pathlib.PurePosixPath(s.file).name] > 1]
     found += [Breach("U1", "scripts", "no-leaf-" + leaf, 1) for leaf in LEAVES if leaf not in stems]

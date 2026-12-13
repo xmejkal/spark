@@ -60,6 +60,7 @@ class ArchitectureRules(unittest.TestCase):
     test_t1_only_an_adapter_touches_the_outside = rule_test("T1")
     test_t2_no_test_file_adds_a_mock_patch = rule_test("T2")
     test_t4_code_never_branches_on_what_is_imported = rule_test("T4")
+    test_t6_no_test_file_writes_the_environment = rule_test("T6")
     test_x2_spark_holds_no_main_print_or_exit_outside_a_renderer = rule_test("X2")
     test_u1_the_leaves_import_nothing_of_spark_but_a_leaf_of_the_core = rule_test("U1")
     test_c1_a_file_name_is_unique_and_an_exception_name_ends_in_error = rule_test("C1")
@@ -212,6 +213,24 @@ class PlantedBreachesTest(unittest.TestCase):
             "    with mock.patch.dict(os.environ, {\"A\": \"1\"}):\n        pass\n"
             "    with mock.patch.dict(sys.modules, {}):\n        pass\n")})
         self.assertEqual(measure.breaches(root), {"T2:tests/test_a.py:mock.patch": 3})
+
+    def test_t6_each_write_of_the_environment_counts_but_a_string_and_a_patch_do_not(self):
+        root = planted({
+            "tests/test_a.py": (
+                "import os\n\n\ndef test_x():\n    os.environ[\"A\"] = \"1\"\n    del os.environ[\"A\"]\n    os.environ.pop(\"A\", None)\n"
+                "    os.environ.update({})\n    os.environ.setdefault(\"A\", \"1\")\n    os.environ.clear()\n    os.environ.__setitem__(\"A\", \"1\")\n"
+                "    os.environ.__delitem__(\"A\")\n    os.environ.popitem()\n    os.environ[\"B\"] += \"1\"\n"
+                "    other = {}\n    other[\"A\"] = os.getcwd()\n    return os.environ.get(\"A\"), os.environ[\"A\"], os.environ.copy()\n"),
+            "tests/helper.py": "import os\n\nos.environ[\"TMPDIR\"] = \"x\"\n",
+            "tests/test_b.py": (
+                "import os\nfrom unittest import mock\n\nTEXT = 'os.environ[\"A\"] = 1'\n\n\n"
+                "def test_y():\n    with mock.patch.dict(os.environ, {\"A\": \"1\"}):\n        pass\n")})
+        self.assertEqual(measure.breaches(root), {"T6:tests/helper.py:os.environ": 1, "T6:tests/test_a.py:os.environ": 10})
+
+    def test_t6_the_one_process_wide_write_has_its_entry_and_its_reason(self):
+        # tests/suite_temp.py sets TMPDIR once for the whole process on purpose (P172): so every script a test starts writes
+        # into the one folder that is removed at exit. It is not a test's own write, and the baseline holds it at 1.
+        self.assertEqual(measure.read_baseline(ROOT)["T6:tests/suite_temp.py:os.environ"], 1)
 
     def test_t4_a_branch_on_what_is_imported_counts_each_read_once(self):
         root = planted({"scripts/branch.py": (
