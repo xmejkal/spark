@@ -20,6 +20,11 @@ asks.
 Each run appends its steps' seconds to <store>/gate-times.jsonl (P1568, tools/gate_times.py shows them). A write that fails
 is told in one line and never changes the exit code.
 
+A test that could not run for a missing tool is not a pass (P1813 #2587). Its skip reason starts `tool missing: ` (`suite_runs.TOOL_MISSING`),
+and every run, the fast checks too, counts those skips from unittest's -v lines: `measure` returns the could-not-run lines, naming each tool and its fix,
+and the gate exits 2 (1 when the run is also red). A run that says `Ran 0 tests` is could-not-run too. The archive is lent `node_modules` from this
+checkout, else from the main working folder (a worktree has none) when its bun.lock is the commit's; with none, the converter's own suite skips as `tool missing:`.
+
 The suite runs with a temp folder of its own, and whatever it leaves there fails the push (P172): one run
 left 2,291 entries, 26 MB, and nothing counted them. The archive itself goes when the gate ends.
 
@@ -47,7 +52,7 @@ the code map and test_self_confirmation), about 60 s together. A red one prints 
 and stops the gate before the walk and the story run (a red push costs 60 s, not the story run's minutes). All ten run, so one
 push shows every red one (a module with a syntax error stops the runner at once, and only that one is named). A green one prints `fast checks: Ran N tests in S s (<modules>: the story run leaves them out) / OK`,
 and the story run leaves those modules out (the parentheses stay out when it left none). A skipped test shows in the verdict,
-`OK (skipped=N)`, and the gate still exits 0: a skipped ruff is shown, not refused (P2009 #2853 adds the refusal).
+`OK (skipped=N)`; a skip whose reason starts `tool missing:` (a skipped ruff, P2009 #2853) is could-not-run, exit 2 (P1813 #2587).
 The quick run still runs every test, and `--full` has no fast step: a sweep counts every test once and is never stopped early.
 The seconds are the step `fast`.
 
@@ -285,21 +290,47 @@ def archive(root, commit, into):
     subprocess.run(["tar", "-x", "-C", str(into)], input=listed.stdout, check=True)
 
 
-def lend_node_modules(tree):
+def main_folder(root):
+    """The main working folder of the checkout `root` (a worktree's is another folder): the parent of git's common dir;
+    None when git cannot say (the flag needs git 2.31)."""
+    done = subprocess.run(["git", "-C", str(root), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                          capture_output=True, text=True, env=without_git_variables())
+    return Path(done.stdout.strip()).parent if done.returncode == 0 and done.stdout.strip() else None
+
+
+def same_lock(one, other):
+    """Whether the folders `one` and `other` hold the same bun.lock, byte for byte."""
+    try:
+        return (one / "bun.lock").read_bytes() == (other / "bun.lock").read_bytes()
+    except OSError:
+        return False
+
+
+def lend_node_modules(tree, root=None):
     """
-    Let the archived tree use this checkout's installed JS dependencies.
+    Let the archived tree use the installed JS dependencies of `root` (default: this checkout), else of the main working
+    folder when this is a worktree and the tree's bun.lock is byte for byte the main folder's (P1813): a worktree has no
+    `node_modules`, and a lend that fits no lock file would test the code against other packages. With none to lend, the
+    package's tests skip as `tool missing:` and the gate says could-not-run.
 
     `git archive` carries `bun.lock` and not `node_modules`, so the converter's own suite cannot
     run in the archive without either a network install on every push or this. The code under test
-    is still the COMMITTED code — only the dependencies are borrowed, and they are the ones the
-    committed lockfile names. `check_spine` lends `node_modules` to its build directory for exactly
-    the same reason.
+    is still the COMMITTED code — only the dependencies are borrowed. `check_spine` lends `node_modules`
+    to its build directory for exactly the same reason.
     """
+    root = root or ROOT
+    main = main_folder(root)
     for package in ("tools/circuit-to-wokwi", "screens"):  # screens: three, for the viewer's bundle (P1889)
-        installed = ROOT / package / "node_modules"
         borrower = tree / package
-        if installed.is_dir() and borrower.is_dir() and not (borrower / "node_modules").exists():
-            (borrower / "node_modules").symlink_to(installed)
+        if not borrower.is_dir() or (borrower / "node_modules").exists():
+            continue
+        if (root / package / "node_modules").is_dir():
+            installed = root / package / "node_modules"
+        elif main and (main / package / "node_modules").is_dir() and same_lock(main / package, borrower):
+            installed = main / package / "node_modules"
+        else:
+            continue
+        (borrower / "node_modules").symlink_to(installed)
 
 
 def code_lines(source):
@@ -528,7 +559,7 @@ def measure(tree, full=False, story=None, tests=None):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="The mutation rows' anchors, the fast checks (ten checks of seconds, P1982), the browser walk of the --web page when the push changes what it walks (tools/browser_walk.py), then the suite on the tree as committed: the story run by default.")
+    parser = argparse.ArgumentParser(description="The mutation rows' anchors, the fast checks (ten checks of seconds, P1982), the browser walk of the --web page when the push changes what it walks (tools/browser_walk.py), then the suite on the tree as committed: the story run by default. A test that skipped for a missing tool, or a run of no test, is could-not-run (exit 2).")
     parser.add_argument("commit", nargs="?", default="HEAD", help="the commit to measure (default HEAD)")
     parser.add_argument("--full", action="store_true",
                         help="the full run: every test, the slow ones too; a sweep at the end of a wave or an epic, or when the PO asks")
@@ -541,7 +572,8 @@ def main(argv=None):
 
 
 def gate(root, commit, scratch, full=False, which=shutil.which, run=subprocess.run, walker=browser_walk):
-    """Archive `commit` into `scratch`, check the page script, measure it, say the lines; the exit code. `which` and
+    """Archive `commit` into `scratch`, check the page script, measure it, say the lines; the exit code. A test that could not run
+    for a missing tool is not a pass (P1813). `which` and
     `run` find and run node and tsc, and `walker` (a module with `walk` and `refusal`) walks the page (a test's swaps)."""
     began = time.monotonic()
     times = gate_times.GateTimes()

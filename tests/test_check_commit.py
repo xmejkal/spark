@@ -751,6 +751,59 @@ class TheSuiteLeavesNoTempBehindTest(unittest.TestCase):
         self.assertEqual(gate(None, ok=False)[0], check_commit.EXIT_PROBLEMS, "a problem found outranks a look not taken")
 
 
+class TheConverterLendsItsPackagesFromTheMainFolderTest(unittest.TestCase):
+    """P1813 #2587: a worktree has no node_modules of its own, so the archive is lent the main working folder's, if its lock file is the commit's."""
+    PACKAGE = "tools/circuit-to-wokwi"
+
+    def setUp(self):
+        self.main = repo_with({self.PACKAGE + "/bun.lock": "lock one\n"}).resolve()
+        self.worktree = Path(tempfile.mkdtemp()).resolve() / "wt"
+        subprocess.run(["git", "-C", str(self.main), "worktree", "add", "-q", "-b", "side", str(self.worktree)],
+                       check=True, capture_output=True, env=own_env())
+        self.addCleanup(shutil.rmtree, self.worktree.parent, True)
+        self.addCleanup(shutil.rmtree, self.main, True)
+
+    def archived(self, lock="lock one\n"):
+        tree = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tree, True)
+        (tree / self.PACKAGE).mkdir(parents=True)
+        (tree / self.PACKAGE / "bun.lock").write_text(lock)
+        return tree
+
+    def install(self, folder):
+        (folder / self.PACKAGE / "node_modules").mkdir()
+        return folder / self.PACKAGE / "node_modules"
+
+    def test_the_main_folder_of_a_worktree_and_of_a_plain_checkout(self):
+        self.assertEqual(check_commit.main_folder(self.worktree), self.main)
+        self.assertEqual(check_commit.main_folder(self.main), self.main)
+        self.assertIsNone(check_commit.main_folder(Path(tempfile.mkdtemp())), "no repository, no main folder")
+
+    def test_a_worktree_with_none_of_its_own_is_lent_the_main_folders(self):
+        installed = self.install(self.main)
+        tree = self.archived()
+        check_commit.lend_node_modules(tree, self.worktree)
+        self.assertEqual((tree / self.PACKAGE / "node_modules").resolve(), installed)
+
+    def test_the_checkout_s_own_packages_come_before_the_main_folder_s(self):
+        self.install(self.main)
+        own = self.install(self.worktree)
+        tree = self.archived()
+        check_commit.lend_node_modules(tree, self.worktree)
+        self.assertEqual((tree / self.PACKAGE / "node_modules").resolve(), own)
+
+    def test_with_none_anywhere_nothing_is_lent(self):
+        tree = self.archived()
+        check_commit.lend_node_modules(tree, self.worktree)
+        self.assertFalse((tree / self.PACKAGE / "node_modules").exists())
+
+    def test_the_main_folder_s_packages_are_not_lent_to_a_commit_with_another_lock_file(self):
+        self.install(self.main)
+        tree = self.archived(lock="lock two\n")
+        check_commit.lend_node_modules(tree, self.worktree)
+        self.assertFalse((tree / self.PACKAGE / "node_modules").exists())
+
+
 class TheGateRemovesItsOwnArchiveTest(unittest.TestCase):
     """P172: the gate's archive of the commit, 6.2 MB, stayed in the temp folder after every push."""
 

@@ -30,6 +30,8 @@ python3 "$CLAUDE_PLUGIN_ROOT/scripts/check_all.py" --project . --json
   …
 ```
 
+The push gate says the same of a test: a test that could not run for a missing tool is not a pass. Its skip reason starts `tool missing:`, and the gate answers could-not-run (exit 2) with the install command ([P1813](https://github.com/xmejkal/spark/issues/2587)).
+
 Today's output also carries `"unmeasured": 0`, after `status`. This project names no board, so the `boards` line lists every board. A project that names one lists that board alone (P1325).
 
 One exception to "read `unchecked`": `check_spine.py --json` can answer `ok` with a top-level `missing_facts` list,
