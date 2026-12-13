@@ -26,6 +26,9 @@ part because they want it, not because they must (the discovery: [P2099](https:/
 Imagine in the very future it xoulds be used with a camera and a mechanical hand, as inputs and intefaces like some talking, display or a projector projecting on reality, etc... just for the vision, not that we would do it now
 ```
 
+They added: "for the architecture and sems etc.." So the architecture and its seams keep this in mind. A design names a
+place by hole or part, not by a screen point, and keeps what was planned apart from what was seen.
+
 Spark builds nothing for it now. The rule that keeps it possible is already in `AGENTS.md`: stay ready for other devices.
 
 ## What spark is
