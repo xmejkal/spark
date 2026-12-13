@@ -56,7 +56,7 @@ report what something costs and what it would prove.
 | [`WORKING_AGREEMENTS.md`](WORKING_AGREEMENTS.md) | the rules, and where each one came from |
 | [`TEAM.md`](TEAM.md) | the role cards, the roster and the test each member has to pass to exist |
 | [`VISION.md`](VISION.md) | what spark is, who it is for, v0.10 and what it is not (confirmed by the PO on 2026-10-03, P69) |
-| [`STORY_MAP.md`](STORY_MAP.md) | the journey a person takes, and the slices in order — each a milestone a command or a bench log proves; a card's *Slice* field names one (confirmed by the PO on 2026-10-03, P69) |
+| [`STORY_MAP.md`](STORY_MAP.md) | the journey a person takes, and the slices in order — each a step a command or a bench log proves; a card's *Slice* field names one (confirmed by the PO on 2026-10-03, P69) |
 
 The work lives on the two boards and nowhere else, each card an issue in its repository. `docs/observations/` (`INDEX.md`
 up to 2026-10-18, then one rows file per PR in `rows/`) is **raw observation intake**, not a queue of work: anything in it that should be built is an issue on a board or it is
@@ -360,7 +360,9 @@ Every one of these, for every item. No exceptions, no "mostly".
    journey or a command changes shape, minor for new functionality, patch for fixes. `gh release list -R xmejkal/spark`
    and `git log vX.Y.Z..main --first-parent` answer "what has been added since the last release". The PO, 2026-10-09
    (P169): *"lets'use git tags and releases, and we can always fill in the version /release content, what new
-   functionality and bug fixes etc have been added"*.
+   functionality and bug fixes etc have been added"*. Before the tag and before `gh release create`, run
+   `python3 tools/check_backlog.py --tag vX.Y.Z`. A refusal holds the tag. `gh release create` makes its tag with no
+   push, so the pre-push hook does not see it. This line is its only guard.
 
 **When a wave or an epic is done, or when the PO asks** (P98; P102a moved it from the sprint's close; P714): every row about the files the epic changed,
 in one sweep that prints its time, `python3 tools/mutate.py tests/mutations/*.json --for <the epic's changed files>
