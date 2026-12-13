@@ -15,6 +15,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -91,9 +92,8 @@ class TheShowModelTest(unittest.TestCase):
 
     def test_called_from_python_with_answer_base64_the_answer_holds_the_file_as_base64(self):
         from spark.sourcing.show_model import ShowModel as Operation
-        os.environ["SPARK_HOME"] = self.home
-        self.addCleanup(os.environ.pop, "SPARK_HOME", None)
-        answer = Operation().build_answer(part_id="xiao", project=self.project, output=None, dry_run=False, answer_base64=True)
+        with mock.patch.dict(os.environ, {"SPARK_HOME": self.home}):  # restores the caller's SPARK_HOME, never pops it
+            answer = Operation().build_answer(part_id="xiao", project=self.project, output=None, dry_run=False, answer_base64=True)
         self.assertEqual(base64.b64decode(answer.data["base64"]), self.data)
 
     def test_the_text_shows_the_credit_and_a_failed_write_names_the_file_the_person_gave(self):
