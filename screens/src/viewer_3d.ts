@@ -146,12 +146,12 @@ export function light(group: Object3D, step: Step3d, dim = true): void {
 export const labelOf = (label: string, line: string): string => `${label} ${line}.`;
 
 // The plate: a clone of the mounted 2D picture, which is the step's picture with its veil, wires and pills (the 2D walk shows only the step's), without the
-// parts drawn as shapes (`shaped`, their ids: their bodies, pin dots and captions, every [data-part] of theirs) and without a pick's ring or a drag's marks, which
+// parts drawn as shapes (`shaped`, their ids: their bodies and pin dots, every [data-part] of theirs but the caption, `.caption`, which the plate keeps so 3D names each part as 2D does, P2095; a caption over a body's footprint may be hidden by the 3D body) and without a pick's ring or a drag's marks, which
 // are 2D only. Hidden elements carry display: none, so the image leaves them out. Drawn into a canvas from a data: image. The picture is the page's own checked mount
 // (`parseSvg` ran in `mount`), so it does not go back through it: `style` and `aria-hidden` are not in the vocabulary.
 export function trimPlate(clone: Element, w: number, h: number, shaped: string[]): Element {
   for (const gone of [...clone.querySelectorAll("[data-ring], .drag-marks")]) gone.remove();
-  for (const part of [...clone.querySelectorAll("[data-part]")]) if (shaped.includes(part.getAttribute("data-part") ?? "")) part.remove();
+  for (const part of [...clone.querySelectorAll("[data-part]")]) if (part.getAttribute("class") !== "caption" && shaped.includes(part.getAttribute("data-part") ?? "")) part.remove();
   clone.setAttribute("width", String(w));
   clone.setAttribute("height", String(h));
   clone.removeAttribute("style");
