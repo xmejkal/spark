@@ -91,6 +91,7 @@ Words for a built circuit ([P1380](https://github.com/xmejkal/spark/issues/1984)
 | end | `End`: one end of a point as a person finds it on the bench. Its kind is `board`, `part` or `resistor`. A join's `ends` hold its `name`, the key; `display_name` is the end with the part's display name, and `words` say `display_name` and the leg note | a hole, or a jumper's `one` and `other`. Its kind is no surface kind and no join's kind (`jumper`, `bare-wire`, `bridge`) | `design/circuit_ends.py` |
 | pull-up | a resistor on a line with an end on a power net (`rules_check.pull_ups_on`), which physics' rise-time rule counts too (P1610) | a series resistor, whose ends are on no power net | `checks/rules_check.py` |
 | power joined to ground | a point with an end on the ground rail and an end on another rail, which the sheet refuses (`power_joined_to_ground`, P1610) | a point whose ends all sit on one rail | `breadboard/wiring_steps.py` |
+| power rails joined | a point with ends on two power rails that name two nets (`power_rails.net_name_for_rail`), which the sheet refuses (`power_rails_joined`, P1897) | two rail names of one net (`logic` and `v33`), which are one supply | `breadboard/wiring_steps.py` |
 
 Words for the layout of a board of holes ([P1236](https://github.com/xmejkal/spark/issues/1789)). The design of
 [P1352](https://github.com/xmejkal/spark/issues/1939) (`docs/discovery/2026-11-28-perfboard-step/design.md`) chose them.

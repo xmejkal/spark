@@ -153,9 +153,9 @@ def refuse_shorted_rails(ends):
     others = [end for end in powered if net_of(end) != net_of(powered[0])]
     if others:
         raise SparkError("one point joins two power rails: %s (%s rail) and %s (%s rail)%s. Wired as one point, they short "
-                         "together: " + breadboard_codes.POWER_RAILS_JOINED.fix,
+                         "together: %s",
                          powered[0].words, powered[0].power_rail, others[0].words, others[0].power_rail,
-                         " and others" if len({net_of(end) for end in powered}) > 2 else "",
+                         " and others" if len({net_of(end) for end in powered}) > 2 else "", breadboard_codes.POWER_RAILS_JOINED.fix,
                          code=breadboard_codes.POWER_RAILS_JOINED)
 
 
