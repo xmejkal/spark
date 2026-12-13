@@ -666,7 +666,7 @@ class TheProjectRecordsAreInputsTest(unittest.TestCase):
     def built_again(self):
         """P2111: a record that differs from the one the build read refuses the scene, so the build records the changed one."""
         with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
-            sheet.record_built_from(self.project / "requirements.json", self.project / sheet.BUILT_FROM)
+            sheet.record_built_from(self.project / "requirements.json", self.project / "dist" / "board" / "built-from.json")
 
     def test_a_changed_part_record_of_the_project_gives_a_new_fingerprint(self):
         before = self.show()["data"]["fingerprint"]

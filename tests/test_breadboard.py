@@ -122,7 +122,7 @@ class TheTwoPowerRailsCliTest(unittest.TestCase):
         (project / "parts" / "jst-ph-2-power-inlet.json").write_text(json.dumps(inlet))
         errors = io.StringIO()
         with in_store(Path(tempfile.mkdtemp())), contextlib.redirect_stderr(errors):
-            sheet.record_built_from(project / "requirements.json", project / sheet.BUILT_FROM)  # P2111: built with this record
+            sheet.record_built_from(project / "requirements.json", project / "dist" / "board" / "built-from.json")  # P2111: built with this record
             self.assertEqual(breadboard.main([str(project / "requirements.json")]), 2)
         self.assertEqual(errors.getvalue(),
                          "breadboard.py: could not run — one point joins two power rails: JST PH 2-pin power inlet VCC (5v rail) "
@@ -435,7 +435,7 @@ class ASignalNothingTakesTest(unittest.TestCase):
         wanted = dict(json.loads((project / "requirements.json").read_text()), signals=[{"name": "BUZZER", "needs": []}])
         (project / "requirements.json").write_text(json.dumps(wanted))
         with in_store(Path(tempfile.mkdtemp())):
-            sheet.record_built_from(project / "requirements.json", project / sheet.BUILT_FROM)
+            sheet.record_built_from(project / "requirements.json", project / "dist" / "board" / "built-from.json")
             text = sheet.sheet(project / "requirements.json")
         self.assertIn("Not wired:", text)
         self.assertRegex(text, r"- BUZZER: board \S+, nothing wired to it yet")

@@ -94,7 +94,7 @@ class TheRecordsTest(unittest.TestCase):
         """The button-and-LED project, built as `check_spine --keep` records it: it reads as a finished build."""
         project = Path(tempfile.mkdtemp()) / "xiao"
         shutil.copytree(FIXTURE.parent / "button-light-xiao", project)
-        sheet.record_built_from(project / "requirements.json", project / built_circuit.BUILT_FROM)
+        sheet.record_built_from(project / "requirements.json", project / "dist" / "board" / "built-from.json")
         built_circuit.read_built(project / "requirements.json")  # passes before the edit, so a refusal comes from the edit
         return project
 
@@ -114,7 +114,7 @@ class TheRecordsTest(unittest.TestCase):
     def test_a_project_copy_edited_after_the_build_is_refused_and_named(self):
         project = self.built()
         self.copy_of(project, "tactile-button", "ground")  # a copy that already won when the build ran
-        sheet.record_built_from(project / "requirements.json", project / built_circuit.BUILT_FROM)
+        sheet.record_built_from(project / "requirements.json", project / "dist" / "board" / "built-from.json")
         built_circuit.read_built(project / "requirements.json")
         self.copy_of(project, "tactile-button")  # edited after it
         refused = self.refusal(project)
@@ -162,7 +162,7 @@ class TheRecordsTest(unittest.TestCase):
         shelf.mkdir(parents=True)
         (shelf / board.name).write_text(board.read_text())
         board.unlink()
-        sheet.record_built_from(project / "requirements.json", project / built_circuit.BUILT_FROM)  # built with the shelf's record
+        sheet.record_built_from(project / "requirements.json", project / "dist" / "board" / "built-from.json")  # built with the shelf's record
         built_circuit.read_built(project / "requirements.json")
         (shelf / board.name).write_text((shelf / board.name).read_text() + "\n")
         self.assertIn("the board record xiao-esp32-c6-fresh (the shelf's record shelf/boards/xiao-esp32-c6-fresh.json) differs",
@@ -177,9 +177,9 @@ class TheRecordsTest(unittest.TestCase):
 
     def test_a_build_that_kept_no_record_hashes_cannot_be_checked(self):
         project = self.built()
-        kept = json.loads((project / built_circuit.BUILT_FROM).read_text())
+        kept = json.loads((project / "dist" / "board" / "built-from.json").read_text())
         del kept["records_sha256"]
-        (project / built_circuit.BUILT_FROM).write_text(json.dumps(kept))
+        (project / "dist" / "board" / "built-from.json").write_text(json.dumps(kept))
         refused = self.refusal(project)
         self.assertEqual(refused.code, "built_from_unknown_records")
         self.assertEqual(str(refused), "dist/board/circuit.json was built before spark kept record fingerprints: build again in the "

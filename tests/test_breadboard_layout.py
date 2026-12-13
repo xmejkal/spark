@@ -1199,7 +1199,7 @@ class ABoardWhoseRecordLacksAFactIsRefusedWithItsCodeTest(unittest.TestCase):
         (project / "boards" / "active.json").write_text(json.dumps({"schema": 1, "board": "firebeetle2-esp32s3"}))
         (project / "breadboard.svg").write_text("<svg/>")
         with in_store():
-            sheet.record_built_from(project / "requirements.json", project / sheet.BUILT_FROM)  # P2111: built with this record
+            sheet.record_built_from(project / "requirements.json", project / "dist" / "board" / "built-from.json")  # P2111: built with this record
             written = sheet.write(project / "requirements.json", project / "breadboard.md")
         self.assertEqual([(one.path.name, one.code, one.subject) for one in written.not_written],
                          [("breadboard.json", "no_header_fact", "physical.header"), ("breadboard.svg", "no_header_fact", "physical.header")])
