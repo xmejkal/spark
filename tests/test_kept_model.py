@@ -9,7 +9,6 @@ import hashlib
 import json
 import os
 import shutil
-import subprocess
 import sys
 import tempfile
 import unittest
@@ -179,9 +178,10 @@ class TheRepositoryHoldsNoModelTest(unittest.TestCase):
                 record = json.loads(path.read_text(encoding="utf-8"))
                 self.assertFalse(isinstance(record, dict) and "models" in record, str(path.relative_to(ROOT)))
 
-    def test_git_lists_no_glb_and_no_gltf(self):
-        listed = subprocess.run(["git", "ls-files", "*.glb", "*.gltf"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
-        self.assertEqual(listed, "")
+    def test_the_tree_holds_no_glb_and_no_gltf(self):
+        # a walk, not git ls-files: the push hook tests a copy of the committed tree that has no .git; node_modules is never committed
+        found = [str(path.relative_to(ROOT)) for pattern in ("*.glb", "*.gltf") for path in ROOT.rglob(pattern) if "node_modules" not in path.parts]
+        self.assertEqual(found, [])
 
 
 if __name__ == "__main__":
