@@ -49,7 +49,7 @@ class AxialResistorDrawing(FamilyDrawing):
         if ohms is None:
             raise ValueError("a resistor needs its ohms")
         code = part_families.ResistorColorCode(family.fact("color_code"))
-        colors = code.bands(ohms) + (family.fact("tolerance_band"),)
+        colors = code.bands(part_families.ohms_of(ohms)) + (family.fact("tolerance_band"),)  # "4.7k" as 3D reads it (P2052)
         facts, conventions = family.fact, family.conventions
         length, diameter, lead = facts("body_length_mm"), facts("body_diameter_mm"), facts("lead_diameter_mm")
         spacing = conventions["lead_spacing_mm"]
