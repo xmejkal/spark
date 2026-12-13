@@ -198,10 +198,13 @@ class TheRecordsTest(unittest.TestCase):
     def test_a_record_that_the_sheet_reader_cannot_read_is_could_not_check_never_none(self):
         from spark.flow import sheet_reading
         project = self.built()
-        with mock.patch.object(built_circuit, "record_refusal", side_effect=PermissionError("denied")):
-            code, sentence = sheet_reading.why_records_differ(project)
+        board = project / "boards" / "xiao-esp32-c6-fresh.json"
+        board.chmod(0)  # a record file that cannot be read
+        self.addCleanup(board.chmod, 0o644)
+        code, sentence = sheet_reading.why_records_differ(project)
         self.assertEqual(code, "built_from_unknown_records")
-        self.assertEqual(sentence, "breadboard.md could not be checked against its part and board records: denied")
+        self.assertIn("breadboard.md could not be checked against its part and board records: ", sentence)
+        self.assertIn("Permission denied", sentence)
 
 
 class TheReadTest(unittest.TestCase):

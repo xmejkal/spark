@@ -383,7 +383,6 @@ class TheStaleSheetNoteTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, project.parent, True)
         (project / "breadboard.md").write_text("# the sheet\n")
         built_from = project / "dist" / "board" / "built-from.json"
-        requirements = json.loads((project / "requirements.json").read_text())
         with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):  # an empty store; P2111: the build's own writer, with the edits it drew
             sheet.record_built_from(project / "requirements.json", built_from)
         built_from.write_text(json.dumps(dict(json.loads(built_from.read_text()), layout_edits={"parts": drawn_parts})))
