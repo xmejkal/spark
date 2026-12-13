@@ -5,5 +5,13 @@
    "tactile-button",
    "led-red-5mm"
   ]
+ },
+ "layout_edits": {
+  "parts": []
+ },
+ "records_sha256": {
+  "spark:boards/xiao-esp32-c6.json": "d312f223f8b280903885bc130c93ffcec3b482614285e9866badfe8431ec7f63",
+  "spark:parts/led-red-5mm.json": "e345433cc72e6f5c6dc30506ac699b7c64da829bdf123a31759c69bb6c0ec43c",
+  "spark:parts/tactile-button.json": "2097aa720e3b81347e3725809db678398ac975d0d65a16185425a341a3ac91e2"
  }
 }

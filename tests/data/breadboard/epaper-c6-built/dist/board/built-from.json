@@ -24,5 +24,9 @@
  },
  "layout_edits": {
   "parts": []
+ },
+ "records_sha256": {
+  "boards/firebeetle2-esp32c6.json": "733b173a633eeed4499e6282364c4cb99d5d5ca120140e2f234b7211df669668",
+  "parts/epaper-2in9-bwr-mh-et-live.json": "275551c51a7918a5f92122b02f6f0e65e3ca68c43a7e2a615b9e797980df6417"
  }
 }

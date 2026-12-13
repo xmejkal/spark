@@ -6,7 +6,9 @@ the breadboard picture of the walk, with the C6 drawn from its record.
   (P956), so the C6 is drawn. `boards/active.json` names it, so the folder is a project.
 - `parts/epaper-2in9-bwr-mh-et-live.json`: the record of `../epaper/parts/`, which has `short_name` ("e-paper").
 - `dist/board/circuit.json` and `built-from.json`: from `check_spine.py requirements.json --keep .` run on a copy of
-  this folder (with an empty `.spark/`) on 2026-11-20 at main 7c82991b, with tsci 0.0.2600.
+  this folder (with an empty `.spark/`), built again for P2111 (#2981) at main 437a4e499 with tsci 0.0.2600, because
+  P377 had edited the e-paper record after the first build (2026-11-20, main 7c82991b): the board's SCL and SDA moved to
+  D11 and MISO. `built-from.json` also keeps the sha256 of each record.
 
 No photo and no kept drawing are here. The golden runs with an empty store, so the e-paper shows its frame picture,
 not the red demo screen that the walk's store keeps.

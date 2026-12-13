@@ -5,5 +5,13 @@
    "max98357a-dfr0954",
    "speaker-terminal"
   ]
+ },
+ "layout_edits": {
+  "parts": []
+ },
+ "records_sha256": {
+  "boards/firebeetle2-esp32s3.json": "6d4b9d08e359b9ff8f739eb659e7f97007e259e6c6f9cb63affa4abb02c1f4e8",
+  "parts/max98357a-dfr0954.json": "209dac9221c723c4ced92155d12fbe7fee0115fe466838ebf2f1818679df7b2e",
+  "parts/speaker-terminal.json": "a826f19efb590ac7190035352496c02d15dbea67ef2b2743299e05c10e56e366"
  }
 }

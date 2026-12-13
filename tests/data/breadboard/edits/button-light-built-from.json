@@ -1,0 +1,17 @@
+{
+ "requirements": {
+  "board": "firebeetle2-esp32s3",
+  "parts": [
+   "tactile-button",
+   "led-red-5mm"
+  ]
+ },
+ "layout_edits": {
+  "parts": []
+ },
+ "records_sha256": {
+  "spark:boards/firebeetle2-esp32s3.json": "6d4b9d08e359b9ff8f739eb659e7f97007e259e6c6f9cb63affa4abb02c1f4e8",
+  "spark:parts/led-red-5mm.json": "e345433cc72e6f5c6dc30506ac699b7c64da829bdf123a31759c69bb6c0ec43c",
+  "spark:parts/tactile-button.json": "2097aa720e3b81347e3725809db678398ac975d0d65a16185425a341a3ac91e2"
+ }
+}
