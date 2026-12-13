@@ -18,9 +18,9 @@
   "parts": []
  },
  "records_sha256": {
-  "boards/firebeetle2-esp32s3.json": "6d4b9d08e359b9ff8f739eb659e7f97007e259e6c6f9cb63affa4abb02c1f4e8",
-  "parts/jst-ph-2-power-inlet.json": "314dea6c83fe8bd4fcfc8724065022e898d17987cfeeca540a1fc16e707e74a7",
-  "parts/l9110s-module.json": "4ddf7d41136278e4a46ad04c4e4337f932124a59c9ca9234f56f721d87229a75",
-  "parts/tactile-button.json": "2097aa720e3b81347e3725809db678398ac975d0d65a16185425a341a3ac91e2"
+  "spark:boards/firebeetle2-esp32s3.json": "6d4b9d08e359b9ff8f739eb659e7f97007e259e6c6f9cb63affa4abb02c1f4e8",
+  "spark:parts/jst-ph-2-power-inlet.json": "314dea6c83fe8bd4fcfc8724065022e898d17987cfeeca540a1fc16e707e74a7",
+  "spark:parts/l9110s-module.json": "4ddf7d41136278e4a46ad04c4e4337f932124a59c9ca9234f56f721d87229a75",
+  "spark:parts/tactile-button.json": "2097aa720e3b81347e3725809db678398ac975d0d65a16185425a341a3ac91e2"
  }
 }

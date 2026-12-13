@@ -63,7 +63,14 @@ def _current_records(project, requirements):
             found.append(("part", part_id, part_records.definition_path(part_id, project)))
         except part_records.PartError:
             found.append(("part", part_id, None))
-    return [(kind, path.stem if path else record_id, path and check_record.input_name(project, path)) for kind, record_id, path in found]
+    return [(kind, path.stem if path else record_id, path and _name(project, path)) for kind, record_id, path in found]
+
+
+def _name(project, path):
+    """The name of a record file (`check_record.input_name`); with no project around the design, spark's own folder is the
+    project, and its records are named `spark:`, so that a folder that becomes a project later names them the same."""
+    name = check_record.input_name(project, path)
+    return "spark:" + name if loader.is_library(project) and not name.startswith("spark:") else name
 
 
 def hash_records(project, requirements):
@@ -80,12 +87,11 @@ def _kind_and_id(name):
     return ("board" if file.parent.name == "boards" else "part"), file.stem
 
 
-def _layer(project, name):
+def _layer(name):
     if name is None:
         return "gone"
     prefix = name[:name.index(":") + 1] if ":" in name else ""
-    where = LAYER_WORDS[prefix] if prefix or not loader.is_library(project) else LAYER_WORDS["spark:"]
-    return where + name[len(prefix):]
+    return LAYER_WORDS[prefix] + name[len(prefix):]
 
 
 def differing_records(project, built_from):
@@ -100,7 +106,7 @@ def differing_records(project, built_from):
     for kind, record_id, name in _current_records(project, built_from["requirements"]):
         key = (kind, record_id or next((i for k, i in before if k == kind), None))
         now[key] = check_record.inputs_sha256(project, [name]) if name else {}
-        layers[key] = _layer(project, name)
+        layers[key] = _layer(name)
     return sorted(DifferingRecord(kind, record_id, layers.get((kind, record_id), "gone"))
                   for kind, record_id in set(before) | set(now) if before.get((kind, record_id), {}) != now.get((kind, record_id), {}))
 

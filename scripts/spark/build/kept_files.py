@@ -199,8 +199,8 @@ def drop_an_older_build(destination, stages, kept=()):
 def keep_breadboard(requirements, destination, stages=(), kept=None):
     """
     The breadboard sheet beside the kept board (P191, #143), and its drawn breadboard (P267), as kept entries {file, did,
-    why, line}. Only from a build that finished in this run, which it records (dist/board/built-from.json) for breadboard.py
-    to compare. An earlier build's sheet or drawing stays, named as an earlier build's (P1093); without `requirements` (the
+    why, line}. Only from a build that finished in this run, which it records (dist/board/built-from.json: the requirements,
+    the layout edits and the sha256 of each part and board record it read, P2111) for breadboard.py to compare. An earlier build's sheet or drawing stays, named as an earlier build's (P1093); without `requirements` (the
     reference design) only that (P1114). A board-only build removes it (P236). A dist/ not copied writes no sheet (P1095).
     """
     sheet_path = Path(destination) / sheet.SHEET
