@@ -18,11 +18,14 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import suite_temp  # noqa: E402,F401
+import test_wire_routing  # noqa: E402
+from test_edit_layout import copied  # noqa: E402
+from test_hole_and_step import edit_pin_a  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.breadboard import board_marks, label_measure, sheet  # noqa: E402
+from spark.breadboard import board_marks, breadboard_kind, label_measure, planned_layout, sheet, wire_routing  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
 from spark.layout import surface_record  # noqa: E402
 from spark.sourcing import part_records  # noqa: E402
@@ -107,6 +110,68 @@ class TheProjectsCopyTest(unittest.TestCase):
             sheet._plan_layout(sheet._read_build(folder / "requirements.json"))
         self.assertEqual(refused.exception.code, "surface_record_broken")
         self.assertIn("pololu-4000", str(refused.exception))
+
+
+class TheWiresInsideTest(unittest.TestCase):
+    """P2029 (#2876), on the LED project: the router's grid ends strictly inside the body, so a wire leaves the board only where
+    no track inside is free, and the scene counts its pieces past the edge."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.layout, cls.bodies, _ = test_wire_routing.routed("button-light-xiao")
+        cls.surface = cls.layout.geometry.surface
+        cls.marks = board_marks.BoardMarks(cls.surface, board_marks.BoardPalette.load().sizes, label_measure.PxLabelMeasure(7))
+        cls.obstacles = cls.marks.obstacles(cls.bodies)
+        cls.box = cls.marks.box()
+        cls.routings = {member: planned_layout.TRACK_ROUTER_OF[member].routing(cls.layout, cls.obstacles)
+                        for member in planned_layout.TRACK_ROUTINGS}
+
+    def test_every_wire_point_lies_inside_the_body_wherever_a_track_inside_is_free_with_every_routing(self):
+        # the points, not the stroke: a point strictly inside can still have its 2 px under-stroke reach 0.45 px past the edge.
+        # A wire with a point outside is one the scene counts in `off_board_pieces`, and no other
+        for member in planned_layout.TRACK_ROUTINGS:
+            scene = planned_layout.scene_maker_for(member).make(self.layout)
+            past = scene.off_board_pieces()
+            for one in scene.jumpers:
+                outside = [(x, y) for x, y in one.path.points
+                           if not (self.box.left < x < self.box.right and self.box.top < y < self.box.bottom)]
+                with self.subTest(member=member, step=one.jumper.step):
+                    self.assertEqual(bool(outside), past[one.jumper.step] > 0)
+                    self.assertGreaterEqual(past[one.jumper.step], 0)
+                    if member != planned_layout.ONE_PASS:
+                        self.assertEqual(outside, [])  # the sheet's rail-crossing finds a track inside for every wire
+
+    def test_the_led_project_runs_no_wire_past_the_edge_with_any_routing(self):
+        # the walled end of test_wire_routing pins the case where a wire does (its note and its count)
+        for member in planned_layout.TRACK_ROUTINGS:
+            with self.subTest(member):
+                scene = planned_layout.scene_maker_for(member).make(self.layout)
+                self.assertEqual(set(scene.off_board_pieces().values()), {0})
+                self.assertFalse([note for note in scene.wire_notes() if "past the board's edge" in note])
+
+    def test_no_wire_goes_undrawn_that_main_draws(self):
+        for member in planned_layout.TRACK_ROUTINGS:
+            scene = planned_layout.scene_maker_for(member).make(self.layout)
+            with self.subTest(member=member):
+                self.assertEqual(breadboard_kind.NoWayJumpers(scene).findings(), [])
+                self.assertEqual({one.path.fallback for one in scene.jumpers} & {wire_routing.NO_WAY}, set())
+
+    #: The nine holes where the LED's pin A was checked for pills and captions (test_wire_pills): each keeps its way, as on main.
+    NINE = ("9b.f", "10b.f", "11b.f", "11b.i", "17t.c", "19t.a", "11t.a", "17t.b", "19t.b")
+
+    def test_each_of_the_nine_moves_of_the_led_s_pin_a_keeps_its_way(self):
+        for hole in self.NINE:
+            with self.subTest(hole):
+                self.assertEqual(edit_pin_a(copied("button-light-xiao"), hole), 0)  # a copy each, as test_wire_pills moves it
+
+    def test_the_grid_ends_one_cell_inside_the_body(self):
+        grid = self.routings[planned_layout.ONE_PASS].grid
+        for cell, step in ((grid.low, 1), (grid.high, -1)):
+            for axis in (0, 1):
+                inside, past = list(cell), list(cell)
+                past[axis] -= step
+                self.assertFalse(grid.outside(tuple(inside)), cell)
+                self.assertTrue(grid.outside(tuple(past)), cell)
 
 
 if __name__ == "__main__":
