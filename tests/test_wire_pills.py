@@ -282,17 +282,12 @@ class ThePillsOffOtherRailsTest(unittest.TestCase):
                     self.assertEqual(found, [(7, "bp", False)] if member == "one-pass" else [])
 
     def pills_after_a_move(self, hole):
-        project, found = copied("button-light-xiao"), []
+        project = copied("button-light-xiao")
         self.assertEqual(edit_pin_a(project, hole), 0)
-        real = wire_pills.PillLayout.place
-
-        def spy(layout, jumpers, paths, obstacles, bounds, rail_boxes):
-            pills = real(layout, jumpers, paths, obstacles, bounds, rail_boxes)
-            found[:] = on_other_rails(jumpers, pills, rail_boxes)
-            return pills
-        with mock.patch.object(wire_pills.PillLayout, "place", spy):
-            shown(project)
-        return found
+        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
+            layout = planned_layout.plan_in(planned_layout.read_build(project / "requirements.json"), project).planned.layout
+        scene = planned_layout.scene_maker_for("rail-crossing").make(layout)
+        return on_other_rails(layout.jumpers, {jumper.pill.step: jumper.pill for jumper in scene.jumpers}, scene.marks.rail_hole_boxes())
 
     def test_after_a_move_of_pin_a_a_pill_on_another_rail_is_not_free(self):
         # 11b.i: pill 8 "K to - rail" has no place off the + rail bp; 17t.c: with the rails hard, pill 9 "B to - rail" has no place

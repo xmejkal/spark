@@ -69,17 +69,18 @@ class PillLayout:
         `wire_routing.Obstacles`, whose bodies and marks (the rail signs among them) a pill keeps clear of; with
         `bounds` (the board's outline, P2039) every pill lies inside it; with `rail_boxes` (`BoardMarks.rail_hole_boxes`,
         P2056) it lies off every rail hole but its own wire's rails."""
-        pills, stuck = self._pass(jumpers, paths, obstacles, bounds, rail_boxes, True)
+        pills, stuck = self._pass(jumpers, paths, obstacles, bounds, (rail_boxes, True))
         if stuck and rail_boxes:  # a pill that has no place at all, where without the rails it had one: keep the places of before
-            kept, bare = self._pass(jumpers, paths, obstacles, bounds, rail_boxes, False)
+            kept, bare = self._pass(jumpers, paths, obstacles, bounds, (rail_boxes, False))
             if stuck - bare:
                 return kept
         return pills
 
-    def _pass(self, jumpers, paths, obstacles, bounds, rail_boxes, block):
+    def _pass(self, jumpers, paths, obstacles, bounds, rails):
         """(pills, stuck) of one run in step order: `stuck` is the steps whose pill found no free place, and a pill that
-        lies on another rail's hole is not `free`. With `block`, those holes are hard boxes; a pill with no place off them
-        is placed again without them."""
+        lies on another rail's hole is not `free`. `rails` is (`rail_boxes`, `block`): with `block`, those holes are hard
+        boxes, and a pill with no place off them is placed again without them."""
+        rail_boxes, block = rails
         blocked = list(obstacles.bodies) + [LightBox(*mark) for mark in obstacles.marks]
         dots = [Box(hole.x - self.dot, hole.y - self.dot, hole.x + self.dot, hole.y + self.dot)
                 for jumper in jumpers for hole in (jumper.one, jumper.other)]
