@@ -6,6 +6,7 @@ as connecting to nothing, and the finding named neither component nor pin (I10).
 """
 
 import json
+import re
 import sys
 import tempfile
 import unittest
@@ -18,6 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.checks import check, rules_check  # noqa: E402
+from spark.design import loader, power_rails  # noqa: E402
 import compare_design  # noqa: E402
 
 
@@ -303,3 +305,94 @@ class APinTheFirmwarePullsUpTest(unittest.TestCase):
 
     def test_a_pin_the_firmware_pulls_up_still_must_be_wired(self):
         self.assertEqual([(f.subject, f.detail) for f in self.failures(wired=False)], [("Btn.A", "connects to nothing")])
+
+
+class APullUpToASupplyNetTest(unittest.TestCase):
+    """P1898: Mcu.SDA joined pin to pin to Sensor.SDA, and a resistor Rpu from Sensor.SDA to the net under test."""
+
+    @staticmethod
+    def board(net, flagged=()):
+        elements = circuit({"Mcu": ["SDA"], "Sensor": ["SDA"], "Rpu": ["pin1", "pin2"]},
+                           pin_to_pin=[("Mcu.SDA", "Sensor.SDA"), ("Sensor.SDA", "Rpu.pin1")],
+                           to_net=[(net, "Rpu.pin2")], resistors=("Rpu",))
+        for element in elements:
+            if element.get("name") in flagged:
+                element["is_power"] = True
+        return elements
+
+    def test_a_pull_up_to_a_supply_the_records_name_counts(self):
+        # fails today: MOTOR6V is not flagged and `run` takes no supply_nets.
+        elements = self.board("MOTOR6V")
+        rules = {"i2c_buses": ["Sensor.SDA"]}
+        self.assertEqual(rules_check.run(elements, rules, supply_nets={"MOTOR6V"}), [])
+        self.assertIn("nothing pulls it up", rules_check.run(elements, rules)[0].detail)
+
+    def test_a_resistor_to_a_named_signal_net_is_no_pull_up(self):
+        # guard: passes today. MOTOR_SENSE is a rail of the rules file, but no record's power pin sits on it.
+        failures = rules_check.run(self.board("MOTOR_SENSE"), {"i2c_buses": ["Sensor.SDA"]}, supply_nets={"V33"})
+        self.assertIn("nothing pulls it up", failures[0].detail)
+
+    def test_a_pull_down_to_a_flagged_ground_is_no_pull_up_even_if_named(self):
+        # guard: today's code gives the same verdict; the call errors today only because the argument is new.
+        failures = rules_check.run(self.board("GND"), {"i2c_buses": ["Sensor.SDA"]}, supply_nets={"GND"})
+        self.assertIn("nothing pulls it up", failures[0].detail)
+
+    def test_a_series_resistor_on_a_line_tscircuit_takes_for_power_is_no_pull_up(self):
+        """
+        Fails today: the series resistor counts and the line passes. The fixture: (1) the line's own net is named VSDA,
+        which tscircuit flags as power by its leading V, so `is_power` is set on it; (2) the one resistor runs from VSDA
+        to a net that holds only its other pin and Dev.IN, so it is in series; (3) no other resistor is on the line.
+        """
+        elements = circuit({"Mcu": ["SDA"], "Sensor": ["SDA"], "Rs": ["pin1", "pin2"], "Dev": ["IN"]},
+                           pin_to_pin=[("Rs.pin2", "Dev.IN")], to_net=[("VSDA", "Mcu.SDA"), ("VSDA", "Sensor.SDA"), ("VSDA", "Rs.pin1")],
+                           resistors=("Rs",))
+        for element in elements:
+            if element.get("name") == "VSDA":
+                element["is_power"] = True
+        failures = rules_check.check_i2c_pullups(rules_check.Netlist(elements), ["VSDA"])
+        self.assertIn("nothing pulls it up", failures[0].detail)
+
+    def test_a_pull_up_to_an_unflagged_supply_is_named_as_unread(self):
+        # fails today: no function.
+        rules = {"i2c_buses": ["Sensor.SDA"]}
+        said = rules_check.unread_supply_voltages(self.board("MOTOR6V"), rules, {"MOTOR6V"})
+        self.assertEqual([f.rule for f in said], ["i2c-pullups"])
+        self.assertIn("MOTOR6V", said[0].detail)
+        self.assertIn("whose voltage no check reads yet", said[0].detail)
+        self.assertEqual(rules_check.unread_supply_voltages(self.board("V33"), rules, {"V33"}), [])
+
+
+class ASupplyNetTest(unittest.TestCase):
+    def test_a_side_of_a_driven_pair_and_a_ground_are_no_supply(self):
+        # P1898, fails today (no function): the motor's rail is a supply; ground, a speaker's two sides and their pair are not.
+        board = loader.load(ROOT / "tests/data/breadboard/button-light/requirements.json").board
+        parts = [{"name": "Motor", "power": [{"pin": "VCC", "rail": "motor", "direction": "in"}]},
+                 {"name": "Motor", "power": [{"pin": "GND", "rail": "ground", "direction": "in"}]},
+                 {"name": "Amp", "power": [{"pin": "OUT_P", "rail": "speaker", "direction": "out", "polarity": "+"}]},
+                 {"name": "Terminal", "power": [{"pin": "SPK_P", "rail": "speaker", "direction": "in", "polarity": "+"}]}]
+        design = loader.Design(None, None, None, board, parts, None, None)
+        supplies = power_rails.supply_nets(design)
+        self.assertIn("MOTOR6V", supplies)
+        self.assertTrue({"GND", "SPEAKER_P", "SPEAKER"}.isdisjoint(supplies))
+        self.assertEqual(power_rails.supply_nets(None), ())
+
+    def test_check_all_times_the_pull_up_and_says_its_voltage_is_unread(self):
+        # P1898, fails today: rules says "nothing pulls it up" and physics has no line for Sensor.SDA.
+        motor = ROOT / "tests/data/breadboard/motor"
+        elements = json.loads((motor / "dist/board/circuit.json").read_text())
+        net_id = next(e["source_net_id"] for e in elements if e.get("name") == "MOTOR6V")
+        added = circuit({"Sensor": ["SDA"], "Rpu": ["pin1", "pin2"]}, pin_to_pin=[("Sensor.SDA", "Rpu.pin1")], resistors=("Rpu",))
+        elements += json.loads(re.sub(r"source_(component|port)_(\d)", r"added_\1_\2", json.dumps(added)))
+        next(e for e in elements if e.get("name") == "Rpu")["resistance"] = 10000
+        elements.append({"type": "source_trace", "source_trace_id": "t_rpu", "connected_source_port_ids": ["added_port_1_1"],  # Rpu.pin2
+                         "connected_source_net_ids": [net_id]})
+        folder = Path(tempfile.mkdtemp())
+        (folder / "circuit.json").write_text(json.dumps(elements))
+        (folder / "rules.json").write_text(json.dumps({"i2c_buses": ["Sensor.SDA"], "physics": {
+            "i2c_hz": 400000, "i2c_bus_capacitance_pf": 100, "rails": {}}}))
+        inputs = {"circuit": str(folder / "circuit.json"), "rules": str(folder / "rules.json"), "project": str(motor)}
+        results = {c.name: c.run(inputs) for c in check.CHECKS if c.name in ("rules-vs-netlist", "physics")}
+        self.assertEqual(results["rules-vs-netlist"]["status"], "could-not-run", results)
+        self.assertEqual(results["rules-vs-netlist"]["problems"], [])
+        self.assertIn("MOTOR6V", "".join(results["rules-vs-netlist"]["unchecked"]))
+        self.assertIn("847 ns", "".join(results["physics"]["problems"]), results["physics"])
