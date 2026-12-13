@@ -46,7 +46,7 @@ def _validate_all(project: Path, for_fab: bool) -> int:
             print(f"  {board_id}: {broken}")
             failed = True
             continue
-        problems = validate(board, path, for_fab=for_fab)
+        problems = validate(board, path, for_fab=for_fab) + board_records.simulation_problems(board, path)
         marker = "active" if board_id == active else "     "
         if problems:
             print(f"  {marker}  {board_id} ({where}): {len(problems)} problem(s)")
@@ -90,7 +90,7 @@ def main(argv=None, outside=None) -> int:
     what.add_argument("--paths", action="store_true",
                       help="every board definition file, for tools that take a list")
     what.add_argument("--validate", action="store_true",
-                      help="check every board file; a check it could not make is said under the board")
+                      help="check every board file, and what its simulation needs (a stand-in must cite its kept Wokwi definition); a check it could not make is said under the board")
     what.add_argument("--get", metavar="KEY.PATH",
                       help="one field from the project's board, e.g. chip or physical.width_mm")
     what.add_argument("--resolve", action="store_true",

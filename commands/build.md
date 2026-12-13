@@ -68,6 +68,7 @@ board's kept Wokwi definition lacks, such as the FireBeetle 2 ESP32-C6's D3 (GPI
 its simulation stage is `skipped` with the code `pin_not_in_wokwi_part`, before the converter runs, its detail names each
 such signal, pad, GPIO and Wokwi part, and the closing line opens with that code's meaning, `not simulated: …`, and ends
 `the chain runs end to end up to the simulation` (P999).
+A stand-in board whose record cites no kept Wokwi definition ends its simulation stage `skipped` with the code `stand_in_definition_missing`, before the converter runs: keep the stand-in's `board.json` with `parts.py --keep`, cite it as `documents["wokwi-board"]` and build again (P744).
 Move the signal to a pad the Wokwi part has with a `"signals"` entry, as the code's fix says, and build again; the
 assigner may then put the next signal on that pad, so pin each signal the build names.
 

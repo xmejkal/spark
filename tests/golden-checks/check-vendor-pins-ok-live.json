@@ -6,6 +6,7 @@
     "compared": 25,
     "problems": [],
     "not_recorded": [],
+    "by_number": [],
     "wrote": "<project-dir>/.spark/cache/dfrobot_firebeetle2_esp32s3.pins_arduino.h"
   }
 ]

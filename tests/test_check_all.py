@@ -224,6 +224,17 @@ class FixesStayWithTheirProblemsTest(unittest.TestCase):
         self.assertEqual(vendor["parts"], ["b1", "b1"])
         self.assertNotIn("parts", check.CHECKS[1].run({"circuit": written("bad-drill3.json", a_header_drilled_too_small())}))
 
+    def test_labels_held_only_to_their_own_number_ask_for_a_look_in_check_all_P744(self):
+        from spark.checks import vendor_pins_check
+        self.addCleanup(setattr, vendor_pins_check, "check_board", vendor_pins_check.check_board)
+        vendor_pins_check.check_board = lambda *args, **kwargs: {"status": "ok", "board": "b1", "problems": [], "by_number": ["4", "5"],
+                                                                  "not_recorded": ["D9"]}
+        vendor = next(c for c in check.CHECKS if c.name == "vendor-truth").run({"boards": ["b.json"]})
+        self.assertEqual(vendor["status"], check.OK)
+        self.assertEqual(len(vendor["unmeasured"]), 1)
+        self.assertIn("b1: 4, 5 are labelled by their GPIO number. The vendor's header names none of them for another GPIO",
+                      vendor["unmeasured"][0])
+
     def test_the_text_lines_do_not_change(self):
         result = check.CHECKS[1].run({"circuit": written("bad-drill2.json", a_header_drilled_too_small())})
         self.assertNotIn("drill at least", "\n".join(check.result_lines(result)))

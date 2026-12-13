@@ -289,3 +289,13 @@ Words for buying the parts ([P1901](https://github.com/xmejkal/spark/issues/2725
 | seller | a shop where the person buys, named in the brief's `sellers`, local first, in order. "Where to buy" is only a column head | a maker | `data/sellers.json`, `seller_links.py` (`SellerLinks`) |
 | record (in the build's freshness rule) | a part record or a board record: the whole file, from the layer that won (the project copy, the shelf's record or spark's record) | a part in a design (an instance) | `built_circuit.differing_records` |
 | `records_sha256` | the key of `dist/board/built-from.json`: {the record's name: sha256 of its file} | `inputs_sha256`, a check record's key | `built_circuit.RECORDS_SHA256`, `built_circuit.hash_records` |
+
+Words for the board tools' two gaps ([P744](https://github.com/xmejkal/spark/issues/1020)), in `spark.checks` and `spark.records`.
+
+| Word | Means | It is not | Where |
+|---|---|---|---|
+| by number (a pin label) | a key of `pins` that is its own GPIO number, as on a board whose silkscreen prints GPIO numbers. `check_vendor_pins.py` holds it to that number and lists it in `by_number` | a "bare label" or a "numeric label" | `vendor_pins_check.compare` |
+| unclear (a pin label) | a label by number whose D-name in the vendor header is another GPIO: the check cannot tell whether the silkscreen prints N or D<N>, and ends `could-not-run` with `number_label_unclear` | a mismatch (the check found the record wrong) | `vendor_pins_check.compare` |
+| stand-in (board) | the Wokwi devkit with the same chip that simulates a board Wokwi lacks (`wokwi_is_stand_in`) | the firmware's stand-in modules (`scripts/spark/firmware/stand_in/`), or a footprint stand-in (`design/board_components.py`) | `board_rules.stand_in_definition_problems` |
+| Wokwi definition | the Wokwi part type's own JSON, cited as `documents["wokwi-board"]` (`WOKWI_DEFINITION`) | "Wokwi file" or "Wokwi document" | `board_rules.WOKWI_DEFINITION` |
+| simulation rules | `board_rules.SIMULATION_RULES`: what a record needs for its simulation, not its contract. `--validate` refuses them, the simulation stage skips on them, `load` ignores them. One rule today; `wokwi_power_pin_problems` is carded to join (P2122) | `RULES`, the contract | `board_records.simulation_problems` |

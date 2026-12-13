@@ -14,6 +14,7 @@ import re
 from spark.core import outcomes
 from spark.records import board_pads
 from spark.records import chip_table
+from spark.records import kept_document
 from spark.records import provenance
 from spark.records import record_kind
 from spark.records import store
@@ -74,6 +75,8 @@ PIN_ROLES = {
 #: its refusal of a named one says why (P798); `adc2_role_problems` asks for it on a chip that shares ADC2 with
 #: Wi-Fi (P809).
 ADC2_UNUSABLE_WITH_WIFI = "adc2_unusable_with_wifi"
+#: The `documents` entry of a board record that holds its Wokwi definition: the JSON of the Wokwi part type.
+WOKWI_DEFINITION = "wokwi-board"
 
 #: Ranges a GPIO number must fall in to be a number at all. Deliberately generous — this catches
 #: a typo or a silkscreen label parsed as a pin, not a chip-specific mistake.
@@ -287,6 +290,25 @@ def wokwi_power_pin_problems(board, validation):
             f"name IT gives that pin" for pad in sorted(board.get("power_pads") or {}) if pad not in wokwi_pins]
 
 
+def stand_in_definition_problems(board, validation):
+    """
+    A stand-in whose record cites no kept Wokwi definition: none, one with `kept` false, or one that names no kept file
+    (`kept_document.names_a_kept_file`: a sha256 and a file name). No simulation rule reads `validation.path`, so
+    `board_records.simulation_problems` gives it None.
+    """
+    if board.get("wokwi_is_stand_in") is not True:
+        return []
+    documents = board.get("documents")
+    entry = documents.get(WOKWI_DEFINITION) if isinstance(documents, dict) else None
+    if entry is not None and kept_document.names_a_kept_file(entry) and entry.get("kept") is not False:
+        return []
+    cited = "cites no" if entry is None else "cites"
+    return [f'wokwi_is_stand_in is true, but documents {cited} "{WOKWI_DEFINITION}"'
+            f'{"" if entry is None else " without keeping it"}, so spark cannot tell which GPIOs the simulation '
+            f"reaches. Keep the stand-in's Wokwi definition (parts.py --keep <its board.json> --url <its URL at a "
+            f'commit>) and cite it as documents["{WOKWI_DEFINITION}"].']
+
+
 def pin_problems(board, validation):
     """`pins` that is no object or empty, and each label that maps to no GPIO number in range."""
     pins = board.get("pins")
@@ -493,3 +515,7 @@ RULES = (id_problems, wokwi_power_pin_problems, pin_problems, gpio_list_problems
          adc2_role_problems, power_problems, forbidden_key_problems, fab_key_problems, power_pad_rail_problems,
          selector_name_problems, drill_problems, footprint_export_problems, plain_id_problems, board_document_problems,
          board_feature_problems)
+
+#: What only a simulation needs of a board record, and `load` does not apply: `boards.py --validate` refuses it and the
+#: build's simulation stage skips on it. Its second member, `wokwi_power_pin_problems`, stays in `RULES` (P2122).
+SIMULATION_RULES = (stand_in_definition_problems,)

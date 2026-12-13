@@ -188,7 +188,7 @@ class EveryJsonPayloadKeepsItsShapeTest(unittest.TestCase):
         code, payload = payload_of(lambda: check_vendor_pins.main(
             ["--offline", "--json", str(ROOT / "boards" / (BOARD + ".json"))]))
         self.assertIsInstance(payload, list, "it emits a bare list today; if that changed, P43 did it")
-        self.assertEqual(sorted(payload[0]), ["board", "compared", "not_recorded", "problems", "source", "status"])
+        self.assertEqual(sorted(payload[0]), ["board", "by_number", "compared", "not_recorded", "problems", "source", "status"])
         self.assertIn(payload[0]["status"], (outcomes.OK, outcomes.PROBLEMS, outcomes.COULD_NOT_RUN, "mismatch"))
         self.assertIn(code, (outcomes.EXIT_OK, outcomes.EXIT_PROBLEMS, outcomes.EXIT_COULD_NOT_RUN))
 
@@ -211,7 +211,7 @@ class EveryJsonPayloadKeepsItsShapeTest(unittest.TestCase):
                 mock.patch.object(vendor_pins_check, "PLUGIN_ROOT", stand_in):
             code, payload = payload_of(lambda: check_vendor_pins.main(["--json", str(board)]))
         self.assertEqual(sorted(payload[0]),
-                         ["board", "compared", "not_recorded", "problems", "source", "status", "wrote"])
+                         ["board", "by_number", "compared", "not_recorded", "problems", "source", "status", "wrote"])
         self.assertTrue(payload[0]["source"].endswith("variants/%s/pins_arduino.h" % variant), payload[0]["source"])
         self.assertEqual(code, outcomes.EXIT_OK)
 
@@ -692,7 +692,7 @@ class EveryCodeHoldsItsFixTest(unittest.TestCase):
                 self.assertTrue(code.fix.strip())
                 self.assertEqual((type(code), code.meaning), (Code, breadboard_codes.CODES[code]))
 
-    #: P935 PR 4: the fix of each of the checks' 19 codes, as the PO read it (the plan check changed seven)
+    #: P935 PR 4: the fix of each of the checks' 20 codes, as the PO read it (the plan check changed seven)
     CHECK_FIXES = {
         "no_circuit":
             "give the path of the built circuit, usually dist/board/circuit.json, or build the board first with /spark:build",
@@ -731,6 +731,8 @@ class EveryCodeHoldsItsFixTest(unittest.TestCase):
             "fix what gh says in the sentence (`gh auth status` shows your sign-in), then run again",
         "header_not_kept":
             "make the folder that holds the file the sentence names writable, then run again",
+        "number_label_unclear":
+            "look at the silkscreen. If it prints a D before the number (D3 for 3), name the label so and run again. If it prints the bare number, compare that pin with the vendor's pinout by hand",
         "no_package":
             "in the project folder, give the path of the fab package, or export one with `npx --no tsci export \"$PWD/dist/board/circuit.json\" -f gerbers -o \"$PWD/board-gerbers.zip\"`",
         "no_bom_in_package":
@@ -739,10 +741,10 @@ class EveryCodeHoldsItsFixTest(unittest.TestCase):
 
     def test_the_checks_codes_hold_the_fix_the_po_read(self):
         self.assertEqual({str(code): code.fix for code in check_codes.CODES}, self.CHECK_FIXES)
-        self.assertEqual(len(check_codes.CODES), 19)
+        self.assertEqual(len(check_codes.CODES), 20)
 
-    #: P935 PR 5: the fix of each of the build's 29 codes, as the PO read it (the plan check changed twelve; P1058 adds
-    #: file_refused and tools_list_broken for his read; P999 adds pin_not_in_wokwi_part for his read)
+    #: P935 PR 5: the fix of each of the build's 30 codes, as the PO read it (the plan check changed twelve; P1058 adds
+    #: file_refused and tools_list_broken for his read; P999 adds pin_not_in_wokwi_part for his read; P744 adds stand_in_definition_missing for his read)
     BUILD_FIXES = {
         "board_unusable":
             # byte-equal in design_codes (the pair test)
@@ -782,6 +784,8 @@ class EveryCodeHoldsItsFixTest(unittest.TestCase):
             "if Wokwi has a part for this board, write it in the board record's wokwi_part_type and build again. Else test the firmware on the board itself: the board built",
         "pin_not_in_wokwi_part":
             "move the signal that the sentence names to a free pad that the Wokwi part has: add {\"name\": the signal, \"pin\": the pad} to the requirements file's \"signals\", and build again. A bus line (SPI, I2C) cannot be pinned there, because the assigner places the bus: test the firmware on the board itself",
+        "stand_in_definition_missing":
+            "keep the stand-in's Wokwi board.json with parts.py --keep <file> --url <its URL at a commit>. Cite it as documents[\"wokwi-board\"] in the board record. Build again",
         "converter_lacks_part":
             "test that part on the bench. The design built. Report the component that the sentence names at https://github.com/xmejkal/spark/issues so that the converter can map it",
         "no_diagram":
@@ -810,7 +814,7 @@ class EveryCodeHoldsItsFixTest(unittest.TestCase):
 
     def test_the_build_s_codes_hold_the_fix_the_po_read(self):
         self.assertEqual({str(code): code.fix for code in build_codes.CODES}, self.BUILD_FIXES)
-        self.assertEqual(len(build_codes.CODES), 29)
+        self.assertEqual(len(build_codes.CODES), 30)
 
     def test_the_eight_codes_check_firmware_answers_are_codes_with_a_fix_and_its_findings_name_them_and_give_none(self):
         # P1208 review A2: firmware_codes keeps plain words for the other steps, so the area is not in AREAS_WITH_FIXES; its

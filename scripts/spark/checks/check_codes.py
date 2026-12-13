@@ -57,6 +57,8 @@ HEADER_NOT_FETCHED = codes.Code("header_not_fetched", "the vendor header could n
                                 "fix what gh says in the sentence (`gh auth status` shows your sign-in), then run again")
 HEADER_NOT_KEPT = codes.Code("header_not_kept", "the vendor header was fetched but could not be written to the project's cache",
                              "make the folder that holds the file the sentence names writable, then run again")
+NUMBER_LABEL_UNCLEAR = codes.Code("number_label_unclear", "a label that is a GPIO number is also a D-name in the vendor header for another GPIO, so the check cannot tell which one the silkscreen prints",
+                                  "look at the silkscreen. If it prints a D before the number (D3 for 3), name the label so and run again. If it prints the bare number, compare that pin with the vendor's pinout by hand")
 #: check_bom.py.
 NO_PACKAGE = codes.Code("no_package", "there is no fab package at the path given: export it first",
                         "in the project folder, give the path of the fab package, or export one with `npx --no tsci export \"$PWD/dist/board/circuit.json\" -f gerbers -o \"$PWD/board-gerbers.zip\"`")
@@ -67,5 +69,5 @@ NO_BOM_IN_PACKAGE = codes.Code("no_bom_in_package", "the fab package holds no bo
 CODES = {code: code.meaning for code in (
     NO_CIRCUIT, NO_RULES_FILE, RULES_REFUSED, INPUT_AMBIGUOUS, CHECK_CRASHED, PROJECT_UNUSABLE, CHECK_FOUND_PROBLEMS,
     CHECK_COULD_NOT_LOOK, NOTHING_ASKED, CIRCUIT_NOT_JSON, NO_RULE_STATED, NO_VENDOR_VARIANT, NO_CACHED_HEADER,
-    HEADER_HAS_NO_PINS, BOARD_HAS_NO_PROJECT, HEADER_NOT_FETCHED, HEADER_NOT_KEPT, NO_PACKAGE, NO_BOM_IN_PACKAGE)}
+    HEADER_HAS_NO_PINS, NUMBER_LABEL_UNCLEAR, BOARD_HAS_NO_PROJECT, HEADER_NOT_FETCHED, HEADER_NOT_KEPT, NO_PACKAGE, NO_BOM_IN_PACKAGE)}
 # --- end MVP ---
