@@ -1,0 +1,30 @@
+# P1813 #2587: a tool skip, a converter suite skipped in a worktree and a run of no test are could-not-run: rows
+
+Card: [P1813 #2587](https://github.com/xmejkal/spark/issues/2587). The plan council (the lens on Sonnet, the refuter on Opus) of
+2026-12-13 is in the PO's plans folder. This file holds the acted, raised and rejected findings only.
+
+| # | claim | source | status | evidence / where it went |
+| --- | --- | --- | --- | --- |
+| 1 | `measure` should set `left = None` and add no fifth value | plan lens | rejected | dropped because `left` None already prints "what the suite left behind could not be counted", which would be false for a tool skip; `measure` returns a `Measured` named tuple whose fifth field is `could_not_run`, the could-not-run lines (P172's row and the gate's stubs follow) |
+| 2 | each tool skip's fix is one exact command | plan lens | acted | fixed: `tool_missing(tool, fix)`, the default fix is `/spark:setup add <tool>`; a tool with no command says "no install command; ask the person" |
+| 3 | one helper, `needs_tool` | plan lens | acted | fixed: `needs_tool(found, tool, fix)` wraps `tool_missing(tool, fix)`, which stays because the `self.skipTest(...)` calls need the reason alone; `fix` is required in both |
+| 4 | a skip in setUpClass or setUpModule prints a bare `skipped '...'` line | plan refuter | acted | fixed: the regex starts `(?:^| \.\.\. )`; a test and the row bare-skip-line-dropped pin it |
+| 5 | the tool name is the text up to the first `;` | plan refuter | acted | fixed: the lines group by it; "the converter's packages" keeps its apostrophe |
+| 6 | a test that writes to stderr with no newline and then skips is missed | plan refuter | raised | accepted and said in a `shortcut:` comment of `skips_with`; no card |
+| 7 | lend from the main folder only when the lock files are byte equal | plan refuter | acted | fixed: `same_lock`; a test and the row lock-not-compared pin it |
+| 8 | the four `@slow` reasons with an apostrophe are counted as real skips | plan refuter | acted | fixed: the slow count reads both quote forms through `skips_with`; a test pins it |
+| 9 | re-anchor p172, p208 and p1982 rows | plan refuter | acted | fixed: p172's count row, p208's verdict row, p1982's three fast rows and p452's row follow the new code |
+| 10 | the sweep also takes "not available" and "no tsci" | plan refuter | acted | fixed: test_tool_python and test_needs; `TheToolSkipHasOneFormTest` scans every `tests/test_*.py` for "not installed", "not found", "is not there", "not available" and "no tsci" |
+| 11 | keep the four early refusals (O1) | the store-drawer session | acted | kept: node, shell, MCP and the bun and tsc half of the screens refusal; each stops a push before minutes of story run |
+| 12 | Python 3.12 and later exit 5 for NO TESTS RAN | plan | acted | fixed: `ok` takes exit 5 when the run said `Ran 0`; not run here (Python 3.10), so no test and no row pin the 5 |
+| 13 | `screens_refusal` reads only this checkout's `screens/node_modules`, so a fresh worktree has no `three` and `TheGateNeedsBunAndTscForTheViewerTest.test_with_both_tools_or_without_the_contract_test_the_story_runs` is red there | the builder | raised | dropped because every push runs `bun install --frozen-lockfile` in screens/ first (the PR checklist), which installs `three`; after it the test passed; row 17 of the P1982 rows holds the same point |
+| 14 | `tools/mutate.py` lends from its own root only, so a mutation run in a worktree skips the converter suite | plan | raised | [P2128 #3018](https://github.com/xmejkal/spark/issues/3018) |
+| 15 | the review's refuter 1: `needs_rich`'s fix must be `/spark:setup add rich` | review refuter | acted | fixed: the fix is passed, not defaulted |
+| 16 | refuter 2: the cap does not hold in a real run, which always has `@slow` skips, so a failure that quotes a skip line is counted | review refuter | acted | fixed: `skips_with` reads only the text before the first failure block (`FAILURE_BLOCK`); the test's tree has a plain skip of its own; the row failure-block-not-cut pins it; the verdict's `skipped=N` cap stays for a green test that prints a skip line, and the row cap-dropped pins that |
+| 17 | refuter 2: a test that prints a `Ran 0 tests` line to stderr must not make a run one of no test | review refuter | acted | fixed: `measure` takes the verdict from the last `Ran` line of stderr; a test and the row first-ran-line pin it |
+| 18 | refuter 3: the guard accepts only calls of `tool_missing` and `needs_tool`, reads `reason=` and the words "missing" and "no <tool>"; the `skip('no ruff')` fixture and the clean-install skip become tool skips or exceptions | review refuter | acted | fixed: the guard resolves a name held by `suite_runs` (`NO_NODE`); the fixture is now a platform skip ("no symlinks here"), because a tool skip would make that test exit 2; `test_clean_install` skips as `tool missing: Python 3.9 as /usr/bin/python3` |
+| 19 | refuter 4: never-assume says "the same" | review refuter | acted | fixed: "keeps the same rule for a test" |
+| 20 | lens 5: `fix` required, one command that a person can run, each `/spark:setup add` name is in `data/tools.json` | review lens | acted | fixed: node, bun, pdftotext, tscircuit, rich and littlefs-python are entries there; the two commands of test_check_spine are two marks, because `add` takes one name and tscircuit's entry does not install node; the walk's skip names `python3 tools/browser_walk.py`, which prints which tool is missing |
+| 21 | lens 6: one constant per repeated skip | review lens | acted | fixed: `needs_tsci` and `needs_mcp_venv`, `needs_node` in test_converter (used by test_check_spine), and `suite_runs.NO_NODE` for the `skipTest` calls |
+| 22 | lens 7: one word for one thing in check_commit.py | review lens | acted | fixed: `could_not_run`, `could_not_run_lines`, `skipped_for_tool`, `plural`, a `Counter` and a dict of fixes, and a `Measured` named tuple |
+| 23 | lens 8: write the rule once | review lens | acted | fixed: the module docstring of check_commit.py holds it; `gate`, `suite_runs` and `lend_node_modules` point to it |

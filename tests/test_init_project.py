@@ -1347,6 +1347,24 @@ class TheBuildSeedsTheRulesTest(unittest.TestCase):
         rules = json.loads(self.rules_file(root).read_text())
         self.assertNotIn("rails-not-stated", [finding.rule for finding in physics_check.run(circuit, rules)])
 
+
+class AMissingRepliesFileIsRefusedWithItsLineTest(unittest.TestCase):
+    """P671 council 1: --replies <missing> is the refusal's finding and its line on stderr, not a bare exit 2."""
+
+    def test_it_says_the_file_and_the_code_on_stderr(self):
+        root = a_project()
+        unreadable = root / "broken.json"
+        unreadable.write_text("not json")
+        for replies in (root / "none.json", unreadable):
+            for flags in ([], ["--json"]):
+                out, err = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = init_project.main(["--project", str(root), "--replies", str(replies)] + flags)
+                said = err.getvalue()
+                self.assertEqual((code, said.count("\n"), replies.name in said, "(bad_argument); fix: " in said), (2, 1, True, True), (flags, said))
+                if flags:
+                    self.assertEqual(json.loads(out.getvalue())["unchecked"][0]["code"], "bad_argument")
+
 # --- end MVP ---
 
 

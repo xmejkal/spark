@@ -2,7 +2,7 @@
  {
   "file": "tools/check_commit.py",
   "name": "P1982 red-goes-on: a red fast check does not stop the gate (test_check_commit.TheFastChecksComeFirstTest.test_a_red_fast_check_stops_the_gate_before_the_walk_and_the_story_run)",
-  "find": "if not fast_ok or fast_left != []:",
+  "find": "if not fast_ok or fast_left != [] or fast_could_not_run:",
   "replace": "if False:"
  },
  {
@@ -32,8 +32,8 @@
  {
   "file": "tools/check_commit.py",
   "name": "P1982 fast-left-half: what a fast check leaves in the temp folder does not stop the gate (test_check_commit.TheFastChecksComeFirstTest.test_what_a_fast_check_leaves_in_the_temp_folder_stops_the_gate_without_a_fix_line)",
-  "find": "if not fast_ok or fast_left != []:",
-  "replace": "if not fast_ok:"
+  "find": "if not fast_ok or fast_left != [] or fast_could_not_run:",
+  "replace": "if not fast_ok or fast_could_not_run:"
  },
  {
   "file": "tools/check_commit.py",
@@ -74,7 +74,7 @@
  {
   "file": "tools/check_commit.py",
   "name": "P1982 fast-unchecked: a temp folder that cannot be listed is a pass (test_check_commit.TheFastChecksComeFirstTest.test_a_temp_folder_that_cannot_be_listed_is_could_not_run_and_no_fix_line)",
-  "find": "unchecked=fast_left is None)]\n                rest",
+  "find": "unchecked=fast_left is None or bool(fast_could_not_run))]\n                rest",
   "replace": "unchecked=False)]\n                rest"
  },
  {

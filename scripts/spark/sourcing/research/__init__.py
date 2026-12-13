@@ -6,15 +6,12 @@ ReplyStrategy from `--replies` and hands the store's `fetch` over, so the Operat
 (`TerminalReplyStrategy`) what the replies file left open; a `--json` run never builds a terminal, so its envelope stays clean.
 """
 
-from spark.core.errors import SparkError
-from spark.core.events import Event
 from spark.core.operation import JSON_DEST
 from spark.core.outside import build_outside_world
 from spark.core.replies import Terminal, reply_strategy_for
 from spark.records import store
 
-#: The code of a research run's Events, and the line a refusal says before it is raised (the bench's pattern: a text run
-#: reads it on stdout, a --json run on stderr), because a raised SparkError prints no line of its own.
+#: The code of a research run's Events, and the line `research_part.refusal` says.
 PHASE, REFUSED_LINE = "research", "%s: %s. %s"
 
 
@@ -23,12 +20,8 @@ def build_research_outside_world(project, effects, reporter, values):
     """Core's OutsideWorld for a research run: `replies` answers from the `--replies` file in `values`, then live in the
     terminal (the Reporter's stream, a tty, and no `--json` in `values`), and `fetch` is the store's one door to the network
     (`store.fetch`, P737 step 5), given only when the effects hold FETCHES. A replies file that cannot be read is
-    `RepliesStore.load`'s SparkError `bad_argument`, said once through the Reporter (a text run reads it) and then raised,
-    which `run_operation` answers as one Finding."""
-    try:
-        strategy = reply_strategy_for(values.get("replies"), None if values.get(JSON_DEST) else Terminal(stdout=reporter.stream))
-    except SparkError as refused:
-        reporter.report(Event.line(PHASE, REFUSED_LINE % (refused.code, str(refused), refused.fix)))
-        raise
+    `RepliesStore.load`'s SparkError `bad_argument`, raised: `run_operation` answers it as one Finding and says its line on
+    stderr (P913)."""
+    strategy = reply_strategy_for(values.get("replies"), None if values.get(JSON_DEST) else Terminal(stdout=reporter.stream))
     return build_outside_world(effects, reporter, replies=strategy, fetch=store.fetch)
 # --- end MVP ---

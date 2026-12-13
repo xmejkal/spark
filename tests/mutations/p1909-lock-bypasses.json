@@ -8,8 +8,8 @@
  {
   "file": "scripts/spark/core/cli.py",
   "name": "P1909 2: a refused run still gets the follow-up (test_project_write_lock, a refused run leaves page.html as it was)",
-  "find": "        result = _refused_result(refused)._replace(diagnostics=[_refusal_line(refused)])\n    except Exception as crashed:  # noqa: BLE001  taking the lock failed",
-  "replace": "        result = _followed(operation, values, _refused_result(refused)._replace(diagnostics=[_refusal_line(refused)]), options.follow_up, written)\n    except Exception as crashed:  # noqa: BLE001  taking the lock failed"
+  "find": "        result = _refused_result(refused)._replace(diagnostics=[refusal_line(refused)])\n    except Exception as crashed:  # noqa: BLE001  taking the lock failed",
+  "replace": "        result = _followed(operation, values, _refused_result(refused)._replace(diagnostics=[refusal_line(refused)]), options.follow_up, written)\n    except Exception as crashed:  # noqa: BLE001  taking the lock failed"
  },
  {
   "file": "scripts/breadboard.py",

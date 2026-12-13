@@ -131,7 +131,7 @@ class TheLayoutTest(unittest.TestCase):
         plain_step = TextReport.render(a_result(steps=[STEP._replace(needs_yes=False, env=None)]), PLAIN, "look").split("\n")
         self.assertEqual(plain_step[-3:], ["  Next:", "    why: erases ALL of the flash", "    %s --project /p --token ab12-cd34" % DEPLOY])
         person = TextReport.render(a_result(steps=[STEP._replace(needs_yes=False, needs_person="the person")]), PLAIN, "look")
-        self.assertIn("\n  Next: you, in your own terminal.\n", person)
+        self.assertIn("\n  Next: you first, as its why says.\n", person)
 
     def test_the_blocker_comes_first_and_next_points_at_its_section(self):
         # the review of #1549: refuter 1 (an unknown field with no token) and SF2 (a stop points at Problems)

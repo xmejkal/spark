@@ -12,7 +12,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
-from suite_runs import slow  # noqa: E402
+from suite_runs import slow, tool_missing  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -274,7 +274,7 @@ class TheWalkInAChildTest(unittest.TestCase):
     def test_the_walk_passes_with_the_systems_python_3_9(self):
         found = subprocess.run([USR_BIN, "-c", "import sys; print(sys.version_info[:2] == (3, 9))"], capture_output=True, text=True)
         if found.stdout.strip() != "True":
-            self.skipTest("/usr/bin/python3 is not Python 3.9 here, so the README's oldest Python was NOT walked (a skip is not a pass)")
+            self.skipTest(tool_missing("Python 3.9 as /usr/bin/python3", "xcode-select --install"))  # the README's oldest Python was NOT walked
         self.assert_walk_passed(*self.walk("--python", USR_BIN))
 
 

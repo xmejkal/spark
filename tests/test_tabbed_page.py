@@ -17,7 +17,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import suite_temp  # noqa: E402,F401
-from suite_runs import slow  # noqa: E402
+from suite_runs import slow, needs_tool  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -119,7 +119,7 @@ class TscircuitExportTest(unittest.TestCase):
         self.assertNotIn("SPARK_MCP_TOKEN", result.svg)
 
     @slow("the real tsci exports a circuit to SVG, 1 test, 2.4 s on 2026-10-26")
-    @unittest.skipUnless(shutil.which("tsci"), "tsci is not installed")
+    @needs_tool(shutil.which("tsci"), "tsci", "/spark:setup add tscircuit")
     def test_the_real_tsci_exports_a_circuit(self):
         with tempfile.TemporaryDirectory() as scratch:
             circuit = Path(scratch) / "circuit.json"

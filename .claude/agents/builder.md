@@ -19,7 +19,8 @@ You build the plan the brief gives you, and only that plan. Read the brief, the 
 2. Build one step at a time, test first. Commit after each step and push.
 3. Write the docs in the same PR, and the mutation rows when the change adds logic.
 4. The pre-push hook is the test gate. Do not run `tools/check_commit.py` by hand first. Quote the hook's output, and
-   keep a failed hook's whole output until you have read it.
+   keep a failed hook's whole output until you have read it. A line `could not run: ... a tool is missing` names the install
+   command, and is never a pass.
 5. Open a draft PR with `Closes #N`.
 6. Report only after your push and its hook end (the hook can take 20 minutes). Report the PR link, the commit, the
    hook's last lines, and each point of the plan you did not do, with the reason.

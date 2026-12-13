@@ -16,7 +16,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
-from suite_runs import slow  # noqa: E402
+from suite_runs import slow, tool_missing  # noqa: E402
 from board_library import board_missing  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -2863,7 +2863,7 @@ class TheRequirementsFileTest(unittest.TestCase):
         # (the name in one comment, as the review's record had it: no host requirements to repeat it in).
         toolchain = board_engine.find_toolchain(Path(tempfile.mkdtemp()))
         if toolchain is None:
-            self.skipTest("no tsci to build with: a project's own, or one on PATH")
+            self.skipTest(tool_missing("tsci", "/spark:setup add tscircuit"))
         home, project = self.project([self.BOARD, ("light", [{"part": "x-led"}])])
         led = json.loads((home / "catalog" / "x-led.json").read_text())
         (home / "catalog" / "x-led.json").write_text(json.dumps(dict(

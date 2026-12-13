@@ -15,7 +15,7 @@ from collections import namedtuple
 
 from spark.core import codes, outcomes
 from spark.core.clock import SystemClock
-from spark.core.errors import CodedMessageError, SparkError, permission_denied, refused_by_system
+from spark.core.errors import CodedMessageError, SparkError, permission_denied, refusal_line, refused_by_system
 from spark.core.events import Reporter, TerminalReporter
 from spark.core.operation import JSON_DEST, JSON_FLAG, TERMINAL_DEST, WRITES, own_argument, takes_many
 from spark.core.privacy import MaskingReporter, Privacy
@@ -88,7 +88,7 @@ def run_operation(operation, values, outside=None, build_outside=None, options=D
             result = _guarded_result(operation, values, outside, build_outside, options.reporter)
             result = _followed(operation, values, result, options.follow_up, written)  # P1909: inside the lock, a refused run never gets here
     except SparkError as refused:  # the lock's refusal: the build's views print no finding, so stderr says it (P1724)
-        result = _refused_result(refused)._replace(diagnostics=[_refusal_line(refused)])
+        result = _refused_result(refused)._replace(diagnostics=[refusal_line(refused)])
     except Exception as crashed:  # noqa: BLE001  taking the lock failed (EPERM, a PermissionError with no path): a crash in the envelope, never a traceback alone (P1829)
         result = _crash_result(operation, crashed)
     seconds = options.clock.monotonic() - started
@@ -226,27 +226,26 @@ def _guarded_result(operation, values, outside, build_outside, reporter):
     `build_outside(operation.effects_of(values), reporter)` when None. A
     SparkError is one Finding of its status. Any other exception, the builder's too, is a crash: one unchecked Finding with
     code `crash` and the class in its sentence, and in `diagnostics` the op and the class, the fix, and the traceback,
-    never in the envelope (an exception's message can carry a home path, so it goes to stderr, on one line). The world's
+    never in the envelope (an exception's message can carry a home path, so it goes to stderr, on one line). A SparkError
+    raised while the outside is built also says `refusal_line` in `diagnostics`, in text and `--json` (P913). The world's
     `add_diagnostics` is this run's list (P840): its lines lead the diagnostics, whatever the end, a crash too. A world
     the builder gives as None stays None."""
     added = []
     try:
-        world = outside or build_outside(operation.effects_of(values), reporter)
+        try:
+            world = outside or build_outside(operation.effects_of(values), reporter)
+        except SparkError as refused:  # P913: the build's views print no finding for it, so stderr says it, as for the lock
+            return _refused_result(refused)._replace(diagnostics=[refusal_line(refused)])
         result = operation.run(**values, outside=world if world is None else world._replace(add_diagnostics=added.extend))
     except SparkError as refused:
         result = _refused_result(refused)
     except Exception as crashed:  # noqa: BLE001  the core's catch-all of a run: a crash is answered as could-not-run, never hidden
         if refused_by_system(crashed):  # P1802: the file system's refusal is answered, and its traceback stays on stderr
             refused = permission_denied(crashed)
-            result = _refused_result(refused)._replace(diagnostics=[_refusal_line(refused)] + traceback_lines(crashed))
+            result = _refused_result(refused)._replace(diagnostics=[refusal_line(refused)] + traceback_lines(crashed))
         else:
             result = _crash_result(operation, crashed)
     return result._replace(diagnostics=added + list(result.diagnostics)) if added else result
-
-
-def _refusal_line(refused):
-    """The diagnostics line of a refusal that the build's views print no finding for: the sentence, the code and the fix."""
-    return "%s (%s); fix: %s" % (printable(str(refused)), refused.code, printable(refused.fix))
 
 
 def _refused_result(refused):

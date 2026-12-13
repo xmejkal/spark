@@ -30,7 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
-from suite_runs import slow, planted_folder  # noqa: E402
+from suite_runs import slow, planted_folder, needs_tool  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -668,7 +668,7 @@ class AMutationRunInACopyTest(unittest.TestCase):
         finally:
             __import__("shutil").rmtree(copy.parent)
 
-    @unittest.skipUnless(shutil.which("git"), "git is not installed")
+    @needs_tool(shutil.which("git"), "git", "brew install git")
     def test_the_copy_holds_what_a_commit_could_hold_and_leaves_out_what_git_ignores(self):
         # P807: an ignored folder (124 MB of .superpowers/ once) was copied for every run; an untracked file still goes.
         root = Path(tempfile.mkdtemp()) / "tree"
@@ -690,7 +690,7 @@ class AMutationRunInACopyTest(unittest.TestCase):
             shutil.rmtree(copy.parent)
             shutil.rmtree(root.parent)
 
-    @unittest.skipUnless(shutil.which("git"), "git is not installed")
+    @needs_tool(shutil.which("git"), "git", "brew install git")
     def test_only_a_repository_at_the_root_decides_what_is_ignored(self):
         # P807: a tree with no .git of its own inside an outer repository is copied whole, whatever the outer one ignores.
         outer = Path(tempfile.mkdtemp()) / "outer"

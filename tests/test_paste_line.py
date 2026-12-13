@@ -18,6 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+from suite_runs import tool_missing  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -69,7 +70,7 @@ class ThePastedLineRunsTest(unittest.TestCase):
             with self.subTest(shell=name):
                 shell = shutil.which(name)
                 if shell is None:
-                    self.skipTest("%s is not installed, so the line cannot be pasted into it" % name)
+                    self.skipTest(tool_missing(name, "brew install " + name))
                 before = (snapshot(self.home), snapshot(self.cwd))
                 ran = subprocess.run([shell, "-c", line], cwd=self.cwd, env=self.env(), capture_output=True, timeout=30)
                 self.assertEqual(ran.returncode, 0, ran.stderr)
