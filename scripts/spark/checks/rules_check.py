@@ -165,7 +165,7 @@ def pull_ups_on(netlist, net_ids, supply_nets):
 
 def unread_supply_voltages(circuit, rules, supply_nets):
     """Value: a Failure for each I2C line with a pull-up to a supply net that tscircuit does not flag, whose voltage no check reads yet."""
-    netlist = Netlist(circuit)
+    netlist = Netlist(circuit)  # the same far-end walk as pull_ups_on, kept to the nets tscircuit does not flag
     unflagged = netlist.power_nets(supply_nets) - netlist.power_nets()  # P2115 (#2987) checks the voltage from records and replaces this
     failures = []
     for line in rules.get("i2c_buses") or []:
@@ -174,7 +174,7 @@ def unread_supply_voltages(circuit, rules, supply_nets):
             failures.append(Failure(
                 "i2c-pullups", line, "pulled up to %s, a supply whose voltage no check reads yet"
                 % ", ".join(sorted(netlist.nets[net_id].get("name") for net_id in reached)),
-                "make sure it is no higher than the bus's logic voltage"))
+                "compare that voltage by hand with the board's logic voltage (power.io_volts in its record): no higher is safe"))
     return failures
 
 

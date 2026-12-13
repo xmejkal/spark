@@ -140,7 +140,7 @@
  {
   "file": "scripts/spark/design/power_rails.py",
   "name": "C-3: an input naming a side of a pair joins the shared rail",
-  "find": "    if net and (supply.get(\"direction\") == \"out\" or supply.get(\"polarity\") in POLARITY_SUFFIX):",
+  "find": "    if net and (supply.get(\"direction\") == \"out\" or is_pair_side(supply)):",
   "replace": "    if net and supply.get(\"direction\") == \"out\":"
  },
  {

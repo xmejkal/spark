@@ -1,6 +1,6 @@
 # P1898: a pull-up to a supply that tscircuit does not flag is seen: rows
 
-Card: [P1898 #2717](https://github.com/xmejkal/spark/issues/2717). The plan and its council, two rounds (round 1: the everyday lens on Sonnet and the refuter on Opus; round 2: the refuter on Opus), then the build. This file holds the acted, raised and rejected findings only. The build's own review is not yet run. 2026-12-13.
+Card: [P1898 #2717](https://github.com/xmejkal/spark/issues/2717). The plan and its council, two rounds (round 1: the everyday lens on Sonnet and the refuter on Opus; round 2: the refuter on Opus), then the build. This file holds the acted, raised and rejected findings only. The build was reviewed by one lens on Sonnet and the refuter on Opus.
 
 | # | claim | source | status | evidence / where it went |
 | --- | --- | --- | --- | --- |
@@ -15,5 +15,12 @@ Card: [P1898 #2717](https://github.com/xmejkal/spark/issues/2717). The plan and 
 | 9 | the p1981 row's anchor changes with the call in physics_check | round 2 refuter (3) | acted | p1981-i2c-bus-speed, p1610 are re-anchored, planted by `--anchors` |
 | 10 | check.py is at 599 of 600 lines, and its comment on local imports goes stale when `power_rails` moves to the top | round 2 refuter (4) | acted | check.py ends at 600; the comment says the design modules sit at the top |
 | 11 | the floating-input rule has the same signal-net flaw: a pin with a resistor to SPEAKER_P, which a rules file lists as a rail, reads as held | round 1 refuter | raised | P2116 #2989, "floating-input reads `power_nets(supply_nets)` and ground instead of the rules rails". Not in this card, as its plan says |
-| 12 | the standalone `compare_design.py` and `check_physics.py` read no part records and still say what they say today | round 1 | raised | the `check_physics.py --rules` help says "a pull-up counts only to a net tscircuit marks as power". No card: it is the design of the two CLIs |
-| 13 | check_all matches the design twice (rules and physics), and each match loads every requirements file | plan, risks | raised | not measured as slow. If it is, one shared value in `inputs` is the follow-up: dropped for now because no slowness is seen |
+| 12 | the standalone `compare_design.py` and `check_physics.py` read no part records and still say what they say today | round 1 | rejected | dropped because the two CLIs read no part records by design; the `check_physics.py --rules` help says a pull-up counts only to a net tscircuit marks as power, and check_all reads the records |
+| 13 | check_all matches the design twice (rules and physics), and each match loads every requirements file | plan, risks | rejected | dropped because no slowness is seen; if it shows, one shared value in `inputs` is the follow-up |
+| 14 | the claim "with no design, every answer is as on main" is false: a series resistor on a line net tscircuit flags as power passed on main and now reads "nothing pulls it up" | PR refuter (1) | acted | that is the plan's fix (the VSDA test); the PR text says so |
+| 15 | `polarity in POLARITY_SUFFIX` stood inline in two more places in power_rails.py, so `is_pair_side` was not the one home | PR lens (1) | acted | `net_for` and `pair_sides_without_a_driver` call `is_pair_side` |
+| 16 | the unchecked line's fix did not say how to find the logic voltage | PR lens (2) | acted | "compare that voltage by hand with the board's logic voltage (power.io_volts in its record): no higher is safe" |
+| 17 | `unread_supply_voltages` repeats the far-end walk of `pull_ups_on` | PR lens (3) | acted | a comment says why: it keeps the nets tscircuit does not flag. P2115 #2987 replaces the function |
+| 18 | `power_nets(supply_nets)` takes names and returns ids, a long docstring, the --rules help clause, `supply_net_of` in words.md | PR lens (4, 5, 6, 8) | rejected | the docstring says "an iterable of net names"; the help points to check_all already; small wording left as is |
+| 19 | `is_pair_side` reads `polarity in POLARITY_SUFFIX`, where main's `circuit_ends.part_rail` read any polarity | PR refuter (4), PR lens | rejected | one rule: main's `pair_sides_without_a_driver` already read it so, records hold only "+" and "-", and an unknown polarity cannot become a side in `net_for` |
+| 20 | the shared helper moved the anchor of p97's row C-3 | the anchors check | acted | re-anchored to `is_pair_side(supply)` and planted once: killed by test_emit_board |

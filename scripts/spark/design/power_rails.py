@@ -107,7 +107,7 @@ def net_for(supply):
     (C-3). Without it the amplifier's two outputs each ended on a net with one member.
     """
     net = net_name_for_rail(supply.get("rail"))
-    if net and (supply.get("direction") == "out" or supply.get("polarity") in POLARITY_SUFFIX):
+    if net and (supply.get("direction") == "out" or is_pair_side(supply)):
         return net + POLARITY_SUFFIX.get(supply.get("polarity"), "")
     return net
 
@@ -122,7 +122,7 @@ def loads_across_a_pair(part_list):
     """
     return sorted(component_name(part) for part in part_list
                   if not part.get("needs") and part.get("power")
-                  and all(supply.get("direction", "in") == "in" and supply.get("polarity") in POLARITY_SUFFIX
+                  and all(supply.get("direction", "in") == "in" and is_pair_side(supply)
                           for supply in part["power"]))
 
 
