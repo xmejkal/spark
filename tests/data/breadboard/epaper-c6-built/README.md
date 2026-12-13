@@ -5,5 +5,6 @@ on the track router before the retry of P1717.
 
 - `requirements.json` and `boards/firebeetle2-esp32c6.json`: those of `../epaper-c6/`. `boards/active.json`: that of `../walk-c6/`.
 - `parts/epaper-2in9-bwr-mh-et-live.json`: the record of `../epaper/parts/`.
-- `dist/board/circuit.json` and `built-from.json`: from `check_spine.py requirements.json --keep .` run on a copy of this
-  folder (with an empty `.spark/`), tsci 0.0.2600. `pcb.svg` and `schematic.svg` are not kept.
+- `dist/board/circuit.json`: from `check_spine.py requirements.json --keep .` run on a copy of this folder (with an empty
+  `.spark/`), tsci 0.0.2600. `pcb.svg` and `schematic.svg` are not kept. `built-from.json` was written again with
+  `sheet.record_built_from`, which adds the sha256 of each record (P2111); the circuit was left as it was.

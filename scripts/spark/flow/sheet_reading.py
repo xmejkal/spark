@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 from spark.breadboard import planned_layout, sheet
+from spark.design import built_circuit, design_codes, loader
 from spark.flow import flow_codes
 
 # --- MVP ---
@@ -37,8 +38,22 @@ def why_edits_not_drawn(project):
     return EDITS_NOT_DRAWN_MESSAGE if recorded[sheet.BUILT_FROM_EDITS] != now else None
 
 
+def why_records_differ(project):
+    """(code, sentence) of why the build of `project` is not from the part and board records now (`built_circuit.record_refusal`, P2111), or None.
+    A requirements file that cannot be read gives none: its phase says so. A record file that cannot be read is the unknown code
+    with its cause, never a pass."""
+    try:
+        refusal = built_circuit.record_refusal(loader.project_for(Path(project) / "requirements.json"), built_from(project) or {}, sheet.SHEET)
+    except OSError as error:
+        return design_codes.BUILT_FROM_UNKNOWN_RECORDS, "%s could not be checked against its part and board records: %s" % (sheet.SHEET, error)
+    except loader.DesignError:
+        return None
+    return (refusal.code, str(refusal)) if refusal else None
+
+
 def why_sheet_stale(project):
-    """The sentence of why the kept sheet of `project` is not from the requirements and the layout edits now, or None (also with no sheet). The one rule
+    """(code, sentence) of why the kept sheet of `project` is not from the requirements, the records and the layout edits now, or None (also with no
+    sheet). The code is a design code for a record that differs or that the build kept no hash of, else None. The one rule
     of the flow's breadboard phase and show-layout (P1966); a requirements.json that cannot be read counts as none."""
     if not (Path(project) / sheet.SHEET).is_file():
         return None
@@ -47,6 +62,9 @@ def why_sheet_stale(project):
     except (OSError, ValueError):
         requirements = None
     if (built_from(project) or {}).get("requirements") != requirements:
-        return flow_codes.SHEET_STALE_MESSAGE
-    return why_edits_not_drawn(project)
+        return None, flow_codes.SHEET_STALE_MESSAGE
+    if why := why_records_differ(project):
+        return why
+    edits = why_edits_not_drawn(project)
+    return (None, edits) if edits else None
 # --- end MVP ---

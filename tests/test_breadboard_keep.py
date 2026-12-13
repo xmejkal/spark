@@ -409,8 +409,16 @@ class TheBuiltFromEditsTest(unittest.TestCase):
 
     def recorded(self, project):
         out = project / "dist" / "board" / "built-from.json"
-        sheet.record_built_from(project / "requirements.json", out)
+        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):  # an empty store: no `store:` name
+            sheet.record_built_from(project / "requirements.json", out)
         return json.loads(out.read_text())
+
+    def test_each_record_the_build_read_is_in_the_record(self):
+        """P2111: the build keeps the sha256 of each part and board record, by the name of the layer that won."""
+        written = self.recorded(new_project(FULL))["records_sha256"]
+        self.assertEqual(sorted(written), ["boards/xiao-esp32-c6-fresh.json", "spark:parts/led-red-5mm.json",
+                                           "spark:parts/tactile-button.json"])
+        self.assertTrue(all(len(digest) == 64 for digest in written.values()))
 
     def test_a_part_edit_is_in_the_record(self):
         project = new_project(FULL)

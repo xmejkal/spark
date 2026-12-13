@@ -235,7 +235,8 @@ class TheAmplifierAloneTest(unittest.TestCase):
         project = a_copy("amplifier")
         requirements = {"board": "firebeetle2-esp32s3", "parts": [part_id]}
         (project / "requirements.json").write_text(json.dumps(requirements))
-        (project / "dist" / "board" / "built-from.json").write_text(json.dumps({"requirements": requirements}))
+        with in_store(Path(tempfile.mkdtemp())):  # P2111: the build's own writer
+            sheet.record_built_from(project / "requirements.json", project / "dist" / "board" / "built-from.json")
         circuit = project / "dist" / "board" / "circuit.json"
         circuit.write_text(json.dumps(amplifier_alone(json.loads(circuit.read_text()))))
         return project
@@ -263,6 +264,7 @@ class TheAmplifierAloneTest(unittest.TestCase):
         given.write_text(json.dumps({"own_socket": bench}))
         with in_store(Path(tempfile.mkdtemp())), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(parts.main(["--fact-set", "max98357a-dfr0954", str(given), "--project", str(project), "--json"]), 0)
+            sheet.record_built_from(project / "requirements.json", project / "dist" / "board" / "built-from.json")  # P2111: built with the changed record
             text = sheet.sheet(project / "requirements.json")
         self.assertIn(self.VERIFIED, expected_before_power(text))
         self.assertNotIn("nobody has looked", text)

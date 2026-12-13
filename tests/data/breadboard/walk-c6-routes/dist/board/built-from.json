@@ -1,0 +1,32 @@
+{
+ "requirements": {
+  "board": "firebeetle2-esp32c6",
+  "parts": [
+   "epaper-2in9-bwr-mh-et-live"
+  ],
+  "unserved": [
+   {
+    "need": "stick",
+    "why": "no pick",
+    "picks": []
+   },
+   {
+    "need": "buttons",
+    "why": "no pick",
+    "picks": []
+   },
+   {
+    "need": "export",
+    "why": "no pick",
+    "picks": []
+   }
+  ]
+ },
+ "layout_edits": {
+  "parts": []
+ },
+ "records_sha256": {
+  "boards/firebeetle2-esp32c6.json": "a5598597375f95a72c4f3a21edad4dc89599691ac1750e8ac69b6b75a942a464",
+  "parts/epaper-2in9-bwr-mh-et-live.json": "fa4a58cbf1e84cc1e849508a550f09f8328645a24762861ae993e0c850b8e285"
+ }
+}

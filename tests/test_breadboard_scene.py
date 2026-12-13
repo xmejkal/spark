@@ -161,7 +161,7 @@ class TheSceneTest(unittest.TestCase):
         self.assertIn("#", self.rough)
         self.assertEqual(self.router.calls, 1)
         self.assertEqual(hashlib.sha256(text.encode()).hexdigest(),
-                         "d53c12ead4cb0ad17e4890542e7fb5e1fd10ee549ef170b7e30d4754f3ddc148")  # P1450 L4: the default maker draws the dashed "no top view" mark, not a pictogram (the old pin: 6731af0a, P1464). P1464: data-pin on each pin dot, no other change (the goldens read with it removed equal the old ones); seen in Chrome by spark-main on 2026-11-30: step 4 one dot at 24b.g, step 9 nothing at 18b.g, step 10 R1 whole. Before it, P1404: the keys on caption, labels and dots. P1351's picture
+                         "82b5e8b8a753c0bbdaee9e9606c4fd3d94e60288bd4e789b0f49a545d00d347d")  # P2111: the walk built again (d53c12ea before it: the board's SCL and SDA moved to D11 and MISO). P1450 L4: the default maker draws the dashed "no top view" mark, not a pictogram (the old pin: 6731af0a, P1464). P1464: data-pin on each pin dot, no other change (the goldens read with it removed equal the old ones); seen in Chrome by spark-main on 2026-11-30: step 4 one dot at 24b.g, step 9 nothing at 18b.g, step 10 R1 whole. Before it, P1404: the keys on caption, labels and dots. P1351's picture
 
     def test_each_jumper_s_step_is_at_its_pill_and_the_dashed_wires_are_dotted(self):
         # (2) the rough view places nothing: each step at its pill's cell, as the scene placed it
@@ -172,7 +172,7 @@ class TheSceneTest(unittest.TestCase):
             step = str(jumper.jumper.step)
             with self.subTest(step=step):
                 self.assertEqual(rows[v - grid.low[1]][u - grid.low[0]:u - grid.low[0] + len(step)], step)
-        self.assertEqual(sorted(jumper.jumper.step for jumper in self.scene.jumpers if jumper.path.fallback), [7, 10, 11])
+        self.assertEqual(sorted(jumper.jumper.step for jumper in self.scene.jumpers if jumper.path.fallback), [6, 7, 11, 12])
         for jumper in self.scene.jumpers:
             # each wire alone, so no other wire covers it: its characters are those of its own runs and bends
             alone = rough_text(self.scene._replace(jumpers=(jumper,))).split("\n")
@@ -186,7 +186,7 @@ class TheSceneTest(unittest.TestCase):
         layout = self.scene.layout
         self.assertEqual([part.part.id for part in self.scene.parts], [part.id for part in layout.parts])
         self.assertEqual([jumper.jumper for jumper in self.scene.jumpers], list(layout.jumpers))
-        self.assertEqual(self.scene.wire_notes(), ["wires 7, 10 and 11 bend more than 4 times to go around the parts "
+        self.assertEqual(self.scene.wire_notes(), ["wires 6, 7, 11 and 12 bend more than 4 times to go around the parts "
                                                    "and are drawn dashed"])
 
 
@@ -203,7 +203,7 @@ class TheSceneTest(unittest.TestCase):
         self.assertEqual(set(states), {"used", "free"})
         self.assertEqual(rows[-3:], ["DFRobot FireBeetle 2 ESP32-C6: pads, row side and USB end not verified.",
                                      "MH-ET LIVE 2.9 Inch E-paper Module: pads and header side not verified.",
-                                     "wires 7, 10 and 11 bend more than 4 times to go around the parts and are drawn dashed"])
+                                     "wires 6, 7, 11 and 12 bend more than 4 times to go around the parts and are drawn dashed"])
         for part in self.scene.parts:
             pins = {grid.cell(hole.x, hole.y) for hole in part.part.holes.values()}
             for label in part.labels:
