@@ -8,14 +8,14 @@
  {
   "file": "tools/board.py",
   "name": "P2112: the saved read's age is not said when nothing was spent (TheSavedBoardTest a list after a status)",
-  "find": "if not spent and _from_saved(reader):",
-  "replace": "if False and _from_saved(reader):"
+  "find": "    elif from_saved:\n",
+  "replace": "    elif False:\n"
  },
  {
   "file": "tools/board.py",
   "name": "P2112: the cost line goes to stdout, into the JSON (TheSavedBoardTest the json alone)",
-  "find": "with contextlib.redirect_stdout(sys.stderr):\n            _say_cost",
-  "replace": "if True:\n            _say_cost"
+  "find": "_say_cost(spent, reader, file=sys.stderr)",
+  "replace": "_say_cost(spent, reader)"
  },
  {
   "file": "tools/board.py",

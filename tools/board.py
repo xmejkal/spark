@@ -32,7 +32,6 @@ is missing or did not pass; neither says that a phase works.
 """
 
 import argparse
-import contextlib
 import datetime as dt
 import json
 import os
@@ -856,13 +855,11 @@ STATUS_HELP = ("print the state of both boards: the gate's verdict, the cards in
                "other. The missing-close '!' line moves above 'next:' when the view shows. "
                "With under 10 GB free in the temp folder's disk, a last line "
                "'disk: low — …' says so. It always exits 0, since a session start must never fail")
-LIST_HELP = ("print every card of both boards as JSON, {\"spark\": [...], \"bin\": [...]}, each with its status, slice, "
-             "milestone, waiting on, waiting since, labels, parent and content (number, title, repo, created, closed, "
-             "state_reason; no body: read it through REST), through the saved read when there is one (up to 120 s old, "
-             "SPARK_BOARD_READ_SECONDS), so it costs no GraphQL points while that read is fresh (P2112). Stdout holds "
-             "the JSON and nothing else; the cost line and the age of a saved read go to stderr. A spark board read in "
-             "part or not at all is could-not-run on stderr, with exit 1 and no JSON. The bin's board read in part, or "
-             "with no Status on any card, is left out with its reason on stderr. --json is accepted and changes nothing")
+LIST_HELP = ("print every card of both boards as {\"spark\": [cards], \"bin\": [cards]}, the key naming the board. A card has its "
+             "status, slice, milestone, waiting on, waiting since, labels, parent and content (number, title, repo, "
+             "created, closed, state_reason), without the body: read a body through REST. JSON alone on stdout; the cost "
+             "and the saved read's age go to stderr. It uses the saved read, so it costs no GraphQL points while that is "
+             "fresh (P2112). --json is accepted and changes nothing")
 CLOSE_HELP = ("post the day's one status update to spark's board: the line, then what is in flight and what waits on the "
               "PO; a card in flight that waits on him carries the mark '(waits on the PO)'. It is at risk when the gate "
               "finds a problem or a wait is older than three days, else on track. It is at risk too when more cards "
@@ -901,15 +898,17 @@ def _from_saved(reader):
     return "spark's board from the saved read, %d s old" % reader.age(SPARK_NUMBER) if reader.saved(SPARK_NUMBER) else None
 
 
-def _say_cost(spent, reader):
+def _say_cost(spent, reader, file=None):
     """
-    Print the cost line of what this run asked GitHub (P1987); nothing when no answer carried a cost. When spark's board
-    came from the saved read, the line says so with its age (P2031).
+    Print the cost line of what this run asked GitHub (P1987) to `file` (default: stdout); when spark's board came from
+    the saved read, the line says so with its age (P2031), and with no cost at all that is the whole line (P2112).
     """
     age = reader.age(SPARK_NUMBER)
     from_saved = _from_saved(reader)
     if spent:
-        print(check_backlog.cost_line(spent, "board") + ("; " + from_saved if from_saved else ""))
+        print(check_backlog.cost_line(spent, "board") + ("; " + from_saved if from_saved else ""), file=file)
+    elif from_saved:
+        print("board: " + from_saved, file=file)
     board_read.log_read(spent, saved_s=age)
 
 
@@ -940,10 +939,7 @@ def _list_main():
         print("board: %s — %s" % (COULD_NOT_RUN, unlisted), file=sys.stderr)
         return 1
     finally:
-        with contextlib.redirect_stdout(sys.stderr):
-            _say_cost(spent, reader)
-            if not spent and _from_saved(reader):
-                print("board: " + _from_saved(reader))
+        _say_cost(spent, reader, file=sys.stderr)
     print(json.dumps(cards))
     return 0
 

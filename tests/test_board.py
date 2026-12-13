@@ -1609,7 +1609,7 @@ class TheHelpTest(unittest.TestCase):
 
     def test_the_top_help_names_both_verbs_with_what_they_do(self):
         self.assert_says(self.help_of(), ("both boards", "status print the state of both boards",
-                                          "list print every card of both boards as JSON",
+                                          "list print every card of both boards as {",
                                           "close post the day's one status update to spark's board"))
 
 
