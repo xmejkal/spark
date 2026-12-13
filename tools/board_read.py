@@ -8,6 +8,10 @@ caller can say what a read spent; every GraphQL read of the board tools is asked
 two callers. Each run of either appends one line to the read log (log_read(), P2031), so a later look can say who spends
 the points.
 
+The seam is BacklogReader's one shape (P2031): board(number), projects(), item(item_id), saved(number), age(number),
+fresh() and drop(). GhBacklogReader asks gh. SavedBacklogReader wraps it and keeps each whole board in the store for
+SPARK_BOARD_READ_SECONDS (120; 0 is off); only board.py uses it, and the push gate reads fresh (W6).
+
     from board_read import read_board, to_items, unread
     project = read_board(2, ask)            # ask(*gh_args) -> the answer as JSON; spent=[] collects the costs
     cards, short = to_items(project), unread("the spark board", project)

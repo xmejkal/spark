@@ -23,7 +23,8 @@ one GraphQL query per 100 items, 1 point a page, each task's parent story in the
 or nothing is judged (P168): a board whose pages held fewer items than it holds, or whose items held no issue, is
 could-not-run with the numbers — spark's as the gate's one line, the bin's as its unread line. A draft or a pull
 request on a board is no card. What the read cost is said in one line (COST_LINE) on every run that asked GitHub (P1987,
-the card's words: the points of every run; it replaces P811's quiet rule). Where a card stands is one
+the card's words: the points of every run; it replaces P811's quiet rule), and appended as one line to the read log in the
+store (board_read.log_read, P2031). The gate always reads fresh: board.py's saved read is never its reader (W6). Where a card stands is one
 rule for both readers, stage_of() (P167): a Status among KNOWN is its stage, a card with no Status is in Idea and said in
 one line, a Status the gate does not know is could-not-run naming the card and the stage, and a board with no Status on
 any card is could-not-run naming the shape — spark's; the bin's in that shape is set aside like one read in part.
@@ -525,7 +526,9 @@ exit codes:
      read in part or its items held no issue, a card is in a stage the gate does not know, or no card
      has a Status — said with its cause, and the limits were not checked. A partial look (the bin's
      board unread, or read in part) is said with its cause too, and so are cards with no Status. What
-     the read cost is said on every run that asked GitHub, in GraphQL points (P1987).
+     the read cost is said on every run that asked GitHub, in GraphQL points (P1987). The gate always reads
+     both boards fresh and never uses board.py's saved read (W6). Each run appends one line to
+     $SPARK_HOME/board-reads.jsonl.
   1  a problem, each named on a line of its own — or no project titled "spark" under %(owner)s.
   2  an argument the gate does not take.
   With --tag: 0 the tag may go; 1 it waits: refused, or the board could not be read (could-not-run).

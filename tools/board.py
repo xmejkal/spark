@@ -13,7 +13,9 @@ shared with everything else), REST for pull requests. The working days come from
 being offline costs the status, never the session: every call gives up after STATUS_TIMEOUT seconds. It writes only
 the day-close and a card's move. A move checks the gate's limits on a copy of the board first (move_problems()), and
 writes the Status, and Waiting on and Waiting since with --waiting-on, only when no new sentence of the gate names the
-card. A move reads no inflow. Every verb ends with one line of what its reads cost in GraphQL points, "board: the board
+card. A move reads no inflow. The status, the close and a move's limit check read the boards through a saved read, kept in
+the store for SPARK_BOARD_READ_SECONDS seconds (120; 0 is off) and ended by a move that wrote or a close that posted
+(board_read.SavedBacklogReader, P2031); a move reads its own card fresh. Every verb ends with one line of what its reads cost in GraphQL points, "board: the board
 read cost N GraphQL points in C calls; R of L left this hour" (check_backlog.cost_line, P1987).
 
 The status and the close also print two lines (P1020): the inflow, "filed in 7 days: N, closed: M", from one more
@@ -859,7 +861,7 @@ CLOSE_HELP = ("post the day's one status update to spark's board: the line, then
               "those two lines (see status), then 'stamped <Prague time>', the time it was written (tools/now.py). It "
               "refuses a day already closed (exit 1), and exits 1 with could-not-run when the boards could not be read "
               "or a card is in a stage the gate does not know, or the inflow or the last retro could not be read. "
-              "The status, the close and the move end with a line of what their reads cost in GraphQL points (P1987)")
+              "The status, the close and the move end with a line of what their reads cost in GraphQL points (P1987), and say when spark's board came from the saved read: it is kept 120 s (SPARK_BOARD_READ_SECONDS, 0 for off), and a close that posted ends it")
 MOVE_HELP = ("move a card of spark's board to a stage (P1021). It checks the gate's limits on a copy of the board first: "
              "a gate sentence that is new after the move and names the card refuses the move (exit 1), with each "
              "sentence, and nothing is written. A limit that other cards broke before the move refuses nothing. Else it "
@@ -868,7 +870,7 @@ MOVE_HELP = ("move a card of spark's board to a stage (P1021). It checks the gat
              "move to Done clears both after its Status. A card that is not on spark's board, or a WHO that is no "
              "option of Waiting on, is refused (exit 1). A board it could not read, the bin's board read in part, a "
              "field or a Status option the board lacks, or a write that failed is could-not-run (exit 1), and a failed "
-             "write says what was written. It reads no inflow, and ends with a line of what its reads cost in GraphQL points. A card already in that stage gets no Status write, in case a write of the same Status resets its days in the stage. A stage that is not one of the seven, or --waiting-on with Done, exits 2")
+             "write says what was written. It reads no inflow, and ends with a line of what its reads cost in GraphQL points. It checks the limits on a saved read of the boards when there is one (up to 120 s old, SPARK_BOARD_READ_SECONDS), reads its own card fresh, and a move that wrote ends the saved read. A card already in that stage gets no Status write, in case a write of the same Status resets its days in the stage. A stage that is not one of the seven, or --waiting-on with Done, exits 2")
 
 
 def _move_main(args, ask):
