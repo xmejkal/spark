@@ -5,7 +5,7 @@ Card: [P671 #899](https://github.com/xmejkal/spark/issues/899). The plan council
 | # | claim | source | status | evidence / where it went |
 | --- | --- | --- | --- | --- |
 | 1 | `init_project.py --replies <missing>` exits 2 with no line, because `project_init.py` loads the file inside `run` | plan refuter (A1) | acted | `_name` returns `refused_answer`; a test in `test_init_project.py` |
-| 2 | `_guarded_result` already holds the refusal form for EACCES (`cli.py:241`): reuse it for the builder, not a new form | plan lens | acted | the builder gets its own `try` in `_guarded_result` and says `_refusal_line`; the lock docstring and the patterns paragraph that P1909 changed are untouched |
+| 2 | `_guarded_result` already holds the refusal form for EACCES (`cli.py:241`): reuse it for the builder, not a new form | plan lens | acted | the builder gets its own `try` in `_guarded_result` and says `refusal_line`; the lock docstring and the patterns paragraph that P1909 changed are untouched |
 | 3 | PR 1 and PR 2 both edit the stderr section of `agents.md` | plan lens | acted | PR 1 writes the sentence for a refusal before the run; PR 2 adds the note to it and merges after PR 1 |
 | 4 | `research.py --replies <missing> --json` already prints the line on stderr, so the text-only claim is wrong | plan refuter | acted | `test_research.py` now asserts the line on stderr and an empty stdout; research's own copy of the line is deleted |
 | 5 | the needs_person Next line must not say "then Claude runs it": the step is the person's | plan lens | acted | `PERSON_FIRST_MESSAGE = " you first, as its why says."` |
@@ -15,7 +15,10 @@ Card: [P671 #899](https://github.com/xmejkal/spark/issues/899). The plan council
 | 9 | the doc budgets are full (agents.md, json.md, patterns-and-names.md) | plan lens | acted | edited in place; `check_docs.py` passes |
 | 10 | `ToolError` is not a SparkError and is raised inside `run`; MCP `isError` turns false for the pin refusals | plan refuter | raised | PR 2 note (not checked in PR 1), on this card's open PR 2 (#899) |
 | 11 | `agents.md:131` and `:141` ("answer 2 instead of crashing") should change | plan lens 4 | rejected | they are about an input that cannot be loaded, and stay true |
-| 12 | `research.py --replies <missing> --json` "text mode only" | plan lens | rejected | reproduced on stderr in both modes |
+| 12 | `research.py --replies <missing> --json` "text mode only" | plan lens | rejected | reproduced on main: on stdout in text, on stderr with `--json`; after PR 1 the core says it on stderr in both |
 | 13 | `init_project.py --replies <missing>` says the raw sentence only, with no code or fix, though the docs say the fix | review lens | acted | its line is the core's form, `<sentence> (bad_argument); fix: <fix>`; the test asserts one line with both |
 | 14 | the needs_person test asserted the constant against its own literal | review lens | acted | the test asserts the literal line in the text view |
 | 15 | the early return added an empty `added` to the line | review lens | acted | the line alone |
+| 16 | init's line shows the real home path while its envelope masks it, and copies the core's line by hand | review refuter | acted | `refusal_line` moved to `core/errors.py`, public; the core and init call it, and the run's Privacy masks it |
+| 17 | init's text mode and a replies file that is not JSON have no test | review refuter | acted | the init test runs both files in text and `--json` |
+| 18 | the agents.md sentence named every refusal before the run, but an argparse refusal says nothing on stderr with `--json` | review refuter | acted | the sentence names the replies file and the lock |

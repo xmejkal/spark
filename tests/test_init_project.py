@@ -1353,12 +1353,17 @@ class AMissingRepliesFileIsRefusedWithItsLineTest(unittest.TestCase):
 
     def test_it_says_the_file_and_the_code_on_stderr(self):
         root = a_project()
-        missing = root / "none.json"
-        out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = init_project.main(["--project", str(root), "--replies", str(missing), "--json"])
-        self.assertEqual((code, json.loads(out.getvalue())["unchecked"][0]["code"], err.getvalue().count("\n"), str(missing) in err.getvalue(), "(bad_argument); fix: " in err.getvalue()),
-                         (2, "bad_argument", 1, True, True), err.getvalue())
+        unreadable = root / "broken.json"
+        unreadable.write_text("not json")
+        for replies in (root / "none.json", unreadable):
+            for flags in ([], ["--json"]):
+                out, err = io.StringIO(), io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                    code = init_project.main(["--project", str(root), "--replies", str(replies)] + flags)
+                said = err.getvalue()
+                self.assertEqual((code, said.count("\n"), replies.name in said, "(bad_argument); fix: " in said), (2, 1, True, True), (flags, said))
+                if flags:
+                    self.assertEqual(json.loads(out.getvalue())["unchecked"][0]["code"], "bad_argument")
 
 # --- end MVP ---
 

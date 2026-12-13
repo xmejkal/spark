@@ -110,9 +110,7 @@ class JsonDocument:
     def render(result, tool, op):
         return "" if result.data is None else json.dumps(result.data, indent=2)
 
-    @staticmethod
-    def render_bad_argument(result, tool, op):
-        return None
+    render_bad_argument = staticmethod(FlatJsonLine.render_bad_argument)
 
 
 # --- MVP ---
