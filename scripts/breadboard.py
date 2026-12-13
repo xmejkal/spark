@@ -41,7 +41,7 @@ wiring-record.json, which it keeps beside the sheet):
 It reads the built circuit (dist/board/circuit.json), the same file every check reads, so the sheet is the board that
 was built. A circuit from a failed build, or from another requirements file, is refused: build again.
 
-Exit 0: the sheet was written; 2: it could not be (nothing built, a stale or failed build, a file it cannot write, or a point that joins ground and power, or two power rails).
+Exit 0: the sheet was written; 2: it could not be (nothing built, a stale or failed build, a file it cannot write, or a point that joins ground to power, or one power rail to another).
 """
 
 import argparse
@@ -65,7 +65,7 @@ def main(argv=None):
     try:
         written = write(requirements, out)
     except REFUSALS as stopped:  # each has a code (refusal_code), library-only until an Operation writes JSON
-        print("breadboard.py: could not run — %s%s" % (stopped, "\n  fix: %s" % stopped.fix if getattr(stopped, "fix", None) and stopped.fix not in str(stopped) else ""), file=sys.stderr)  # a fix: the layout record's (P1237 L3)
+        print("breadboard.py: could not run — %s%s" % (stopped, "\n  fix: %s" % stopped.fix if getattr(stopped, "fix", None) and stopped.fix not in str(stopped) else ""), file=sys.stderr)  # a fix: the layout record's (P1237 L3); one the message already holds is not repeated (P1897)
         return EXIT_COULD_NOT_RUN
     print(written.sheet.read_text(), end="")
     print("wrote %s" % written.sheet, file=sys.stderr)

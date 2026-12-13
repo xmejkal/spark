@@ -139,6 +139,11 @@ def is_ground(end):
     return power_rails.net_name_for_rail(end.power_rail) in power_rails.GROUND_NETS
 
 
+def net_of(end):
+    """The net an end's rail names (`power_rails.net_name_for_rail`)."""
+    return power_rails.net_name_for_rail(end.power_rail)
+
+
 def refuse_shorted_rails(ends):
     """Raise a SparkError naming both ends, and what to do next, when one point would short two supplies: an end on
     a ground rail and an end on another rail (`power_joined_to_ground`), or ends on two power rails that name two nets
@@ -157,11 +162,6 @@ def refuse_shorted_rails(ends):
                          powered[0].words, powered[0].power_rail, others[0].words, others[0].power_rail,
                          " and others" if len({net_of(end) for end in powered}) > 2 else "", breadboard_codes.POWER_RAILS_JOINED.fix,
                          code=breadboard_codes.POWER_RAILS_JOINED)
-
-
-def net_of(end):
-    """The net an end's rail names (`power_rails.net_name_for_rail`)."""
-    return power_rails.net_name_for_rail(end.power_rail)
 
 
 def role_of(ends):

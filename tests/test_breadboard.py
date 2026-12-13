@@ -127,7 +127,7 @@ class TheTwoPowerRailsCliTest(unittest.TestCase):
                          "breadboard.py: could not run — one point joins two power rails: JST PH 2-pin power inlet VCC (5v rail) "
                          "and L9110S dual motor driver module VCC (motor rail). Wired as one point, they short together: set "
                          "parts[].rails in requirements.json for the wrong pin, or give both pins one rail name if they are one "
-                         "supply\n")
+                         "supply, then build again\n")
         self.assertFalse((project / "breadboard.md").exists())
 
 

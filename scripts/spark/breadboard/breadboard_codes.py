@@ -93,7 +93,7 @@ CODES[POWER_JOINED_TO_GROUND] = POWER_JOINED_TO_GROUND.meaning
 POWER_RAILS_JOINED = Code(
     "power_rails_joined", "one point of the circuit joins pins on two power rails that name two nets: wired as one point, "
     "they short together", "set parts[].rails in requirements.json for the wrong pin, or give both pins one rail name if they "
-    "are one supply")
+    "are one supply, then build again")
 CODES[POWER_RAILS_JOINED] = POWER_RAILS_JOINED.meaning
 #: A jumper whose path the router finds none for (P1513, `wire_routing.NO_WAY`): the sheet does not draw it, so the plan says so
 #: as a problem, and an edit that makes one is refused (P1617). The code's fix is the one for a jumper with no part named.

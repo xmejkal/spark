@@ -348,7 +348,7 @@ class ThePointRoleTest(unittest.TestCase):
         self.assertEqual(str(stopped.exception),
                          "one point joins two power rails: %s (logic rail) and %s (5v rail). Wired as one "
                          "point, they short together: set parts[].rails in requirements.json for the wrong pin, or give "
-                         "both pins one rail name if they are one supply" % (ends["board 3V3"].words, on_5v.words))
+                         "both pins one rail name if they are one supply, then build again" % (ends["board 3V3"].words, on_5v.words))
         with self.assertRaises(SparkError) as stopped:
             role_of([ends["board 3V3"], ends["board GND"], on_5v])
         self.assertEqual(stopped.exception.code, "power_joined_to_ground")
@@ -364,6 +364,12 @@ class ThePointRoleTest(unittest.TestCase):
         self.assertEqual(role_of([ends["board 3V3"], ends["e-paper VCC"]._replace(power_rail="v33")]), "power")
         self.assertEqual(role_of([ends["board 3V3"]._replace(power_rail="5V"), ends["e-paper VCC"]._replace(power_rail="5v")]),
                          "power")
+
+    def test_a_power_end_beside_an_end_on_no_rail_is_power_and_a_ground_end_counts_in_any_place(self):
+        # the PR review: an empty rail is no second power rail, and the ground end need not come first
+        _, ends = epaper_ends()
+        self.assertEqual(role_of([ends["board 3V3"], ends["e-paper VCC"]._replace(power_rail="")]), "power")
+        self.assertEqual(role_of([pin("Btn", "A"), ends["board GND"]]), "ground")
 
     def test_a_rail_named_gnd_is_ground_as_the_generator_reads_it(self):
         _, ends = epaper_ends()
