@@ -112,6 +112,18 @@ class ChipsAreStagedAndCompiledTest(unittest.TestCase):
         self.assertEqual((staged, problems), ({"probe": "compiled"}, []))
         self.assertNotEqual((root / "sim2" / "chips" / "probe.chip.wasm").read_bytes(), b"old", "a stale binary is recompiled")
 
+    def test_the_chip_compiler_gets_only_the_child_variables_P1784(self):
+        root, chip = a_project()
+        script = root / "env-wokwi-cli"
+        script.write_text('#!/bin/sh\nenv | cut -d= -f1 > "$5"\n')
+        script.chmod(0o755)
+        with mock.patch.dict(os.environ, SPARK_MCP_TOKEN="t"):
+            staged, _ = sim_project.stage_chips([(chip, "probe")], root / "sim", compiler=str(script))
+        names = (chip / "probe.chip.wasm").read_text().split()
+        self.assertEqual(staged, {"probe": "compiled"})
+        self.assertIn("PATH", names)
+        self.assertNotIn("SPARK_MCP_TOKEN", names)
+
     def test_no_compiler_is_could_not_run_with_the_install_hint(self):
         # Both halves patched: with only find_wokwi_cli, simulator_problem asked the machine's own tools list, so this
         # passed where wokwi-cli is installed and failed under a scratch HOME (the re-check). The list's sentence has
