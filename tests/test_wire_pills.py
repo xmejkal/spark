@@ -135,21 +135,24 @@ class TheLabelsLieInsideTheOutlineTest(unittest.TestCase):
 
     def test_the_gnd_pill_lies_inside_on_the_led_sheet(self):
         # the PO's LED sheet: on main after P2029, pill 7 stood turned below the board, from y 201.7 to 261.3
-        scene = planned_layout.SCENE_MAKER.make(planned("button-light-xiao"))
+        scene = planned_layout.scene_maker_for("rail-crossing").make(planned("button-light-xiao"))  # the sheet's routing
         pill = next(jumper.pill for jumper in scene.jumpers if jumper.pill.step == 7)
         self.assertEqual((pill.words, pill.free, pill.turned), ("GND to - rail", True, False))
         self.assertLessEqual(pill.box().bottom, scene.marks.box().bottom)
 
     def test_every_pill_and_caption_lies_inside_after_a_move_of_pin_a(self):
-        project = copied("button-light-xiao")
-        self.assertEqual(edit_pin_a(project, "9b.f"), 0)
-        data = shown(project)
-        left, top, width, height = data["surface"]["outline"]
-        outline, root = (left, top, left + width, top + height), ElementTree.fromstring(data["svg"])
-        for group in root.findall(".//svg:g[@class='wire']", NS):
-            self.assertInside(pill_box(pill_of(group)), outline, group.get("data-step"))
-        for words, caption in captions(root).items():
-            self.assertInside(caption_box(caption), outline, words)
+        # 9b.f: pill 5 would lie off the left edge (the plan refuter's R2); 11b.f: the button's caption would lie outside
+        for hole in ("9b.f", "11b.f"):
+            with self.subTest(hole):
+                project = copied("button-light-xiao")
+                self.assertEqual(edit_pin_a(project, hole), 0)
+                data = shown(project)
+                left, top, width, height = data["surface"]["outline"]
+                outline, root = (left, top, left + width, top + height), ElementTree.fromstring(data["svg"])
+                for group in root.findall(".//svg:g[@class='wire']", NS):
+                    self.assertInside(pill_box(pill_of(group)), outline, group.get("data-step"))
+                for words, caption in captions(root).items():
+                    self.assertInside(caption_box(caption), outline, words)
 
 
 class TheCaptionInsideTheOutlineTest(unittest.TestCase):
@@ -167,17 +170,6 @@ class TheCaptionInsideTheOutlineTest(unittest.TestCase):
         free = part_captions.PartCaption(self.Seven(), 9.6).place([part], [body], [])["LED"].box()
         bounded = part_captions.PartCaption(self.Seven(), 9.6).place([part], [body], [], Box(0, 100, 300, 300))["LED"].box()
         self.assertEqual((free.bottom < body.top, bounded.top > body.bottom), (True, True))
-
-    def test_the_scene_maker_gives_the_captions_the_board_s_outline(self):
-        layout, given = planned("button-light-xiao"), []
-        real = part_captions.PartCaption.place
-
-        def spy(self, parts, bodies, taken, bounds=None):
-            given.append(bounds)
-            return real(self, parts, bodies, taken, bounds)
-        with mock.patch.object(part_captions.PartCaption, "place", spy):
-            scene = planned_layout.SCENE_MAKER.make(layout)
-        self.assertEqual(given, [scene.marks.box()])
 
 
 CaptionedPart = collections.namedtuple("CaptionedPart", "id record")

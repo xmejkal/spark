@@ -25,7 +25,7 @@
  },
  {
   "file": "scripts/spark/breadboard/breadboard_scene.py",
-  "name": "P2039: the maker passes the captions no bounds (test_wire_pills: the scene maker gives the captions the board's outline)",
+  "name": "P2039: the maker passes the captions no bounds (test_wire_pills: every pill and caption lies inside after a move of pin A, at 11b.f)",
   "find": "wire_boxes(layout.jumpers, paths, pills), bounds)",
   "replace": "wire_boxes(layout.jumpers, paths, pills), None)"
  },
