@@ -4,7 +4,13 @@ The one reader of the GitHub Projects boards (P811), shared by the pre-push gate
 day-close (board.py). It asks GitHub's GraphQL API for what the limits and the status need and nothing more: one query
 per 100 items of a board, page after page until the whole board is read (P168), each field by its name. A page costs 1
 point of the 5,000 an hour that GitHub allows the account, and every answer carries what it cost (rateLimit), so a
-caller can say what a read spent; every GraphQL read of the board tools is asked through asked(), so each says its cost (P1987). Stdlib only; it imports neither of its two callers.
+caller can say what a read spent; every GraphQL read of the board tools is asked through asked(), so each says its cost (P1987). It imports neither of its
+two callers. Each run of either appends one line to the read log (log_read(), P2031), so a later look can say who spends
+the points.
+
+The seam is BacklogReader's one shape (P2031): board(number), projects(), item(item_id), saved(number), age(number),
+fresh() and drop(). GhBacklogReader asks gh. SavedBacklogReader wraps it and keeps each whole board in the store for
+SPARK_BOARD_READ_SECONDS (120; 0 is off) in cache_home(), $XDG_CACHE_HOME/spark or ~/.cache/spark; only board.py uses it, and the push gate reads fresh (W6).
 
     from board_read import read_board, to_items, unread
     project = read_board(2, ask)            # ask(*gh_args) -> the answer as JSON; spent=[] collects the costs
@@ -14,7 +20,18 @@ Every failure to read — gh missing, refused, timed out, an answer that is no J
 error, Unreadable, whose message is the cause as a could-not-run line says it (cause()).
 """
 
+import json
+import os
 import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Protocol
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+from now import stamp_now  # noqa: E402
+from spark.records import store  # noqa: E402
 
 OWNER = "xmejkal"
 #: How a board read in part is said: "holds 12 items, 10 were read" (unread()).
@@ -29,23 +46,36 @@ MOST_PAGES = 50
 RATE = "rateLimit{cost remaining limit}"
 #: The projects of OWNER by title: the gate finds its boards by their titles, not their numbers.
 PROJECTS = "query($login:String!){%s user(login:$login){projectsV2(first:100){nodes{number title}}}}" % RATE
+#: What a board item's node asks (QUERY's items, ITEM_QUERY's one item): the item's id, its issue and the four fields.
+NODE = """id content{... on Issue{number title createdAt closed stateReason body repository{name} labels(first:10){nodes{name}} parent{number closed} milestone{title}}}
+  status:fieldValueByName(name:"Status"){... on ProjectV2ItemFieldSingleSelectValue{name updatedAt}}
+  slice:fieldValueByName(name:"Slice"){... on ProjectV2ItemFieldSingleSelectValue{name}}
+  waitingOn:fieldValueByName(name:"Waiting on"){... on ProjectV2ItemFieldSingleSelectValue{name}}
+  waitingSince:fieldValueByName(name:"Waiting since"){... on ProjectV2ItemFieldDateValue{date}}"""
 #: One page of a board (P168, P811): the project's id and status updates (board.py's close posts to the id and reads its
 #: day-closes from the updates), and 100 items, each with its board item's id (board.py's move writes through it, P1021)
 #: and an issue's number, title, body, when it was filed, whether it closed and why (createdAt closed stateReason, P1838; P1837 reads them too), repository, labels, parent story and milestone title (P2069), and the four fields the limits and the status read, each asked by its name — a renamed field answers null, which is
 #: a card with no Status (check_backlog.no_status_on). A draft or a pull request answers an empty content.
 QUERY = """query($login:String!,$number:Int!,$after:String){%s user(login:$login){projectV2(number:$number){id
- items(first:100,after:$after){totalCount pageInfo{hasNextPage endCursor} nodes{id content{... on Issue{number title createdAt closed stateReason body repository{name} labels(first:10){nodes{name}} parent{number closed} milestone{title}}}
-  status:fieldValueByName(name:"Status"){... on ProjectV2ItemFieldSingleSelectValue{name updatedAt}}
-  slice:fieldValueByName(name:"Slice"){... on ProjectV2ItemFieldSingleSelectValue{name}}
-  waitingOn:fieldValueByName(name:"Waiting on"){... on ProjectV2ItemFieldSingleSelectValue{name}}
-  waitingSince:fieldValueByName(name:"Waiting since"){... on ProjectV2ItemFieldDateValue{date}}}}
- statusUpdates(first:20,orderBy:{field:CREATED_AT,direction:DESC}){nodes{startDate status body}}}}}""" % RATE
+ items(first:100,after:$after){totalCount pageInfo{hasNextPage endCursor} nodes{%s}}
+ statusUpdates(first:20,orderBy:{field:CREATED_AT,direction:DESC}){nodes{startDate status body}}}}}""" % (RATE, NODE)
+#: One board item by its node id (P2031): a move reads its own card fresh with it, for 1 point.
+ITEM_QUERY = "query($id:ID!){%s node(id:$id){... on ProjectV2Item{%s}}}" % (RATE, NODE)
 #: Each field of QUERY's nodes and the key a card carries it under (the shape check_backlog reads), with the key of its
 #: value.
 FIELDS = (("status", "status", "name"), ("slice", "slice", "name"), ("waitingOn", "waiting on", "name"),
           ("waitingSince", "waiting since", "date"))
 #: What a read could not use: a missing gh, a refusal, a timeout, an answer that was no JSON or not the board's shape.
 FAILURES = (OSError, subprocess.SubprocessError, RuntimeError, ValueError, KeyError, TypeError, AttributeError)
+
+
+#: The saved read (P2031): its folder in the store, the setting (environment) that gives its life in seconds, 0 for off,
+#: and its default.
+FOLDER = "saved-board-read"
+SETTING = "SPARK_BOARD_READ_SECONDS"
+DEFAULT_SECONDS = 120
+#: The read log's file name in the cache folder (P2031): one JSON line per run that asked GitHub.
+READ_LOG = "board-reads.jsonl"
 
 
 class Unreadable(RuntimeError):
@@ -91,6 +121,34 @@ def asked(ask, spent, *args):
     if spent is not None and isinstance(data, dict) and data.get("rateLimit"):
         spent.append(data["rateLimit"])
     return data
+
+
+def cache_home():
+    """
+    The folder of the saved read and the read log (P2031): $XDG_CACHE_HOME/spark, else ~/.cache/spark. Not the store,
+    which a sync commits to git every few minutes. Read at call time, so a test points it at scratch (tests/suite_temp.py).
+    """
+    return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "spark"
+
+
+def log_read(spent, path=None, argv=None, saved_s=None):
+    """
+    Append one line to the read log `path` (default: READ_LOG in cache_home(), P2031): when (the Prague time), the command line, the parent process's id,
+    the points spent and the calls asked. Nothing when `spent` is empty. A log that cannot be written is swallowed: it
+    never stops a push or a session start. `saved_s` is the age of a saved read that answered, else None.
+    """
+    if not spent:
+        return
+    line = {"at": stamp_now(), "argv": list(sys.argv if argv is None else argv), "ppid": os.getppid(),
+            "points": sum(each["cost"] for each in spent), "calls": len(spent), "saved_s": saved_s}
+    try:
+        target = Path(path or cache_home() / READ_LOG)
+        target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        descriptor = os.open(target, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        with os.fdopen(descriptor, "w") as log:
+            log.write(json.dumps(line) + "\n")
+    except OSError:
+        pass
 
 
 def projects(ask, spent=None):
@@ -177,3 +235,157 @@ def unread(subject, project):
     if nodes and not to_items(project):
         return "%s %s" % (subject, NO_CARDS % read)
     return None
+
+
+class BacklogReader(Protocol):
+    """
+    The seam every board read goes through (P2031), and its two members' one shape. `board(number)` is read_board's project,
+    `projects()` is {title: number}, `item(item_id)` is one board item read fresh. `saved(number)` says whether this run's
+    board came from the saved read, `age(number)` how old in whole seconds, `fresh()` is a reader that never serves a
+    saved read, and `drop()` ends the saved reads after a write.
+    """
+
+    def board(self, number): ...
+
+    def projects(self): ...
+
+    def item(self, item_id): ...
+
+    def saved(self, number): ...
+
+    def age(self, number): ...
+
+    def fresh(self): ...
+
+    def drop(self): ...
+
+
+class GhBacklogReader(BacklogReader):
+    """
+    The BacklogReader that asks GitHub through `ask`, the costs added to `spent`; it never saves, so `saved()` is False,
+    `age()` is None, `fresh()` is itself and `drop()` does nothing. SavedBacklogReader wraps it.
+    """
+
+    def __init__(self, ask, spent=None):
+        self.ask, self.spent = ask, spent
+
+    def board(self, number):
+        return read_board(number, self.ask, self.spent)
+
+    def projects(self):
+        return projects(self.ask, self.spent)
+
+    def item(self, item_id):
+        """The board item `item_id` as a node of QUERY's items (None when GitHub knows none), 1 point."""
+        return asked(self.ask, self.spent, "-f", "query=" + ITEM_QUERY, "-f", "id=" + item_id)["node"]
+
+    def saved(self, number):
+        return False
+
+    def age(self, number):
+        return None
+
+    def fresh(self):
+        return self
+
+    def drop(self):
+        """Nothing is saved, so nothing is dropped."""
+
+
+class SavedBacklogReader(BacklogReader):
+    """
+    A BacklogReader that keeps each whole board read in cache_home() for `seconds` and serves it to the next run (P2031),
+    so a session start and a move do not each pay for the board. It wraps `inner`, which reads what is not saved.
+    A saved read is stale, and read fresh, when it is `seconds` old or older, or when it started at or before the last
+    drop(): a write through board.py. Only board() is saved; projects() and item() always reach `inner`. Never the
+    push gate's reader: the gate reads fresh (W6).
+    """
+
+    def __init__(self, inner, folder, seconds, clock=time.time):
+        self.inner, self.folder, self.seconds, self.clock = inner, Path(folder), seconds, clock
+        self._ages = {}  # the boards this run was served, by number, each its age in whole seconds
+
+    @classmethod
+    def from_setting(cls, inner, environ=os.environ):
+        """The reader with the life that SETTING gives (a whole number of seconds): unset DEFAULT_SECONDS; not a number or below 0 is 0, off."""
+        try:
+            seconds = max(0, int(environ.get(SETTING, DEFAULT_SECONDS)))
+        except ValueError:
+            seconds = 0
+        return cls(inner, cache_home() / FOLDER, seconds)
+
+    def _dropped(self):
+        """The largest time in the drops file (0 for none): a broken line is skipped."""
+        try:
+            lines = (self.folder / "drops").read_text().splitlines()
+        except OSError:
+            return 0.0
+        times = []
+        for line in lines:
+            try:
+                times.append(float(line))
+            except ValueError:
+                pass
+        return max(times, default=0.0)
+
+    def _read(self, number):
+        """The saved board `number`, or None: missing, broken, too old, from the future or started before a drop."""
+        try:
+            saved = json.loads((self.folder / ("board-%d.json" % number)).read_text())
+            started, read = saved["started"], saved["read"]
+            age = self.clock() - started
+            if 0 <= age < self.seconds and started > self._dropped():
+                self._ages[number] = int(age)
+                return read
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        return None
+
+    def _save(self, number, started, read):
+        """Keep `read`, which began at `started`, unless saving is off or a drop came after it began; a failed write is swallowed."""
+        if self.seconds == 0 or started <= self._dropped():
+            return
+        try:
+            self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            store.replace_file(self.folder / ("board-%d.json" % number), json.dumps({"started": started, "read": read}), True)
+        except OSError:
+            pass
+
+    def board(self, number):
+        read = self._read(number)
+        if read is not None:
+            return read
+        started = self.clock()  # before the read, so a write during it makes the save stale
+        project = self.inner.board(number)
+        if unread("", project) is None:
+            self._save(number, started, project)
+        return project
+
+    def projects(self):
+        return self.inner.projects()
+
+    def item(self, item_id):
+        return self.inner.item(item_id)
+
+    def saved(self, number):
+        return number in self._ages
+
+    def age(self, number):
+        return self._ages.get(number)
+
+    def fresh(self):
+        """The reader that never serves a saved read, for a caller that reads again: what this run was served is no longer its read."""
+        self._ages.clear()
+        return self.inner
+
+    def drop(self):
+        """A write happened: end every saved read. One short append to the drops file, so two sessions that drop at once both keep their line."""
+        try:
+            self.folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+            descriptor = os.open(self.folder / "drops", os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+            with os.fdopen(descriptor, "w") as drops:
+                drops.write("%f\n" % self.clock())
+            for each in self.folder.glob("board-*.json"):
+                each.unlink(missing_ok=True)
+        except OSError:
+            pass

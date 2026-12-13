@@ -55,4 +55,5 @@ def remove(folder):
 
 tempfile.tempdir = ROOT
 os.environ["TMPDIR"] = ROOT
+os.environ["XDG_CACHE_HOME"] = os.path.join(ROOT, "cache")  # P2031: the board tools' saved read and read log, never the person's cache
 atexit.register(remove, ROOT)

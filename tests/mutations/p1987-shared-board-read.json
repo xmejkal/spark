@@ -14,26 +14,26 @@
  {
   "file": "tools/board.py",
   "name": "P1987: a move says nothing of its cost (test_board.TheMoveTest)",
-  "find": "    print(\"\\n\".join(lines))\n    _say_cost(spent)",
+  "find": "    print(\"\\n\".join(lines))\n    _say_cost(spent, reader)",
   "replace": "    print(\"\\n\".join(lines))"
  },
  {
   "file": "tools/board.py",
   "name": "P1987: a close says nothing of its cost (test_board.TheWholeBoardTest)",
-  "find": "    finally:  # a day-close POST that raised still says what the reads cost\n        _say_cost(spent)",
+  "find": "    finally:  # a day-close POST that raised still says what the reads cost\n        _say_cost(spent, reader)",
   "replace": "    finally:  # a day-close POST that raised still says what the reads cost\n        pass"
  },
  {
   "file": "tools/board.py",
   "name": "P1987: a status says nothing of its cost (test_board.TheWholeBoardTest)",
-  "find": "                print(disk)\n        _say_cost(spent)",
+  "find": "                print(disk)\n        _say_cost(spent, reader)",
   "replace": "                print(disk)"
  },
  {
   "file": "tools/board.py",
   "name": "P1987: a move asks the inflow (test_board.TheMoveTest)",
-  "find": "gather(ask=ask, spent=spent, inflow=False)",
-  "replace": "gather(ask=ask, spent=spent)"
+  "find": "gather(ask=ask, spent=spent, inflow=False, reader=reader)",
+  "replace": "gather(ask=ask, spent=spent, reader=reader)"
  },
  {
   "file": "tools/board.py",
@@ -44,8 +44,8 @@
  {
   "file": "tools/board.py",
   "name": "P1987: the boards' pages are not counted by the status (test_board.TheWholeBoardTest)",
-  "find": "read_board(number, ask, spent)",
-  "replace": "read_board(number, ask)"
+  "find": "SavedBacklogReader.from_setting(board_read.GhBacklogReader(ask, spent))",
+  "replace": "SavedBacklogReader.from_setting(board_read.GhBacklogReader(ask))"
  },
  {
   "file": "tools/board.py",

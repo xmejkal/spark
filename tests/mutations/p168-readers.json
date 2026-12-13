@@ -86,14 +86,14 @@
  {
   "file": "tools/check_backlog.py",
   "name": "P167: an unknown stage fails the push",
-  "find": "        return 0, [\"  backlog: could-not-run — %s; the limits were not checked\" % unplaced], False, spent\n",
-  "replace": "        return 1, [\"  backlog: could-not-run — %s; the limits were not checked\" % unplaced], False, spent\n"
+  "find": "        return 0, [\"  backlog: could-not-run — %s; the limits were not checked\" % unplaced], spent\n",
+  "replace": "        return 1, [\"  backlog: could-not-run — %s; the limits were not checked\" % unplaced], spent\n"
  },
  {
   "file": "tools/check_backlog.py",
   "name": "P168: a spark board read in part fails the push",
-  "find": "        return 0, [\"  backlog: could-not-run — %s; the limits were not checked\" % short], False, spent\n",
-  "replace": "        return 1, [\"  backlog: could-not-run — %s; the limits were not checked\" % short], False, spent\n"
+  "find": "        return 0, [\"  backlog: could-not-run — %s; the limits were not checked\" % short], spent\n",
+  "replace": "        return 1, [\"  backlog: could-not-run — %s; the limits were not checked\" % short], spent\n"
  },
  {
   "file": "tools/check_backlog.py",
