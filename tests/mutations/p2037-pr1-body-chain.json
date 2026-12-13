@@ -1,0 +1,194 @@
+[
+ {
+  "file": "scripts/spark/sourcing/part_families.py",
+  "name": "P2037: ohms_of reads k as 1 (test_part_families: \"4.7k\" gives yellow, violet, red, gold)",
+  "find": "SUFFIXES = {\"k\": 1000, \"K\": 1000",
+  "replace": "SUFFIXES = {\"k\": 1, \"K\": 1000"
+ },
+ {
+  "file": "scripts/spark/sourcing/part_families.py",
+  "name": "P2037: PartFamily.bands lets the ValueError through (test_part_families: \"4.75k\" gives no bands)",
+  "find": "        except ValueError:\n            return None",
+  "replace": "        except ZeroDivisionError:\n            return None"
+ },
+ {
+  "file": "scripts/spark/sourcing/part_families.py",
+  "name": "P2037: the tolerance band is left out (test_part_families: the four bands of \"330\")",
+  "find": ", tolerance]",
+  "replace": "]"
+ },
+ {
+  "file": "scripts/spark/breadboard/part_bodies.py",
+  "name": "P2037: a list of one number is a size (test_part_bodies: a size of the wrong form declines, [6.0]; the mutant declines nothing, review A3)",
+  "find": "return not isinstance(value, list) and part_families.is_length(value) and value > 0",
+  "replace": "return part_families.is_length(value) and (isinstance(value, list) or value > 0)"
+ },
+ {
+  "file": "scripts/spark/breadboard/part_bodies.py",
+  "name": "P2037: a size of 0 is a size (test_part_bodies: a size of the wrong form declines, 0)",
+  "find": "and part_families.is_length(value) and value > 0",
+  "replace": "and part_families.is_length(value) and value >= 0"
+ },
+ {
+  "file": "scripts/spark/breadboard/part_bodies.py",
+  "name": "P2037: any number of band centres will do (test_part_bodies: three centres decline)",
+  "find": "len(value) >= BANDS",
+  "replace": "len(value) >= 0"
+ },
+ {
+  "file": "scripts/spark/breadboard/part_bodies.py",
+  "name": "P2037: the LED's pair turned around (test_part_bodies: the LED stands, and its flat inside its flange)",
+  "find": "lambda mm: mm[\"flat_from_center_mm\"] <= mm[\"flange_diameter_mm\"] / 2",
+  "replace": "lambda mm: mm[\"flat_from_center_mm\"] >= mm[\"flange_diameter_mm\"] / 2"
+ },
+ {
+  "file": "scripts/spark/breadboard/part_bodies.py",
+  "name": "P2037: a plunger as high as the body stands (test_part_bodies: equal heights decline)",
+  "find": "lambda mm: mm[\"height_mm\"] > mm[\"body_height_mm\"]",
+  "replace": "lambda mm: mm[\"height_mm\"] >= mm[\"body_height_mm\"]"
+ },
+ {
+  "file": "scripts/spark/breadboard/part_bodies.py",
+  "name": "P2037: red leaves the lens colours (test_part_bodies: the LED stands; test_screens_contract: the lens colours are the viewer's)",
+  "find": "LENS_COLORS = (\"red\", \"green\",",
+  "replace": "LENS_COLORS = (\"green\","
+ },
+ {
+  "file": "scripts/spark/breadboard/part_bodies.py",
+  "name": "P2037: a resistor with no bands stands (test_part_bodies: a resistor with no bands declines)",
+  "find": "return None if family.get(\"bands\") else",
+  "replace": "return None if True else"
+ },
+ {
+  "file": "scripts/spark/breadboard/part_bodies.py",
+  "name": "P2037: a part on one pin stands (test_part_bodies: a part on fewer than two pins declines)",
+  "find": "if len(part.get(\"pins\") or ()) < 2:",
+  "replace": "if len(part.get(\"pins\") or ()) < 1:"
+ },
+ {
+  "file": "scripts/spark/breadboard/part_bodies.py",
+  "name": "P2037: an unknown family gets the button's body (test_part_bodies: a family with no body declines)",
+  "find": "body = FAMILY_BODIES.get(family.get(\"id\") or \"\")",
+  "replace": "body = FAMILY_BODIES.get(family.get(\"id\") or \"\", FAMILY_BODIES[\"tactile-button-6mm\"] if family else None)"
+ },
+ {
+  "file": "scripts/spark/breadboard/part_bodies.py",
+  "name": "P2037: a decline names no missing field (test_part_bodies: a null height names height_mm)",
+  "find": "\"missing\": list(each.missing)}",
+  "replace": "\"missing\": []}"
+ },
+ {
+  "file": "scripts/spark/breadboard/part_bodies.py",
+  "name": "P2037: the declines are dropped (test_part_bodies: the board names no family)",
+  "find": "for each in made.declines]}",
+  "replace": "for each in ()]}"
+ },
+ {
+  "file": "scripts/spark/breadboard/part_bodies.py",
+  "name": "P2037: the flat words reworded (test_part_bodies: the words are the viewer's)",
+  "find": "FLAT_WORDS = \"Flat, as its shape or size is not known: {parts}.\"",
+  "replace": "FLAT_WORDS = \"Flat: {parts}.\""
+ },
+ {
+  "file": "scripts/spark/breadboard/part_bodies.py",
+  "name": "P2037: an empty note is kept (test_part_bodies: no flat part gives no note)",
+  "find": "if flat else []",
+  "replace": "if True else []"
+ },
+ {
+  "file": "scripts/spark/sourcing/part_families.py",
+  "name": "P2037: a bool is a length (test_part_bodies: a size of the wrong form declines, True)",
+  "find": "isinstance(each, (int, float)) and not isinstance(each, bool)",
+  "replace": "isinstance(each, (int, float))"
+ },
+ {
+  "file": "scripts/spark/layout/json_scene.py",
+  "name": "P2037: the family's bands are not written (test_json_scene: the resistor's family carries the names of its bands)",
+  "find": "family[\"bands\"] = list(choice.bands)",
+  "replace": "pass"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_json_scene.py",
+  "name": "P2037: the body is written only with --svg (test_breadboard_kind: the three parts stand, with and without --svg)",
+  "find": "for part in data[\"parts\"] or []:",
+  "replace": "for part in (data[\"parts\"] or []) if svg else ():"
+ },
+ {
+  "file": "scripts/spark/perfboard/perfboard_kind.py",
+  "name": "P2037: a perfboard's notes are [] (test_perfboard_kind: body_notes is null)",
+  "find": "data[\"body_notes\"] = None",
+  "replace": "data[\"body_notes\"] = []"
+ },
+ {
+  "file": "scripts/spark/layout/show_layout.py",
+  "name": "P2037: the body line is dropped (test_show_layout: a part with a body says it under its line)",
+  "find": "        if \"body\" in part:\n",
+  "replace": "        if False:\n"
+ },
+ {
+  "file": "screens/src/scene.ts",
+  "name": "P2037: a part's body is not checked (scene.test.ts: a made_by that is neither text nor null is refused)",
+  "find": "(x.body === undefined || okBody(x.body))",
+  "replace": "true"
+ },
+ {
+  "file": "screens/src/scene.ts",
+  "name": "P2037: body_notes are not checked (scene.test.ts: notes that are not a list of words and parts are refused)",
+  "find": "list<BodyNote>(\"body_notes\", value.body_notes, okBodyNote, false)",
+  "replace": "(value.body_notes as BodyNote[])"
+ },
+ {
+  "file": "screens/src/board_3d.ts",
+  "name": "P2037: the viewer ignores made_by (board_3d.test.ts: a part whose body the core gave no maker lies flat)",
+  "find": "const made = part.body?.made_by;",
+  "replace": "const made = \"family\";"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P2037: the flat note names every part shown (switch_3d.test.ts: a flat resistor is named, and only from the step that shows it)",
+  "find": "board.parts.filter((part) => ids.includes(part.id))",
+  "replace": "board.parts"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P2037: no cap at rest (viewer_3d.test.ts: pixelRatioOf(3, false) is 2)",
+  "find": "Math.min(device, turning ? 1 : MAX_PIXEL_RATIO)",
+  "replace": "(turning ? Math.min(device, 1) : device)"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P2037: no drop while a drag turns the board (viewer_3d.test.ts: pixelRatioOf(3, true) is 1)",
+  "find": "Math.min(device, turning ? 1 : MAX_PIXEL_RATIO)",
+  "replace": "Math.min(device, MAX_PIXEL_RATIO)"
+ },
+ {
+  "file": "scripts/spark/layout/show_layout.py",
+  "name": "P2037: a flat part's line names a maker (test_show_layout: a part with a body says it under its line)",
+  "find": "    if body[\"made_by\"]:\n",
+  "replace": "    if True:\n"
+ },
+ {
+  "file": "scripts/spark/sourcing/part_families.py",
+  "name": "P2037: ohms_of turns any other value into None (test_part_families: ohms_of leaves any other value as it is)",
+  "find": "if match else value",
+  "replace": "if match else None"
+ },
+ {
+  "file": "scripts/spark/sourcing/part_families.py",
+  "name": "P2037: a family with no tolerance band gives a null band (test_part_families: no tolerance band gives no bands)",
+  "find": "if not code or not tolerance:",
+  "replace": "if not code:"
+ },
+ {
+  "file": "scripts/spark/breadboard/part_bodies.py",
+  "name": "P2037: the two decline reasons swapped (test_part_bodies: the board names no family; a family with no body declines)",
+  "find": "\"the family %s has no body\" % family.get(\"id\") if family else \"the part names no family\"",
+  "replace": "\"the part names no family\" if family else \"the family %s has no body\" % family.get(\"id\")"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_json_scene.py",
+  "name": "P2037: a stopped plan's notes are [] (test_breadboard_kind: a stopped plan writes no body and no note)",
+  "find": "part_bodies.body_notes(data[\"parts\"]) if scene else None",
+  "replace": "part_bodies.body_notes(data[\"parts\"] or [])"
+ }
+]

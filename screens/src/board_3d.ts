@@ -1,13 +1,14 @@
 // The numbers of the 3D view (P1889): a breadboard scene in mm, with no DOM and no three. Python keeps every position; this only turns
 // the scene's px into mm. Nothing that a check, a case or a record reads comes from here.
 import { joinsAt, partsAt, veilAt } from "./player";
-import { type Family, type Scene, SceneError } from "./scene";
+import { type BodyNote, type Family, type Part, type Scene, SceneError } from "./scene";
 
 // The scene's unit, 96 px to the inch (scripts/spark/layout/surface_record.py PX_PER_MM; tests/test_screens_contract.py keeps them equal).
 export const PX_PER_MM = 96 / 25.4;
-// How a part of a known family looks in 3D: its kind of shape and the look its parameters give (P1889 step 6), and its `lengths` (P1893):
-// the mm its shape is built from, the family's verified sizes and its _mm drawing conventions merged (a size wins over a convention of the
-// same name; test_part_families pins that no family has one).
+// How a part looks in 3D: its kind of shape and the look its parameters give (P1889 step 6), and its `lengths` (P1893): the mm its shape is built
+// from, the family's verified sizes and its _mm drawing conventions merged (a size wins over a convention of the same name; test_part_families
+// pins that no family has one). Which part stands and which lies flat is the core's answer, `parts[].body` (P2037, part_bodies.py): this only
+// draws it.
 export type Lengths = Record<string, number | number[]>;
 type Shape3d = { kind: "led"; lens: string } | { kind: "resistor"; bands: string[] } | { kind: "button" };
 export type Look3d = Shape3d & { lengths: Lengths };
@@ -15,7 +16,7 @@ export interface Part3d {
   id: string;
   name: string; // the sheet's caption of it (the record's name, or its id where it has none), as the 2D sheet names it
   pins: [number, number][]; // mm, as a wire's ends
-  look: Look3d | null; // null: no family, or one that 3D has no shape for, so it lies flat in the plate
+  look: Look3d | null; // null: no maker gave it a body (the core's `body.made_by`), so it lies flat in the plate
   assumed: boolean; // spark chose its family (the circuit's resistor), as the 2D sheet says
 }
 export interface Board3d {
@@ -24,71 +25,37 @@ export interface Board3d {
   thickness: number | null; // mm, the scene's surface.thickness_mm. Null: no record holds it, so the board lies flat
   outline: [number, number, number, number] | null; // mm from the plate's corner: the body [left, top, width, height] (P1892), null with no record
   parts: Part3d[];
+  notes: BodyNote[]; // P2037: the core's words for the parts that lie flat, each with `{parts}` (the scene's body_notes)
 }
 
-// The lens colours an LED family names (parameters.lens_color), as the 3D lens: a look, not a fact.
+// The lens colours an LED family names (parameters.lens_color), as the 3D lens: a look, not a fact. The core's LENS_COLORS
+// (part_bodies.py) are these keys (test_screens_contract).
 const LENSES: Record<string, string> = { red: "#e0161a", green: "#12b347", yellow: "#f2c010", blue: "#1760e8", white: "#f4f4f0" };
-// The resistor colour code by digit, in the hexes of data/part-families.json (resistor-axial-quarter-watt's color_code); gold is the
-// family's tolerance band, and the multiplier of a value under 10 ohms.
-const CODE = ["#000000", "#993300", "#ff0000", "#ff6600", "#ffff00", "#008000", "#0000ff", "#cc99ff", "#969696", "#ffffff"];
-const GOLD = "#ffcc99";
-const SUFFIX: Record<string, number> = { "": 1, k: 1e3, K: 1e3, M: 1e6 };
-
-// The four bands of a value as the circuit writes it ("330", "4.7k", "10k", "1M"), or null for a value that is no number of ohms (1 ohm up).
-export function bandsOf(ohms: unknown): string[] | null {
-  const found = typeof ohms === "string" ? ohms.trim().match(/^(\d+(?:\.\d+)?)([kKM]?)$/) : null;
-  const value = found ? Number(found[1]) * SUFFIX[found[2]] : NaN;
-  if (!(value >= 1)) return null;
-  let power = Math.floor(Math.log10(value)) - 1;
-  let two = Math.round(value / 10 ** power);
-  if (two === 100) [two, power] = [10, power + 1];
-  if (power > 9) return null;
-  return [CODE[Math.floor(two / 10)], CODE[two % 10], power < 0 ? GOLD : CODE[power], GOLD];
-}
-
-// The names of the lengths each shape is built from (part_shapes_3d.ts), and no number: a part that lacks one lies flat (P1893).
-const NEEDS: Record<Look3d["kind"], string[]> = {
-  led: ["lens_diameter_mm", "flange_diameter_mm", "flange_thickness_mm", "height_mm", "flat_from_center_mm"],
-  resistor: ["body_length_mm", "body_diameter_mm", "lead_diameter_mm", "band_centers_mm", "band_width_mm"],
-  button: ["body_mm", "body_height_mm", "height_mm", "plunger_diameter_mm"],
+// The hex of each band colour name the core writes (family.bands), as data/part-families.json's cited color_code of
+// resistor-axial-quarter-watt gives it (test_screens_contract pins them equal).
+export const BAND_COLOURS: Record<string, string> = {
+  black: "#000000", brown: "#993300", red: "#ff0000", orange: "#ff6600", yellow: "#ffff00", green: "#008000", blue: "#0000ff",
+  violet: "#cc99ff", grey: "#969696", white: "#ffffff", gold: "#ffcc99", silver: "#c0c0c0",
 };
+// The kind of shape of each family the core's FamilyBodyMaker gives a body (FAMILY_BODIES, test_screens_contract).
+const KINDS: Record<string, Shape3d["kind"]> = { "led-round-5mm": "led", "resistor-axial-quarter-watt": "resistor", "tactile-button-6mm": "button" };
 
-// The 3D look of a family, or null for none, a family with no shape here (the XIAO and every other board stay flat) or one whose
-// shape lacks a size (P1893): a null size is one that no datasheet verified, and it is never filled. A size of the wrong form, or a
-// pair that no part can have, lies flat too (review R2, A3), so a broken file never draws a wrong shape with no caption.
-export function lookOf(family: Family | undefined): Look3d | null {
-  const look = family ? shapeOf(family) : null;
-  if (!look) return null;
-  const lengths = Object.fromEntries(Object.entries({ ...family!.conventions, ...family!.sizes }).filter(([, value]) => value !== null)) as Lengths;
-  return NEEDS[look.kind].every((name) => fitsAs(name, lengths[name], look)) && fitsTogether(look, lengths as Record<string, number>) ? { ...look, lengths } : null;
+// The look of a family the core gave a body: never null, never a throw (a throw would say "breadboard only"). The core checked its sizes,
+// its pairs, its lens colour and its bands.
+function familyLook(family: Family): Look3d {
+  const lengths = Object.fromEntries(Object.entries({ ...family.conventions, ...family.sizes }).filter(([, value]) => value !== null)) as Lengths;
+  const kind = KINDS[family.id];
+  if (kind === "led") return { kind, lens: LENSES[String(family.parameters.lens_color)], lengths };
+  if (kind === "resistor") return { kind, bands: (family.bands ?? []).map((name) => BAND_COLOURS[name]), lengths };
+  return { kind: "button", lengths };
 }
+// The look of each maker the core may name in `body.made_by` (part_bodies.py BODY_MAKERS, test_screens_contract).
+const BODIES: Record<string, (family: Family) => Look3d> = { family: familyLook };
 
-// A needed number is a finite length above 0; the band centres are a list of finite numbers, one for each band.
-function fitsAs(name: string, value: unknown, look: Shape3d): boolean {
-  if (name === "band_centers_mm") {
-    return Array.isArray(value) && value.length >= (look.kind === "resistor" ? look.bands.length : 0) && value.every((x) => Number.isFinite(x));
-  }
-  return typeof value === "number" && Number.isFinite(value) && value > 0;
-}
-
-// The pairs a body must hold: the LED's flat inside its flange, and the button's plunger above its body.
-function fitsTogether(look: Shape3d, mm: Record<string, number>): boolean {
-  if (look.kind === "led") return mm.flat_from_center_mm <= mm.flange_diameter_mm / 2;
-  if (look.kind === "button") return mm.height_mm > mm.body_height_mm;
-  return true;
-}
-
-// The kind of shape and the look of a family's parameters, with no size yet.
-function shapeOf(family: Family): Shape3d | null {
-  if (family.id === "led-round-5mm") {
-    const lens = LENSES[String(family.parameters.lens_color)];
-    return lens ? { kind: "led", lens } : null;
-  }
-  if (family.id === "resistor-axial-quarter-watt") {
-    const bands = bandsOf(family.parameters.ohms);
-    return bands ? { kind: "resistor", bands } : null;
-  }
-  return family.id === "tactile-button-6mm" ? { kind: "button" } : null;
+// The 3D look of a part, or null when it lies flat: no maker gave it a body, or a maker this viewer has no look for.
+export function lookOf(part: Part): Look3d | null {
+  const made = part.body?.made_by;
+  return made && part.family ? BODIES[made]?.(part.family) ?? null : null;
 }
 
 // shortcut: a part's name is its caption on the sheet (part_captions.py `PartCaption.words`); upgrade when the scene carries the name.
@@ -118,11 +85,11 @@ export function board3dOf(scene: Scene): Board3d | null {
     id: part.id,
     name: names.get(part.id) ?? part.id,
     pins: part.pins.map((pin) => mm(pin.hole)),
-    look: part.pins.length >= 2 ? lookOf(part.family) : null, // a shape stands on two pins or more
+    look: lookOf(part),
     assumed: part.family?.assumed === true,
   }));
   const body = scene.surface.outline;
-  return { size: [w / PX_PER_MM, h / PX_PER_MM], origin: [x, y], thickness: scene.surface.thickness_mm, parts, outline: body && outlineMm(body, x, y) };
+  return { size: [w / PX_PER_MM, h / PX_PER_MM], origin: [x, y], thickness: scene.surface.thickness_mm, parts, outline: body && outlineMm(body, x, y), notes: scene.body_notes ?? [] };
 }
 
 // Half a hole pitch: how far from its pins' box a point still hits a flat part. A reach for a pointer, not a size.

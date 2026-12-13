@@ -240,6 +240,9 @@ class TheShowTest(unittest.TestCase):
         self.assertEqual(data["svg"].count("data-pin="), 80)
         self.assertEqual(data["svg"].count("data-step="), 11)  # the 5 trails on each face, and the one part-link (P1540)
         self.assertEqual(schema_errors(data, surface_kind.SCENE_SCHEMA), [])
+        # P2037: the 3D bodies are the breadboard's; a perfboard writes no body and says null for the notes
+        self.assertIsNone(data["body_notes"])
+        self.assertEqual([part for part in data["parts"] if "body" in part], [])
 
     def test_each_part_has_a_pill_that_covers_no_pin_no_ring_of_a_trail_and_no_other_label_and_a_part_with_no_free_place_has_a_leader(self):
         # P1537: the label's words are the part's caption words (the record's name, else the id), on the canvas's dark pill; the button's and the LED's long names find no free pads near them

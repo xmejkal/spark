@@ -148,6 +148,39 @@ describe("a family's sizes and conventions (P1893)", () => {
   });
 });
 
+describe("each part's body, a resistor's bands and the flat notes (P2037)", () => {
+  const data = (): any => answer("button-light-xiao").data;
+  const part = (scene: any, id: string) => scene.parts.find((one: any) => one.id === id);
+  const withPart = (id: string, change: Record<string, unknown>) =>
+    readScene({ ...data(), parts: data().parts.map((one: any) => (one.id === id ? { ...one, ...change } : one)) });
+  test("the fixture's parts carry the core's body, and the resistor its band names", () => {
+    const scene = readScene(data());
+    expect(part(scene, "LedRed5mm").body).toEqual({ made_by: "family", declines: [] });
+    expect(part(scene, "board").body).toEqual({ made_by: null, declines: [{ maker: "family", reason: "the part names no family", missing: [] }] });
+    expect(part(scene, "R1").family.bands).toEqual(["orange", "orange", "brown", "gold"]);
+    expect(scene.body_notes).toEqual([]);
+  });
+  test("a scene with no notes key reads null, and a part with no body has none", () => {
+    const { body_notes, ...bare } = data();
+    expect(readScene(bare).body_notes).toBeNull();
+    expect(part(withPart("board", { body: undefined }), "board").body).toBeUndefined();
+  });
+  test("a made_by that is neither text nor null, and declines that do not fit, are refused", () => {
+    for (const body of [{ made_by: 1, declines: [] }, { declines: [] }, { made_by: null }, { made_by: null, declines: [{ maker: "family", reason: "x" }] }]) {
+      expect(() => withPart("board", { body })).toThrow(SceneError);
+    }
+  });
+  test("band names that are not text are refused", () => {
+    const family = { ...part(readScene(data()), "R1").family, bands: ["orange", 1] };
+    expect(() => withPart("R1", { family })).toThrow(SceneError);
+  });
+  test("notes that are not a list of words and parts are refused", () => {
+    for (const body_notes of ["Flat", [{ words: "Flat: {parts}." }], [{ words: 1, parts: [] }], [{ words: "x", parts: [1] }]]) {
+      expect(() => readScene({ ...data(), body_notes })).toThrow(SceneError);
+    }
+  });
+});
+
 describe("what the reader refuses", () => {
   const data = (): any => answer("button-light-xiao").data;
   test("an unknown schema, with its number", () => {

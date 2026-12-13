@@ -68,6 +68,8 @@ class JsonScene:
             family["sizes"] = dict(choice.sizes)
         if choice.conventions is not None:
             family["conventions"] = dict(choice.conventions)
+        if choice.bands is not None:  # P2037: the band colours by name; the viewer keeps their hexes as looks
+            family["bands"] = list(choice.bands)
         return family
 
     def render(self, surface, layout, steps, put_in, all_holes=False):

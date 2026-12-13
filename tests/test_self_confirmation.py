@@ -137,6 +137,10 @@ MAY_READ = {
     "chip_table.RADIOS": "the radios the chip table may hold, checked against the words of each radio (P990)",
     "board_records.WOKWI_DEFINITION": "a documents key's NAME, used to build a fixture — vocabulary, not a value",
     "picture_makers.BUILD_MAKERS": "the build's order under test (P946), compared with a literal; never an expectation taken from it",
+    "test_part_bodies.py:part_bodies.FLAT_WORDS": "the words under test (P2037), compared with a literal; never an expectation taken from it",
+    "part_bodies.FAMILY_BODIES": "one side of the viewer contract (P2037): compared with board_3d.ts's KINDS, the other side",
+    "part_bodies.LENS_COLORS": "one side of the viewer contract (P2037): compared with board_3d.ts's LENSES, the other side",
+    "part_bodies.BODY_MAKERS": "one side of the viewer contract (P2037): its names compared with board_3d.ts's BODIES, the other side",
     "picture_makers.MAKERS": "the registry under test (P946): its names are compared with a literal list",
     "breadboard_codes.PICTURE_CODES": "the table under test (P946): its keys are compared with a literal set of the nine "
                                       "picture codes, and each sentence is only checked to be there",

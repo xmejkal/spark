@@ -42,10 +42,10 @@
   "replace": "const isLength = (v: unknown): boolean => true ||"
  },
  {
-  "file": "screens/src/board_3d.ts",
-  "name": "P1893: a part with a missing size gets a shape (board_3d.test: the null copy gives look null)",
-  "find": "NEEDS[look.kind].every((name) => fitsAs(name, lengths[name], look))",
-  "replace": "true"
+  "file": "scripts/spark/breadboard/part_bodies.py",
+  "name": "P1893, moved to the core, P2037: a part with a missing size gets a body (test_part_bodies: a null or absent height declines and names it)",
+  "find": "missing = tuple(name for name in body.needs if not _fits_as(name, mm.get(name)))",
+  "replace": "missing = ()"
  },
  {
   "file": "screens/src/part_shapes_3d.ts",
@@ -91,14 +91,14 @@
  },
  {
   "file": "screens/src/board_3d.ts",
-  "name": "P1893: a convention wins over a size of the same name (board_3d.test: a size wins over a convention of the same name)",
-  "find": "{ ...family!.conventions, ...family!.sizes }",
-  "replace": "{ ...family!.sizes, ...family!.conventions }"
+  "name": "P1893: a convention wins over a size of the same name (board_3d.test: a size wins over a convention of the same name; re-anchored by P2037)",
+  "find": "{ ...family.conventions, ...family.sizes }",
+  "replace": "{ ...family.sizes, ...family.conventions }"
  },
  {
-  "file": "screens/src/board_3d.ts",
-  "name": "P1893: the resistor's shape does not need its band centres (board_3d.test: one, three or no band centres lie flat)",
-  "find": "\"band_centers_mm\", \"band_width_mm\"]",
-  "replace": "\"band_width_mm\"]"
+  "file": "scripts/spark/breadboard/part_bodies.py",
+  "name": "P1893, moved to the core, P2037: the resistor's body does not need its band centres (test_part_bodies: the resistor needs a centre for each of its four bands)",
+  "find": "\"band_centers_mm\", \"band_width_mm\"),",
+  "replace": "\"band_width_mm\"),"
  }
 ]

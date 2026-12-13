@@ -502,6 +502,12 @@ class TheRequestTest(unittest.TestCase):
         self.assertEqual(picture_makers.scene_family_of()({"family": {"id": "no-such-family", "parameters": {}}}, None),
                          picture_makers.FamilyChoice("no-such-family", {}, False, None, None))
 
+    def test_the_scene_s_rule_carries_the_resistor_s_bands(self):
+        """P2037: the scene's rule fills `bands` from `PartFamily.bands`; the 2D choice and a family with no colour code carry None."""
+        self.assertEqual(picture_makers.scene_family_of()(None, {"value": "4.7k"}).bands, ["yellow", "violet", "red", "gold"])
+        self.assertIsNone(picture_makers.family_of(None, {"value": "330"}).bands)
+        self.assertIsNone(picture_makers.scene_family_of()({"family": {"id": "led-round-5mm", "parameters": {"lens_color": "red"}}}, None).bands)
+
     def test_a_broken_families_file_stops_the_scene_s_rule_and_never_the_2d_choice(self):
         """P1893 (A1): `family_of` carries no numbers; only the scene's rule reads the families, and a broken read stops it."""
         def broken():

@@ -212,5 +212,40 @@ class TheColorCodeTest(unittest.TestCase):
                 self.assertIn(text, str(raised.exception))
 
 
+class TheOhmsRuleTest(unittest.TestCase):
+    """P2037: `ohms_of` reads the k and M suffixes, then the family's colour code gives the four bands."""
+
+    def test_ohms_of_reads_the_suffixes(self):
+        for value, ohms in (("4.7k", 4700), ("10k", 10000), ("1M", 1000000), ("2K", 2000)):
+            with self.subTest(value=value):
+                self.assertEqual(part_families.ohms_of(value), ohms)
+
+    def test_ohms_of_leaves_any_other_value_as_it_is(self):
+        for value in ("330", "abc", "330 ohm", "", "k", 330, None):
+            with self.subTest(value=value):
+                self.assertEqual(part_families.ohms_of(value), value)
+
+    def test_the_four_bands_by_literals(self):
+        family = _family()
+        for ohms, colors in (("330", ["orange", "orange", "brown", "gold"]), ("4.7k", ["yellow", "violet", "red", "gold"]),
+                             ("0.47", ["yellow", "violet", "silver", "gold"])):
+            with self.subTest(ohms=ohms):
+                self.assertEqual(family.bands({"ohms": ohms}), colors)
+
+    def test_a_value_the_code_cannot_hold_gives_no_bands(self):
+        family = _family()
+        for parameters in ({"ohms": "4.75k"}, {"ohms": ""}, {"ohms": "abc"}, {"ohms": "0"}, {"ohms": "330 ohm"}, {}, None):
+            with self.subTest(parameters=parameters):
+                self.assertIsNone(family.bands(parameters))
+
+    def test_a_family_with_no_tolerance_band_gives_no_bands_never_a_null_band(self):
+        family = _family(lambda block: block["facts"].pop("tolerance_band"))
+        self.assertIsNone(family.bands({"ohms": "330"}))
+
+    def test_a_family_with_no_color_code_gives_no_bands(self):
+        led = part_families.read_families()[LED]
+        self.assertIsNone(led.bands({"ohms": "330"}))
+
+
 if __name__ == "__main__":
     unittest.main()
