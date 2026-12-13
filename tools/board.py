@@ -4,6 +4,7 @@ The state of the work at every session start, the day-close (P102c; docs/2026-10
 card's move (P1021).
 
     board.py status [--when-in DIR ...]          # both boards in a dozen lines; nothing outside the named folders
+    board.py list [--json]                       # every card of both boards as JSON, from the saved read (P2112)
     board.py close [--date D] [--dry-run] LINE|- # the day-close, as a status update on the spark board
     board.py move CARD STAGE [--waiting-on WHO] [--dry-run]  # a card's move, the gate's limits checked first (P1021)
 
@@ -13,7 +14,7 @@ shared with everything else), REST for pull requests. The working days come from
 being offline costs the status, never the session: every call gives up after STATUS_TIMEOUT seconds. It writes only
 the day-close and a card's move. A move checks the gate's limits on a copy of the board first (move_problems()), and
 writes the Status, and Waiting on and Waiting since with --waiting-on, only when no new sentence of the gate names the
-card. A move reads no inflow. The status, the close and a move's limit check read the boards through a saved read, kept in
+card. A move reads no inflow. The status, the list, the close and a move's limit check read the boards through a saved read, kept in
 the cache folder (board_read.cache_home()) for SPARK_BOARD_READ_SECONDS seconds (120; 0 is off) and ended by a move that is not a dry run or a close that posted
 (board_read.SavedBacklogReader, P2031); a move reads its own card fresh. Every verb ends with one line of what its reads cost in GraphQL points, "board: the board
 read cost N GraphQL points in C calls; R of L left this hour" (check_backlog.cost_line, P1987).
@@ -31,6 +32,7 @@ is missing or did not pass; neither says that a phase works.
 """
 
 import argparse
+import contextlib
 import datetime as dt
 import json
 import os
@@ -854,6 +856,13 @@ STATUS_HELP = ("print the state of both boards: the gate's verdict, the cards in
                "other. The missing-close '!' line moves above 'next:' when the view shows. "
                "With under 10 GB free in the temp folder's disk, a last line "
                "'disk: low — …' says so. It always exits 0, since a session start must never fail")
+LIST_HELP = ("print every card of both boards as JSON, {\"spark\": [...], \"bin\": [...]}, each with its status, slice, "
+             "milestone, waiting on, waiting since, labels, parent and content (number, title, repo, created, closed, "
+             "state_reason; no body: read it through REST), through the saved read when there is one (up to 120 s old, "
+             "SPARK_BOARD_READ_SECONDS), so it costs no GraphQL points while that read is fresh (P2112). Stdout holds "
+             "the JSON and nothing else; the cost line and the age of a saved read go to stderr. A spark board read in "
+             "part or not at all is could-not-run on stderr, with exit 1 and no JSON. The bin's board read in part, or "
+             "with no Status on any card, is left out with its reason on stderr. --json is accepted and changes nothing")
 CLOSE_HELP = ("post the day's one status update to spark's board: the line, then what is in flight and what waits on the "
               "PO; a card in flight that waits on him carries the mark '(waits on the PO)'. It is at risk when the gate "
               "finds a problem or a wait is older than three days, else on track. It is at risk too when more cards "
@@ -887,16 +896,56 @@ def _move_main(args, ask):
     return code
 
 
+def _from_saved(reader):
+    """What the cost line says when spark's board came from the saved read, with its age (P2031); None when it was read fresh."""
+    return "spark's board from the saved read, %d s old" % reader.age(SPARK_NUMBER) if reader.saved(SPARK_NUMBER) else None
+
+
 def _say_cost(spent, reader):
     """
     Print the cost line of what this run asked GitHub (P1987); nothing when no answer carried a cost. When spark's board
     came from the saved read, the line says so with its age (P2031).
     """
     age = reader.age(SPARK_NUMBER)
-    from_saved = "spark's board from the saved read, %d s old" % age if reader.saved(SPARK_NUMBER) else None
+    from_saved = _from_saved(reader)
     if spent:
         print(check_backlog.cost_line(spent, "board") + ("; " + from_saved if from_saved else ""))
     board_read.log_read(spent, saved_s=age)
+
+
+def _list_main():
+    """
+    `board.py list` (P2112): both boards' cards as JSON on stdout, each as to_items() gives it without its body, through
+    the saved read when there is one. Nothing else goes to stdout: the cost line, the saved read's age and the bin's
+    reason go to stderr. A spark board read in part or not at all is could-not-run (exit 1, no JSON); the bin's, as in
+    gather(), is left out with its reason.
+    """
+    spent = []
+    reader = _reader(_asking(STATUS_TIMEOUT), spent)
+    cards = {}
+    try:
+        for name, number, _ in BOARDS:
+            project = reader.board(number)
+            items = to_items(project)
+            why = unread("the spark board" if name == "spark" else "it", project)
+            if name != "spark" and why is None and check_backlog.no_status_on(items):
+                why = check_backlog.BIN_NO_STATUS % len(items)
+            if why is None:
+                cards[name] = [dict(item, content={k: v for k, v in item["content"].items() if k != "body"}) for item in items]
+            elif name == "spark":
+                raise RuntimeError(why)
+            else:
+                print("board: the %s board is left out — %s" % (name, why), file=sys.stderr)
+    except FAILURES as unreachable:  # RuntimeError, OSError, a node of the wrong shape: could-not-run, never a traceback
+        print("board: %s — %s" % (COULD_NOT_RUN, unreachable), file=sys.stderr)
+        return 1
+    finally:
+        with contextlib.redirect_stdout(sys.stderr):
+            _say_cost(spent, reader)
+            if not spent and _from_saved(reader):
+                print("board: " + _from_saved(reader))
+    print(json.dumps(cards))
+    return 0
 
 
 def _with_fresh_card(boards, number, reader):
@@ -944,6 +993,7 @@ def _move_lines(args, ask, spent, reader):
 def main(argv=None, ask=None):
     """The CLI. `ask` is the gh that `move` reads and writes through (default: gh), so a test passes a fake one."""
     parser = argparse.ArgumentParser(description="The state of both boards, spark's and the bin's, at a session start, "
+                                                 "every card of both as JSON (list, P2112), "
                                                  "the day-close as a status update on spark's board (P102c), and a "
                                                  "card's move after the gate's limits are checked (P1021). It reads "
                                                  "and writes through the PO's own gh login, and writes only the "
@@ -952,6 +1002,8 @@ def main(argv=None, ask=None):
     verbs.add_parser("status", help=STATUS_HELP, description=STATUS_HELP).add_argument(
         "--when-in", nargs="+", metavar="DIR", help="the PO's project folders: nothing shows outside them, and their git "
                                                     "history gives the working days (default: the current folder's)")
+    verbs.add_parser("list", help=LIST_HELP, description=LIST_HELP).add_argument(
+        "--json", action="store_true", help="accepted and changes nothing: list prints JSON only")
     close = verbs.add_parser("close", help=CLOSE_HELP, description=CLOSE_HELP)
     close.add_argument("line", help="the day's one line, or - to read it from stdin")
     close.add_argument("--date", help="the day to close, YYYY-MM-DD (default: today), for a day missed: the update's "
@@ -970,6 +1022,8 @@ def main(argv=None, ask=None):
         if args.waiting_on and args.stage == "Done":
             parser.error("--waiting-on is not taken with Done: a move to Done clears the wait")
         return _move_main(args, ask or (lambda *gh_args: _gh(*gh_args)))
+    if args.verb == "list":
+        return _list_main()
     if args.verb == "status" and args.when_in and not inside(os.getcwd(), args.when_in):
         return 0
     today = dt.date.today()
