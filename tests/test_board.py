@@ -716,8 +716,10 @@ class TheSavedBoardTest(unittest.TestCase):
             if "query=" + board_read.PROJECTS in args:
                 return {"data": {"user": {"projectsV2": {"nodes": [{"number": 2, "title": "spark"}, {"number": 1, "title": "the bin"}]}}}}
             return gate(*args)
-        with mock.patch.object(board.check_backlog, "_gh", gate_gh), mock.patch("sys.stdout"):
-            self.assertEqual(board.check_backlog.main(), 0)
+        kept = board.check_backlog._gh
+        board.check_backlog._gh = gate_gh
+        self.addCleanup(setattr, board.check_backlog, "_gh", kept)
+        self.assertEqual(board.check_backlog._gate()[0], 0)
         self.assertEqual(gate_asked, [(2, None), (1, None)])  # the gate read both boards though a saved read was there
         self.assertEqual(len(list((board.store.home() / board_read.FOLDER).glob("board-*.json"))), 2)
 
@@ -736,9 +738,7 @@ class TheSavedBoardTest(unittest.TestCase):
         self.status()
         self.assertEqual(self.whole.run_main(self.gh, "close", "x", "--dry-run")[0], 0)
         self.assertEqual((len(self.asked), posts), (2, []))  # the dry run read the saved board and kept it
-        with mock.patch.object(board, "read_retro", return_value=(3, "R11")), \
-                mock.patch.object(board, "inflow_and_retro_lines", return_value=[]):
-            self.assertEqual(self.whole.run_main(self.gh, "close", "x")[0], 0)
+        self.assertEqual(self.whole.run_main(self.gh, "close", "x")[0], 0)
         self.assertEqual(len(posts), 1)
         self.status()
         self.assertEqual(len(self.asked), 4)  # the post dropped it: both boards read again
