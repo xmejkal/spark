@@ -18,7 +18,7 @@ from spark.core.result import Finding, OperationResult
 from spark.core.text_guards import plural
 from spark.core.zone_time import stamp
 from spark.firmware.firmware_check import check_step
-from spark.design import design_codes, loader
+from spark.design import built_circuit, design_codes, loader
 from spark.records.board_records import PROJECT_BOARDS_DIR, REQUIREMENTS_GLOB, REQUIREMENTS_NAME
 from spark.records.check_record import (NOT_KEPT_SENTENCE, CheckRecordStore, answer_not_saved, answer_saved, input_name,
                                         record_file)
@@ -238,7 +238,7 @@ or an input outside the project, spark and the store writes none and says why. W
 writes that page again. A result with problems also holds `fixes`, each problem's own fix in the order of `problems` (null for one with none),
 the vendor-truth and rules-vs-netlist results hold `parts`, the part of each problem (null for one with none), the vendor-truth result also holds `unchecked_parts`, the board of each item it did not check (P1827), and the record's `data` holds `problems` (the count), `first_part` and `first_check` after a problem (P1795), or `could_not_look` (the count of the checks that could not look), `first_part` and `first_check` after a run with no problem and a check that could not look (P1827),
 and every answer holds the `--web` page's words beside the chat's, as `*_on_page` keys (P1790: `verdict_on_page`, `counts_on_page` when there is something to count, `firmware_button_on_page` after a problem, and in each result
-`what_on_page`, `says_on_page`, `fixes_on_page`, `unchecked_on_page`); the MCP and page answer's next step is check-firmware (check_all's own `--json` and text show none)."""
+`what_on_page`, `says_on_page`, `fixes_on_page`, `unchecked_on_page`); the MCP and page answer's next step is check-firmware (check_all's own `--json` and text show none).""" + " " + built_circuit.REFUSED_HELP + " A refused run is one `could-not-run` line, exit 2, with the build's code, and writes no record."
 
 
 def record_project(checked):
@@ -325,7 +325,7 @@ class CheckDesign(Operation):
                           "discovered by convention and each resolved path is printed. The rules, parts and boards "
                           "come from the project the build reads: the nearest one up from the folder", path_token=0),
                  Argument(("--boards",), "boards", str, "board definitions to verify against their vendor headers. Without it: the board that each requirements.json of the folder names, else the project's board. When none names a board with a definition: every board of the project, the shelf and spark's library", [], nargs="*"),
-                 Argument(("--circuit",), "circuit", str, "the built netlist", path_token=0),
+                 Argument(("--circuit",), "circuit", str, "the built netlist. " + built_circuit.REFUSED_HELP, path_token=0),
                  Argument(("--rules",), "rules", str, "the project's rules file", path_token=0),
                  Argument(("--package",), "package", str, "the exported fab package", path_token=0),
                  COMMON_ARGUMENTS["json"]._replace(help="for a caller that is not a person: one JSON document with the status, "

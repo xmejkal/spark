@@ -26,7 +26,7 @@ def main(argv=None):
         prog="check_bom.py",
         description="Check that a fab package orders the parts the schematic specifies.")
     parser.add_argument("package", help="the exported fab package, e.g. board-gerbers.zip")
-    parser.add_argument("--circuit", help="the built netlist, for warnings that are fatal at fab")
+    parser.add_argument("--circuit", help="the built netlist, for warnings that are fatal at fab. " + built_circuit.REFUSED_HELP)
     args = parser.parse_args(argv)
 
     if args.circuit and (stale := built_circuit.build_refusal(args.circuit)):  # P2120; shortcut: until P2064 #2927 makes this an Operation
