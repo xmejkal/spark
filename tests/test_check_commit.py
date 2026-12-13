@@ -58,7 +58,7 @@ class TheCommittedTreeIsMeasuredTest(unittest.TestCase):
                                              "class T(unittest.TestCase):\n    def test_add(self): self.assertEqual(m.add(1, 2), 3)\n"})
         scratch = Path(tempfile.mkdtemp())
         check_commit.archive(root, "HEAD", scratch)
-        suite, ok, left, _ = check_commit.measure(scratch)
+        suite, ok, left, _, _ = check_commit.measure(scratch)
         self.assertTrue(ok, suite)
         self.assertIn("OK", suite)
         self.assertEqual(left, [], "a suite that leaves nothing behind leaves nothing to name")
@@ -75,7 +75,7 @@ class TheCommittedTreeIsMeasuredTest(unittest.TestCase):
         self.assertEqual(working.returncode, 0, "the working tree passes — that is the trap")
         scratch = Path(tempfile.mkdtemp())
         check_commit.archive(root, "HEAD", scratch)
-        suite, ok, left, _ = check_commit.measure(scratch)
+        suite, ok, left, _, _ = check_commit.measure(scratch)
         self.assertFalse(ok, suite)
 
     def test_a_commit_that_does_not_exist_is_could_not_run(self):
@@ -129,7 +129,7 @@ class TheHooksGitIsNotTheSuitesTest(unittest.TestCase):
         scratch = Path(tempfile.mkdtemp())
         check_commit.archive(root, "HEAD", scratch)
         with mock.patch.dict(os.environ, {"GIT_DIR": str(root / ".git"), "GIT_INDEX_FILE": str(root / ".git" / "index")}):
-            suite, ok, left, _ = check_commit.measure(scratch)
+            suite, ok, left, _, _ = check_commit.measure(scratch)
         self.assertTrue(ok, suite)
 
     def test_a_throwaway_repository_leaves_the_hook_s_repository_alone(self):
@@ -146,7 +146,7 @@ class TheGateEnforcesTheBoardTest(unittest.TestCase):
     def test_a_board_problem_fails_the_gate(self):
         board = mock.Mock(main=mock.Mock(return_value=1))
         with mock.patch.object(check_commit, "archive"), \
-                mock.patch.object(check_commit, "measure", return_value=("OK", True, [], [])), \
+                mock.patch.object(check_commit, "measure", return_value=("OK", True, [], [], [])), \
                 mock.patch.object(check_commit, "size_line", return_value="size"), \
                 mock.patch.dict(sys.modules, {"check_backlog": board}), \
                 contextlib.redirect_stdout(io.StringIO()):
@@ -528,16 +528,40 @@ def a_good_board():
     return mock.patch.dict(sys.modules, {"check_backlog": mock.Mock(main=mock.Mock(return_value=0))})
 
 
-def gate(left, ok=True, board=0):
+def gate(left, ok=True, board=0, unchecked=(), argv=("HEAD",)):
     """`main` with everything but the temp verdict stubbed: (exit code, what it printed)."""
     said = io.StringIO()
     with mock.patch.object(check_commit, "archive"), \
-            mock.patch.object(check_commit, "measure", return_value=("Ran 1 test / OK", ok, left, [])), \
+            mock.patch.object(check_commit, "measure", return_value=("Ran 1 test / OK", ok, left, [], list(unchecked))), \
             mock.patch.object(check_commit, "size_line", return_value="size"), \
             mock.patch.dict(sys.modules, {"check_backlog": mock.Mock(main=mock.Mock(return_value=board))}), \
             contextlib.redirect_stdout(said):
-        code = check_commit.main(["HEAD"])
+        code = check_commit.main(list(argv))
     return code, said.getvalue()
+
+
+class ATestThatCouldNotRunStopsTheGateTest(unittest.TestCase):
+    """P1813 #2587: the lines that `measure` says for a skip for a missing tool or a run of no test print, and exit 2; red stays 1."""
+    SAID = ["could not run: the quick run skipped 1 test because a tool is missing, and a skip is no pass (P1813):",
+            "  node (1 test): /spark:setup add node"]
+
+    def test_the_quick_and_the_story_run_print_the_lines_and_exit_2(self):
+        code, said = gate([], unchecked=self.SAID)
+        self.assertEqual(code, check_commit.EXIT_COULD_NOT_RUN, said)
+        self.assertIn("\n".join(self.SAID) + "\n", said)
+
+    def test_the_full_run_exits_2_too(self):
+        code, said = gate([], unchecked=self.SAID, argv=("HEAD", "--full"))
+        self.assertEqual(code, check_commit.EXIT_COULD_NOT_RUN, said)
+        self.assertIn(self.SAID[1], said)
+
+    def test_a_red_run_stays_red_and_still_says_the_lines(self):
+        code, said = gate([], ok=False, unchecked=self.SAID)
+        self.assertEqual(code, check_commit.EXIT_PROBLEMS, said)
+        self.assertIn(self.SAID[1], said)
+
+    def test_a_run_that_said_none_exits_0(self):
+        self.assertEqual(gate([])[0], check_commit.EXIT_OK)
 
 
 class TheGateWalksTheJourneyTest(unittest.TestCase):
@@ -690,7 +714,7 @@ class TheSuiteLeavesNoTempBehindTest(unittest.TestCase):
         return scratch
 
     def test_what_a_passing_suite_leaves_is_counted_and_named(self):
-        suite, ok, left, _ = check_commit.measure(self.tree(("tests/test_l.py", LEAKING_TEST)))
+        suite, ok, left, _, _ = check_commit.measure(self.tree(("tests/test_l.py", LEAKING_TEST)))
         self.assertTrue(ok, suite)
         self.assertEqual(len(left), 1, left)
         self.assertTrue(left[0].startswith("left-behind-"), left)
@@ -727,6 +751,59 @@ class TheSuiteLeavesNoTempBehindTest(unittest.TestCase):
         self.assertEqual(gate(None, ok=False)[0], check_commit.EXIT_PROBLEMS, "a problem found outranks a look not taken")
 
 
+class TheConverterLendsItsPackagesFromTheMainFolderTest(unittest.TestCase):
+    """P1813 #2587: a worktree has no node_modules of its own, so the archive is lent the main working folder's, if its lock file is the commit's."""
+    PACKAGE = "tools/circuit-to-wokwi"
+
+    def setUp(self):
+        self.main = repo_with({self.PACKAGE + "/bun.lock": "lock one\n"}).resolve()
+        self.worktree = Path(tempfile.mkdtemp()).resolve() / "wt"
+        subprocess.run(["git", "-C", str(self.main), "worktree", "add", "-q", "-b", "side", str(self.worktree)],
+                       check=True, capture_output=True, env=own_env())
+        self.addCleanup(shutil.rmtree, self.worktree.parent, True)
+        self.addCleanup(shutil.rmtree, self.main, True)
+
+    def archived(self, lock="lock one\n"):
+        tree = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tree, True)
+        (tree / self.PACKAGE).mkdir(parents=True)
+        (tree / self.PACKAGE / "bun.lock").write_text(lock)
+        return tree
+
+    def install(self, folder):
+        (folder / self.PACKAGE / "node_modules").mkdir()
+        return folder / self.PACKAGE / "node_modules"
+
+    def test_the_main_folder_of_a_worktree_and_of_a_plain_checkout(self):
+        self.assertEqual(check_commit.main_folder(self.worktree), self.main)
+        self.assertEqual(check_commit.main_folder(self.main), self.main)
+        self.assertIsNone(check_commit.main_folder(Path(tempfile.mkdtemp())), "no repository, no main folder")
+
+    def test_a_worktree_with_none_of_its_own_is_lent_the_main_folders(self):
+        installed = self.install(self.main)
+        tree = self.archived()
+        check_commit.lend_node_modules(tree, self.worktree)
+        self.assertEqual((tree / self.PACKAGE / "node_modules").resolve(), installed)
+
+    def test_the_checkout_s_own_packages_come_before_the_main_folder_s(self):
+        self.install(self.main)
+        own = self.install(self.worktree)
+        tree = self.archived()
+        check_commit.lend_node_modules(tree, self.worktree)
+        self.assertEqual((tree / self.PACKAGE / "node_modules").resolve(), own)
+
+    def test_with_none_anywhere_nothing_is_lent(self):
+        tree = self.archived()
+        check_commit.lend_node_modules(tree, self.worktree)
+        self.assertFalse((tree / self.PACKAGE / "node_modules").exists())
+
+    def test_the_main_folder_s_packages_are_not_lent_to_a_commit_with_another_lock_file(self):
+        self.install(self.main)
+        tree = self.archived(lock="lock two\n")
+        check_commit.lend_node_modules(tree, self.worktree)
+        self.assertFalse((tree / self.PACKAGE / "node_modules").exists())
+
+
 class TheGateRemovesItsOwnArchiveTest(unittest.TestCase):
     """P172: the gate's archive of the commit, 6.2 MB, stayed in the temp folder after every push."""
 
@@ -755,7 +832,7 @@ class TheGateRemovesItsOwnArchiveTest(unittest.TestCase):
         def measured(tree, full=False, story=None):
             check_commit.lend_node_modules(tree)
             self.assertTrue((tree / "tools" / "circuit-to-wokwi" / "node_modules").is_symlink())
-            return "OK", True, [], []
+            return "OK", True, [], [], []
 
         with mock.patch.object(check_commit, "ROOT", checkout), \
                 mock.patch.object(check_commit, "archive", side_effect=archived), \
@@ -844,7 +921,7 @@ class TheFastChecksComeFirstTest(unittest.TestCase):
     RED = "import unittest\nclass T(unittest.TestCase):\n    def test_lint(self): self.fail('ruff found one')\n"
     LEFT = ("import tempfile, unittest\nclass T(unittest.TestCase):\n"
             "    def test_lint(self): tempfile.mkstemp(prefix='left-')\n")
-    SKIPPED = "import unittest\nclass T(unittest.TestCase):\n    @unittest.skip('no ruff')\n    def test_lint(self): pass\n"
+    SKIPPED = "import unittest\nclass T(unittest.TestCase):\n    @unittest.skip('no symlinks here')\n    def test_lint(self): pass\n"
 
     def gate(self, files, *, full=False, measuring=None):
         """(exit code, what it printed, the steps kept) for a branch that adds `files` to TheStoryRunTest.MAIN."""
@@ -938,13 +1015,35 @@ class TheFastChecksComeFirstTest(unittest.TestCase):
     def test_a_temp_folder_that_cannot_be_listed_is_could_not_run_and_no_fix_line(self):
         def measuring(tree, **options):
             if options.get("tests"):
-                return "fast checks: Ran 1 tests in 0.0 s / OK", True, None, []
+                return "fast checks: Ran 1 tests in 0.0 s / OK", True, None, [], []
             raise AssertionError("the gate went on after a fast check it could not count")
         code, said, steps = self.gate({"tests/test_lint.py": self.GREEN, "a.py": "def one(): return 1  # a comment\n"}, measuring=measuring)
         self.assertEqual(code, check_commit.EXIT_COULD_NOT_RUN, said)
         self.assertIn("could not be counted", said)
         self.assertNotIn("fix these first", said)
         self.assertEqual(steps, ["archive", "checks", "rows", "fast", "gate"])
+
+    def test_a_fast_check_that_could_not_run_stops_the_gate_before_the_story_run(self):
+        said = ["could not run: the fast checks skipped 1 test because a tool is missing, and a skip is no pass (P1813):",
+                "  ruff (1 test): uv tool install ruff==0.17.1"]
+
+        def measuring(tree, **options):
+            if options.get("tests"):
+                return "fast checks: Ran 1 tests in 0.0 s / OK (skipped=1)", True, [], [], said
+            raise AssertionError("the gate went on after a fast check that could not run")
+        code, out, steps = self.gate({"tests/test_lint.py": self.GREEN, "a.py": "def one(): return 1  # a comment\n"}, measuring=measuring)
+        self.assertEqual(code, check_commit.EXIT_COULD_NOT_RUN, out)
+        self.assertIn("\n".join(said) + "\n", out)
+        self.assertIn("  repeat: python3 -m unittest tests.test_lint\n", out)
+        self.assertNotIn("fix these first", out)
+        self.assertEqual(steps, ["archive", "checks", "rows", "fast", "gate"])
+
+    def test_a_red_fast_check_that_also_could_not_run_a_test_exits_1(self):
+        def measuring(tree, **options):
+            return "fast checks: Ran 1 tests in 0.0 s / FAILED (failures=1)", False, [], ["FAIL: test_lint (tests.test_lint.T)"], ["could not run: x"]
+        code, out, _ = self.gate({"tests/test_lint.py": self.RED, "a.py": "def one(): return 1  # a comment\n"}, measuring=measuring)
+        self.assertEqual(code, check_commit.EXIT_PROBLEMS, out)
+        self.assertIn("could not run: x\n", out)
 
     def test_the_repeat_line_falls_back_to_the_fast_checks_when_no_red_line_names_a_test(self):
         self.assertEqual(check_commit.repeat_line(("test_lint", "test_map"), ["AssertionError: x"]),

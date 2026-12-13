@@ -30,7 +30,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
-from suite_runs import needs_littlefs, slow  # noqa: E402
+from suite_runs import needs_littlefs, slow, tool_missing  # noqa: E402
 from micropython_fakes import fake_interpreter  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -378,7 +378,7 @@ class TheBasicJourneyTest(unittest.TestCase):
         build = self.stage("build")
         ran = list(WITHOUT_THE_BUILD) + [stage["name"] for stage in self.verdict["stages"] if stage["status"] == check_spine.OK]
         later = dict.fromkeys(stage for stage, _, _ in STAGES if stage not in WITHOUT_THE_BUILD)
-        self.skipTest("build: %s (%s). Ran: %s. Not run: %s"
+        self.skipTest(tool_missing("tsci", "/spark:setup add tscircuit") + ". build: %s (%s). Ran: %s. Not run: %s"
                       % (build.get("status"), (build.get("detail") or "no build stage").splitlines()[0],
                          ", ".join(ran), ", ".join(later)))
 

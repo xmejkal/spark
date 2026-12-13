@@ -34,6 +34,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+from suite_runs import tool_missing  # noqa: E402
 from board_library import board_missing  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -2437,7 +2438,7 @@ class ReadingADatasheetStopsWhenItHasWhatItNeedsTest(unittest.TestCase):
         import shutil
         import tempfile
         if not shutil.which("pdftotext"):
-            self.skipTest("pdftotext is not installed")
+            self.skipTest(tool_missing("pdftotext", "/spark:setup add pdftotext"))
         pdf = Path(tempfile.mkdtemp()) / "ds.pdf"
         pdf.write_bytes(_tiny_pdf([["FEATURES", "Small and bright"],
                                    ["Parameter      Symbol      Max.      Unit", "DC Forward Current      IF      30      mA"],

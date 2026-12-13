@@ -16,7 +16,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
-from suite_runs import needs_littlefs, needs_rich  # noqa: E402
+from suite_runs import needs_littlefs, needs_rich, needs_tool  # noqa: E402
 
 import golden_bench  # noqa: E402
 from spark.records import board_records  # noqa: E402
@@ -173,7 +173,7 @@ class ThePrintedDeployLineTest(unittest.TestCase):
         self.assertTrue(line.startswith(self.prefix()), line)
         self.assertTokenAfter(line)
 
-    @unittest.skipUnless(shutil.which("curl"), "curl is not installed, and the printed install line runs it")
+    @needs_tool(shutil.which("curl"), "curl", "brew install curl")
     def test_the_lines_for_your_own_build_run_in_a_new_shell_and_the_look_then_gives_a_token(self):
         own = self.folder / "my-micropython.bin"
         own.write_bytes(fake_interpreter(size=0xA000))
