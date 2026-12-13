@@ -751,11 +751,11 @@ class ThePillsTest(unittest.TestCase):
                 signs = marks.sign_boxes()
                 self.assertEqual(len(signs), 4)
                 pills = wire_pills.PillLayout(4.0, 3.4, label_measure.PxLabelMeasure(7)).place(layout.jumpers, paths,
-                                                                                                  obstacles._replace(marks=obstacles.marks + signs))
+                                                                                                  obstacles._replace(marks=obstacles.marks + signs), marks.bounds())
                 self.assertEqual(sorted(pills), sorted(jumper.step for jumper in layout.jumpers))
                 for step, pill in pills.items():
                     if (fixture, step) == ("button-light-xiao", 7):
-                        continue  # P2029: this pill lies past the board's foot, off its wire: P2039 (https://github.com/xmejkal/spark/issues/2896)
+                        continue  # P2039: on one-pass, the way back, pill 7 has no free place inside the outline, so it is clamped inside, not free (rows p2039 row 10)
                     box = pill.box()
                     pieces = list(zip(paths[step].points, paths[step].points[1:]))
                     on = [piece for piece in pieces if

@@ -21,7 +21,7 @@ import suite_temp  # noqa: E402,F401
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.breadboard import board_marks, label_measure, planned_layout, sheet, wire_pills, wire_routing  # noqa: E402
+from spark.breadboard import board_marks, label_measure, part_captions, planned_layout, sheet, wire_pills, wire_routing  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
 from spark.layout.label_placer import Box  # noqa: E402
 from test_breadboard_svg import NS, boxes_meet, caption_box, captions, pill_box, pill_of, segments, wires  # noqa: E402
@@ -149,6 +149,37 @@ class TheLabelsLieInsideTheOutlineTest(unittest.TestCase):
             self.assertInside(pill_box(pill_of(group)), outline, group.get("data-step"))
         for words, caption in captions(root).items():
             self.assertInside(caption_box(caption), outline, words)
+
+
+class TheCaptionInsideTheOutlineTest(unittest.TestCase):
+    """P2039: a caption takes a place inside the bounds it is given, and the scene maker gives it the board's outline."""
+
+    class Seven:
+        """A label measure whose every caption is size 7 and 30 px wide."""
+
+        @staticmethod
+        def caption(words):
+            return 7, 30
+
+    def test_a_caption_whose_place_above_lies_outside_goes_below_its_body(self):
+        part, body = CaptionedPart("LED", {"name": "LED"}), BodyBox(100, 100, 140, 120)
+        free = part_captions.PartCaption(self.Seven(), 9.6).place([part], [body], [])["LED"].box()
+        bounded = part_captions.PartCaption(self.Seven(), 9.6).place([part], [body], [], Box(0, 100, 300, 300))["LED"].box()
+        self.assertEqual((free.bottom < body.top, bounded.top > body.bottom), (True, True))
+
+    def test_the_scene_maker_gives_the_captions_the_board_s_outline(self):
+        layout, given = planned("button-light-xiao"), []
+        real = part_captions.PartCaption.place
+
+        def spy(self, parts, bodies, taken, bounds=None):
+            given.append(bounds)
+            return real(self, parts, bodies, taken, bounds)
+        with mock.patch.object(part_captions.PartCaption, "place", spy):
+            scene = planned_layout.SCENE_MAKER.make(layout)
+        self.assertEqual(given, [scene.marks.box()])
+
+
+CaptionedPart = collections.namedtuple("CaptionedPart", "id record")
 
 
 def planned(fixture):
