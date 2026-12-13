@@ -654,7 +654,7 @@ class TheWholeBoardTest(unittest.TestCase):
 
     def test_a_status_appends_one_line_to_the_read_log(self):
         # P2031: the log says who spends the points; a run that asked nothing with a cost writes none.
-        log = board.store.home() / board_read.READ_LOG
+        log = board_read.cache_home() / board_read.READ_LOG
         before = len(log.read_text().splitlines()) if log.exists() else 0
         gh, _ = self.paged_gh(101)
         self.run_main(self.costing(gh), "status")
@@ -685,12 +685,12 @@ def unstaged(number, title):
 
 class TheSavedBoardTest(unittest.TestCase):
     """
-    P2031: board.py reads a board through the saved read, and the push gate never does (W6). Each test has its own store
+    P2031: board.py reads a board through the saved read, and the push gate never does (W6). Each test has its own cache folder
     and the setting on, 120 s; the other tests of this module have it off (setUpModule).
     """
 
     def setUp(self):
-        env = mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp(), board_read.SETTING: "120"})
+        env = mock.patch.dict(os.environ, {"XDG_CACHE_HOME": tempfile.mkdtemp(), board_read.SETTING: "120"})
         env.start()
         self.addCleanup(env.stop)
         self.whole = TheWholeBoardTest()
@@ -721,11 +721,11 @@ class TheSavedBoardTest(unittest.TestCase):
         self.addCleanup(setattr, board.check_backlog, "_gh", kept)
         self.assertEqual(board.check_backlog._gate()[0], 0)
         self.assertEqual(gate_asked, [(2, None), (1, None)])  # the gate read both boards though a saved read was there
-        self.assertEqual(len(list((board.store.home() / board_read.FOLDER).glob("board-*.json"))), 2)
+        self.assertEqual(len(list((board_read.cache_home() / board_read.FOLDER).glob("board-*.json"))), 2)
 
     def test_a_status_whose_saved_read_is_stale_reads_fresh(self):
         self.status()
-        saved = board.store.home() / board_read.FOLDER / "board-2.json"
+        saved = board_read.cache_home() / board_read.FOLDER / "board-2.json"
         old = json.loads(saved.read_text())
         saved.write_text(json.dumps(dict(old, started=old["started"] - 500)))
         self.status()
@@ -742,6 +742,26 @@ class TheSavedBoardTest(unittest.TestCase):
         self.assertEqual(len(posts), 1)
         self.status()
         self.assertEqual(len(self.asked), 4)  # the post dropped it: both boards read again
+
+
+    def test_a_close_whose_post_raised_still_drops_the_saved_read(self):
+        # R3: a POST that landed and timed out raises; a retry within the time must read the posted close, not the saved one.
+        def timing_out(*args, **kwargs):
+            if "query=" + board.POST in args:
+                raise RuntimeError("timed out")
+            return self.gh(*args, **kwargs)
+        self.status()
+        self.assertTrue(list((board_read.cache_home() / board_read.FOLDER).glob("board-*.json")))
+        with self.assertRaises(RuntimeError):
+            self.whole.run_main(timing_out, "close", "x")
+        self.assertEqual(list((board_read.cache_home() / board_read.FOLDER).glob("board-*.json")), [])
+
+    def test_the_saved_board_and_the_read_log_are_private_files(self):
+        # R5: they hold issue bodies and the command line: 0600, in folders only the person enters.
+        self.status()
+        saved = board_read.cache_home() / board_read.FOLDER / "board-2.json"
+        log = board_read.cache_home() / board_read.READ_LOG
+        self.assertEqual([oct(path.stat().st_mode & 0o777) for path in (saved, log)], ["0o600", "0o600"])
 
 
 class TheStageTest(unittest.TestCase):
@@ -1369,7 +1389,7 @@ class TheMoveTest(unittest.TestCase):
         self.assertEqual(len(writes), 1)
 
     def test_a_move_appends_one_line_to_the_read_log(self):
-        log = board.store.home() / board_read.READ_LOG
+        log = board_read.cache_home() / board_read.READ_LOG
         before = len(log.read_text().splitlines()) if log.exists() else 0
         gh, _ = self.main_gh([card(6, "Ready")])
         self.run_main(TheWholeBoardTest.costing(gh), "6", "Review", "--dry-run")
@@ -1414,15 +1434,15 @@ class TheMoveTest(unittest.TestCase):
 class TheSavedMoveTest(unittest.TestCase):
     """
     P2031 Steps 4 and 5: a move checks the limits on a saved read and reads its own card fresh, and a move that wrote
-    drops the saved read. Each test has its own store and the setting on; a first dry run saves the boards.
+    drops the saved read. Each test has its own cache folder and the setting on; a first dry run saves the boards.
     """
 
     def setUp(self):
-        env = mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp(), board_read.SETTING: "120"})
+        env = mock.patch.dict(os.environ, {"XDG_CACHE_HOME": tempfile.mkdtemp(), board_read.SETTING: "120"})
         env.start()
         self.addCleanup(env.stop)
         self.moves = TheMoveTest()
-        self.saved = board.store.home() / board_read.FOLDER
+        self.saved = board_read.cache_home() / board_read.FOLDER
 
     def move(self, cards, *argv, fresh=None):
         """(exit code, what it printed, the writes, the board pages asked) of `board.py move ARGV` over `cards`."""
@@ -1480,7 +1500,7 @@ class TheSavedMoveTest(unittest.TestCase):
         done, out, writes, pages = self.move(built + [task], "6", "Build", fresh={"PVTI_6": riding})
         self.assertEqual((done, len(writes), pages, out.splitlines()[0]), (0, 1, [], "moved #6 to Build"))
 
-    def test_a_move_that_wrote_drops_the_saved_read_and_a_dry_run_keeps_it(self):
+    def test_a_move_that_is_not_a_dry_run_drops_the_saved_read_and_a_dry_run_keeps_it(self):
         self.saved_boards([card(6, "Ready")])
         self.assertTrue(list(self.saved.glob("board-*.json")))
         self.move([card(6, "Ready")], "6", "Review", "--dry-run", fresh={"PVTI_6": card(6, "Ready")})

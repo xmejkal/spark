@@ -10,7 +10,7 @@ the points.
 
 The seam is BacklogReader's one shape (P2031): board(number), projects(), item(item_id), saved(number), age(number),
 fresh() and drop(). GhBacklogReader asks gh. SavedBacklogReader wraps it and keeps each whole board in the store for
-SPARK_BOARD_READ_SECONDS (120; 0 is off); only board.py uses it, and the push gate reads fresh (W6).
+SPARK_BOARD_READ_SECONDS (120; 0 is off) in cache_home(), $XDG_CACHE_HOME/spark or ~/.cache/spark; only board.py uses it, and the push gate reads fresh (W6).
 
     from board_read import read_board, to_items, unread
     project = read_board(2, ask)            # ask(*gh_args) -> the answer as JSON; spent=[] collects the costs
@@ -26,6 +26,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from typing import Protocol
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
@@ -73,7 +74,7 @@ FAILURES = (OSError, subprocess.SubprocessError, RuntimeError, ValueError, KeyEr
 FOLDER = "saved-board-read"
 SETTING = "SPARK_BOARD_READ_SECONDS"
 DEFAULT_SECONDS = 120
-#: The read log's file name in the store (P2031): one JSON line per run that asked GitHub.
+#: The read log's file name in the cache folder (P2031): one JSON line per run that asked GitHub.
 READ_LOG = "board-reads.jsonl"
 
 
@@ -122,9 +123,17 @@ def asked(ask, spent, *args):
     return data
 
 
+def cache_home():
+    """
+    The folder of the saved read and the read log (P2031): $XDG_CACHE_HOME/spark, else ~/.cache/spark. Not the store,
+    which a sync commits to git every few minutes. Read at call time, so a test points it at scratch (tests/suite_temp.py).
+    """
+    return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "spark"
+
+
 def log_read(spent, path=None, argv=None, saved_s=None):
     """
-    Append one line to the read log `path` (default: READ_LOG in the store, P2031): when (the Prague time), the command line, the parent process's id,
+    Append one line to the read log `path` (default: READ_LOG in cache_home(), P2031): when (the Prague time), the command line, the parent process's id,
     the points spent and the calls asked. Nothing when `spent` is empty. A log that cannot be written is swallowed: it
     never stops a push or a session start. `saved_s` is the age of a saved read that answered, else None.
     """
@@ -133,7 +142,9 @@ def log_read(spent, path=None, argv=None, saved_s=None):
     line = {"at": stamp_now(), "argv": list(sys.argv if argv is None else argv), "ppid": os.getppid(),
             "points": sum(each["cost"] for each in spent), "calls": len(spent), "saved_s": saved_s}
     try:
-        descriptor = os.open(path or store.home() / READ_LOG, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
+        target = Path(path or cache_home() / READ_LOG)
+        target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        descriptor = os.open(target, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o600)
         with os.fdopen(descriptor, "w") as log:
             log.write(json.dumps(line) + "\n")
     except OSError:
@@ -226,12 +237,33 @@ def unread(subject, project):
     return None
 
 
-class GhBacklogReader:
+class BacklogReader(Protocol):
     """
-    The seam every board read goes through (P2031): the team's boards, asked of GitHub through `ask`, the costs added to
-    `spent`. `board(number)` is read_board's project, `projects()` is {title: number}, `item(item_id)` is one board item
-    read fresh. The saved read (SavedBacklogReader) is a second member that wraps this one; `saved(number)` says whether
-    this run's board came from it, `age(number)` how old, `fresh()` is a reader that never serves one, `drop()` ends one.
+    The seam every board read goes through (P2031), and its two members' one shape. `board(number)` is read_board's project,
+    `projects()` is {title: number}, `item(item_id)` is one board item read fresh. `saved(number)` says whether this run's
+    board came from the saved read, `age(number)` how old in whole seconds, `fresh()` is a reader that never serves a
+    saved read, and `drop()` ends the saved reads after a write.
+    """
+
+    def board(self, number): ...
+
+    def projects(self): ...
+
+    def item(self, item_id): ...
+
+    def saved(self, number): ...
+
+    def age(self, number): ...
+
+    def fresh(self): ...
+
+    def drop(self): ...
+
+
+class GhBacklogReader(BacklogReader):
+    """
+    The BacklogReader that asks GitHub through `ask`, the costs added to `spent`; it never saves, so `saved()` is False,
+    `age()` is None, `fresh()` is itself and `drop()` does nothing. SavedBacklogReader wraps it.
     """
 
     def __init__(self, ask, spent=None):
@@ -260,9 +292,9 @@ class GhBacklogReader:
         """Nothing is saved, so nothing is dropped."""
 
 
-class SavedBacklogReader:
+class SavedBacklogReader(BacklogReader):
     """
-    A BacklogReader that keeps each whole board read in the store for `seconds` and serves it to the next run (P2031),
+    A BacklogReader that keeps each whole board read in cache_home() for `seconds` and serves it to the next run (P2031),
     so a session start and a move do not each pay for the board. It wraps `inner`, which reads what is not saved.
     A saved read is stale, and read fresh, when it is `seconds` old or older, or when it started at or before the last
     drop(): a write through board.py. Only board() is saved; projects() and item() always reach `inner`. Never the
@@ -280,7 +312,7 @@ class SavedBacklogReader:
             seconds = max(0, int(environ.get(SETTING, DEFAULT_SECONDS)))
         except ValueError:
             seconds = 0
-        return cls(inner, store.home() / FOLDER, seconds)
+        return cls(inner, cache_home() / FOLDER, seconds)
 
     def _dropped(self):
         """The largest time in the drops file (0 for none): a broken line is skipped."""

@@ -24,7 +24,7 @@ or nothing is judged (P168): a board whose pages held fewer items than it holds,
 could-not-run with the numbers — spark's as the gate's one line, the bin's as its unread line. A draft or a pull
 request on a board is no card. What the read cost is said in one line (COST_LINE) on every run that asked GitHub (P1987,
 the card's words: the points of every run; it replaces P811's quiet rule), and appended as one line to the read log in the
-store (board_read.log_read, P2031). The gate always reads fresh: board.py's saved read is never its reader (W6). Where a card stands is one
+cache folder (board_read.log_read, P2031). The gate always reads fresh: board.py's saved read is never its reader (W6). Where a card stands is one
 rule for both readers, stage_of() (P167): a Status among KNOWN is its stage, a card with no Status is in Idea and said in
 one line, a Status the gate does not know is could-not-run naming the card and the stage, and a board with no Status on
 any card is could-not-run naming the shape — spark's; the bin's in that shape is set aside like one read in part.
@@ -433,11 +433,11 @@ def _cards(number, subject, reader):
     return board_read.to_items(project)
 
 
-def fetch(spent=None, reader=None):
+def fetch(spent=None):
     """
     (the spark project's cards, the bin project's cards, the bin's why). The projects are found by title in one call,
     and each board read whole by board_read, its tasks' parent stories in the same answer (open_parent); each answer's
-    cost is added to `spent` when given (`reader`, a BacklogReader, reads them: default GhBacklogReader). Raised for main(): board_read.Unreadable when gh or the network could not be
+    cost is added to `spent` when given. Raised for main(): board_read.Unreadable when gh or the network could not be
     reached or answered no board; LookupError for a spark project gh cannot find — the check must never quietly stop
     looking; PartialRead for a spark board read in part, of which nothing is judged (P168). The bin's board is read for
     the spark lane's flight, the expedite and its waits alone, so its failing — no project titled BIN_TITLE, a read that errors,
@@ -445,7 +445,7 @@ def fetch(spent=None, reader=None):
     bin's why says what went wrong, for main() to say. board.gather() sets it aside the same way, so the two readers
     cannot disagree over the bin.
     """
-    reader = reader or board_read.GhBacklogReader(_gh, spent)
+    reader = board_read.GhBacklogReader(_gh, spent)
     numbers = reader.projects()
     if TITLE not in numbers:
         raise LookupError("no project titled %r under %s — the board cannot be checked" % (TITLE, OWNER))
@@ -528,7 +528,7 @@ exit codes:
      board unread, or read in part) is said with its cause too, and so are cards with no Status. What
      the read cost is said on every run that asked GitHub, in GraphQL points (P1987). The gate always reads
      both boards fresh and never uses board.py's saved read (W6). Each run appends one line to
-     $SPARK_HOME/board-reads.jsonl.
+     $XDG_CACHE_HOME/spark/board-reads.jsonl (else ~/.cache/spark/).
   1  a problem, each named on a line of its own — or no project titled "spark" under %(owner)s.
   2  an argument the gate does not take.
   With --tag: 0 the tag may go; 1 it waits: refused, or the board could not be read (could-not-run).

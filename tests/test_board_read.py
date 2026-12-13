@@ -267,12 +267,12 @@ class TheSavedReadTest(unittest.TestCase):
 
     def test_from_setting_unset_keeps_a_read_the_default_and_a_number_sets_its_life(self):
         wrap = lambda environ: board_read.SavedBacklogReader.from_setting(self.inner, environ)  # noqa: E731
-        with mock.patch.dict(os.environ, {"SPARK_HOME": str(self.folder.parent)}):
+        with mock.patch.dict(os.environ, {"XDG_CACHE_HOME": str(self.folder.parent)}):
             self.assertEqual((wrap({}).seconds, wrap({board_read.SETTING: "30"}).seconds), (120, 30))
             for odd in ("abc", "-5", "0", ""):
                 with self.subTest(odd=odd):
                     self.assertEqual(wrap({board_read.SETTING: odd}).seconds, 0)
-            self.assertEqual(wrap({}).folder, self.folder.parent / "saved-board-read")
+            self.assertEqual(wrap({}).folder, self.folder.parent / "spark" / "saved-board-read")
 
 
 class TheReadLogTest(unittest.TestCase):
@@ -297,7 +297,13 @@ class TheReadLogTest(unittest.TestCase):
                          (["check_backlog.py"], 1, 1, 7))
 
     def test_a_log_that_cannot_be_written_raises_nothing(self):
-        board_read.log_read([self.COST], Path(self.folder.name) / "no" / "such" / "log.jsonl")
+        self.path.write_text("")  # a file where the log's folder would be
+        board_read.log_read([self.COST], self.path / "under-a-file" / "log.jsonl")
+
+    def test_the_default_log_is_in_the_cache_folder_not_the_store(self):
+        with mock.patch.dict(os.environ, {"XDG_CACHE_HOME": self.folder.name}):
+            board_read.log_read([self.COST], argv=["x"])
+        self.assertEqual((Path(self.folder.name) / "spark" / "board-reads.jsonl").read_text().count("\n"), 1)
 
     def test_a_run_that_asked_nothing_writes_no_line(self):
         board_read.log_read([], self.path)

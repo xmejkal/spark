@@ -732,7 +732,7 @@ class TheBacklogCheckTest(unittest.TestCase):
 
     def test_main_appends_one_line_to_the_read_log(self):
         # P2031: the gate's reads are logged beside board.py's, so one file says who spends the points.
-        log = board_read.store.home() / board_read.READ_LOG
+        log = board_read.cache_home() / board_read.READ_LOG
         before = len(log.read_text().splitlines()) if log.exists() else 0
         self.said(gh_pages([item(1, "Build")])[0])
         lines = log.read_text().splitlines()
