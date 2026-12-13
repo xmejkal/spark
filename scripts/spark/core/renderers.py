@@ -141,6 +141,8 @@ SECTIONS = ((outcomes.PROBLEMS, "Problems"), (outcomes.COULD_NOT_RUN, "Not check
 NO_COMMAND_MESSAGE = "No command: the first item under %s above says why."
 #: The Next heading's words for a step that needs the person, and for one that needs their yes.
 YOU_MESSAGE, YES_MESSAGE = " you, in your own terminal.", " %s.py asks for your yes."
+#: The Next line of a `needs_person` step with no yes: the person's turn comes first, and the step's why says who runs it (P1177).
+PERSON_FIRST_MESSAGE = " you first, as its why says."
 
 
 def script_of(op):
@@ -302,7 +304,7 @@ class TextReport:
         section of the headline's blocker (else Not checked, else Problems), and nothing when there is no finding either."""
         block = []
         for step in result.next:
-            said = (YOU_MESSAGE if step.needs_yes or step.needs_person else "") + (YES_MESSAGE % step.op if step.needs_yes else "")
+            said = (YOU_MESSAGE if step.needs_yes else PERSON_FIRST_MESSAGE if step.needs_person else "") + (YES_MESSAGE % step.op if step.needs_yes else "")
             block += [[("  Next:", "heading"), (said, "fact")], [("    why: " + printable(step.why), "fact")],
                       [("    " + step_command(step), "command")]]
         if block:
