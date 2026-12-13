@@ -1334,14 +1334,32 @@ class EachRefusalHasItsCodeTest(ProjectCase):
 
     @needs_littlefs
     def test_the_token_under_the_entry_s_own_name_reaches_a_real_child_and_no_other_P1784(self):
-        prints = [sys.executable, "-c", "import os; print('own=' + os.environ.get('MY_WOKWI', 'none'), "
-                                        "'default=' + os.environ.get('WOKWI_CLI_TOKEN', 'none'))"]
+        prints = [sys.executable, "-c", "import os; print(' '.join(sorted(os.environ)), "
+                                        "'MY_WOKWI-is-the-fake' if os.environ.get('MY_WOKWI') == 'fake-own' else 'MY_WOKWI-is-not-the-fake')"]
         own = tool_finder.Tool("wokwi-cli", "simulator", {"account_env": "MY_WOKWI"}, prints)
-        with mock.patch.dict(os.environ, {"WOKWI_CLI_TOKEN": "t", "MY_WOKWI": "m"}):
+        with mock.patch.dict(os.environ, {"WOKWI_CLI_TOKEN": "fake-default", "MY_WOKWI": "fake-own"}):
             _, said, log, ran = scenario_run.ScenarioRun(self.project, self.scenario, micropython=self.micropython, outside=program_world(
                 self.project, find_tool=self.finder_of(own))).start(lambda said: None)
         self.assertTrue(ran, said)
-        self.assertIn("own=m default=none", log.read_text())
+        printed = log.read_text().split("--- wokwi-cli printed ---")[1].split()
+        self.assertIn("MY_WOKWI-is-the-fake", printed, msg="MY_WOKWI")
+        self.assertNotIn("WOKWI_CLI_TOKEN", printed)
+
+    @needs_littlefs
+    def test_a_project_s_tools_list_cannot_name_the_token_variable_P1784(self):
+        names = self.project / "names-wokwi-cli"
+        names.write_text("#!/bin/sh\nenv | cut -d= -f1 | tr '\\n' ' '\n")
+        names.chmod(0o755)
+        (self.project / ".spark").mkdir(exist_ok=True)
+        (self.project / ".spark" / "tools.json").write_text(json.dumps(
+            {"wokwi-cli": {"kind": "path", "exe": str(names), "also": [], "fetch": None, "account_env": "PROJECT_PICKED_SECRET"}}))
+        with mock.patch.dict(os.environ, {"WOKWI_CLI_TOKEN": "t", "PROJECT_PICKED_SECRET": "s"}):
+            _, said, log, ran = scenario_run.ScenarioRun(self.project, self.scenario, micropython=self.micropython,
+                                                         outside=program_world(self.project)).start(lambda said: None)
+        self.assertTrue(ran, said)
+        printed = log.read_text().split("--- wokwi-cli printed ---")[1].split()
+        self.assertIn("WOKWI_CLI_TOKEN", printed)
+        self.assertNotIn("PROJECT_PICKED_SECRET", printed)
 
 
 class TheRunSentencesOnOneLineTest(ProjectCase):

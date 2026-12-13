@@ -202,7 +202,7 @@ class ScenarioRun:
         said = self.not_checked()
         if said:
             say(said)
-        return StartResult(*self.simulate(simulator.command, (account_variable(simulator),)), True)
+        return StartResult(*self.simulate(simulator.command, (account_env(simulator),)), True)
 
     def run(self, cli):
         """The free checks, then the run with the simulator `cli`: (status, sentence, the log or None). The tests' door;
@@ -211,7 +211,7 @@ class ScenarioRun:
         problem = self.problem()
         if problem:
             return COULD_NOT_RUN, problem, None
-        return self.simulate(cli, (DEFAULT_ACCOUNT_VARIABLE,))
+        return self.simulate(cli, (DEFAULT_ACCOUNT_ENV,))
 
     def simulate(self, cli, pass_env=()):
         """The paid run of the image `problem()` built, with the simulator `cli`: (status, sentence, the log or None). Every
@@ -277,12 +277,12 @@ def free_checks(run):  # --- MVP --- (P399)
 
 
 #: The variable that holds the simulator's account token when its tools-list entry names none.
-DEFAULT_ACCOUNT_VARIABLE = "WOKWI_CLI_TOKEN"
+DEFAULT_ACCOUNT_ENV = "WOKWI_CLI_TOKEN"
 
 
-def account_variable(simulator):
-    """The name of the variable that holds `simulator`'s account token: its entry's `account_env`, else DEFAULT_ACCOUNT_VARIABLE."""
-    return simulator.entry.get("account_env", DEFAULT_ACCOUNT_VARIABLE)
+def account_env(simulator):
+    """The name of the variable that holds `simulator`'s account token: its entry's `account_env`, else DEFAULT_ACCOUNT_ENV."""
+    return simulator.entry.get("account_env", DEFAULT_ACCOUNT_ENV)
 
 
 def find_simulator(find_tool):  # --- MVP --- (P684)
@@ -292,7 +292,7 @@ def find_simulator(find_tool):  # --- MVP --- (P684)
         simulator = find_tool("simulator")
     except tool_finder.ToolError as missing:
         return None, Refusal(str(missing), TOOL_MISSING)
-    token = account_variable(simulator)
+    token = account_env(simulator)
     if token and not os.environ.get(token):
         return None, Refusal(flat_line("%s is not set: %s (a run spends Wokwi CI minutes)",
                                        token, simulator.entry.get("needs_account", "get one at wokwi.com/dashboard/ci")), NO_TOKEN)

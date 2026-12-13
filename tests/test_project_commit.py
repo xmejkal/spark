@@ -271,6 +271,20 @@ class TheConfigItReadsTest(Isolated):
         self.assertEqual((said, git(root, "log", "-1", "--format=%ae")), (None, "t@t"))
 
 
+    def test_an_identity_kept_under_xdg_config_home_reaches_git_P1784(self):
+        root, _ = a_repository(identity=False)
+        with_brief(root, commit=False)
+        git(root, "add", BRIEF)
+        git(root, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "-m", "the brief")
+        xdg = Path(os.environ["XDG_CONFIG_HOME"]) / "git"
+        xdg.mkdir(parents=True)
+        (xdg / "config").write_text("[user]\n\temail = x@x\n\tname = x\n")
+        (root / BRIEF).write_text(NEW)
+        without_global = {name: value for name, value in os.environ.items() if name != "GIT_CONFIG_GLOBAL"}
+        with mock.patch.dict(os.environ, without_global, clear=True):
+            sha, said = ProjectCommit(root).commit(BRIEF, "spark: must")
+        self.assertEqual((said, git(root, "log", "-1", "--format=%ae")), (None, "x@x"))
+
 class TheHooksGitDirTest(Isolated):
     def test_a_git_dir_from_a_hook_never_steers_the_commit_to_another_repository(self):
         root, _ = a_repository()

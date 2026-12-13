@@ -71,16 +71,16 @@ class ProgramRunner:
     `echo_fd` is the file descriptor a child's stdout goes to when the caller neither captures it nor gives `stdout` (E2:
     fd 2 under `--json`, so the flash tool's own output stays out of the envelope), or None: as it is. `environ` is the
     environment a child starts from, the process's own (`os.environ`) when None; every child gets only its
-    `child_environment` (P1784), and the names of the setting `PASS_ENV_SETTING` are read from it once, here."""
+    `child_environment` (P1784), and the names of the setting `PASS_ENV_SETTING` are read from it once per runner."""
 
     def __init__(self, echo_fd=None, environ=None):
         self.echo_fd = echo_fd
         self.environ = os.environ if environ is None else environ
-        self.passed = tuple(self.environ.get(PASS_ENV_SETTING, "").split())
+        self.setting_names = tuple(self.environ.get(PASS_ENV_SETTING, "").split())
 
     def environment(self, env=None, pass_env=()):
         """The child environment of `env` (this runner's `environ` when None): CHILD_VARIABLES, `pass_env` and the setting's names."""
-        return child_environment(self.environ if env is None else env, tuple(pass_env) + self.passed)
+        return child_environment(self.environ if env is None else env, tuple(pass_env) + self.setting_names)
 
     def run(self, command, *, pass_env=(), **options):
         """`subprocess.run(command, **options)` with `env` cut to `environment`, the given `env` too; `pass_env` names the

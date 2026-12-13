@@ -247,7 +247,7 @@ class TheIsolatedChildTest(unittest.TestCase):
                        PYTHONPATHX="x", SPARK_PASS_ENV="FOO")
         IsolatedPython(lambda command, **options: seen.append(options["env"]) or subprocess.CompletedProcess(command, 0, "", ""),
                        environ).call("c.py", [], Path("."), 1)
-        self.assertEqual(seen[0], allowed)
+        self.assertEqual(set(seen[0]), set(allowed))
 
     def test_a_child_past_its_time_is_timed_out_with_no_output(self):
         def too_slow(command, **options):

@@ -194,8 +194,8 @@ def child_env(store, flash_id_file, devs_file):
     """The environment of a child: the parent's without SPARK_* (ACCEPT_VARIABLE too), without a secret and without
     FORCE_COLOR and NO_COLOR (P1032: a shell that sets them changes no golden), then the fakes
     first on PYTHONPATH, `store` as SPARK_HOME, the stand-in tools' variables in SPARK_PASS_ENV (P1784), and the canned
-    flash id and device list. HOME stays the parent's: the
-    bench reads esptool's version from the person's own site-packages, under it."""
+    flash id and device list. HOME stays the parent's: the bench reads esptool's version from the person's own
+    site-packages, under it."""
     env = {name: value for name, value in os.environ.items()
            if not name.startswith("SPARK_") and not SECRET_NAME.search(name.upper()) and name not in COLOUR_VARIABLES}
     env.update(PYTHONPATH=str(FAKE_MODULES), SPARK_HOME=str(store), SPARK_PASS_ENV=FAKE_TOOL_VARIABLES, TZ="UTC", PYTHONDONTWRITEBYTECODE="1",

@@ -8,8 +8,8 @@
  {
   "file": "scripts/spark/firmware/scenario_run.py",
   "name": "the token's name is hard-coded, so the tool entry's account_env is ignored",
-  "find": "    return simulator.entry.get(\"account_env\", DEFAULT_ACCOUNT_VARIABLE)\n",
-  "replace": "    return DEFAULT_ACCOUNT_VARIABLE\n"
+  "find": "    return simulator.entry.get(\"account_env\", DEFAULT_ACCOUNT_ENV)\n",
+  "replace": "    return DEFAULT_ACCOUNT_ENV\n"
  },
  {
   "file": "scripts/spark/firmware/scenario_run.py",
