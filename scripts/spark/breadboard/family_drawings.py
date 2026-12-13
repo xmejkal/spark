@@ -45,7 +45,7 @@ class AxialResistorDrawing(FamilyDrawing):
     lead, `lead_spacing_mm` apart on the axis."""
 
     def svg(self, family, parameters):
-        ohms = (parameters or {}).get("ohms")  # "4.7k" as 3D reads it (P2052)
+        ohms = part_families.ohms_of((parameters or {}).get("ohms"))  # "4.7k" as 3D reads it (P2052)
         if ohms is None:
             raise ValueError("a resistor needs its ohms")
         code = part_families.ResistorColorCode(family.fact("color_code"))
