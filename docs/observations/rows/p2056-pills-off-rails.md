@@ -6,7 +6,7 @@ Card: [P2056 #2919](https://github.com/xmejkal/spark/issues/2919), raised by P20
 
 `BoardMarks.rail_hole_boxes()` gives `(rail, box)` for each rail hole. `PillLayout.place(..., rail_boxes=())` blocks, for each jumper, the boxes of every rail its two holes' groups do not name (`_other_rail_boxes`), hard, as a body. A pill with no place off them is placed again without them, where it lay before, and is not `free` if it lies on one. When a pill so has no place at all where it had one before (the cascade of the moved pills), every pill keeps its place of before, flagged the same way.
 
-The SVG still draws the rail holes as one path of squares (`svg_diagram.py`, stroke-linecap square): taking each square from `rail_hole_boxes()` would draw 100 elements for one and change every golden's bytes for no change in the picture. The boxes and the picture read the same `sizes["rail_hole"]`.
+The SVG still draws the rail holes as one path of squares (`svg_diagram.py`, stroke-linecap square): taking each square from `rail_hole_boxes()` would draw one element per hole instead of one path and change every golden's bytes for no change in the picture. The boxes and the picture read the same `sizes["rail_hole"]`.
 
 ## Rows
 
@@ -25,35 +25,36 @@ The SVG still draws the rail holes as one path of squares (`svg_diagram.py`, str
 
 Each pill that moved, from main's place to its new place (centre, px), over all 156 pills (the fixtures that plan, three routings each). Flagged: over 19.2 px (2 pitches). `rail-crossing` is the LED sheet's routing.
 
-| fixture | routing | pill | main (x, y) | now (x, y) | distance | flag |
-| --- | --- | --- | --- | --- | --- | --- |
-| button-light | one-pass | 5 R1 end 1 to A5 | 282.8, 27.0 | 414.8, 70.2 (turned) | 138.9 | over |
-| button-light | one-pass | 7 GND to - rail | 64.2, 180.6 | 64.2, 178.2 | 2.4 |  |
-| button-light | rail-crossing | 5 R1 end 1 to A5 | 282.8, 27.0 | 414.8, 70.2 (turned) | 138.9 | over |
-| button-light | bus-together | 5 R1 end 1 to A5 | 282.8, 27.0 | 414.8, 70.2 (turned) | 138.9 | over |
-| button-light-xiao | one-pass | 6 A to D10 | 198.8, 180.6 | 206.0, 55.8 | 125.0 | over |
-| button-light-xiao | rail-crossing | 6 A to D10 | 198.8, 180.6 | 210.8, 55.8 | 125.4 | over |
-| button-light-xiao | rail-crossing | 7 GND to - rail | 57.0, 190.2 | 57.0, 195.0 | 4.8 |  |
-| button-light-xiao | bus-together | 6 A to D10 | 198.8, 180.6 | 210.8, 55.8 | 125.4 | over |
-| button-light-xiao | bus-together | 7 GND to - rail | 57.0, 190.2 | 57.0, 195.0 | 4.8 |  |
-| button-light-xiao-library | one-pass | 6 A to D10 | 198.8, 180.6 | 206.0, 55.8 | 125.0 | over |
-| button-light-xiao-library | rail-crossing | 6 A to D10 | 198.8, 180.6 | 210.8, 55.8 | 125.4 | over |
-| button-light-xiao-library | rail-crossing | 7 GND to - rail | 57.0, 190.2 | 57.0, 195.0 | 4.8 |  |
-| button-light-xiao-library | bus-together | 6 A to D10 | 198.8, 180.6 | 210.8, 55.8 | 125.4 | over |
-| button-light-xiao-library | bus-together | 7 GND to - rail | 57.0, 190.2 | 57.0, 195.0 | 4.8 |  |
-| epaper | one-pass | 11 SDI to MO | 232.4, 17.4 | 64.4, 219.0 | 262.4 | over |
-| epaper | rail-crossing | 11 SDI to MO | 232.4, 17.4 | 64.4, 219.0 | 262.4 | over |
-| epaper | bus-together | 5 D/C to A5 | 297.2, 27.0 | 191.6, 35.8 | 106.0 | over |
-| epaper-c6-built | one-pass | 6 CS to D3 | 222.8, 17.4 | 93.2, 219.0 | 239.7 | over |
-| epaper-c6-built | rail-crossing | 6 CS to D3 | 222.8, 17.4 | 93.2, 219.0 | 239.7 | over |
-| epaper-c6-built | bus-together | 3 3V3 to + rail | 74.0, 220.6 (turned) | 49.0, 161.4 | 64.3 | over |
-| epaper-c6-built | bus-together | 9 GND to - rail | 102.8, 230.2 (turned) | 67.6, 195.0 | 49.8 | over |
-| wake-button | one-pass | 7 GND to - rail | 131.8, 180.6 | 131.8, 178.2 | 2.4 |  |
-| walk-c6 | one-pass | 12 Busy to SCL | 278.0, 17.4 | 384.6, 65.4 | 116.9 | over |
-| walk-c6 | rail-crossing | 12 Busy to SCL | 278.0, 17.4 | 384.6, 65.4 | 116.9 | over |
-| walk-c6 | bus-together | 10 SDI to MOSI | 227.6, 17.4 | 64.4, 219.0 | 259.4 | over |
-| walk-c6 | bus-together | 11 SCLK to SCK | 173.6, 27.0 | -17.2, 127.8 (turned) | 215.8 | over |
-| walk-c6 | bus-together | 12 Busy to SCL | 227.6, 36.6 | 206.0, 36.6 | 21.6 | over |
+```
+fixture | routing | pill | main (x, y) | now (x, y) | distance | flag
+button-light | one-pass | 5 R1 end 1 to A5 | 282.8, 27.0 | 414.8, 70.2 (turned) | 138.9 | over
+button-light | one-pass | 7 GND to - rail | 64.2, 180.6 | 64.2, 178.2 | 2.4 | 
+button-light | rail-crossing | 5 R1 end 1 to A5 | 282.8, 27.0 | 414.8, 70.2 (turned) | 138.9 | over
+button-light | bus-together | 5 R1 end 1 to A5 | 282.8, 27.0 | 414.8, 70.2 (turned) | 138.9 | over
+button-light-xiao | one-pass | 6 A to D10 | 198.8, 180.6 | 206.0, 55.8 | 125.0 | over
+button-light-xiao | rail-crossing | 6 A to D10 | 198.8, 180.6 | 210.8, 55.8 | 125.4 | over
+button-light-xiao | rail-crossing | 7 GND to - rail | 57.0, 190.2 | 57.0, 195.0 | 4.8 | 
+button-light-xiao | bus-together | 6 A to D10 | 198.8, 180.6 | 210.8, 55.8 | 125.4 | over
+button-light-xiao | bus-together | 7 GND to - rail | 57.0, 190.2 | 57.0, 195.0 | 4.8 | 
+button-light-xiao-library | one-pass | 6 A to D10 | 198.8, 180.6 | 206.0, 55.8 | 125.0 | over
+button-light-xiao-library | rail-crossing | 6 A to D10 | 198.8, 180.6 | 210.8, 55.8 | 125.4 | over
+button-light-xiao-library | rail-crossing | 7 GND to - rail | 57.0, 190.2 | 57.0, 195.0 | 4.8 | 
+button-light-xiao-library | bus-together | 6 A to D10 | 198.8, 180.6 | 210.8, 55.8 | 125.4 | over
+button-light-xiao-library | bus-together | 7 GND to - rail | 57.0, 190.2 | 57.0, 195.0 | 4.8 | 
+epaper | one-pass | 11 SDI to MO | 232.4, 17.4 | 64.4, 219.0 | 262.4 | over
+epaper | rail-crossing | 11 SDI to MO | 232.4, 17.4 | 64.4, 219.0 | 262.4 | over
+epaper | bus-together | 5 D/C to A5 | 297.2, 27.0 | 191.6, 35.8 | 106.0 | over
+epaper-c6-built | one-pass | 6 CS to D3 | 222.8, 17.4 | 93.2, 219.0 | 239.7 | over
+epaper-c6-built | rail-crossing | 6 CS to D3 | 222.8, 17.4 | 93.2, 219.0 | 239.7 | over
+epaper-c6-built | bus-together | 3 3V3 to + rail | 74.0, 220.6 (turned) | 49.0, 161.4 | 64.3 | over
+epaper-c6-built | bus-together | 9 GND to - rail | 102.8, 230.2 (turned) | 67.6, 195.0 | 49.8 | over
+wake-button | one-pass | 7 GND to - rail | 131.8, 180.6 | 131.8, 178.2 | 2.4 | 
+walk-c6 | one-pass | 12 Busy to SCL | 278.0, 17.4 | 384.6, 65.4 | 116.9 | over
+walk-c6 | rail-crossing | 12 Busy to SCL | 278.0, 17.4 | 384.6, 65.4 | 116.9 | over
+walk-c6 | bus-together | 10 SDI to MOSI | 227.6, 17.4 | 64.4, 219.0 | 259.4 | over
+walk-c6 | bus-together | 11 SCLK to SCK | 173.6, 27.0 | -17.2, 127.8 (turned) | 215.8 | over
+walk-c6 | bus-together | 12 Busy to SCL | 227.6, 36.6 | 206.0, 36.6 | 21.6 | over
+```
 
 The pills that sat on a rail on main were mostly in a corner; most moves over 19.2 px are such a pill that had to leave a rail row (the top rails, y 12 to 22, and the bottom rails). The PO's LED sheet (`rail-crossing`) moves pill 6 by 125.4 px (it lay on `bp` at the board's bottom; it now lies on wire 6's run at the top) and pill 7 by 4.8 px.
 
@@ -61,12 +62,13 @@ The pills that sat on a rail on main were mostly in a corner; most moves over 19
 
 A pill that still lies on a hole of another rail, each `free=False`:
 
-| fixture | routing / move | pill | on rail | why |
-| --- | --- | --- | --- | --- |
-| button-light-xiao | one-pass | 7 GND to - rail | bp | no free place inside the outline; clamped (P2039 row 10) |
-| button-light-xiao-library | one-pass | 7 GND to - rail | bp | the same |
-| button-light-xiao | move of pin A to 11b.i, rail-crossing | 8 K to - rail | bp | no place off the + rail; it keeps main's place |
-| button-light-xiao | move of pin A to 17t.c, rail-crossing | 6 A to D10 | bp | with the rails hard, pill 9 falls back over wires 7 and 8, so every pill keeps main's place |
-| button-light-xiao | move of pin A to 17t.c, rail-crossing | 7 GND to - rail | tp | the same |
+```
+fixture | routing / move | pill | on rail | why
+button-light-xiao | one-pass | 7 GND to - rail | bp | no free place inside the outline; clamped (P2039 row 10)
+button-light-xiao-library | one-pass | 7 GND to - rail | bp | the same
+button-light-xiao | move of pin A to 11b.i, rail-crossing | 8 K to - rail | bp | no place off the + rail; it keeps main's place
+button-light-xiao | move of pin A to 17t.c, rail-crossing | 6 A to D10 | bp | with the rails hard, pill 9 falls back over wires 7 and 8, so every pill keeps main's place
+button-light-xiao | move of pin A to 17t.c, rail-crossing | 7 GND to - rail | tp | the same
+```
 
 The other moves of `TheLabelsStayOffOtherWiresTest` (9b.f, 10b.f, 11b.f, 19t.a) leave no pill on another rail's hole. Row 6 names the card.
