@@ -14,7 +14,7 @@
  {
   "file": "tools/check_backlog.py",
   "name": "the slice is not checked",
-  "find": "            if not entry.get(\"slice\"):\n",
+  "find": "            if not entry.get(\"slice\") and not entry.get(\"milestone\"):\n",
   "replace": "            if False:\n"
  },
  {

@@ -4,6 +4,7 @@ import ast
 import copy
 import errno
 import json
+import os
 import pickle
 import shutil
 import sys
@@ -30,7 +31,8 @@ from spark.core.view_reporter import TextViewReporter  # noqa: E402
 from spark.core.operation import ASKS, COMMON_ARGUMENTS, JSON_DEST, READS, RUNS, WRITES, Argument, Operation  # noqa: E402
 from spark.core.follow_up import STEP_LINE, FollowUp  # noqa: E402
 from spark.core.privacy import PastedLine, Privacy  # noqa: E402
-from spark.core.outside import OutsideWorld, ProgramRunner, build_bare_outside_world, build_outside_world, refuse_replies  # noqa: E402
+from spark.core.outside import (OutsideWorld, ProgramRunner, build_bare_outside_world, build_outside_world, child_environment,  # noqa: E402
+                                refuse_replies)
 from spark.core.replies import AGENT, VALUE, GivenReplyStrategy, Question, Reply  # noqa: E402
 from spark.core.result import MARK_STOP, Finding, Headline, NextStep, OperationResult, envelope_item, output_schema  # noqa: E402
 
@@ -1806,6 +1808,58 @@ class TheFollowUpTest(unittest.TestCase):
                            outside_builder=None, outside=FakeOutsideWorld())
         self.assertEqual((code, [step["op"] for step in json.loads(out.getvalue())["next"]], follow_up.asked), (0, ["own", "then"], [Path("p")]))
         self.assertIsNone(HelpText("writing.py").follow_up)
+
+
+class TheChildEnvironmentTest(unittest.TestCase):
+    """P1784: every program that spark starts gets only the variables it needs."""
+
+    def test_a_child_gets_the_child_variables_and_no_other_name(self):
+        kept = {"PATH": "/bin", "HOME": "/h", "LANG": "C", "LC_ALL": "C", "LC_CTYPE": "C", "LC_COLLATE": "C", "LC_MESSAGES": "C",
+                "LC_MONETARY": "C", "LC_NUMERIC": "C", "LC_TIME": "C", "TMPDIR": "/t", "TZ": "UTC", "PYTHONPATH": "/p"}
+        environ = dict(kept, PYTHONPATHX="x", MYPATH="m", SPARK_HOME="/s", SPARK_HOME_X="y", LC_API_TOKEN="t", SSH_AUTH_SOCK="/a", FOO="f")
+        self.assertEqual(set(child_environment(environ)), set(kept))
+        self.assertEqual(set(child_environment(environ, ("FOO", "NOT_SET"))), set(kept) | {"FOO"})
+
+    #: A real child that prints the names of its environment, one JSON list.
+    NAMES = [sys.executable, "-c", "import json, os; print(json.dumps(sorted(os.environ)))"]
+
+    def names(self, runner, **options):
+        return set(json.loads(runner.run(self.NAMES, capture_output=True, text=True, **options).stdout))
+
+    def test_a_secret_variable_never_reaches_a_child_P1784(self):
+        environ = {"PATH": os.environ["PATH"], "HOME": "/h", "SPARK_MCP_TOKEN": "t", "ANTHROPIC_API_KEY": "k", "WOKWI_CLI_TOKEN": "w",
+                   "SSH_AUTH_SOCK": "/a", "HTTPS_PROXY": "http://p"}
+        seen = self.names(ProgramRunner(environ=environ))
+        self.assertTrue({"PATH", "HOME"} <= seen, seen)
+        self.assertFalse(seen & {"SPARK_MCP_TOKEN", "ANTHROPIC_API_KEY", "WOKWI_CLI_TOKEN", "SSH_AUTH_SOCK", "HTTPS_PROXY"}, seen)
+
+    def test_an_operation_that_runs_a_program_gives_it_only_the_child_variables(self):
+        from unittest import mock
+        with mock.patch.dict(os.environ, SPARK_MCP_TOKEN="t", ANTHROPIC_API_KEY="k"):
+            seen = self.names(build_outside_world((READS, RUNS), FakeReporter()).run.__self__)
+        self.assertIn("PATH", seen)
+        self.assertFalse(seen & {"SPARK_MCP_TOKEN", "ANTHROPIC_API_KEY"}, seen)
+
+    def test_a_name_kept_at_the_call_reaches_the_child(self):
+        runner = ProgramRunner(environ={"PATH": os.environ["PATH"], "WOKWI_CLI_TOKEN": "w", "OTHER_TOKEN": "o"})
+        seen = self.names(runner, pass_env=("WOKWI_CLI_TOKEN",))
+        self.assertIn("WOKWI_CLI_TOKEN", seen)
+        self.assertNotIn("OTHER_TOKEN", seen)
+
+    def test_an_env_the_caller_gives_is_kept_to_the_list_too(self):
+        seen = self.names(ProgramRunner(environ={}), env={"PATH": os.environ["PATH"], "SECRET_TOKEN": "s"})
+        self.assertIn("PATH", seen)
+        self.assertNotIn("SECRET_TOKEN", seen)
+
+    def test_the_setting_adds_exact_names_only(self):
+        environ = {"PATH": os.environ["PATH"], "FOO": "f", "FOOBAR": "b", "SPARK_PASS_ENV": "FOO *"}
+        seen = self.names(ProgramRunner(environ=environ))
+        self.assertIn("FOO", seen)
+        self.assertFalse(seen & {"FOOBAR", "SPARK_PASS_ENV"}, seen)
+
+    def test_an_env_the_caller_gives_never_gains_the_runner_s_names(self):
+        runner = ProgramRunner(environ={"PATH": os.environ["PATH"], "FOO": "f", "SPARK_PASS_ENV": "FOO"})
+        self.assertNotIn("FOO", self.names(runner, env={"PATH": os.environ["PATH"]}))
 
 
 if __name__ == "__main__":

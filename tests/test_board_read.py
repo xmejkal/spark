@@ -18,7 +18,8 @@ import board_read  # noqa: E402
 
 NODE = {"content": {"number": 7, "title": "P7 — x", "body": "b", "repository": {"name": "spark"},
                     "labels": {"nodes": [{"name": "task"}]}, "parent": {"number": 3, "closed": False},
-                    "createdAt": "2026-12-09T08:00:00Z", "closed": False, "stateReason": None},
+                    "createdAt": "2026-12-09T08:00:00Z", "closed": False, "stateReason": None,
+                    "milestone": {"title": "v0.11.1 No wrong board passes"}},
         "status": {"name": "Build", "updatedAt": "2026-11-13T10:00:00Z"}, "slice": {"name": "10 The store"},
         "waitingOn": {"name": "the PO"}, "waitingSince": {"date": "2026-11-12"}}
 
@@ -34,16 +35,21 @@ class TheReaderTest(unittest.TestCase):
         self.assertNotIn("fieldValues(", board_read.QUERY)
         for field in ('status:fieldValueByName(name:"Status")', 'slice:fieldValueByName(name:"Slice")',
                       'waitingOn:fieldValueByName(name:"Waiting on")', 'waitingSince:fieldValueByName(name:"Waiting since")',
-                      "parent{number closed}", "repository{name}", "rateLimit{cost remaining limit}"):
+                      "parent{number closed}", "milestone{title}", "repository{name}", "rateLimit{cost remaining limit}"):
             with self.subTest(field=field):
                 self.assertIn(field, board_read.QUERY)
 
     def test_a_full_node_is_a_card_with_every_key(self):
         self.assertEqual(board_read.to_items(project(NODE)), [
             {"labels": ["task"], "parent": 3, "status": "Build", "slice": "10 The store", "waiting on": "the PO",
-             "waiting since": "2026-11-12", "status_changed": "2026-11-13T10:00:00Z", "item_id": None,
+             "waiting since": "2026-11-12", "milestone": "v0.11.1 No wrong board passes", "status_changed": "2026-11-13T10:00:00Z", "item_id": None,
              "content": {"number": 7, "title": "P7 — x", "body": "b", "repo": "spark", "created": "2026-12-09T08:00:00Z",
                          "closed": False, "state_reason": None}}])
+
+    def test_a_card_with_no_milestone_carries_none(self):
+        bare = {k: v for k, v in NODE["content"].items() if k != "milestone"}
+        self.assertIsNone(board_read.to_items(project(dict(NODE, content=bare)))[0]["milestone"])
+        self.assertIsNone(board_read.to_items(project(dict(NODE, content=dict(bare, milestone=None))))[0]["milestone"])
 
     def test_a_closed_card_says_how_it_closed_and_a_node_without_the_scalars_gives_none(self):
         # P1838: the status reads createdAt, closed and stateReason from the one board read; P1837 reuses them.

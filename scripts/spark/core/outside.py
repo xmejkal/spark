@@ -5,6 +5,8 @@ gives the real one, and no Operation imports subprocess or the tools list itself
 `environ`) enter with their first Operation.
 """
 
+import os
+import re
 import subprocess
 from collections import namedtuple
 
@@ -43,17 +45,49 @@ OutsideWorld = namedtuple("OutsideWorld", "run find_tool report clock make_conse
                           defaults=(refuse_replies, refuse_fetch, None))
 
 
+#: The names of the environment variables every program that spark starts gets, and no others (P1678 for a project's own
+#: code, P1784 for every child). Each name is a whole name (`fullmatch`, case kept), and the `LC_` names are the seven
+#: locale ones. A call adds the names its own tool needs (`pass_env`), and the person adds more with `PASS_ENV_SETTING`.
+CHILD_VARIABLES = re.compile(
+    r"PATH"  # finds the programs a child starts
+    r"|HOME"  # the home folder that tools and a test's `~` look up
+    r"|LANG|LC_(?:ALL|CTYPE|COLLATE|MESSAGES|MONETARY|NUMERIC|TIME)"  # the text encoding and locale of what the child prints
+    r"|TMPDIR"  # where `tempfile` makes a child's folders
+    r"|TZ"  # the zone a child's times are read in
+    r"|PYTHONPATH"  # where a Python tool started as `python -m` finds its modules; an `-I` child ignores it
+)
+#: The setting that holds more variable names for every child, exact names separated by spaces: a person behind a proxy
+#: lists `HTTPS_PROXY` there. Default: none. Layer: the person's environment only, never a project file.
+PASS_ENV_SETTING = "SPARK_PASS_ENV"
+
+
+def child_environment(environ, pass_env=()):
+    """The variables of `environ` that a child gets: the names of CHILD_VARIABLES and the exact names in `pass_env`."""
+    return {name: value for name, value in environ.items() if CHILD_VARIABLES.fullmatch(name) or name in pass_env}
+
+
 class ProgramRunner:
     """Adapter: `run` runs a program on this machine, as `subprocess.run` does; the one place in the core that may (rule T1).
     `echo_fd` is the file descriptor a child's stdout goes to when the caller neither captures it nor gives `stdout` (E2:
-    fd 2 under `--json`, so the flash tool's own output stays out of the envelope), or None: as it is."""
+    fd 2 under `--json`, so the flash tool's own output stays out of the envelope), or None: as it is. `environ` is the
+    environment a child starts from, the process's own (`os.environ`) when None; every child gets only its
+    `child_environment` (P1784), and the names of the setting `PASS_ENV_SETTING` are read from it once per runner."""
 
-    def __init__(self, echo_fd=None):
+    def __init__(self, echo_fd=None, environ=None):
         self.echo_fd = echo_fd
+        self.environ = os.environ if environ is None else environ
+        self.setting_names = tuple(self.environ.get(PASS_ENV_SETTING, "").split())
 
-    def run(self, command, **options):
+    def environment(self, env=None, pass_env=()):
+        """The child environment of `env` (this runner's `environ` when None): CHILD_VARIABLES, `pass_env` and the setting's names."""
+        return child_environment(self.environ if env is None else env, tuple(pass_env) + self.setting_names)
+
+    def run(self, command, *, pass_env=(), **options):
+        """`subprocess.run(command, **options)` with `env` cut to `environment`, the given `env` too; `pass_env` names the
+        variables the program needs beyond CHILD_VARIABLES."""
         if self.echo_fd is not None and "stdout" not in options and not options.get("capture_output"):
             options["stdout"] = self.echo_fd
+        options["env"] = self.environment(options.get("env"), pass_env)
         return subprocess.run(command, **options)
 
 

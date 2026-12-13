@@ -20,6 +20,7 @@ from spark.records import onboard_parts
 from spark.design import board_components
 from spark.design import board_sections
 from spark.core import outcomes
+from spark.core.outside import ProgramRunner
 from spark.core.text_guards import flat_line
 from spark.sourcing import part_records
 from spark.sourcing import part_rules
@@ -266,7 +267,7 @@ def stage_chips(chips, sim_dir, compiler=None, find_tool=None):
                                 % (chip, simulator_problem(find_tool=find_tool) or "wokwi-cli was not found"))
                 continue
             made = subprocess.run([cli, "chip", "compile", chip + ".chip.c", "-o", chip + ".chip.wasm"],
-                                  cwd=str(target), capture_output=True, text=True)
+                                  cwd=str(target), capture_output=True, text=True, env=ProgramRunner().environment())
             if made.returncode != 0 or not (target / binary.name).is_file():
                 problems.append("chip %s did not compile:\n%s" % (chip, (made.stderr or made.stdout)[-600:]))
                 continue
