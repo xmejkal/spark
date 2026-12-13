@@ -48,7 +48,9 @@ class PillLayout:
     within NEAR px of its wire (`LabelPlacer.place_near`, P1512): first clear of everything, then over a printed
     letter, number or rail sign, never over a wire, an end dot, a body or a pill. A wire with no such place gets its
     pill on the middle of its longest run, not `free`. On a board with a record, its outline is passed as `bounds`
-    (P2039): every place outside it is skipped, and the last-resort place is clamped into it.
+    (P2039): every place outside it is skipped, and the last-resort place is clamped into it. A pill never lies on a rail
+    hole unless its own wire ends in that rail (P2056): the other rails' holes are given as `rail_boxes` and are hard, as a
+    body is; when no such place is free, the pill is not `free`: it is placed again without them, where it lay before P2056.
     """
 
     #: How far a pill slides at a time, and the space it keeps from everything it must not touch, in px.
@@ -61,10 +63,11 @@ class PillLayout:
         ring, in px: how far a wire and a dot reach. `measure` (a LabelMeasure) gives each pill's width and height."""
         self.reach, self.dot, self.measure = under_stroke / 2, end_dot, measure
 
-    def place(self, jumpers, paths, obstacles, bounds=None):
+    def place(self, jumpers, paths, obstacles, bounds=None, rail_boxes=()):
         """{step: WirePill} of every jumper, `paths` its JumperPaths and `obstacles` the drawing's
         `wire_routing.Obstacles`, whose bodies and marks (the rail signs among them) a pill keeps clear of; with
-        `bounds` (the board's outline, P2039) every pill lies inside it."""
+        `bounds` (the board's outline, P2039) every pill lies inside it; with `rail_boxes` (`BoardMarks.rail_hole_boxes`,
+        P2056) it lies off every rail hole but its own wire's rails."""
         blocked = list(obstacles.bodies) + [LightBox(*mark) for mark in obstacles.marks]
         dots = [Box(hole.x - self.dot, hole.y - self.dot, hole.x + self.dot, hole.y + self.dot)
                 for jumper in jumpers for hole in (jumper.one, jumper.other)]
@@ -72,11 +75,26 @@ class PillLayout:
         for jumper in sorted(jumpers, key=lambda one: one.step):
             mine = [_box(piece, 0) for piece in _pieces(paths[jumper.step].points)]
             others = [_box(piece, self.reach) for step, path in paths.items() if step != jumper.step for piece in _pieces(path.points)]
-            placer = LabelPlacer(blocked + dots + others + [one.box() for one in pills.values()], self.CLEAR, bounds)
-            pills[jumper.step] = placer.place_near(self._tries(jumper, paths[jumper.step].points),
-                                                   lambda: placer.near(self._pill(jumper), mine, self.NEAR, self.NEAR_STEP),
-                                                   self._fallback(jumper, paths[jumper.step].points, bounds))
+            taken = blocked + dots + others + [one.box() for one in pills.values()]
+            rails = self._other_rail_boxes(jumper, rail_boxes)
+            pill = self._placed(jumper, paths, taken + rails, mine, bounds)
+            if rails and not pill.free:  # no place off the rails: where it lay before P2056, and honest about it
+                pill = self._placed(jumper, paths, taken, mine, bounds)
+                pill = pill._replace(free=pill.free and not any(pill.box().meets(box, 0) for box in rails))
+            pills[jumper.step] = pill
         return pills
+
+    def _placed(self, jumper, paths, taken, mine, bounds):
+        """The jumper's pill among the boxes in `taken`, near its own pieces `mine` when it has no place on them."""
+        placer = LabelPlacer(taken, self.CLEAR, bounds)
+        return placer.place_near(self._tries(jumper, paths[jumper.step].points),
+                                 lambda: placer.near(self._pill(jumper), mine, self.NEAR, self.NEAR_STEP),
+                                 self._fallback(jumper, paths[jumper.step].points, bounds))
+
+    @staticmethod
+    def _other_rail_boxes(jumper, rail_boxes):
+        """The boxes of the rail holes of every rail that the jumper's wire does not end in (its holes' groups)."""
+        return [box for rail, box in rail_boxes if rail not in (jumper.one.group, jumper.other.group)]
 
     def _tries(self, jumper, points):
         """Each place to try, in order: on each run across, longest first, then on each run along a column, turned; on

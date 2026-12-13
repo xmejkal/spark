@@ -180,7 +180,7 @@ def planned(fixture):
         return sheet._plan_layout(sheet._read_build(DATA / fixture / "requirements.json"))
 
 
-Hole = collections.namedtuple("Hole", "x y")
+Hole = collections.namedtuple("Hole", "x y group", defaults=("",))
 Jumper = collections.namedtuple("Jumper", "step pill_words one other")
 Way = collections.namedtuple("Way", "points")
 Room = collections.namedtuple("Room", "bodies marks")
@@ -226,3 +226,33 @@ class TheNearPillTest(unittest.TestCase):
         self.assertEqual((below.free, below.y > 20), (True, True))
         above = self.placed(marks, wire_two=True)  # a wire at 27 crosses the mark below
         self.assertEqual((above.free, above.turned, above.y < -20), (True, False, True))
+
+
+class TheRailBoxesTest(unittest.TestCase):
+    """P2056 (#2919): a pill never lies on a rail hole unless its own wire ends in that rail; when no such place is
+    free, it is placed again without the rail boxes and is not free if it lies on one."""
+
+    BODY = Box(40, -20, 160, 20)
+
+    def placed(self, rail_boxes=(), ends=("", ""), bounds=None):
+        jumper = Jumper(1, "a", Hole(100, 0, ends[0]), Hole(100, 6, ends[1]))
+        return wire_pills.PillLayout(4.0, 3.4, Twenty()).place([jumper], {1: Way([(100, 0), (100, 6)])}, Room([self.BODY], []),
+                                                               bounds, rail_boxes)[1]
+
+    def test_a_pill_moves_off_the_hole_of_another_rail_but_keeps_one_of_its_own(self):
+        home = self.placed()
+        on_it = (("bp", Box(home.x - 1, home.y - 1, home.x + 1, home.y + 1)),)
+        away, own = self.placed(on_it), self.placed(on_it, ends=("", "bp"))
+        self.assertEqual((away.free, away.box().meets(on_it[0][1], 0), (own.x, own.y, own.free)), (True, False, (home.x, home.y, True)))
+
+    def test_a_pill_with_no_place_off_the_rails_keeps_its_old_place_and_is_not_free(self):
+        home = self.placed()
+        walled = (("bp", Box(-1000, -1000, 1000, 1000)),)
+        kept = self.placed(walled)
+        self.assertEqual((kept.x, kept.y, kept.free), (home.x, home.y, False))
+
+    def test_a_rail_box_far_from_the_pill_leaves_it_free(self):
+        # a rail box far from the stub changes nothing
+        home = self.placed()
+        near = (("bp", Box(home.x + 200, home.y, home.x + 202, home.y + 2)),)
+        self.assertEqual(self.placed(near).free, True)
