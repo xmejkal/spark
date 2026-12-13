@@ -755,7 +755,11 @@ class ThePillsTest(unittest.TestCase):
                 self.assertEqual(sorted(pills), sorted(jumper.step for jumper in layout.jumpers))
                 for step, pill in pills.items():
                     if (fixture, step) == ("button-light-xiao", 7):
-                        continue  # P2039: on one-pass, the way back, pill 7 has no free place inside the outline, so it is clamped inside, not free (rows p2039 row 10)
+                        # P2039: on one-pass, the way back, pill 7 has no free place inside the outline, so it is clamped inside, not free (rows p2039 row 10)
+                        bounds = marks.bounds()
+                        self.assertEqual((pill.free, bounds.left <= pill.box().left, bounds.top <= pill.box().top,
+                                          pill.box().right <= bounds.right, pill.box().bottom <= bounds.bottom), (False, True, True, True, True))
+                        continue
                     box = pill.box()
                     pieces = list(zip(paths[step].points, paths[step].points[1:]))
                     on = [piece for piece in pieces if

@@ -135,9 +135,10 @@ class TheLabelsLieInsideTheOutlineTest(unittest.TestCase):
 
     def test_the_gnd_pill_lies_inside_on_the_led_sheet(self):
         # the PO's LED sheet: on main after P2029, pill 7 stood turned below the board, from y 201.7 to 261.3
-        pill = next(jumper.pill for jumper in planned_layout.SCENE_MAKER.make(planned("button-light-xiao")).jumpers if jumper.pill.step == 7)
+        scene = planned_layout.SCENE_MAKER.make(planned("button-light-xiao"))
+        pill = next(jumper.pill for jumper in scene.jumpers if jumper.pill.step == 7)
         self.assertEqual((pill.words, pill.free, pill.turned), ("GND to - rail", True, False))
-        self.assertLess(pill.box().bottom, 203.96)
+        self.assertLessEqual(pill.box().bottom, scene.marks.box().bottom)
 
     def test_every_pill_and_caption_lies_inside_after_a_move_of_pin_a(self):
         project = copied("button-light-xiao")

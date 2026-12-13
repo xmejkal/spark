@@ -18,7 +18,9 @@ class PartCaption:
     read as a pill's words (the review of PR #1379); only then do the same tries slide right a pitch at a time along
     the body. Then, with no such place free, the nearest free place within FARTHEST pitches of the body, first clear
     of everything, then over a printed letter, number or rail sign (`LabelPlacer.place_near`, P1512). With no free
-    place at all, the caption sits above its body, left-aligned. The canvas holds it wherever it lies.
+    place at all, the caption sits above its body, left-aligned. The canvas holds it wherever it lies. Given the board's
+    outline as `bounds` (P2039), every try and near place must lie inside it; with none free inside, a clear near place
+    outside it comes before the place above the body.
     """
 
     #: The space between a caption and its body, and the space it keeps from everything else, in px; its font weight.

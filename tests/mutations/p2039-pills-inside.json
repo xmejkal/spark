@@ -49,7 +49,7 @@
  },
  {
   "file": "scripts/spark/layout/label_placer.py",
-  "name": "P2039: a label never takes a clear place outside the bounds (test_wire_pills: no pill and no caption covers another wire after a move)",
+  "name": "P2039: a label never takes a clear place outside the bounds (test_label_placer: with outside a label takes a clear place outside the bounds; test_wire_pills: no caption covers another wire after a move)",
   "find": " or (outside and self.clear_of(places, within=False)) or fallback",
   "replace": " or fallback"
  },
