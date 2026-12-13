@@ -14,6 +14,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
@@ -22,12 +23,14 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 
-from spark.core.cli import run_operation  # noqa: E402
+from spark.core.cli import DEFAULT_RUN, run_operation  # noqa: E402
 from spark.core.codes import WRITE_RUNNING  # noqa: E402
+from spark.core.follow_up import FollowUp  # noqa: E402
 from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Operation  # noqa: E402
 from spark.core import project_lock  # noqa: E402
 from spark.core.project_lock import ProjectWriteLock  # noqa: E402
 from spark.core.result import OperationResult  # noqa: E402
+from spark.flow.now_follow_up import FlowFollowUp  # noqa: E402
 
 GOLDEN = ROOT / "tests" / "data" / "breadboard" / "button-light-xiao"
 HOLDER = ("import sys; from spark.core.project_lock import ProjectWriteLock as L; l = L(sys.argv[1]); assert l.take(); "
@@ -109,7 +112,7 @@ class TwoProcessesTest(Held):
         self.child()
         before = tree_of(self.project)
         json_run, plain_run = self.build("--json"), self.build()
-        # check_spine's flat JSON line prints nothing for a result with no data; the plain view prints only the follow-up's line
+        # check_spine's flat JSON line prints nothing for a result with no data; a refused run gets no follow-up (P1909), so the plain view prints nothing either
         self.assertEqual((json_run.returncode, json_run.stdout), (2, ""))
         self.assertEqual(plain_run.returncode, 2)
         self.assertNotIn("ok", plain_run.stdout.split())
@@ -176,6 +179,47 @@ class CoreRunTest(Held):
         gone = Path(self.temp.name) / "new"
         run_operation(Writer(), {"project": str(gone)}, None, lambda effects, reporter: None)
         self.assertEqual((Writer.ran, gone.exists()), ([str(gone)], False))
+
+
+class LockProbe(FollowUp):
+    """A fake Strategy: its refresh asks, from another thread, whether the project's lock can be taken (P1909)."""
+
+    refreshes = "page.html"
+
+    def __init__(self, project):
+        self.project, self.taken = project, []
+
+    def refresh(self, project, result):
+        def ask():
+            lock = ProjectWriteLock(self.project)
+            self.taken.append(lock.take())
+            lock.release()
+        thread = threading.Thread(target=ask)
+        thread.start()
+        thread.join()
+        return None
+
+
+class FollowUpUnderLockTest(Held):
+    """P1909: the follow-up of a run is inside the run's lock, and a refused run gets none."""
+
+    def test_a_refused_run_leaves_page_html_as_it_was(self):
+        page = self.project / "page.html"
+        page.write_bytes(b"old page")
+        self.child()
+        with mock.patch.dict(os.environ, {"SPARK_HOME": self.temp.name + "/store"}):
+            result = run_operation(Writer(), {"project": str(self.project)}, None, lambda effects, reporter: None,
+                                   DEFAULT_RUN._replace(follow_up=FlowFollowUp()))
+        self.assertEqual([finding.code for finding in result.findings], [WRITE_RUNNING])
+        self.assertEqual(page.read_bytes(), b"old page")
+        self.assertEqual(len(result.diagnostics), 1)
+        self.assertFalse(result.notes)
+
+    def test_the_follow_up_of_a_writing_run_runs_while_it_holds_the_lock(self):
+        probe = LockProbe(self.project)
+        run_operation(Writer(), {"project": str(self.project)}, None, lambda effects, reporter: None,
+                      DEFAULT_RUN._replace(follow_up=probe))
+        self.assertEqual(probe.taken, [False])
 
 
 class PermissionDeniedTest(Held):
