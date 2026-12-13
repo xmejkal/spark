@@ -1,0 +1,19 @@
+# P1898: a pull-up to a supply that tscircuit does not flag is seen: rows
+
+Card: [P1898 #2717](https://github.com/xmejkal/spark/issues/2717). The plan and its council, two rounds (round 1: the everyday lens on Sonnet and the refuter on Opus; round 2: the refuter on Opus), then the build. This file holds the acted, raised and rejected findings only. The build's own review is not yet run. 2026-12-13.
+
+| # | claim | source | status | evidence / where it went |
+| --- | --- | --- | --- | --- |
+| 1 | the first rule counted every rules rail that is not ground, but `rules_for` makes every named net a rail, so a resistor to MOTOR_SENSE or SPEAKER_P counted as a pull-up | round 1 lens, refuter (blocker) | acted | the supply nets come from the part records (`power_rails.supply_nets`), less ground and less a side of a driven pair. Guard test: a resistor to a named signal net is no pull-up |
+| 2 | the floating-input set and the pull-up set must stay separate: the first plan used one set for both | round 1 refuter | acted | the floating-input rule is unchanged; the pull-up set is the power nets only |
+| 3 | a pull-up to an unflagged supply was a silent pass of its voltage | round 1, spark-coordinator's decision (delegated; the PO can change it) | acted | check_all gets an unchecked line, "pulled up to <net>, a supply whose voltage no check reads yet", for any such pull-up (not only the only one). P2115 #2987 owns the check that replaces it |
+| 4 | the series-resistor test passed today (its line was on a net the rules list), and the GND test was no failing test | round 1 lens | acted | the series test puts the line on VSDA, which tscircuit takes for power, and fails today. The GND test is labelled a guard. The GROUND test went with `ground_nets()` |
+| 5 | the argument was named `rails`, a word that already means two things | round 1 lens | acted | the argument is `supply_nets`; words.md has "power net" and "supply net" rows |
+| 6 | "far end" was wrong in the card: `pull_ups_on` read the nets of both ends, also the line's own | round 1 refuter | acted | `resistor_far_ends` takes the line's own nets away; mutation row 5 proves it |
+| 7 | the polarity rule would stand in three places | round 2 refuter (1) | acted | one helper, `power_rails.is_pair_side`, used by `pair_sides_without_a_driver`, `circuit_ends.part_rail` and `supply_nets`. Rows of p97-council and p947 are re-anchored |
+| 8 | a dual-output supply whose outputs each name a `polarity` drops out of `supply_nets` | round 2 refuter (2) | acted | the docstring of `supply_nets` says so: its pull-up reads "nothing pulls it up", a false refusal and never a silent pass |
+| 9 | the p1981 row's anchor changes with the call in physics_check | round 2 refuter (3) | acted | p1981-i2c-bus-speed, p1610 are re-anchored, planted by `--anchors` |
+| 10 | check.py is at 599 of 600 lines, and its comment on local imports goes stale when `power_rails` moves to the top | round 2 refuter (4) | acted | check.py ends at 600; the comment says the design modules sit at the top |
+| 11 | the floating-input rule has the same signal-net flaw: a pin with a resistor to SPEAKER_P, which a rules file lists as a rail, reads as held | round 1 refuter | raised | P2116 #2989, "floating-input reads `power_nets(supply_nets)` and ground instead of the rules rails". Not in this card, as its plan says |
+| 12 | the standalone `compare_design.py` and `check_physics.py` read no part records and still say what they say today | round 1 | raised | the `check_physics.py --rules` help says "a pull-up counts only to a net tscircuit marks as power". No card: it is the design of the two CLIs |
+| 13 | check_all matches the design twice (rules and physics), and each match loads every requirements file | plan, risks | raised | not measured as slow. If it is, one shared value in `inputs` is the follow-up: dropped for now because no slowness is seen |

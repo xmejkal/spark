@@ -20,8 +20,8 @@
  {
   "file": "scripts/spark/checks/physics_check.py",
   "name": "P1981: the rise-time rule reads a line by net name only again (test_check_physics: the pin form of P122, test_check_all AnI2cBoardWithNoBusSpeedIsCheckedTest)",
-  "find": "rules_check.nets_for_line(board, line))  # P122",
-  "replace": "[board.net_named(line)] if board.net_named(line) else [])  # P122"
+  "find": "rules_check.nets_for_line(board, line), supply_nets)  # P122",
+  "replace": "[board.net_named(line)] if board.net_named(line) else [], supply_nets)  # P122"
  },
  {
   "file": "scripts/spark/checks/physics_check.py",
