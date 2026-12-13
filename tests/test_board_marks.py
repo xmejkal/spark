@@ -104,6 +104,12 @@ class TheBodyOfARecordTest(unittest.TestCase):
         self.assertEqual(sorted({round(y, 6) for _, _, y, _ in marks.numbers()}), [41.4, 166.2])
         self.assertEqual(len(marks.number_boxes()), len(marks.numbers()))
 
+    def test_bounds_are_the_outline_with_a_record_and_none_without(self):
+        # P2039: the pills and captions lie inside the outline of a board with a record; with none, box() is a drawing convention
+        marks = marks_of(planned(XIAO))
+        self.assertEqual(marks.bounds(), marks.box())
+        self.assertIsNone(marks_of(walk_layout()).bounds())
+
     def test_a_pin_the_63_column_board_keeps_its_body_and_its_numbers(self):
         # a pin, which passed before P1892: the board with no record keeps board_pad and the numbers past the rails
         marks = marks_of(walk_layout())

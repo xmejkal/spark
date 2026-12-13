@@ -93,13 +93,14 @@ class LabelPlacer:
                     found.append((gap, one._replace(x=one.x + dx, y=one.y + dy)))
         return [moved for _, moved in sorted(found, key=lambda pair: pair[0])]
 
-    def place_near(self, tries, near, fallback):
+    def place_near(self, tries, near, fallback, outside=False):
         """The first of `tries` that is clear and in the bounds, else the first of `near()` (a function that gives `near`'s list, called only then) that is clear, else one that covers only LightBoxes,
-        else `fallback`; its box is taken from now on. A label so never lies over a part, a wire or another label while a place by its own thing is free (P1512)."""
+        else, with `outside`, one that is clear outside the bounds (P2039), else `fallback`; its box is taken from now on. A label so never lies over a part, a wire or another label while a place by
+        its own thing is free (P1512)."""
         found = self.clear_of(tries)
         if not found:
             places = near()
-            found = self.clear_of(places) or self.clear_of(places, light=True) or fallback
+            found = self.clear_of(places) or self.clear_of(places, light=True) or (outside and self.clear_of(places, within=False)) or fallback
         self.taken.append(found.box())
         return found
 

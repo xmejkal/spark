@@ -38,10 +38,11 @@ class PartCaption:
         name = record.get("name").split(",")[0].strip() if isinstance(record.get("name"), str) else ""
         return (name, True) if name else (record.get("id") or part.id, False)
 
-    def place(self, parts, bodies, taken):
+    def place(self, parts, bodies, taken, bounds=None):
         """{part id: Label} of `parts`, in order, their BodyBoxes `bodies`; `taken` lists the BodyBoxes a caption keeps
-        clear of, each placed caption's added."""
-        placer, captions = LabelPlacer(taken, self.CLEAR), {}
+        clear of, each placed caption's added. With `bounds`, the board's outline (P2039): if a place inside it exists,
+        a caption takes it. With none free, it takes a clear place near its body outside the outline, or else sits above its body as before (the canvas holds it)."""
+        placer, captions = LabelPlacer(taken, self.CLEAR, bounds), {}
         for part, body in zip(parts, bodies):
             words, named = self.words(part)
             size, width = self.measure.caption(words)
@@ -50,7 +51,7 @@ class PartCaption:
             tries = [caption._replace(x=body.left + step * self.pitch, y=y + side * away * self.pitch)
                      for step in range(int((body.right - body.left) // self.pitch) + 1) for away in range(self.FARTHEST + 1)
                      for side, y in ((-1, caption.y), (1, below))]
-            captions[part.id] = placer.place_near(tries, lambda: placer.near(caption, [body], self.FARTHEST * self.pitch, self.pitch / 2), caption)
+            captions[part.id] = placer.place_near(tries, lambda: placer.near(caption, [body], self.FARTHEST * self.pitch, self.pitch / 2), caption, outside=True)
         return captions
 
 
