@@ -1,7 +1,7 @@
 # The journey
 
 spark takes a gadget from an idea in words to the parts and how to wire them on a breadboard, the pin map its firmware
-imports, and a Wokwi simulation to run that firmware in; a board that builds and is checked, and its 3D model (`npx --no tsci export board.tsx -f glb`, not run
+imports, and a Wokwi simulation to run that firmware in; a board that builds and is checked, and its 3D model (`npx --no tsci export "$PWD/dist/board/circuit.json" -f glb -o "$PWD/board.glb"`, not run
 here), come on request. The chain starts from a [requirements file](../../GLOSSARY.md#the-requirements-file): yours, or the one
 `parts.py --requirements` writes from your picks ([P97](https://github.com/xmejkal/spark/issues/18)). Each step reports
 what it could not look at; [what never to assume](agents/never-assume.md) lists where that does not hold yet.

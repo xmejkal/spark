@@ -436,7 +436,7 @@ With `--keep`, `breadboard.md` lists the parts and how to wire them, and `firmwa
 (above) runs it. `check_all.py --project .` runs the deterministic checks, writes the answer to `.spark/check-design.json`, and `flow.py show` says it. A board is on request: the `spark-review`
 skill is the full gate before anything is fabricated, and the fab package (the zip of Gerbers and bill of materials a
 board house takes) comes after the gate: the `spark-design` skill makes no Gerbers while anything load-bearing is unverified. When the
-time comes, `npx --no tsci export board.tsx -f gerbers -o board-gerbers.zip` makes one; `check_all` finds `*-gerbers.zip`
+time comes, `npx --no tsci export "$PWD/dist/board/circuit.json" -f gerbers -o "$PWD/board-gerbers.zip"` makes one from the built board in the project folder (an export of `board.tsx` builds it again and needs react, [P2074](https://github.com/xmejkal/spark/issues/2939)); `check_all` finds `*-gerbers.zip`
 or `fab/*.zip` and reads the `bom.csv` inside it
 ([run on the example](../docs/guide/journey/from-draft-to-order.md)). The generated placement is a column that does not overlap — a draft, and
 the file's own header says so.
