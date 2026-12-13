@@ -592,6 +592,8 @@ class FakeOutsideWorld:
         return OutsideWorld(self.run, self.find_tool, self.report, self.clock, self.make_consent, self.replies, self.fetch)._replace(**changes)
 
     def run(self, command, **options):
+        """Keeps `command` in `ran` and gives it to the test's `run` with every option, `pass_env` too: a fake that starts a
+        real program gives it to `ProgramRunner().run`, which cuts its environment (P1784)."""
         self.ran.append(command)
         assert self._run, "the test gave no run, and the Operation asked to run %r" % (command,)
         return self._run(command, **options)

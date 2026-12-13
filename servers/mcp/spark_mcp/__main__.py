@@ -191,7 +191,8 @@ def parser():
     one_job.add_argument("--make-path", action="store_true", help="make a new secret path for --online and keep it in the macOS Keychain. "
                         "Then remove claude.ai's connector and add it again")
     one_job.add_argument("--make-token", action="store_true", help="make a new bearer token, keep it in the macOS Keychain, show it once and "
-                        "copy it; only in a terminal (the environment variable SPARK_MCP_TOKEN, a token of 32 or more characters, wins over the Keychain)")
+                        "copy it; only in a terminal (the environment variable SPARK_MCP_TOKEN, a token of 32 or more characters, wins over the Keychain; "
+                        "it is for a test or an automated run only)")
     one_job.add_argument("--revoke-token", action="store_true", help="remove the token from the Keychain; --http then refuses to start, and a running --http server refuses within about 5 seconds")
     built.add_argument("--project", help="with --web, --http or --online: the folder of a spark project (init_project.py set it up, or it holds "
                        "requirements.json), on the store's list. The server serves it alone")

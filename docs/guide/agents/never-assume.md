@@ -104,7 +104,9 @@ page opens with this rule.)
 
 ## 4. A simulation run spends Wokwi CI minutes
 
-It needs a Wokwi account's token in `WOKWI_CLI_TOKEN`. In [`commands/build.md`](../../../commands/build.md)'s words,
+It needs a Wokwi account's token in `WOKWI_CLI_TOKEN`. A tool that needs a variable of the shell gets it only when
+its call names it (wokwi-cli's token) or when the person lists it in `SPARK_PASS_ENV`
+([P1784](https://github.com/xmejkal/spark/issues/2536)). In [`commands/build.md`](../../../commands/build.md)'s words,
 *"Chips compile locally and cost nothing; a scenario run
 spends Wokwi CI minutes"*. The build's own simulation stage writes the diagram and chips, kept in `sim/` with
 `--keep` or in DIR with `--sim-dir DIR`, and runs no simulation. Ask the person before running one.
