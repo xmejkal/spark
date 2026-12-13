@@ -4,9 +4,9 @@ The suite's runs (P425, P714): the story run on the push hook, the quick run whe
 A test that costs more than about 2 s, with a reason anyone can check, wears `@slow(reason)`. The reason names
 what the test runs and its measured seconds with the date. `SPARK_SUITE=quick` skips every marked test, and
 `tools/check_commit.py` sets it for its quick run; a plain `python3 -m unittest discover -s tests` runs all.
-The skip's reason starts with SLOW_PREFIX, so the gate counts the slow skips apart from the real ones
-(a missing tool, a missing program).
-`needs_littlefs` and `needs_rich` skip with their own reason, not SLOW_PREFIX.
+The skip's reason starts with SLOW_PREFIX, so the gate counts the slow skips apart from the real ones.
+A test that cannot run for a missing tool or program skips with a reason that starts with TOOL_MISSING (`needs_tool`,
+`tool_missing`), and the gate says could-not-run for it: a test that could not run for a missing tool is not a pass (P1813).
 This module is not named `test_*.py`, so the suite never loads it as tests.
 """
 
@@ -35,10 +35,24 @@ def slow(reason):
     return unittest.skipIf(QUICK, SLOW_PREFIX + reason)
 
 
+#: What every tool skip's reason starts with; the gate counts the skips that start with it as could-not-run (P1813).
+TOOL_MISSING = "tool missing: "
+
+
+def tool_missing(tool, fix=None):
+    """The reason of a skip for a missing `tool`: `tool missing: <tool>; <fix>`. The fix is one command, by default `/spark:setup add <tool>`."""
+    return "%s%s; %s" % (TOOL_MISSING, tool, fix or "/spark:setup add " + tool)
+
+
+def needs_tool(found, tool, fix=None):
+    """A `unittest.skipUnless(found, ...)` whose reason is `tool_missing(tool, fix)`."""
+    return unittest.skipUnless(found, tool_missing(tool, fix))
+
+
 #: A test that builds or checks a flash image needs the littlefs package (P452); data/tools.json holds how to install it.
-needs_littlefs = unittest.skipUnless(importlib.util.find_spec("littlefs"), "the littlefs package is not installed: run /spark:setup")
+needs_littlefs = needs_tool(importlib.util.find_spec("littlefs"), "the littlefs package", "/spark:setup add littlefs-python")
 #: A test of the text view's colour needs the rich package (P1032); data/tools.json holds how to install it. A skip is no pass.
-needs_rich = unittest.skipUnless(importlib.util.find_spec("rich"), "the rich package is not installed: run /spark:setup add rich")
+needs_rich = needs_tool(importlib.util.find_spec("rich"), "the rich package")
 
 
 def planted_folder(parent, name, age):

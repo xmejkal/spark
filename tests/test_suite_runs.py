@@ -277,6 +277,39 @@ class NeedsLittlefsTest(unittest.TestCase):
         self.assertEqual(getattr(marked, "__unittest_skip__", False), importlib.util.find_spec("littlefs") is None)
         if hasattr(marked, "__unittest_skip_why__"):
             self.assertFalse(marked.__unittest_skip_why__.startswith(suite_runs.SLOW_PREFIX), "the gate counts it as a real skip")
+            self.assertTrue(marked.__unittest_skip_why__.startswith(suite_runs.TOOL_MISSING), "and as a tool skip")
+
+
+class TheToolSkipHasOneFormTest(unittest.TestCase):
+    """P1813 #2587: a skip for a missing tool says `tool missing: <tool>; <fix>`, so the gate can count it as could-not-run."""
+
+    def test_the_reason_names_the_tool_and_one_fix(self):
+        self.assertEqual(suite_runs.tool_missing("node"), "tool missing: node; /spark:setup add node")
+        self.assertEqual(suite_runs.tool_missing("ruff", "uv tool install ruff==0.17.1"), "tool missing: ruff; uv tool install ruff==0.17.1")
+
+    def test_the_mark_skips_where_the_tool_is_not_found_and_says_the_reason(self):
+        for found in (None, ""):
+            marked = suite_runs.needs_tool(found, "bun")(lambda: None)
+            self.assertEqual((marked.__unittest_skip__, marked.__unittest_skip_why__), (True, "tool missing: bun; /spark:setup add bun"))
+        self.assertFalse(getattr(suite_runs.needs_tool("/usr/bin/bun", "bun")(lambda: None), "__unittest_skip__", False))
+
+    WORDS = re.compile(r"not installed|not found|is not there|not available|no tsci", re.IGNORECASE)
+
+    def test_a_skip_that_says_a_tool_is_missing_starts_with_the_prefix(self):
+        # The guard: a new "x is not installed" skip that the gate would pass as a green skip fails here.
+        skippers = {"skipTest", "skipUnless", "skipIf", "skip", "SkipTest"}
+        said = []
+        for path in sorted(TESTS.glob("test_*.py")):
+            for node in ast.walk(ast.parse(path.read_text())):
+                if not (isinstance(node, ast.Call) and getattr(node.func, "attr", getattr(node.func, "id", "")) in skippers and node.args):
+                    continue
+                reason = node.args[-1]  # skipUnless(found, reason), skipTest(reason)
+                if isinstance(reason, ast.Call):  # tool_missing(...) or needs_tool(...)
+                    continue
+                pieces = [each.value for each in ast.walk(reason) if isinstance(each, ast.Constant) and isinstance(each.value, str)]
+                if pieces and self.WORDS.search(" ".join(pieces)) and not pieces[0].startswith(suite_runs.TOOL_MISSING):
+                    said.append("%s:%d %s" % (path.name, node.lineno, pieces[0]))
+        self.assertEqual(said, [], "start the reason with suite_runs.TOOL_MISSING: use suite_runs.tool_missing or needs_tool")
 
 
 if __name__ == "__main__":
