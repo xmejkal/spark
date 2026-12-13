@@ -194,7 +194,7 @@ Each script's top-level keys, as `tests/test_json_contracts.py` pins them (the t
 ### check_vendor_pins.py
 
 - The answer is a bare list, one entry per board file.
-- A compared board has `board`, `by_number`, `compared`, `not_recorded`, `problems`, `source` and `status`. `by_number` is a list of labels that are their own GPIO number, each held only to that number (the vendor's header names none of them); it is empty when no label is a number. A number label on another GPIO is a problem.
+- A compared board has `board`, `by_number`, `compared`, `not_recorded`, `problems`, `source` and `status`. `by_number` is a list of labels that are their own GPIO number, each held only to that number (the vendor's header names none of them for another GPIO); it is empty when no label is a number. A number label on another GPIO is a problem.
 - A could-not-run has `board`, `status`, `reason` and `code` (the word to decide on, P688; a file that is not there is `board_file_missing`; a label that is its own GPIO number, while the vendor's header names the same `D<N>` as another GPIO, is `number_label_unclear`).
 - A run without `--offline` that kept a header adds `wrote`, the whole path of that file, even on a could-not-run whose header held no pins. A live run refused before or during the fetch has none.
 - `source` is `<repo> variants/<variant>/pins_arduino.h` live, and `the project's cache (<name>)` or `spark's cache (<name>)` with `--offline`.

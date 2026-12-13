@@ -283,7 +283,7 @@ The FireBeetle 2 ESP32-C6 was the first board made this way ([P999](https://gith
    then put the next signal on the same pad: in the C6 clock, EPD_CS moved to D6 put EPD_DC on D3. Pin each signal that
    the build names until none is named ([P1310](https://github.com/xmejkal/spark/issues/1885) makes the assigner take such
    a pin last).
-   A stand-in that names no definition at all ends the stage `skipped` with `stand_in_definition_missing`. A definition that is named but missing from the store still says nothing here, and the converter refuses the pin with its own words.
+   A stand-in that names no kept definition (none, one with `kept` false, or one with no sha256 and file) ends the stage `skipped` with `stand_in_definition_missing`. A definition that is named but missing from the store still says nothing here, and the converter refuses the pin with its own words.
 6. A known gap: a devkit that names a pin by a word, as the C6 devkit names GPIO16 and GPIO17 `TX` and `RX`, passes the
    guard, and the converter still refuses `"16"`. The assigner takes those pins last (a cost of 40), and a signal
    pinned there by name passes the guard too ([P1312](https://github.com/xmejkal/spark/issues/1888)).

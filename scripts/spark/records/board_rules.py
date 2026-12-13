@@ -14,6 +14,7 @@ import re
 from spark.core import outcomes
 from spark.records import board_pads
 from spark.records import chip_table
+from spark.records import kept_document
 from spark.records import provenance
 from spark.records import record_kind
 from spark.records import store
@@ -291,14 +292,15 @@ def wokwi_power_pin_problems(board, validation):
 
 def stand_in_definition_problems(board, validation):
     """
-    A stand-in whose record cites no kept Wokwi definition. No simulation rule reads `validation.path`, so
+    A stand-in whose record cites no kept Wokwi definition: none, one with `kept` false, or one that names no kept file
+    (`kept_document.names_a_kept_file`: a sha256 and a file name). No simulation rule reads `validation.path`, so
     `board_records.simulation_problems` gives it None.
     """
     if board.get("wokwi_is_stand_in") is not True:
         return []
     documents = board.get("documents")
     entry = documents.get(WOKWI_DEFINITION) if isinstance(documents, dict) else None
-    if entry is not None and not (isinstance(entry, dict) and entry.get("kept") is False):
+    if entry is not None and kept_document.names_a_kept_file(entry) and entry.get("kept") is not False:
         return []
     cited = "cites no" if entry is None else "cites"
     return [f'wokwi_is_stand_in is true, but documents {cited} "{WOKWI_DEFINITION}"'

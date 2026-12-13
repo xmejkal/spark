@@ -58,7 +58,7 @@ HEADER_NOT_FETCHED = codes.Code("header_not_fetched", "the vendor header could n
 HEADER_NOT_KEPT = codes.Code("header_not_kept", "the vendor header was fetched but could not be written to the project's cache",
                              "make the folder that holds the file the sentence names writable, then run again")
 NUMBER_LABEL_UNCLEAR = codes.Code("number_label_unclear", "a label that is a GPIO number is also a D-name in the vendor header for another GPIO, so the check cannot tell which one the silkscreen prints",
-                                  "look at the silkscreen. If it prints D3, name the label D3 and run again. If it prints 3, compare that pin with the vendor's pinout by hand")
+                                  "look at the silkscreen. If it prints a D before the number (D3 for 3), name the label so and run again. If it prints the bare number, compare that pin with the vendor's pinout by hand")
 #: check_bom.py.
 NO_PACKAGE = codes.Code("no_package", "there is no fab package at the path given: export it first",
                         "in the project folder, give the path of the fab package, or export one with `npx --no tsci export \"$PWD/dist/board/circuit.json\" -f gerbers -o \"$PWD/board-gerbers.zip\"`")

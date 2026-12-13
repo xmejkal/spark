@@ -732,7 +732,7 @@ class EveryCodeHoldsItsFixTest(unittest.TestCase):
         "header_not_kept":
             "make the folder that holds the file the sentence names writable, then run again",
         "number_label_unclear":
-            "look at the silkscreen. If it prints D3, name the label D3 and run again. If it prints 3, compare that pin with the vendor's pinout by hand",
+            "look at the silkscreen. If it prints a D before the number (D3 for 3), name the label so and run again. If it prints the bare number, compare that pin with the vendor's pinout by hand",
         "no_package":
             "in the project folder, give the path of the fab package, or export one with `npx --no tsci export \"$PWD/dist/board/circuit.json\" -f gerbers -o \"$PWD/board-gerbers.zip\"`",
         "no_bom_in_package":

@@ -1768,7 +1768,14 @@ class AStandInCitesItsWokwiDefinitionTest(unittest.TestCase):
 
     def test_validate_refuses_a_definition_kept_false(self):
         record = json.loads((STAND_IN_C6 / "boards" / "firebeetle2-esp32c6.json").read_text())
-        record["documents"]["wokwi-board"] = {"kept": False, "url": record["documents"]["wokwi-board"]["url"]}
+        record["documents"]["wokwi-board"] = dict(record["documents"]["wokwi-board"], kept=False)  # names its kept file, but says kept false
+        code, said, _ = self._validate(record)
+        self.assertEqual(code, 1)
+        self.assertIn("- " + self.NOT_KEPT, said)
+
+    def test_validate_refuses_a_definition_that_names_no_kept_file(self):
+        record = json.loads((STAND_IN_C6 / "boards" / "firebeetle2-esp32c6.json").read_text())
+        record["documents"]["wokwi-board"] = {"url": record["documents"]["wokwi-board"]["url"]}  # cited, never kept
         code, said, _ = self._validate(record)
         self.assertEqual(code, 1)
         self.assertIn("- " + self.NOT_KEPT, said)

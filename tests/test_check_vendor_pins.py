@@ -164,6 +164,13 @@ class ANumberLabelBesideADNameTest(unittest.TestCase):
             self.assertEqual(check_vendor_pins.main(["--offline", str(path)]), check_vendor_pins.EXIT_COULD_NOT_RUN)
         self.assertIn("could not run: 3 is labelled by its GPIO number", out.getvalue())
 
+    def test_a_number_label_with_a_leading_zero_reads_the_same_d_name(self):
+        result = vendor_pins_check.check_board(self._board({"04": 4}), offline=True, repo="x/y")
+        self.assertEqual((result["status"], result["code"]), ("could-not-run", "number_label_unclear"))
+        self.assertEqual(str(result["reason"]),
+                         "04 is labelled by its GPIO number, but the vendor's header names D4 as GPIO16, so the check "
+                         "cannot tell whether the silkscreen prints 04 or D4")
+
     def test_a_number_label_with_no_d_name_passes(self):
         result = vendor_pins_check.check_board(self._board({"21": 21}), offline=True, repo="x/y")
         self.assertEqual((result["status"], result["by_number"], result["compared"]), ("ok", ["21"], 0))

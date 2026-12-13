@@ -245,20 +245,20 @@ class BuildCheck(Check):
 class VendorPinsCheck(Check):
     def call(self, inputs):
         from spark.checks import vendor_pins_check
-        problems, unchecked, parts, unchecked_parts = [], [], [], []
+        problems, unchecked, parts, unchecked_parts, looks = [], [], [], [], []
         for path in inputs["boards"]:
             result = vendor_pins_check.check_board(Path(path), offline=True, repo="")
             if result["status"] == "could-not-run":
                 unchecked.append(Refusal("%s: %s" % (result["board"], result["reason"]), result["reason"].code))
                 unchecked_parts.append(result["board"])  # P1827: the part of each unchecked item, in the order of `unchecked`
             else:
-                problems += ["%s: %s" % (result["board"], p)
-                             for p in result.get("problems", [])]
+                problems += ["%s: %s" % (result["board"], p) for p in result.get("problems", [])]
                 parts += [result["board"]] * len(result.get("problems", []))  # P1795: the part of each problem, in the order of `problems`
+                looks += ["%s: %s" % (result["board"], note) for note in vendor_pins_check.notes({"by_number": result.get("by_number")})]  # P744: ask for a look
         # These went into `unmeasured` and the status stayed `ok`. In any project whose board
         # files are not this repo's, every board lands here — so the one check that looks outside
         # the project could never run there and always said it was fine.
-        return dict(answer(problems=problems, unchecked=unchecked), parts=parts, unchecked_parts=unchecked_parts)
+        return dict(answer(problems=problems, unchecked=unchecked, unmeasured=looks), parts=parts, unchecked_parts=unchecked_parts)
 
 
 class OrderCheck(Check):

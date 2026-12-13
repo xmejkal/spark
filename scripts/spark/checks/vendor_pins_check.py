@@ -104,8 +104,8 @@ def compare(board: dict, vendor_pins: dict):
                 problems.append(
                     "%s = GPIO%d in the board file, but a label that is a number names its own GPIO, GPIO%s. "
                     "Fix the number, or name the label as the silkscreen prints it." % (label, gpio, label))
-            elif vendor_pins.get("D" + label) not in (None, gpio):
-                unclear.append((label, vendor_pins["D" + label]))
+            elif vendor_pins.get("D%d" % gpio) not in (None, gpio):  # D4 for "4" and "04" alike
+                unclear.append((label, vendor_pins["D%d" % gpio]))
             else:
                 by_number.append(label)
             continue
@@ -244,8 +244,8 @@ def checked_board(path: Path, board: dict, vendor_pins: dict, source: str):
     if unclear and not problems:
         label, d_gpio = unclear[0]
         return unchecked_board(path, Refusal(
-            "%s is labelled by its GPIO number, but the vendor's header names D%s as GPIO%d, so the check cannot "
-            "tell whether the silkscreen prints %s or D%s" % (label, label, d_gpio, label, label),
+            "%s is labelled by its GPIO number, but the vendor's header names D%d as GPIO%d, so the check cannot "
+            "tell whether the silkscreen prints %s or D%d" % (label, int(label), d_gpio, label, int(label)),
             check_codes.NUMBER_LABEL_UNCLEAR))
     return {"board": path.stem, "status": "mismatch" if problems else "ok", "source": source, "compared": compared,
             "problems": problems, "not_recorded": missing, "by_number": by_number}
@@ -292,8 +292,8 @@ def notes(result: dict) -> list:
     """The notes under a checked board's line: the labels held only to their own GPIO number, and the vendor's pins the record lacks."""
     said = []
     if result.get("by_number"):
-        said.append("%s are labelled by their GPIO number. The vendor's header names none of them, so each was held only "
-                    "to its own number. Look at the board to make sure that the silkscreen prints numbers."
+        said.append("%s are labelled by their GPIO number. The vendor's header names none of them for another GPIO, so each "
+                    "was held only to its own number. Look at the board to make sure that the silkscreen prints numbers."
                     % ", ".join(result["by_number"]))
     if result.get("not_recorded"):
         said.append("the vendor also defines %s, which this board file does not record" % ", ".join(result["not_recorded"]))

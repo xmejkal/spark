@@ -32,7 +32,7 @@
  {
   "file": "scripts/spark/checks/vendor_pins_check.py",
   "name": "P744: a D-name beside a number label is not looked at (test_check_vendor_pins.ANumberLabelBesideADNameTest could-not-run test)",
-  "find": "        elif vendor_pins.get(\"D\" + label) not in (None, gpio):",
+  "find": "        elif vendor_pins.get(\"D%d\" % gpio) not in (None, gpio):  # D4 for \"4\" and \"04\" alike",
   "replace": "        elif False:"
  },
  {
@@ -56,8 +56,8 @@
  {
   "file": "scripts/spark/records/board_rules.py",
   "name": "P744: a definition kept false counts (test_boards.AStandInCitesItsWokwiDefinitionTest kept-false test)",
-  "find": "if entry is not None and not (isinstance(entry, dict) and entry.get(\"kept\") is False):",
-  "replace": "if entry is not None:"
+  "find": "if entry is not None and kept_document.names_a_kept_file(entry) and entry.get(\"kept\") is not False:",
+  "replace": "if entry is not None and kept_document.names_a_kept_file(entry):"
  },
  {
   "file": "scripts/spark/records/board_rules.py",
@@ -88,5 +88,23 @@
   "name": "P744: the contract takes the simulation rules (test_boards.AStandInCitesItsWokwiDefinitionTest load test)",
   "find": "board_rules.RULES)\n#: Every way",
   "replace": "board_rules.RULES + board_rules.SIMULATION_RULES)\n#: Every way"
+ },
+ {
+  "file": "scripts/spark/checks/vendor_pins_check.py",
+  "name": "P744 review: a number label with a leading zero looks up its own D-name (test_check_vendor_pins.ANumberLabelBesideADNameTest leading-zero test)",
+  "find": "        elif vendor_pins.get(\"D%d\" % gpio) not in (None, gpio):  # D4 for \"4\" and \"04\" alike",
+  "replace": "        elif vendor_pins.get(\"D\" + label) not in (None, gpio):"
+ },
+ {
+  "file": "scripts/spark/records/board_rules.py",
+  "name": "P744 review: a cited definition that names no kept file counts (test_boards.AStandInCitesItsWokwiDefinitionTest names-no-kept-file test)",
+  "find": "if entry is not None and kept_document.names_a_kept_file(entry) and entry.get(\"kept\") is not False:",
+  "replace": "if entry is not None and entry.get(\"kept\") is not False:"
+ },
+ {
+  "file": "scripts/spark/checks/check.py",
+  "name": "P744 review: check_all drops the look at labels held only to their own number (test_check_all ask-for-a-look test)",
+  "find": "                looks += [\"%s: %s\" % (result[\"board\"], note) for note in vendor_pins_check.notes({\"by_number\": result.get(\"by_number\")})]  # P744: ask for a look\n",
+  "replace": ""
  }
 ]
