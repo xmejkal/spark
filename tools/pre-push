@@ -3,4 +3,12 @@
 # a push leaves this machine (P714). Installed once per clone (audit C14 — "runs at every commit" was
 # enforced by nothing):
 #   ln -sf ../../tools/pre-push .git/hooks/pre-push
-exec python3 "$(git rev-parse --show-toplevel)/tools/check_commit.py"
+# A pushed release tag (refs/tags/v*, not a deletion) is asked of `check_backlog.py --tag` first (P2069 #2933), and a
+# refusal stops the push. git gives one line per ref on stdin: local_ref local_sha remote_ref remote_sha.
+root=$(git rev-parse --show-toplevel)
+while read -r local_ref local_sha remote_ref remote_sha; do
+    case "$remote_ref" in refs/tags/v*) ;; *) continue ;; esac
+    case "$local_sha" in *[!0]*) ;; *) continue ;; esac  # all zeros: a deletion
+    python3 "$root/tools/check_backlog.py" --tag "${remote_ref#refs/tags/}" </dev/null || exit 1  # </dev/null: gh must not eat the next line
+done
+exec python3 "$root/tools/check_commit.py"
