@@ -6,7 +6,7 @@ import { board3dOf, flatPartAt, type Lengths, PX_PER_MM, step3dAt } from "../src
 import { button, led, resistor } from "../src/part_shapes_3d";
 import { sceneOf } from "../src/scene";
 import { VEIL } from "../src/step_veil";
-import { buildBoard, buildParts, DIM_3D, hitPart, labelOf, light, outlined, trimPlate } from "../src/viewer_3d";
+import { buildBoard, buildParts, DIM_3D, hitPart, labelOf, light, outlined, pixelRatioOf, trimPlate } from "../src/viewer_3d";
 
 const scene = sceneOf(JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light-xiao.scene.json"), "utf8")));
 const board = board3dOf(scene)!;
@@ -303,5 +303,14 @@ describe("hitPart (P1953)", () => {
   test("on the table beside the slab (the margin) and off the board it is null", () => {
     expect(down(world(), [1, 1])).toBeNull();
     expect(down(world(), [-20, 35])).toBeNull();
+  });
+});
+
+describe("pixelRatioOf (P2037)", () => {
+  test("at rest the ratio is the screen's, up to 2; while a drag turns the board it is 1 at most", () => {
+    expect(pixelRatioOf(3, false)).toBe(2);
+    expect(pixelRatioOf(1.5, false)).toBe(1.5);
+    expect(pixelRatioOf(3, true)).toBe(1);
+    expect(pixelRatioOf(0.5, true)).toBe(0.5);
   });
 });

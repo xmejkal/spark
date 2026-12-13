@@ -9,12 +9,14 @@ place) with their reasons.
     family.sizes()  ->  {name: mm or None};  family.conventions_mm()  ->  {name: mm}   (the scene's numbers, P1893)
     record_family_problems(record, families)  ->  [sentence]   (a part record's own `family` block, P1467 F2)
     ResistorColorCode(family.fact("color_code")).bands(330)  ->  ("orange", "orange", "brown")
+    family.bands({"ohms": "4.7k"})  ->  ["yellow", "violet", "red", "gold"]   (ohms_of reads the suffix, P2037)
 
 `breadboard/family_drawings.py` draws a family and `breadboard/picture_makers.FamilyPictureMaker` asks it. It writes no file.
 """
 
 import collections
 import json
+import re
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -47,6 +49,17 @@ class PartFamily(collections.namedtuple("PartFamily", "id title drawing paramete
         """P1893: {name: value} of each `_mm` convention that is a number or a list of numbers: spark's drawing choices, each
         with its reason in the file, never a datasheet fact."""
         return {name: value for name, value in (self.conventions or {}).items() if name.endswith("_mm") and is_length(value)}
+
+    def bands(self, parameters):
+        """P2037: the four band colours of a part of this family with `parameters` (`ohms` in words, "4.7k" or "330"), or
+        None: no `color_code`, no `tolerance_band`, no `ohms`, or a value the code cannot hold. The fourth is the family's `tolerance_band`."""
+        code, tolerance = self.fact("color_code"), self.fact("tolerance_band")
+        if not code or not tolerance:
+            return None
+        try:  # no ohms reads as None, which the code refuses as no number
+            return [*ResistorColorCode(code).bands(ohms_of((parameters or {}).get("ohms"))), tolerance]
+        except ValueError:
+            return None
 
 
 def is_length(value):
@@ -101,6 +114,16 @@ def record_family_problems(record, families):
     problems = ["family.parameters.%s is no parameter of %s (%s)" % (name, family.id, ", ".join(named)) for name in sorted(given) if name not in named]
     problems += ["family.parameters lacks %s, which %s names" % (name, family.id) for name in named if name not in given]
     return problems
+
+
+OHMS_WORDS = re.compile(r"^(\d+(?:\.\d+)?)([kKM])$")
+SUFFIXES = {"k": 1000, "K": 1000, "M": 10 ** 6}
+
+
+def ohms_of(value):
+    """P2037: the ohms of `value` in words with a k or M suffix ("4.7k" -> 4700), as a Decimal; any other value unchanged."""
+    match = OHMS_WORDS.match(value) if isinstance(value, str) else None
+    return Decimal(match[1]) * SUFFIXES[match[2]] if match else value
 
 
 class ResistorColorCode:

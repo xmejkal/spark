@@ -141,6 +141,7 @@ class PerfboardSurfaceKind(SurfaceKind):
                 next(one for one in data["parts"] if one["id"] == part_id)["label"] = label_data(label)
             data["view_box"], data["svg"] = list(self.picture.view_box(read.board)), self.picture.text(read.board, parts, joins, links, labels)
             data["undrawn"] = None  # P1717: a perfboard's trail that finds no way is its own finding; no line under its picture
+            data["body_notes"] = None  # P2037: the 3D bodies are the breadboard's; a perfboard part has no `body`
         return data
 
     def _labels(self, plan):

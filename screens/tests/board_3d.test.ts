@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { bandsOf, board3dOf, type Board3d, flatPartAt, lookOf, PX_PER_MM, step3dAt } from "../src/board_3d";
+import { BAND_COLOURS, board3dOf, type Board3d, flatPartAt, lookOf, PX_PER_MM, step3dAt } from "../src/board_3d";
 import { type Scene, SceneError, sceneOf } from "../src/scene";
 
 const fixture = (name: string): Scene =>
@@ -66,42 +66,27 @@ describe("the parts' looks (P1889 step 6)", () => {
       body_mm: 6, plunger_diameter_mm: 3.5, hole_pattern_across_mm: 6.5, hole_pattern_along_mm: 4.5, terminal_width_mm: 0.7, terminal_span_mm: 7.7,
       height_mm: 4.3, body_height_mm: 3.4, corner_dimple_from_center_mm: 2.2, corner_dimple_radius_mm: 0.45, face_inset_mm: 0.25,
       highlight_radius_mm: 0.45 } });
-    expect(looks.R1).toEqual({ kind: "resistor", bands: bandsOf("330")!, lengths: {
+    expect(looks.R1).toEqual({ kind: "resistor", bands: ["#ff6600", "#ff6600", "#993300", "#ffcc99"], lengths: {
       body_length_mm: 6.3, body_diameter_mm: 2.4, lead_diameter_mm: 0.55, lead_spacing_mm: 15.24, band_centers_mm: [-2.5, -1.4, -0.5, 2.175],
       band_width_mm: 0.5, band_outline_mm: 0.05 } });
     expect(looks.board).toBeNull();
   });
 
-  test("P1893: a part whose needed size is null or absent lies flat; one it does not need changes nothing", () => {
-    const withLed = (sizes: Record<string, unknown>) => ({ ...xiao, parts: xiao.parts!.map((part) =>
-      part.id === "LedRed5mm" ? { ...part, family: { ...part.family!, sizes: { ...part.family!.sizes, ...sizes } as any } } : part) });
-    const led = (scene: typeof xiao) => board3dOf(scene)!.parts.find((part) => part.id === "LedRed5mm")!.look;
-    expect(led(withLed({ height_mm: null }))).toBeNull();
-    const { flange_thickness_mm, ...rest } = xiao.parts!.find((part) => part.id === "LedRed5mm")!.family!.sizes!;
-    expect(led({ ...xiao, parts: xiao.parts!.map((part) => (part.id === "LedRed5mm" ? { ...part, family: { ...part.family!, sizes: rest } } : part)) })).toBeNull();
-    expect(led(withLed({ lead_size_mm: null }))!.kind).toBe("led");
-    expect(lookOf({ id: "tactile-button-6mm", parameters: {} })).toBeNull(); // a family with no numbers at all
-  });
-
-  test("P1893 (review R2, A3): a needed size of the wrong form, or a pair no part can have, lies flat", () => {
-    const lookWith = (id: string, block: "sizes" | "conventions", change: Record<string, unknown>) =>
-      board3dOf({ ...xiao, parts: xiao.parts!.map((part) =>
-        part.id === id ? { ...part, family: { ...part.family!, [block]: { ...part.family![block], ...change } as any } } : part) })!
-        .parts.find((part) => part.id === id)!.look;
-    // the resistor's four bands need four centres: one number, three, or none draws a band at the body's middle
-    for (const centres of [2.5, [-2.5, -1.4, -0.5], []]) expect(lookWith("R1", "conventions", { band_centers_mm: centres })).toBeNull();
-    expect(lookWith("R1", "conventions", { band_centers_mm: [-2.5, -1.4, -0.5, "2.175"] })).toBeNull();
-    expect(lookWith("LedRed5mm", "conventions", { flat_from_center_mm: 3.5 })).toBeNull(); // the flat outside the flange's 2.95
-    expect(lookWith("LedRed5mm", "sizes", { height_mm: [8.6] })).toBeNull();
-    expect(lookWith("TactileButton", "sizes", { height_mm: 3.0 })).toBeNull(); // the plunger's top under the body's
-    expect(lookWith("TactileButton", "sizes", { body_mm: 0 })).toBeNull();
-    expect(lookWith("TactileButton", "sizes", { body_mm: -6 })).toBeNull();
-    expect(lookWith("LedRed5mm", "conventions", { flat_from_center_mm: 2.95 })!.kind).toBe("led"); // the flat on the rim still fits
+  test("P2037: a part whose body the core gave no maker lies flat, even with a full family; the core's sizes rules are test_part_bodies'", () => {
+    const flat = { made_by: null, declines: [{ maker: "family", reason: "its family gives no verified height_mm", missing: ["height_mm"] }] };
+    for (const id of ["LedRed5mm", "R1", "TactileButton"]) {
+      const part = xiao.parts!.find((one) => one.id === id)!;
+      expect(lookOf({ ...part, body: flat })).toBeNull();
+      expect(lookOf({ ...part, body: undefined })).toBeNull(); // a part with no body key (a perfboard's) lies flat too
+      expect(lookOf(part)).not.toBeNull();
+    }
+    expect(lookOf({ ...xiao.parts![0], body: { made_by: "family", declines: [] }, family: undefined })).toBeNull(); // never a throw
   });
 
   test("P1893 (review A2): a size wins over a convention of the same name; a convention never hides a cited size", () => {
     const led = xiao.parts!.find((part) => part.id === "LedRed5mm")!.family!;
-    expect(lookOf({ ...led, conventions: { ...led.conventions, height_mm: 99 } })!.lengths.height_mm).toBe(8.6);
+    const part = xiao.parts!.find((one) => one.id === "LedRed5mm")!;
+    expect(lookOf({ ...part, family: { ...led, conventions: { ...led.conventions, height_mm: 99 } } })!.lengths.height_mm).toBe(8.6);
   });
 
   test("P1893 (A7): the LED lists its anode first, so its last pin is the cathode, where the flat is drawn", () => {
@@ -120,19 +105,11 @@ describe("the parts' looks (P1889 step 6)", () => {
     expect(board3dOf(xiao)!.parts.filter((part) => part.assumed).map((part) => part.id)).toEqual(["R1"]);
   });
 
-  test("a value's bands are the colour code, its tolerance band gold", () => {
-    const [black, brown, red, orange, yellow, violet, gold] = ["#000000", "#993300", "#ff0000", "#ff6600", "#ffff00", "#cc99ff", "#ffcc99"];
-    expect(bandsOf("330")).toEqual([orange, orange, brown, gold]);
-    expect(bandsOf("4.7k")).toEqual([yellow, violet, red, gold]);
-    expect(bandsOf("10k")).toEqual([brown, black, orange, gold]);
-    expect(bandsOf("4.7")).toEqual([yellow, violet, gold, gold]);
-    for (const no of ["", "abc", "0", "330 ohm", 330, null]) expect(bandsOf(no)).toBeNull();
-  });
-
-  test("a family that 3D has no shape for, or a colour it does not know, stays flat", () => {
-    expect(lookOf({ id: "xiao-esp32c6", parameters: {} })).toBeNull();
-    expect(lookOf({ id: "led-round-5mm", parameters: { lens_color: "ultraviolet" } })).toBeNull();
-    expect(lookOf(undefined)).toBeNull();
+  test("P2037: the resistor's look has the hexes of the core's band names", () => {
+    const part = xiao.parts!.find((one) => one.id === "R1")!;
+    const look = lookOf({ ...part, family: { ...part.family!, bands: ["yellow", "violet", "red", "gold"] } })!;
+    expect(look.kind === "resistor" && look.bands).toEqual(["#ffff00", "#cc99ff", "#ff0000", "#ffcc99"]);
+    expect(BAND_COLOURS.gold).toBe("#ffcc99");
   });
 });
 

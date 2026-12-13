@@ -94,7 +94,7 @@ def family_of(record, attrs):
 
 def scene_family_of(read_families=part_families.read_families):
     """P1893: the scene's family rule, made once per scene (`JsonScene` calls it at each render): `family_of`, and the family's
-    numbers for the 3D shapes (`PartFamily.sizes`, `conventions_mm`) from one read of the families file, or none for a family the
+    numbers for the 3D shapes (`PartFamily.sizes`, `conventions_mm`) and its band colours (`PartFamily.bands`, P2037) from one read of the families file, or none for a family the
     file lacks. The 2D picture reads `family_of` alone, so a broken families file stops only the scene here. `read_families` is
     the file's reader (a test gives its own)."""
     families = read_families()
@@ -102,7 +102,7 @@ def scene_family_of(read_families=part_families.read_families):
     def rule(record, attrs):
         choice = family_of(record, attrs)
         family = families.get(choice.family) if choice else None
-        return choice._replace(sizes=family.sizes(), conventions=family.conventions_mm()) if family else choice
+        return choice._replace(sizes=family.sizes(), conventions=family.conventions_mm(), bands=family.bands(choice.parameters)) if family else choice
     return rule
 
 
@@ -241,7 +241,8 @@ class FeaturesPictureMaker(PartPictureMaker):
 #: values the family's drawing needs, for a circuit's 330 ohm resistor {"ohms": "330"}, and whether spark chose the family for a
 #: part that named none (`assumed`, the 1/4 W resistor of a part with a `value`). P1893: `sizes` and `conventions`, the family's numbers
 #: (`PartFamily.sizes`, `conventions_mm`) that `scene_family_of` fills for the scene's 3D shapes, None when nobody filled them.
-FamilyChoice = collections.namedtuple("FamilyChoice", "family parameters assumed sizes conventions", defaults=(False, None, None))
+#: P2037: `bands`, the band colours by name that `PartFamily.bands` gives (None for a family with no colour code or a value it cannot hold).
+FamilyChoice = collections.namedtuple("FamilyChoice", "family parameters assumed sizes conventions bands", defaults=(False, None, None, None))
 
 
 class FamilyPictureMaker(PartPictureMaker):

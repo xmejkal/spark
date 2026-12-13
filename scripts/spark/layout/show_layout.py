@@ -28,6 +28,8 @@ TAKEN, ALL = "taken", "all"
 COUNT_LINE = "%s: %d parts, %d joins, %d holes taken"
 STOPPED_LINE = "%s: no layout planned"
 PART_LINE, JOIN_LINE = "  %s, %s: %s", "  step %d, %s: %s"
+#: P2037: under a breadboard part's line, the maker of its 3D body, or flat and why each maker declined.
+BODY_LINE, DECLINED_WORDS = "    body: %s", "%s declined: %s"
 #: The text view of a finding (its subject, when it has one, and its sentence, then its fix) and of a note.
 FINDING_LINE, FIX_LINE, NOTE_LINE = "  %s", "    fix: %s", "  %s"
 #: Value: what a scene shows: the surface id, every hole or the taken ones, and the picture or not.
@@ -51,8 +53,17 @@ def write_text_lines(scene):
     for part in scene["parts"]:
         pins = pin_list(part["pins"]) or "no pins"
         lines.append(PART_LINE % (part["id"], turn_words(part["turn"]), pins))
+        if "body" in part:
+            lines.append(BODY_LINE % body_words(part["body"]))
     lines += [JOIN_LINE % (join["step"], " to ".join(join["ends"]), ", ".join(join["holes"])) for join in scene["joins"]]
     return [printable(line) for line in lines]
+
+
+def body_words(body):
+    """A part's `body` in words: the maker that answered, or "flat" and each decline (P2037)."""
+    if body["made_by"]:
+        return body["made_by"]
+    return "; ".join(["flat"] + [DECLINED_WORDS % (each["maker"], each["reason"]) for each in body["declines"]])
 
 
 def write_finding_lines(findings, notes):
@@ -108,9 +119,10 @@ class ShowLayout(Operation):
     summary = ("show the layout the next build draws as data: each part's holes and step, each join and each step, "
                "and what to check before power (P1237, P888)")
     details = """With --json, data is the scene of schema 1: schema, surface, surfaces, holes, parts, joins, steps and
-edits (each part edit of .spark/layout-edits.json with kept), history (the counts of layout.py undo and redo), finished_words (what a finished board says on its last step, on a board of more than one step and no finding), before_power (what to check before power, as facts: items, each with kind, subject, pin, record, said and users, and records, the ids that parts.py --show shows whole; the client words each item from its kind, and breadboard.md holds the sheet's text; it is there also when the plan stops, and edit-layout's scene leaves it out), fingerprint (the sha256 of what the scene is drawn from, only on an answer with no finding) and view_box, svg and undrawn with --svg (undrawn is the one sentence for the jumpers not drawn, or null; docs/guide/agents/layout.md says what each key holds; a breadboard step holds number, words, holes, from and to). A hole's taken_by is
+edits (each part edit of .spark/layout-edits.json with kept), history (the counts of layout.py undo and redo), finished_words (what a finished board says on its last step, on a board of more than one step and no finding), before_power (what to check before power, as facts: items, each with kind, subject, pin, record, said and users, and records, the ids that parts.py --show shows whole; the client words each item from its kind, and breadboard.md holds the sheet's text; it is there also when the plan stops, and edit-layout's scene leaves it out), fingerprint (the sha256 of what the scene is drawn from, only on an answer with no finding) and view_box, svg, undrawn and body_notes with --svg (undrawn is the one sentence for the jumpers not drawn, or null; body_notes the words and ids of the parts that lie flat in 3D, null on a perfboard or a stopped plan; docs/guide/agents/layout.md says what each key holds; a breadboard step holds number, words, holes, from and to). A hole's taken_by is
 {"part": ID}, {"join": STEP} or null; with --holes all, a hole under a body is
-{"part": ID, "body": true}. When the plan stops, holes, parts and joins are null.
+{"part": ID, "body": true}. When the plan stops, holes, parts and joins are null. Each breadboard part holds body,
+{made_by, declines: [{maker, reason, missing}]}: the maker of its 3D body, or null when it lies flat, and why each maker declined.
 
 After you move a part in Wokwi and before the next build, this shows the moved part, as the next build will draw it.
 
@@ -122,7 +134,7 @@ signal wires between the same two parts (a bus on the board) side by side, with 
 and bus-together draw a picture that differs from breadboard.svg. A perfboard refuses it.
 
 --holes all lists every hole, 25 to 56 KB more; --svg adds the picture, 20 to 66 KB (a perfboard's, with both faces, its parts and trails, is 124 KB), and its view_box and undrawn. A call for
-Claude leaves both out. --holes and --svg change only the --json answer: the text view lists the parts and the joins. On a breadboard, a note says when breadboard.md is out of date, and next holds the build step.
+Claude leaves both out. --holes and --svg change only the --json answer: the text view lists the parts, each breadboard part's body line, and the joins. On a breadboard, a note says when breadboard.md is out of date, and next holds the build step.
 
 To wire the board, follow the steps in breadboard.md, and check each before_power item with the person before power. To change where a part goes, run layout.py edit --dry-run first:
 its next is the one write, to .spark/layout-edits.json. --surface perfboard draws a perfboard that layout.py add put in

@@ -25,15 +25,15 @@
  },
  {
   "file": "screens/src/board_3d.ts",
-  "name": "P1889: a resistor's multiplier band is its second digit's (board_3d.test.ts: a value's bands are the colour code)",
-  "find": "  return [CODE[Math.floor(two / 10)], CODE[two % 10], power < 0 ? GOLD : CODE[power], GOLD];",
-  "replace": "  return [CODE[Math.floor(two / 10)], CODE[two % 10], CODE[two % 10], GOLD];"
+  "name": "P1889, moved to the core, P2037: a resistor's bands are all drawn gold (board_3d.test.ts: the resistor's look has the hexes of the core's band names)",
+  "find": "(family.bands ?? []).map((name) => BAND_COLOURS[name])",
+  "replace": "(family.bands ?? []).map(() => BAND_COLOURS.gold)"
  },
  {
-  "file": "screens/src/board_3d.ts",
-  "name": "P1889: an LED of an unknown colour gets a shape (board_3d.test.ts: a colour it does not know stays flat)",
-  "find": "    return lens ? { kind: \"led\", lens } : null;",
-  "replace": "    return { kind: \"led\", lens: lens ?? \"#888888\" };"
+  "file": "scripts/spark/breadboard/part_bodies.py",
+  "name": "P1889, moved to the core, P2037: an LED of an unknown colour gets a body (test_part_bodies: a lens colour it does not know declines)",
+  "find": "if (family.get(\"parameters\") or {}).get(\"lens_color\") not in LENS_COLORS:",
+  "replace": "if False:"
  },
  {
   "file": "screens/src/switch_3d.ts",

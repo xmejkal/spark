@@ -140,6 +140,19 @@ class TheOperationTest(unittest.TestCase):
         self.assertEqual(lines, ["fake: 2 parts, 1 joins, 1 holes taken", "  Btn, turned 90: 1.l in 1t.a",
                                  "  board, not turned: no pins", "  step 7, board A5 to R1 end 1: 14t.a, 45b.f"])
 
+    def test_a_part_with_a_body_says_it_under_its_line_and_one_with_none_says_nothing(self):
+        """P2037: the core's body of a breadboard part, under the part's line; a part with no `body` key (the fake kind's,
+        a perfboard's) gets no line."""
+        from spark.layout.show_layout import write_text_lines
+        scene = {"surface": {"id": "breadboard"}, "holes": [], "joins": [], "parts": [
+            {"id": "LedRed5mm", "turn": 0, "pins": [], "body": {"made_by": "family", "declines": []}},
+            {"id": "R1", "turn": 0, "pins": [], "body": {"made_by": None, "declines": [
+                {"maker": "family", "reason": "its family gives no verified height_mm", "missing": ["height_mm"]}]}},
+            {"id": "board", "turn": 0, "pins": []}]}
+        self.assertEqual(write_text_lines(scene)[1:], ["  LedRed5mm, not turned: no pins", "    body: family",
+                                                        "  R1, not turned: no pins", "    body: flat; family declined: its family gives no verified height_mm",
+                                                        "  board, not turned: no pins"])
+
     def test_the_kind_s_findings_and_notes_reach_the_result(self):
         found = Finding(outcomes.PROBLEMS, "R1 end 1", "not_joined", "R1 end 1 is not joined", "wire from the sheet's steps")
         note = {"subject": "LedRed5mm", "code": "pin-off-holes", "sentence": "LedRed5mm: its pin A is not over a hole"}
@@ -511,7 +524,7 @@ class TheSceneEditsTest(unittest.TestCase):
         data = json.loads(out)["data"]
         self.assertEqual(code, 0)  # an edit not kept is a note, as a move not kept is
         self.assertEqual(data["edits"], [dict(parts[0], kept=True), dict(parts[1], kept=False)])
-        left_out = ("view_box", "svg", "undrawn", "finished_words")  # P1854: a board with an edit not kept is not called complete
+        left_out = ("view_box", "svg", "undrawn", "body_notes", "finished_words")  # P1854: a board with an edit not kept is not called complete
         self.assertEqual(tuple(data), tuple(key for key in ShowLayout.data_keys if key not in left_out))
         self.assertEqual(schema_errors(data, surface_kind.SCENE_SCHEMA), [])
         tactile = next(part for part in data["parts"] if part["id"] == "TactileButton")

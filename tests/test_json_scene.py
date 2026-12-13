@@ -151,6 +151,11 @@ class ThePartsFamilyTest(unittest.TestCase):
                       "height_mm": 8.6, "flange_thickness_mm": 1.0},
             "conventions": {"flat_from_center_mm": 2.5}})
 
+    def test_the_resistor_s_family_carries_the_names_of_its_bands(self):
+        """P2037: the scene's family rule gives the four band colours by name, never a hex; a family with none has no key."""
+        self.assertEqual(self.scene_part(None, {"value": "330"})["family"]["bands"], ["orange", "orange", "brown", "gold"])
+        self.assertNotIn("bands", self.scene_part(None, {"value": "4.75k"})["family"])
+
     def test_a_family_the_file_lacks_has_no_numbers(self):
         """P1893: the numbers come from the families file; a family it lacks gives none, and the 3D view lays the part flat."""
         family = self.scene_part({"family": {"id": "no-such-family", "parameters": {}}})["family"]

@@ -35,7 +35,7 @@ flowchart LR
     SP["Space (proposed)"]
   end
   D -- "the conversation reads sizes into facts" --> F
-  F & V --> BMK{{"PartBodyMaker chain"}} --> PB
+  F & V --> BMK{{"PartBodyMaker chain (FamilyBodyMaker in the core, P2037)"}} --> PB
   C & M --> SR{{"SpaceReader"}} --> SP
   PB --> ENG{{"BoardEngine"}}
   ENG --> TS["tscircuit (default)"]
@@ -55,11 +55,11 @@ flowchart LR
 ## The jobs
 
 Every seam and setting name here is proposed, from a discovery or a pre-analysis. In code today: `ShapeSource`,
-`PartPictureMaker`, the role `board-engine` and the tools-list kind `mcp`. Notes follow the table.
+`PartPictureMaker`, `PartBodyMaker` with `FamilyBodyMaker` (P2037), the role `board-engine` and the tools-list kind `mcp`. Notes follow the table.
 
 | Job | Seam and Operation | Default tool (license, weight) | Other members | Setting · default · layer | Cards |
 |---|---|---|---|---|---|
-| 1. A part's 3D body | Strategy `PartBodyMaker` in a chain, Value `PartBody` | `BoxBodyMaker`: boxes and a pin row from `body_mm` and the z facts, plain data, no tool | `StoredBodyMaker` (a kept STEP, or one that kicad-cli makes from a maker's KiCad project, run 2026-12-11), `Build123dBodyMaker` (an outline with holes and feature boxes), later `PhotoBodyMaker` | `body-makers` · `box` now, later `stored` then `box` · spark's, yours, this project | P1185, P1405, P963, P210, P371, P446, P1406 |
+| 1. A part's 3D body | Strategy `PartBodyMaker` in a chain, Value `PartBody`. In the core since P2037, below | `BoxBodyMaker`: boxes and a pin row from `body_mm` and the z facts, plain data, no tool | `StoredBodyMaker` (a kept STEP, or one that kicad-cli makes from a maker's KiCad project, run 2026-12-11), `Build123dBodyMaker` (an outline with holes and feature boxes), later `PhotoBodyMaker` | `body-makers` · `box` now, later `stored` then `box` · spark's, yours, this project | P1185, P1405, P963, P210, P371, P446, P1406 |
 | 2. The board in 3D | the board writer behind `BoardEngine` (P1184 #1728), in `build-board` | tscircuit (MIT, in the store's toolchain). It takes a `PartBody` as a JSCAD plan | KiCad through kicad-cli (GPL-3.0, a separate program, optional). The perfboard has no engine: its scene and the bodies | `board-engine` · `tscircuit` · the tools list's three layers | P1185, P1475, PR #2129, P203 |
 | 3. The export | Operation `export-board` | tscircuit's STEP and GLB. For a CAD tool: a STEP assembly with one named product per part, written with build123d (its labels become the product names, run 2026-12-11. Apache-2.0, about 1.0 GB on disk, 0.47 s for a small model, Python 3.11 or newer) | kicad-cli's STEP assembly, a writer of spark's own for boxes only | `board-exporter` · `tscircuit`. `export-forms` · `step` · yours, this project | P1183, P1247, P277, P203 |
 | 4. The case | Operation `make-case` behind Strategy `CaseMaker`, from Value `BoardMechanics` (`show-board-mechanics`) | tscircuit's case solver, called direct (create-fdm-enclosure 0.0.4, MIT, installed). Without `boardRef` it writes no case and still exits 0 | `Build123dCaseMaker`, TurboCase or YAPP_Box (MIT, each needs OpenSCAD), Claude with the CAD hand | `case-maker` · `tscircuit`. `case-wall-mm` 2, `case-clearance-mm` 1, `case-headroom-mm` 1, `case-fit-mm` 0.3 | P1250, P1249, P1333, P1247, P1547 |
@@ -70,6 +70,11 @@ Every seam and setting name here is proposed, from a discovery or a pre-analysis
 - Job 1: the PO's order of sources (2026-12-03) is a library or vendor model fetched at use time, then a body made
   from facts, then a question. The conversation reads a drawing's sizes into the record (P963, P1405). A photo gives
   no height, so the height is asked.
+- Job 1 in code (P2037): `breadboard/part_bodies.py` holds the chain with one member, `FamilyBodyMaker`, the body of a
+  part's family from its verified sizes. The scene writes its answer as `parts[].body` and the flat parts' words as
+  `body_notes`. `stored` comes in P2037's PR 2 and `box` in its PR 6. v0.12 has no setting.
+- Job 6 in code (P2037): the viewer draws what `parts[].body` names, and its caption places `body_notes`. It draws at a
+  pixel ratio of 2 at most, and of 1 while a drag turns the board.
 - Job 2: a missing z fact never fails `build-board`. The part has no body, and the export names it (D13).
 - Job 3: Fusion names an item by its STEP product, not by a solid or an instance (T1). So the export for a CAD tool is
   an assembly. build123d needs Python 3.11 or newer, so it runs in its own Python through `uv`.

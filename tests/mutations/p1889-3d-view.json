@@ -60,10 +60,10 @@
   "replace": "    name: part.id,"
  },
  {
-  "file": "screens/src/switch_3d.ts",
-  "name": "P1889 review: the caption calls the dev board flat (switch_3d.test.ts: the caption names ... never the dev board)",
-  "find": "!part.look && part.id !== THE_BOARD)",
-  "replace": "!part.look)"
+  "file": "scripts/spark/breadboard/part_bodies.py",
+  "name": "P1889 review, moved to the core, P2037: the flat note names the dev board (test_part_bodies: the flat parts but the board)",
+  "find": " and part[\"id\"] != circuit_ends.THE_BOARD]",
+  "replace": "]"
  },
  {
   "file": "screens/src/switch_3d.ts",
