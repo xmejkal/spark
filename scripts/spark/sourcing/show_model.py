@@ -42,7 +42,8 @@ class ShowModel(PartOperation):
     def effects_of(self, values):
         return (READS, WRITES) if values.get("output") and not values["dry_run"] else self.effects
 
-    def widest_effects(self):
+    @classmethod
+    def widest_effects(cls):
         return (READS, WRITES)
 
     def build_answer(self, part_id, project, output, dry_run, answer_base64):

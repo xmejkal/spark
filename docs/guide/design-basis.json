@@ -405,7 +405,9 @@
    "op": "show-model",
    "area": "sourcing",
    "summary": "the kept 3D model of a board or part of the project, after its check: sha256, bytes, triangles, seat and what is not verified (never its content). With --write-model it also writes the model's file",
-   "effects": [],
+   "effects": [
+    "writes"
+   ],
    "data_keys": [
     "record",
     "sha256",
