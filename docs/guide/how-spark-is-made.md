@@ -99,6 +99,7 @@ The agents are files in [`.claude/agents/`](../../.claude/agents/). Each has one
 | [`plan-writer`](../../.claude/agents/plan-writer.md) | writes one story's plan | Opus |
 | [`architect`](../../.claude/agents/architect.md) | a design, an epic's plan, the synthesis of a discovery or a council | Fable, the best model |
 | [`tech-lead`](../../.claude/agents/tech-lead.md) | judges a card or an order of cards against the MVP bar | Opus |
+| [`release-manager`](../../.claude/agents/release-manager.md) | keeps milestones, slices, the refactoring map, tags and reports in step; reports drift | Sonnet, Opus for a release replan |
 | [`builder`](../../.claude/agents/builder.md) | builds one plan in a worktree and opens a draft pull request | Sonnet, Opus for new logic |
 | [`lens`](../../.claude/agents/lens.md) | one reviewer with one question set | Sonnet, Opus for the architecture lens and a design or epic council |
 | [`refuter`](../../.claude/agents/refuter.md) | tries to prove a change or a plan wrong, reproducing each claim | Opus, Fable for a design, an epic or a bigger refactoring |
