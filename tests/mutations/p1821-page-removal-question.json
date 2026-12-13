@@ -68,8 +68,8 @@
  {
   "file": "servers/mcp/spark_mcp/calls.py",
   "name": "stdio serves reply (P1821)",
-  "find": "dry_only=DRY_ONLY, not_served=NOT_SERVED)",
-  "replace": "dry_only=DRY_ONLY, not_served={})"
+  "find": "not_served=BASE64_NOT_SERVED if base64 else NOT_SERVED)",
+  "replace": "not_served=BASE64_NOT_SERVED if base64 else {})"
  },
  {
   "file": "scripts/spark/design/write_requirements.py",

@@ -80,7 +80,7 @@
  {
   "file": "scripts/spark/breadboard/part_bodies.py",
   "name": "P2037: the declines are dropped (test_part_bodies: the board names no family)",
-  "find": "for each in made.declines]}",
+  "find": "for each in made.declines if each.reason is not None]}",
   "replace": "for each in ()]}"
  },
  {
@@ -110,8 +110,8 @@
  {
   "file": "scripts/spark/breadboard/breadboard_json_scene.py",
   "name": "P2037: the body is written only with --svg (test_breadboard_kind: the three parts stand, with and without --svg)",
-  "find": "for part in data[\"parts\"] or []:",
-  "replace": "for part in (data[\"parts\"] or []) if svg else ():"
+  "find": "for part, placed in zip(data[\"parts\"] or [], layout.parts if layout else []):",
+  "replace": "for part, placed in (zip(data[\"parts\"] or [], layout.parts if layout else []) if svg else ()):"
  },
  {
   "file": "scripts/spark/perfboard/perfboard_kind.py",
