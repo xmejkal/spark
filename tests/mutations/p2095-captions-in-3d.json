@@ -1,0 +1,8 @@
+[
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "the plate drops a shaped part's caption again",
+  "find": "part.getAttribute(\"class\") !== \"caption\" && ",
+  "replace": ""
+ }
+]
