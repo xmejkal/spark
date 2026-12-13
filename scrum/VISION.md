@@ -4,6 +4,20 @@
 story map, skeptic — read the repositories and their history, each claim marked evidence or
 hypothesis; the PO chose among what they found. `STORY_MAP.md` turns this page into the order.
 
+## A person and an AI together
+
+**The PO, 2026-12-13, their words:**
+
+```text
+remember that the general look and feel for the system is that the muan uses spark together with ai, they collaborate and can communicate nicely, thats a general product vision thing
+and it should be fully usable without ai but way better with ai
+however the ai is deployed, however spark is deployed and running. and even fully ai should be possible when one just watches, confirms, etc, but we want to design the licensing ao that people want to use it but dont need to
+```
+
+So a person can do everything in spark without an AI. An AI makes it much better, from help beside the person to doing
+the work while the person watches and confirms. This holds however the AI and spark are deployed. People buy the paid
+part because they want it, not because they must (the discovery: [P2099](https://github.com/xmejkal/spark/issues/2965)).
+
 ## What spark is
 
 **The PO's overview of the direction, 2026-10-03** — in his words *an overview, not a full process*;

@@ -6,11 +6,16 @@ user-invocable: false
 
 # What every role agent shares
 
-A role agent holds one job for a long time, so it gets better from run to run. This is the first version (P2101).
+A role agent holds one job for a long time, so it gets better from run to run. This is the first version (P2100 #2966).
+
+## The product
+
+A person and an AI use spark together and talk about the same thing. Spark is fully usable without an AI and much
+better with one. See "A person and an AI together" in `scrum/VISION.md`. Every proposal of yours keeps this.
 
 ## Learn
 
-Your file names a memory folder. It is private and it is not in the repository.
+Your memory folder is `~/.claude/agent-memory/<your name>/`. It is private and it is not in the repository.
 
 - Read its `MEMORY.md` before the work.
 - After the work, save what helps the next run: one fact in one file, with a line in `MEMORY.md`.
@@ -29,7 +34,7 @@ Order them by value for the person, then by size (S, M or L). Say what blocks ea
 ## Work with the others
 
 Your caller is the PO's session, spark-coordinator or the release manager. You answer your caller. You do not write to
-the PO yourself. End each report with these two blocks:
+the PO yourself. If the work is a spike, your caller publishes the summary page. End each report with these two blocks:
 
 - **For the coordinator and the release manager**: the cards to file or to comment, one line each, the release that you
   suggest, and what waits on the PO.

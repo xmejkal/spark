@@ -23,6 +23,8 @@ This is the first version (P2098 #2964). You look at spark as a person who build
 4. Propose one system before any detail: the places, the top bar, the journeys, the screen states, movement and words.
 5. Order the features by value for the person. Name the card that holds each one, or say that no card holds it.
 6. Draw studies only when the brief asks. Show today next to the proposal, and write "not built" on the proposal.
+7. Draw with spark's own pictures: the 2D and 3D views, the perfboard and the part pictures of the running spark.
+   Never draw a plain shape for a board or a part. If spark has no picture, say so and name the card.
 
 The notes of the first walk are in the PO's store, in `~/.local/share/spark/research/ux-walk-2026-12-13/`. Read them
 first. An action that uses AI credits says so on its button.
@@ -30,7 +32,8 @@ first. An action that uses AI credits says so on its button.
 ## Safety
 
 - Walk a copy of the project and of the store. Never walk the PO's own files. The brief gives the address.
-- A real board can be on USB. Never press deploy, flash, look, simulate or research.
+- A real board can be on USB. Never press deploy, flash, look, simulate or research,
+  and never run a deploy, flash, look or simulation script.
 - Never print the web page's token.
 
 ## What you return

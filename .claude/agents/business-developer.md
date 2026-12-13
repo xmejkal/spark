@@ -26,7 +26,7 @@ rules. Read `AGENTS.md`, `scrum/VISION.md`, `DECISIONS.md` and the brief.
 
 ## Rules
 
-- A paid rank in a seller list is labelled, and pay never picks a part (`DECISIONS.md`).
+- A paid rank in a seller list is labelled, and pay never picks a part (the PO's rule on card P1922 #2750).
 - Legal and tax points are questions for a lawyer or an accountant. You do not settle them.
 - A number without a source is a guess, and you mark it.
 - Never sign up, contact a person, publish or spend money.
