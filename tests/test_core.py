@@ -1,8 +1,10 @@
 """P442 (#587, W3-3): the core contract, with a toy Operation and no spark area imported: the result, the error, the codes."""
 
 import ast
+import contextlib
 import copy
 import errno
+import io
 import json
 import os
 import pickle
@@ -446,6 +448,47 @@ class TheCheckedValuesTest(unittest.TestCase):
         finally:
             sys.stdin = stdin
         self.assertEqual((checked["items"], left), ({"id": "a"}, '{"read": "from stdin"}'))
+
+
+class Screened(Toy):
+    """The toy with one argument that only a screen's tool presets (P2037 #2894)."""
+
+    arguments = Toy.arguments + (Argument(("--secret",), "secret", bool, "for a screen only", screen_only=True),)
+
+    def run(self, project, what, left, right, secret, *, outside):
+        return OperationResult({"secret": secret}, lines=["secret %s" % secret])
+
+
+class TheScreenOnlyArgumentTest(unittest.TestCase):
+    """`screen_only`: the parser keeps it, `--help` does not name it, `run_cli` refuses its parsed value, and the catalogue runner's argv parses."""
+
+    def run_screened(self, *argv):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = run_cli(TEXT, Screened(), list(argv), outside_builder=None, outside=FakeOutsideWorld())
+        return code, out.getvalue(), err.getvalue()
+
+    def test_the_command_line_refuses_it_by_its_flag_and_by_an_abbreviation(self):
+        for flag in ("--secret", "--sec"):
+            with self.subTest(flag):
+                code, out, _ = self.run_screened(flag, "--json")
+                self.assertEqual((code, json.loads(out)["unchecked"][0]["code"]), (2, "bad_argument"))
+        self.assertEqual(self.run_screened("--what", "ok")[:2], (0, "secret False\n"))
+
+    def test_help_does_not_name_it(self):
+        out = io.StringIO()
+        with self.assertRaises(SystemExit), contextlib.redirect_stdout(out):
+            run_cli(TEXT, Screened(), ["--help"], outside_builder=None)
+        self.assertNotIn("secret", out.getvalue())
+        self.assertIn("--what", out.getvalue())
+
+    def test_the_schema_of_the_values_leaves_it_out(self):
+        self.assertNotIn("secret", Screened().input_schema()["properties"])
+        self.assertIn("what", Screened().input_schema()["properties"])
+
+    def test_the_catalogue_runner_s_round_trip_still_parses_it(self):
+        from spark.core.cli import checked_values
+        self.assertIs(checked_values(Screened(), {"secret": True})["secret"], True)
 
 
 class RunCliTest(unittest.TestCase):

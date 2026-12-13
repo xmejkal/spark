@@ -170,6 +170,7 @@ CASES = [
          "--made-by", "drawing", "--likeness", "rough", "--credit", "a golden picture"] + WITH, 1, (SMALL_LED, PICTURE)),
     Case("parts-picture-frame-ok.txt", "parts.py", ["--picture-frame", "firebeetle2-esp32s3"], 0),
     Case("parts-make-picture-ok.txt", "parts.py", ["--make-picture", "--family", "resistor-axial-quarter-watt", "--parameter", "ohms=330"], 0),
+    Case("parts-show-model-problems-library.txt", "parts.py", ["--show-model", "xiao-esp32-c6"], 1),  # P2037: spark's library keeps no model
     Case("parts-read-ok.txt", "parts.py", ["--read", "sheet.pdf", "--want", "forward_voltage_v"], 0, (SHEET,)),
     Case("parts-read-problems-not-found.txt", "parts.py", ["--read", "sheet.pdf", "--want", "peak_wavelength_nm"], 1,
          (SHEET,)),

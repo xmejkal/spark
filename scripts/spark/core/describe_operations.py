@@ -43,7 +43,7 @@ def options_of(registry):
     options = {}
     for op, cls in registry.items():
         for argument in cls.arguments:
-            if "--" + op not in argument.flags:
+            if "--" + op not in argument.flags and not argument.screen_only:
                 options.setdefault(argument.flags[0], argument.help)
     return options
 
