@@ -40,7 +40,7 @@ Exported to board.kicad_pcb!
 ```
 
 7. **Have a person look at the layout.**
-8. **The fab package,** from the last build (the run below exported `board.tsx`, which needs react: [P2074](https://github.com/xmejkal/spark/issues/2939)):
+8. **The fab package,** right after step 4's build (`/spark:build` puts its own board back in `dist/`; the run below exported `board.tsx`, which needs react: [P2074](https://github.com/xmejkal/spark/issues/2939)):
 
 ```sh
 npx --no tsci export "$PWD/dist/board/circuit.json" -f gerbers -o "$PWD/board-gerbers.zip"

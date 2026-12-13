@@ -456,6 +456,8 @@ class TheBoardsOwnGpiosAreLimitsTooTest(unittest.TestCase):
         work = Path(tempfile.mkdtemp())
         self.assertEqual(sim_project.write_limits(work, None, kept_definition_board()), [self.BUTTON])
         self.assertIn("ONBOARD_BUTTON (GPIO9)", (work / "WHAT-THIS-CANNOT-SHOW.md").read_text())
+
+
 class TheWokwiHeaderKeepsItsLicenseTest(unittest.TestCase):
     """P2085: spark keeps Wokwi's `chips/wokwi-api.h` only with its MIT notice beside it, which names the file's sha256."""
 
