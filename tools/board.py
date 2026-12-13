@@ -13,7 +13,9 @@ shared with everything else), REST for pull requests. The working days come from
 being offline costs the status, never the session: every call gives up after STATUS_TIMEOUT seconds. It writes only
 the day-close and a card's move. A move checks the gate's limits on a copy of the board first (move_problems()), and
 writes the Status, and Waiting on and Waiting since with --waiting-on, only when no new sentence of the gate names the
-card. A move reads no inflow. Every verb ends with one line of what its reads cost in GraphQL points, "board: the board
+card. A move reads no inflow. The status, the close and a move's limit check read the boards through a saved read, kept in
+the cache folder (board_read.cache_home()) for SPARK_BOARD_READ_SECONDS seconds (120; 0 is off) and ended by a move that is not a dry run or a close that posted
+(board_read.SavedBacklogReader, P2031); a move reads its own card fresh. Every verb ends with one line of what its reads cost in GraphQL points, "board: the board
 read cost N GraphQL points in C calls; R of L left this hour" (check_backlog.cost_line, P1987).
 
 The status and the close also print two lines (P1020): the inflow, "filed in 7 days: N, closed: M", from one more
@@ -43,7 +45,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import check_backlog  # noqa: E402
 from now import stamp_now  # noqa: E402
-from board_read import FAILURES, RATE, Unreadable, asked, cause, read_board, to_items, unread  # noqa: E402
+import board_read  # noqa: E402
+from board_read import FAILURES, RATE, Unreadable, asked, cause, to_items, unread  # noqa: E402
 from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
 from spark.flow.flow_codes import PHASES  # noqa: E402  (the walk's phases: the product's one list)
 from spark.records import store  # noqa: E402
@@ -51,6 +54,7 @@ from spark.records import store  # noqa: E402
 OWNER = "xmejkal"
 #: Each board: its name in the status, its project number, the repository it holds (P102a's spec §2).
 BOARDS = (("spark", 2, "spark"), ("bin", 1, "sisuo-brain-transplant"))
+SPARK_NUMBER = {name: number for name, number, _ in BOARDS}["spark"]  #: spark's project number, the board a saved read is told by (P2031)
 #: More days than this waiting on the PO is named (the weekly look, P102a's spec §3).
 WAIT_TOO_LONG = 3
 #: A Discovery or Design card more than this many days in its stage is named (R12.3, P1750).
@@ -666,7 +670,17 @@ def move(boards, project_id, fields, number, stage, waiting_on, today, ask, dry_
     return 0, [said]
 
 
-def gather(timeout=CLOSE_TIMEOUT, ask=None, now=None, spent=None, inflow=True):
+def _asking(timeout):
+    """The gh that a read asks, giving up after `timeout` seconds."""
+    return lambda *args: _gh(*args, timeout=timeout)
+
+
+def _reader(ask, spent):
+    """The reader a verb reads its boards through (P2031): GitHub, with the saved read before it (SPARK_BOARD_READ_SECONDS)."""
+    return board_read.SavedBacklogReader.from_setting(board_read.GhBacklogReader(ask, spent))
+
+
+def gather(timeout=CLOSE_TIMEOUT, ask=None, now=None, spent=None, inflow=True, reader=None):
     """
     (both boards, their open PRs, the spark board's closes, its id, why the bin's board was set aside or None, the
     inflow: (filed, closed), or the cause it could not be read as a string). The spark board read only in part (unread()) is RuntimeError: the status and the close say could-not-run over it, and judge
@@ -677,12 +691,14 @@ def gather(timeout=CLOSE_TIMEOUT, ask=None, now=None, spent=None, inflow=True):
     is asked last, so a board not read asks no search and waits no second time. Every read goes through `ask` (gh's
     arguments in, the answer's JSON out; default: gh, giving up after `timeout` seconds). `now` is the clock, an aware
     datetime (default: the real one), which sets the inflow's UTC date. The cost of each answer is added to `spent` when
-    given (P1987). `inflow` False asks no search and hands back None: a move reads no inflow.
+    given (P1987). `inflow` False asks no search and hands back None: a move reads no inflow. `reader` (a BacklogReader,
+    default GhBacklogReader over `ask`) reads each board (P2031).
     """
-    ask = ask or (lambda *args: _gh(*args, timeout=timeout))
+    ask = ask or _asking(timeout)
+    reader = reader or board_read.GhBacklogReader(ask, spent)
     boards, prs, closes, project_id, bin_why = [], [], [], None, None
     for name, number, repo in BOARDS:
-        project = read_board(number, ask, spent)
+        project = reader.board(number)
         items = to_items(project)
         if name == "spark":
             short = unread("the spark board", project)
@@ -845,7 +861,7 @@ CLOSE_HELP = ("post the day's one status update to spark's board: the line, then
               "those two lines (see status), then 'stamped <Prague time>', the time it was written (tools/now.py). It "
               "refuses a day already closed (exit 1), and exits 1 with could-not-run when the boards could not be read "
               "or a card is in a stage the gate does not know, or the inflow or the last retro could not be read. "
-              "The status, the close and the move end with a line of what their reads cost in GraphQL points (P1987)")
+              "The status, the close and the move end with a line of what their reads cost in GraphQL points (P1987), and say when spark's board came from the saved read: it is kept 120 s (SPARK_BOARD_READ_SECONDS, 0 for off) in $XDG_CACHE_HOME/spark, else ~/.cache/spark, and a close that posted ends it")
 MOVE_HELP = ("move a card of spark's board to a stage (P1021). It checks the gate's limits on a copy of the board first: "
              "a gate sentence that is new after the move and names the card refuses the move (exit 1), with each "
              "sentence, and nothing is written. A limit that other cards broke before the move refuses nothing. Else it "
@@ -854,28 +870,65 @@ MOVE_HELP = ("move a card of spark's board to a stage (P1021). It checks the gat
              "move to Done clears both after its Status. A card that is not on spark's board, or a WHO that is no "
              "option of Waiting on, is refused (exit 1). A board it could not read, the bin's board read in part, a "
              "field or a Status option the board lacks, or a write that failed is could-not-run (exit 1), and a failed "
-             "write says what was written. It reads no inflow, and ends with a line of what its reads cost in GraphQL points. A card already in that stage gets no Status write, in case a write of the same Status resets its days in the stage. A stage that is not one of the seven, or --waiting-on with Done, exits 2")
+             "write says what was written. It reads no inflow, and ends with a line of what its reads cost in GraphQL points. It checks the limits on a saved read of the boards when there is one (up to 120 s old, SPARK_BOARD_READ_SECONDS), reads its own card fresh, and a move that is not a dry run ends the saved read. A card already in that stage gets no Status write, in case a write of the same Status resets its days in the stage. A stage that is not one of the seven, or --waiting-on with Done, exits 2")
 
 
 def _move_main(args, ask):
     """`board.py move`: gather() both boards, read the fields, and move() the card; the exit code."""
     spent = []
-    code, lines = _move_lines(args, ask, spent)
+    reader = _reader(ask, spent)
+    try:
+        code, lines = _move_lines(args, ask, spent, reader)
+    finally:  # a move that crashed after its write still drops the saved read
+        if not args.dry_run:
+            reader.drop()
     print("\n".join(lines))
-    _say_cost(spent)
+    _say_cost(spent, reader)
     return code
 
 
-def _say_cost(spent):
-    """Print the cost line of what this run asked GitHub (P1987); nothing when no answer carried a cost."""
+def _say_cost(spent, reader):
+    """
+    Print the cost line of what this run asked GitHub (P1987); nothing when no answer carried a cost. When spark's board
+    came from the saved read, the line says so with its age (P2031).
+    """
+    age = reader.age(SPARK_NUMBER)
+    from_saved = "spark's board from the saved read, %d s old" % age if reader.saved(SPARK_NUMBER) else None
     if spent:
-        print(check_backlog.cost_line(spent, "board"))
+        print(check_backlog.cost_line(spent, "board") + ("; " + from_saved if from_saved else ""))
+    board_read.log_read(spent, saved_s=age)
 
 
-def _move_lines(args, ask, spent):
-    """(exit code, lines) of `board.py move`; the cost of each read is added to `spent`. A move reads no inflow."""
+def _with_fresh_card(boards, number, reader):
+    """
+    `boards` with spark's card `number` read fresh through its board item (1 call, P2031), in place of the saved one and
+    with its parent; None for a miss: the card is not on the saved board, holds no item id, or the item is null or not
+    this card.
+    """
+    spark = dict(boards)["spark"]
+    held = next((i for i in spark if (i["content"]["repo"], i["content"]["number"]) == ("spark", number)), None)
+    node = reader.item(held["item_id"]) if held and held.get("item_id") else None
+    fresh = to_items({"items": {"nodes": [node]}}) if node else []
+    if not fresh or (fresh[0]["content"]["repo"], fresh[0]["content"]["number"]) != ("spark", number):
+        return None
+    return [(name, [fresh[0] if i is held else i for i in items] if name == "spark" else items) for name, items in boards]
+
+
+def _move_lines(args, ask, spent, reader):
+    """
+    (exit code, lines) of `board.py move`; the cost of each read is added to `spent`. A move reads no inflow. From a saved
+    read it takes the limits' other cards, and reads its own card fresh (_with_fresh_card): what it writes and whether
+    it writes come from that card, never from a saved one (P2031). A miss reads both boards fresh, as without a saved read.
+    """
     try:
-        boards, _, _, project_id, bin_why, _ = gather(ask=ask, spent=spent, inflow=False)
+        boards, _, _, project_id, bin_why, _ = gather(ask=ask, spent=spent, inflow=False, reader=reader)
+        if reader.saved(SPARK_NUMBER):
+            refreshed = _with_fresh_card(boards, args.card, reader)
+            if refreshed is None:
+                # fresh() also clears the ages this run was served, so the cost line does not claim the saved read
+                boards, _, _, project_id, bin_why, _ = gather(ask=ask, spent=spent, inflow=False, reader=reader.fresh())
+            else:
+                boards = refreshed
     except FAILURES as unreachable:  # AttributeError too: a node of the wrong shape is could-not-run, not a traceback
         return 1, ["board: %s — %s" % (COULD_NOT_RUN, unreachable)]
     if bin_why is not None:  # the lane's flight would be counted without the bin's cards
@@ -923,8 +976,9 @@ def main(argv=None, ask=None):
     if args.verb == "status":
         disk = disk_status()  # its own guard: a disk not read never hides the board's lines
         spent = []
+        reader = _reader(_asking(STATUS_TIMEOUT), spent)
         try:
-            boards, prs, closes, _, bin_why, inflow = gather(STATUS_TIMEOUT, spent=spent)
+            boards, prs, closes, _, bin_why, inflow = gather(STATUS_TIMEOUT, spent=spent, reader=reader)
             since = max((day for day, _ in closes), default=today - dt.timedelta(days=14))
             seen = inflow_and_retro_lines(inflow, read_retro(), today)
             print("\n".join(status_lines(boards, prs, closes, work_days(args.when_in or [os.getcwd()], since), today,
@@ -935,19 +989,20 @@ def main(argv=None, ask=None):
             print("board: could-not-run — %s" % (broken or type(broken).__name__))
             if disk:
                 print(disk)
-        _say_cost(spent)
+        _say_cost(spent, reader)
         return 0
     spent = []
+    reader = _reader(_asking(CLOSE_TIMEOUT), spent)
     try:
-        return _close_main(args, today, spent)
+        return _close_main(args, today, spent, reader)
     finally:  # a day-close POST that raised still says what the reads cost
-        _say_cost(spent)
+        _say_cost(spent, reader)
 
 
-def _close_main(args, today, spent):
+def _close_main(args, today, spent, reader):
     """`board.py close`: gather() both boards, post the day-close; the exit code. Each read's cost is added to `spent`."""
     try:
-        boards, prs, closes, project_id, _, inflow = gather(spent=spent)
+        boards, prs, closes, project_id, _, inflow = gather(spent=spent, reader=reader)
     except (OSError, subprocess.SubprocessError, RuntimeError, ValueError, KeyError, TypeError) as unreachable:
         print("board: could-not-run — %s" % unreachable)
         return 1
@@ -971,8 +1026,11 @@ def _close_main(args, today, spent):
     if args.dry_run:
         print("(dry run — nothing posted)")
         return 0
-    _gh("api", "graphql", "-f", "query=" + POST, "-f", "p=" + project_id, "-f", "d=" + day.isoformat(),
-        "-f", "s=" + state, "-f", "b=" + body)
+    try:
+        _gh("api", "graphql", "-f", "query=" + POST, "-f", "p=" + project_id, "-f", "d=" + day.isoformat(),
+            "-f", "s=" + state, "-f", "b=" + body)
+    finally:  # a POST that landed and then timed out still ends the saved read, so a retry reads the posted close
+        reader.drop()
     print("posted on the spark board")
     return 0
 

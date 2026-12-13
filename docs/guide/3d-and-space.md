@@ -73,6 +73,8 @@ Every seam and setting name here is proposed, from a discovery or a pre-analysis
 - Job 1 in code (P2037): `breadboard/part_bodies.py` holds the chain with one member, `FamilyBodyMaker`, the body of a
   part's family from its verified sizes. The scene writes its answer as `parts[].body` and the flat parts' words as
   `body_notes`. `stored` comes in P2037's PR 2 and `box` in its PR 6. v0.12 has no setting.
+- A kept model in code (P2037 PR 2a): `sourcing/kept_model.py` checks a board's `models.rough` (a binary glTF in the store, its seat against
+  the record's outline) and `parts.py --show-model` prints its facts and, with `--write-model FILE`, writes the file. The scene does not use it yet.
 - Job 6 in code (P2037): the viewer draws what `parts[].body` names, and its caption places `body_notes`. It draws at a
   pixel ratio of 2 at most, and of 1 while a drag turns the board.
 - Job 2: a missing z fact never fails `build-board`. The part has no body, and the export names it (D13).

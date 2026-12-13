@@ -3,6 +3,7 @@
 import contextlib
 import datetime as dt
 import io
+import json
 import os
 import subprocess
 import sys
@@ -28,7 +29,8 @@ BODY = "### Needed by\n\nthe PO\n\n### Value proven by\n\nx\n"
 def setUpModule():
     """P1838: main(["status"]) reads walks.jsonl from the store and asks git about a walk's commit; no test touches the PO's store or git."""
     global _env, _kept
-    _env = mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()})
+    # P2031: SPARK_BOARD_READ_SECONDS=0 is the saved read's off value, so these tests keep their fresh reads.
+    _env = mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp(), "SPARK_BOARD_READ_SECONDS": "0"})
     _env.start()
     _kept = board.on_origin_main
     board.on_origin_main = lambda commit: True
@@ -650,6 +652,15 @@ class TheWholeBoardTest(unittest.TestCase):
             code, printed = self.run_main(ask, "status")
             self.assertEqual((code, [line for line in printed.splitlines() if "GraphQL points" in line]), (0, said))
 
+    def test_a_status_appends_one_line_to_the_read_log(self):
+        # P2031: the log says who spends the points; a run that asked nothing with a cost writes none.
+        log = board_read.cache_home() / board_read.READ_LOG
+        before = len(log.read_text().splitlines()) if log.exists() else 0
+        gh, _ = self.paged_gh(101)
+        self.run_main(self.costing(gh), "status")
+        lines = log.read_text().splitlines()
+        self.assertEqual((len(lines) - before, json.loads(lines[-1])["calls"]), (1, 3))
+
     def test_the_status_counts_the_inflow_s_query_in_its_cost(self):
         gh, _ = self.paged_gh(101)
         ask = self.costing(lambda *args, **kwargs: INFLOW_ANSWER if "query=" + board.INFLOW in args else gh(*args, **kwargs))
@@ -670,6 +681,87 @@ def unstaged(number, title):
     card = node(number, title, "Idea")
     card["status"] = None
     return card
+
+
+class TheSavedBoardTest(unittest.TestCase):
+    """
+    P2031: board.py reads a board through the saved read, and the push gate never does (W6). Each test has its own cache folder
+    and the setting on, 120 s; the other tests of this module have it off (setUpModule).
+    """
+
+    def setUp(self):
+        env = mock.patch.dict(os.environ, {"XDG_CACHE_HOME": tempfile.mkdtemp(), board_read.SETTING: "120"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.whole = TheWholeBoardTest()
+        gh, self.asked = self.whole.paged_gh(3)
+        self.gh = TheWholeBoardTest.costing(lambda *a, **k: INFLOW_ANSWER if "query=" + board.INFLOW in a else gh(*a, **k))
+
+    def status(self):
+        return self.whole.run_main(self.gh, "status")
+
+    def test_a_second_status_within_the_time_asks_each_board_once_and_says_it_is_from_the_saved_read(self):
+        first = self.status()
+        second = self.status()
+        self.assertEqual(self.asked, [(2, None), (1, None)])
+        self.assertEqual(first[1].splitlines()[-1], "  board: the board read cost 3 GraphQL points in 3 calls; 3,997 of 5,000 left this hour")
+        self.assertRegex(second[1].splitlines()[-1], r"^  board: the board read cost 1 GraphQL points in 1 calls; 3,997 of 5,000 "
+                                                     r"left this hour; spark's board from the saved read, \d+ s old$")
+
+    def test_the_push_gate_asks_every_page_fresh_after_a_status_saved_it(self):
+        self.status()
+        gate, gate_asked = self.whole.paged_gh(3)
+
+        def gate_gh(*args):
+            if "query=" + board_read.PROJECTS in args:
+                return {"data": {"user": {"projectsV2": {"nodes": [{"number": 2, "title": "spark"}, {"number": 1, "title": "the bin"}]}}}}
+            return gate(*args)
+        kept = board.check_backlog._gh
+        board.check_backlog._gh = gate_gh
+        self.addCleanup(setattr, board.check_backlog, "_gh", kept)
+        self.assertEqual(board.check_backlog._gate()[0], 0)
+        self.assertEqual(gate_asked, [(2, None), (1, None)])  # the gate read both boards though a saved read was there
+        self.assertEqual(len(list((board_read.cache_home() / board_read.FOLDER).glob("board-*.json"))), 2)
+
+    def test_a_status_whose_saved_read_is_stale_reads_fresh(self):
+        self.status()
+        saved = board_read.cache_home() / board_read.FOLDER / "board-2.json"
+        old = json.loads(saved.read_text())
+        saved.write_text(json.dumps(dict(old, started=old["started"] - 500)))
+        self.status()
+        self.assertEqual(self.asked, [(2, None), (1, None), (2, None)])
+
+    def test_a_posted_close_drops_the_saved_read_and_a_dry_run_one_keeps_it(self):
+        posts = []
+        base = self.gh
+        self.gh = lambda *a, **k: (posts.append(a) or {"data": {}}) if "query=" + board.POST in a else base(*a, **k)
+        self.status()
+        self.assertEqual(self.whole.run_main(self.gh, "close", "x", "--dry-run")[0], 0)
+        self.assertEqual((len(self.asked), posts), (2, []))  # the dry run read the saved board and kept it
+        self.assertEqual(self.whole.run_main(self.gh, "close", "x")[0], 0)
+        self.assertEqual(len(posts), 1)
+        self.status()
+        self.assertEqual(len(self.asked), 4)  # the post dropped it: both boards read again
+
+
+    def test_a_close_whose_post_raised_still_drops_the_saved_read(self):
+        # R3: a POST that landed and timed out raises; a retry within the time must read the posted close, not the saved one.
+        def timing_out(*args, **kwargs):
+            if "query=" + board.POST in args:
+                raise RuntimeError("timed out")
+            return self.gh(*args, **kwargs)
+        self.status()
+        self.assertTrue(list((board_read.cache_home() / board_read.FOLDER).glob("board-*.json")))
+        with self.assertRaises(RuntimeError):
+            self.whole.run_main(timing_out, "close", "x")
+        self.assertEqual(list((board_read.cache_home() / board_read.FOLDER).glob("board-*.json")), [])
+
+    def test_the_saved_board_and_the_read_log_are_private_files(self):
+        # R5: they hold issue bodies and the command line: 0600, in folders only the person enters.
+        self.status()
+        saved = board_read.cache_home() / board_read.FOLDER / "board-2.json"
+        log = board_read.cache_home() / board_read.READ_LOG
+        self.assertEqual([oct(path.stat().st_mode & 0o777) for path in (saved, log)], ["0o600", "0o600"])
 
 
 class TheStageTest(unittest.TestCase):
@@ -1231,10 +1323,11 @@ class TheMoveTest(unittest.TestCase):
 
     # main(), with a fake gh for the reads and the writes.
 
-    def main_gh(self, spark_cards, bin_answer=None, fields=None, updates=()):
+    def main_gh(self, spark_cards, bin_answer=None, fields=None, updates=(), fresh=None):
         """
         A gh that serves both boards, no PRs, the inflow, the fields (`fields`, or the board's three) and every write;
-        spark's board carries the status updates `updates`. Returns it and its writes.
+        spark's board carries the status updates `updates`. A board item asked by its id (P2031) answers the node `fresh`
+        holds under that id, else null. Returns it and its writes.
         """
         writes = []
         fields = fields or {"data": {"node": {"fields": {"nodes": [
@@ -1249,6 +1342,8 @@ class TheMoveTest(unittest.TestCase):
                 return INFLOW_ANSWER
             if "query=" + board.FIELDS_QUERY in args:
                 return fields
+            if "query=" + board_read.ITEM_QUERY in args:
+                return {"data": {"node": (fresh or {}).get(next(a for a in args if a.startswith("id=")).split("=")[1])}}
             if "query=" + board_read.QUERY in args:
                 number = int(next(a for a in args if a.startswith("number=")).split("=")[1])
                 if number == 1 and bin_answer is not None:
@@ -1293,6 +1388,14 @@ class TheMoveTest(unittest.TestCase):
             self.assertNotIn("query=" + board.INFLOW, [a for args in asked for a in args])
         self.assertEqual(len(writes), 1)
 
+    def test_a_move_appends_one_line_to_the_read_log(self):
+        log = board_read.cache_home() / board_read.READ_LOG
+        before = len(log.read_text().splitlines()) if log.exists() else 0
+        gh, _ = self.main_gh([card(6, "Ready")])
+        self.run_main(TheWholeBoardTest.costing(gh), "6", "Review", "--dry-run")
+        lines = log.read_text().splitlines()
+        self.assertEqual((len(lines) - before, json.loads(lines[-1])["points"]), (1, 3))
+
     def test_main_writes_nothing_when_the_bin_s_board_or_spark_s_was_not_read(self):
         unread = {"data": {"user": {"projectV2": {"id": "B", "statusUpdates": {"nodes": []}, "items": {
             "totalCount": 9, "nodes": [], "pageInfo": {"hasNextPage": False, "endCursor": None}}}}}}
@@ -1326,6 +1429,85 @@ class TheMoveTest(unittest.TestCase):
         gh, writes = self.main_gh([card(4, "Ready")])
         self.assertEqual(self.run_main(gh, "5", "Build"), (1, "move: refused — #5 is not a card of spark's board\n"))
         self.assertEqual(writes, [])
+
+
+class TheSavedMoveTest(unittest.TestCase):
+    """
+    P2031 Steps 4 and 5: a move checks the limits on a saved read and reads its own card fresh, and a move that wrote
+    drops the saved read. Each test has its own cache folder and the setting on; a first dry run saves the boards.
+    """
+
+    def setUp(self):
+        env = mock.patch.dict(os.environ, {"XDG_CACHE_HOME": tempfile.mkdtemp(), board_read.SETTING: "120"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.moves = TheMoveTest()
+        self.saved = board_read.cache_home() / board_read.FOLDER
+
+    def move(self, cards, *argv, fresh=None):
+        """(exit code, what it printed, the writes, the board pages asked) of `board.py move ARGV` over `cards`."""
+        gh, writes = self.moves.main_gh(cards, fresh=fresh)
+        pages = []
+
+        def counting(*args, **kwargs):
+            if "query=" + board_read.QUERY in args:
+                pages.append(next(a for a in args if a.startswith("number=")))
+            return gh(*args, **kwargs)
+        done, out = self.moves.run_main(TheWholeBoardTest.costing(counting), *argv)
+        return done, out, writes, pages
+
+    def saved_boards(self, cards):
+        """A dry-run move that reads both boards and saves them."""
+        self.assertEqual(self.move(cards, "9", "Review", "--dry-run")[0], 1)  # card 9 is on no board: refused, read whole
+
+    def test_a_saved_read_shows_a_card_in_ready_and_the_fresh_item_says_build_so_nothing_is_written(self):
+        self.saved_boards([card(6, "Ready")])
+        done, out, writes, pages = self.move([card(6, "Ready")], "6", "Build", fresh={"PVTI_6": card(6, "Build")})
+        self.assertEqual((done, writes, pages), (0, [], []))
+        self.assertTrue(out.startswith("#6 is already in Build, its Status was not written"), out)
+
+    def test_with_a_saved_read_the_cost_line_says_two_calls_and_that_the_board_came_from_it(self):
+        self.saved_boards([card(6, "Ready")])
+        done, out, _, pages = self.move([card(6, "Ready")], "6", "Review", "--dry-run", fresh={"PVTI_6": card(6, "Ready")})
+        self.assertEqual((done, pages), (0, []))
+        self.assertRegex(out.splitlines()[-1], r"^  board: the board read cost 2 GraphQL points in 2 calls; 3,997 of 5,000 left "
+                                               r"this hour; spark's board from the saved read, \d+ s old$")
+
+    def test_a_card_missing_from_the_saved_read_is_moved_after_a_fresh_read(self):
+        self.saved_boards([card(6, "Ready")])
+        done, out, writes, pages = self.move([card(6, "Ready"), card(7, "Ready")], "7", "Review")
+        self.assertEqual((done, len(writes), pages), (0, 1, ["number=2", "number=1"]))
+
+    def test_a_null_node_reads_both_boards_fresh(self):
+        self.saved_boards([card(6, "Ready")])
+        done, out, writes, pages = self.move([card(6, "Ready")], "6", "Review", fresh={})
+        self.assertEqual((done, len(writes), pages), (0, 1, ["number=2", "number=1"]))
+
+    def test_a_node_of_another_card_reads_both_boards_fresh(self):
+        self.saved_boards([card(6, "Ready")])
+        done, out, writes, pages = self.move([card(6, "Ready")], "6", "Review", fresh={"PVTI_6": card(5, "Ready")})
+        self.assertEqual((done, len(writes), pages), (0, 1, ["number=2", "number=1"]))
+        self.assertNotIn("saved read", out)  # the saved read was left: the cost line does not claim it
+
+    def test_the_fresh_item_keeps_its_parent_so_a_task_that_rides_is_not_counted(self):
+        # Build holds five, over its limit already: a move of a task that rides on an open story into it adds nothing.
+        built = [card(n, "Build") for n in range(1, 6)]
+        task = card(6, "Ready")
+        task["content"]["labels"] = {"nodes": [{"name": "task"}]}
+        self.saved_boards(built + [task])
+        riding = card(6, "Ready")
+        riding["content"].update(labels={"nodes": [{"name": "task"}]}, parent={"number": 3, "closed": False})
+        done, out, writes, pages = self.move(built + [task], "6", "Build", fresh={"PVTI_6": riding})
+        self.assertEqual((done, len(writes), pages, out.splitlines()[0]), (0, 1, [], "moved #6 to Build"))
+
+    def test_a_move_that_is_not_a_dry_run_drops_the_saved_read_and_a_dry_run_keeps_it(self):
+        self.saved_boards([card(6, "Ready")])
+        self.assertTrue(list(self.saved.glob("board-*.json")))
+        self.move([card(6, "Ready")], "6", "Review", "--dry-run", fresh={"PVTI_6": card(6, "Ready")})
+        self.assertEqual(len(list(self.saved.glob("board-*.json"))), 2)
+        self.assertEqual(self.move([card(6, "Ready")], "6", "Review", fresh={"PVTI_6": card(6, "Ready")})[0], 0)
+        self.assertEqual(list(self.saved.glob("board-*.json")), [])
+        self.assertEqual(self.move([card(6, "Ready")], "6", "Review", "--dry-run")[3], ["number=2", "number=1"])
 
 
 class TheHelpTest(unittest.TestCase):

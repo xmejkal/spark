@@ -192,6 +192,14 @@ at it before you measure it.
 | `no_picture` | a picture of the part that the build would draw: each maker declined, or the picture's pins do not sit on the part's holes (`parts.py --make-picture`) | read `declines`; each maker's `missing` entry says what it lacks |
 | `no_such_family` | a family of that id in `data/part-families.json` (`parts.py --make-picture --family`) | one of the ids in `data.families` |
 
+## A model's check
+
+`parts.py --show-model PART --project .` ([the facts](json.md)) says `model_refused` when the kept 3D model or its seat breaks a rule of `sourcing/kept_model.py`; the sentence names the rule. The fix is the builder's: write the model and its seat again. No agent edits `models` by hand.
+
+| code | the rule it names | what to do |
+| --- | --- | --- |
+| `model_refused` | a `models.rough` block, a kept file of at most 524,288 bytes that is a binary glTF 2 with no link and no picture, the counted triangles, a seat of the file's sha256 with a box that fits the outline | read the sentence, then the builder writes the model and its seat again |
+
 ## A board's measured features
 
 A board's main features can be measured on the maker's top view and drawn in their real colours

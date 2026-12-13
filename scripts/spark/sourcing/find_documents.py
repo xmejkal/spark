@@ -12,7 +12,7 @@ from collections import namedtuple
 from spark.breadboard.picture_makers import Decline
 from spark.core.operation import COMMON_ARGUMENTS, FETCHES, JSON_DEST, READS, WRITES, Argument
 from spark.core.outcomes import add_env, step
-from spark.records import board_records, store
+from spark.records import kept_document, store
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.records.record_kind import Answer, _cannot, _parse, _problem
 from spark.sourcing import datasheets, record_home, sourcing_codes
@@ -40,7 +40,7 @@ PHOTO_WHY = ("a photo of the part: /spark:identify, then measure it with parts.p
 
 def kept_file(entry):
     """Whether a `documents` entry names a file the store holds under its sha256."""
-    return board_records.names_a_kept_file(entry) and (store.place("sources") / entry["sha256"] / entry["file"]).is_file()
+    return kept_document.names_a_kept_file(entry) and (store.place("sources") / entry["sha256"] / entry["file"]).is_file()
 
 
 def held_key(documents, role):
@@ -201,10 +201,10 @@ class DocumentKeep:
             self.unchecked.append(_cannot(str(unreached), code=unreached.code))
             return None
         self.fetched.append(found.url)
-        name = next((entry["file"] for _, entry in same_url if board_records.names_a_kept_file(entry)), None) or datasheets.document_name(found.url)
+        name = next((entry["file"] for _, entry in same_url if kept_document.names_a_kept_file(entry)), None) or datasheets.document_name(found.url)
         digest = datasheets.keep_in_store(payload, name, dry_run=True)
         same_bytes = next((entry for entry in self.documents.values() if isinstance(entry, dict) and entry.get("sha256") == digest
-                           and board_records.names_a_kept_file(entry)), None)
+                           and kept_document.names_a_kept_file(entry)), None)
         name = same_bytes["file"] if same_bytes else name
         entry = datasheets.document_entry(found.url, digest, name, self.today, found.title)
         key, was, _, self.documents = document_listing({"documents": self.documents}, entry)

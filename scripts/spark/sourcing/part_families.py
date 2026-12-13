@@ -20,7 +20,7 @@ import re
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
-from spark.records import board_records, provenance
+from spark.records import kept_document, provenance
 
 FAMILIES_FILE = Path(__file__).resolve().parents[3] / "data" / "part-families.json"
 
@@ -84,7 +84,7 @@ def family_problems(family):
     problems = []
     documents = family.documents if isinstance(family.documents, dict) else {}
     for key, entry in documents.items():
-        if not board_records.names_a_kept_file(entry):
+        if not kept_document.names_a_kept_file(entry):
             problems.append("documents.%s names no kept file: it needs a 64-hex sha256 and a plain file name" % key)
         for needed in ("url", "version"):
             if not isinstance(entry, dict) or not entry.get(needed):

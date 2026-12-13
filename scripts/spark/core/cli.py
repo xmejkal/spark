@@ -289,13 +289,14 @@ def parser_for(text, operation):
         if argument.group and argument.group not in groups:
             groups[argument.group] = parser.add_mutually_exclusive_group()
         target = groups[argument.group] if argument.group else parser
+        shown = argparse.SUPPRESS if argument.screen_only else argument.help
         if argument.kind is bool:
-            target.add_argument(*argument.flags, dest=argument.dest, action="store_true", help=argument.help, required=argument.required)
+            target.add_argument(*argument.flags, dest=argument.dest, action="store_true", help=shown, required=argument.required)
         else:
             counted = {key: value for key, value in (("nargs", argument.nargs), ("metavar", argument.metavar)) if value is not None}
             counted.update({"action": "append"} if argument.repeats else {})
             named = {} if not argument.flags[0].startswith("-") else {"dest": argument.dest, "required": argument.required}
-            target.add_argument(*argument.flags, type=argument.kind, default=argument.default, help=argument.help,
+            target.add_argument(*argument.flags, type=argument.kind, default=argument.default, help=shown,
                                 choices=argument.choices, **named, **counted)
     return parser
 
@@ -493,6 +494,9 @@ def run_cli(text, operation, argv=None, *, outside_builder, outside=None):
     argv = sys.argv[1:] if argv is None else list(argv)
     try:
         values, as_json = values_of(operation, argv, text)
+        for argument in operation.arguments:
+            if argument.screen_only and values.get(argument.dest):  # the parsed value, so an abbreviation is refused too
+                raise outcomes.BadArgumentError("%s is for a screen's tool, never the command line", argument.flags[0])
     except outcomes.BadArgumentError as bad:
         refused = OperationResult(findings=[Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT, str(bad), text.bad_argument_fix or codes.BAD_ARGUMENT.fix % text.prog)])
         line = renderer.render_bad_argument(refused, tool, operation.name) if JSON_FLAG in argv else None

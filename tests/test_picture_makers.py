@@ -425,40 +425,6 @@ class TheFrameGateIsGoneTest(unittest.TestCase):
         self.assertEqual(picture.missing, (picture.note.split(" (", 1)[1][:-1],))
 
 
-class TheKeptFileRootsTest(unittest.TestCase):
-    """P1450 L4: a kept file is read from the person's store, then from spark's own data/sources, each under its sha256."""
-
-    def setUp(self):
-        self.store, self.spark = tempfile.mkdtemp(), Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.store, True)
-        self.addCleanup(shutil.rmtree, self.spark, True)
-        self.data = b"<svg/>"
-        self.entry = {"sha256": hashlib.sha256(self.data).hexdigest(), "file": "a.svg"}
-        each = mock.patch.dict(os.environ, {"SPARK_HOME": self.store})
-        each.start()
-        self.addCleanup(each.stop)
-        self.maker = StoredPictureMaker(self.spark)
-
-    def keep(self, root, data):
-        place = Path(root) / self.entry["sha256"]
-        place.mkdir(parents=True, exist_ok=True)
-        (place / "a.svg").write_bytes(data)
-
-    def test_a_file_only_spark_holds_is_read(self):
-        self.keep(self.spark, self.data)
-        self.assertEqual(self.maker.kept_bytes(self.entry), self.data)
-
-    def test_a_store_file_with_the_wrong_bytes_gives_way_to_spark_s_whole_one(self):
-        self.keep(Path(self.store) / "sources", b"broken")
-        self.keep(self.spark, self.data)
-        self.assertEqual(self.maker.kept_bytes(self.entry), self.data)
-
-    def test_a_file_that_is_whole_nowhere_is_read_so_that_its_bytes_are_refused_and_a_missing_one_is_none(self):
-        self.assertIsNone(self.maker.kept_bytes(self.entry))
-        self.keep(Path(self.store) / "sources", b"broken")
-        self.assertEqual(self.maker.kept_bytes(self.entry), b"broken")
-
-
 class TheNoPictureTest(unittest.TestCase):
     """A part that no maker draws gets `NoPicture`, never an icon (P1450 L4)."""
 

@@ -395,7 +395,7 @@ class ThePathsOfAnOperationTest(unittest.TestCase):
 
     #: The str arguments whose help says file or folder and that are no path, each with its reason (P1534). A payload token is a file the
     #: frontend reads, and the walk leaves it out.
-    NOT_A_PATH = {("find-documents", "part_id"): "a part id", ("keep", "url"): "a URL", ("keep", "part_id"): "a part id",
+    NOT_A_PATH = {("find-documents", "part_id"): "a part id", ("keep", "url"): "a URL", ("keep", "part_id"): "a part id", ("show-model", "part_id"): "a part id",
                   ("keep-picture", "url"): "a URL", ("offer", "key"): "a record's id", ("assign-pins", "board"): "a board id", ("register-project", "origin"): "a remote's text",
                   ("run-scenario", "scenario"): "relative to the project, joined by ScenarioRun",
                   ("check-design", "boards"): "a list of any length: a path_token marks one index, so its files wait for a card"}

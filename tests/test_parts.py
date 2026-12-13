@@ -2598,7 +2598,7 @@ class EveryAnswerIsOneEnvelopeTest(unittest.TestCase):
     def test_describe_lists_exactly_what_the_parser_accepts(self):
         said, _ = run_json(["--describe"])
         described = {entry["flag"] for entry in said["data"]["operations"] + said["data"]["options"]}
-        accepted = {flag for operation in parts.OPERATIONS.values() for argument in operation.arguments for flag in argument.flags}
+        accepted = {flag for operation in parts.OPERATIONS.values() for argument in operation.arguments if not argument.screen_only for flag in argument.flags}  # a screen's tool presets a screen_only one: no listing names it
         self.assertEqual(described, accepted)
         self.assertEqual(said["data"]["exits"], {"0": "ok", "1": "problems", "2": "could-not-run"})
         self.assertEqual([op["op"] for op in said["data"]["operations"] if op["effects"] and not op["dry_run"]], [],
@@ -4324,7 +4324,7 @@ class TheGoalOperationsRunOnTheCoreTest(unittest.TestCase):
             with self.subTest(op=op):
                 self.assertIsNotNone(summary_of(operation))
                 self.assertEqual((rows[op]["flag"], rows[op]["summary"], rows[op]["effects"]), ("--" + op, summary_of(operation), effect_words_of(operation)))
-                self.assertEqual(sorted(rows[op]["arguments"]), sorted(a.dest for a in operation.arguments if a.dest != "json" and not (a.kind is bool and "--" + op in a.flags)))
+                self.assertEqual(sorted(rows[op]["arguments"]), sorted(a.dest for a in operation.arguments if a.dest != "json" and not a.screen_only and not (a.kind is bool and "--" + op in a.flags)))
                 self.assertEqual(rows[op]["data"], list(operation.data_keys))
         self.assertEqual(rows["fetch"]["effects"], ["network", "writes"])
         from spark.design import design_operations
@@ -4494,7 +4494,7 @@ class TheGoalOperationsRunOnTheCoreTest(unittest.TestCase):
             show_or_shopping, show_code = run_json(["--sh", "nosuch"])
             promote_or_project, code = run_json(["--pro", "x"])
         self.assertEqual((offer["op"], offer_code, code, promote_or_project["unchecked"][0]["sentence"][:16]), ("offer", 1, 2, "ambiguous option"))  # PromoteRecord's own parser
-        self.assertEqual((show_code, show_or_shopping["unchecked"][0]["sentence"]), (2, "ambiguous option: --sh could match --show, --shopping-list"))
+        self.assertEqual((show_code, show_or_shopping["unchecked"][0]["sentence"]), (2, "ambiguous option: --sh could match --show, --show-model, --shopping-list"))
 
     def test_a_unique_prefix_picks_its_operation_as_argparse_did(self):
         project = Path(tempfile.mkdtemp())
