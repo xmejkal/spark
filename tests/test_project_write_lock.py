@@ -200,10 +200,9 @@ class LockProbe(FollowUp):
         thread = threading.Thread(target=ask)
         thread.start()
         thread.join()
-        return None
 
 
-class FollowUpUnderLockTest(Held):
+class TheFollowUpHoldsTheLockTest(Held):
     """P1909: the follow-up of a run is inside the run's lock, and a refused run gets none."""
 
     def test_a_refused_run_leaves_page_html_as_it_was(self):
@@ -225,7 +224,7 @@ class FollowUpUnderLockTest(Held):
         self.assertEqual(probe.taken, [False])
 
 
-class BreadboardTest(Held):
+class BreadboardHoldsTheLockOfTheSheetsFolderTest(Held):
     """P1909: breadboard.py holds the write lock of the sheet's folder."""
 
     def test_breadboard_py_is_refused_while_another_process_writes_the_sheets_folder(self):

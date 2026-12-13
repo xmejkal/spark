@@ -66,7 +66,7 @@ DEFAULT_RUN = RunOptions(Privacy(), None, SystemClock())
 
 def run_operation(operation, values, outside=None, build_outside=None, options=DEFAULT_RUN):
     """The OperationResult of `operation.run(**values, outside=outside)` (see `_guarded_result`), with the steps of
-    `options.follow_up` after its own (`_followed`, P1035, run under the run's lock, so a run the lock refuses gets none, P1909), masked by the run's Privacy (P605): the Operation's
+    `options.follow_up` after its own (`_followed`, P1035), masked by the run's Privacy (P605): the Operation's
     `privacy_for(project)` when it has one, which also masks each Event and the consent question through the Reporter
     `build_outside` gets (`_privacy_and_reporter`, P1263), else `options.privacy`. With `outside` given, the core builds
     no world, so the run's Privacy masks the result and not the events, which go to the caller's `report`
@@ -75,7 +75,7 @@ def run_operation(operation, values, outside=None, build_outside=None, options=D
     of `options.clock`, the run's with its follow-up. A trace that raises adds one diagnostics line, and the result stands. A
     `privacy_for` that raises fails closed: the crash's result (`_crash_result`) at once, with no run and no trace, masked
     by `options.privacy`; its traceback lines keep their raw paths, as stderr shows them. A run that writes the project it names holds
-    its `ProjectWriteLock` while it runs, and a second writer is refused `write_running` before any world is built (P1724)."""
+    its `ProjectWriteLock` while it runs, and a second writer is refused `write_running` before any world is built (P1724). The follow-up runs under the lock, so a refused run gets none (P1909)."""
     try:
         privacy, reporter = _privacy_and_reporter(operation, values, options)
     except Exception as crashed:  # noqa: BLE001  fail closed: no run, and no trace of values nothing masked

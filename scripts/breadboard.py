@@ -3,7 +3,7 @@
 The breadboard sheet: from the board that was built, what to put on a breadboard and how to wire it.
 
     breadboard.py requirements.json                 print the sheet and write breadboard.md beside the file
-    breadboard.py requirements.json --out FILE      write it there instead (refused while another run writes that folder)
+    breadboard.py requirements.json --out FILE      write it there instead (refused while another run holds the write lock of that folder)
 
 Example, in a project after `/spark:build` (`check_spine.py requirements.json --keep .` writes the sheet itself):
 
@@ -41,10 +41,10 @@ wiring-record.json, which it keeps beside the sheet):
 It reads the built circuit (dist/board/circuit.json), the same file every check reads, so the sheet is the board that
 was built. A circuit from a failed build, from another requirements file, or from a part or board record that differs from the one it was built with, is refused: build again. A build from before spark kept its records' sha256 cannot be checked: build again.
 
-It holds the write lock of the sheet's folder while it writes (P1909), and is refused while another run that writes holds it:
-wait for the running one to end, then run it again.
+It holds the write lock of the sheet's folder while it writes (P1909), and is refused while another run holds the write lock
+of that folder: wait for the running one to end, then run it again.
 
-Exit 0: the sheet was written; 2: it could not be (nothing built, a stale or failed build, a file it cannot write, a point that joins ground to power, or one power rail to another, or another run writes that folder: write_running).
+Exit 0: the sheet was written; 2: it could not be (nothing built, a stale or failed build, a file it cannot write, a point that joins ground to power, or one power rail to another, or another run holds the write lock of that folder; the core calls this refusal write_running).
 """
 
 import argparse
@@ -58,6 +58,7 @@ from spark.core.project_lock import ProjectWriteLock  # noqa: E402
 from spark.core.outcomes import EXIT_OK, EXIT_COULD_NOT_RUN  # noqa: E402
 
 
+# shortcut: main locks the sheet's folder by hand, and only that folder, until P2064 #2927 makes it an Operation that the core locks
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="breadboard.py", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -66,7 +67,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     out = Path(args.out) if args.out else args.requirements.resolve().parent / SHEET
     try:
-        with ProjectWriteLock(out.parent).held("breadboard sheet"):  # shortcut: the script locks by hand, and only the sheet's folder; P2064 #2927 makes it an Operation that the core locks
+        with ProjectWriteLock(out.parent).held("breadboard sheet"):
             written = write(args.requirements, out)
     except REFUSALS as stopped:  # each has a code (refusal_code), library-only until an Operation writes JSON
         print("breadboard.py: could not run — %s%s" % (stopped, "\n  fix: %s" % stopped.fix if getattr(stopped, "fix", None) and stopped.fix not in str(stopped) else ""), file=sys.stderr)  # a fix: the layout record's (P1237 L3); one the message already holds is not repeated (P1897)

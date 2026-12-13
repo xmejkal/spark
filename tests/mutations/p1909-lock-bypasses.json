@@ -13,13 +13,13 @@
  },
  {
   "file": "scripts/breadboard.py",
-  "name": "P1909 3: breadboard.py takes no lock (test_project_write_lock.BreadboardTest)",
+  "name": "P1909 3: breadboard.py takes no lock (test_project_write_lock.BreadboardHoldsTheLockOfTheSheetsFolderTest)",
   "find": "with ProjectWriteLock(out.parent).held(\"breadboard sheet\"):",
   "replace": "if True:"
  },
  {
   "file": "scripts/breadboard.py",
-  "name": "P1909 4: the lock is on the requirements' folder, not the sheet's (test_project_write_lock.BreadboardTest)",
+  "name": "P1909 4: the lock is on the requirements' folder, not the sheet's (test_project_write_lock.BreadboardHoldsTheLockOfTheSheetsFolderTest)",
   "find": "ProjectWriteLock(out.parent)",
   "replace": "ProjectWriteLock(args.requirements.resolve().parent)"
  }

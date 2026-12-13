@@ -12,7 +12,7 @@ Read where the project stands with `flow.py show --project . --json`, and take n
 page shows is in `show`'s answer (P1060); over a firmware or simulation tell the page's NEXT rewords `data.guide.now.says` (`next_words`), so relay `says`, then `now.design_checks`, while it holds a text. The NOW box can say the changes the sheet lists, from `data.guide.now` (`says` and `changes`, P1270), with no new control. Read `page.html` whole only to publish it. The steps and their why are in
 [the Artifact how-to](../docs/guide/artifact-how-to.md). `show`, `run-request` and the page show each value of the
 project's secrets files (`firmware/*secret*.py`) as `***` ([the secrets](../docs/guide/artifact-how-to.md#10-secrets)).
-After an ok `parts.py --pick`, and after a write to the board and `check_firmware.py` at any status but a crash, spark
+After an ok `parts.py --pick`, and after a write to the board and `check_firmware.py` at any status but a crash or a refusal by the write lock, spark
 also writes an existing `page.html` again on disk, but never publishes it (P1035, P1069, P1209). When you relay the
 guide, relay `data.guide.simulation.line` as it is: it is the free checks' state and why there is no simulation, read
 from the check record, and you run no check to say it.
