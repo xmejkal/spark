@@ -88,7 +88,7 @@ THE SOFTWARE.
 
 ## circuit-json 0.0.500
 
-License: ISC. Text from https://github.com/tscircuit/circuit-json/blob/4548acb09d73728118b000098ad28dd269c1bf6b/LICENSE (the npm package ships none).
+License: ISC. Text from https://github.com/tscircuit/circuit-json/blob/4548acb09d73728118b000098ad28dd269c1bf6b/LICENSE, added upstream at 0.0.526; the bundled version declares ISC only in its package.json (the npm package ships no license text).
 
 ```text
 ISC License

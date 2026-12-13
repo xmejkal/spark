@@ -10,7 +10,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 BUNDLED = re.compile(r"^// node_modules/((?:@[^/\n]+/)?[^/\n]+)/", re.MULTILINE)
-KEPT = {"circuit-json": "https://github.com/tscircuit/circuit-json/blob/4548acb09d73728118b000098ad28dd269c1bf6b/LICENSE"}
+KEPT = {"circuit-json": "https://github.com/tscircuit/circuit-json/blob/4548acb09d73728118b000098ad28dd269c1bf6b/LICENSE, added upstream at 0.0.526; the bundled version declares ISC only in its package.json"}
 
 
 def bundled(bundle):
@@ -25,7 +25,7 @@ def notice(name):
     if files:
         text, source = files[0].read_text(), "%s's npm package, file %s" % (name, files[0].name)
     else:
-        text, source = (HERE / "licenses" / (name + ".LICENSE")).read_text(), KEPT[name] + " (the npm package ships none)"
+        text, source = (HERE / "licenses" / (name + ".LICENSE")).read_text(), KEPT[name] + " (the npm package ships no license text)"
     return "## %s %s\n\nLicense: %s. Text from %s.\n\n```text\n%s\n```\n" % (
         name, package["version"], package.get("license") or "see the text", source, text.strip())
 

@@ -2946,6 +2946,10 @@ class TheConverterShipsAsOneFileTest(unittest.TestCase):
         named = set(re.findall(r"^## (\S+) ", notices, re.MULTILINE))
         self.assertTrue(held, "bun marks each bundled file with its node_modules path")
         self.assertEqual(held - named, set(), "the bundle holds code whose license is not in converter.notices.md: sh tools/circuit-to-wokwi/bundle.sh")
+        locked = (self.BUNDLE.parent.parent / "bun.lock").read_text()
+        for name, version, text in re.findall(r"^## (\S+) (\S+)\n.*?```text\n(.*?)\n```", notices, re.MULTILINE | re.DOTALL):
+            self.assertIn('"%s@%s"' % (name, version), locked, "the notice's version is the one bun.lock installs")
+            self.assertGreater(len(text.strip()), 100, "%s's notice holds its license text" % name)
 
     def test_the_bundle_runs_on_node_with_no_node_modules(self):
         import shutil
