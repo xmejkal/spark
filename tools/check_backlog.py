@@ -476,7 +476,8 @@ def cost_line(spent, who="backlog"):
 CHECKS = """\
 The pre-push gate over the two GitHub Projects boards, spark's and the bin's, read through the
 PO's own gh login. tools/check_commit.py runs it at every push, with no arguments.
-`--tag vX.Y.Z` asks about one release tag instead (P2069, tools/pre-push runs it for each pushed tag).
+`--tag vX.Y.Z` asks about one release tag instead (P2069, tools/pre-push runs it for each pushed tag; gh release
+create makes its tag with no push, so run it by hand first).
 
 It fails on:
   - a stage over its WIP limit: %(limits)s, held across both lanes;

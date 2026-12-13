@@ -181,8 +181,7 @@ The full run, `SPARK_HOME=<scratch> python3 tools/check_commit.py --full` (or `S
 gate with every test, the slow ones too, among them the clean-install walk (`tools/clean_install.py`, P1870), which runs setup and the first steps from an empty HOME on a `git archive` (by hand: `--python`, `--path` or `--network`, which installs tscircuit and is the PO's). It prints `<commit> as committed, full run: Ran M tests in S s / OK`. It runs
 at a sweep: the end of a wave or an epic, or when the PO asks. A defect only a slow test catches can reach main between sweeps, and the sweep finds it (P714).
 
-Run the board part yourself — `--help` lists its rules and exit codes — and the status and the day-close beside it
-(`--dry-run` posts nothing):
+Run the board part yourself (`--help` lists its rules, its exit codes and `--tag`, P2069), the status and the day-close (`--dry-run` posts nothing):
 
 ```sh
 python3 tools/check_backlog.py
@@ -191,14 +190,6 @@ python3 tools/board.py status
 python3 tools/board.py close --dry-run "the day's one line"
 python3 tools/board.py move '<card>' Build --dry-run
 ```
-
-`--tag vX.Y.Z` ([P2069](https://github.com/xmejkal/spark/issues/2933)) asks about a release tag instead of the limits. It reads
-the board once and refuses the tag (exit 1) while an open refactor card of [the map #2928](https://github.com/xmejkal/spark/issues/2928)
-(a task line `- [ ] #N` of its body) is on the milestone whose title starts with the tag, or on an earlier one by version, or is on
-no milestone (or on one whose title starts with no version), or is not on the board. A ticked line, `- [x]`, is a card the map marks
-done. A tag that no milestone starts with, and a board it could not read, exit 1 too (the tag waits). Exit 0 means the tag
-may go. `tools/pre-push` runs it for each pushed `refs/tags/v*`; `gh release create` makes its tag on GitHub with no push, so run it
-by hand first.
 
 The gate on the live boards, then the status (long lines cut short, and the lines after Ready left out):
 
