@@ -25,9 +25,11 @@ from spark.core.result import output_schema
 #: field of its own. `path_token` marks a `str` kind that names a path (P1534): the index of the token that is one, as `payload`
 #: counts (0 for a one-value flag, 1 for `--needs-set PROJECT FILE`), or a tuple of indexes (`--move-hold FROM TO NEED=ID`).
 #: `help_on_page` is the field's words on the `--web` page when its `help` names a script, a flag or a path (P1758): the web listing
-#: uses it for this Argument, and every other interface keeps `help`.
-Argument = namedtuple("Argument", "flags dest kind help default group required choices nargs metavar repeats payload path_token help_on_page",
-                      defaults=(None, None, False, None, None, None, False, None, None, None))
+#: uses it for this Argument, and every other interface keeps `help`. `screen_only` marks an Argument that only a screen's tool
+#: presets (P2037, `show-model`'s base64): the parser keeps it, so the catalogue runner's argv still parses, but `--help` and
+#: `--describe` do not name it, and `run_cli` refuses it from the command line.
+Argument = namedtuple("Argument", "flags dest kind help default group required choices nargs metavar repeats payload path_token help_on_page screen_only",
+                      defaults=(None, None, False, None, None, None, False, None, None, None, False))
 
 #: What an Operation does outside spark: it reads the project's files, runs a program, touches the board, erases what is
 #: on it, writes to it, asks the person for a yes, fetches a URL. They are the words of a step's `effects` (`outcomes.step`); DELETES and

@@ -43,7 +43,7 @@ def options_of(registry):
     options = {}
     for op, cls in registry.items():
         for argument in cls.arguments:
-            if "--" + op not in argument.flags:
+            if "--" + op not in argument.flags and not argument.screen_only:
                 options.setdefault(argument.flags[0], argument.help)
     return options
 
@@ -71,7 +71,9 @@ class DescribeOperations(Operation):
         for op, cls in self.registry.items():
             properties = (self if cls is type(self) else cls()).input_schema()["properties"]
             for argument in cls.arguments:
-                if "--" + op in argument.flags and argument.kind is bool:
+                if argument.screen_only:
+                    properties.pop(argument.dest, None)  # a screen's tool presets it: a caller of the listing never names it
+                elif "--" + op in argument.flags and argument.kind is bool:
                     properties.pop(argument.dest, None)  # the Operation's own flag says nothing to a caller that chose it
                 elif argument.dest in properties:
                     properties[argument.dest].update({key: value for key, value in (("metavar", argument.metavar), ("nargs", argument.nargs)) if value is not None})

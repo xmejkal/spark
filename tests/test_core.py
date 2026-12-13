@@ -448,6 +448,47 @@ class TheCheckedValuesTest(unittest.TestCase):
         self.assertEqual((checked["items"], left), ({"id": "a"}, '{"read": "from stdin"}'))
 
 
+class Screened(Toy):
+    """The toy with one argument that only a screen's tool presets (P2037 #2894)."""
+
+    arguments = Toy.arguments + (Argument(("--secret",), "secret", bool, "for a screen only", screen_only=True),)
+
+    def run(self, project, what, left, right, secret, *, outside):
+        return OperationResult({"secret": secret}, lines=["secret %s" % secret])
+
+
+class TheScreenOnlyArgumentTest(unittest.TestCase):
+    """`screen_only`: the parser keeps it, `--help` does not name it, `run_cli` refuses its parsed value, and the catalogue runner's argv parses."""
+
+    def run_screened(self, *argv):
+        import contextlib
+        import io
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = run_cli(TEXT, Screened(), list(argv), outside_builder=None, outside=FakeOutsideWorld())
+        return code, out.getvalue(), err.getvalue()
+
+    def test_the_command_line_refuses_it_by_its_flag_and_by_an_abbreviation(self):
+        for flag in ("--secret", "--sec"):
+            with self.subTest(flag):
+                code, out, _ = self.run_screened(flag, "--json")
+                self.assertEqual((code, json.loads(out)["unchecked"][0]["code"]), (2, "bad_argument"))
+        self.assertEqual(self.run_screened("--what", "ok")[:2], (0, "secret False\n"))
+
+    def test_help_does_not_name_it(self):
+        import contextlib
+        import io
+        out = io.StringIO()
+        with self.assertRaises(SystemExit), contextlib.redirect_stdout(out):
+            run_cli(TEXT, Screened(), ["--help"], outside_builder=None)
+        self.assertNotIn("secret", out.getvalue())
+        self.assertIn("--what", out.getvalue())
+
+    def test_the_catalogue_runner_s_round_trip_still_parses_it(self):
+        from spark.core.cli import checked_values
+        self.assertIs(checked_values(Screened(), {"secret": True})["secret"], True)
+
+
 class RunCliTest(unittest.TestCase):
     def test_ok_prints_the_lines_without_json_and_the_envelope_with_it_and_exits_0(self):
         self.assertEqual(cli("--what", "ok", "--left"), (0, "  what   ok\n  left   True\n", ""))

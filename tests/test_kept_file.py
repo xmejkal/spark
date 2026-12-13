@@ -16,7 +16,7 @@ import suite_temp  # noqa: E402,F401
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
-from spark.records import kept_file, records_codes, store  # noqa: E402
+from spark.records import kept_file, store  # noqa: E402
 
 
 class TheKeptFileTest(unittest.TestCase):
@@ -53,7 +53,7 @@ class TheKeptFileTest(unittest.TestCase):
 
     def test_a_root_that_the_store_refuses_holds_nothing(self):
         def refused():
-            raise store.StoreError("no home", code=records_codes.FILE_REFUSED)
+            raise store.StoreError("no home", code="test_refusal")
         self.keep(self.second, self.data)
         self.assertEqual(kept_file.read(self.documents, "k", (refused, lambda: self.second)), (self.data, None))
 

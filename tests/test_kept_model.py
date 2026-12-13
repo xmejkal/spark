@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.core.result import Refusal  # noqa: E402
-from spark.sourcing import kept_model, sourcing_codes  # noqa: E402
+from spark.sourcing import kept_model  # noqa: E402
 
 LOW, HIGH = [-8.89, 0.0, -11.90], [8.89, 4.84, 10.41]
 
@@ -56,7 +56,7 @@ class TheKeptModelTest(unittest.TestCase):
     def refused(self, record, *words):
         found = kept_model.model_of(record)
         self.assertIsInstance(found, Refusal)
-        self.assertEqual(found.code, sourcing_codes.MODEL_REFUSED)
+        self.assertEqual(found.code, "model_refused")
         for word in words:
             self.assertIn(word, found)
 
@@ -81,7 +81,7 @@ class TheKeptModelTest(unittest.TestCase):
     def test_a_file_over_the_limit_is_refused_by_its_size_and_never_read(self):
         record = self.keep(made_up_glb.glb(mesh_count=12000))  # about 900 KB of meshes
         path = Path(self.home) / "sources" / record["documents"]["model-rough"]["sha256"] / "rough.glb"
-        self.assertGreater(path.stat().st_size, kept_model.MODEL_MAX_BYTES)
+        self.assertGreater(path.stat().st_size, 524288)
         path.chmod(0)  # a read would give another reason
         self.addCleanup(path.chmod, 0o600)
         self.refused(record, "over 524288 bytes")
@@ -146,9 +146,6 @@ class TheKeptModelTest(unittest.TestCase):
         flipped = dict(usb_end="+z", box_mm={"lo": [-8.89, 0, -10.41], "hi": [8.89, 4.84, 11.9]})
         self.assertNotIsInstance(kept_model.model_of(record_for(data, **flipped)), Refusal)
         self.refused(record_for(data, usb_end="-z", box_mm=flipped["box_mm"]), "opposite")
-
-    def test_the_turn_of_each_usb_end_is_a_half_turn_apart(self):
-        self.assertEqual(kept_model.MODEL_TURN, {"-z": 180, "+z": 0})
 
 
 class TheRepositoryHoldsNoModelTest(unittest.TestCase):

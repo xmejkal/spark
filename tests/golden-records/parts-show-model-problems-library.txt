@@ -1,0 +1,2 @@
+--- stderr ---
+parts.py: xiao-esp32-c6 is in spark's own library, which is changed in spark's repository, not by parts.py — copy the record into the project's parts/ folder (a board into boards/), then run the same command again with --project <that project's folder>
