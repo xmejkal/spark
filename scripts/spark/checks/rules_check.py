@@ -111,7 +111,7 @@ def nets_for_line(netlist, line):
     return sorted(netlist.nets_of(component, pin)) if pin else []
 
 
-def check_i2c_pullups(netlist, buses):
+def check_i2c_pullups(netlist, buses, supply_nets=()):
     """
     Every I2C line has a pull-up to a power rail, of a plausible value.
 
@@ -133,7 +133,7 @@ def check_i2c_pullups(netlist, buses):
                     sorted(n.get("name", "?") for n in netlist.nets.values()))))
             continue
 
-        pulled_up = pull_ups_on(netlist, net_ids)
+        pulled_up = pull_ups_on(netlist, net_ids, supply_nets)
         if not pulled_up:
             on_the_net = sorted({name for net_id in net_ids
                                  for name, _ in netlist.members[net_id]})
@@ -147,21 +147,35 @@ def check_i2c_pullups(netlist, buses):
     return failures
 
 
-def pull_ups_on(netlist, net_ids):
-    """Value: (name, resistance) of each resistor on the nets `net_ids` whose other end is on a power net."""
-    pulled_up = []
+def resistor_far_ends(netlist, net_ids):
+    """Value: (name, resistance, ids of the nets at its far end) of each resistor on the nets `net_ids`; the line's own nets are no far end."""
     for component_name, _ in sum((netlist.members[net_id] for net_id in net_ids), []):
         component = netlist.component(component_name)
-        if not component or component.get("ftype") != "simple_resistor":
-            continue
-        # A resistor is a pull-up only if its other end is on a power rail. One sitting
-        # between two signals is a series resistor and does not hold anything high.
-        other_ends = set()
-        for port_name in ("pin1", "pin2"):
-            other_ends |= netlist.nets_of(component_name, port_name)
-        if other_ends & netlist.power_nets():
-            pulled_up.append((component_name, component.get("resistance")))
-    return pulled_up
+        if component and component.get("ftype") == "simple_resistor":
+            other_ends = set()
+            for port_name in ("pin1", "pin2"):
+                other_ends |= netlist.nets_of(component_name, port_name)
+            yield component_name, component.get("resistance"), other_ends - set(net_ids)
+
+
+def pull_ups_on(netlist, net_ids, supply_nets):
+    """Value: (name, resistance) of each resistor on the nets `net_ids` whose far end is on a power net, so a series resistor is none (P1898)."""
+    return [(name, ohms) for name, ohms, far in resistor_far_ends(netlist, net_ids) if far & netlist.power_nets(supply_nets)]
+
+
+def unread_supply_voltages(circuit, rules, supply_nets):
+    """Value: a Failure for each I2C line with a pull-up to a supply net that tscircuit does not flag, whose voltage no check reads yet."""
+    netlist = Netlist(circuit)
+    unflagged = netlist.power_nets(supply_nets) - netlist.power_nets()  # P2115 (#2987) checks the voltage from records and replaces this
+    failures = []
+    for line in rules.get("i2c_buses") or []:
+        reached = {net_id for _, _, far in resistor_far_ends(netlist, nets_for_line(netlist, line)) for net_id in far & unflagged}
+        if reached:
+            failures.append(Failure(
+                "i2c-pullups", line, "pulled up to %s, a supply whose voltage no check reads yet"
+                % ", ".join(sorted(netlist.nets[net_id].get("name") for net_id in reached)),
+                "make sure it is no higher than the bus's logic voltage"))
+    return failures
 
 
 def out_of_band(line, pulled_up):
@@ -215,11 +229,11 @@ def check_floating_inputs(netlist, watch, rails=()):
     return failures
 
 
-def run(circuit, rules):
+def run(circuit, rules, supply_nets=()):
     netlist = Netlist(circuit)
     failures = []
     if rules.get("i2c_buses"):
-        failures += check_i2c_pullups(netlist, rules["i2c_buses"])
+        failures += check_i2c_pullups(netlist, rules["i2c_buses"], supply_nets)
     pulled = {tuple(pair) for pair in rules.get("pulled_by_firmware") or []}
     if rules.get("must_not_float"):
         failures += check_floating_inputs(  # a pin the firmware pulls up has no resistor to find (P204)
@@ -253,14 +267,14 @@ def read_inputs(circuit_path, rules_path):
         return None, could_not_run("not valid JSON: %s" % broken, check_codes.CIRCUIT_NOT_JSON)
 
 
-def compare(circuit_path, rules_path):
+def compare(circuit_path, rules_path, supply_nets=()):
     """Everything main() does except deciding how to say it."""
     circuit_path = Path(circuit_path)
     read, refused = read_inputs(circuit_path, Path(rules_path))
     if refused:
         return refused
     circuit, rules = read
-    failures = run(circuit, rules)
+    failures = run(circuit, rules, supply_nets)
     checked = len(rules.get("i2c_buses", [])) + len(rules.get("must_not_float", []))
     if not checked:
         # "0 rule(s) checked against the built design" and then "every rule holds", exit 0 —

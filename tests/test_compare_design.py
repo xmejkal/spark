@@ -306,6 +306,61 @@ class APinTheFirmwarePullsUpTest(unittest.TestCase):
         self.assertEqual([(f.subject, f.detail) for f in self.failures(wired=False)], [("Btn.A", "connects to nothing")])
 
 
+class APullUpToASupplyNetTest(unittest.TestCase):
+    """P1898: Mcu.SDA joined pin to pin to Sensor.SDA, and a resistor Rpu from Sensor.SDA to the net under test."""
+
+    @staticmethod
+    def board(net, flagged=()):
+        elements = circuit({"Mcu": ["SDA"], "Sensor": ["SDA"], "Rpu": ["pin1", "pin2"]},
+                           pin_to_pin=[("Mcu.SDA", "Sensor.SDA"), ("Sensor.SDA", "Rpu.pin1")],
+                           to_net=[(net, "Rpu.pin2")], resistors=("Rpu",))
+        for element in elements:
+            if element.get("name") in flagged:
+                element["is_power"] = True
+        return elements
+
+    def test_a_pull_up_to_a_supply_the_records_name_counts(self):
+        # fails today: MOTOR6V is not flagged and `run` takes no supply_nets.
+        elements = self.board("MOTOR6V")
+        rules = {"i2c_buses": ["Sensor.SDA"]}
+        self.assertEqual(rules_check.run(elements, rules, supply_nets={"MOTOR6V"}), [])
+        self.assertIn("nothing pulls it up", rules_check.run(elements, rules)[0].detail)
+
+    def test_a_resistor_to_a_named_signal_net_is_no_pull_up(self):
+        # guard: passes today. MOTOR_SENSE is a rail of the rules file, but no record's power pin sits on it.
+        failures = rules_check.run(self.board("MOTOR_SENSE"), {"i2c_buses": ["Sensor.SDA"]}, supply_nets={"V33"})
+        self.assertIn("nothing pulls it up", failures[0].detail)
+
+    def test_a_pull_down_to_a_flagged_ground_is_no_pull_up_even_if_named(self):
+        # guard: today's code gives the same verdict; the call errors today only because the argument is new.
+        failures = rules_check.run(self.board("GND"), {"i2c_buses": ["Sensor.SDA"]}, supply_nets={"GND"})
+        self.assertIn("nothing pulls it up", failures[0].detail)
+
+    def test_a_series_resistor_on_a_line_tscircuit_takes_for_power_is_no_pull_up(self):
+        """
+        Fails today: the series resistor counts and the line passes. The fixture: (1) the line's own net is named VSDA,
+        which tscircuit flags as power by its leading V, so `is_power` is set on it; (2) the one resistor runs from VSDA
+        to a net that holds only its other pin and Dev.IN, so it is in series; (3) no other resistor is on the line.
+        """
+        elements = circuit({"Mcu": ["SDA"], "Sensor": ["SDA"], "Rs": ["pin1", "pin2"], "Dev": ["IN"]},
+                           pin_to_pin=[("Rs.pin2", "Dev.IN")], to_net=[("VSDA", "Mcu.SDA"), ("VSDA", "Sensor.SDA"), ("VSDA", "Rs.pin1")],
+                           resistors=("Rs",))
+        for element in elements:
+            if element.get("name") == "VSDA":
+                element["is_power"] = True
+        failures = rules_check.check_i2c_pullups(rules_check.Netlist(elements), ["VSDA"])
+        self.assertIn("nothing pulls it up", failures[0].detail)
+
+    def test_a_pull_up_to_an_unflagged_supply_is_named_as_unread(self):
+        # fails today: no function.
+        rules = {"i2c_buses": ["Sensor.SDA"]}
+        said = rules_check.unread_supply_voltages(self.board("MOTOR6V"), rules, {"MOTOR6V"})
+        self.assertEqual([f.rule for f in said], ["i2c-pullups"])
+        self.assertIn("MOTOR6V", said[0].detail)
+        self.assertIn("whose voltage no check reads yet", said[0].detail)
+        self.assertEqual(rules_check.unread_supply_voltages(self.board("V33"), rules, {"V33"}), [])
+
+
 class ASupplyNetTest(unittest.TestCase):
     def test_a_side_of_a_driven_pair_and_a_ground_are_no_supply(self):
         # P1898, fails today (no function): the motor's rail is a supply; ground, a speaker's two sides and their pair are not.

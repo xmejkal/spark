@@ -513,6 +513,17 @@ class I2cRiseTimeTest(unittest.TestCase):
         self.assertEqual(len(self._bus([4_700])), 1)
         self.assertEqual(self._bus([4_700, 4_700]), [])
 
+    def test_a_pull_up_to_a_supply_the_records_name_is_timed(self):
+        # P1898, fails today: MOTOR6V is not flagged as power, so the line has no pull-up and `[]` is the answer.
+        circuit = [net("SDA"), net("MOTOR6V"), component("Rpu", "simple_resistor", resistance=10_000),
+                   port("Rpu", "pin1"), port("Rpu", "pin2")]
+        circuit += trace("SDA", ["Rpu.pin1"], trace_id="t0") + trace("MOTOR6V", ["Rpu.pin2"], trace_id="f0")
+        findings = physics_check.run(circuit, {"i2c_buses": ["SDA"], "physics": {
+            "i2c_hz": 400_000, "i2c_bus_capacitance_pf": 100, "rails": {}}}, supply_nets={"MOTOR6V"})
+        timed = [f for f in findings if f.rule == "i2c-rise-time"]
+        self.assertEqual(len(timed), 1)
+        self.assertIn("847 ns", timed[0].detail)
+
     def test_a_series_resistor_does_not_count_as_a_pull_up(self):
         findings = self._bus([4_700], series=[4_700])
         self.assertEqual([f.rule for f in findings], ["i2c-rise-time"])
