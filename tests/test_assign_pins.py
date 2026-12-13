@@ -354,18 +354,23 @@ class TheDocumentedInvocationTest(unittest.TestCase):
 
     @staticmethod
     def _main(argv, cwd):
+        code, out, _ = TheDocumentedInvocationTest._run(argv, cwd)
+        return code, out
+
+    @staticmethod
+    def _run(argv, cwd):
         import contextlib
         import io
         import os
-        out = io.StringIO()
+        out, err = io.StringIO(), io.StringIO()
         was = os.getcwd()
         os.chdir(cwd)
         try:
-            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                 code = assign_pins.main(argv)
         finally:
             os.chdir(was)
-        return code, out.getvalue()
+        return code, out.getvalue(), err.getvalue()
 
     @staticmethod
     def _project(requirements):
@@ -1315,15 +1320,22 @@ class TheAssignPinsOperationTest(unittest.TestCase):
         line = next(text for text in (root / "pins.py").read_text().splitlines() if text.startswith("STATUS_LED = "))
         self.assertIn("; the board drives it;", line)
 
-    def test_a_refusal_keeps_the_library_note_before_it(self):
+    def test_the_library_note_is_on_stderr_and_never_on_stdout_in_text_and_json_for_a_refusal_and_an_answer(self):
+        # P673: it was on stdout before a refusal's text, and dropped under --json
         import json
         import tempfile
         root = Path(tempfile.mkdtemp())  # no .spark and no boards/active.json up from here: the library's parts and boards
-        (root / "requirements.json").write_text(json.dumps({"board": "firebeetle2-esp32s3", "parts": [],
-                                                            "signals": [{"name": "X", "pin": "D99"}]}))
-        code, out = TheDocumentedInvocationTest._main(["requirements.json"], root)
-        self.assertEqual(code, 1)
-        self.assertLess(out.index("note: no project up from the requirements file"), out.index("cannot place every signal"))
+        note = "note: no project up from the requirements file"
+        refusal = {"board": "firebeetle2-esp32s3", "parts": [], "signals": [{"name": "X", "pin": "D99"}]}
+        for requirements, expected in ((refusal, 1), ({"board": "firebeetle2-esp32s3", "parts": ["l9110s-module"]}, 0)):
+            (root / "requirements.json").write_text(json.dumps(requirements))
+            for flags in ([], ["--json"]):
+                code, out, err = TheDocumentedInvocationTest._run(["requirements.json", *flags], root)
+                self.assertEqual(code, expected)
+                self.assertIn(note, err)
+                self.assertNotIn(note, out)
+                if flags:
+                    json.loads(out)
 
     def test_a_pin_map_that_cannot_be_written_is_a_coded_refusal_naming_the_file(self):
         import json

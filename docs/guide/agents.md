@@ -120,7 +120,7 @@ not the same as one that could not look. More in the glossary:
 For `look.py` and `deploy.py` under `--json`, stdout holds the envelope alone. Progress lines, a tool's own output and
 the diagnostics go to stderr, as text for a person. Decide on stdout only: read stderr just to report a crash
 ([a crash](#a-crash-exits-1), [their envelope](agents/json.md#lookpy-and-deploypys-envelope)). A replies file that cannot be
-read, or a project another run holds, is refused before the run with one line on stderr, in text and with `--json`.
+read, or a project another run holds, is refused before the run with one line on stderr, in text and with `--json`. A note (the library's) goes to stderr too.
 
 ### A crash exits 1
 

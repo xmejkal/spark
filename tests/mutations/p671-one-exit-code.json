@@ -16,5 +16,11 @@
   "name": "init says a missing replies file without its code and fix",
   "find": "return refused_answer(refusal)._replace(diagnostics=[refusal_line(refusal)])",
   "replace": "return refused_answer(refusal)"
+ },
+ {
+  "file": "scripts/spark/design/pin_assignment.py",
+  "name": "the library note goes back to stdout (a refusal keeps it in its lines)",
+  "find": "lines=[template % error],\n                           diagnostics=list(notes))",
+  "replace": "lines=[*notes, template % error])"
  }
 ]
