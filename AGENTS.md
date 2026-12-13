@@ -59,19 +59,18 @@ These are the PO's standing rules for work on spark itself. Where a decision is 
 - Spark exports facts, never behaviour. It writes only what it derives from a record it holds, and never thresholds,
   timings, state tables or drivers. The conversation writes the firmware ([the firmware decision](docs/archive/2026-10-01-firmware-and-tests.md)).
 - One core, many interfaces. New code is a small class with one job in a library module, and `main()` only parses
-  arguments and prints. Every interface is a thin layer over the core, with no logic of its own. Today the frontends
-  are the CLI, for people and for agents (with `--json`), and the MCP server. The page and spark's skills, commands
-  and agents reach the core through the CLI. Later come an app, a website, an API and code
-  callers. An agent prompt never repeats its logic. Every action is a core Operation that the CLI runs, so a page
-  feature with no CLI path is not done. A screen offers what its device allows. Where a device cannot do an action one
-  way, look for another way to do it there, and the person picks which actions a device shows. Each PR names the
-  interfaces it touches and keeps each of them current
-  ([P2109](https://github.com/xmejkal/spark/issues/2975), the PO, 2026-12-13). The `--help`, the docs and spark's
-  skills, commands and agents name the new command and its next step. Help text is written once and reused by each interface. Keep each part ready to add an interface, but
-  build no layer for an interface that does not exist yet
-  ([P1254](https://github.com/xmejkal/spark/issues/1812), the PO, 2026-11-26). When a fix touches a script, take
-  the small refactor toward this shape if it makes the code simpler
-  ([v0.13, #94](https://github.com/xmejkal/spark/issues/94) moves each area onto the core, one PR per area).
+  arguments and prints. Every interface is a thin layer over the core, with no logic of its own. Today the frontends are
+  the CLI, for people and for agents (with `--json`), and the MCP server. The page and spark's skills, commands and
+  agents reach the core through the CLI. Later come an app, a website, an API and code callers. An agent prompt never
+  repeats its logic. Every action is a core Operation that the CLI runs, so a page feature with no CLI path is not done.
+  A screen offers what its device allows. Where a device cannot do an action one way, look for another way to do it
+  there. The person picks which actions a device shows. Each PR names the interfaces it touches and keeps each of them
+  current ([P2109](https://github.com/xmejkal/spark/issues/2975), the PO, 2026-12-13). The `--help`, the docs and
+  spark's skills, commands and agents name the new command and its next step. Help text is written once and reused by
+  each interface. Keep each part ready to add an interface, but build no layer for an interface that does not exist yet
+  ([P1254](https://github.com/xmejkal/spark/issues/1812), the PO, 2026-11-26). When a fix touches a script, take the
+  small refactor toward this shape if it makes the code simpler ([v0.13,
+  #94](https://github.com/xmejkal/spark/issues/94) moves each area onto the core, one PR per area).
 - Stay ready for other devices, and build nothing for them yet. A new action is a core Operation, as above. An answer
   carries its meaning as data and as the core's words, never only as a picture. A screen learns what the device can do
   from its host bridge (`screens/src/host_bridge.ts`), which gets a method when a screen first needs one, and never
