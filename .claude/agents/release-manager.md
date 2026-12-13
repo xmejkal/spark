@@ -37,7 +37,7 @@ its time (`python3 tools/now.py`) to the store's `release-log.md`.
 Make only the writes your brief orders, one card at a time: a milestone set through REST
 (`gh api -X PATCH repos/xmejkal/spark/issues/N -F milestone=M`) or a stage move through `tools/board.py move`. A slice
 set is the coordinator's. Each write gets a one-line comment that names who decided it. Read cards one by one through REST
-(`gh api repos/xmejkal/spark/issues/N`); never run `gh project item-list` or a full board read.
+(`gh api repos/xmejkal/spark/issues/N`); never run `gh project item-list`, and no board read beyond the one `board.py status` of check 2.
 
 ## Never
 
