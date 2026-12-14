@@ -87,11 +87,13 @@ class APinWiredPinToPinIsNotFloatingTest(unittest.TestCase):
         failures = rules_check.check_floating_inputs(rules_check.Netlist(elements), [("BtnOpen", "A")])
         self.assertIn("Mcu.D11", failures[0].detail)
 
-    def test_the_rules_files_rails_reach_the_check(self):
+    def test_the_records_supply_nets_reach_the_check_and_the_rules_files_rails_do_not(self):
+        # P2116 reverses the old pin: the build writes every named net as a rail, signal nets too.
         elements = circuit({"Mcu": ["D3"], "Drv": ["IN"], "Rpu": ["pin1", "pin2"]},
                            pin_to_pin=[("Mcu.D3", "Drv.IN"), ("Drv.IN", "Rpu.pin1")], to_net=[("MOTOR6V", "Rpu.pin2")], resistors=("Rpu",))
         rules = {"must_not_float": [["Drv", "IN"]], "physics": {"rails": {"MOTOR6V": {}}}}
-        self.assertEqual(rules_check.run(elements, rules), [])
+        self.assertEqual(rules_check.run(elements, rules, supply_nets={"MOTOR6V"}), [])
+        self.assertEqual([f.subject for f in rules_check.run(elements, rules)], ["Drv.IN"])
 
     def test_a_series_resistor_is_not_a_pull(self):
         netlist = rules_check.Netlist(circuit(
@@ -99,13 +101,13 @@ class APinWiredPinToPinIsNotFloatingTest(unittest.TestCase):
             pin_to_pin=[("Mcu.D3", "Rs.pin1"), ("Rs.pin2", "Led.A")], to_net=[("GND", "Led.K")], resistors=("Rs",)))
         self.assertTrue(rules_check.check_floating_inputs(netlist, [("Led", "A")]))
 
-    def test_a_rail_named_only_in_the_rules_counts(self):
-        # tscircuit flags neither power nor ground on MOTOR6V; the rules file names it a rail.
+    def test_a_supply_named_only_by_the_records_counts(self):
+        # tscircuit flags neither power nor ground on MOTOR6V; a part record's power pin sits on it (P2116, was the rules rails).
         netlist = rules_check.Netlist(circuit(
             {"Mcu": ["D3"], "Drv": ["IN"], "Rpu": ["pin1", "pin2"]},
             pin_to_pin=[("Mcu.D3", "Drv.IN"), ("Drv.IN", "Rpu.pin1")], to_net=[("MOTOR6V", "Rpu.pin2")], resistors=("Rpu",)))
         self.assertTrue(rules_check.check_floating_inputs(netlist, [("Drv", "IN")]))
-        self.assertEqual(rules_check.check_floating_inputs(netlist, [("Drv", "IN")], rails=["MOTOR6V"]), [])
+        self.assertEqual(rules_check.check_floating_inputs(netlist, [("Drv", "IN")], supply_nets={"MOTOR6V"}), [])
 
     def test_a_pin_on_no_trace_at_all_is_still_reported_by_name(self):
         netlist = rules_check.Netlist(circuit(
@@ -298,6 +300,64 @@ class ARulesFileThatIsRefusedIsCouldNotRunTest(unittest.TestCase):
         self.assertEqual((code, json.loads(out.getvalue())["reason"]), (compare_design.EXIT_FOR["could-not-run"], "%s: (top level) is not an object" % rules))
 
 
+class AnInputPulledToASignalNetTest(unittest.TestCase):
+    """P2116: Mcu.D3 joined to Drv.IN, and a resistor R from Drv.IN to the net under test."""
+
+    @staticmethod
+    def pulled_to(net, flag=None):
+        elements = circuit({"Mcu": ["D3"], "Drv": ["IN"], "R": ["pin1", "pin2"]},
+                           pin_to_pin=[("Mcu.D3", "Drv.IN"), ("Drv.IN", "R.pin1")], to_net=[(net, "R.pin2")], resistors=("R",))
+        for element in elements:
+            if flag and element.get("name") == net:
+                element[flag] = True
+        return elements
+
+    def floats(self, elements, supply_nets=(), voltages=None, rules=None):
+        return [(f.rule, f.subject, f.detail.split(" and ")[0].split(" at ")[0])
+                for f in rules_check.run(elements, rules or {"must_not_float": [["Drv", "IN"]]}, supply_nets, voltages)]
+
+    def test_an_input_pulled_to_a_signal_net_floats(self):
+        # fails today: the build names SPEAKER_P a rail in the rules file, so the pin reads as held.
+        rules = {"must_not_float": [["Drv", "IN"]], "physics": {"rails": {"SPEAKER_P": {}}}}
+        self.assertEqual(self.floats(self.pulled_to("SPEAKER_P"), supply_nets={"V33"}, rules=rules),
+                         [("floating-input", "Drv.IN", "joined to Mcu.D3, R.pin1")])
+
+    def test_a_pull_down_to_a_ground_tscircuit_does_not_flag_holds(self):
+        self.assertEqual(self.floats(self.pulled_to("GROUND")), [])
+
+    def test_a_net_tscircuit_flags_as_power_holds_as_before(self):
+        self.assertEqual(self.floats(self.pulled_to("V33", flag="is_power")), [])
+
+    def test_a_pin_on_two_nets_holds_by_either(self):
+        elements = circuit({"Mcu": ["D3"], "Drv": ["IN"], "R": ["pin1", "pin2"]},
+                           to_net=[("SIG_A", "Drv.IN"), ("SIG_B", "Drv.IN"), ("SIG_B", "R.pin1"), ("V33", "R.pin2"), ("SIG_A", "Mcu.D3")],
+                           resistors=("R",))
+        next(e for e in elements if e.get("name") == "V33")["is_power"] = True
+        self.assertEqual(self.floats(elements), [])
+
+    def test_a_lone_run_reads_no_records_so_an_unflagged_supply_does_not_hold(self):
+        # P2116's change to compare_design alone: a false refusal, never a silent pass.
+        self.assertEqual(self.floats(self.pulled_to("MOTOR6V")), [("floating-input", "Drv.IN", "joined to Mcu.D3, R.pin1")])
+
+    def test_a_watched_pin_pulled_up_to_5v_is_refused(self):
+        # fails today: the pin reads as held and no voltage is read.
+        self.assertEqual(self.floats(self.pulled_to("V5V", flag="is_power"), voltages=(3.3, XIAO_VOLTS)),
+                         [("floating-input", "Drv.IN", "pulled up to V5V")])
+        self.assertEqual(self.floats(self.pulled_to("V33", flag="is_power"), voltages=(3.3, XIAO_VOLTS)), [])
+
+    def test_a_watched_pin_wired_straight_to_5v_is_refused(self):
+        # P2116's PR refuter: no resistor at all, so no far end, and 5 V sat on the GPIO in silence.
+        elements = circuit({"Mcu": ["D3"], "Drv": ["IN"]}, to_net=[("V5V", "Mcu.D3"), ("V5V", "Drv.IN")])
+        next(e for e in elements if e.get("name") == "V5V")["is_power"] = True
+        self.assertEqual(self.floats(elements, voltages=(3.3, XIAO_VOLTS)), [("floating-input", "Drv.IN", "pulled up to V5V")])
+
+    def test_a_watched_pin_pulled_to_a_net_with_no_voltage_is_unchecked(self):
+        rules = {"must_not_float": [["Drv", "IN"], ["Mcu", "D3"]], "pulled_by_firmware": [["Mcu", "D3"]]}
+        said = rules_check.unknown_pull_up_voltages(self.pulled_to("VCC", flag="is_power"), rules, (), (3.3, XIAO_VOLTS))
+        self.assertEqual([(f.rule, f.subject) for f in said], [("floating-input", "Drv.IN")])
+        self.assertIn("pulled up to VCC, whose voltage was not compared", said[0].detail)
+
+
 class APinTheFirmwarePullsUpTest(unittest.TestCase):
     """P204: the board's internal pull-up holds the button, set by the firmware. A netlist can show only that it is wired."""
 
@@ -432,6 +492,23 @@ class APullUpAboveTheLogicVoltageTest(unittest.TestCase):
         self.assertEqual([f.detail.split(",")[0] for f in unknown], ["pulled up to MOTOR6V"])
 
 
+def led_board_with_a_pull_up_to_5v(component, pin, rules):
+    """check_all's inputs for the button and LED board on the library XIAO, with `component.pin` pulled up through a
+    4.7 kohm resistor to a V5V net that tscircuit flags as power, and `rules` as its rules file (P2115, P2116)."""
+    project = ROOT / "tests/data/breadboard/button-light-xiao-library"
+    elements = json.loads((project / "dist/board/circuit.json").read_text())
+    added = circuit({component: [pin], "Rpu": ["pin1", "pin2"]}, pin_to_pin=[("%s.%s" % (component, pin), "Rpu.pin1")], resistors=("Rpu",))
+    elements += json.loads(re.sub(r"source_(component|port)_(\d)", r"added_\1_\2", json.dumps(added)))
+    next(e for e in elements if e.get("name") == "Rpu")["resistance"] = 4700
+    elements += [{"type": "source_net", "source_net_id": "net_v5v", "name": "V5V", "is_power": True},
+                 {"type": "source_trace", "source_trace_id": "t_rpu", "connected_source_port_ids": ["added_port_1_1"],
+                  "connected_source_net_ids": ["net_v5v"]}]
+    folder = Path(tempfile.mkdtemp())
+    (folder / "circuit.json").write_text(json.dumps(elements))
+    (folder / "rules.json").write_text(json.dumps(rules))
+    return {"circuit": str(folder / "circuit.json"), "rules": str(folder / "rules.json"), "project": str(project)}
+
+
 class ASupplyNetTest(unittest.TestCase):
     def test_a_side_of_a_driven_pair_and_a_ground_are_no_supply(self):
         # P1898, fails today (no function): the motor's rail is a supply; ground, a speaker's two sides and their pair are not.
@@ -445,6 +522,13 @@ class ASupplyNetTest(unittest.TestCase):
         self.assertIn("MOTOR6V", supplies)
         self.assertTrue({"GND", "SPEAKER_P", "SPEAKER"}.isdisjoint(supplies))
         self.assertEqual(power_rails.supply_nets(None), ())
+
+    def test_check_all_refuses_a_watched_pin_pulled_up_to_5v(self):
+        # P2116, fails today: the pin reads as held by V5V and no voltage is read.
+        inputs = led_board_with_a_pull_up_to_5v("Drv", "IN", {"must_not_float": [["Drv", "IN"]]})
+        said = next(c for c in check.CHECKS if c.name == "rules-vs-netlist").run(inputs)
+        self.assertEqual(said["problems"], ["[floating-input] Drv.IN: pulled up to V5V at 5 V, above the board's 3.3 V logic, "
+                                            "so 5 V reaches the pin (no record verifies it: Mcu.5V's vbus_volts)"], said)
 
     def test_the_xiao_records_give_its_rails_voltages(self):
         # P2115, fails today (no function): the 3V3 pad holds V33 at io_volts, the 5V pad expects vbus_volts, unverified.
@@ -460,18 +544,7 @@ class ASupplyNetTest(unittest.TestCase):
 
     def test_check_all_refuses_a_pull_up_to_5v_on_the_led_board(self):
         # P2115's "Value proven by", fails today: the button and LED board on the library XIAO, an I2C sensor pulled up to V5V.
-        project = ROOT / "tests/data/breadboard/button-light-xiao-library"
-        elements = json.loads((project / "dist/board/circuit.json").read_text())
-        added = circuit({"Sensor": ["SDA"], "Rpu": ["pin1", "pin2"]}, pin_to_pin=[("Sensor.SDA", "Rpu.pin1")], resistors=("Rpu",))
-        elements += json.loads(re.sub(r"source_(component|port)_(\d)", r"added_\1_\2", json.dumps(added)))
-        next(e for e in elements if e.get("name") == "Rpu")["resistance"] = 4700
-        elements += [{"type": "source_net", "source_net_id": "net_v5v", "name": "V5V", "is_power": True},
-                     {"type": "source_trace", "source_trace_id": "t_rpu", "connected_source_port_ids": ["added_port_1_1"],
-                      "connected_source_net_ids": ["net_v5v"]}]
-        folder = Path(tempfile.mkdtemp())
-        (folder / "circuit.json").write_text(json.dumps(elements))
-        (folder / "rules.json").write_text(json.dumps({"i2c_buses": ["Sensor.SDA"]}))
-        inputs = {"circuit": str(folder / "circuit.json"), "rules": str(folder / "rules.json"), "project": str(project)}
+        inputs = led_board_with_a_pull_up_to_5v("Sensor", "SDA", {"i2c_buses": ["Sensor.SDA"]})
         rules_vs_netlist = next(c for c in check.CHECKS if c.name == "rules-vs-netlist")
         without_project = rules_vs_netlist.run(dict(inputs, project=None))
         self.assertEqual((without_project["problems"], without_project["unchecked"]), ([], []), without_project)
