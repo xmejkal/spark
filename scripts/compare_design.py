@@ -23,7 +23,9 @@ def main(argv=None):
 
     parser = argparse.ArgumentParser(
         prog="compare_design.py",
-        description="Compare written rules against the design that was built.")
+        description="Compare written rules against the design that was built. Run alone, it reads no part records: a "
+                    "must_not_float pin pulled to a supply that tscircuit does not flag (MOTOR6V) reads as floating, and no "
+                    "pull-up's voltage is compared. check_all.py --project reads the records.")
     parser.add_argument("circuit", help="the built netlist, usually dist/board/circuit.json. " + built_circuit.REFUSED_HELP)
     parser.add_argument("--rules", help="JSON naming what to check (default: .spark/rules.json); a file that is refused (no finite number, below its lowest, or physics of the wrong shape) exits 2")
     parser.add_argument("--json", action="store_true",

@@ -1,0 +1,44 @@
+[
+ {
+  "file": "scripts/spark/checks/rules_check.py",
+  "name": "the rules file's rails hold a pin again, so an input pulled to SPEAKER_P passes (P2116)",
+  "find": "    held = netlist.power_nets(supply_nets) | {net_id for net_id, net in netlist.nets.items()\n                                              if net.get(\"is_ground\") or net.get(\"name\") in GROUND_NETS}",
+  "replace": "    held = set(netlist.nets)"
+ },
+ {
+  "file": "scripts/spark/checks/rules_check.py",
+  "name": "the records' supply nets are not read, so a pin pulled to MOTOR6V floats (P2116)",
+  "find": "    held = netlist.power_nets(supply_nets) | {",
+  "replace": "    held = netlist.power_nets() | {"
+ },
+ {
+  "file": "scripts/spark/checks/rules_check.py",
+  "name": "a ground tscircuit does not flag holds no pull-down (P2116)",
+  "find": "if net.get(\"is_ground\") or net.get(\"name\") in GROUND_NETS}",
+  "replace": "if net.get(\"is_ground\")}"
+ },
+ {
+  "file": "scripts/spark/checks/rules_check.py",
+  "name": "a resistor to a supply holds nothing, so every pulled-up pin floats (P2116)",
+  "find": "        elif not nets & held and not any(far & held for _, _, far in resistor_far_ends(netlist, nets)):",
+  "replace": "        elif not nets & held:"
+ },
+ {
+  "file": "scripts/spark/checks/rules_check.py",
+  "name": "a watched pin's pull-up voltage is never compared, so 5 V on a button passes (P2116)",
+  "find": "            failures += pull_up_voltages(netlist, subject, nets, supply_nets, voltages, \"floating-input\")[0]",
+  "replace": "            pass"
+ },
+ {
+  "file": "scripts/spark/checks/rules_check.py",
+  "name": "a watched pin pulled to a net with no voltage gets no unchecked line (P2116)",
+  "find": "    pulled += [(\"%s.%s\" % pin, netlist.nets_of(*pin), \"floating-input\") for pin in watched_pins(rules)]",
+  "replace": "    pulled += []"
+ },
+ {
+  "file": "scripts/spark/checks/rules_check.py",
+  "name": "a pin the firmware pulls up is watched for a resistor again (P2116)",
+  "find": "    return [tuple(pair) for pair in rules.get(\"must_not_float\") or [] if tuple(pair) not in pulled]",
+  "replace": "    return [tuple(pair) for pair in rules.get(\"must_not_float\") or []]"
+ }
+]

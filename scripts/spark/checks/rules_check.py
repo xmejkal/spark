@@ -23,6 +23,7 @@ from pathlib import Path
 from spark.design import built_circuit
 from spark.design import fab
 from spark.design import netlist
+from spark.design.power_rails import GROUND_NETS
 from spark.checks import check_codes
 from spark.core.outcomes import OK, COULD_NOT_RUN, status_of
 from spark.core.result import Refusal
@@ -167,9 +168,9 @@ def pull_ups_on(netlist, net_ids, supply_nets):
     return [(name, ohms) for name, ohms, far in resistor_far_ends(netlist, net_ids) if far & netlist.power_nets(supply_nets)]
 
 
-def pull_up_voltages(netlist, line, net_ids, supply_nets, voltages):
+def pull_up_voltages(netlist, line, net_ids, supply_nets, voltages, rule="i2c-pullups"):
     """
-    `(refusals, unknown)` for the supply nets the pull-ups of `line` reach (P2115). `voltages` is `(io_volts, net_volts)`
+    `(refusals, unknown)` for the supply nets the pull-ups of `line` reach (P2115), a refusal under `rule`. `voltages` is `(io_volts, net_volts)`
     from the records (`power_rails.logic_volts`, `power_rails.supply_volts`). A net above the logic voltage is a refusal,
     from its held or its expected figure. A net with no held figure, or a board with no logic voltage, is unknown, never a
     pass. A `net_volts` of None (a project with no design that matches) leaves every net unknown.
@@ -183,7 +184,7 @@ def pull_up_voltages(netlist, line, net_ids, supply_nets, voltages):
         highest = max([value for value in (stated.get("held"), stated.get("expected")) if value is not None], default=None)
         if io_volts is not None and highest is not None and highest > io_volts:
             refusals.append(Failure(
-                "i2c-pullups", line, "pulled up to %s at %g V, above the board's %g V logic, so %g V reaches the pin%s"
+                rule, line, "pulled up to %s at %g V, above the board's %g V logic, so %g V reaches the pin%s"
                 % (name, highest, io_volts, highest, "" if not stated["unverified"] else " (no record verifies it: %s)" % "; ".join(stated["unverified"])),
                 "move the pull-up to V33, the board's %g V rail" % io_volts))
         elif io_volts is None or stated.get("held") is None:
@@ -192,8 +193,9 @@ def pull_up_voltages(netlist, line, net_ids, supply_nets, voltages):
 
 
 def unknown_pull_up_voltages(circuit, rules, supply_nets, voltages):
-    """Value: a Failure for each I2C line pulled up to a supply net whose voltage no record gives (P2115, `pull_up_voltages`),
-    flagged by tscircuit or not; none for `voltages` None (no project: nothing was asked of the records)."""
+    """Value: a Failure for each I2C line (P2115) and each watched pin (P2116) pulled up to a supply net whose voltage no
+    record gives (`pull_up_voltages`), flagged by tscircuit or not; none for `voltages` None (no project: nothing was
+    asked of the records)."""
     if voltages is None:
         return []
     netlist = Netlist(circuit)
@@ -201,11 +203,13 @@ def unknown_pull_up_voltages(circuit, rules, supply_nets, voltages):
     why = ("no requirements file of the project describes this circuit" if net_volts is None
            else "the board's record states no power.io_volts" if io_volts is None else "no record states its voltage")
     failures = []
-    for line in rules.get("i2c_buses") or []:
-        unknown = pull_up_voltages(netlist, line, nets_for_line(netlist, line), supply_nets, voltages)[1]
+    pulled = [(line, nets_for_line(netlist, line), "i2c-pullups") for line in rules.get("i2c_buses") or []]
+    pulled += [("%s.%s" % pin, netlist.nets_of(*pin), "floating-input") for pin in watched_pins(rules)]
+    for line, net_ids, rule in pulled:
+        unknown = pull_up_voltages(netlist, line, net_ids, supply_nets, voltages)[1]
         if unknown:
             failures.append(Failure(
-                "i2c-pullups", line, "pulled up to %s, whose voltage was not compared with the board's logic voltage: %s"
+                rule, line, "pulled up to %s, whose voltage was not compared with the board's logic voltage: %s"
                 % (", ".join(unknown), why),
                 "state the voltage on the output pin that supplies it (`volts` in its part record), or compare it by hand "
                 "with the board's logic voltage (power.io_volts in its record): no higher is safe"))
@@ -224,43 +228,52 @@ def out_of_band(line, pulled_up):
         for name, ohms in pulled_up if ohms is not None and not PULLUP_MIN_OHM <= ohms <= PULLUP_MAX_OHM]
 
 
-def check_floating_inputs(netlist, watch, rails=()):
+def check_floating_inputs(netlist, watch, supply_nets=(), voltages=None):
     """
     A named pin with no defined level: joined to nothing, or joined only to things that do not
     hold it — a GPIO lets go at reset, a series resistor leads nowhere fixed.
 
     A floating CMOS input drifts, and on a motor driver both halves of a bridge can conduct. This
     asked only "is it connected", so the quickstart's two buttons — each wired to a GPIO and to
-    nothing else — read [ok] (B13). A pin holds when its net is a rail, or a resistor on its net
-    reaches one. `rails` are the rule file's rail names; tscircuit flags only some nets as power or
-    ground (it leaves MOTOR6V unflagged). `watch` names the pins worth caring about.
+    nothing else — read [ok] (B13). A pin holds when its net is a supply net or a ground, or a resistor on its net reaches
+    one. A supply net is one tscircuit flags as power or one in `supply_nets`, from the records (P2116): the rules
+    file's rails are not read, because the build writes every named net there, signal nets too. A ground is one
+    tscircuit flags or a name in GROUND_NETS. `watch` names the pins worth caring about. With `voltages` from the
+    records, a pin pulled up above the board's logic voltage fails too (`pull_up_voltages`): spark wires each watched
+    input to a GPIO, so the pull-up's voltage reaches the board.
     """
-    rail_ids = {net_id for net_id, net in netlist.nets.items()
-                if net.get("is_power") or net.get("is_ground") or net.get("name") in set(rails)}
+    held = netlist.power_nets(supply_nets) | {net_id for net_id, net in netlist.nets.items()
+                                              if net.get("is_ground") or net.get("name") in GROUND_NETS}
     failures = []
     for component_name, port_name in watch:
         if netlist.component(component_name) is None:
             continue
         nets = netlist.nets_of(component_name, port_name)
+        subject = "%s.%s" % (component_name, port_name)
         if not nets:
             failures.append(Failure(
-                "floating-input", "%s.%s" % (component_name, port_name),
+                "floating-input", subject,
                 "connects to nothing",
                 "an input left floating has no defined level; tie it, or say in the design why "
                 "it is deliberately open"))
-        elif not nets & rail_ids and not any(
-                (netlist.component(member) or {}).get("ftype") == "simple_resistor"
-                and {n for n, members in netlist.members.items() if any(m[0] == member for m in members)} & rail_ids
-                for net_id in nets for member, _ in netlist.members.get(net_id, [])):
+        elif not nets & held and not any(far & held for _, _, far in resistor_far_ends(netlist, nets)):
             joined = sorted({"%s.%s" % (owner, netlist.printed_name(owner, pad)) for net_id in nets
-                             for owner, pad in netlist.members.get(net_id, [])} - {"%s.%s" % (component_name, port_name)})
+                             for owner, pad in netlist.members.get(net_id, [])} - {subject})
             failures.append(Failure(
-                "floating-input", "%s.%s" % (component_name, port_name),
+                "floating-input", subject,
                 "joined to %s and no resistor to a rail" % (", ".join(joined) or "nothing else"),
                 "it has no defined level at reset or whenever its driver lets go; add a pull-up or "
                 "pull-down, or remove the rule if the part pulls it itself. If pins.py pulls it up "
                 "(P204), run init_project.py --force"))
+        elif voltages is not None:
+            failures += pull_up_voltages(netlist, subject, nets, supply_nets, voltages, "floating-input")[0]
     return failures
+
+
+def watched_pins(rules):
+    """The `must_not_float` pins less those the firmware pulls up (P204): their pull has no resistor to find."""
+    pulled = {tuple(pair) for pair in rules.get("pulled_by_firmware") or []}
+    return [tuple(pair) for pair in rules.get("must_not_float") or [] if tuple(pair) not in pulled]
 
 
 def run(circuit, rules, supply_nets=(), voltages=None):
@@ -270,9 +283,7 @@ def run(circuit, rules, supply_nets=(), voltages=None):
         failures += check_i2c_pullups(netlist, rules["i2c_buses"], supply_nets, voltages)
     pulled = {tuple(pair) for pair in rules.get("pulled_by_firmware") or []}
     if rules.get("must_not_float"):
-        failures += check_floating_inputs(  # a pin the firmware pulls up has no resistor to find (P204)
-            netlist, [tuple(pair) for pair in rules["must_not_float"] if tuple(pair) not in pulled],
-            rails=((rules.get("physics") or {}).get("rails") or {}).keys())
+        failures += check_floating_inputs(netlist, watched_pins(rules), supply_nets, voltages)
     # P204: the board's internal pull-up holds these, set by the firmware. A netlist cannot show that, only that the
     # pin reaches something at all.
     for component_name, port_name in sorted(pulled):

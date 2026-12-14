@@ -38,8 +38,8 @@
  {
   "file": "scripts/spark/checks/rules_check.py",
   "name": "a rule written before the firmware pulled the pin still fails it",
-  "find": "netlist, [tuple(pair) for pair in rules[\"must_not_float\"] if tuple(pair) not in pulled],",
-  "replace": "netlist, [tuple(pair) for pair in rules[\"must_not_float\"]],"
+  "find": "    return [tuple(pair) for pair in rules.get(\"must_not_float\") or [] if tuple(pair) not in pulled]",
+  "replace": "    return [tuple(pair) for pair in rules.get(\"must_not_float\") or []]"
  },
  {
   "file": "scripts/spark/breadboard/before_power.py",
