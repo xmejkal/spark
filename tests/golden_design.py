@@ -160,6 +160,8 @@ CASES = [
     # --- an ImpossibleError is problems here too, exit 1 (P671) ---
     Case("emit-board-problems-pin-taken.txt", "emit_board.py", [REQUIREMENTS], 1,
          signals({"name": "X", "pin": "A0"}, {"name": "Y", "pin": "A0"})),
+    Case("emit-board-problems-onboard-name.txt", "emit_board.py", [REQUIREMENTS], 1,  # the build reads the pin map's names (P2129)
+         signals({"name": "ONBOARD_LED", "pin": "A0"})),
     Case("emit-footprint-ok.json", "emit_footprint.py", ["--board", BOARD_ID, "--project", PROJECT, "-o", "fp.tsx",
                                                          "--json"], 0),
     Case("emit-footprint-could-not-run-no-footprint.txt", "emit_footprint.py", ["--board", BOARD_ID, "--project", PROJECT],

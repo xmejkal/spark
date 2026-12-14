@@ -1,0 +1,14 @@
+[
+ {
+  "file": "scripts/spark/design/board_emitter.py",
+  "name": "the build reads no pin map, so a signal named like the board's part passes (the P2129 test, the nine-code test)",
+  "find": "        pin_assigner.pin_module_of_design(design, assignments, design.path.name)",
+  "replace": "        pass"
+ },
+ {
+  "file": "scripts/spark/design/pin_assignment.py",
+  "name": "assign_pins checks the names only with --emit-pins (the nine-code test)",
+  "find": "            module = pin_module_of_design(loaded, pin_map.assignments, Path(requirements).name)",
+  "replace": "            module = pin_module_of_design(loaded, pin_map.assignments, Path(requirements).name) if emit_pins else None"
+ }
+]

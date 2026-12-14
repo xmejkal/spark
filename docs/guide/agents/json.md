@@ -133,7 +133,7 @@ Each script's top-level keys, as `tests/test_json_contracts.py` pins them (the t
 | `check_physics.py` | `design`, `findings`, `status`, `tool`; a refusal: `reason`, `status`, `tool` |
 | `check_footprints.py` | `findings`, `status`, `tool`; a refusal: `message`, `status`, `tool`, `code` (P688) |
 | `compare_design.py` | `checked`, `design`, `problems`, `status`, `tool`. A missing circuit or rules file gives only `tool`, `status`, `reason` and `fix`. A rules file that cannot be read or is refused, or a circuit that is not JSON, gives `reason` and no `fix` |
-| `assign_pins.py` | `assignments`, `board`, `free`, `tool`, `unverified` (op `assign-pins`, P1436). **No `status`:** read its exit code. A refusal (1: no pin can take a signal; 2: the design cannot be loaded) prints the envelope instead, with the Finding's `code` |
+| `assign_pins.py` | `assignments`, `board`, `free`, `tool`, `unverified` (op `assign-pins`, P1436). **No `status`:** read its exit code. A refusal (1: no pin can take a signal, or a signal's name cannot go in the pin map; 2: the design cannot be loaded) prints the envelope instead, with the Finding's `code` |
 | `check_vendor_pins.py` | **a bare list**, one entry per board file ([its keys](#check_vendor_pinspy)) |
 | `emit_footprint.py` | `check`, `message`, `status` |
 | `check_firmware.py` | the envelope, as `parts.py`'s, with `data.imports`, `data.modules` and `data.tests` ([more](#check_firmwarepy)) |
@@ -181,7 +181,7 @@ Each script's top-level keys, as `tests/test_json_contracts.py` pins them (the t
     `emit_board.py` and the build stop at the footprint stage for it, before the schematic.
   - A fault in the requirements file is said first, under `schematic`, in `emit_board.py`'s order ([P407](https://github.com/xmejkal/spark/issues/532)): two parts of one name is a `[????] schematic` stage, exit 2.
     Pins that cannot be placed (`unknown_bus`, `not_a_bus_line`, `bus_line_not_on_board`, `unknown_need`, `no_such_pin`, `named_pin_unsuitable`,
-    `pin_taken`, `no_pin_left`) are a `problems` stage, `[!!  ]`, exit 1, from `assign_pins.py` and `emit_board.py` too (P671); `signal_name_unusable` is exit 1 from `assign_pins.py --emit-pins` only.
+    `pin_taken`, `no_pin_left`), and a signal name the pin map cannot hold (`signal_name_unusable`), are a `problems` stage, `[!!  ]`, exit 1, from `assign_pins.py` and `emit_board.py` too (P671, P2129).
   - A requirements file whose `signals` or `parts` is no list, or whose `pin` is no non-empty string, is refused the same
     way, under `requirements`, naming the file and the field (`car.json: signals[0].pin is a list; write a pin name …`,
     [P438](https://github.com/xmejkal/spark/issues/583)). A `.spark/rules.json` that is a folder is refused under `schematic`.

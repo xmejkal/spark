@@ -21,7 +21,7 @@ from spark.core.outside import build_bare_outside_world  # noqa: E402
 from spark.design.pin_assignment import AssignPins  # noqa: E402
 
 #: What `--help` says after the Operation's text: its exit codes.
-EPILOG = "Exit codes: 0 placed. 1 no pin can take a signal (nothing is placed). 2 the design could not be loaded, or the run crashed."
+EPILOG = "Exit codes: 0 placed. 1 no pin can take a signal, or a signal's name cannot go in the pin map (nothing is placed). 2 the design could not be loaded, or the run crashed."
 
 
 def main(argv=None):
