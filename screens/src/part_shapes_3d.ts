@@ -96,7 +96,7 @@ export function button(s: Lengths): Group {
   return g;
 }
 
-const middle = (pins: [number, number][]): [number, number] => [
+export const middle = (pins: [number, number][]): [number, number] => [
   pins.reduce((sum, p) => sum + p[0], 0) / pins.length,
   pins.reduce((sum, p) => sum + p[1], 0) / pins.length,
 ];
@@ -105,7 +105,7 @@ const middle = (pins: [number, number][]): [number, number] => [
 // except the button's: a square body and a round plunger, so it stands square to the board's grid (from its first pin to its last is a diagonal).
 export function shapeOf(part: Part3d): Group | null {
   const look: Look3d | null = part.look;
-  if (!look) return null;
+  if (!look || look.kind === "stored") return null; // a kept model is not a shape: model_3d.ts places it, late
   const [first, last] = [part.pins[0], part.pins[part.pins.length - 1]];
   let shape: Group;
   let turn = Math.atan2(-(last[1] - first[1]), last[0] - first[0]);

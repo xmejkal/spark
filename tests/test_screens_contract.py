@@ -45,6 +45,11 @@ APP = SCREENS / "app"
 REBUILD = "bun screens/build_app.ts"
 #: What the bundle may not hold: a source, a link, an import, or a url() that is not a fragment of the same document (`url(#id)`).
 OUTSIDE_ADDRESS = re.compile(r"\bsrc\s*=|\bhref\s*=|@import|url\((?!#)")
+#: The one `src=` that the bundle holds on purpose (P2037 PR 2b-2): three's ImageLoader (`image.src = url`), which GLTFLoader brings for a model's textures and
+#: which three's loader cannot be built without. It never runs: `kept_model` refuses a model with an `images` or a `uri` entry, so a kept file holds no
+#: picture, and the viewer parses bytes it was given (`parseAsync(bytes, "")`), never a url. Matched by its shape (names are minified), exactly once;
+#: every other `src=` still fails the guard.
+THREE_IMAGE_LOADER = re.compile(r"\w+\.manager\.itemStart\(\w+\),\w+\.src=\w+,\w+\}")
 #: P1887's budget for viewer.html, with three in it (docs/discovery/2026-12-11-p1887-app-3d/finding.md).
 VIEWER_MAX_BYTES = 1_500_000
 #: The XML namespace names that three's code holds as string literals: names, never fetched. Only these, exactly, between quotes (P1889).
@@ -262,6 +267,15 @@ class TheAppBundleIsCurrentTest(unittest.TestCase):
             with self.subTest(outside):
                 self.assertTrue(OUTSIDE_ADDRESS.findall(outside), outside)
 
+    def test_only_three_s_image_loader_may_set_a_src(self):
+        """P2037 PR 2b-2: the one allowed `src=` is three's own, by its shape; any other, or one beside it, still fails the guard."""
+        loader = "a.manager.itemStart(e),o.src=e,o}"
+        self.assertTrue(THREE_IMAGE_LOADER.search("x;" + loader))
+        self.assertEqual(OUTSIDE_ADDRESS.findall(THREE_IMAGE_LOADER.sub("", "x;" + loader)), [])
+        for other in ("img.src=u", "a.manager.itemStart(e),o.src=e;o.href=x"):
+            with self.subTest(other):
+                self.assertTrue(OUTSIDE_ADDRESS.findall(THREE_IMAGE_LOADER.sub("", other)), other)
+
     def test_the_bundle_fits_the_app_s_budget(self):
         """P1887's budget for the one file the App loads, with three in it."""
         self.assertLessEqual((APP / "viewer.html").stat().st_size, VIEWER_MAX_BYTES)
@@ -282,6 +296,8 @@ class TheAppBundleIsCurrentTest(unittest.TestCase):
 
     def test_the_bundle_has_no_outside_address(self):
         html = (APP / "viewer.html").read_text()
+        self.assertEqual(len(THREE_IMAGE_LOADER.findall(html)), 1)  # three's ImageLoader, once: see THREE_IMAGE_LOADER
+        html = THREE_IMAGE_LOADER.sub("", html)
         self.assertEqual(OUTSIDE_ADDRESS.findall(html), [])
         self.assertEqual(re.findall(r"https?://", without_namespace_names(html)), [])
         self.assertIn("<script>", html)

@@ -198,17 +198,71 @@ describe("wireSwitch3d", () => {
   });
 });
 
-describe("a part with a model that this screen does not load lies flat and says so (P2037 PR 2b-1)", () => {
+describe("a part with a model that this screen does not show lies flat and says so (P2037 PR 2b-1, 2b-2)", () => {
   const model = fixture("button-light-model");
+  const name = board3dOf(model)!.parts.find((part) => part.id === "board")!.name;
+  // a renderer that keeps the `failed` callback that the switch gives its show, as the viewer calls it for a model that did not load
+  const failing = () => {
+    const { renderer } = fake();
+    const heard: { failed: (id: string) => void } = { failed: () => {} };
+    return { heard, renderer: { ...renderer, show: async (_scene: Scene, failed?: (id: string) => void) => void (heard.failed = failed ?? heard.failed) } };
+  };
 
-  test("the board's stored body has no look yet: flat_note names it, and its other notes (not verified, on the face) leave", () => {
+  test("a stored body has its look while its model loads: flat_note names nothing, and the core's other notes (not verified, on the face) stay", () => {
     const parts = shell();
     wire(parts, model, null, fake().renderer);
-    const name = board3dOf(model)!.parts.find((part) => part.id === "board")!.name;
     expect(model.body_notes!.map((note) => note.words).join(" ")).toContain("not verified");
+    expect(parts.caption.textContent).not.toContain(model.flat_note!.replace("{parts}", name));
+    expect(parts.caption.textContent).toContain("not verified");
+  });
+
+  test("a model that failed to load is named in flat_note, and its other notes leave", async () => {
+    const parts = shell();
+    const { heard, renderer } = failing();
+    wire(parts, model, null, renderer);
+    await press(parts.on);
+    heard.failed("board");
+    await settle();
     expect(parts.caption.textContent).toContain(model.flat_note!.replace("{parts}", name));
     expect(parts.caption.textContent).not.toContain("not verified");
     expect(parts.caption.textContent).not.toContain("header height");
+  });
+
+  test("a failure of a part that the scene does not hold changes nothing, and the known part is named", async () => {
+    const parts = shell();
+    const { heard, renderer } = failing();
+    wire(parts, model, null, renderer);
+    await press(parts.on);
+    const before = parts.caption.textContent;
+    heard.failed("nothing");
+    await settle();
+    expect(parts.caption.textContent).toBe(before);
+    expect(parts.caption.textContent).not.toContain(model.flat_note!.replace("{parts}", name)); // an id check that clears every look would name the board here
+    heard.failed("board"); // the pair: the known part is named
+    await settle();
+    expect(parts.caption.textContent).toContain(model.flat_note!.replace("{parts}", name));
+  });
+
+  test("a failure of one show is not the next show's: fail, back to 2D, 3D again with a good load, and flat_note names nothing", async () => {
+    const parts = shell();
+    const { renderer } = fake();
+    let good = false;
+    wire(parts, model, null, { ...renderer, show: async (_scene: Scene, failed?: (id: string) => void) => void (good || failed?.("board")) });
+    await press(parts.on);
+    expect(parts.caption.textContent).toContain(model.flat_note!.replace("{parts}", name));
+    await press(parts.back);
+    good = true;
+    await press(parts.on);
+    expect(parts.caption.textContent).not.toContain(model.flat_note!.replace("{parts}", name));
+  });
+
+  test("a renderer that tells failed before its show returns (a host with no runner) still gives the flat_note caption", async () => {
+    const parts = shell();
+    const { renderer } = fake();
+    wire(parts, model, null, { ...renderer, show: async (_scene: Scene, failed?: (id: string) => void) => void failed?.("board") });
+    await press(parts.on);
+    expect(parts.caption.textContent).toContain(model.flat_note!.replace("{parts}", name));
+    expect(parts.caption.textContent).not.toContain("not verified");
   });
 
   test("a part whose family gave it a look is not named in flat_note", () => {

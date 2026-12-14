@@ -164,7 +164,7 @@ class TheStoredBodyTest(unittest.TestCase):
     def test_a_valid_block_gives_the_stored_body_with_its_facts(self):
         body = self.body()
         self.assertEqual((body["made_by"], body["declines"]), ("stored", []))
-        self.assertEqual(body["model"], {"sha256": hashlib.sha256(self.data).hexdigest(), "bytes": len(self.data), "triangles": 12,
+        self.assertEqual(body["model"], {"part_id": "xiao", "sha256": hashlib.sha256(self.data).hexdigest(), "bytes": len(self.data), "triangles": 12,
                                          "box_mm": {"lo": [-8.89, 0.0, -11.90], "hi": [8.89, 4.84, 10.41]}})
         self.assertEqual(body["seat"], {"turn_deg": 0, "lift_mm": 0})
         self.assertEqual(body["not_verified"], [{"name": "thickness_mm", "words": "board thickness", "value": 1.6, "origin": "a guess"}])

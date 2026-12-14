@@ -41,9 +41,9 @@ applyPageWords(document); // P1730: the page's words on the `--web` page, the Ap
 bridge.onError = (e) => console.warn("spark-viewer:", e.message);
 let sized = false;
 const sink = new HostContextSink(bridge);
-// What the App may run: the two reads and the writes the server lists for an App (`APP_WRITES` in servers/mcp/spark_mcp/calls.py; a test keeps both in step). Each of
+// What the App may run: the two reads, the kept model of a part (P2037 PR 2b-2: only the `--web` page serves it; Claude Desktop's host has no such tool and refuses it, so the part lies flat) and the writes the server lists for an App (`APP_WRITES` in servers/mcp/spark_mcp/calls.py; a test keeps both in step). Each of
 // them is run only by a press that is the person's yes (Keep, P1577; Undo and Redo, P1629).
-const APP_RUNS = ["edit-layout-preview", "show-layout", "edit-layout", "undo-layout-edit", "redo-layout-edit"];
+const APP_RUNS = ["edit-layout-preview", "show-layout", "edit-layout", "undo-layout-edit", "redo-layout-edit", "show-model-base64"];
 const runner = new McpHostRunner(bridge, APP_RUNS); // reads the bridge's capabilities when asked: false until connect has the host's answer
 // A show-layout App asks again whether its layout is current (P1579): focus, visible and every 30 s. A new scene is drawn on the step the person is at.
 const revalidator = new SceneRevalidator(runner, (envelope) => drawer.draw({ structuredContent: envelope }, true), (words) => drawer.refusal(words));

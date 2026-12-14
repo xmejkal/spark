@@ -21,13 +21,21 @@ export interface Part {
   family?: Family; // P1889: the family the 2D picture draws it by; a part with none has no key
   body?: Body; // P2037: the 3D body the core picked (a breadboard part's); a perfboard part has none
 }
+export interface ModelBox {
+  lo: number[]; // mm, x y z, the model's own frame
+  hi: number[];
+}
+export interface Seat {
+  turn_deg: number; // degrees about the board's up axis, as the core says
+  lift_mm: number; // mm above the board's face
+}
 // Which maker gave a part its 3D body (P2037): `made_by` null means it lies flat, and each decline says why, with the fields it lacked.
 export interface Body {
   made_by: string | null;
   declines: { maker: string; reason: string; missing: string[] }[];
   // P2037 PR 2: a `stored` body's facts: its file (by sha256; never a path or bytes), where it sits, and what nobody verified
-  model?: { sha256: string; bytes: number; triangles: number; box_mm: unknown };
-  seat?: { turn_deg: number; lift_mm: number };
+  model?: { part_id: string; sha256: string; bytes: number; triangles: number; box_mm: ModelBox };
+  seat?: Seat;
   not_verified?: { name: string; words: string; value: unknown; origin: string }[];
 }
 // The words of the parts that lie flat (P2037): `words` holds `{parts}` once, for the sheet's names of the parts shown at the step.

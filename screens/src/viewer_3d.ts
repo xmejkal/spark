@@ -1,6 +1,6 @@
 // The 3D view's three.js renderer (P1889): the board as one flat plane that carries the scene's own picture, wires included (the plate), and, on a
-// board whose record gives a thickness and an outline (P1892), a slab of them under the plate's crop; no size of a wire is in the scene yet (P1891). One unit is one mm; x runs along the sheet, z down it, y up. Nothing is fetched and nothing loads:
-// the plate is the scene's SVG, drawn into a canvas. `buildBoard` needs no WebGL (a bun test runs it); the renderer and the plate are
+// board whose record gives a thickness and an outline (P1892), a slab of them under the plate's crop; no size of a wire is in the scene yet (P1891). One unit is one mm; x runs along the sheet, z down it, y up. The only thing fetched
+// is a kept model, late (P2037 PR 2b-2, model_3d.ts): its part lies flat in the plate until the model arrives, and stays flat if it does not. The plate is the scene's SVG, drawn into a canvas. `buildBoard` needs no WebGL (a bun test runs it); the renderer and the plate are
 // checked in Chrome, as viewer.ts's mount is.
 import {
   BoxGeometry, CanvasTexture, Color, DirectionalLight, Group, HemisphereLight, type Intersection, Mesh, MeshStandardMaterial, type Object3D, PerspectiveCamera,
@@ -8,7 +8,8 @@ import {
 } from "three";
 import { OutlinePass } from "three/examples/jsm/postprocessing/OutlinePass.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { type Board3d, board3dOf, flatPartAt, type Step3d } from "./board_3d";
+import { type Board3d, board3dOf, flatPartAt, type Part3d, type Step3d } from "./board_3d";
+import { arrived, type ModelLoad } from "./model_3d";
 import { shapeOf } from "./part_shapes_3d";
 import type { Scene } from "./scene";
 import { RING, VEIL, VEIL_OPACITY } from "./step_veil";
@@ -44,7 +45,7 @@ export interface View3d {
   dim?: boolean; // false in the Whole board view (P1949): no mix toward the veil; true or absent: as before
 }
 export interface Renderer3d {
-  show(scene: Scene): Promise<void>; // builds the meshes and keeps the camera for the same board size; draws no plate, which step() does
+  show(scene: Scene, failed?: (id: string) => void): Promise<void>; // builds the meshes and keeps the camera for the same board size; draws no plate, which step() does. `failed` hears a part whose kept model did not load (it lies flat)
   step(view: View3d): Promise<void>; // the plate and the lit meshes of one step; the camera stays
   turn(degrees: number): void;
   fromAbove(): void;
@@ -191,7 +192,8 @@ export class ThreeBoardRenderer implements Renderer3d {
   private readonly raycaster = new Raycaster();
   private size: [number, number] | null = null; // the board's size in mm: a show of the same size keeps the camera
   private box: number[] = [0, 0, 1, 1]; // the scene's view_box: the plate's size
-  private shaped: string[] = []; // the parts drawn as shapes, which the plate leaves out
+  private shaped: string[] = []; // the parts drawn as shapes or as a model, which the plate leaves out
+  private lastView: View3d | null = null; // the step that a late model redraws
   private readonly outline: OutlinePass;
   private shown = 0; // the number of the newest show, step or clear: an older plate that ends after it is dropped
   private held = false; // a pointer is down on the canvas
@@ -232,7 +234,7 @@ export class ThreeBoardRenderer implements Renderer3d {
     new ResizeObserver(() => this.fit()).observe(holder);
   }
 
-  async show(scene: Scene): Promise<void> {
+  async show(scene: Scene, failed: (id: string) => void = () => {}, models?: ModelLoad): Promise<void> {
     const board = board3dOf(scene);
     if (!board) throw new Error("The 3D view draws a breadboard only.");
     this.shown++;
@@ -240,11 +242,11 @@ export class ThreeBoardRenderer implements Renderer3d {
     const same = this.size !== null && this.size[0] === w && this.size[1] === d; // an Undo or a redraw: the person's look stays
     this.remove();
     this.box = scene.view_box ?? this.box;
-    this.shaped = board.parts.filter((part) => part.look).map((part) => part.id);
-    this.board3d = board;
-    this.board = buildBoard(board, null);
-    this.board.add(buildParts(board));
-    this.world.add(this.board);
+    this.shaped = board.parts.filter((part) => part.look && part.look.kind !== "stored").map((part) => part.id);
+    this.board3d = { ...board, parts: board.parts.map((part) => (part.look?.kind === "stored" ? { ...part, look: null } : part)) }; // a model not here yet is a flat part to pick
+    const built = (this.board = buildBoard(board, null));
+    built.add(buildParts(board));
+    this.world.add(built);
     this.size = [w, d];
     const sun = this.world.children.find((child): child is DirectionalLight => child instanceof DirectionalLight);
     if (sun) Object.assign(sun.shadow.camera, { left: -w, right: w, top: d, bottom: -d });
@@ -255,10 +257,26 @@ export class ThreeBoardRenderer implements Renderer3d {
       this.controls.saveState();
     }
     this.fit();
+    for (const part of board.parts) if (part.look?.kind === "stored") void this.addBody(built, part, models, failed);
+  }
+
+  // A kept model, late: the part's meshes join the board and the plate is drawn again without its picture. No show, no fit and no camera move. A board that was rebuilt or cleared meanwhile drops it.
+  private async addBody(built: Group, part: Part3d, models: ModelLoad | undefined, failed: (id: string) => void): Promise<void> {
+    const body = await models?.(part).catch(() => null);
+    const next = arrived({ board: this.board, shaped: this.shaped, board3d: this.board3d }, built, part);
+    if (!next) return;
+    if (!body) return failed(part.id);
+    body.userData.part = part.id;
+    built.add(body);
+    this.shaped = next.shaped;
+    this.board3d = next.board3d;
+    if (this.lastView) await this.step(this.lastView).catch(() => {}); // shortcut: a plate that fails here keeps the old one; the next step draws it again
+    else this.draw();
   }
 
   // The plate and the lit meshes of one step; the camera stays. A newer step, show or clear wins over an older plate that ends later.
   async step(view: View3d): Promise<void> {
+    this.lastView = view; // a late model draws this step again
     const board = this.board;
     if (!board) return;
     const mine = ++this.shown;
@@ -337,6 +355,7 @@ export class ThreeBoardRenderer implements Renderer3d {
         material.dispose();
       }
     });
+    this.lastView = null;
     this.board = null;
     this.outline.selectedObjects = [];
     this.size = null;
