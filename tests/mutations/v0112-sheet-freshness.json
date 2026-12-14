@@ -46,5 +46,11 @@
   "name": "P1980/P1857: tests/build_view.test.ts: the asking button says the yes word",
   "find": "words.yes ?? \"Yes\", \"buildRun\"",
   "replace": "words.buildRun ?? \"Build\", \"buildRun\""
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1980: tests/tool_screen.test.ts: a refused read still shows its next step as a button",
+  "find": "} else if (state.refusal !== null && state.partial) stepsList",
+  "replace": "} else if (false) stepsList"
  }
 ]

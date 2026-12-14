@@ -1,7 +1,7 @@
 # v0.11.2: the layout view says when the sheet is out of date (P1980 #2816, P1857 #2661): rows
 
 Cards: [P1980 #2816](https://github.com/xmejkal/spark/issues/2816), [P1857 #2661](https://github.com/xmejkal/spark/issues/2661). The plan
-and its Council are the store's `plans/v0112-sheet-freshness.md`. The mutation table is `tests/mutations/v0112-sheet-freshness.json` (8 rows).
+and its Council are the store's `plans/v0112-sheet-freshness.md`. The mutation table is `tests/mutations/v0112-sheet-freshness.json` (9 rows).
 
 | # | claim | source | status | evidence / where it went |
 | --- | --- | --- | --- | --- |
@@ -13,3 +13,4 @@ and its Council are the store's `plans/v0112-sheet-freshness.md`. The mutation t
 | 6 | the build's asking button says `words.yes` | plan, step 5 | acted | `build_view.test.ts`; mutation row 8 |
 | 7 | `WebBridge.handler` and `inputHandler` are no longer called on the web page (the Bridge interface still asks for them) | review of my own diff | raised | a card if the interface is narrowed; left because McpAppBridge uses them |
 | 8 | the page might show a refusal twice (the drawer's strip and the journey's findings) | plan, risks | raised | checked in Chrome before the PR; see the PR body |
+| 9 | the Chrome check found that a refused show-layout drew the refusal's words but not the build step (pressable on `--web`, but `paintScreen` drew steps only of an ok answer) | Chrome check | acted | `paintScreen` draws the refused answer's steps; `tool_screen.test.ts`; mutation row 9 |

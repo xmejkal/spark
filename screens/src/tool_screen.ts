@@ -3,7 +3,7 @@
 // (`readOnlyHint`) runs; a write whose `<name>-preview` is listed runs its preview, and Keep runs the write with the same values; any
 // other write shows the yes card first. A tool that an App draws (`_meta.ui.resourceUri`) hands its answer to the board as well. A
 // next step whose `op` is listed opens that tool's screen. `ToolScreen` holds the state, with no DOM; `paintScreen` draws it.
-import { viewOf, type EnvelopeView } from "./envelope_view";
+import { viewOf, type EnvelopeView, type StepView } from "./envelope_view";
 import { isRefusedMove } from "./envelope";
 import { fingerprintOf, keepValues, refusalLines, STALE_CODES, withRefusal, writeOutcome } from "./keep";
 import type { ToolResult } from "./mcp_app_bridge";
@@ -434,8 +434,14 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
       keep.addEventListener("click", () => void screen.keep());
       root.append(keep);
     }
+    stepsList(answer.steps);
+    const data = el("dl", undefined, "data");
+    for (const row of answer.data) data.append(el("dt", row.key), el("dd", row.text));
+    if (answer.data.length > 0) root.append(data);
+  } else if (state.refusal !== null && state.partial) stepsList(state.partial.steps); // P1980: a refused read still offers its next step (the build), as a button
+  function stepsList(list: readonly StepView[]): void {
     const steps = el("ul", undefined, stepsClass);
-    for (const step of answer.steps) {
+    for (const step of list) {
       const item = el("li");
       if (screen.mode.viewlessSteps === "card" && step.button && !screen.hasOwnView(step.op)) item.append(lineCard(elFor(doc), words, step)); // A4 of P1732: a step with no view of its own is a line card
       else if (step.button) {
@@ -448,10 +454,7 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
       } else item.append(el("span", step.why), el("span", words.noLine ?? "", "no-line"));
       steps.append(item);
     }
-    if (answer.steps.length > 0) root.append(steps);
-    const data = el("dl", undefined, "data");
-    for (const row of answer.data) data.append(el("dt", row.key), el("dd", row.text));
-    if (answer.data.length > 0) root.append(data);
+    if (list.length > 0) root.append(steps);
   }
 }
 
