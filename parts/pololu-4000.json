@@ -5,7 +5,7 @@
   "short_name": "400-point breadboard",
   "kind": "breadboard",
   "//pin_order": "A breadboard has no pins. It is a board of holes, so it has no pinout and no pin order.",
-  "//": "Pololu's item 4000, trimmed to what spark reads today: the body's outline and its thickness, from Pololu's dimension drawing (P1892 #2709). spark draws Wokwi's half breadboard at this size (data/breadboards.json `records`): it stands for the board, and the PO's own board is not measured. The strip, the gaps, the mounting holes, the channel and the rail places are on the drawing too, and are left out until something reads them. The file named under `documents` is not shipped.",
+  "//": "Pololu's item 4000, trimmed to what spark reads today: the body's outline and its thickness, from Pololu's dimension drawing (P1892 #2709). spark draws Wokwi's half breadboard at this size (data/breadboards.json `records`): it stands for the board, and the PO's own board is not measured. The PO's answer of 2026-12-13 on #2935: \"lets say so, just go for a general looking one\". The channel, the holes' mouths and the corners are in `facts` for the 3D view's relief (P2037 PR 7), each cited, scaled from the drawing or a guess (`BreadboardRelief`, scripts/spark/breadboard/breadboard_relief.py). The strip, the gaps, the mounting holes and the rail places are on the drawing too, and are left out until something reads them. The file named under `documents` is not shipped.",
   "vendor": "pololu",
   "sku": "4000",
   "sources": [
@@ -31,8 +31,88 @@
       "document": "pololu-4000-drawing",
       "at": "page 1, the side and end views"
     },
-    "note": "'82.1 [3.23]' in the side view and '53.0 [2.09]' in the end view: the body, without the pad, the pegs and the keys (the pegs' 1.6 [0.06] and the dovetail keys stick out of it). spark draws Wokwi's half breadboard at this size; the PO's own board is not measured.",
+    "note": "'82.1 [3.23]' in the side view and '53.0 [2.09]' in the end view: the body, without the pad, the pegs and the keys (the pegs' 1.6 [0.06] and the dovetail keys stick out of it). spark draws Wokwi's half breadboard at this size; the PO's own board is not measured. The PO's answer of 2026-12-13 on #2935: \"lets say so, just go for a general looking one\".",
     "why_it_matters": "the size of the board the sheet and the 3D view draw"
+  },
+  "facts": {
+    "channel_width_mm": {
+      "value": 2.2,
+      "verified": true,
+      "source": "https://www.pololu.com/file/0J1701/pololu-400pt-breadboard-dimensions.pdf",
+      "cites": {
+        "document": "pololu-4000-drawing",
+        "at": "page 1, the end view"
+      },
+      "note": "'2.2 [0.09]' in the end view: the channel's width below its flared mouth."
+    },
+    "channel_depth_mm": {
+      "value": 3.0,
+      "verified": true,
+      "source": "https://www.pololu.com/file/0J1701/pololu-400pt-breadboard-dimensions.pdf",
+      "cites": {
+        "document": "pololu-4000-drawing",
+        "at": "page 1, the end view"
+      },
+      "note": "'3.0 [0.12]' in the end view: how deep the channel is cut from the face."
+    },
+    "channel_mouth_mm": {
+      "value": 3.2,
+      "verified": false,
+      "source": "https://www.pololu.com/file/0J1701/pololu-400pt-breadboard-dimensions.pdf, measured on the drawing (no number is printed)",
+      "cites": {
+        "document": "pololu-4000-drawing",
+        "at": "page 1, the top view: the channel's outer lines"
+      },
+      "note": "The channel's outer lines are 38 px apart at 11.8 px per mm on the 1:1 drawing; the end view's walls flare at the face.",
+      "why_it_matters": "how wide the channel looks at the face of the 3D board"
+    },
+    "hole_mouth_mm": {
+      "value": 2.1,
+      "verified": false,
+      "source": "https://www.pololu.com/file/0J1701/pololu-400pt-breadboard-dimensions.pdf, measured on the drawing (no number is printed)",
+      "cites": {
+        "document": "pololu-4000-drawing",
+        "at": "page 1, the top view: a tie point's square"
+      },
+      "note": "A tie point's square on the 1:1 drawing, measured on the view; no number is printed.",
+      "why_it_matters": "how big the holes look at the face of the 3D board"
+    },
+    "hole_inside_mm": {
+      "value": 0.93,
+      "verified": false,
+      "source": "https://www.pololu.com/file/0J1701/pololu-400pt-breadboard-dimensions.pdf, measured on the drawing (no number is printed)",
+      "cites": {
+        "document": "pololu-4000-drawing",
+        "at": "page 1, the top view: the same square's inner line"
+      },
+      "note": "The inner line of the same square, measured on the view; no number is printed.",
+      "why_it_matters": "how narrow the hole is below its mouth in the 3D board"
+    },
+    "corner_radius_mm": {
+      "value": 0,
+      "verified": false,
+      "source": "https://www.pololu.com/file/0J1701/pololu-400pt-breadboard-dimensions.pdf, measured on the drawing (no number is printed)",
+      "cites": {
+        "document": "pololu-4000-drawing",
+        "at": "page 1, the top view and the picture"
+      },
+      "note": "The corners are square in the top view and the picture; no radius is printed.",
+      "why_it_matters": "whether the 3D board has round corners"
+    },
+    "hole_depth_mm": {
+      "value": 3.0,
+      "verified": false,
+      "source": "a guess: the design mock's well, for a general looking board; the PO, 2026-12-13: lets say so, just go for a general looking one",
+      "note": "The drawing shows no hole depth.",
+      "why_it_matters": "how deep the holes look in the 3D board"
+    },
+    "hole_funnel_mm": {
+      "value": 0.4,
+      "verified": false,
+      "source": "a guess: the design mock's chamfer, for a general looking board; the PO, 2026-12-13: lets say so, just go for a general looking one",
+      "note": "The drawing shows no funnel at the hole.",
+      "why_it_matters": "how the holes' mouths slope in the 3D board"
+    }
   },
   "physical": {
     "thickness_mm": 8.3
