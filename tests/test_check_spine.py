@@ -1993,6 +1993,40 @@ class ABrokenTraceIsNamedTest(unittest.TestCase):
         self.assertLess(len(detail), 400)
 
 
+class ASignalNamedLikeTheBoardsOwnPartStopsTheBuildTest(unittest.TestCase):
+    """
+    P2129 (#3019): a part named "onboard" gives the signal ONBOARD_BUTTON, a name pins.py gives the board's own button.
+    The build placed it, built, said ok and wrote no pins.py. It stops at the schematic stage with signal_name_unusable,
+    exit 1, and the flow says no built board. The build is button-light's kept circuit, by a fake tsci in node_modules.
+    """
+    FIXTURE = ROOT / "tests" / "data" / "breadboard" / "button-light"
+
+    def test_the_build_exits_1_with_the_code_and_the_flow_says_no_build(self):
+        import flow
+        from golden_design import BUILD_TRACES
+        root = Path(tempfile.mkdtemp())
+        (root / ".spark").mkdir()
+        circuit = json.loads((self.FIXTURE / "dist" / "board" / "circuit.json").read_text()) + BUILD_TRACES
+        fake_tsci(root, "true", circuit, binary=root / "node_modules" / ".bin" / "tsci")
+        requirements = root / "requirements.json"
+        requirements.write_text(json.dumps({"board": "firebeetle2-esp32s3",
+                                            "parts": [{"part": "tactile-button", "name": "onboard"}, "led-red-5mm"]}))
+        shown = io.StringIO()
+        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+                code = check_spine.main([str(requirements), "--keep", str(root)])
+            with contextlib.redirect_stdout(shown), contextlib.redirect_stderr(io.StringIO()):
+                flow.main(["show", "--project", str(root)])
+        record = json.loads((root / ".spark" / "build.json").read_text())
+        schematic = next(stage for stage in record["stages"] if stage["name"] == "schematic")
+        self.assertEqual((code, record["status"], schematic["status"], schematic.get("code")),
+                         (1, "problems", "problems", "signal_name_unusable"))
+        self.assertNotIn("build", [stage["name"] for stage in record["stages"]])
+        self.assertFalse((root / "firmware" / "pins.py").exists())
+        self.assertNotIn("\u2713 build", shown.getvalue())
+        self.assertIn("\u2717 build", shown.getvalue())
+
+
 class APourShortTsciReportsIsMeasuredTest(unittest.TestCase):
     """
     P957 (#1365): the e-paper project's S3 circuit, its pour 39 and its MOSI trace swapped for the walk's C6 ones

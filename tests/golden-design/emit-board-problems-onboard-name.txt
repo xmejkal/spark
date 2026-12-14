@@ -1,0 +1,2 @@
+--- stderr ---
+cannot emit a board: ONBOARD_LED is a name pins.py gives a signal and the board's own led: rename the signal, or the part whose name gives it

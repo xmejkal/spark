@@ -18,16 +18,10 @@
   "replace": "need[\"signal\"]: need[\"direction\"]"
  },
  {
-  "file": "scripts/spark/design/pin_assignment.py",
-  "name": "--emit-pins writes no direction",
-  "find": "loader.pulled_up(loaded.parts), loader.directions(loaded.parts))",
-  "replace": "loader.pulled_up(loaded.parts))"
- },
- {
   "file": "scripts/spark/design/pin_assigner.py",
-  "name": "a kept pins.py writes no direction",
-  "find": "loader.pulled_up(loaded.parts),\n                                      loader.directions(loaded.parts)),",
-  "replace": "loader.pulled_up(loaded.parts)),"
+  "name": "pins.py writes no direction (--emit-pins, a kept pins.py and the build share pin_module_of_design)",
+  "find": "loader.pulled_up(design.parts), loader.directions(design.parts))",
+  "replace": "loader.pulled_up(design.parts))"
  },
  {
   "file": "scripts/spark/build/project_setup.py",
