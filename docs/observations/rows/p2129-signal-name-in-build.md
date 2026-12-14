@@ -9,5 +9,5 @@ Card: [P2129 #3019](https://github.com/xmejkal/spark/issues/3019). The plan coun
 | 3 | `design.path` may not be a `Path` in `read_inputs` | plan writer (not checked) | rejected | `loader.load` builds the Design with `Path(path)` (loader.py:493), so `design.path.name` holds |
 | 4 | calling `pin_module` in the build may stop a build that passes today | plan refuter | rejected | `pin_module` over 277 board records and the 16 loadable requirements files: no crash and no refusal |
 | 5 | the two p377 direction rows lose their anchors | plan refuter | acted | one row on `pin_module_of_design`; `tools/mutate.py --anchors`: every anchor present, once |
-| 6 | a standalone breadboard sheet (`sheet.py:176`) reads `assign` only and still passes an `ONBOARD_` name | plan lens | dropped | the sheet is drawn from a built design, and the build now refuses the name first; the sheet writes no pins.py |
+| 6 | a standalone breadboard sheet (`sheet.py:176`) reads `assign` only and still passes an `ONBOARD_` name | plan lens | rejected | dropped: the sheet is drawn from a built design, and the build now refuses the name first; the sheet writes no pins.py |
 | 7 | "rename the signal" is wrong when the part's `name` makes the signal | plan writer, plan lens | acted | `onboard_lines` says "rename the signal, or the part whose name gives it"; the two goldens follow |

@@ -588,21 +588,13 @@ PinModuleResult = namedtuple("PinModuleResult", "module missing_facts")
 
 
 def pin_module_of_design(design, assignments, source):
-    """
-    The pin module's text for a loaded design (`loader.Design`) and its assignments, with the parts' pull-ups and directions.
-    Raises ImpossibleError when a signal's name cannot go in it. The build, `assign_pins.py` and `pin_module_for` call this one
-    function, so a name the pin map refuses stops each of them alike (P2129).
-    """
+    """The pin module for a loaded design: the build, assign_pins and `pin_module_for` call it, so a name it refuses stops each (P2129)."""
     return pin_module(design.board, assignments, source, loader.pulled_up(design.parts), loader.directions(design.parts))
 
 
 def pin_module_for(requirements):
-    """
-    A PinModuleResult: the pin module `--emit-pins` writes for a requirements file path (`pin_module_of_design` takes a
-    loaded design), with the project and board resolved as the command resolves them (P196: the build keeps it beside the
-    board), and what the board record lacks that a stage needs (P464). Raises DesignError or ImpossibleError, each saying why.
-    """
+    """A PinModuleResult for a requirements file path, resolved as `--emit-pins` resolves it (P196), and what the board record
+    lacks that a stage needs (P464). Raises DesignError or ImpossibleError, each saying why."""
     loaded = loader.load(requirements, None, None)
     assignments, _ = assign(loaded.board, loaded.signals)
-    return PinModuleResult(pin_module_of_design(loaded, assignments, Path(requirements).name),
-                           missing_facts.list_missing_facts(loaded.board))
+    return PinModuleResult(pin_module_of_design(loaded, assignments, Path(requirements).name), missing_facts.list_missing_facts(loaded.board))
