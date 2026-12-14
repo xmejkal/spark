@@ -304,6 +304,7 @@ class TheSelectionThatIsNotTheProjectsBoardIsSaidTest(unittest.TestCase):
         """A project whose requirements.json is `requirements` (None: no file) and whose boards/active.json holds
         `selection` (None: no file)."""
         root = a_project()
+        (root / "dist" / "board" / "circuit.json").unlink()  # these tests are about the board selection; a bare circuit beside requirements.json is a build that was never recorded (P2133)
         if requirements is not None:
             (root / "requirements.json").write_text(requirements)
         if selection is not None:

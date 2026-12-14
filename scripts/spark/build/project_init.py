@@ -16,14 +16,14 @@ from pathlib import Path
 
 from spark.build import ai_files, build_codes, ignore_list
 from spark.build.project_refusals import NOTHING_TO_DO, board_differs, boards_offered, why_board_refused, why_project_refused
-from spark.build.project_setup import PROJECT_TEMPLATE, answers_in, design_in, find_circuit, nets_in, package_file, rules_for, unanswered_fields, write, write_brief
+from spark.build.project_setup import PROJECT_TEMPLATE, answers_in, design_in, find_circuit, nets_in, package_file, rules_for, stale_unseeded, unanswered_fields, write, write_brief
 from spark.core.errors import SparkError, refusal_line
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, RUNS, WRITES, Argument, Operation
 from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
 from spark.core.replies import EITHER, VALUE, Question, RepliesStore, needs_reply_findings
 from spark.core.privacy import PastedLine
 from spark.core.result import Finding, NextStep, OperationResult, Refusal
-from spark.design import footprint_emitter
+from spark.design import built_circuit, footprint_emitter
 from spark.records import store
 from spark.records.brief import NAME_KEY, Brief
 from spark.records.paths_privacy import paths_privacy
@@ -195,6 +195,9 @@ class InitProject(Operation):
             listed = ["not on your projects list: %s" % refused]
         circuit = given.get("circuit")
         circuit, ambiguous = (circuit, None) if circuit else find_circuit(project)
+        # `ambiguous` holds two causes: two designs, or a stale build (P2133)
+        if circuit and given.get("circuit") and (stale := built_circuit.build_refusal(circuit)):
+            circuit, ambiguous = None, stale_unseeded(stale)
         nets = nets_in(circuit)
         part_list, notes = design_in(project)
         notes += listed
@@ -249,11 +252,11 @@ class InitProject(Operation):
                 "written": [] if dry_run else files.would, "would_write": files.would if dry_run else [], "dry_run": dry_run, "open": []}
         nothing = not written and not board and not ai_did and not ignore_did and answers is None
         steps = []
+        # W1: the rails are unseeded and the status says so, though everything else was written; it stays first when nothing is new (P2133)
+        findings = [Finding.of(COULD_NOT_RUN, None, ambiguous.code, str(ambiguous).split("\n", 1)[0])] if ambiguous else []
         if nothing:  # with --answers the brief says it: done
             lines.append(NOTHING_TO_DO)
-            findings = [Finding.of(PROBLEMS, None, build_codes.NOTHING_TO_DO, NOTHING_TO_DO.strip())]
-        else:  # W1: the rails are unseeded and the status says so, though everything else was written
-            findings = [Finding.of(COULD_NOT_RUN, None, ambiguous.code, str(ambiguous).split("\n", 1)[0])] if ambiguous else []
+            findings.append(Finding.of(PROBLEMS, None, build_codes.NOTHING_TO_DO, NOTHING_TO_DO.strip()))
         if dry_run and not nothing:
             lines.append(DRY_LAST_LINE)
             steps = [NextStep(self.name, yes_argv(project, given), DRY_WHY, (READS, RUNS, WRITES), True)]
