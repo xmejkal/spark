@@ -1535,12 +1535,23 @@ class TheCheckRecordIsWrittenTest(unittest.TestCase):
         code, answer, _ = self.run_on(self.project)
         read = self.kept()
         self.assertEqual((read.state, read.current, read.status, read.at), (outcomes.RECORDED, True, answer["status"], stamp(FakeClock().now())))
-        self.assertEqual(read.inputs, ["dist/board/circuit.json", ".spark/rules.json", "requirements.json", "boards/",
-                                       "spark:boards/xiao-esp32-c6.json"])
+        self.assertEqual(read.inputs, ["dist/board/circuit.json", ".spark/rules.json", "dist/board/built-from.json",
+                                       "requirements.json", "boards/", "spark:boards/xiao-esp32-c6.json"])
         self.assertEqual((answer["written"], answer["not_written"]), (True, None))
         # P1827: this fixture's circuit holds the board alone (it was [], P2120: a refused build), so physics and rules-vs-netlist could not look (no rail, no rule), and the data says so
         self.assertEqual(read.data, {"could_not_look": 2, "first_part": None, "first_check": "physics"})
         self.assertTrue(read.lines, read)
+
+    def test_a_rebuild_after_a_changed_part_record_makes_the_check_record_older_and_the_step_first_P2121(self):
+        from spark.flow import checks_reading
+        self.run_on(self.project)
+        firmware = checks_reading.read_firmware_check(self.project)
+        self.assertTrue(self.kept().current)
+        built_from = self.project / "dist" / "board" / "built-from.json"
+        record = json.loads(built_from.read_text())
+        record["records_sha256"] = {"part:tactile-button": "0" * 64}  # a rebuild after the part record changed writes new fingerprints
+        built_from.write_text(json.dumps(record))
+        self.assertEqual((self.kept().current, checks_reading.design_step_first(self.project, firmware)), (False, True))
 
     def test_a_run_with_problems_keeps_the_count_and_the_first_part_P1795(self):
         from spark.checks.check_design import record_data

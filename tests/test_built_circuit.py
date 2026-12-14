@@ -247,6 +247,12 @@ class TheBuildRefusalTest(unittest.TestCase):
         shutil.copy(self.circuit, board / "circuit.json")
         self.assertIsNone(built_circuit.build_refusal(board / "circuit.json"))
 
+    def test_a_damaged_circuit_is_refused_as_unreadable_and_never_stops_its_reader(self):
+        for broken in ('[{"type": 5}]', '[{"type": "source_component", "ftype": "simple_chip"}]', "[" * 100000 + "]" * 100000):
+            with self.subTest(circuit=broken[:40]):
+                self.circuit.write_text(broken)
+                self.assertEqual(built_circuit.build_refusal(self.circuit).code, "build_unreadable")
+
     def test_a_missing_circuit_gives_none(self):
         self.circuit.unlink()
         self.assertIsNone(built_circuit.build_refusal(self.circuit))

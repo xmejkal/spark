@@ -60,6 +60,8 @@ REQUIREMENTS_EDITED_MESSAGE = "requirements.json was changed by hand after spark
 NO_BUILD_MESSAGE = "no build recorded yet"
 BUILT_MESSAGE = "the last build, %s: %s"
 BUILD_STALE_MESSAGE = "%s changed after the build"
+#: A part or board record that differs from the one the build kept a fingerprint of (P2121); the Build offer stays.
+BUILD_RECORDS_STALE_MESSAGE = "a part or board record changed after the build"
 #: A record with `requirements: null` (P1095): the last build was the reference design, built from no requirements file.
 REFERENCE_BUILD_MESSAGE = "the last build was spark's reference design, not %s"
 MISSING_FACTS_MESSAGE = "%d fact(s) the board record lacks, named in firmware/pins.py"
