@@ -252,6 +252,14 @@ class LoadingTest(unittest.TestCase):
         self.assertIn(".spark/rules.json: fabrication.drill_step_mm is not a finite number", str(caught.exception))
         self.assertIsInstance(caught.exception.__cause__, loader.fab.RulesError)
 
+    def test_a_rail_of_the_wrong_shape_refuses_the_build(self):
+        # P732: board_sections read each rail as an object, so the build crashed on it
+        root, path = project(rules={"physics": {"rails": {"V33": 5}}})
+        with self.assertRaises(loader.DesignError) as caught:
+            loader.rules_in(root)
+        self.assertEqual(caught.exception.code, loader.design_codes.RULES_REFUSED)
+        self.assertIn(".spark/rules.json: physics.rails.V33 is not an object", str(caught.exception))
+
     def test_a_rule_below_its_lowest_is_an_error_naming_the_file_and_the_field(self):
         # P454: a drill step of 0 was a ZeroDivisionError in the footprint generator
         root, path = project(rules={"fabrication": {"drill_step_mm": 0}})

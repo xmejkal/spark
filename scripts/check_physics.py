@@ -26,7 +26,7 @@ def main(argv=None):
     parser.add_argument("circuit", help="the built netlist, usually dist/board/circuit.json. " + built_circuit.REFUSED_HELP)
     parser.add_argument("--rules", help="JSON naming rails, currents and voltages. Run alone, physics "
                         "reads no part records, so a pull-up counts only to a net tscircuit marks as power, no resistor clears by the rail-span bound and no bus line or analogue input is named as not examined; "
-                        "check_all --project reads them. A top level that is no object, a value that is no finite number or is below its lowest: exit 2, naming the file")
+                        "check_all --project reads them. A top level that is no object, a value that is no finite number or is below its lowest, or physics of the wrong shape: exit 2, naming the file")
     parser.add_argument("--json", action="store_true", help="the result as data")
     args = parser.parse_args(argv)
 

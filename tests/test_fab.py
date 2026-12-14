@@ -242,6 +242,33 @@ class ARulesFileOfTheWrongKindIsRefusedTest(unittest.TestCase):
                     fab.read_rules(path)
                 self.assertEqual(str(caught.exception), "%s: %s is not an object" % (path, field))
 
+    def test_physics_in_the_wrong_shape_names_its_field(self):
+        # P732: each was an AttributeError or a TypeError in check_physics, and in the build, exit 1
+        for physics, said in (([1], "physics is not an object"), ({"rails": [1]}, "physics.rails is not an object"),
+                              ({"rails": {"V33": 5}}, "physics.rails.V33 is not an object"),
+                              ({"rails": {"V33": None}}, "physics.rails.V33 is not an object"),
+                              ({"rails": {"//V33": "a note"}}, "physics.rails.//V33 is not an object"),
+                              ({"rails": {"V33": {"max_current_a": "2"}}}, "physics.rails.V33.max_current_a is not a finite number"),
+                              ({"rails": {"V33": {"resistor_currents": [1]}}}, "physics.rails.V33.resistor_currents is not an object"),
+                              ({"rails": {"V33": {"nominal_volts": "3.3"}}}, "physics.rails.V33.nominal_volts is not a finite number"),
+                              ({"rails": {"V33": {"capacitor_chemistry": 5}}}, "physics.rails.V33.capacitor_chemistry is not text"),
+                              ({"trace_temperature_rise_c": "10"}, "physics.trace_temperature_rise_c is not a finite number"),
+                              ({"i2c_hz": "fast"}, "physics.i2c_hz is not a finite number"),
+                              ({"i2c_bus_capacitance_pf": [50]}, "physics.i2c_bus_capacitance_pf is not a finite number")):
+            with self.subTest(physics=physics):
+                path = self.rules_file({"physics": physics})
+                with self.assertRaises(fab.RulesError) as caught:
+                    fab.read_rules(path)
+                self.assertTrue(str(caught.exception).startswith("%s: %s" % (path, said)), caught.exception)
+
+    def test_physics_in_its_shape_or_null_reads(self):
+        for physics in (None, {}, {"rails": None}, {"rails": {"V33": {"max_current_a": None, "nominal_volts": 3.3,
+                                                                       "resistor_currents": {"R1": 0.01},
+                                                                       "capacitor_chemistry": "ceramic"}},
+                                                    "trace_temperature_rise_c": 20, "i2c_hz": 100000, "i2c_bus_capacitance_pf": None}):
+            with self.subTest(physics=physics):
+                self.assertEqual(fab.read_rules(self.rules_file({"physics": physics})), {"physics": physics})
+
     def test_a_rules_file_nobody_can_parse_names_the_file(self):
         for path in (self.rules_file("{broken"), self.rules_file("[" * 100000 + "]" * 100000), Path(tempfile.mkdtemp()) / "gone.json"):
             with self.subTest(path=path.name):

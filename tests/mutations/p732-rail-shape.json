@@ -1,0 +1,38 @@
+[
+ {
+  "file": "scripts/spark/design/fab.py",
+  "name": "physics is never checked, so a rail of the wrong shape crashes check_physics and the build again (P732)",
+  "find": "    problem = fabrication_problem(rules) or physics_problem(rules)",
+  "replace": "    problem = fabrication_problem(rules)"
+ },
+ {
+  "file": "scripts/spark/design/fab.py",
+  "name": "a rail that is no object passes (P732)",
+  "find": "        if not isinstance(rail, dict):\n            return field, NOT_AN_OBJECT",
+  "replace": "        if not isinstance(rail, (dict, type(None))):\n            return field, NOT_AN_OBJECT"
+ },
+ {
+  "file": "scripts/spark/design/fab.py",
+  "name": "physics as a list passes (P732)",
+  "find": "    if not isinstance(physics, dict):\n        return \"physics\", NOT_AN_OBJECT",
+  "replace": "    if False:\n        return \"physics\", NOT_AN_OBJECT"
+ },
+ {
+  "file": "scripts/spark/design/fab.py",
+  "name": "no value of a rail is checked, so a rail's text volts crash check_physics again (P732)",
+  "find": "        if problem := shape_problem(field + \".\", rail, RAIL_SHAPES):",
+  "replace": "        if problem := None:"
+ },
+ {
+  "file": "scripts/spark/design/fab.py",
+  "name": "a value of the wrong shape passes when stated (P732)",
+  "find": "        if stated.get(key) is not None and not SHAPE_TESTS[reason](stated[key]):",
+  "replace": "        if stated.get(key) is None and not SHAPE_TESTS[reason](stated[key]):"
+ },
+ {
+  "file": "scripts/spark/design/fab.py",
+  "name": "a capacitor chemistry that is no text passes (P732)",
+  "find": "               NOT_A_TEXT: lambda value: isinstance(value, str)}",
+  "replace": "               NOT_A_TEXT: lambda value: True}"
+ }
+]
