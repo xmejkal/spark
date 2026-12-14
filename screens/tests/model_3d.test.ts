@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { Box3, BoxGeometry, Mesh, MeshStandardMaterial, type Object3D, Vector3 } from "three";
-import type { Part3d } from "../src/board_3d";
-import { MM_PER_M, modelOf, placeModel } from "../src/model_3d";
+import type { Board3d, Part3d } from "../src/board_3d";
+import { arrived, MM_PER_M, modelOf, placeModel } from "../src/model_3d";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
 
 // A made-up model, never the PO's: one triangle in metres, as the made-up GLB of tests/made_up_glb.py has its box (17.78 x 4.84 x 22.31 mm). Its origin is the pins' middle, so its z is not centred.
@@ -32,7 +32,7 @@ const base64Of = (bytes: ArrayBuffer): string => btoa(String.fromCharCode(...new
 const mmBox = (object: Object3D): Box3 => new Box3().setFromObject(object);
 const part = (id: string, sha256 = "a".repeat(64)): Part3d => ({
   id, name: id, pins: [[10, 20], [14, 24]], assumed: false, made: true,
-  look: { kind: "stored", sha256, seat: { turn_deg: 90, lift_mm: 1.5 }, box: { lo: [-8.89, 0, -11.9], hi: [8.89, 4.84, 10.41] } },
+  look: { kind: "stored", sha256, seat: { turn_deg: 90, lift_mm: 1.5 } },
 });
 // a runner that answers show-model-base64 with the made-up file and counts its calls
 const runnerOf = (answer: () => Promise<RunResult>) => {
@@ -105,5 +105,24 @@ describe("modelOf (P2037 PR 2b-2)", () => {
     good = true;
     expect(await load(part("one"))).not.toBeNull();
     expect(calls.length).toBe(2);
+  });
+});
+
+describe("arrived (P2037 PR 2b-2): what a late model changes", () => {
+  const built = {};
+  const board = (): Board3d => ({ size: [1, 1], origin: [0, 0], thickness: null, outline: null, notes: [], flatNote: null, parts: [{ ...part("one"), look: null }, { ...part("two"), look: null }] });
+
+  test("a board that was rebuilt or cleared meanwhile drops the model", () => {
+    expect(arrived({ board: {}, shaped: [], board3d: board() }, built, part("one"))).toBeNull();
+    expect(arrived({ board: null, shaped: [], board3d: null }, built, part("one"))).toBeNull();
+  });
+
+  test("on the shown board the part leaves the plate's picture (joins shaped, once) and gets its look in the pick's board; the others stay", () => {
+    const now = { board: built, shaped: ["R1"], board3d: board() };
+    const next = arrived(now, built, part("one"))!;
+    expect(next.shaped).toEqual(["R1", "one"]);
+    expect(next.board3d!.parts.map((one) => one.look?.kind ?? null)).toEqual(["stored", null]);
+    expect(arrived({ ...now, shaped: next.shaped }, built, part("one"))!.shaped).toEqual(["R1", "one"]);
+    expect(now.shaped).toEqual(["R1"]); // nothing is changed in place
   });
 });

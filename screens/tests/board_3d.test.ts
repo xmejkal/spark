@@ -72,12 +72,12 @@ describe("the parts' looks (P1889 step 6)", () => {
     expect(looks.board).toBeNull();
   });
 
-  test("P2037 PR 2b-2: a part whose body is stored has the model's look, from the part and not its family: the sha256, the seat and the box", () => {
+  test("P2037 PR 2b-2: a part whose body is stored has the model's look, from the part and not its family: the sha256 and the seat", () => {
     const model = fixture("button-light-model");
     const part = model.parts!.find((one) => one.id === "board")!;
-    const { sha256, box_mm } = part.body!.model!;
+    const { sha256 } = part.body!.model!;
     expect(part.family).toBeUndefined(); // no family: the family maker's look would be null
-    expect(lookOf(part)).toEqual({ kind: "stored", sha256, seat: { turn_deg: 90, lift_mm: 0 }, box: box_mm });
+    expect(lookOf(part)).toEqual({ kind: "stored", sha256, seat: { turn_deg: 90, lift_mm: 0 } });
     expect(board3dOf(model)!.parts.find((one) => one.id === "board")!.look).toEqual(lookOf(part));
     expect(lookOf({ ...part, body: { made_by: "stored", declines: [] } })).toBeNull(); // a stored body without its model or seat lies flat, never a throw
   });

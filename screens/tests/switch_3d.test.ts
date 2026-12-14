@@ -228,7 +228,7 @@ describe("a part with a model that this screen does not show lies flat and says 
     expect(parts.caption.textContent).not.toContain("header height");
   });
 
-  test("a failure of a part that the scene does not hold changes nothing", async () => {
+  test("a failure of a part that the scene does not hold changes nothing, and the known part is named", async () => {
     const parts = shell();
     const { heard, renderer } = failing();
     wire(parts, model, null, renderer);
@@ -237,6 +237,19 @@ describe("a part with a model that this screen does not show lies flat and says 
     heard.failed("nothing");
     await settle();
     expect(parts.caption.textContent).toBe(before);
+    expect(parts.caption.textContent).not.toContain(model.flat_note!.replace("{parts}", name)); // an id check that clears every look would name the board here
+    heard.failed("board"); // the pair: the known part is named
+    await settle();
+    expect(parts.caption.textContent).toContain(model.flat_note!.replace("{parts}", name));
+  });
+
+  test("a renderer that tells failed before its show returns (a host with no runner) still gives the flat_note caption", async () => {
+    const parts = shell();
+    const { renderer } = fake();
+    wire(parts, model, null, { ...renderer, show: async (_scene: Scene, failed?: (id: string) => void) => void failed?.("board") });
+    await press(parts.on);
+    expect(parts.caption.textContent).toContain(model.flat_note!.replace("{parts}", name));
+    expect(parts.caption.textContent).not.toContain("not verified");
   });
 
   test("a part whose family gave it a look is not named in flat_note", () => {

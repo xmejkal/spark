@@ -48,21 +48,33 @@
   "replace": "!look"
  },
  {
+  "file": "screens/src/model_3d.ts",
+  "name": "P2037 PR 2b-2: 44 a model that arrives after a rebuild joins the new board (model_3d.test: arrived gives null)",
+  "find": "if (now.board !== built) return null;",
+  "replace": "if (false) return null;"
+ },
+ {
+  "file": "screens/src/model_3d.ts",
+  "name": "P2037 PR 2b-2: 45 the model's part stays in the plate's picture after it arrives (model_3d.test: arrived adds it to shaped)",
+  "find": "shaped: now.shaped.includes(part.id) ? now.shaped : [...now.shaped, part.id],",
+  "replace": "shaped: now.shaped,"
+ },
+ {
+  "file": "screens/src/model_3d.ts",
+  "name": "P2037 PR 2b-2: 46 the pick's board keeps the part flat after its model arrived (model_3d.test: the look is restored)",
+  "find": "(one.id === part.id ? part : one)",
+  "replace": "one"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P2037 PR 2b-2: 47 a failure of any part clears every look (switch_3d.test: an unknown id names nothing)",
+  "find": "part.id === id ? { ...part, look: null } : part",
+  "replace": "{ ...part, look: null }"
+ },
+ {
   "file": "screens/src/switch_3d.ts",
   "name": "P2037 PR 2b-2: 43 a failed model keeps its look (switch_3d.test: flat_note names it)",
   "find": "part.id === id ? { ...part, look: null } : part",
   "replace": "part.id === id ? part : part"
- },
- {
-  "file": "screens/src/viewer_3d.ts",
-  "name": "P2037 PR 2b-2: 44 a model that arrives after a rebuild joins the new board (no bun test: needs WebGL; the browser look)",
-  "find": "if (this.board !== built) return;",
-  "replace": "if (false) return;"
- },
- {
-  "file": "screens/src/viewer_3d.ts",
-  "name": "P2037 PR 2b-2: 45 the model's part stays in the plate's picture after it arrives (no bun test: needs WebGL; the browser look)",
-  "find": "    this.shaped.push(part.id);\n",
-  "replace": "\n"
  }
 ]

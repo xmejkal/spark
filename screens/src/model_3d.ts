@@ -2,7 +2,7 @@
 // and placed by the core's seat. This writes no sentence and knows no size of a part: the scale is the file format's, the turn and the lift are the core's.
 import { Mesh, type Object3D } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import type { Part3d } from "./board_3d";
+import type { Board3d, Part3d } from "./board_3d";
 import type { OperationRunner } from "./operation_runner";
 import type { Seat } from "./scene";
 
@@ -10,6 +10,7 @@ import type { Seat } from "./scene";
 export const MM_PER_M = 1000;
 
 // The part's own copy of a model's meshes: its materials are its own, so the step's dimming of one part never dims another that shares the file.
+// The geometry stays shared with the cached parse: a board's removal disposes it, which frees only the GPU copy, and three uploads it again at the next draw.
 function own(root: Object3D): Object3D {
   const copy = root.clone(true);
   copy.traverse((object) => {
@@ -18,6 +19,16 @@ function own(root: Object3D): Object3D {
     object.castShadow = true;
   });
   return copy;
+}
+
+// What a late model changes in the view (the viewer's addBody): null when `built`, the board it was asked for, is no longer the shown one (a rebuilt or cleared
+// board drops it); else the part joins `shaped` (the plate leaves its picture out) and has its look in the pick's board. It names no camera: a late model never moves it.
+export function arrived(now: { board: unknown; shaped: string[]; board3d: Board3d | null }, built: unknown, part: Part3d): { shaped: string[]; board3d: Board3d | null } | null {
+  if (now.board !== built) return null;
+  return {
+    shaped: now.shaped.includes(part.id) ? now.shaped : [...now.shaped, part.id],
+    board3d: now.board3d && { ...now.board3d, parts: now.board3d.parts.map((one) => (one.id === part.id ? part : one)) },
+  };
 }
 
 // The model on the board: in mm, its origin on the pins' middle (the seat's `centre`), turned by the seat (`turn_deg` is how the core turns it

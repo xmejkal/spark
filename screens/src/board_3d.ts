@@ -1,7 +1,7 @@
 // The numbers of the 3D view (P1889): a breadboard scene in mm, with no DOM and no three. Python keeps every position; this only turns
 // the scene's px into mm. Nothing that a check, a case or a record reads comes from here.
 import { joinsAt, partsAt, veilAt } from "./player";
-import { type BodyNote, type Family, type ModelBox, type Part, type Scene, SceneError, type Seat } from "./scene";
+import { type BodyNote, type Family, type Part, type Scene, SceneError, type Seat } from "./scene";
 
 // The scene's unit, 96 px to the inch (scripts/spark/layout/surface_record.py PX_PER_MM; tests/test_screens_contract.py keeps them equal).
 export const PX_PER_MM = 96 / 25.4;
@@ -12,7 +12,7 @@ export const PX_PER_MM = 96 / 25.4;
 export type Lengths = Record<string, number | number[]>;
 type Shape3d = { kind: "led"; lens: string } | { kind: "resistor"; bands: string[] } | { kind: "button" };
 // A kept model's look (P2037 PR 2b-2): the file by its sha256, and where the core seats it; the loader gives its meshes late (model_3d.ts), so a part with it lies flat until then.
-export type StoredLook = { kind: "stored"; sha256: string; seat: Seat; box: ModelBox };
+export type StoredLook = { kind: "stored"; sha256: string; seat: Seat };
 export type Look3d = (Shape3d & { lengths: Lengths }) | StoredLook;
 export interface Part3d {
   id: string;
@@ -56,7 +56,7 @@ function familyLook(family: Family): Look3d {
 // The look of each maker the core may name in `body.made_by` (part_bodies.py BODY_MAKERS, test_screens_contract).
 // A part with no look lies flat in the plate: a maker's body that lacks what its look needs gives null, never a throw.
 const familyLookOf = (part: Part): Look3d | null => (part.family ? familyLook(part.family) : null);
-const storedLook = ({ body }: Part): Look3d | null => (body?.model && body.seat ? { kind: "stored", sha256: body.model.sha256, seat: body.seat, box: body.model.box_mm } : null);
+const storedLook = ({ body }: Part): Look3d | null => (body?.model && body.seat ? { kind: "stored", sha256: body.model.sha256, seat: body.seat } : null);
 const BODIES: Record<string, (part: Part) => Look3d | null> = { family: familyLookOf, stored: storedLook };
 
 // The 3D look of a part, or null when it lies flat: no maker gave it a body, or a maker this viewer has no look for.

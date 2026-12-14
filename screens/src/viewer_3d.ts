@@ -9,7 +9,7 @@ import {
 import { OutlinePass } from "three/examples/jsm/postprocessing/OutlinePass.js";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { type Board3d, board3dOf, flatPartAt, type Part3d, type Step3d } from "./board_3d";
-import type { ModelLoad } from "./model_3d";
+import { arrived, type ModelLoad } from "./model_3d";
 import { shapeOf } from "./part_shapes_3d";
 import type { Scene } from "./scene";
 import { RING, VEIL, VEIL_OPACITY } from "./step_veil";
@@ -263,12 +263,13 @@ export class ThreeBoardRenderer implements Renderer3d {
   // A kept model, late: the part's meshes join the board and the plate is drawn again without its picture. No show, no fit and no camera move. A board that was rebuilt or cleared meanwhile drops it.
   private async addBody(built: Group, part: Part3d, models: ModelLoad | undefined, failed: (id: string) => void): Promise<void> {
     const body = await models?.(part).catch(() => null);
-    if (this.board !== built) return;
+    const next = arrived({ board: this.board, shaped: this.shaped, board3d: this.board3d }, built, part);
+    if (!next) return;
     if (!body) return failed(part.id);
     body.userData.part = part.id;
     built.add(body);
-    this.shaped.push(part.id);
-    this.board3d &&= { ...this.board3d, parts: this.board3d.parts.map((one) => (one.id === part.id ? part : one)) };
+    this.shaped = next.shaped;
+    this.board3d = next.board3d;
     if (this.lastView) await this.step(this.lastView).catch(() => {}); // shortcut: a plate that fails here keeps the old one; the next step draws it again
     else this.draw();
   }
