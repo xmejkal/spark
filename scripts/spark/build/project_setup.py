@@ -536,8 +536,8 @@ def find_circuit(project):
 
 
 def stale_unseeded(stale):
-    """The Refusal of a build that is not fresh, read_built's sentence and code and the clause that says the rails were not seeded."""
-    return Refusal("%s so the rails were NOT seeded; the rest was written. Build again, then init again." % str(stale).rstrip("."), stale.code)
+    """The Refusal of a stale build, read_built's sentence and code and the clause that says the rails were not seeded."""
+    return Refusal("%s; so the rails were NOT seeded; the rest was written." % stale, stale.code)
 
 
 def has_no_rails(project):

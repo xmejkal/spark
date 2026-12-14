@@ -22,8 +22,8 @@ from spark.core.outside import build_bare_outside_world  # noqa: E402
 
 #: The CLI's own text in `--help`, after the Operation's details: its exit codes.
 EPILOG = """Exit codes: 0 set up, or a dry run with something to write. 1 nothing to do: every file is there, and neither --board
-nor --answers was given. 2 refused, two built designs or a build that is not fresh (a stale requirements file or part record) that leave the rails empty, the name waits on a reply
-(--ask-name, needs_reply), or a crash."""
+nor --answers was given. 2 refused: two built designs, or a stale build (the requirements or a part record changed); the rails stay empty. The name
+waits on a reply (--ask-name, needs_reply), or a crash."""
 
 
 def main(argv=None):

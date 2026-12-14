@@ -56,6 +56,7 @@ FORCE_HELP = ("work on files that exist too: merge what is derived into rules.js
 #: The lines of the text view, today's prints (init_project.py before P1419).
 HEADING_LINE, NOTE_LINE = "spark init in %s", "  %s"
 RAILS_LINE = "  named %d rail(s) from %s"
+UNSEEDED_LINE = "  the rails were not named: see the line above"
 NO_RAILS_LINE = "  no built design found, so the rails are empty: the build names them"
 NO_BOARD_LINE = "  no board chosen. Available: %s"
 UNANSWERED_LINE = ("\n%d field(s) nobody has answered. Nothing here is guessed, and a check reading a null\nreports it as "
@@ -195,7 +196,7 @@ class InitProject(Operation):
             listed = ["not on your projects list: %s" % refused]
         circuit = given.get("circuit")
         circuit, ambiguous = (circuit, None) if circuit else find_circuit(project)
-        # `ambiguous` holds two causes: two designs, or a stale build (P2133)
+        # ambiguous: why the rails are unseeded: two designs, or a stale build (P2133)
         if circuit and given.get("circuit") and (stale := built_circuit.build_refusal(circuit)):
             circuit, ambiguous = None, stale_unseeded(stale)
         nets = nets_in(circuit)
@@ -242,7 +243,7 @@ class InitProject(Operation):
         board, answers, dry_run = given.get("board"), given.get("answers"), bool(given.get("dry_run"))
         notes = [would_say(note) for note in files.notes + board_notes] if dry_run else files.notes + board_notes
         lines = [(DRY_HEADING_LINE if dry_run else HEADING_LINE) % project] + [note_line(note) for note in notes]
-        lines.append(RAILS_LINE % (len(files.nets), Path(files.circuit).name) if files.circuit else NO_RAILS_LINE)
+        lines.append(RAILS_LINE % (len(files.nets), Path(files.circuit).name) if files.circuit else UNSEEDED_LINE if files.ambiguous else NO_RAILS_LINE)
         lines += [] if board else [NO_BOARD_LINE % boards_offered(project)]
         if files.unanswered:
             lines += [UNANSWERED_LINE % len(files.unanswered)] + [FIELD_LINE % pair for pair in files.unanswered]

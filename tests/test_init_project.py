@@ -1402,6 +1402,20 @@ class TheRailsComeOnlyFromAFreshBuildTest(unittest.TestCase):
             self.assertEqual(envelope["unchecked"][0]["code"], self._stale_code(circuit))
             self.assertEqual([item["code"] for item in envelope["problems"]], ["nothing_to_do"])
 
+    def test_the_human_line_of_a_stale_build_does_not_say_no_design(self):
+        with stale_circuit() as circuit:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                init_project.main(["--project", str(circuit.parents[2])])
+            self.assertIn("\n  the rails were not named: see the line above\n", out.getvalue())
+            self.assertNotIn("no built design found", out.getvalue())
+
+    def test_two_designs_with_nothing_to_do_keep_input_ambiguous_and_exit_2(self):
+        root = TwoBuiltDesignsTest._with("dist/car/circuit.json", "dist/remote/circuit.json")
+        self._init("--project", str(root))
+        code, envelope = self._init("--project", str(root))
+        self.assertEqual((code, [item["code"] for item in envelope["unchecked"]]), (1, ["input_ambiguous"]))
+
     def test_a_circuit_given_by_hand_is_asked_too(self):
         with stale_circuit() as circuit:
             project = circuit.parents[2]
