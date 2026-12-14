@@ -6,7 +6,7 @@ and its Council are the store's `plans/v0112-sheet-freshness.md`. The mutation t
 | # | claim | source | status | evidence / where it went |
 | --- | --- | --- | --- | --- |
 | 1 | edit-layout's, undo's and redo's written answer reads the sheet with `SurfaceKind.stale`: a note and the build while it differs, nothing when current, NOT_REBUILT with no kept sheet | plan, step 1 | acted | `test_undo_layout_edit.TheSheetFreshnessOfAWriteTest`, `test_perfboard_kind` (the kind's rebuild note); mutation rows 1 to 3 |
-| 2 | `BUILD_AGAIN_CODES` holds five codes; `build_failed` keeps its own fix | council | acted | `design_codes.BUILD_AGAIN_CODES`; `test_show_layout.TheStaleSheetNoteTest` |
+| 2 | `BUILD_AGAIN_CODES` holds four codes: `build_failed` keeps its own fix, and `not_built` is left out because its answer is held by `test_show_layout` (lines 475 and 878) to carry no project path and a build step's argv does (the PO, on #2816) | council, then the builder's finding | acted | `design_codes.BUILD_AGAIN_CODES`; `test_show_layout.TheStaleSheetNoteTest` |
 | 3 | a show-layout refusal of those codes offers the build and the page's words; a layout record that cannot be read offers none | plan, step 2 | acted | same test; mutation row 4 |
 | 4 | `?surface=` opens show-layout through the journey (`open` in `connect`'s answer), so a reload paints notes, steps and a refusal | plan, step 3 | acted | `web_bridge.test.ts` (old direct-draw assertions replaced on purpose), `tool_screen.test.ts`; mutation row 5 |
 | 5 | a write from the board (`onWritten`) updates the journey's notes and steps, minus the step of the screen's own tool | plan, step 4 | acted | `history_step.test.ts`, `tool_screen.test.ts`; mutation rows 6 and 7 |
