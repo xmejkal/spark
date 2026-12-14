@@ -49,6 +49,7 @@ from spark.design import board_emitter, design_codes  # noqa: E402
 from spark.breadboard import breadboard_codes  # noqa: E402
 from spark.core import codes  # noqa: E402
 from spark.core.codes import Code  # noqa: E402
+from spark.feedback import feedback_codes  # noqa: E402
 from spark.idea import idea_codes  # noqa: E402
 from spark.bench import board_grant  # noqa: E402
 from spark.bench import board_look  # noqa: E402
@@ -415,7 +416,7 @@ class TheBenchCodesTableTest(unittest.TestCase):
 
 #: P853: each area whose codes are Codes, with its table. An area joins when its codes take their fix (P935).
 AREAS_WITH_FIXES = {"idea": idea_codes, "core": codes, "records": records_codes, "sourcing": sourcing_codes, "design": design_codes,
-                   "checks": check_codes, "build": build_codes}
+                   "checks": check_codes, "build": build_codes, "feedback": feedback_codes}
 #: P829: a table of Codes in an area whose other codes are plain words yet (the flow's `flow_codes`, the layout area's
 #: `layout_codes`, P1355), so the scan of the area's Findings would name those: each Code holds its meaning and its fix,
 #: as an area's in AREAS_WITH_FIXES does.

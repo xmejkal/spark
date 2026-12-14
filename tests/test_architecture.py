@@ -944,6 +944,18 @@ class TheShellLineIsALeafTest(unittest.TestCase):
         self.assertEqual(sorted(name for name in measure.imports_of(tree) if name not in sys.stdlib_module_names), [])
 
 
+class TheFeedbackAreaTest(unittest.TestCase):
+    """P2135: the feedback area's modules live in `scripts/spark/feedback/`, its `__init__.py` imports nothing, and each module
+    imports alone. `scripts/` keeps the CLI `feedback.py`."""
+    FEEDBACK = ROOT / "scripts" / "spark" / "feedback"
+
+    def test_the_area_s_init_imports_nothing(self):
+        tree = ast.parse((self.FEEDBACK / "__init__.py").read_text())
+        self.assertEqual([node.lineno for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom))], [])
+
+    def test_each_feedback_module_imports_alone(self):
+        each_module_imports_alone(self, "feedback")
+
 class TheFlowAreaTest(unittest.TestCase):
     """P825: the flow area's modules live in `scripts/spark/flow/`, its `__init__.py` imports nothing, each module imports
     alone, and `flow_operations.OPERATIONS` maps each op to its Operation. `scripts/` keeps the CLI `flow.py`."""

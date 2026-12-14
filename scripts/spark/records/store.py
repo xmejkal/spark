@@ -114,7 +114,7 @@ PLACES = {"sources": "sources", "catalog": "catalog", "downloads": "downloads", 
           "drawer": "drawer", "drawer-import": "drawer-import", "shelf": "shelf", "projects": "projects.json",
           "history": "history.jsonl", "boards": "boards", "grants": "grants", "known-boards": "known-boards",
           "registered-projects": "registered-projects.json", "launcher": "launcher/bench.py", "board-shelf": "shelf/boards",
-          "passage-index": "index/passages.sqlite"}
+          "passage-index": "index/passages.sqlite", "feedback": "feedback"}
 
 
 def place(name):
@@ -149,7 +149,7 @@ def records(kind, library, project=None, drafts=False, skip=()):
 #: The places only the person should see (§5.8): files 0600 in folders 0700, and never inside a git work tree,
 #: where one `git add .` would publish them.
 PRIVATE = ("drawer", "drawer-import", "shelf", "projects", "history", "boards", "grants", "known-boards",
-           "registered-projects", "launcher", "board-shelf", "passage-index")
+           "registered-projects", "launcher", "board-shelf", "passage-index", "feedback")
 
 #: A key names one file inside a place, and only that: lower-case letters, digits and '-'.
 PLAIN = re.compile(r"[a-z0-9][a-z0-9-]*")
