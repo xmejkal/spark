@@ -30,6 +30,7 @@ from spark.core.replies import TextFileWriter
 from spark.build import build_codes
 from spark.records import project_commit, tool_finder
 from spark.records.brief import BRIEF_FILE  # the brief's place, as git and the commit message name it (P1027, slice 2)
+from spark.design import built_circuit
 from spark.design.loader import CIRCUIT_PATHS, one_board_message
 
 from spark.core.result import Refusal
@@ -504,7 +505,7 @@ def package_file(project):
 def find_circuit(project):
     """
     Value: the built netlist the rails are named from, the first of CIRCUIT_PATHS that matches, as (path, None), or (None, None)
-    when none does. Two that match one pattern give (None, a Refusal): the rails are not seeded, the rest is.
+    when none does. A match that is not a fresh build gives (None, a Refusal) with read_built's code. Two that match one pattern give (None, a Refusal): the rails are not seeded, the rest is.
     """
     for pattern in CIRCUIT_PATHS:
         matches = sorted(project.glob(pattern))
@@ -528,8 +529,15 @@ def find_circuit(project):
                                               one_board_message([str(m) for m in matches], "--force")),
                                  build_codes.INPUT_AMBIGUOUS)
         if matches:
+            if stale := built_circuit.build_refusal(matches[0]):  # P2133: the rails come only from a fresh build
+                return None, stale_unseeded(stale)
             return str(matches[0]), None
     return None, None
+
+
+def stale_unseeded(stale):
+    """The Refusal of a stale build, read_built's sentence and code and the clause that says the rails were not seeded."""
+    return Refusal("%s; so the rails were NOT seeded; the rest was written." % stale, stale.code)
 
 
 def has_no_rails(project):

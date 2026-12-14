@@ -1,0 +1,14 @@
+[
+ {
+  "file": "scripts/spark/build/project_setup.py",
+  "name": "find_circuit never asks build_refusal",
+  "find": "            if stale := built_circuit.build_refusal(matches[0]):",
+  "replace": "            if stale := None:"
+ },
+ {
+  "file": "scripts/spark/build/project_init.py",
+  "name": "--circuit given by hand is never asked",
+  "find": "given.get(\"circuit\") and (stale := built_circuit.build_refusal(circuit))",
+  "replace": "given.get(\"circuit\") and (stale := None)"
+ }
+]

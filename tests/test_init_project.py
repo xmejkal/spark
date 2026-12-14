@@ -18,6 +18,7 @@ import io
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 import unittest
@@ -27,12 +28,14 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
 from board_library import board_missing  # noqa: E402
+from stale_project import stale_circuit  # noqa: E402
 from test_project_commit import a_repository, git, isolated_env  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.checks import physics_check  # noqa: E402
+from spark.design import built_circuit  # noqa: E402
 import init_project  # noqa: E402
 from spark.build import project_refusals, project_setup  # noqa: E402
 from spark.records import store  # noqa: E402
@@ -304,6 +307,7 @@ class TheSelectionThatIsNotTheProjectsBoardIsSaidTest(unittest.TestCase):
         """A project whose requirements.json is `requirements` (None: no file) and whose boards/active.json holds
         `selection` (None: no file)."""
         root = a_project()
+        (root / "dist" / "board" / "circuit.json").unlink()  # these tests are about the board selection; a bare circuit beside requirements.json is a build that was never recorded (P2133)
         if requirements is not None:
             (root / "requirements.json").write_text(requirements)
         if selection is not None:
@@ -1364,6 +1368,71 @@ class AMissingRepliesFileIsRefusedWithItsLineTest(unittest.TestCase):
                 self.assertEqual((code, said.count("\n"), replies.name in said, "(bad_argument); fix: " in said), (2, 1, True, True), (flags, said))
                 if flags:
                     self.assertEqual(json.loads(out.getvalue())["unchecked"][0]["code"], "bad_argument")
+
+class TheRailsComeOnlyFromAFreshBuildTest(unittest.TestCase):
+    """P2133 #3022: init names the rails from a build that is the project's own, and a stale one seeds none, said as could-not-run
+    with read_built's code while everything from the part records is still written."""
+
+    def _init(self, *argv):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            code = init_project.main(list(argv) + ["--json"])
+        return code, json.loads(out.getvalue())
+
+    def _stale_code(self, circuit):
+        return built_circuit.build_refusal(circuit).code
+
+    def test_a_stale_build_seeds_no_rails_and_the_rest_is_written(self):
+        with stale_circuit() as circuit:
+            project = circuit.parents[2]
+            code, envelope = self._init("--project", str(project))
+            self.assertEqual((code, envelope["data"]["rails"]), (init_project.EXIT_COULD_NOT_RUN, []))
+            self.assertEqual([item["code"] for item in envelope["unchecked"]], [self._stale_code(circuit)])
+            self.assertIn("NOT seeded", envelope["unchecked"][0]["sentence"])
+            self.assertEqual(json.loads((project / ".spark" / "rules.json").read_text())["physics"]["rails"], {})
+            self.assertTrue((project / ".spark" / "project.json").is_file())
+
+    def test_a_dry_run_says_it_and_a_second_run_keeps_the_finding_first(self):
+        with stale_circuit() as circuit:
+            project = circuit.parents[2]
+            code, envelope = self._init("--project", str(project), "--dry-run")
+            self.assertEqual((code, envelope["data"]["rails"], envelope["data"]["dry_run"]), (init_project.EXIT_COULD_NOT_RUN, [], True))
+            self._init("--project", str(project))
+            code, envelope = self._init("--project", str(project))
+            self.assertEqual(envelope["unchecked"][0]["code"], self._stale_code(circuit))
+            self.assertEqual([item["code"] for item in envelope["problems"]], ["nothing_to_do"])
+
+    def test_the_human_line_of_a_stale_build_does_not_say_no_design(self):
+        with stale_circuit() as circuit:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                init_project.main(["--project", str(circuit.parents[2])])
+            self.assertIn("\n  the rails were not named: see the line above\n", out.getvalue())
+            self.assertNotIn("no built design found", out.getvalue())
+
+    def test_two_designs_with_nothing_to_do_keep_input_ambiguous_and_exit_2(self):
+        root = TwoBuiltDesignsTest._with("dist/car/circuit.json", "dist/remote/circuit.json")
+        self._init("--project", str(root))
+        code, envelope = self._init("--project", str(root))
+        self.assertEqual((code, [item["code"] for item in envelope["unchecked"]]), (1, ["input_ambiguous"]))
+
+    def test_a_circuit_given_by_hand_is_asked_too(self):
+        with stale_circuit() as circuit:
+            project = circuit.parents[2]
+            code, envelope = self._init("--project", str(project), "--circuit", str(circuit))
+            self.assertEqual((code, envelope["data"]["rails"]), (init_project.EXIT_COULD_NOT_RUN, []))
+            self.assertEqual(envelope["unchecked"][0]["code"], self._stale_code(circuit))
+
+    def test_a_fresh_recorded_build_still_names_its_rails(self):
+        with stale_circuit() as circuit:
+            project = circuit.parents[2]
+            shutil.copy(ROOT / "tests" / "data" / "breadboard" / "button-light-xiao" / "requirements.json", project / "requirements.json")
+            self.assertIsNone(built_circuit.build_refusal(circuit))
+            for argv in ((), ("--circuit", str(circuit))):
+                with self.subTest(argv=argv):
+                    code, envelope = self._init("--project", str(project), "--force", *argv)
+                    self.assertEqual((code, bool(envelope["data"]["rails"])), (init_project.EXIT_OK, True))
+
 
 # --- end MVP ---
 
