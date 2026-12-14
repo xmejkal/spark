@@ -13,7 +13,7 @@ from spark.build import project_setup
 from spark.build.build_record import BUILD_RECORD_FILE, BuildRecordStore, earlier_dist, sha256_of
 from spark.build.stages import BUILD, SIMULATION
 from spark.breadboard import sheet
-from spark.design import design_codes, entry_origin, need_requirements, needs, needs_basis
+from spark.design import built_circuit, design_codes, entry_origin, need_requirements, needs, needs_basis
 from spark.firmware import firmware_codes
 from spark.firmware.project_image import DeployError, ProjectImage
 from spark.flow import checks_reading, deploy_reading, flow_codes, offer_steps, sheet_reading
@@ -279,6 +279,13 @@ def why_build_stale(project, record):
     return None
 
 
+def why_records_changed(project):
+    """The sentence that says a part or board record differs from the one the build fingerprinted (P2121), else None. Only that
+    code: an old build with no fingerprints, or none kept, leaves the build phase as it is (the breadboard phase says could-not-run)."""
+    refusal = built_circuit.build_refusal(Path(project) / built_circuit.CIRCUIT)
+    return flow_codes.BUILD_RECORDS_STALE_MESSAGE if refusal and refusal.code == design_codes.BUILT_FROM_OTHER_RECORDS else None
+
+
 def is_board_only(project):
     """True when requirements.json says board_only and names no part, so the build builds the board alone (P387). A file
     that cannot be read says no: the requirements phase reports it."""
@@ -345,7 +352,7 @@ class BuildReader(PhaseReader):
         says += ["%s: %s" % (stage.get("name"), stage.get("status")) for stage in record.get("stages") or [] if stage.get("status") != OK]
         says += [flow_codes.MISSING_FACTS_MESSAGE % len(record["missing_facts"])] if record.get("missing_facts") else []
         says += [line for line in [earlier_dist(project)] if line]  # P1088: a dist/ the last build did not write (P816)
-        stale = why_build_stale(project, record)
+        stale = why_build_stale(project, record) or why_records_changed(project)
         if stale:
             return self.phase(flow_codes.STALE, [stale] + says, offers)
         skipped = skipped_stages(record) if record.get("status") == OK else []
