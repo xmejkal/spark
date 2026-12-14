@@ -87,6 +87,7 @@ class TheInterfaceMatrixTest(unittest.TestCase):
         by_name = {row["operation"]: row for row in self.steps}
         self.assertEqual(by_name["idea"]["command"], "works: /spark:idea")
         self.assertEqual(by_name["idea"]["cli"], matrix.NOT_DERIVED)
+        self.assertEqual(by_name["firmware"]["core"], "partly: The import passes on a Mac")
         self.assertEqual(by_name["checks"]["cli"], "works: check_all.py")
         self.assertEqual(by_name["checks"]["command"], matrix.NOT_DERIVED)
 
@@ -98,10 +99,12 @@ class TheInterfaceMatrixTest(unittest.TestCase):
         self.assertEqual(next(csv.reader(io.StringIO(text))),
                          "area operation summary core cli mcp_stdio mcp_http local_web viewer command artifact_page details".split())
         self.assertNotIn(str(Path.home()), text)
+        self.assertNotIn(str(ROOT), text)
+        self.assertNotIn("SPARK_HOME=/", text)
 
     def test_a_cell_folds_whitespace_and_replaces_the_home_folder(self):
-        row = matrix.tidy([dict.fromkeys(matrix.COLUMNS, "a  b\n%s/x" % Path.home())])[0]
-        self.assertEqual(row["details"], "a b ~/x")
+        row = matrix.tidy([dict.fromkeys(matrix.COLUMNS, "SPARK_HOME=%s/s  b\n%s/x %s/y" % (Path.home(), ROOT, Path.home()))])[0]
+        self.assertEqual(row["details"], "b <spark>/x ~/y")
 
 
 if __name__ == "__main__":

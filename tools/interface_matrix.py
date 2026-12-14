@@ -30,7 +30,7 @@ from spark_mcp import calls  # noqa: E402
 
 COLUMNS = ("area", "operation", "summary", "core", "cli", "mcp_stdio", "mcp_http", "local_web", "viewer", "command", "artifact_page", "details")
 NOT_DERIVED, NOT_YET = "not derived", "not yet"
-#: The Operations of a script that runs several by flags and has no VERBS (grant.py): no command names one of them alone.
+#: The scripts whose VERBS name one Operation per verb; grant.py has none.
 VERB_TABLES = {"layout.py": layout.VERBS, "flow.py": flow.VERBS, "bench.py": bench.VERBS}
 
 
@@ -49,10 +49,6 @@ def scripts_importing(cls):
     return sorted(set(found) - {"parts.py"})
 
 
-def script_has(script, cls):
-    return script in scripts_importing(cls)
-
-
 def cli_forms():
     """{op: (the CLI form, whether a command can name it alone)}: parts.py's flag, else a script's verb, else its one script."""
     forms = {op: ("parts.py --" + op, True) for op in parts.OPERATIONS}
@@ -61,7 +57,7 @@ def cli_forms():
             forms.setdefault(cls.name, ("%s %s" % (script, verb), True))
     for op, cls in CATALOGUE.items():
         if op not in forms and (found := scripts_importing(cls)):
-            alone = sum(script_has(found[0], other) for other in CATALOGUE.values()) == 1
+            alone = sum(found[0] in scripts_importing(other) for other in CATALOGUE.values()) == 1
             forms[op] = (found[0], alone)
     return forms
 
@@ -85,7 +81,7 @@ def views_of():
     """The tools that screens/src/app.ts gives a view of their own: `views["x"] =` and `views.x =`, with HOME_TOOL resolved."""
     text = (ROOT / "screens" / "src" / "app.ts").read_text()
     home = re.search(r'HOME_TOOL = "([a-z-]+)"', (ROOT / "screens" / "src" / "tool_screen.ts").read_text()).group(1)
-    names = [quoted or bare or home for quoted, bare, home in re.findall(r'views(?:\["([a-z-]+)"\]|\.(\w+)|\[(HOME_TOOL)\]) =', text)]
+    names = [quoted or bare or tool for quoted, bare, tool in re.findall(r'views(?:\["([a-z-]+)"\]|\.(\w+)|\[(HOME_TOOL)\]) =', text)]
     return {home if name == "HOME_TOOL" else name for name in names}
 
 
@@ -141,16 +137,19 @@ def step_rows():
         rows.append(dict(
             area="journey", operation=name.lower(), summary=get,
             core=state if state != "partly" else "partly: " + note.split(". ")[0].rstrip("."),
-            cli=works(command) if command.endswith(".py") or ".py," in command else NOT_DERIVED,
+            cli=works(command) if command.endswith(".py") else NOT_DERIVED,
             mcp_stdio=NOT_DERIVED, mcp_http=NOT_DERIVED, local_web=NOT_DERIVED, viewer=NOT_DERIVED,
             command=works(command) if command.startswith("/spark:") else NOT_DERIVED, artifact_page=NOT_DERIVED, details=note))
     return rows
 
 
 def tidy(rows):
-    """Each cell with the home folder as `~` and its whitespace as single spaces: the page shows no path."""
-    home = str(Path.home())
-    return [{key: " ".join(str(value).replace(home, "~").split()) for key, value in row.items()} for row in rows]
+    """Each cell with `SPARK_HOME=<path> ` dropped, the checkout as `<spark>`, the home folder as `~` and its whitespace as single
+    spaces (the checkout first, as it lies under the home): the page shows no path."""
+    def tidy_cell(value):
+        value = re.sub(r"SPARK_HOME=\S+ ", "", str(value)).replace(str(ROOT), "<spark>").replace(str(Path.home()), "~")
+        return " ".join(value.split())
+    return [{key: tidy_cell(value) for key, value in row.items()} for row in rows]
 
 
 def matrix():
@@ -160,8 +159,9 @@ def matrix():
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    parser.add_argument("--csv", metavar="FILE", help="write the status page's dataset here")
-    parser.add_argument("--json", action="store_true", help="print the rows as JSON")
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--csv", metavar="FILE", help="write the status page's dataset here")
+    output.add_argument("--json", action="store_true", help="print the rows as JSON")
     args = parser.parse_args(argv)
     rows = matrix()
     if args.csv:
