@@ -1,10 +1,14 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ScenarioView } from "../src/scenario_view";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
 import { ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
 import { doc, El } from "./fake_dom";
+
+// a test that fakes the clipboard puts the real navigator back (GLTFLoader reads navigator.userAgent in a later file)
+const realNavigator = (globalThis as any).navigator;
+afterEach(() => void ((globalThis as any).navigator = realNavigator));
 
 const base: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
 const fixture = () => JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "p1691", "run-scenario.reaction-game.dry-run.json"), "utf8"));

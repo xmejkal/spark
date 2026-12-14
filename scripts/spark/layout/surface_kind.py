@@ -160,9 +160,9 @@ _BODY = {"type": "object", "required": ["made_by", "declines"], "properties": { 
     "made_by": {"type": ["string", "null"]},
     "declines": {"type": "array", "items": {"type": "object", "required": ["maker", "reason", "missing"], "properties": {
         "maker": _STRING, "reason": _STRING, "missing": {"type": "array", "items": _STRING}}}},
-    # P2037 PR 2: a stored model's facts (never its path or bytes): the file's sha256, its counts and box (mm), where it sits, and what nobody verified
-    "model": {"type": "object", "required": ["sha256", "bytes", "triangles", "box_mm"], "properties": {
-        "sha256": _STRING, "bytes": {"type": "integer"}, "triangles": {"type": "integer"}, "box_mm": {"type": "object"}}},
+    # P2037 PR 2: a stored model's facts (never its path or bytes): the id of the record that keeps it (`show-model`'s `part_id`), the file's sha256, its counts and box (mm), where it sits, and what nobody verified
+    "model": {"type": "object", "required": ["part_id", "sha256", "bytes", "triangles", "box_mm"], "properties": {
+        "part_id": _STRING, "sha256": _STRING, "bytes": {"type": "integer"}, "triangles": {"type": "integer"}, "box_mm": {"type": "object"}}},
     "seat": {"type": "object", "required": ["turn_deg", "lift_mm"], "properties": {"turn_deg": {"type": "number"}, "lift_mm": {"type": "number"}}},
     "not_verified": {"type": "array", "items": {"type": "object", "required": ["name", "words", "value", "origin"], "properties": {
         "name": _STRING, "words": _STRING, "origin": _STRING}}}}}

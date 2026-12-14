@@ -1,0 +1,134 @@
+[
+ {
+  "file": "screens/src/model_3d.ts",
+  "name": "P2037 PR 2b-2: 28 the minus on turn_deg is gone (model_3d.test: the asymmetric box's x runs -10.41 to 11.9 about the pins at 90 degrees)",
+  "find": "(-seat.turn_deg * Math.PI) / 180",
+  "replace": "(seat.turn_deg * Math.PI) / 180"
+ },
+ {
+  "file": "screens/src/model_3d.ts",
+  "name": "P2037 PR 2b-2: 29 no scale of 1000 (model_3d.test: the placed box is 17.78 mm wide, 4.84 high)",
+  "find": "object.scale.setScalar(MM_PER_M);",
+  "replace": "object.scale.setScalar(1);"
+ },
+ {
+  "file": "screens/src/model_3d.ts",
+  "name": "P2037 PR 2b-2: 37 the seat's lift is not applied (model_3d.test: the underside is 1.5 mm up)",
+  "find": "object.position.set(x, seat.lift_mm, z);",
+  "replace": "object.position.set(x, 0, z);"
+ },
+ {
+  "file": "screens/src/model_3d.ts",
+  "name": "P2037 PR 2b-2: 38 two parts share one material (model_3d.test: each part has its own)",
+  "find": ": object.material.clone();",
+  "replace": ": object.material;"
+ },
+ {
+  "file": "screens/src/model_3d.ts",
+  "name": "P2037 PR 2b-2: 39 a failed ask stays cached (model_3d.test: asked again at the next ask)",
+  "find": "scene ?? parsed.delete(look.sha256)",
+  "replace": "scene"
+ },
+ {
+  "file": "screens/src/model_3d.ts",
+  "name": "P2037 PR 2b-2: 40 a file is asked for once for each part (model_3d.test: one call for two parts of one sha256)",
+  "find": "let asked = parsed.get(look.sha256);",
+  "replace": "let asked: Promise<Object3D | null> | undefined;"
+ },
+ {
+  "file": "screens/src/board_3d.ts",
+  "name": "P2037 PR 2b-2: 41 a stored body with no model or seat has a look (board_3d.test: it lies flat, never a throw)",
+  "find": "body?.model && body.seat ?",
+  "replace": "body ?"
+ },
+ {
+  "file": "screens/src/part_shapes_3d.ts",
+  "name": "P2037 PR 2b-2: 42 a stored look gets a shape (viewer_3d.test: buildParts leaves the model's part out)",
+  "find": "!look || look.kind === \"stored\"",
+  "replace": "!look"
+ },
+ {
+  "file": "screens/src/model_3d.ts",
+  "name": "P2037 PR 2b-2: 44 a model that arrives after a rebuild joins the new board (model_3d.test: arrived gives null)",
+  "find": "if (now.board !== built) return null;",
+  "replace": "if (false) return null;"
+ },
+ {
+  "file": "screens/src/model_3d.ts",
+  "name": "P2037 PR 2b-2: 45 the model's part stays in the plate's picture after it arrives (model_3d.test: arrived adds it to shaped)",
+  "find": "shaped: now.shaped.includes(part.id) ? now.shaped : [...now.shaped, part.id],",
+  "replace": "shaped: now.shaped,"
+ },
+ {
+  "file": "screens/src/model_3d.ts",
+  "name": "P2037 PR 2b-2: 46 the pick's board keeps the part flat after its model arrived (model_3d.test: the look is restored)",
+  "find": "(one.id === part.id ? part : one)",
+  "replace": "one"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P2037 PR 2b-2: 47 a failure of any part clears every look (switch_3d.test: an unknown id names nothing)",
+  "find": "part.id === id ? { ...part, look: null } : part",
+  "replace": "{ ...part, look: null }"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P2037 PR 2b-2: 43 a failed model keeps its look (switch_3d.test: flat_note names it)",
+  "find": "part.id === id ? { ...part, look: null } : part",
+  "replace": "part.id === id ? part : part"
+ },
+ {
+  "file": "screens/src/screen.ts",
+  "name": "P2037 PR 2b-2: 48 the --web page's project \"\" gets no loader (screen.test: modelsOf(\"\") has one)",
+  "find": "typeof project !== \"string\"",
+  "replace": "!project"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P2037 PR 2b-2: 49 a failure of one show sticks in the next (switch_3d.test: fail, 2D, 3D with a good load names nothing)",
+  "find": "if (board) board = board3dOf(scene);",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/model_3d.ts",
+  "name": "P2037 PR 2b-2: 50 the pins' middle is the first pin (model_3d.test: the origin is the pins' middle)",
+  "find": "const [x, z] = middle(pins);",
+  "replace": "const [x, z] = pins[0];"
+ },
+ {
+  "file": "scripts/spark/breadboard/part_bodies.py",
+  "name": "P2037 PR 2b-2: 51 the stored body's model has no record id (test_part_bodies, test_breadboard_kind: model.part_id is the record's id)",
+  "find": "{\"part_id\": request.record[\"id\"], \"sha256\"",
+  "replace": "{\"sha256\""
+ },
+ {
+  "file": "scripts/spark/breadboard/part_bodies.py",
+  "name": "P2037 PR 2b-2: 52 the model's part_id is the scene's part id (test_mcp_server: the scene's part_id gives the kept bytes through show-model-base64)",
+  "find": "\"part_id\": request.record[\"id\"]",
+  "replace": "\"part_id\": request.part[\"id\"]"
+ },
+ {
+  "file": "screens/src/model_3d.ts",
+  "name": "P2037 PR 2b-2: 53 the page asks with the scene's part id (model_3d.test: the call carries the look's record id)",
+  "find": "asked = parse(look.partId)",
+  "replace": "asked = parse(part.id)"
+ },
+ {
+  "file": "screens/src/board_3d.ts",
+  "name": "P2037 PR 2b-2: 54 the stored look carries another id as its record (board_3d.test: partId is the model's part_id)",
+  "find": "partId: body.model.part_id",
+  "replace": "partId: body.model.sha256"
+ },
+ {
+  "file": "tests/made_up_glb.py",
+  "name": "P2037 PR 2b-2: 55 the made-up box indexes 0 to 35 over 8 corners again (test_kept_model: every index names a corner)",
+  "find": "for triangle in box_triangles(corners) for i in triangle)",
+  "replace": "for triangle in box_triangles(corners) for i in triangle) + b\"\"\n    indices = b\"\".join(struct.pack(\"<H\", i) for i in range(36))"
+ },
+ {
+  "file": "tests/made_up_glb.py",
+  "name": "P2037 PR 2b-2: 56 the made-up box's triangles wind inward, so a viewer culls them (test_kept_model: each faces outward)",
+  "find": "if sum(cross[k] * outward[k] for k in range(3)) > 0 else (tri[0], tri[2], tri[1])",
+  "replace": "if sum(cross[k] * outward[k] for k in range(3)) < 0 else (tri[0], tri[2], tri[1])"
+ }
+]

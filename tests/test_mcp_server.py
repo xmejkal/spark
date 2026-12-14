@@ -413,11 +413,11 @@ class SparkSideTest(ScratchStore):
         self.assertEqual(held.group(1), policy.YES_TO_KEY)
 
     def test_the_app_s_list_of_runs_is_the_reads_it_has_and_the_app_writable_list(self):
-        """P1577: screens/src/app.ts holds APP_RUNS, the App's own refusal before the bridge; it is the two reads and APP_WRITES."""
+        """P1577: screens/src/app.ts holds APP_RUNS, the App's own refusal before the bridge; it is the two reads, the kept model's base64 tool (P2037 PR 2b-2) and APP_WRITES."""
         source = (ROOT / "screens" / "src" / "app.ts").read_text()
         held = re.search(r"APP_RUNS\s*=\s*\[([^\]]*)\]", source)
         self.assertIsNotNone(held)
-        self.assertEqual(sorted(re.findall(r'"([^"]+)"', held.group(1))), sorted(["edit-layout-preview", "show-layout", *calls.APP_WRITES]))
+        self.assertEqual(sorted(re.findall(r'"([^"]+)"', held.group(1))), sorted(["edit-layout-preview", "show-layout", calls.BASE64_TOOL, *calls.APP_WRITES]))
 
     def test_the_build_is_listed_on_the_web_with_its_stages_not_tried_and_stdio_has_none(self):
         """P1700 PR 2 step 6: `spark/stages`, the rows of a build that has not begun, is the page's first frame."""
@@ -2349,6 +2349,19 @@ class TheShowModelToolsTest(unittest.TestCase):
         self.assertEqual(answer["data"]["sha256"], self.sha)
         _, plain, _ = self.call("show-model", "web")  # the same tool without the preset: no bytes
         self.assertIsNone(plain["data"]["base64"])
+
+    def test_the_scene_s_stored_body_names_the_record_that_the_base64_tool_takes_and_it_gives_the_kept_bytes(self):
+        """P2037 PR 2b-2: the page asks with the body's `model.part_id`; the scene's part id ("board") is no record and gives no_such_part."""
+        _, scene, _ = calls.result_of("show-layout", {}, self.hosts["web"])
+        board = next(part for part in scene["data"]["parts"] if part["id"] == "board")
+        part_id = board["body"]["model"]["part_id"]
+        self.assertEqual(part_id, self.PART)
+        _, answer, is_error = calls.result_of("show-model-base64", {"part_id": part_id}, self.hosts["web"])
+        self.assertEqual((is_error, answer["status"]), (False, "ok"))
+        self.assertEqual(hashlib.sha256(base64.b64decode(answer["data"]["base64"])).hexdigest(), board["body"]["model"]["sha256"])
+        _, wrong, _ = calls.result_of("show-model-base64", {"part_id": board["id"]}, self.hosts["web"])
+        self.assertEqual((wrong["status"], wrong["problems"][0]["code"]), ("problems", "no_such_part"))  # a problem is an answer, not an MCP error
+        self.assertNotIn("base64", wrong["data"] or {})
 
     def test_the_base64_tool_takes_no_file_to_write(self):
         _, answer, is_error = self.call("show-model-base64", "web", output=str(self.project / "o.glb"))

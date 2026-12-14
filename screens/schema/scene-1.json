@@ -237,12 +237,16 @@
               "model": {
                 "type": "object",
                 "required": [
+                  "part_id",
                   "sha256",
                   "bytes",
                   "triangles",
                   "box_mm"
                 ],
                 "properties": {
+                  "part_id": {
+                    "type": "string"
+                  },
                   "sha256": {
                     "type": "string"
                   },

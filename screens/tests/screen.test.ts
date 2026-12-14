@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { open, refuse, showPreview, showTitle, showUndrawn } from "../src/screen";
+import { modelsOf, open, refuse, showPreview, showTitle, showUndrawn } from "../src/screen";
+import type { OperationRunner } from "../src/operation_runner";
 import type { Scene } from "../src/scene";
 import type { Preview } from "../src/envelope";
 
@@ -153,4 +154,22 @@ test("open() shows the scene's undrawn sentence, and hides the line for a scene 
   expect([shown.textContent, shown.hidden]).toEqual(["Step 8 still gives its two holes, so wire it from the steps.", false]);
   const none = openedWith(null);
   expect([none.textContent, none.hidden]).toEqual(["", true]);
+});
+
+// P2037 PR 2b-2: the --web page's project is "" (the server fills in its one project), and its model must still load
+const runnerOf = (available: boolean): OperationRunner => ({ available: () => available, run: async () => ({ ok: false, refused: true, finding: null }), onChanged: () => {} });
+const hostWith = (project: string | null, available = true) => ({ runner: runnerOf(available), drag: { project: () => project, preview: () => {}, settings: () => ({}) } });
+
+test("modelsOf: a project of \"\" (the --web page) gets a loader; no project, no runner or a runner that is not available gets none", () => {
+  expect(modelsOf(hostWith(""))).toBeDefined();
+  expect(modelsOf(hostWith("/p"))).toBeDefined();
+  expect(modelsOf(hostWith(null))).toBeUndefined();
+  expect(modelsOf(hostWith("", false))).toBeUndefined();
+  expect(modelsOf({})).toBeUndefined();
+});
+
+test("modelsOf: one loader for one runner and project, so a redraw asks no file twice; another project gets its own", () => {
+  const host = hostWith("/q");
+  expect(modelsOf(host)).toBe(modelsOf(host));
+  expect(modelsOf(hostWith("/r"))).not.toBe(modelsOf(host));
 });

@@ -113,7 +113,18 @@ export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | n
     if (board) parts.caption.textContent = captionOf({ ...board, parts: board.parts.filter((part) => now.step.parts.includes(part.id)) }, parts.caption.dataset, now.step.wires.length > 0);
     await renderer.step(now);
   };
+  // The view that is up, drawn again: the step's caption and plate (a stepped view, a model that failed)
+  const follow = (): void => {
+    if (!pressed(parts.on) || pending > 0 || parts.view.hidden === true) return;
+    look().catch(cannot);
+  };
+  // A part whose kept model did not load lies flat: it has no look now, so flat_note names it (P2037 PR 2b-2)
+  const failed = (id: string): void => {
+    if (board) board = { ...board, parts: board.parts.map((part) => (part.id === id ? { ...part, look: null } : part)) };
+    follow();
+  };
   const deep = async (): Promise<void> => {
+    if (board) board = board3dOf(scene); // a failure of the last show is not this one's: the viewer asks for the model again
     press(parts, true);
     parts.body.setAttribute("data-view3d", "on");
     switched();
@@ -124,7 +135,7 @@ export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | n
     pending++;
     try {
       try {
-        await renderer.show(scene);
+        await renderer.show(scene, failed);
       } finally {
         pending--;
       }
@@ -147,8 +158,5 @@ export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | n
   parts.farther.onclick = () => renderer.zoom(1 / ZOOM_STEP);
   if (was && why === undefined) void deep();
   else if (was) flat();
-  return () => {
-    if (!pressed(parts.on) || pending > 0 || parts.view.hidden === true) return;
-    look().catch(cannot);
-  };
+  return follow;
 }

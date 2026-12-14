@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { viewOf } from "../src/envelope_view";
@@ -274,6 +274,10 @@ test("Not now drops a late preview answer", async () => {
 // P1689 fix pass
 import { pickLabel, showsRows, slotText } from "../src/needs_view";
 import type { ScreenState } from "../src/tool_screen";
+
+// a test that fakes the clipboard puts the real navigator back (GLTFLoader reads navigator.userAgent in a later file)
+const realNavigator = (globalThis as any).navigator;
+afterEach(() => void ((globalThis as any).navigator = realNavigator));
 
 test("B1: the load's flag is off at its last redraw, and a load that is dropped as stale still ends its own flag", async () => {
   const p = page();

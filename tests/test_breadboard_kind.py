@@ -491,6 +491,7 @@ class TheStoredBodyTest(unittest.TestCase):
         board = next(part for part in scene["parts"] if part["id"] == "board")
         self.assertEqual((board["body"]["made_by"], board["body"]["declines"]), ("stored", []))
         self.assertEqual(board["body"]["model"]["sha256"], sha)
+        self.assertEqual(board["body"]["model"]["part_id"], "xiao-esp32-c6-fresh")  # the record's id, which show-model takes, not the scene's part id "board"
         self.assertEqual((board["body"]["seat"]["lift_mm"], board["body"]["seat"]["turn_deg"]), (0, board["turn"] % 360))  # the frame's half turn and the model's cancel
         self.assertEqual([each["name"] for each in board["body"]["not_verified"]], ["thickness_mm", "shield_height_mm"])
         others = [part["body"] for part in scene["parts"] if part["id"] != "board"]

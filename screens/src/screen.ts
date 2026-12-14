@@ -7,6 +7,7 @@ import { wireFaces } from "./faces";
 import { type DragHost, type DragShell, wireDrag } from "./drag_view";
 import { wireTellCopy } from "./tell_copy";
 import { step3dAt } from "./board_3d";
+import { type ModelLoad, modelOf } from "./model_3d";
 import { firstStep, joinsAt, lastStep, marksShown, openingStep, UNKEPT_LABEL, stepFrom, stepLine, veilAt, walkWords, navAt } from "./player";
 import type { Scene } from "./scene";
 import { type ContextSink, pickLine, tellPick, writeReadout } from "./context_sink";
@@ -28,15 +29,25 @@ const byId = (doc: Document, id: string): HTMLElement => doc.getElementById(id) 
 // WebGL2 is probed once; a context the browser takes away later shows the no-3D state, and 3D stays off for the page's life.
 let three: ThreeBoardRenderer | null = null;
 let webgl2: boolean | null = null;
-const renderer3d = (doc: Document): Renderer3d => ({
-  show: (scene) => {
+// P2037 PR 2b-2: the loader of the kept models of this host's project: only a host that can run a tool has it, and a host that does not run `show-model-base64`
+// (Claude Desktop's App) gives no model, so the part lies flat. One per runner and project, so a redraw asks the host for no file twice.
+let models: { runner: OperationRunner; project: string; load: ModelLoad } | null = null;
+// The project is "" on the `--web` page (the server fills in its one project), so only a missing project (a host with no project to give) gives no loader.
+export const modelsOf = (host: Host): ModelLoad | undefined => {
+  const project = host.drag?.project();
+  if (!host.runner?.available() || typeof project !== "string") return undefined;
+  if (models?.runner !== host.runner || models.project !== project) models = { runner: host.runner, project, load: modelOf(host.runner, project) };
+  return models.load;
+};
+const renderer3d = (doc: Document, host: Host = {}): Renderer3d => ({
+  show: (scene, failed) => {
     const holder = byId(doc, "canvas3d");
     three ??= new ThreeBoardRenderer(holder, holder.dataset.label ?? "", () => {
       webgl2 = false;
       const parts = parts3d(doc);
       if (parts) cannot3d(parts);
     });
-    return three.show(scene);
+    return three.show(scene, failed, modelsOf(host));
   },
   step: async (view) => void (await three?.step(view)),
   turn: (degrees) => three?.turn(degrees),
@@ -228,7 +239,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   wireFaces(control, [...control.querySelectorAll<HTMLButtonElement>("button")], mounted, faceWas, (name) => faceChanged(name));
   const switch3d = parts3d(doc);
   let switched = (): void => {}; // P1953: set below, once the picker exists; wireSwitch3d can call it at once
-  const renderer = renderer3d(doc);
+  const renderer = renderer3d(doc, host);
   let wholeBoard = (): boolean => false; // P1949: wired below, once paint exists
   // P1948: the 3D view follows the step; the view reads the step and the mounted picture as they are when it is drawn
   const follow3d = switch3d

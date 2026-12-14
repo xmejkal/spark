@@ -90,6 +90,12 @@ describe("buildParts (P1889 step 6)", () => {
     }
   });
 
+  test("P2037 PR 2b-2: a part with a kept model has no shape here: the model joins late, so the part lies flat until then", () => {
+    const model = board3dOf(sceneOf(JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light-model.scene.json"), "utf8"))))!;
+    expect(model.parts.find((part) => part.id === "board")!.look!.kind).toBe("stored");
+    expect(buildParts(model).children.map((shape) => shape.name).sort()).toEqual(["LedRed5mm", "R1", "TactileButton"]);
+  });
+
   test("the part shapes fetch nothing and hold no loader", () => {
     const source = readFileSync(join(import.meta.dir, "..", "src", "part_shapes_3d.ts"), "utf8");
     expect(source).not.toContain("fetch(");
