@@ -1,0 +1,26 @@
+[
+ {
+  "file": "scripts/spark/checks/checked_folder.py",
+  "name": "an empty --project folder is never refused, so vendor-truth on the library's boards passes it (P117)",
+  "find": "            return None\n        return Refusal(\"nothing to check in %s",
+  "replace": "            return None\n        return None and Refusal(\"nothing to check in %s"
+ },
+ {
+  "file": "scripts/spark/checks/checked_folder.py",
+  "name": "a folder with only a requirements file is refused, though vendor-truth checks its board (P117)",
+  "find": " or any(self.folder.glob(board_records.REQUIREMENTS_GLOB))",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/checks/order_check.py",
+  "name": "a fab package that is not a zip crashes check_bom again (P117)",
+  "find": "    except (zipfile.BadZipFile, UnicodeDecodeError) as broken:",
+  "replace": "    except UnicodeDecodeError as broken:"
+ },
+ {
+  "file": "scripts/spark/checks/order_check.py",
+  "name": "a --circuit that is not JSON crashes check_bom after the package was read (P117)",
+  "find": "    except ValueError as broken:\n        return None, Refusal(\"%s is not valid JSON",
+  "replace": "    except KeyError as broken:\n        return None, Refusal(\"%s is not valid JSON"
+ }
+]

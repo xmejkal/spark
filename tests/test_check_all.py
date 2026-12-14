@@ -34,7 +34,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import breadboard  # noqa: E402
 import check_all  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
-from spark.checks import build_check, check  # noqa: E402
+from spark.checks import build_check, check, check_codes  # noqa: E402
 from spark.checks.check_design import CheckDesign, record_lines  # noqa: E402
 from spark.core import outcomes  # noqa: E402
 from spark.core.operation import READS, WRITES  # noqa: E402
@@ -798,7 +798,7 @@ class CheckDesignIsAnOperationTest(unittest.TestCase):
         result = run_operation(CheckDesign(), {"project": missing}, FakeOutsideWorld())
         self.assertEqual([(found.severity, found.code) for found in result.findings], [(outcomes.COULD_NOT_RUN, "project_unusable")])
         self.assertEqual([found.fix for found in result.findings],
-                         ["give --project a folder that exists, or leave out --project and give each input with its own flag"])  # P935 PR 4
+                         [check_codes.PROJECT_UNUSABLE.fix])  # P935 PR 4; P117 widened the text, pinned in test_json_contracts
         self.assertEqual(result.lines, ["  [????] check_all          %s" % result.data["reason"]])
 
 
@@ -876,10 +876,30 @@ class TheBuildsProjectIsCheckedTest(unittest.TestCase):
         self.assertIn("project      none up from here, so the parts and boards come from the plugin's library and "
                       "there are no rules", notes)
         self.assertTrue(any(note.startswith("rules        not found") for note in notes), notes)
+        # P117: this run answered ok with `project` null, from vendor-truth on the library's boards; nothing in it is checked now
+        code, answer = self._run(bare)
+        self.assertEqual((code, answer["status"]), (check_all.EXIT_COULD_NOT_RUN, check.COULD_NOT_RUN))
+        self.assertIn("nothing to check in %s:" % bare.resolve(), answer["reason"])
+        self.assertEqual(check.every_check(project=str(bare))[0]["reason"].code, "project_unusable")
+        self.assertNotIn("project", answer)
+
+    def _run(self, folder, *flags):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
-            check_all.main(["--project", str(bare), "--json"])
-        self.assertIsNone(json.loads(out.getvalue())["project"])
+            code = check_all.main(["--project", str(folder), "--json", *flags])
+        return code, json.loads(out.getvalue())
+
+    def test_an_empty_folder_inside_a_project_is_refused(self):
+        empty = self.parent / "empty"  # P117: the project's rules alone check nothing
+        empty.mkdir()
+        self.assertEqual(self._run(empty)[0], check_all.EXIT_COULD_NOT_RUN)
+        self.assertEqual(check.every_check(project=str(empty))[0]["reason"].code, "project_unusable")
+
+    def test_a_folder_with_only_a_requirements_file_or_a_flag_is_not_refused(self):
+        bare = Path(tempfile.mkdtemp())
+        self.assertNotIn("reason", self._run(bare, "--circuit", str(self.car / "dist" / "board" / "circuit.json"))[1])
+        (bare / "requirements.json").write_text(json.dumps({"board": "xiao-esp32-c6"}))
+        self.assertNotIn("reason", self._run(bare)[1])
 
     def test_an_explicit_rules_file_still_wins(self):
         chosen = written("chosen-rules.json", {})
@@ -940,6 +960,7 @@ class TheFolderBoardIsCheckedTest(unittest.TestCase):
         self.assertFalse(any("shelf-board" in note for note in answer["resolved"]), answer["resolved"])
 
     def test_a_project_that_names_no_board_checks_every_board(self):
+        self._requirements(self.project, {})  # P117: a project with no file at all is nothing to check, so it is refused
         _, answer = self._answer(self.project)
         boards = self._boards(answer)
         self.assertEqual(boards[0], "boards       3 definition(s): firebeetle2-esp32s3, shelf-board, xiao-esp32-c6")

@@ -709,7 +709,8 @@ class EveryCodeHoldsItsFixTest(unittest.TestCase):
         "check_crashed":
             "if the sentence names your input file, fix that file and run again, or else report it at https://github.com/xmejkal/spark/issues with the sentence and the command you ran",
         "project_unusable":
-            "give --project a folder that exists, or leave out --project and give each input with its own flag",
+            "give --project your project folder (one with a build, a fab package, a requirements file or a chosen board), "
+            "or leave out --project and give each input with its own flag",  # P117, for the PO's read
         "check_found_problems":
             "fix each problem the check lists, then run check_all.py again",
         "check_could_not_look":
@@ -740,11 +741,13 @@ class EveryCodeHoldsItsFixTest(unittest.TestCase):
             "in the project folder, give the path of the fab package, or export one with `npx --no tsci export \"$PWD/dist/board/circuit.json\" -f gerbers -o \"$PWD/board-gerbers.zip\"`",
         "no_bom_in_package":
             "in the project folder, export the package again with `npx --no tsci export \"$PWD/dist/board/circuit.json\" -f gerbers -o \"$PWD/board-gerbers.zip\"`, which writes bom.csv",
+        "package_unreadable":  # P117, for the PO's read
+            "in the project folder, export the package again with `npx --no tsci export \"$PWD/dist/board/circuit.json\" -f gerbers -o \"$PWD/board-gerbers.zip\"`",
     }
 
     def test_the_checks_codes_hold_the_fix_the_po_read(self):
         self.assertEqual({str(code): code.fix for code in check_codes.CODES}, self.CHECK_FIXES)
-        self.assertEqual(len(check_codes.CODES), 20)
+        self.assertEqual(len(check_codes.CODES), 21)
 
     #: P935 PR 5: the fix of each of the build's 30 codes, as the PO read it (the plan check changed twelve; P1058 adds
     #: file_refused and tools_list_broken for his read; P999 adds pin_not_in_wokwi_part for his read; P744 adds stand_in_definition_missing for his read)

@@ -4,33 +4,27 @@ Part of the [guide for AI agents](../agents.md).
 
 ## 1. A `could-not-run` is not a pass, and neither is a `skipped`
 
-Read every `results[].status`, not only the top one, and every `unchecked` list. In an empty project, `check_all.py`
-answers `"status": "ok"` and exits 0, while
-four of its five checks were never asked ([what exit 0 means](json.md#what-exit-0-means)):
+Read every `results[].status`, not only the top one, and every `unchecked` list. A run can answer `"status": "ok"`
+and exit 0 while some of its five checks were never asked ([what exit 0 means](json.md#what-exit-0-means)). Until
+[P117](https://github.com/xmejkal/spark/issues/51), an empty folder did so. Now `check_all.py` refuses a folder that
+gives the checks nothing:
 
-<!-- runs: exit 0 -->
+<!-- runs: exit 2 -->
 ```sh
 python3 "$CLAUDE_PLUGIN_ROOT/scripts/check_all.py" --project . --json
 ```
 
-<!-- output: run 2026-10-05, spark 0.6.0 -->
+<!-- output: run 2026-12-14, in an empty folder -->
 ```text
 {
   "tool": "check_all",
-  "status": "ok",
-  "resolved": [
-    "circuit      not found (looked for dist/board/circuit.json, dist/*/circuit.json)",
-    "rules        not found (looked for .spark/rules.json)",
-    "package      not found (looked for *-gerbers.zip, fab/*.zip)",
-    "boards       2 definition(s): firebeetle2-esp32s3, xiao-esp32-c6",
-    "boards       not resolved (no board selection at boards/active.json)"
-  ],
-  "results": [
-    {
-  …
+  "status": "could-not-run",
+  "reason": "nothing to check in /path/to/folder: no build, fab package, requirements file or chosen board in it, and no input given with its own flag"
+}
 ```
 
-Today's output also carries `"unmeasured": 0`, after `status`. This project names no board, so the `boards` line lists every board. A project that names one lists that board alone (P1325). The push gate keeps the same rule for a test: one that could not run for a missing tool, with a skip reason that starts `tool missing:`, is could-not-run (exit 2), never a pass ([P1813](https://github.com/xmejkal/spark/issues/2587)).
+A folder with one input, such as a requirements file and no build, still answers `ok` with the other checks skipped.
+A project that names no board lists every board in its `boards` line. A project that names one lists that board alone (P1325). The push gate keeps the same rule for a test: one that could not run for a missing tool, with a skip reason that starts `tool missing:`, is could-not-run (exit 2), never a pass ([P1813](https://github.com/xmejkal/spark/issues/2587)).
 
 One exception to "read `unchecked`": `check_spine.py --json` can answer `ok` with a top-level `missing_facts` list,
 which is never in `unchecked` ([when and how](json.md#check_spinepy)). Say what is missing, and never guess it. An exit 2 with `needs_reply` is a question, not a broken run: answer it in the replies file, except a `person` question, which a replies file never answers ([open questions and replies](replies.md); for the look, [its question](replies.md#the-looks-question)), and never fill a value you did not read where `cites` says. Never answer a `person` question alone: the look's yes is the person's, typed in their own terminal or pressed on the `--web` page. Never answer it in a terminal yourself, with `script`, `expect` or a pipe: a typed yes from a program is no yes of the person. Never press a person's Yes on the `--web` page or send `yes_to` yourself (no curl with the start's token, no browser automation): that yes is the person's too. An `ok` build stage can also name a pour short that tsci reported and spark dropped, with its measured gap: tell the person what spark dropped ([P957](https://github.com/xmejkal/spark/issues/1365), [when](json.md#check_spinepy)). A status line of a text view (`✓ look: ok. ...`, P1032) is no substitute for the envelope's `status`: run `--json` and read it. The plain text is the same with or without rich. A search is the same: `parts.py --find-passages` answers `passage_index_older` or `no_passage_index`, never "no passage", until `--index-passages` rebuilds it (a write: ask first), and an ok with no passage is nothing in what was searched, not nothing that exists: the passage index holds the library, the shelf and the catalog, never the drawer, a kept PDF page or the project's own records ([P1415](https://github.com/xmejkal/spark/issues/2032)). A deploy's `board_swapped` refusal proves a MAC only where the USB serial is the MAC: a USB bridge board, or a port the list no longer holds, passes unchecked, so say that the board was not verified, never that it is the looked-at one ([P1638](https://github.com/xmejkal/spark/issues/2333)).
