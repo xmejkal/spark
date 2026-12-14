@@ -38,7 +38,8 @@ The PO's page "spark: where we are" (https://claude.ai/artifact/4Zdskng3ezP4fAam
 is: the stories by release (one section per milestone, by its tag), the journey steps with their epics and needs,
 what merged, "Waiting on you" and "What is missing". At every run, refresh it by the store's
 `status-page/REFRESH.md` (one command for the board files, then the datasets, then the text lists), and add a
-"Last refresh" line there. A release that starts gets its own section; a finished one folds. If another session
+"Last refresh" line there. At each refresh run `python3 tools/interface_matrix.py --csv <work>/interfaces.csv`, upload it and
+update `datasets/interfaces` (12 columns, `details` last). A release that starts gets its own section; a finished one folds. If another session
 writes the page, wait; one writer at a time.
 
 ## What you return
