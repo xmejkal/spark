@@ -2359,8 +2359,9 @@ class TheShowModelToolsTest(unittest.TestCase):
         _, answer, is_error = calls.result_of("show-model-base64", {"part_id": part_id}, self.hosts["web"])
         self.assertEqual((is_error, answer["status"]), (False, "ok"))
         self.assertEqual(hashlib.sha256(base64.b64decode(answer["data"]["base64"])).hexdigest(), board["body"]["model"]["sha256"])
-        _, wrong, is_error = calls.result_of("show-model-base64", {"part_id": board["id"]}, self.hosts["web"])
-        self.assertTrue(is_error)
+        _, wrong, _ = calls.result_of("show-model-base64", {"part_id": board["id"]}, self.hosts["web"])
+        self.assertEqual((wrong["status"], wrong["problems"][0]["code"]), ("problems", "no_such_part"))  # a problem is an answer, not an MCP error
+        self.assertNotIn("base64", wrong["data"] or {})
 
     def test_the_base64_tool_takes_no_file_to_write(self):
         _, answer, is_error = self.call("show-model-base64", "web", output=str(self.project / "o.glb"))
