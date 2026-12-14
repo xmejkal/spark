@@ -101,23 +101,18 @@ width_for_current_mm = copper.width_for_current_mm
 
 def check_trace_currents(board, rails, rise_c, loads=None):
     """
-    Can the copper carry what the rail is expected to carry?
-
-    A stated `max_current_a` comes first, because a measurement beats a sum. Where the rules leave
-    it null, the part records' own figures are used when they are complete (P52): sizing was
-    asking for a number the records already held.
+    Can the copper carry what the rail is expected to carry? A stated `max_current_a` comes first, because a measurement
+    beats a sum. Where the rules leave it null, the part records' own figures are used when they are complete (P52):
+    sizing was asking for a number the records already held. A rail that is no net of this board gets a note (P140).
     """
-    findings = []
+    nets = board.net_names()  # P140: the rules file is the project's, and two boards share it
+    findings = [not_a_net(rail, nets) for rail in sorted(rails) if rail not in nets]
     narrowest = board.narrowest_by_net()
     loads = loads or {}
-    nets = board.net_names()
 
     # No early return when nothing is routed: a board whose returns are all poured, or one checked before routing, is
     # told what is known about each rail, not "could not run". Absence of copper is a fact about a rail.
-    for rail, spec in sorted(rails.items()):
-        if rail not in nets:  # P140: the rules file is the project's, and two boards share it
-            findings.append(not_a_net(rail, nets))
-            continue
+    for rail, spec in sorted((rail, spec) for rail, spec in rails.items() if rail in nets):
         current, summed, origin = spec.get("max_current_a"), loads.get(rail), ""
         if current is None and summed and summed["complete"]:
             current, origin = summed["amps"], " (summed from the part records)"

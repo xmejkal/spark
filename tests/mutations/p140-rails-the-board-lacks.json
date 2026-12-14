@@ -1,9 +1,9 @@
 [
  {
   "file": "scripts/spark/checks/physics_check.py",
-  "name": "a rail of another board is sized again: the remote hears that SERVO carries up to 1.2 A (P140)",
-  "find": "        if rail not in nets:  # P140",
-  "replace": "        if False:  # P140"
+  "name": "a rail of another board, or a misspelt one, passes in silence (P140)",
+  "find": "    findings = [not_a_net(rail, nets) for rail in sorted(rails) if rail not in nets]",
+  "replace": "    findings = []"
  },
  {
   "file": "scripts/spark/checks/physics_check.py",

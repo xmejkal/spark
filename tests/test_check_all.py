@@ -1053,7 +1053,7 @@ class TheFolderBoardIsCheckedTest(unittest.TestCase):
         code, said, refusal_code = self._refused(self.project)
         self.assertEqual(code, check_all.EXIT_COULD_NOT_RUN)
         self.assertIn("signals[0]", said)
-        self.assertNotEqual(refusal_code, "record_file_broken")  # the build's own code
+        self.assertEqual(refusal_code, "requirements_field_wrong")  # the build's own code
 
     def test_a_sub_folder_whose_board_is_no_text_says_its_own_sentence(self):
         self._requirements(self.project, {"board": "xiao-esp32-c6"})
@@ -1069,6 +1069,12 @@ class TheFolderBoardIsCheckedTest(unittest.TestCase):
         code, said, refusal_code = self._refused(self.project)
         self.assertEqual((code, refusal_code), (check_all.EXIT_COULD_NOT_RUN, "record_file_broken"))
         self.assertIn("requirements.json", said)
+
+    def test_a_broken_file_is_refused_with_boards_given_too(self):
+        self._requirements(self.project, "{not json")
+        code, answer = self._answer(self.project, "--boards", "xiao-esp32-c6")
+        self.assertEqual((code, answer["status"]), (check_all.EXIT_COULD_NOT_RUN, check.COULD_NOT_RUN))
+        self.assertIn("requirements.json", answer["reason"])
 
     def test_a_broken_board_choice_is_refused_and_names_the_file(self):
         (self.project / "boards").mkdir()
