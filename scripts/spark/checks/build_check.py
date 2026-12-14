@@ -31,6 +31,7 @@ import math
 from collections import defaultdict
 from pathlib import Path
 
+from spark.design import built_circuit
 from spark.design import fab
 from spark.checks import check_codes
 from spark.core.outcomes import COULD_NOT_RUN
@@ -554,4 +555,6 @@ def refusal_said(refusal, as_json):
 def built_design(argument):
     """Value: (the path of the built design `argument` names, None), or (that path, the Refusal that says it is not there)."""
     path = Path(argument)
-    return path, None if path.is_file() else Refusal("no built design at %s — build it first" % path, check_codes.NO_CIRCUIT)
+    if not path.is_file():
+        return path, Refusal("no built design at %s — build it first" % path, check_codes.NO_CIRCUIT)
+    return path, built_circuit.build_refusal(path)  # shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands

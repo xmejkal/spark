@@ -33,8 +33,7 @@ run exits non-zero as well. "I asked for nothing and was told everything is fine
 form of the failure this file exists to prevent, and it is exactly what an agent gets when it
 builds its command wrong — which is not hypothetical: an earlier `spark-review` skill named two
 inputs by hand and left two of the checks permanently unasked. The skill now runs
-`check_all.py --project .`, which discovers all of them; this docstring said otherwise for four
-days after that changed (audit B18, 2026-09-29). Five checks running clean will and should exit
+`check_all.py --project .`, which discovers all of them. Five checks running clean will and should exit
 0; only the all-skipped case is caught here.
 """
 
@@ -43,7 +42,7 @@ from pathlib import Path
 
 from spark.records import board_records, records_codes
 from spark.build import build_record
-from spark.design import fab, loader, power_rails
+from spark.design import built_circuit, fab, loader, power_rails
 from spark.checks import check_codes
 from spark.checks.checked_folder import FOLDER, PROJECT, CheckedFolder
 from spark.core.outcomes import OK, PROBLEMS, COULD_NOT_RUN, SKIPPED, answer
@@ -348,11 +347,10 @@ def discover(checked):
             found[name] = str(matches[0])
             notes.append("%-12s %s" % (name, matches[0].relative_to(checked.folder) if root == checked.folder else matches[0]))
         elif matches:
-            # Recorded, not dropped. Leaving the input unset made every check that needed it
-            # report SKIPPED — "I was not asked" — when the truth is "there were two of these and
-            # I refused to choose". On a two-board project that turned six of seven checks off and
-            # still exited 0 with a top-level status of "ok", which is this tool's own founding
-            # rule broken at the top level.
+            # Recorded, not dropped. Leaving the input unset made every check that needed it report SKIPPED — "I was not
+            # asked" — when the truth is "there were two of these and I refused to choose". On a two-board project that
+            # turned six of seven checks off and still exited 0 with a top-level status of "ok", which is this tool's own
+            # founding rule broken at the top level.
             # absolute, so the path a reason names works as the flag from any folder (P223); the note stays relative
             ambiguous[name] = [str(m.resolve()) for m in matches]
             notes.append("%-12s AMBIGUOUS, %d matches: %s — %s"
@@ -481,18 +479,20 @@ def every_check(project=None, boards=(), circuit=None, rules=None, package=None)
     """(the dict `check_all.py --json` prints, the inputs the checks were given after the flags' merge, the CheckedFolder),
     for the five inputs as plain values (P804, P1255): a refusal (`tool`, `status` could-not-run, `reason`), {} and None when
     `project` names no usable folder, else `tool`, `status`, `unmeasured`, `resolved`, `results` and, when a folder was
-    checked, `project`. `run` is the loop over the checks; this finds their inputs first. Writes nothing."""
+    checked, `project`. A stale build is a refusal too (P2120). `run` is the loop over the checks; this finds their inputs first. Writes nothing."""
     checked, refusal = CheckedFolder.named(project)
     if refusal:
         return {"tool": "check_all", "status": COULD_NOT_RUN, "reason": refusal}, {}, None
     values = {"project": project, "boards": [boards] if isinstance(boards, str) else list(boards or ()), "circuit": circuit, "rules": rules, "package": package}
     inputs, resolved, ambiguous = inputs_for(values, checked)
+    circuit = inputs.get("circuit")  # an ambiguous circuit is no input, so it is refused by its own check
+    if circuit and (stale := built_circuit.build_refusal(circuit)):  # shortcut: the four lone checks ask build_refusal themselves, so fold their calls in here when P2064 #2927 makes them Operations
+        return {"tool": "check_all", "status": COULD_NOT_RUN, "reason": stale}, inputs, checked
     results = run(inputs, ambiguous)
     result = {"tool": "check_all", "status": verdict(results), "unmeasured": unmeasured_in(results),
               "resolved": resolved, "results": results}
     if checked:
-        # the project the build reads (P319), resolved as `loader.project_for` resolves it; null for none, never
-        # the plugin's own folder
+        # the project the build reads (P319), as `loader.project_for` resolves it; null for none, never the plugin's own folder
         result["project"] = None if loader.is_library(checked.project) else str(checked.project.resolve())
     return result, inputs, checked
 

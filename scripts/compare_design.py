@@ -15,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from spark.checks.rules_check import compare, render  # noqa: E402
 from spark.core.outcomes import EXIT_FOR  # noqa: E402
+from spark.design import built_circuit  # noqa: E402
 
 
 def main(argv=None):
@@ -23,7 +24,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="compare_design.py",
         description="Compare written rules against the design that was built.")
-    parser.add_argument("circuit", help="the built netlist, usually dist/board/circuit.json")
+    parser.add_argument("circuit", help="the built netlist, usually dist/board/circuit.json. " + built_circuit.REFUSED_HELP)
     parser.add_argument("--rules", help="JSON naming what to check (default: .spark/rules.json); a file that is refused (no finite number, below its lowest) exits 2")
     parser.add_argument("--json", action="store_true",
                         help="the result as data, for a caller that is not a person")

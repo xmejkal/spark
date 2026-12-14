@@ -32,6 +32,7 @@ import json
 import math
 from pathlib import Path
 
+from spark.design import built_circuit
 from spark.design import copper
 from spark.design import fab
 from spark.design.power_rails import GROUND_NETS
@@ -547,6 +548,8 @@ def rules_or_reason(circuit_path, rules_path):
     fab.read_rules refuses."""
     if not circuit_path.is_file():
         return None, Refusal("no built design at %s" % circuit_path, check_codes.NO_CIRCUIT)
+    if stale := built_circuit.build_refusal(circuit_path):  # shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands
+        return None, stale
     if not rules_path.is_file():
         return None, Refusal("no rules at %s" % rules_path, check_codes.NO_RULES_FILE)
     try:

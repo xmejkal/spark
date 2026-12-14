@@ -18,7 +18,7 @@ from spark.core.result import Finding, OperationResult
 from spark.core.text_guards import plural
 from spark.core.zone_time import stamp
 from spark.firmware.firmware_check import check_step
-from spark.design import loader
+from spark.design import built_circuit, design_codes, loader
 from spark.records.board_records import PROJECT_BOARDS_DIR, REQUIREMENTS_GLOB, REQUIREMENTS_NAME
 from spark.records.check_record import (NOT_KEPT_SENTENCE, CheckRecordStore, answer_not_saved, answer_saved, input_name,
                                         record_file)
@@ -82,6 +82,7 @@ FIRMWARE_ANYWAY = "Check the firmware anyway"
 FOUND_FINDING = ('"%s" found %d problem.', '"%s" found %d problems.')
 BLIND_FINDING = '"%s" could not look.'
 RUN_AGAIN_FIX = "Read what the page says under it, then press Run the checks again."
+STALE_BUILD_FIX = "Build the board again, then press Run the checks again."
 NOTHING_ASKED_FINDING = ("No check had anything to look at, so nothing is known about the design.",
                          "Build the board first, then press Run the checks again.")
 
@@ -135,6 +136,12 @@ NO_RAIL_LINE = "physics.rails: no rail is described"
 UNCHECKED_ON_PAGE = {
     check_codes.NO_RULE_STATED: "no rule about your parts is written yet. In Claude Code, Claude writes the project's rules with you.",
     check_codes.NO_CACHED_HEADER: "spark has no copy of this board's pin list yet. In Claude Code, Claude fetches it with you.",
+    design_codes.NOT_BUILT: "nothing is built yet. In Claude Code, Claude builds the board with you.",
+    design_codes.BUILT_FROM_OTHER_REQUIREMENTS: "the board was built from other requirements than the project has now. In Claude Code, Claude builds it again with you.",
+    design_codes.BUILT_FROM_OTHER_RECORDS: "a part or board record is not the one the board was built with. In Claude Code, Claude builds it again with you.",
+    design_codes.BUILT_FROM_UNKNOWN_RECORDS: "the build kept no fingerprint of its part and board records, so they cannot be compared. In Claude Code, Claude builds it again with you.",
+    design_codes.BUILD_FAILED: "the last build failed. In Claude Code, Claude fixes what failed and builds again with you.",
+    design_codes.BUILD_UNREADABLE: "the build is damaged. In Claude Code, Claude builds it again with you.",
     NO_RAIL_LINE: "no power line has its voltage and current stated, so wire current, capacitor ratings and resistor power were not "
                      "checked. In Claude Code, Claude fills them in with you.",
 }
@@ -232,7 +239,7 @@ or an input outside the project, spark and the store writes none and says why. W
 writes that page again. A result with problems also holds `fixes`, each problem's own fix in the order of `problems` (null for one with none),
 the vendor-truth and rules-vs-netlist results hold `parts`, the part of each problem (null for one with none), the vendor-truth result also holds `unchecked_parts`, the board of each item it did not check (P1827), and the record's `data` holds `problems` (the count), `first_part` and `first_check` after a problem (P1795), or `could_not_look` (the count of the checks that could not look), `first_part` and `first_check` after a run with no problem and a check that could not look (P1827),
 and every answer holds the `--web` page's words beside the chat's, as `*_on_page` keys (P1790: `verdict_on_page`, `counts_on_page` when there is something to count, `firmware_button_on_page` after a problem, and in each result
-`what_on_page`, `says_on_page`, `fixes_on_page`, `unchecked_on_page`); the MCP and page answer's next step is check-firmware (check_all's own `--json` and text show none)."""
+`what_on_page`, `says_on_page`, `fixes_on_page`, `unchecked_on_page`); the MCP and page answer's next step is check-firmware (check_all's own `--json` and text show none).""" + " " + built_circuit.REFUSED_HELP + " A refused run is one `could-not-run` line, exit 2, with the build's code, and writes no record."
 
 
 def record_project(checked):
@@ -319,7 +326,7 @@ class CheckDesign(Operation):
                           "discovered by convention and each resolved path is printed. The rules, parts and boards "
                           "come from the project the build reads: the nearest one up from the folder", path_token=0),
                  Argument(("--boards",), "boards", str, "board definitions to verify against their vendor headers. Without it: the board that each requirements.json of the folder names, else the project's board. When none names a board with a definition: every board of the project, the shelf and spark's library", [], nargs="*"),
-                 Argument(("--circuit",), "circuit", str, "the built netlist", path_token=0),
+                 Argument(("--circuit",), "circuit", str, "the built netlist. " + built_circuit.REFUSED_HELP, path_token=0),
                  Argument(("--rules",), "rules", str, "the project's rules file", path_token=0),
                  Argument(("--package",), "package", str, "the exported fab package", path_token=0),
                  COMMON_ARGUMENTS["json"]._replace(help="for a caller that is not a person: one JSON document with the status, "
@@ -348,7 +355,9 @@ class CheckDesign(Operation):
         """Every check over `project` and `paths` (boards, circuit, rules, package, each a plain value), its answer saved (`save_answer`)."""
         said, inputs, checked = check.every_check(project, **paths)
         if "reason" in said:
-            findings = [Finding.of(COULD_NOT_RUN, None, check_codes.PROJECT_UNUSABLE, str(said["reason"]))]
+            findings = [Finding.of(COULD_NOT_RUN, None, said["reason"].code, str(said["reason"]))]
+            if said["reason"].code in UNCHECKED_ON_PAGE:  # a stale build: the page draws its words, never the path or the command
+                findings = [findings[0]._replace(on_page=(line_on_page(said["reason"]), STALE_BUILD_FIX))]
         else:
             findings = page_findings(check.findings_of(said["results"]), said["results"])  # P1790: the page's words beside the chat's
             said = with_page_words(said, inputs)

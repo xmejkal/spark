@@ -25,7 +25,7 @@ No check that ran found a problem or failed to look; skipped checks do not count
 - A `--project` that names no folder is `could-not-run`, exit 2, with the reason `no directory at <path>`. Other paths
   can still miss ([P117](https://github.com/xmejkal/spark/issues/51)). Before you report, confirm in `resolved`, or
   in the flags you passed, that check_all found the circuit and the rules, and that no `circuit` line names `dist/` as not written by the last build.
-- When every check is skipped, check_all answers could-not-run, exit 2.
+- When every check is skipped, check_all answers could-not-run, exit 2. So does a stale build ([P2120](https://github.com/xmejkal/spark/issues/2994)), for each of the five checks: the refusal's `reason` is the breadboard sheet's sentence, and `check-design`'s Finding carries the code of `read_built`'s refusal, with its fix (the codes are listed in [the layout page](layout.md)), and no check record is written. A circuit with no requirements.json two folders up is read as given.
 - Exit 0 with `unmeasured` above 0 is an ok on those `?` lines.
 
 This is its answer for the project in the journey guide. It came after a build and
@@ -130,7 +130,7 @@ Each script's top-level keys, as `tests/test_json_contracts.py` pins them (the t
 | script | top-level keys |
 | --- | --- |
 | `check_all.py` | `project` (with `--project`), `resolved`, `results`, `status`, `tool`, `unmeasured`, `verdict_on_page` (P1790, below), `written` (true when the check record was written, P1255) and `not_written` (why it wrote none, or null). A refusal holds `tool`, `status` and `reason` only |
-| `check_physics.py` | `design`, `findings`, `status`, `tool` |
+| `check_physics.py` | `design`, `findings`, `status`, `tool`; a refusal: `reason`, `status`, `tool` |
 | `check_footprints.py` | `findings`, `status`, `tool`; a refusal: `message`, `status`, `tool`, `code` (P688) |
 | `compare_design.py` | `checked`, `design`, `problems`, `status`, `tool`. A missing circuit or rules file gives only `tool`, `status`, `reason` and `fix`. A rules file that cannot be read or is refused, or a circuit that is not JSON, gives `reason` and no `fix` |
 | `assign_pins.py` | `assignments`, `board`, `free`, `tool`, `unverified` (op `assign-pins`, P1436). **No `status`:** read its exit code. A refusal (1: no pin can take a signal; 2: the design cannot be loaded) prints the envelope instead, with the Finding's `code` |

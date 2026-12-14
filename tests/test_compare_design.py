@@ -21,6 +21,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from spark.checks import check, rules_check  # noqa: E402
 from spark.design import loader, power_rails  # noqa: E402
 import compare_design  # noqa: E402
+from spark.design import built_circuit  # noqa: E402
+from stale_project import stale_circuit  # noqa: E402
 
 
 def circuit(components, pin_to_pin=(), to_net=(), resistors=()):
@@ -238,6 +240,16 @@ class EachRefusalHasItsCodeTest(unittest.TestCase):
                 # P935 PR 4: three refusals carry the fix of their code; the other two carry none
                 self.assertEqual(result.get("fix"), fixes.get(code))
         self.assertEqual(json.loads(json.dumps(result))["reason"], result["reason"], "the JSON holds the sentence alone")
+
+
+class AStaleBuildIsRefusedTest(unittest.TestCase):
+    def test_a_stale_build_is_could_not_run_with_read_built_s_sentence_and_code(self):
+        with stale_circuit() as circuit:
+            sentence = built_circuit.build_refusal(circuit)
+            result = rules_check.compare(str(circuit), circuit.parent.parent.parent / ".spark" / "rules.json")
+            self.assertEqual((result["status"], str(result["reason"]), result["reason"].code),
+                             ("could-not-run", str(sentence), "built_from_other_requirements"))
+            self.assertEqual(compare_design.main([str(circuit)]), 2)
 
 
 if __name__ == "__main__":

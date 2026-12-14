@@ -27,6 +27,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import check_footprints  # noqa: E402
+from spark.design import built_circuit  # noqa: E402
+from stale_project import stale_circuit  # noqa: E402
 from spark.checks import build_check  # noqa: E402
 from spark.design import fab  # noqa: E402
 
@@ -641,6 +643,18 @@ class EachRefusalHasItsCodeTest(unittest.TestCase):
         self.assertEqual(refused.code, "rules_refused")
         (root / "circuit.json").write_text("[]")
         self.assertEqual(build_check.built_design(str(root / "circuit.json")), (root / "circuit.json", None))
+
+
+class AStaleBuildIsRefusedTest(unittest.TestCase):
+    def test_a_stale_build_is_could_not_run_with_read_built_s_sentence_and_code(self):
+        with stale_circuit() as circuit:
+            sentence = built_circuit.build_refusal(circuit)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                code = check_footprints.main([str(circuit), "--json"])
+            self.assertEqual(code, 2)
+            self.assertEqual(json.loads(out.getvalue()), {"tool": "check_footprints", "status": "could-not-run",
+                                                          "message": str(sentence), "code": "built_from_other_requirements"})
 
 
 if __name__ == "__main__":

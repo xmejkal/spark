@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from spark.checks import check_codes  # noqa: E402
 from spark.checks.build_check import built_design, problems_in, refusal_said, render, rules_asked, run, unchecked_in  # noqa: E402
 from spark.core.result import Refusal  # noqa: E402
+from spark.design import built_circuit  # noqa: E402
 from spark.core.outcomes import EXIT_OK as EXIT_OK, EXIT_PROBLEMS as EXIT_PROBLEMS, EXIT_COULD_NOT_RUN as EXIT_COULD_NOT_RUN, EXIT_FOR, status_of  # noqa: E402
 
 
@@ -24,7 +25,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(
         prog="check_footprints.py",
         description="Check that a board can actually be built and populated.")
-    parser.add_argument("circuit", help="the built netlist, usually dist/board/circuit.json")
+    parser.add_argument("circuit", help="the built netlist, usually dist/board/circuit.json. " + built_circuit.REFUSED_HELP)
     parser.add_argument("--rules", help="the project's .spark/rules.json, whose `fabrication` "
                                         "section says what ITS board house can make "
                                         "(a value that is no finite number or is below its lowest is refused: exit 2)")

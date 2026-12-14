@@ -31,13 +31,15 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import breadboard  # noqa: E402
 import check_all  # noqa: E402
+from spark.breadboard import sheet  # noqa: E402
 from spark.checks import build_check, check  # noqa: E402
 from spark.checks.check_design import CheckDesign, record_lines  # noqa: E402
 from spark.core import outcomes  # noqa: E402
 from spark.core.operation import READS, WRITES  # noqa: E402
 from spark.core.zone_time import stamp  # noqa: E402
-from spark.design import power_rails  # noqa: E402
+from spark.design import design_codes, power_rails  # noqa: E402
 from spark.flow import checks_reading  # noqa: E402
 from spark.records.check_record import CheckRecordStore  # noqa: E402
 from spark.core.cli import run_operation  # noqa: E402
@@ -45,6 +47,11 @@ from spark.core.result import OperationResult  # noqa: E402
 from fakes import FakeClock, FakeOutsideWorld  # noqa: E402
 from spark.design import loader  # noqa: E402
 from flat_message import NASTY, assert_flat  # noqa: E402
+
+
+def record_build(folder):
+    """P2120: the folder's circuit as `check_spine --keep` leaves it, a finished build of its requirements.json (built-from.json)."""
+    sheet.record_built_from(folder / "requirements.json", folder / "dist" / "board" / "built-from.json")
 
 
 def written(name, payload):
@@ -821,8 +828,11 @@ class TheBuildsProjectIsCheckedTest(unittest.TestCase):
         (self.car / "dist" / "board").mkdir(parents=True)
         (self.car / "requirements.json").write_text(json.dumps(
             {"board": "firebeetle2-esp32s3", "parts": [{"part": "p319-probe", "name": "Probe1"}]}))
-        self.circuit = [{"type": "source_component", "source_component_id": "c", "name": "Probe1"}]
+        # a finished build, as `_check_fresh` wants it: the board's Mcu and the part, both chips (P2120)
+        self.circuit = [{"type": "source_component", "source_component_id": "m", "name": "Mcu", "ftype": "simple_chip"},
+                        {"type": "source_component", "source_component_id": "c", "name": "Probe1", "ftype": "simple_chip"}]
         (self.car / "dist" / "board" / "circuit.json").write_text(json.dumps(self.circuit))
+        record_build(self.car)
 
     def _answer(self, *flags):
         out = io.StringIO()
@@ -848,6 +858,7 @@ class TheBuildsProjectIsCheckedTest(unittest.TestCase):
         self.assertEqual(check.placeholder_components_in(str(self.car)), ((), []))
 
     def test_the_nearest_project_wins(self):
+        shutil.copytree(self.parent / "parts", self.car / "parts")  # P2120: the car's own project holds the part, or its build is refused
         (self.car / ".spark").mkdir()
         (self.car / ".spark" / "rules.json").write_text("{}")
         _, answer = self._answer()
@@ -1328,6 +1339,7 @@ class AnI2cBoardWithNoBusSpeedIsCheckedTest(unittest.TestCase):
         self.project = Path(tempfile.mkdtemp()) / "project"
         self.addCleanup(shutil.rmtree, self.project.parent, True)
         shutil.copytree(self.FIXTURE, self.project)
+        record_build(self.project)  # P2120: the fixture has no built-from.json, and a check refuses a build with none
         (self.project / ".spark").mkdir()
 
     def rules(self, **physics):
@@ -1369,6 +1381,7 @@ class AnI2cBoardWithNoBusSpeedIsCheckedTest(unittest.TestCase):
         part.pop("simulation", None)  # the copy holds no chip files: only the power figure matters here
         (self.project / "parts").mkdir()
         (self.project / "parts" / "vl6180x-breakout.json").write_text(json.dumps(part))
+        record_build(self.project)  # P2120: a build of the records as they are, with the copy that wins now
         self.rules()
         _, answer = self.run_on()
         physics = self.physics_of(answer)
@@ -1388,6 +1401,95 @@ class AnI2cBoardWithNoBusSpeedIsCheckedTest(unittest.TestCase):
         self.assertIn("796 ns", json.dumps(physics["problems"]), physics)
 
 
+class AStaleBuildIsRefusedTest(unittest.TestCase):
+    """
+    P2120: a check reads a built circuit, so it refuses a build that is not of the design as it stands, with the sentence
+    and the code of the breadboard sheet (`built_circuit.build_refusal`), and writes no check record.
+    """
+
+    CODES = [code for code in design_codes.CODES if code in ("not_built", "built_from_other_requirements", "built_from_other_records",
+                                                              "built_from_unknown_records", "build_failed", "build_unreadable")]
+
+    def setUp(self):
+        patcher = mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()})  # an empty store: no `store:` layer
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.project = Path(tempfile.mkdtemp()) / "xiao"
+        self.addCleanup(shutil.rmtree, self.project.parent, True)
+        shutil.copytree(ROOT / "tests" / "data" / "breadboard" / "button-light-xiao", self.project)
+        record_build(self.project)
+
+    def edit_requirements(self):
+        file = self.project / "requirements.json"
+        data = json.loads(file.read_text())
+        data["parts"] = data["parts"][:1]
+        file.write_text(json.dumps(data))
+
+    def edit_a_record(self):
+        copy = self.project / "parts" / "tactile-button.json"
+        copy.parent.mkdir()
+        data = json.loads((ROOT / "parts" / "tactile-button.json").read_text())
+        data["power"][0]["rail"] = "ground"
+        copy.write_text(json.dumps(data))
+
+    def test_a_stale_build_is_refused_by_check_all_in_one_sentence(self):
+        self.edit_requirements()
+        out, error = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(error):
+            sheet_exit = breadboard.main([str(self.project / "requirements.json")])
+        sentence = error.getvalue().split("could not run — ", 1)[1].strip()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            code = check_all.main(["--project", str(self.project)], outside=FakeOutsideWorld())
+        self.assertEqual((code, sheet_exit), (2, 2))
+        self.assertEqual(out.getvalue().rstrip().split("\n"), ["  [????] check_all          " + sentence])
+        self.assertIn("built from other requirements", sentence)
+        self.assertFalse((self.project / ".spark" / "check-design.json").exists())
+
+    def test_the_json_is_the_refusal_shape_with_the_code(self):
+        self.edit_requirements()
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            check_all.main(["--project", str(self.project), "--json"], outside=FakeOutsideWorld())
+        self.assertEqual(sorted(json.loads(out.getvalue())), ["reason", "status", "tool"])
+
+    def test_check_design_gives_one_finding_with_the_code_and_its_fix(self):
+        self.edit_a_record()
+        result = run_operation(CheckDesign(), {"project": str(self.project)}, FakeOutsideWorld())
+        self.assertEqual([(found.severity, found.subject, found.code) for found in result.findings],
+                         [("could-not-run", None, "built_from_other_records")])
+        self.assertIn("build again", result.findings[0].fix)
+        self.assertIn("reason", result.data)
+
+    def test_the_refusal_has_the_page_s_words_and_no_command_or_path(self):
+        from spark.checks.check_design import COMMAND_MARKS, UNCHECKED_ON_PAGE
+        self.edit_a_record()
+        found = run_operation(CheckDesign(), {"project": str(self.project)}, FakeOutsideWorld()).findings[0]
+        self.assertEqual(found.on_page[0], UNCHECKED_ON_PAGE["built_from_other_records"])
+        for words in found.on_page:
+            self.assertFalse(any(mark in words for mark in COMMAND_MARKS) or str(self.project) in words, words)
+        self.assertIn("Run the checks again", found.on_page[1])
+
+    def test_a_fresh_build_is_not_refused(self):
+        result = run_operation(CheckDesign(), {"project": str(self.project)}, FakeOutsideWorld())
+        self.assertNotIn("reason", result.data)
+
+    def test_each_code_a_check_refuses_with_says_check_where_it_says_wire(self):
+        self.assertEqual(len(self.CODES), 6)
+        for code in self.CODES:
+            with self.subTest(code=code):
+                self.assertTrue("wire" not in code.meaning or "check" in code.meaning, code.meaning)
+
+    def test_the_page_form_of_each_refusal_names_no_command(self):
+        from spark.checks.check_design import COMMAND_MARKS, line_on_page
+        from spark.core.result import Refusal
+        for code in self.CODES:
+            with self.subTest(code=code):
+                page = line_on_page(Refusal("build again: `check_spine.py requirements.json --keep .`", code))
+                self.assertFalse(any(mark in page for mark in COMMAND_MARKS), page)
+                self.assertNotEqual(page, "a part of this check needs a step in Claude Code. Ask Claude about it.")
+
+
 class TheCheckRecordIsWrittenTest(unittest.TestCase):
     """
     P1255: check-design keeps its answer in the check record `.spark/check-design.json` of the project, over the inputs
@@ -1396,6 +1498,8 @@ class TheCheckRecordIsWrittenTest(unittest.TestCase):
 
     NOT_KEPT_OUTSIDE = "did not keep the check record: an input is outside the project, spark and the store"
     NOT_KEPT_SUB_FOLDER = "did not keep the check record: a sub-folder of a project writes none"
+    BUILT = [{"type": "source_component", "source_component_id": "m", "name": "Mcu", "ftype": "simple_chip"},
+             {"type": "source_component", "source_component_id": "b", "name": "TactileButton", "ftype": "simple_chip"}]
 
     def setUp(self):
         self.store = Path(tempfile.mkdtemp())
@@ -1409,8 +1513,9 @@ class TheCheckRecordIsWrittenTest(unittest.TestCase):
 
     def a_project(self, folder):
         (folder / "dist" / "board").mkdir(parents=True)
-        (folder / "dist" / "board" / "circuit.json").write_text("[]")
-        (folder / "requirements.json").write_text(json.dumps({"board": "xiao-esp32-c6", "parts": []}))
+        (folder / "dist" / "board" / "circuit.json").write_text(json.dumps(self.BUILT))
+        (folder / "requirements.json").write_text(json.dumps({"board": "xiao-esp32-c6", "parts": ["tactile-button"]}))
+        record_build(folder)  # P2120: a finished build of the board and one part, as `check_spine --keep` records it
         self.addCleanup(shutil.rmtree, folder, True)
         return folder
 
@@ -1433,8 +1538,8 @@ class TheCheckRecordIsWrittenTest(unittest.TestCase):
         self.assertEqual(read.inputs, ["dist/board/circuit.json", ".spark/rules.json", "requirements.json", "boards/",
                                        "spark:boards/xiao-esp32-c6.json"])
         self.assertEqual((answer["written"], answer["not_written"]), (True, None))
-        # P1827: this fixture's circuit is [], so buildability, physics and rules-vs-netlist could not look, and the data says so (it was {})
-        self.assertEqual(read.data, {"could_not_look": 3, "first_part": None, "first_check": "buildability"})
+        # P1827: this fixture's circuit holds the board alone (it was [], P2120: a refused build), so physics and rules-vs-netlist could not look (no rail, no rule), and the data says so
+        self.assertEqual(read.data, {"could_not_look": 2, "first_part": None, "first_check": "physics"})
         self.assertTrue(read.lines, read)
 
     def test_a_run_with_problems_keeps_the_count_and_the_first_part_P1795(self):
@@ -1444,12 +1549,12 @@ class TheCheckRecordIsWrittenTest(unittest.TestCase):
                          {"problems": 3, "first_part": None, "first_check": "physics"})
         self.assertEqual(record_data([{"check": "vendor-truth", "problems": ["a"], "parts": ["xiao"]}]),
                          {"problems": 1, "first_part": "xiao", "first_check": "vendor-truth"})
-        circuit = [{"type": "source_component", "source_component_id": "c1", "name": "U1", "ftype": "simple_chip"},
-                   {"type": "source_port", "source_port_id": "p1", "source_component_id": "c1", "name": "D4"}]
+        circuit = [{"type": "source_component", "source_component_id": "c1", "name": "Mcu", "ftype": "simple_chip"},
+                   {"type": "source_port", "source_port_id": "p1", "source_component_id": "c1", "name": "D4"}] + self.BUILT[1:]
         (self.project / "dist" / "board" / "circuit.json").write_text(json.dumps(circuit))
-        (self.project / ".spark" / "rules.json").write_text(json.dumps({"must_not_float": [["U1", "D4"]]}))
+        (self.project / ".spark" / "rules.json").write_text(json.dumps({"must_not_float": [["Mcu", "D4"]]}))
         self.run_on(self.project)
-        self.assertEqual(self.kept().data, {"problems": 1, "first_part": "U1", "first_check": "rules-vs-netlist"})
+        self.assertEqual(self.kept().data, {"problems": 1, "first_part": "Mcu", "first_check": "rules-vs-netlist"})
 
     def test_a_run_that_could_not_look_keeps_the_count_and_the_first_part_P1827(self):
         from spark.checks.check_design import record_data
@@ -1462,8 +1567,8 @@ class TheCheckRecordIsWrittenTest(unittest.TestCase):
         self.assertEqual(record_data([{"check": "bom", "status": "ok"}]), {})
 
     def test_a_board_with_no_cached_header_is_named_in_the_result_and_counted_P1827(self):
-        circuit = [{"type": "source_component", "source_component_id": "c1", "name": "U1", "ftype": "simple_chip"},
-                   {"type": "source_port", "source_port_id": "p1", "source_component_id": "c1", "name": "D4"}]
+        circuit = [{"type": "source_component", "source_component_id": "c1", "name": "Mcu", "ftype": "simple_chip"},
+                   {"type": "source_port", "source_port_id": "p1", "source_component_id": "c1", "name": "D4"}] + self.BUILT[1:]
         (self.project / "dist" / "board" / "circuit.json").write_text(json.dumps(circuit))
         board = json.loads((ROOT / "boards" / "xiao-esp32-c6.json").read_text())
         board["vendor"]["arduino_variant"] = "NOT_A_CACHED_VARIANT"

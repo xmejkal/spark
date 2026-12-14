@@ -14,8 +14,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from spark.checks.order_check import (BOM_NAME, check_design_warnings, check_duplicate_parts, check_missing_parts,  # noqa: E402
-                                      order_rows)
+                                      order_rows_after)
 from spark.core.outcomes import EXIT_OK, EXIT_PROBLEMS, EXIT_COULD_NOT_RUN  # noqa: E402
+from spark.design import built_circuit  # noqa: E402
 
 
 def main(argv=None):
@@ -25,10 +26,10 @@ def main(argv=None):
         prog="check_bom.py",
         description="Check that a fab package orders the parts the schematic specifies.")
     parser.add_argument("package", help="the exported fab package, e.g. board-gerbers.zip")
-    parser.add_argument("--circuit", help="the built netlist, for warnings that are fatal at fab")
+    parser.add_argument("--circuit", help="the built netlist, for warnings that are fatal at fab. " + built_circuit.REFUSED_HELP)
     args = parser.parse_args(argv)
 
-    rows, refusal = order_rows(Path(args.package))
+    rows, refusal = order_rows_after(args.circuit, Path(args.package))
     if refusal:
         print(refusal)
         return EXIT_COULD_NOT_RUN

@@ -116,8 +116,7 @@ A `board.tsx` that spark wrote and nobody changed is replaced by the next build 
 the two describe different boards. When the traces of your board.tsx differ from the board this build made, the build names each one in a `traces differ` entry
 (P660). It does not stop the build, so read `kept` after `status`. The same holds for `requirements.json`: an entry that has no row in `.spark/requirements-origin.json`, or that sits in a `parts` list changed since spark wrote it, is the person's. `--requirements` never names it as written for a pick that is gone, and a yes removes only the entries it named. The record also holds the sha256 of the whole file as spark last wrote it (P1140). `flow.py show` says the file was changed by hand only when that hash differs, and names no cause without it.
 
-check_all reads the last build in `dist/`; it neither rebuilds nor compares that build with `board.tsx` or
-`requirements.json`. To check `board.tsx` as it stands, build it with the project's own tscircuit:
+check_all reads the last build in `dist/` and neither rebuilds it nor compares it with `board.tsx`. It refuses a build that is stale against `requirements.json` or the part and board records (could-not-run, exit 2), so no check passes a stale build. A circuit with no requirements.json two folders up (a fixture, a path of your own) is read as given, and its build is not checked. To check `board.tsx` as it stands, build it with the project's own tscircuit:
 `npx --no tsci build board.tsx` ([commands/build.md](../../../commands/build.md#the-steps-when-one-is-wanted-on-its-own)).
 `--no` refuses to fetch anything. Without it, a project with no `node_modules` makes npx look up `tsci` in the npm
 registry, where that name belongs to an unrelated package, and run it.

@@ -42,6 +42,7 @@ from pathlib import Path
 
 from spark.checks import check_codes
 from spark.core.result import Refusal
+from spark.design import built_circuit
 
 BOM_NAME = "bom.csv"
 
@@ -76,6 +77,14 @@ def order_rows(package: Path):
         return read_bom(package), None
     except PackageError as unreadable:
         return None, Refusal(str(unreadable), unreadable.code)
+
+
+def order_rows_after(circuit, package: Path):
+    """`order_rows`, but (None, the Refusal of a stale build) first when `circuit` (a path, or None) is one (P2120).
+    shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands."""
+    if circuit and (stale := built_circuit.build_refusal(circuit)):
+        return None, stale
+    return order_rows(package)
 # --- end MVP ---
 
 

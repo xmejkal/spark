@@ -1,0 +1,68 @@
+[
+ {
+  "file": "scripts/spark/design/built_circuit.py",
+  "name": "build_refusal gives None for a refusal of read_built",
+  "find": "        return Refusal(str(refused), refused.code)",
+  "replace": "        return None"
+ },
+ {
+  "file": "scripts/spark/design/built_circuit.py",
+  "name": "build_refusal looks for requirements.json one folder too low",
+  "find": "    requirements = circuit_path.parents[2] / board_records.REQUIREMENTS_NAME  # <folder>/dist/<board>/circuit.json: [0] <board>, [1] dist, [2] the project folder",
+  "replace": "    requirements = circuit_path.parents[1] / board_records.REQUIREMENTS_NAME  # <folder>/dist/<board>/circuit.json: [0] <board>, [1] dist, [2] the project folder"
+ },
+ {
+  "file": "scripts/spark/design/built_circuit.py",
+  "name": "build_refusal no longer gives None for a missing circuit",
+  "find": "    if not circuit_path.is_file() or circuit_path.parent.parent.name != CIRCUIT.parts[0]:",
+  "replace": "    if circuit_path.parent.parent.name != CIRCUIT.parts[0]:"
+ },
+ {
+  "file": "scripts/spark/checks/check.py",
+  "name": "every_check never asks for the build's refusal",
+  "find": "(stale := built_circuit.build_refusal(circuit))",
+  "replace": "(stale := None)"
+ },
+ {
+  "file": "scripts/spark/checks/check_design.py",
+  "name": "a refused build is told with the code of an unusable project again",
+  "find": "Finding.of(COULD_NOT_RUN, None, said[\"reason\"].code, str(said[\"reason\"]))",
+  "replace": "Finding.of(COULD_NOT_RUN, None, check_codes.PROJECT_UNUSABLE, str(said[\"reason\"]))"
+ },
+ {
+  "file": "scripts/spark/checks/physics_check.py",
+  "name": "check_physics reads a stale build",
+  "find": "    if stale := built_circuit.build_refusal(circuit_path):  # shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands",
+  "replace": "    if False:  # shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands"
+ },
+ {
+  "file": "scripts/spark/checks/build_check.py",
+  "name": "check_footprints reads a stale build",
+  "find": "    return path, built_circuit.build_refusal(path)  # shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands",
+  "replace": "    return path, None  # shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands"
+ },
+ {
+  "file": "scripts/spark/checks/rules_check.py",
+  "name": "compare_design reads a stale build",
+  "find": "    if stale := built_circuit.build_refusal(circuit_path):  # shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands",
+  "replace": "    if False:  # shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands"
+ },
+ {
+  "file": "scripts/spark/checks/order_check.py",
+  "name": "check_bom reads a stale build",
+  "find": "    if circuit and (stale := built_circuit.build_refusal(circuit)):",
+  "replace": "    if False:"
+ },
+ {
+  "file": "scripts/spark/checks/check_design.py",
+  "name": "a stale build's Finding has no page words",
+  "find": "findings = [findings[0]._replace(on_page=(line_on_page(said[\"reason\"]), STALE_BUILD_FIX))]",
+  "replace": "findings = findings"
+ },
+ {
+  "file": "scripts/spark/design/built_circuit.py",
+  "name": "a reference design's build (requirements null) is refused as a stale one",
+  "find": "    return \"requirements\" in record and record[\"requirements\"] is None",
+  "replace": "    return False"
+ }
+]
