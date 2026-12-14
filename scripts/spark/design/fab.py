@@ -44,8 +44,9 @@ def process(name, rules=None):
 # --- MVP --- (P434, #576; P454, #615) one reader of a rules file, so a value of the wrong kind or below its lowest is refused where the file is read
 #: What `fabrication_problem` says for a rules file whose top level is no object.
 WHOLE_FILE = "(top level)"
-#: The reasons `fabrication_problem` gives, as codes: the field is no object, no finite number, or below its lowest.
-NOT_AN_OBJECT, NOT_A_NUMBER, TOO_LOW = "not-an-object", "not-a-number", "too-low"
+#: The reasons `fabrication_problem` and `physics_problem` give, as codes: the field is no object, no finite number, below its
+#: lowest, or no text.
+NOT_AN_OBJECT, NOT_A_NUMBER, TOO_LOW, NOT_A_TEXT = "not-an-object", "not-a-number", "too-low", "not-a-text"
 
 
 class RulesError(ValueMessageError):
@@ -98,25 +99,41 @@ def fabrication_problem(rules):
     return None
 
 
+#: The shape each `physics` value must have when it is stated (P732): the rules and the build read it so.
+PHYSICS_SHAPES = {"rails": NOT_AN_OBJECT, "trace_temperature_rise_c": NOT_A_NUMBER, "i2c_hz": NOT_A_NUMBER,
+                  "i2c_bus_capacitance_pf": NOT_A_NUMBER}
+#: The shape of each value of one rail under `physics.rails`.
+RAIL_SHAPES = {"max_current_a": NOT_A_NUMBER, "nominal_volts": NOT_A_NUMBER, "resistor_currents": NOT_AN_OBJECT,
+               "capacitor_chemistry": NOT_A_TEXT}
+SHAPE_TESTS = {NOT_AN_OBJECT: lambda value: isinstance(value, dict), NOT_A_NUMBER: is_finite_number,
+               NOT_A_TEXT: lambda value: isinstance(value, str)}
+
+
+def shape_problem(prefix, stated, shapes):
+    """`(field, reason)` for the first key of `shapes` that `stated` holds in the wrong shape, else None; a null is unstated."""
+    for key, reason in shapes.items():
+        if stated.get(key) is not None and not SHAPE_TESTS[reason](stated[key]):
+            return prefix + key, reason
+    return None
+
+
 def physics_problem(rules):
-    """None for no problem, else `(field, reason)` for the first part of an object's `physics` stated in the wrong shape (P732):
-    `physics`, `physics.rails` or a rail (sorted) that is no object, a rail's `max_current_a` that is no finite number, or its
-    `resistor_currents` no object. Every physics rule and the build read a rail as an object, so a null rail or a `//` note
-    among the rails is refused too. A null `physics` or `rails` states nothing."""
+    """None for no problem, else `(field, reason)` for the first part of `physics` stated in the wrong shape (P732): `physics`
+    no object, a value of PHYSICS_SHAPES, a rail (sorted) that is no object, or a value of RAIL_SHAPES. Every physics rule and
+    the build read a rail as an object, so a null rail or a `//` note among the rails is refused too. A null states nothing."""
     physics = rules.get("physics")
-    rails = physics.get("rails") if isinstance(physics, dict) else None
-    if physics is not None and not isinstance(physics, dict):
+    if physics is None:
+        return None
+    if not isinstance(physics, dict):
         return "physics", NOT_AN_OBJECT
-    if rails is not None and not isinstance(rails, dict):
-        return "physics.rails", NOT_AN_OBJECT
-    for name in sorted(rails or {}):
-        field, rail = "physics.rails." + name, rails[name]
+    if problem := shape_problem("physics.", physics, PHYSICS_SHAPES):
+        return problem
+    for name in sorted(physics.get("rails") or {}):
+        field, rail = "physics.rails." + name, physics["rails"][name]
         if not isinstance(rail, dict):
             return field, NOT_AN_OBJECT
-        if rail.get("max_current_a") is not None and not is_finite_number(rail["max_current_a"]):
-            return field + ".max_current_a", NOT_A_NUMBER
-        if rail.get("resistor_currents") is not None and not isinstance(rail["resistor_currents"], dict):
-            return field + ".resistor_currents", NOT_AN_OBJECT
+        if problem := shape_problem(field + ".", rail, RAIL_SHAPES):
+            return problem
     return None
 
 
@@ -132,6 +149,8 @@ def read_rules(path):
     field, reason = problem
     if reason == NOT_AN_OBJECT:
         raise RulesError("%s: %s is not an object", path, field)
+    if reason == NOT_A_TEXT:
+        raise RulesError("%s: %s is not text; write it in quotes, or remove the key", path, field)
     if reason == NOT_A_NUMBER:
         raise RulesError("%s: %s is not a finite number; write a number, or remove the key to use the default", path, field)
     raise RulesError("%s: %s must be %s; write a larger number, or remove the key to use the default",

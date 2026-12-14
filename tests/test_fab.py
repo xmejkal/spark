@@ -249,7 +249,12 @@ class ARulesFileOfTheWrongKindIsRefusedTest(unittest.TestCase):
                               ({"rails": {"V33": None}}, "physics.rails.V33 is not an object"),
                               ({"rails": {"//V33": "a note"}}, "physics.rails.//V33 is not an object"),
                               ({"rails": {"V33": {"max_current_a": "2"}}}, "physics.rails.V33.max_current_a is not a finite number"),
-                              ({"rails": {"V33": {"resistor_currents": [1]}}}, "physics.rails.V33.resistor_currents is not an object")):
+                              ({"rails": {"V33": {"resistor_currents": [1]}}}, "physics.rails.V33.resistor_currents is not an object"),
+                              ({"rails": {"V33": {"nominal_volts": "3.3"}}}, "physics.rails.V33.nominal_volts is not a finite number"),
+                              ({"rails": {"V33": {"capacitor_chemistry": 5}}}, "physics.rails.V33.capacitor_chemistry is not text"),
+                              ({"trace_temperature_rise_c": "10"}, "physics.trace_temperature_rise_c is not a finite number"),
+                              ({"i2c_hz": "fast"}, "physics.i2c_hz is not a finite number"),
+                              ({"i2c_bus_capacitance_pf": [50]}, "physics.i2c_bus_capacitance_pf is not a finite number")):
             with self.subTest(physics=physics):
                 path = self.rules_file({"physics": physics})
                 with self.assertRaises(fab.RulesError) as caught:
@@ -258,7 +263,9 @@ class ARulesFileOfTheWrongKindIsRefusedTest(unittest.TestCase):
 
     def test_physics_in_its_shape_or_null_reads(self):
         for physics in (None, {}, {"rails": None}, {"rails": {"V33": {"max_current_a": None, "nominal_volts": 3.3,
-                                                                       "resistor_currents": {"R1": 0.01}}}}):
+                                                                       "resistor_currents": {"R1": 0.01},
+                                                                       "capacitor_chemistry": "ceramic"}},
+                                                    "trace_temperature_rise_c": 20, "i2c_hz": 100000, "i2c_bus_capacitance_pf": None}):
             with self.subTest(physics=physics):
                 self.assertEqual(fab.read_rules(self.rules_file({"physics": physics})), {"physics": physics})
 
