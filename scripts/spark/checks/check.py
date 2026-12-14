@@ -483,7 +483,7 @@ def every_check(project=None, boards=(), circuit=None, rules=None, package=None)
         return {"tool": "check_all", "status": COULD_NOT_RUN, "reason": refusal}, {}, None
     values = {"project": project, "boards": [boards] if isinstance(boards, str) else list(boards or ()), "circuit": circuit, "rules": rules, "package": package}
     inputs, resolved, ambiguous = inputs_for(values, checked)
-    if checked and (empty := checked.nothing_to_check(dict(ambiguous, **inputs), any(values[name] for name in GIVEN))):
+    if checked and (empty := checked.empty_refusal(dict(ambiguous, **inputs), any(values[name] for name in GIVEN))):
         return {"tool": "check_all", "status": COULD_NOT_RUN, "reason": empty}, inputs, checked
     circuit = inputs.get("circuit")  # an ambiguous circuit is no input, so it is refused by its own check
     if circuit and (stale := built_circuit.build_refusal(circuit)):  # shortcut: the four lone checks ask build_refusal themselves, so fold their calls in here when P2064 #2927 makes them Operations

@@ -47,11 +47,13 @@ class CheckedFolder:
         except loader.DesignError as broken:
             return None, Refusal(str(broken), check_codes.PROJECT_UNUSABLE)
 
-    def nothing_to_check(self, found, given):
+    def empty_refusal(self, found, given):
         """None, or the Refusal (project_unusable) of a folder that gives the checks nothing (P117): no input flag
-        `given`, no circuit or fab package `found` in it (an ambiguous one counts), no requirements file and no chosen board."""
-        if given or any(found.get(name) for name in OWN_INPUTS) or any(self.folder.glob(board_records.REQUIREMENTS_GLOB)) \
-                or any(board_records.marked_board(self.folder)):
+        `given`, no circuit or fab package `found` in it (an ambiguous one is found too: its check says so), no chosen
+        board and no requirements file. A board choice that cannot be read counts: vendor-truth names it (P1325)."""
+        if given or any(found.get(name) for name in OWN_INPUTS) or any(board_records.marked_board(self.folder)):
+            return None
+        if any(self.folder.glob(board_records.REQUIREMENTS_GLOB)):
             return None
         return Refusal("nothing to check in %s: no build, fab package, requirements file or chosen board in it, and no input "
                        "given with its own flag" % self.folder.resolve(), check_codes.PROJECT_UNUSABLE)

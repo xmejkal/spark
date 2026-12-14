@@ -34,7 +34,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import breadboard  # noqa: E402
 import check_all  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
-from spark.checks import build_check, check, check_codes  # noqa: E402
+from spark.checks import build_check, check  # noqa: E402
 from spark.checks.check_design import CheckDesign, record_lines  # noqa: E402
 from spark.core import outcomes  # noqa: E402
 from spark.core.operation import READS, WRITES  # noqa: E402
@@ -798,7 +798,8 @@ class CheckDesignIsAnOperationTest(unittest.TestCase):
         result = run_operation(CheckDesign(), {"project": missing}, FakeOutsideWorld())
         self.assertEqual([(found.severity, found.code) for found in result.findings], [(outcomes.COULD_NOT_RUN, "project_unusable")])
         self.assertEqual([found.fix for found in result.findings],
-                         [check_codes.PROJECT_UNUSABLE.fix])  # P935 PR 4; P117 widened the text, pinned in test_json_contracts
+                         ["give --project your project folder (one with a build, a fab package, a requirements file or a chosen board), "
+                          "or leave out --project and give each input with its own flag"])  # P935 PR 4, P117
         self.assertEqual(result.lines, ["  [????] check_all          %s" % result.data["reason"]])
 
 
@@ -900,6 +901,13 @@ class TheBuildsProjectIsCheckedTest(unittest.TestCase):
         self.assertNotIn("reason", self._run(bare, "--circuit", str(self.car / "dist" / "board" / "circuit.json"))[1])
         (bare / "requirements.json").write_text(json.dumps({"board": "xiao-esp32-c6"}))
         self.assertNotIn("reason", self._run(bare)[1])
+
+    def test_a_package_that_is_no_zip_is_could_not_run_in_check_all(self):
+        package = Path(tempfile.mkdtemp()) / "board-gerbers.zip"
+        package.write_text("nope")
+        result = check.every_check(project=str(self.car), package=str(package))[0]
+        order = next(r for r in result["results"] if r["check"] == "the-order")
+        self.assertEqual((order["status"], order["unchecked"][0].code), (check.COULD_NOT_RUN, "package_unreadable"))
 
     def test_an_explicit_rules_file_still_wins(self):
         chosen = written("chosen-rules.json", {})

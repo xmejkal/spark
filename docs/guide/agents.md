@@ -131,14 +131,12 @@ read, or a project another run holds, is refused before the run with one line on
   `data.board_state`, `may_be_erased` or `flashed_not_verified` ([its envelope](agents/json.md#lookpy-and-deploypys-envelope)), and after a crash in the flash or the verify, `data.board_log` too (P1096, P1110). `grant.py`, `live.py`, `reach.py` (P657), `check_spine.py` and `check_all.py` (P804) exit 2 too, with no `--json` line, and `init_project.py` and `flash_image.py` with their envelopes (P1419).
 - `compare_design.py`, `assign_pins.py` and `check_spine.py` answer 2 instead of crashing
   ([check_spine.py's refusals](agents/json.md#check_spinepy)).
-- These inputs crash a script:
-  - an `init_project.py --circuit` that is not JSON (it exits 2 with the code `crash`, P1419).
-
-  A circuit or board file that is not JSON or not there exits 2 in `check_footprints.py`, `check_physics.py` and
+- An `init_project.py --circuit` that is not JSON exits 2 with the code `crash` (P1419).
+- A circuit or board file that is not JSON or not there exits 2 in `check_footprints.py`, `check_physics.py` and
   `check_vendor_pins.py`. `check_bom.py` prints one line and exits 2 for a fab package that is not a zip or whose
   bom.csv is not text (`package_unreadable`), and for a `--circuit` that is missing (`no_circuit`) or not JSON
   (`circuit_not_json`) ([P117](https://github.com/xmejkal/spark/issues/51)).
-- One more crashes too: `check_vendor_pins.py` without `gh`, unless given `--offline` ([P119](https://github.com/xmejkal/spark/issues/53)).
+- One input still crashes a script: `check_vendor_pins.py` without `gh`, unless given `--offline` ([P119](https://github.com/xmejkal/spark/issues/53)).
 - `emit_board.py` with the library LED on a board whose file states no `power.io_volts` (the library's XIAO did not
   until P278) is a refusal, not a crash: exit 2, nothing on stdout, and on stderr `cannot emit a board: led-red-5mm asks
   for 5 mA through a series resistor, but the board states no power.io_volts — nothing to compute it from`

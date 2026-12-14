@@ -231,7 +231,12 @@ class AnUnreadablePackageIsRefusedTest(unittest.TestCase):
         (folder / "empty.zip").write_bytes(b"")
         with zipfile.ZipFile(folder / "latin.zip", "w") as archive:
             archive.writestr("bom.csv", "Designator\nR\xe9\n".encode("latin-1"))
-        for name in ("notzip.zip", "empty.zip", "latin.zip"):
+        with zipfile.ZipFile(folder / "damaged.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("bom.csv", "Designator\n" + "R1\n" * 200)
+        damaged = bytearray((folder / "damaged.zip").read_bytes())
+        damaged[40] ^= 0xFF  # a byte of the deflated bom.csv: zlib.error, not BadZipFile
+        (folder / "damaged.zip").write_bytes(bytes(damaged))
+        for name in ("notzip.zip", "empty.zip", "latin.zip", "damaged.zip"):
             with self.subTest(name), self.assertRaises(order_check.PackageError) as raised:
                 order_check.read_bom(folder / name)
             self.assertEqual(raised.exception.code, "package_unreadable")
@@ -243,7 +248,9 @@ class AnUnreadablePackageIsRefusedTest(unittest.TestCase):
         missing = Path(tempfile.mkdtemp()) / "missing.json"
         broken = Path(tempfile.mkdtemp()) / "broken.json"
         broken.write_text("{bad")
-        for circuit, code in ((missing, "no_circuit"), (broken, "circuit_not_json")):
+        number = Path(tempfile.mkdtemp()) / "number.json"
+        number.write_text("5")
+        for circuit, code in ((missing, "no_circuit"), (broken, "circuit_not_json"), (number, "circuit_not_json")):
             rows, refusal = order_check.order_rows_after(str(circuit), package([]))
             self.assertEqual((rows, refusal.code), (None, code))
             self.assertEqual(self.said(package([]), "--circuit", circuit), (2, "%s\n" % refusal))
