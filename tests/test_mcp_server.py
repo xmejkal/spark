@@ -2350,6 +2350,18 @@ class TheShowModelToolsTest(unittest.TestCase):
         _, plain, _ = self.call("show-model", "web")  # the same tool without the preset: no bytes
         self.assertIsNone(plain["data"]["base64"])
 
+    def test_the_scene_s_stored_body_names_the_record_that_the_base64_tool_takes_and_it_gives_the_kept_bytes(self):
+        """P2037 PR 2b-2: the page asks with the body's `model.part_id`; the scene's part id ("board") is no record and gives no_such_part."""
+        _, scene, _ = calls.result_of("show-layout", {}, self.hosts["web"])
+        board = next(part for part in scene["data"]["parts"] if part["id"] == "board")
+        part_id = board["body"]["model"]["part_id"]
+        self.assertEqual(part_id, self.PART)
+        _, answer, is_error = calls.result_of("show-model-base64", {"part_id": part_id}, self.hosts["web"])
+        self.assertEqual((is_error, answer["status"]), (False, "ok"))
+        self.assertEqual(hashlib.sha256(base64.b64decode(answer["data"]["base64"])).hexdigest(), board["body"]["model"]["sha256"])
+        _, wrong, is_error = calls.result_of("show-model-base64", {"part_id": board["id"]}, self.hosts["web"])
+        self.assertTrue(is_error)
+
     def test_the_base64_tool_takes_no_file_to_write(self):
         _, answer, is_error = self.call("show-model-base64", "web", output=str(self.project / "o.glb"))
         self.assertEqual((is_error, answer["unchecked"][0]["sentence"]), (True, "show-model: this server does not take `output`"))
