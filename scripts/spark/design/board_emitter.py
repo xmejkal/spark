@@ -72,8 +72,9 @@ class RefusedInputError(Exception):
 def read_inputs(path, project, board_id=None):
     """
     The design at `path` and its pin assignments, or `RefusedInputError`: a fault in the requirements first, then pins that
-    cannot be placed or whose names the pin map cannot hold, then a board record that cannot give a footprint. A fault in the requirements is said before a gap in
-    the board record, because a person who fixed the board would meet the typo next (P407). Prints nothing.
+    cannot be placed or whose names the pin map cannot hold, then a board record that cannot give a footprint. A fault in
+    the requirements is said before a gap in the board record, because a person who fixed the board would meet the typo
+    next (P407). Prints nothing.
     """
     try:
         design = loader.load(path, project, board_id)

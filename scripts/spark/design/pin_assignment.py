@@ -81,7 +81,7 @@ class AssignPins(Operation):
         try:  # with or without --emit-pins: a name the pin map refuses is a problem (P2129)
             module = pin_module_of_design(loaded, pin_map.assignments, Path(requirements).name)
         except ImpossibleError as impossible:
-            return refused(impossible.status, impossible, NOT_WRITTEN, notes)
+            return refused(impossible.status, impossible, NOT_WRITTEN if emit_pins else NOT_PLACED, notes)
         if emit_pins:
             try:
                 TextFileWriter().write(emit_pins, module)

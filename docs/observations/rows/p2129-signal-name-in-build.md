@@ -11,3 +11,8 @@ Card: [P2129 #3019](https://github.com/xmejkal/spark/issues/3019). The plan coun
 | 5 | the two p377 direction rows lose their anchors | plan refuter | acted | one row on `pin_module_of_design`; `tools/mutate.py --anchors`: every anchor present, once |
 | 6 | a standalone breadboard sheet (`sheet.py:176`) reads `assign` only and still passes an `ONBOARD_` name | plan lens | rejected | dropped: the sheet is drawn from a built design, and the build now refuses the name first; the sheet writes no pins.py |
 | 7 | "rename the signal" is wrong when the part's `name` makes the signal | plan writer, plan lens | acted | `onboard_lines` says "rename the signal, or the part whose name gives it"; the two goldens follow |
+| 8 | the code's fix text (`design_codes.py:56`) still says only "rename the signal" | PR lens | acted | it says "rename the signal, or the part whose name gives it", as `onboard_lines` does |
+| 9 | `assign_pins.py` without `--emit-pins` says "cannot write the pin map" though it writes nothing | PR lens, PR refuter | acted | without `--emit-pins` it says NOT_PLACED ("cannot place every signal on this board"); with it, NOT_WRITTEN, and the golden keeps its first line |
+| 10 | `read_inputs`'s docstring has an over-long line | PR lens | acted | rewrapped |
+| 11 | the new test checks the flow only by a missing "✓ build" | PR lens | acted | it also asserts "✗ build" |
+| 12 | `json.md:136` says exit 1 of `assign_pins.py` means only "no pin can take a signal" | PR refuter | acted | it names the signal-name case, as the `--help` epilog does |

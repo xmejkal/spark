@@ -2024,6 +2024,7 @@ class ASignalNamedLikeTheBoardsOwnPartStopsTheBuildTest(unittest.TestCase):
         self.assertNotIn("build", [stage["name"] for stage in record["stages"]])
         self.assertFalse((root / "firmware" / "pins.py").exists())
         self.assertNotIn("\u2713 build", shown.getvalue())
+        self.assertIn("\u2717 build", shown.getvalue())
 
 
 class APourShortTsciReportsIsMeasuredTest(unittest.TestCase):
