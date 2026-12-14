@@ -325,7 +325,8 @@ class CheckDesign(Operation):
                           "the folder the requirements file and the kept build (--keep) are in; every input is "
                           "discovered by convention and each resolved path is printed. The rules, parts and boards "
                           "come from the project the build reads: the nearest one up from the folder. A folder with no build, fab package, "
-                          "requirements file or chosen board, and no input flag, is refused: could-not-run, exit 2 (P117)", path_token=0),
+                          "requirements file or chosen board, and no input flag, is refused: could-not-run, exit 2 (P117). So is a folder whose "
+                          "requirements file or board choice cannot be read", path_token=0),
                  Argument(("--boards",), "boards", str, "board definitions to verify against their vendor headers. Without it: the board that each requirements.json of the folder names, else the project's board. When none names a board with a definition: every board of the project, the shelf and spark's library", [], nargs="*"),
                  Argument(("--circuit",), "circuit", str, "the built netlist. " + built_circuit.REFUSED_HELP, path_token=0),
                  Argument(("--rules",), "rules", str, "the project's rules file", path_token=0),

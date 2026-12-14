@@ -6,7 +6,7 @@ that module inside its line budget. No behaviour changed.
 from dataclasses import dataclass
 from pathlib import Path
 
-from spark.records import board_records
+from spark.records import board_records, records_codes
 from spark.design import design_codes, loader
 from spark.checks import check_codes
 from spark.core.result import Refusal
@@ -46,6 +46,39 @@ class CheckedFolder:
             return (cls.at(project) if project else None), None
         except loader.DesignError as broken:
             return None, Refusal(str(broken), check_codes.PROJECT_UNUSABLE)
+
+    def boards(self):
+        """
+        The ids of the folder's boards (P1325), as a list: each `*requirements.json` of the folder names one in its `board`
+        (a folder can hold several, the car and its remote, as `matched_design_in` reads them), and a file that names none
+        takes the project's board (D35, P988). The build of the folder reads the folder's own file (loader.py:466), so a
+        sub-folder's board wins over its project's. Empty when no file and no project names a board. A requirements file
+        that cannot be read, or the build refuses (signals, parts), or whose `board` is no text, is a DesignError with its
+        own sentence, and a board choice of the project that cannot be read a BoardError (P117, the PO 2026-12-14).
+        """
+        try:
+            marked = board_records.project_board_id(self.project)
+        except board_records.BoardError as broken:
+            if broken.code == records_codes.RECORD_FILE_BROKEN:
+                raise
+            marked = None  # no file names a board: a normal state
+        boards = []
+        for requirements in sorted(self.folder.glob(board_records.REQUIREMENTS_GLOB)):
+            named = loader.read(requirements).get("board")
+            if named is not None and not isinstance(named, str):
+                raise loader.DesignError("%s holds %r where one board id belongs", requirements, named,
+                                         code=records_codes.RECORD_FILE_BROKEN)
+            boards.append(named or marked)
+        return list(dict.fromkeys(board for board in boards or [marked] if board))
+
+    def board_refusal(self):
+        """None, or the Refusal of a board file of the folder or its project that cannot be read, with the file's own
+        sentence and code (P117: the PO, 2026-12-14, "Refuse, exit 2": never an ok from every board instead)."""
+        try:
+            self.boards()
+        except (loader.DesignError, board_records.BoardError) as broken:
+            return Refusal(str(broken), broken.code)
+        return None
 
     def empty_refusal(self, found, given):
         """None, or the Refusal (project_unusable) of a folder that gives the checks nothing (P117): no input flag

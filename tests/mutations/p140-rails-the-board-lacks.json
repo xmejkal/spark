@@ -1,0 +1,32 @@
+[
+ {
+  "file": "scripts/spark/checks/physics_check.py",
+  "name": "a rail of another board is sized again: the remote hears that SERVO carries up to 1.2 A (P140)",
+  "find": "        if rail not in nets:  # P140",
+  "replace": "        if False:  # P140"
+ },
+ {
+  "file": "scripts/spark/checks/physics_check.py",
+  "name": "the note of a rail of another board becomes a needs-measurement line (P140)",
+  "find": "                   severity=NOT_EXAMINED, fix=\"if this board has the rail",
+  "replace": "                   severity=NEEDS_MEASUREMENT, fix=\"if this board has the rail"
+ },
+ {
+  "file": "scripts/spark/checks/physics_check.py",
+  "name": "the span counts a rail of another board, so the remote hears that SERVO has no voltage (P140)",
+  "find": "    here = {rail for rail in rails if nets is None or rail in nets}",
+  "replace": "    here = set(rails)"
+ },
+ {
+  "file": "scripts/spark/checks/checked_folder.py",
+  "name": "a broken board file is checked against every board again and can answer ok (the PO, 2026-12-14)",
+  "find": "            return Refusal(str(broken), broken.code)\n        return None\n",
+  "replace": "            return None\n        return None\n"
+ },
+ {
+  "file": "scripts/spark/checks/checked_folder.py",
+  "name": "a broken boards/active.json reads as no board chosen (the PO, 2026-12-14)",
+  "find": "            if broken.code == records_codes.RECORD_FILE_BROKEN:\n                raise\n",
+  "replace": ""
+ }
+]
