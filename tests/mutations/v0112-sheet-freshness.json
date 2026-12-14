@@ -1,0 +1,50 @@
+[
+ {
+  "file": "scripts/spark/breadboard/breadboard_kind.py",
+  "name": "P1980/P1857: test_undo_layout_edit.TheSheetFreshnessOfAWriteTest: the Keep loses sheet_stale",
+  "find": "if (Path(project) / sheet.SHEET).is_file():",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_kind.py",
+  "name": "P1980/P1857: test_undo_layout_edit.TheSheetFreshnessOfAWriteTest: the undo's status line keeps the headline",
+  "find": "REBUILD_HEADLINE if stale else \"\"",
+  "replace": "REBUILD_HEADLINE"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_kind.py",
+  "name": "P1980/P1857: test_undo_layout_edit.TheSheetFreshnessOfAWriteTest: the Keep offers no build",
+  "find": "return Rebuild(stale, ",
+  "replace": "return Rebuild([], "
+ },
+ {
+  "file": "scripts/spark/layout/show_layout.py",
+  "name": "P1980/P1857: test_show_layout.TheStaleSheetNoteTest: a refusal that asks to build again offers the build",
+  "find": "refused.code in design_codes.BUILD_AGAIN_CODES",
+  "replace": "False"
+ },
+ {
+  "file": "screens/src/web_bridge.ts",
+  "name": "P1980/P1857: tests/web_bridge.test.ts: ?surface= opens show-layout through the journey",
+  "find": "open: { tool: \"show-layout\"",
+  "replace": "open: null, was: { tool: \"show-layout\""
+ },
+ {
+  "file": "screens/src/app_draw.ts",
+  "name": "P1980/P1857: tests/history_step.test.ts: a written press calls onWritten",
+  "find": "        this.d.onWritten?.(outcome.envelope);\n",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "P1980/P1857: tests/tool_screen.test.ts: took drops the step of the screen's own tool",
+  "find": "now.steps.filter((step) => step.op !== state.tool.name)",
+  "replace": "now.steps"
+ },
+ {
+  "file": "screens/src/build_view.ts",
+  "name": "P1980/P1857: tests/build_view.test.ts: the asking button says the yes word",
+  "find": "words.yes ?? \"Yes\", \"buildRun\"",
+  "replace": "words.buildRun ?? \"Build\", \"buildRun\""
+ }
+]
