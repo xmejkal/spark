@@ -50,12 +50,8 @@ export class WebBridge {
     if (!this.token) throw new Error("no token. Open the full address with its #token: the one a start in your own terminal prints, or the one in the file of --url-file");
     const surface = new URLSearchParams(this.win.location.search).get("surface");
     if (!surface) return { board: false };
-    const args: Record<string, unknown> = { project: "", surface };
-    this.inputHandler(args);
-    const call = await this.callTool("show-layout", args);
-    if (!call.answered) throw new Error(call.refusal);
-    this.handler(call.result);
-    return { board: true };
+    return { board: false, open: { tool: "show-layout", values: { surface } } }; // P1980: the journey opens it, as the Home button does
+
   }
 
   // The server's tools, as `tools/list` answers them: the one list the journey's screens are drawn from. A refusal throws.

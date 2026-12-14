@@ -165,6 +165,16 @@ export class ToolScreen {
     if (this.state?.stage === "preview") await this.run(this.state.tool.name, "answer", "written", keepValues({}, this.fingerprint) ?? { seen: "" });
   }
 
+  // A write the board made by itself (Keep, Undo, Redo, P1980): its notes and its next steps are the newest, so they stand in place of the shown
+  // answer's. The step of this screen's own tool is dropped: the board is shown already.
+  took(envelope: unknown): void {
+    const state = this.state;
+    if (!state?.answer) return;
+    const project = state.tool._meta?.[PROJECT_META];
+    const now = viewOf(envelope, menuOf(this.d.tools), typeof project === "string" ? project : null);
+    this.set({ answer: { ...state.answer, notes: now.notes, steps: now.steps.filter((step) => step.op !== state.tool.name) } });
+  }
+
   // The shown preview again with `values` laid over the last press's, so Keep sends them too (P1821: the removal's `reply`).
   async previewWith(values: Record<string, unknown>): Promise<void> {
     if (this.state?.stage !== "preview") return;

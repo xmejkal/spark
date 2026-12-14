@@ -41,7 +41,7 @@ test("an undo answer is drawn as a written edit: its scene, its marks, and a ref
   expect([isRefusedMove(STALE), isRefusedMove(UNDONE)]).toEqual([true, false]);
 });
 
-function drawer(runner: FakeOperationRunner) {
+function drawer(runner: FakeOperationRunner, onWritten?: (envelope: any) => void) {
   const told: string[] = [];
   const refusals: string[] = [];
   const opens: string[] = [];
@@ -76,6 +76,7 @@ function drawer(runner: FakeOperationRunner) {
     tell: () => {},
     afterDraw: () => {},
     history,
+    onWritten,
   });
   d.use({ project: "/p", trail_spacing: "wide" });
   return { d, told, refusals, opens, history, strip, stays };
@@ -247,4 +248,16 @@ test("a refusal's re-read stays on the step the person is at, not step 1", async
   d.draw({ structuredContent: SHOW });
   await d.historyStep("undo");
   expect(stays).toEqual([null, 1]); // the first draw opens at its own step; the re-read is a revalidated draw that keeps the walk's step (here 1)
+});
+
+test("P1980: a written press hands its envelope to onWritten once, and a refused press does not", async () => {
+  const written: any[] = [];
+  const done = drawer(new FakeOperationRunner({ "undo-layout-edit": ok(UNDONE) }), (envelope) => void written.push(envelope));
+  done.d.draw({ structuredContent: SHOW });
+  await done.d.historyStep("undo");
+  expect(written).toEqual([UNDONE]);
+  const refused = drawer(new FakeOperationRunner({ "undo-layout-edit": ok(STALE), "show-layout": ok(SHOW) }), (envelope) => void written.push(envelope));
+  refused.d.draw({ structuredContent: SHOW });
+  await refused.d.historyStep("undo");
+  expect(written.length).toBe(1);
 });

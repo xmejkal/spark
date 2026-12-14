@@ -30,6 +30,7 @@ export interface AppDrawerDeps {
   keep?: HTMLButtonElement | null; // Keep this move (P1577), in the same row; the dev page has none
   keepNote?: HTMLElement | null; // why Keep cannot run on this preview: the shell's sentence, shown when the preview has no fingerprint
   history?: HistoryLine | null; // Undo and Redo on a board as it stands (P1629); the dev page has none
+  onWritten?: (envelope: unknown) => void; // P1980: a write (Keep, Undo, Redo) stands: the journey takes its notes and steps, for the board's answer is the newest
 }
 
 // The History line's elements (P1629): its words, the two buttons and the why of each when it cannot run.
@@ -222,6 +223,7 @@ export class AppDrawer {
       const outcome = writeOutcome(await runner.run(op, values));
       if (outcome.kind === "written") {
         this.draw({ structuredContent: outcome.envelope });
+        this.d.onWritten?.(outcome.envelope);
         this.say(strip, "kept", null, true); // the written step's own words stay; the strip takes the teal and the focus
         const told = tellOf(outcome.envelope);
         if (told !== null) this.d.host.sink?.tell(told);
