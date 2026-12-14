@@ -23,7 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "scripts"), str(ROOT / "servers" / "mcp"), str(ROOT / "tools")]
 
-import bench, flow, journey, layout, parts  # noqa: E402,E401  (the scripts whose tables name their ops)
+import bench, feedback, flow, journey, layout, parts  # noqa: E402,E401  (the scripts whose tables name their ops)
 from spark.flow.run_request import STEP_OPERATIONS  # noqa: E402
 from spark.operation_catalogue import AREA_OF, CATALOGUE  # noqa: E402
 from spark_mcp import calls  # noqa: E402
@@ -31,7 +31,7 @@ from spark_mcp import calls  # noqa: E402
 COLUMNS = ("area", "operation", "summary", "core", "cli", "mcp_stdio", "mcp_http", "local_web", "viewer", "command", "artifact_page", "details")
 NOT_DERIVED, NOT_YET = "not derived", "not yet"
 #: The scripts whose VERBS name one Operation per verb; grant.py has none.
-VERB_TABLES = {"layout.py": layout.VERBS, "flow.py": flow.VERBS, "bench.py": bench.VERBS}
+VERB_TABLES = {"layout.py": layout.VERBS, "flow.py": flow.VERBS, "bench.py": bench.VERBS, "feedback.py": feedback.VERBS}
 
 
 def works(*what):
