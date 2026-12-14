@@ -14,6 +14,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 from unittest import mock
 
@@ -424,6 +425,31 @@ class TheStaleSheetNoteTest(unittest.TestCase):
         project = self.project([])
         (project / "dist" / "board" / "built-from.json").unlink()
         self.assertIsNotNone(sheet_reading.why_sheet_stale(project))
+
+
+class TheNotesStayInsideThePictureTest(unittest.TestCase):
+    """P1574 #2236: every note and caption line ends inside the picture's right edge, before and after a part moves (pad labels are P2149)."""
+
+    def drawn(self, project):
+        data = json.loads(run_cli(["show", "--project", str(project), "--svg", "--json"])[1])["data"]
+        left, _, width, _ = data["view_box"]
+        root = ElementTree.fromstring(data["svg"])
+        texts = [one for one in root.findall("{http://www.w3.org/2000/svg}text") if one.get("class") in ("note", "caption") and not one.get("transform")]
+        return texts, left + width
+
+    def test_a_note_line_ends_inside_the_right_edge_before_and_after_the_led_moves(self):
+        project = Path(tempfile.mkdtemp()) / "button-light-xiao"
+        shutil.copytree(DATA / "button-light-xiao", project)
+        self.addCleanup(shutil.rmtree, project.parent, True)
+        for moved in (False, True):
+            if moved:
+                code = run_cli(["edit", "--project", str(project), "--part", "LedRed5mm", "--pin", "A", "--hole", "20b.f"])[0]
+                self.assertEqual(code, 0)
+            texts, edge = self.drawn(project)
+            self.assertTrue([one for one in texts if one.get("class") == "note"], moved)
+            for one in texts:
+                end = float(one.get("x")) + 0.55 * float(one.get("font-size")) * len(one.text)
+                self.assertLessEqual(end, edge, (moved, one.text))
 
 
 class TheFilesOfTheRealKindsTest(unittest.TestCase):
