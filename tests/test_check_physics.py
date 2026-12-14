@@ -16,6 +16,8 @@ not from zero. That is asserted here so it cannot drift back.
     python3 -m unittest discover -s tests
 """
 
+import contextlib
+import io
 import json
 import math
 import shutil
@@ -937,6 +939,25 @@ class EachRefusalHasItsCodeTest(unittest.TestCase):
         rules.write_text("[]")
         _, refused = physics_check.rules_or_reason(circuit, rules)
         self.assertEqual((refused, refused.code), ("%s: (top level) is not an object" % rules, "rules_refused"))
+
+
+class ARailOfTheWrongShapeIsRefusedTest(unittest.TestCase):
+    """P732: a rail that is no object, or a list of rails, stopped check_physics with a traceback and exit 1."""
+
+    def test_a_rail_of_5_and_a_list_of_rails_are_rules_refused_and_exit_2(self):
+        import tempfile
+        root = Path(tempfile.mkdtemp())
+        circuit, rules = root / "circuit.json", root / "rules.json"
+        circuit.write_text(json.dumps([{"type": "source_net", "source_net_id": "V33", "name": "V33"}]))
+        for rails in ({"V33": 5}, [1]):
+            with self.subTest(rails=rails):
+                rules.write_text(json.dumps({"physics": {"rails": rails}}))
+                _, refused = physics_check.rules_or_reason(circuit, rules)
+                self.assertEqual(refused.code, "rules_refused")
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+                    self.assertEqual(check_physics.main([str(circuit), "--rules", str(rules)]), 2)
+                self.assertIn("is not an object", out.getvalue())
 
 
 class TheFilesRunInTheLibraryTest(unittest.TestCase):

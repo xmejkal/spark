@@ -1,0 +1,20 @@
+[
+ {
+  "file": "scripts/spark/design/fab.py",
+  "name": "physics is never checked, so a rail of the wrong shape crashes check_physics and the build again (P732)",
+  "find": "    problem = fabrication_problem(rules) or physics_problem(rules)",
+  "replace": "    problem = fabrication_problem(rules)"
+ },
+ {
+  "file": "scripts/spark/design/fab.py",
+  "name": "a rail that is no object passes (P732)",
+  "find": "        if not isinstance(rail, dict):\n            return field, NOT_AN_OBJECT",
+  "replace": "        if not isinstance(rail, (dict, type(None))):\n            return field, NOT_AN_OBJECT"
+ },
+ {
+  "file": "scripts/spark/design/fab.py",
+  "name": "physics as a list passes (P732)",
+  "find": "    if physics is not None and not isinstance(physics, dict):\n        return \"physics\", NOT_AN_OBJECT",
+  "replace": "    if False:\n        return \"physics\", NOT_AN_OBJECT"
+ }
+]

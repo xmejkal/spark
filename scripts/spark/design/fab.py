@@ -49,7 +49,8 @@ NOT_AN_OBJECT, NOT_A_NUMBER, TOO_LOW = "not-an-object", "not-a-number", "too-low
 
 
 class RulesError(ValueMessageError):
-    """Error: a rules file cannot be read, or states a `fabrication` value that is no finite number or is below its lowest, and this is why."""
+    """Error: a rules file cannot be read, or states a `fabrication` value that is no finite number or is below its lowest, or
+    a `physics` part in the wrong shape (P732), and this is why."""
 
 
 def is_finite_number(value):
@@ -97,13 +98,35 @@ def fabrication_problem(rules):
     return None
 
 
+def physics_problem(rules):
+    """None for no problem, else `(field, reason)` for the first part of an object's `physics` stated in the wrong shape (P732):
+    `physics`, `physics.rails` or a rail (sorted) that is no object, a rail's `max_current_a` that is no finite number, or its
+    `resistor_currents` no object. Every physics rule and the build read a rail as an object, so a null rail or a `//` note
+    among the rails is refused too. A null `physics` or `rails` states nothing."""
+    physics = rules.get("physics")
+    rails = physics.get("rails") if isinstance(physics, dict) else None
+    if physics is not None and not isinstance(physics, dict):
+        return "physics", NOT_AN_OBJECT
+    if rails is not None and not isinstance(rails, dict):
+        return "physics.rails", NOT_AN_OBJECT
+    for name in sorted(rails or {}):
+        field, rail = "physics.rails." + name, rails[name]
+        if not isinstance(rail, dict):
+            return field, NOT_AN_OBJECT
+        if rail.get("max_current_a") is not None and not is_finite_number(rail["max_current_a"]):
+            return field + ".max_current_a", NOT_A_NUMBER
+        if rail.get("resistor_currents") is not None and not isinstance(rail["resistor_currents"], dict):
+            return field + ".resistor_currents", NOT_AN_OBJECT
+    return None
+
+
 def read_rules(path):
     """The rules in a project's rules file, or a RulesError that names the file (and the field)."""
     try:
         rules = json.loads(Path(path).read_text())
     except (OSError, ValueError, RecursionError) as broken:
         raise RulesError("%s could not be read: %s", path, broken) from broken
-    problem = fabrication_problem(rules)
+    problem = fabrication_problem(rules) or physics_problem(rules)
     if problem is None:
         return rules
     field, reason = problem
