@@ -301,3 +301,9 @@ Words for the board tools' two gaps ([P744](https://github.com/xmejkal/spark/iss
 | stand-in (board) | the Wokwi devkit with the same chip that simulates a board Wokwi lacks (`wokwi_is_stand_in`) | the firmware's stand-in modules (`scripts/spark/firmware/stand_in/`), or a footprint stand-in (`design/board_components.py`) | `board_rules.stand_in_definition_problems` |
 | Wokwi definition | the Wokwi part type's own JSON, cited as `documents["wokwi-board"]` (`WOKWI_DEFINITION`) | "Wokwi file" or "Wokwi document" | `board_rules.WOKWI_DEFINITION` |
 | simulation rules | `board_rules.SIMULATION_RULES`: what a record needs for its simulation, not its contract. `--validate` refuses them, the simulation stage skips on them, `load` ignores them. One rule today; `wokwi_power_pin_problems` is carded to join (P2122) | `RULES`, the contract | `board_records.simulation_problems` |
+
+Words for the person's feedback to the team ([P2135](https://github.com/xmejkal/spark/issues/3033)), in `spark.feedback`.
+
+| Word | Means | It is not | Where |
+|---|---|---|---|
+| feedback note | the person's words to the team about spark, kept private in the store with when, which spark and, from a screen, a picture, its marks and what the screen showed ([feedback.md](agents/feedback.md)) | an envelope's `notes`, spark's sentences to the person, or the text view's Note section | `feedback_note.FeedbackNote`, `feedback.py` |

@@ -1226,6 +1226,47 @@
    "network": false
   },
   {
+   "key": "op:add-feedback",
+   "op": "add-feedback",
+   "area": "feedback",
+   "summary": "Keep your words to the team about spark as a feedback note, with a picture if you give one.",
+   "effects": [
+    "writes"
+   ],
+   "data_keys": [
+    "id",
+    "made",
+    "where",
+    "picture"
+   ],
+   "network": false
+  },
+  {
+   "key": "op:list-feedback",
+   "op": "list-feedback",
+   "area": "feedback",
+   "summary": "List the feedback notes kept in your store, the open ones by default, newest first.",
+   "effects": [],
+   "data_keys": [
+    "feedback"
+   ],
+   "network": false
+  },
+  {
+   "key": "op:close-feedback",
+   "op": "close-feedback",
+   "area": "feedback",
+   "summary": "Close a feedback note with what the team did about it, such as the card it became.",
+   "effects": [
+    "writes"
+   ],
+   "data_keys": [
+    "id",
+    "closed"
+   ],
+   "network": false
+  },
+  {
    "key": "station:perfboard",
    "name": "Perfboard",
    "status": "optional",

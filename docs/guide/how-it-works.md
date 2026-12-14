@@ -229,7 +229,7 @@ spark keeps what is yours in one folder outside every repository: `SPARK_HOME`, 
   simulation stand-in, nor the board's pin roles). It keeps ids, project names, your reasons, and session ids; URLs and
   prices in their usual forms are taken out of a reason. `parts.py --tally` reads the Claude Code transcripts of those
   sessions (`~/.claude/projects`, tool names and counts only) for the cost line;
-- the list of your projects and your tools list;
+- the list of your projects, your tools list and your feedback notes to the team, `feedback/<id>/`, private ([P2135](agents/feedback.md));
 - the tools `/spark:setup` downloads (`downloads/`) and what a drawer import brought in (`drawer-import/`).
 
 The bench scripts shorten paths when they print: `<project>` is your project folder, `<store>` is this store, `~/` is your
