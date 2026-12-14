@@ -23,3 +23,4 @@ Card: [P2115 #2987](https://github.com/xmejkal/spark/issues/2987). The plan coun
 | 17 | the VCC test's comment names the FireBeetle, whose VCC is net V5V | PR refuter | acted | the comment names a flagged net with no stated voltage |
 | 18 | the mutation row 2's name says "passes", but the mutant is unchecked | PR refuter | acted | renamed |
 | 19 | the rows file is missing | PR refuter | acted | this file; P1898's row 17 said P2115 replaces `unread_supply_voltages`, and it does |
+| 20 | the new fact changes the fingerprint of 11 screens fixtures and the passage count of one parts golden | the push hook | acted | rewritten on purpose (`test_screens_contract.py --write`, `SPARK_ACCEPT=parts`): one line each, the fingerprint and 333 to 334 passages |
