@@ -26,13 +26,13 @@ import feedback  # noqa: E402
 from fakes import FakeClock, FakeOutsideWorld  # noqa: E402
 from spark.core import spark_version  # noqa: E402
 from spark.core import zone_time  # noqa: E402
-from spark.feedback import feedback_note  # noqa: E402
-from spark.records import store  # noqa: E402
 
 #: A moment in Prague's winter zone, so `made` and the id carry a zone that is not UTC's.
 PRAGUE = datetime.timezone(datetime.timedelta(hours=1))
 MOMENT = datetime.datetime(2026, 12, 14, 14, 31, 10, tzinfo=PRAGUE)
-PNG = feedback_note.PNG_SIGNATURE + b"picture bytes"
+#: A PNG file starts with these 8 bytes (the PNG specification, section 5.2), and a note keeps a picture of at most 2 MB.
+SIGNATURE, TWO_MB = b"\x89PNG\r\n\x1a\n", 2 * 1024 * 1024
+PNG = SIGNATURE + b"picture bytes"
 
 
 def git_answers(returncode=0, stdout="", raises=None):
@@ -104,7 +104,7 @@ class AddFeedbackTest(ScratchStore):
         code, answer = self.add("the LED label sits on the jumper", "--project", str(self.root))
         self.assertEqual((code, answer["status"], sorted(answer["data"])), (0, "ok", ["id", "made", "picture", "where"]))
         note_id = answer["data"]["id"]
-        self.assertTrue(store.PLAIN.fullmatch(note_id))
+        self.assertRegex(note_id, r"^[a-z0-9][a-z0-9-]*$")
         self.assertTrue(note_id.startswith("20261214-143110-"), note_id)
         self.assertEqual(answer["data"]["where"], "<store>/feedback/" + note_id)
         folder = self.home / "feedback" / note_id
@@ -163,7 +163,7 @@ class AddFeedbackTest(ScratchStore):
         self.assertFalse((self.home / "feedback").exists() and any((self.home / "feedback").iterdir()))
 
     def test_a_bad_picture_keeps_the_words_with_picture_not_kept(self):
-        for data in (b"GIF89a not a png", feedback_note.PNG_SIGNATURE + b"x" * feedback_note.PICTURE_MAX_BYTES):
+        for data in (b"GIF89a not a png", SIGNATURE + b"x" * TWO_MB):
             with self.subTest(size=len(data)):
                 code, answer = self.add("words %d" % len(data), "--picture", self.picture_file(data))
                 self.assertEqual((code, answer["status"], answer["problems"][0]["code"], answer["data"]["picture"]),
@@ -173,7 +173,7 @@ class AddFeedbackTest(ScratchStore):
                 self.assertIsNone(self.kept(answer["data"]["id"])["picture"])
 
     def test_a_picture_of_exactly_two_megabytes_is_kept(self):
-        data = feedback_note.PNG_SIGNATURE + b"x" * (feedback_note.PICTURE_MAX_BYTES - len(feedback_note.PNG_SIGNATURE))
+        data = SIGNATURE + b"x" * (TWO_MB - len(SIGNATURE))
         code, answer = self.add("words", "--picture", self.picture_file(data))
         self.assertEqual((code, answer["data"]["picture"]), (0, True))
 
