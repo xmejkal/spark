@@ -26,7 +26,7 @@
  {
   "file": "scripts/spark/checks/rules_check.py",
   "name": "a watched pin's pull-up voltage is never compared, so 5 V on a button passes (P2116)",
-  "find": "            failures += pull_up_voltages(netlist, subject, nets, supply_nets, voltages, \"floating-input\")[0]",
+  "find": "            failures += pull_up_voltages(netlist, (\"floating-input\", subject), nets, supply_nets, voltages)[0]",
   "replace": "            pass"
  },
  {

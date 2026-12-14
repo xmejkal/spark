@@ -38,8 +38,8 @@
  {
   "file": "scripts/spark/checks/rules_check.py",
   "name": "P1898: a supply net that tscircuit does not flag is no pull-up net, so no line says its voltage is unchecked (test_compare_design test_a_pull_up_to_an_unflagged_supply_with_no_voltage_is_named_as_unchecked; P2115 re-anchored it)",
-  "find": "    power = netlist.power_nets(supply_nets)\n    reached = sorted(",
-  "replace": "    power = netlist.power_nets()\n    reached = sorted("
+  "find": "    power = netlist.power_nets(supply_nets)\n    far = set().union(",
+  "replace": "    power = netlist.power_nets()\n    far = set().union("
  },
  {
   "file": "scripts/spark/checks/physics_check.py",

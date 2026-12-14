@@ -20,7 +20,7 @@
  {
   "file": "scripts/spark/checks/rules_check.py",
   "name": "check_i2c_pullups never compares the voltage (P2115)",
-  "find": "            failures += pull_up_voltages(netlist, line, net_ids, supply_nets, voltages)[0]",
+  "find": "            failures += pull_up_voltages(netlist, (\"i2c-pullups\", line), net_ids, supply_nets, voltages)[0]",
   "replace": "            pass"
  },
  {

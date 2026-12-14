@@ -18,14 +18,18 @@ from spark.core.outcomes import EXIT_FOR  # noqa: E402
 from spark.design import built_circuit  # noqa: E402
 
 
+#: The `--help` text: what a run alone cannot read (P2116).
+DESCRIPTION = ("Compare written rules against the design that was built. Run alone, it reads no part records: a "
+               "must_not_float pin pulled to a supply that tscircuit does not flag (MOTOR6V) reads as floating, and no "
+               "pull-up's voltage is compared. check_all.py --project reads the records.")
+
+
 def main(argv=None):
     import argparse
 
     parser = argparse.ArgumentParser(
         prog="compare_design.py",
-        description="Compare written rules against the design that was built. Run alone, it reads no part records: a "
-                    "must_not_float pin pulled to a supply that tscircuit does not flag (MOTOR6V) reads as floating, and no "
-                    "pull-up's voltage is compared. check_all.py --project reads the records.")
+        description=DESCRIPTION)
     parser.add_argument("circuit", help="the built netlist, usually dist/board/circuit.json. " + built_circuit.REFUSED_HELP)
     parser.add_argument("--rules", help="JSON naming what to check (default: .spark/rules.json); a file that is refused (no finite number, below its lowest, or physics of the wrong shape) exits 2")
     parser.add_argument("--json", action="store_true",

@@ -148,7 +148,7 @@ def check_i2c_pullups(netlist, buses, supply_nets=(), voltages=None):
             continue
         failures += out_of_band(line, pulled_up)
         if voltages is not None:
-            failures += pull_up_voltages(netlist, line, net_ids, supply_nets, voltages)[0]
+            failures += pull_up_voltages(netlist, ("i2c-pullups", line), net_ids, supply_nets, voltages)[0]
     return failures
 
 
@@ -168,23 +168,25 @@ def pull_ups_on(netlist, net_ids, supply_nets):
     return [(name, ohms) for name, ohms, far in resistor_far_ends(netlist, net_ids) if far & netlist.power_nets(supply_nets)]
 
 
-def pull_up_voltages(netlist, line, net_ids, supply_nets, voltages, rule="i2c-pullups"):
+def pull_up_voltages(netlist, about, net_ids, supply_nets, voltages):
     """
-    `(refusals, unknown)` for the supply nets the pull-ups of `line` reach (P2115), a refusal under `rule`. `voltages` is `(io_volts, net_volts)`
-    from the records (`power_rails.logic_volts`, `power_rails.supply_volts`). A net above the logic voltage is a refusal,
+    `(refusals, unknown)` for the supply nets that the nets `net_ids` reach through a resistor or sit on themselves (P2115,
+    P2116): a pin wired straight to a supply is pulled up the hardest. `about` is `(rule, subject)`, what a refusal is
+    filed under. `voltages` is `(io_volts, net_volts)` from the records (`power_rails.logic_volts`, `power_rails.supply_volts`). A net above the logic voltage is a refusal,
     from its held or its expected figure. A net with no held figure, or a board with no logic voltage, is unknown, never a
     pass. A `net_volts` of None (a project with no design that matches) leaves every net unknown.
     """
     io_volts, net_volts = voltages
     power = netlist.power_nets(supply_nets)
-    reached = sorted({netlist.nets[net_id].get("name") for _, _, far in resistor_far_ends(netlist, net_ids) for net_id in far & power})
+    far = set().union(set(net_ids), *(ends for _, _, ends in resistor_far_ends(netlist, net_ids)))
+    reached = sorted({netlist.nets[net_id].get("name") for net_id in far & power})
     refusals, unknown = [], []
     for name in reached:
         stated = (net_volts or {}).get(name) or {}
         highest = max([value for value in (stated.get("held"), stated.get("expected")) if value is not None], default=None)
         if io_volts is not None and highest is not None and highest > io_volts:
             refusals.append(Failure(
-                rule, line, "pulled up to %s at %g V, above the board's %g V logic, so %g V reaches the pin%s"
+                *about, "pulled up to %s at %g V, above the board's %g V logic, so %g V reaches the pin%s"
                 % (name, highest, io_volts, highest, "" if not stated["unverified"] else " (no record verifies it: %s)" % "; ".join(stated["unverified"])),
                 "move the pull-up to V33, the board's %g V rail" % io_volts))
         elif io_volts is None or stated.get("held") is None:
@@ -206,7 +208,7 @@ def unknown_pull_up_voltages(circuit, rules, supply_nets, voltages):
     pulled = [(line, nets_for_line(netlist, line), "i2c-pullups") for line in rules.get("i2c_buses") or []]
     pulled += [("%s.%s" % pin, netlist.nets_of(*pin), "floating-input") for pin in watched_pins(rules)]
     for line, net_ids, rule in pulled:
-        unknown = pull_up_voltages(netlist, line, net_ids, supply_nets, voltages)[1]
+        unknown = pull_up_voltages(netlist, (rule, line), net_ids, supply_nets, voltages)[1]
         if unknown:
             failures.append(Failure(
                 rule, line, "pulled up to %s, whose voltage was not compared with the board's logic voltage: %s"
@@ -230,8 +232,7 @@ def out_of_band(line, pulled_up):
 
 def check_floating_inputs(netlist, watch, supply_nets=(), voltages=None):
     """
-    A named pin with no defined level: joined to nothing, or joined only to things that do not
-    hold it — a GPIO lets go at reset, a series resistor leads nowhere fixed.
+    A named pin with no defined level: joined to nothing, or only to what does not hold it (a GPIO, a series resistor).
 
     A floating CMOS input drifts, and on a motor driver both halves of a bridge can conduct. This
     asked only "is it connected", so the quickstart's two buttons — each wired to a GPIO and to
@@ -240,7 +241,8 @@ def check_floating_inputs(netlist, watch, supply_nets=(), voltages=None):
     file's rails are not read, because the build writes every named net there, signal nets too. A ground is one
     tscircuit flags or a name in GROUND_NETS. `watch` names the pins worth caring about. With `voltages` from the
     records, a pin pulled up above the board's logic voltage fails too (`pull_up_voltages`): spark wires each watched
-    input to a GPIO, so the pull-up's voltage reaches the board.
+    input it writes to a GPIO, so the pull-up's voltage reaches the board. A pin a person adds by hand that reaches no
+    GPIO can get a false refusal here, never a silent pass.
     """
     held = netlist.power_nets(supply_nets) | {net_id for net_id, net in netlist.nets.items()
                                               if net.get("is_ground") or net.get("name") in GROUND_NETS}
@@ -266,7 +268,7 @@ def check_floating_inputs(netlist, watch, supply_nets=(), voltages=None):
                 "pull-down, or remove the rule if the part pulls it itself. If pins.py pulls it up "
                 "(P204), run init_project.py --force"))
         elif voltages is not None:
-            failures += pull_up_voltages(netlist, subject, nets, supply_nets, voltages, "floating-input")[0]
+            failures += pull_up_voltages(netlist, ("floating-input", subject), nets, supply_nets, voltages)[0]
     return failures
 
 

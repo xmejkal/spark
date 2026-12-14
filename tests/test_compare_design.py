@@ -345,6 +345,12 @@ class AnInputPulledToASignalNetTest(unittest.TestCase):
                          [("floating-input", "Drv.IN", "pulled up to V5V")])
         self.assertEqual(self.floats(self.pulled_to("V33", flag="is_power"), voltages=(3.3, XIAO_VOLTS)), [])
 
+    def test_a_watched_pin_wired_straight_to_5v_is_refused(self):
+        # P2116's PR refuter: no resistor at all, so no far end, and 5 V sat on the GPIO in silence.
+        elements = circuit({"Mcu": ["D3"], "Drv": ["IN"]}, to_net=[("V5V", "Mcu.D3"), ("V5V", "Drv.IN")])
+        next(e for e in elements if e.get("name") == "V5V")["is_power"] = True
+        self.assertEqual(self.floats(elements, voltages=(3.3, XIAO_VOLTS)), [("floating-input", "Drv.IN", "pulled up to V5V")])
+
     def test_a_watched_pin_pulled_to_a_net_with_no_voltage_is_unchecked(self):
         rules = {"must_not_float": [["Drv", "IN"], ["Mcu", "D3"]], "pulled_by_firmware": [["Mcu", "D3"]]}
         said = rules_check.unknown_pull_up_voltages(self.pulled_to("VCC", flag="is_power"), rules, (), (3.3, XIAO_VOLTS))
