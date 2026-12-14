@@ -395,8 +395,8 @@ def unbuilt_steps():
 
 def is_fresh_build(project):
     """True when show-layout can read the project's build: kept, not stale, not failed (`built_circuit.read_built`, the read both
-    of its kinds make), so a station's step is pressed only where show-layout runs (P1770). Not `build_refusal(...) is None` (P2121): with no
-    requirements.json this is False, while build_refusal says None, because a check reads such a circuit as given."""
+    of its kinds make), so a station's step is pressed only where show-layout runs (P1770). Not `build_refusal(...) is None` (P2121; no
+    requirements.json: False here, None from build_refusal)."""
     try:
         built_circuit.read_built(Path(project) / REQUIREMENTS_FILE)
     except SHEET_UNREADABLE:
