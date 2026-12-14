@@ -18,10 +18,10 @@
   "replace": "return Rebuild([], "
  },
  {
-  "file": "scripts/spark/layout/show_layout.py",
+  "file": "scripts/spark/breadboard/breadboard_kind.py",
   "name": "P1980/P1857: test_show_layout.TheStaleSheetNoteTest: a refusal that asks to build again offers the build",
-  "find": "refused.code in design_codes.BUILD_AGAIN_CODES",
-  "replace": "False"
+  "find": "if refused.code in design_codes.BUILD_AGAIN_CODES else None",
+  "replace": "if False else None"
  },
  {
   "file": "screens/src/web_bridge.ts",

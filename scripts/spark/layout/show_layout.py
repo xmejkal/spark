@@ -11,8 +11,6 @@ from spark.core.errors import SparkError
 from spark.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation
 from spark.core.result import Finding, Headline, OperationResult
 from spark.core.text_guards import printable
-from spark.design import design_codes
-from spark.flow.offer_steps import build_step
 from spark.layout import kind_for as kind_for_module
 from spark.layout import surface_kind
 from spark.layout.json_scene import pin_list
@@ -172,6 +170,7 @@ has its body, its pads a1 to z36, its two rails, each trail dashed and grey and 
 
     def run(self, *, outside, **values):
         project, surface = values["project"], values.get("surface") or kind_for_module.DEFAULT_SURFACE
+        kind = None
         try:
             edits = read_edits(project)
             ref = kind_for_module.surface_of(edits, surface)
@@ -186,10 +185,10 @@ has its body, its pads a1 to z36, its two rails, each trail dashed and grey and 
             plan, scene = plan_and_scene(kind, project, read, edits, view)
         except SparkError as refused:  # its status line and its finding say why, also in the text view
             found = Finding.of(refused.status, None, refused.code, str(refused), refused.fix)
-            again = refused.code in design_codes.BUILD_AGAIN_CODES  # P1980: a build that is not current is mended by the build
+            again = kind.build_again(refused, project) if kind else None  # P1980: a build that is not current is mended by the build
             if again:
-                found = found._replace(on_page=(refused.code.meaning, design_codes.BUILD_AGAIN_ON_PAGE))
-            return OperationResult(None, [found], next=[build_step(project)] if again else [],
+                found = found._replace(on_page=(refused.code.meaning, again[1]))
+            return OperationResult(None, [found], next=again[0] if again else [],
                                    headline=Headline(REFUSED_HEADLINE, Headline.of_status(refused.status)))
         findings, notes = kind.findings(plan), kind.notes(plan) + stale
         shown = SceneFingerprint.unless_finding(fingerprint, findings)

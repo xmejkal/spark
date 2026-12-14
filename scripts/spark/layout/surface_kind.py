@@ -118,6 +118,11 @@ class SurfaceKind:
         has to draw the edit (the breadboard's sheet) gives the notes that say so, and `edit-layout` then offers that build."""
         return Rebuild([], "")
 
+    def build_again(self, refused, project):
+        """None here. A kind whose layout is read from a build gives, for a SparkError that asks to build again, `(next steps, the fix in the page's
+        words)`: show-layout then offers the build with the refusal (P1980)."""
+        return None
+
     def pitch(self, plan):
         """The surface's own gap between two holes, in the picture's units (P1642), None here: a kind that draws a preview gives it, so the preview
         names it once and the App takes no pitch from the holes."""

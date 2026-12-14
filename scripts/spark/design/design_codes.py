@@ -128,7 +128,6 @@ BUILD_UNREADABLE = codes.Code(
 #: answer test_show_layout holds to name no project path (D9), which a build step's argv would. show-layout offers the build with them, and
 #: says it in the page's words.
 BUILD_AGAIN_CODES = (BUILT_FROM_OTHER_REQUIREMENTS, BUILT_FROM_OTHER_RECORDS, BUILT_FROM_UNKNOWN_RECORDS, BUILD_UNREADABLE)
-BUILD_AGAIN_ON_PAGE = "Press Build the board."
 
 #: Each code and the one sentence that says what it means.
 CODES = {code: code.meaning for code in (
