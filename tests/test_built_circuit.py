@@ -251,6 +251,15 @@ class TheBuildRefusalTest(unittest.TestCase):
         self.circuit.unlink()
         self.assertIsNone(built_circuit.build_refusal(self.circuit))
 
+    def test_a_build_that_records_no_requirements_of_its_own_is_read_as_given(self):
+        (self.project / "dist" / "board" / "built-from.json").unlink()  # a reference design's build writes none
+        record = self.project / ".spark" / "build.json"
+        record.parent.mkdir(exist_ok=True)
+        record.write_text(json.dumps({"schema": 1, "status": "ok", "requirements": "requirements.json"}))
+        self.assertEqual(built_circuit.build_refusal(self.circuit).code, "not_built")  # a project's own build is refused
+        record.write_text(json.dumps({"schema": 1, "status": "ok", "requirements": None}))
+        self.assertIsNone(built_circuit.build_refusal(self.circuit))
+
     def test_requirements_that_are_not_json_give_the_loader_s_code(self):
         (self.project / "requirements.json").write_text("{")
         refused = built_circuit.build_refusal(self.circuit)

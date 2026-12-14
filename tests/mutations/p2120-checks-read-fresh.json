@@ -58,5 +58,11 @@
   "name": "a stale build's Finding has no page words",
   "find": "findings = [findings[0]._replace(on_page=(line_on_page(said[\"reason\"]), STALE_BUILD_FIX))]",
   "replace": "findings = findings"
+ },
+ {
+  "file": "scripts/spark/design/built_circuit.py",
+  "name": "a reference design's build (requirements null) is refused as a stale one",
+  "find": "    return \"requirements\" in record and record[\"requirements\"] is None",
+  "replace": "    return False"
  }
 ]

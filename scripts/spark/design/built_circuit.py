@@ -11,12 +11,14 @@ import re
 from pathlib import Path
 
 from spark.core.result import Refusal
+from spark.build import build_record
 from spark.design import board_components
 from spark.design import circuit_ends
 from spark.design import design_codes
 from spark.design import loader
 from spark.records import board_records
 from spark.records import check_record
+from spark.records import store
 from spark.sourcing import part_records
 
 #: Where the build keeps what it built, relative to the project (`check_spine.py … --keep .`).
@@ -187,15 +189,26 @@ def read_built(requirements_path, circuit_path=None):
     return BuiltCircuit(design, circuit, circuit_ends.resistors_of(circuit, design.parts))
 
 
+def _built_without_requirements(project):
+    """Whether the last build of `project` records that it had no requirements of its own (a reference design, `"requirements":
+    null` in `.spark/build.json`): its circuit is read as given, as one with no requirements.json is (P2120, O1)."""
+    try:
+        record = build_record.BuildRecordStore(project).read() or {}
+    except (OSError, store.StoreError):
+        return False
+    return "requirements" in record and record["requirements"] is None
+
+
 def build_refusal(circuit_path):
     """The Refusal (the core's, with read_built's sentence and code) for a circuit at `<folder>/dist/<board>/circuit.json` that
     is not a finished build of `<folder>/requirements.json`, else None. None too for a path that is no such circuit or has no
-    requirements.json: a check reads that circuit as given (P2120)."""
+    requirements.json, or whose last build records that it had none of its own (a reference design): a check reads that
+    circuit as given (P2120)."""
     circuit_path = Path(circuit_path).resolve()
     if not circuit_path.is_file() or circuit_path.parent.parent.name != CIRCUIT.parts[0]:
         return None
     requirements = circuit_path.parents[2] / board_records.REQUIREMENTS_NAME  # <folder>/dist/<board>/circuit.json: [0] <board>, [1] dist, [2] the project folder
-    if not requirements.is_file():
+    if not requirements.is_file() or _built_without_requirements(requirements.parent):
         return None
     try:
         read_built(requirements, circuit_path)
