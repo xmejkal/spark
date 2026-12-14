@@ -32,7 +32,7 @@ const base64Of = (bytes: ArrayBuffer): string => btoa(String.fromCharCode(...new
 const mmBox = (object: Object3D): Box3 => new Box3().setFromObject(object);
 const part = (id: string, sha256 = "a".repeat(64)): Part3d => ({
   id, name: id, pins: [[10, 20], [14, 24]], assumed: false, made: true,
-  look: { kind: "stored", sha256, seat: { turn_deg: 90, lift_mm: 1.5 } },
+  look: { kind: "stored", partId: "record-" + id, sha256, seat: { turn_deg: 90, lift_mm: 1.5 } },
 });
 // a runner that answers show-model-base64 with the made-up file and counts its calls
 const runnerOf = (answer: () => Promise<RunResult>) => {
@@ -74,7 +74,7 @@ describe("modelOf (P2037 PR 2b-2)", () => {
     const { calls, runner } = runnerOf(async () => ok(base64Of(madeUpGlb())));
     const load = modelOf(runner, "/p");
     const [a, b] = await Promise.all([load(part("one")), load(part("two"))]);
-    expect(calls).toEqual([{ op: "show-model-base64", project: "/p", part_id: "one" }]);
+    expect(calls).toEqual([{ op: "show-model-base64", project: "/p", part_id: "record-one" }]); // the look's record id, never the scene's part id
     expect(a).not.toBe(b);
     const materialOf = (object: Object3D): unknown => { let found: unknown; object.traverse((o) => { if (o instanceof Mesh) found = o.material; }); return found; };
     expect(materialOf(a!)).toBeInstanceOf(MeshStandardMaterial);

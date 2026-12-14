@@ -34,7 +34,7 @@ export interface Body {
   made_by: string | null;
   declines: { maker: string; reason: string; missing: string[] }[];
   // P2037 PR 2: a `stored` body's facts: its file (by sha256; never a path or bytes), where it sits, and what nobody verified
-  model?: { sha256: string; bytes: number; triangles: number; box_mm: ModelBox };
+  model?: { part_id: string; sha256: string; bytes: number; triangles: number; box_mm: ModelBox };
   seat?: Seat;
   not_verified?: { name: string; words: string; value: unknown; origin: string }[];
 }

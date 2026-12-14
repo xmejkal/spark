@@ -12,7 +12,7 @@ export const PX_PER_MM = 96 / 25.4;
 export type Lengths = Record<string, number | number[]>;
 type Shape3d = { kind: "led"; lens: string } | { kind: "resistor"; bands: string[] } | { kind: "button" };
 // A kept model's look (P2037 PR 2b-2): the file by its sha256, and where the core seats it; the loader gives its meshes late (model_3d.ts), so a part with it lies flat until then.
-export type StoredLook = { kind: "stored"; sha256: string; seat: Seat };
+export type StoredLook = { kind: "stored"; partId: string; sha256: string; seat: Seat }; // partId: the record that keeps the file (`show-model`'s part_id), not the scene's part id
 export type Look3d = (Shape3d & { lengths: Lengths }) | StoredLook;
 export interface Part3d {
   id: string;
@@ -56,7 +56,7 @@ function familyLook(family: Family): Look3d {
 // The look of each maker the core may name in `body.made_by` (part_bodies.py BODY_MAKERS, test_screens_contract).
 // A part with no look lies flat in the plate: a maker's body that lacks what its look needs gives null, never a throw.
 const familyLookOf = (part: Part): Look3d | null => (part.family ? familyLook(part.family) : null);
-const storedLook = ({ body }: Part): Look3d | null => (body?.model && body.seat ? { kind: "stored", sha256: body.model.sha256, seat: body.seat } : null);
+const storedLook = ({ body }: Part): Look3d | null => (body?.model && body.seat ? { kind: "stored", partId: body.model.part_id, sha256: body.model.sha256, seat: body.seat } : null);
 const BODIES: Record<string, (part: Part) => Look3d | null> = { family: familyLookOf, stored: storedLook };
 
 // The 3D look of a part, or null when it lies flat: no maker gave it a body, or a maker this viewer has no look for.

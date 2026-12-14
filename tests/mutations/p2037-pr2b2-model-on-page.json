@@ -94,5 +94,29 @@
   "name": "P2037 PR 2b-2: 50 the pins' middle is the first pin (model_3d.test: the origin is the pins' middle)",
   "find": "const [x, z] = middle(pins);",
   "replace": "const [x, z] = pins[0];"
+ },
+ {
+  "file": "scripts/spark/breadboard/part_bodies.py",
+  "name": "P2037 PR 2b-2: 51 the stored body's model has no record id (test_part_bodies, test_breadboard_kind: model.part_id is the record's id)",
+  "find": "{\"part_id\": request.record[\"id\"], \"sha256\"",
+  "replace": "{\"sha256\""
+ },
+ {
+  "file": "scripts/spark/breadboard/part_bodies.py",
+  "name": "P2037 PR 2b-2: 52 the model's part_id is the scene's part id (test_mcp_server: the scene's part_id gives the kept bytes through show-model-base64)",
+  "find": "\"part_id\": request.record[\"id\"]",
+  "replace": "\"part_id\": request.part[\"id\"]"
+ },
+ {
+  "file": "screens/src/model_3d.ts",
+  "name": "P2037 PR 2b-2: 53 the page asks with the scene's part id (model_3d.test: the call carries the look's record id)",
+  "find": "asked = parse(look.partId)",
+  "replace": "asked = parse(part.id)"
+ },
+ {
+  "file": "screens/src/board_3d.ts",
+  "name": "P2037 PR 2b-2: 54 the stored look carries another id as its record (board_3d.test: partId is the model's part_id)",
+  "find": "partId: body.model.part_id",
+  "replace": "partId: body.model.sha256"
  }
 ]

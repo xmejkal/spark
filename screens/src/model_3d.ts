@@ -47,8 +47,8 @@ export function placeModel(object: Object3D, pins: [number, number][], seat: Sea
 export type ModelLoad = (part: Part3d) => Promise<Object3D | null>;
 export function modelOf(runner: Pick<OperationRunner, "run">, project: string): ModelLoad {
   const parsed = new Map<string, Promise<Object3D | null>>();
-  const parse = async (partId: string): Promise<Object3D | null> => {
-    const ran = await runner.run("show-model-base64", { project, part_id: partId });
+  const parse = async (recordId: string): Promise<Object3D | null> => {
+    const ran = await runner.run("show-model-base64", { project, part_id: recordId });
     const base64 = ran.ok ? (ran.structured.data as { base64?: unknown } | undefined)?.base64 : null;
     if (typeof base64 !== "string") return null;
     const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
@@ -59,7 +59,7 @@ export function modelOf(runner: Pick<OperationRunner, "run">, project: string): 
     if (look?.kind !== "stored") return null;
     let asked = parsed.get(look.sha256);
     if (!asked) {
-      asked = parse(part.id).catch(() => null);
+      asked = parse(look.partId).catch(() => null);
       parsed.set(look.sha256, asked);
       void asked.then((scene) => scene ?? parsed.delete(look.sha256));
     }
