@@ -41,7 +41,7 @@ ALWAYS_RUN_TESTS = SHOWN_ALWAYS_RUN_TESTS + (
 
 #: An area whose golden net has another area's name. Every other area's net is test_golden_<area>. Idea's operation runs in
 #: the records net (`parts.py --needs-drop`, P802). Layout's holes are drawn by the breadboard's goldens (P1378).
-GOLDEN_NET_ELSEWHERE = {"build": "design", "flow": "design", "idea": "records", "layout": "breadboard", "perfboard": "breadboard", "sourcing": "records"}
+GOLDEN_NET_ELSEWHERE = {"build": "design", "feedback": "records", "flow": "design", "idea": "records", "layout": "breadboard", "perfboard": "breadboard", "sourcing": "records"}
 
 CORE_FOLDER = "scripts/spark/core/"
 PACKAGE_FILE = "__init__.py"
