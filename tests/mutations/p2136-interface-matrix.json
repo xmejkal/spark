@@ -1,0 +1,44 @@
+[
+ {
+  "file": "tools/interface_matrix.py",
+  "name": "--http reads the stdio dry-only map",
+  "find": "mcp_http=served(op, calls.HTTP_DRY_ONLY,",
+  "replace": "mcp_http=served(op, calls.DRY_ONLY,"
+ },
+ {
+  "file": "tools/interface_matrix.py",
+  "name": "the page keeps the arguments --web serves",
+  "find": "calls.NOT_SERVED, calls.WEB_SERVES)",
+  "replace": "calls.NOT_SERVED)"
+ },
+ {
+  "file": "tools/interface_matrix.py",
+  "name": "a screen-only argument counts as a limit",
+  "find": " and not screen_only(op, dest)",
+  "replace": ""
+ },
+ {
+  "file": "tools/interface_matrix.py",
+  "name": "a command form matches inside a longer flag",
+  "find": "+ r\"(?![\\w-])\"",
+  "replace": "+ r\"\""
+ },
+ {
+  "file": "tools/interface_matrix.py",
+  "name": "HOME_TOOL is not resolved to show-flow",
+  "find": "return {home if name == \"HOME_TOOL\" else name for name in names}",
+  "replace": "return set(names)"
+ },
+ {
+  "file": "tools/interface_matrix.py",
+  "name": "the journey step rows are dropped",
+  "find": "step_rows() + operation_rows()",
+  "replace": "operation_rows()"
+ },
+ {
+  "file": "tools/interface_matrix.py",
+  "name": "stdio serves every Operation of the catalogue",
+  "find": "if op not in calls.ALLOW:",
+  "replace": "if op not in CATALOGUE:"
+ }
+]
