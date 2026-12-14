@@ -3,8 +3,10 @@ A small made-up binary glTF 2 for the tests of the model check and the fixture w
 spark's own, in metres, y up, as glTF fixes them. It is no model of any part. No file of the person's is in the repository.
 """
 
+import hashlib
 import json
 import struct
+from pathlib import Path
 
 #: A box as wide as the XIAO's Seeed outline (17.78 mm), 4.84 mm high, 22.31 mm long, the long side along z.
 BOX_M = (0.01778, 0.00484, 0.02231)
@@ -37,3 +39,28 @@ def glb(box_m=BOX_M, *, images=False, uri=False, required=False, mesh_count=1, h
     chunks = struct.pack("<I4s", len(body) if chunk_length is None else chunk_length, chunk_type) + body + struct.pack("<I4s", len(binary), b"BIN\0") + binary
     total = 12 + len(chunks)
     return b"glTF" + struct.pack("<II", 2, total if header_length is None else header_length) + chunks
+
+
+def keep_model(project, store, board="xiao-esp32-c6-fresh", restamp=True):
+    """Make the project's board record `board` keep a rough model of `glb()` (P2037 PR 2b-1): the file in `store`'s sources/<sha256>/, its
+    `documents` entry and a `models.rough` block with a seat that fits the record's 17.8 x 21.0 mm. Returns the file's sha256."""
+    data = glb()
+    sha = hashlib.sha256(data).hexdigest()
+    place = Path(store) / "sources" / sha
+    place.mkdir(parents=True, exist_ok=True)
+    (place / "rough.glb").write_bytes(data)
+    path = Path(project) / "boards" / ("%s.json" % board)
+    record = json.loads(path.read_text())
+    record["documents"]["model-rough"] = {"file": "rough.glb", "sha256": sha, "kept": True}
+    record["models"] = {"rough": {"document": "model-rough", "made_by": "build123d", "credit": "made up for the tests", "triangles": 12,
+                                  "seat": {"sha256": sha, "box_mm": {"lo": [-8.89, 0.0, -11.9], "hi": [8.89, 4.84, 10.41]}, "usb_end": "-z", "centre": "pins-middle"},
+                                  "not_verified": [{"name": "thickness_mm", "words": "board thickness", "value": 1.6, "origin": "a guess"},
+                                                   {"name": "shield_height_mm", "words": "shield height", "value": 2.0, "origin": "a guess"}]}}
+    path.write_text(json.dumps(record, indent=1) + "\n")
+    if not restamp:  # a person who adds the block by hand, before any build
+        return sha
+    built = Path(project) / "dist" / "board" / "built-from.json"  # the build's check of the record's sha256 would refuse the changed record
+    stamp = json.loads(built.read_text())
+    stamp["records_sha256"]["boards/%s.json" % board] = hashlib.sha256(path.read_bytes()).hexdigest()
+    built.write_text(json.dumps(stamp, indent=1) + "\n")
+    return sha

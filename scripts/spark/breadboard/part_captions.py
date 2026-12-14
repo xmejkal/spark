@@ -66,11 +66,11 @@ class PartNotes:
     @staticmethod
     def line(part, part_px, picture):
         words = [note["words"] for note in part_px.get("notes", [])]
-        said = ["%s: %s not verified." % (PartCaption.words(part)[0], _listed(words))] if words else []
+        said = ["%s: %s not verified." % (PartCaption.words(part)[0], listed(words))] if words else []
         said += [picture.note] if picture.note else []
         return " ".join(said)
 
 
-def _listed(words):
+def listed(words):
     """"a", "a and b", "a, b and c"."""
     return ", ".join(words[:-1]) + " and " + words[-1] if len(words) > 1 else words[0]

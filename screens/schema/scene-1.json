@@ -233,6 +233,67 @@
                     }
                   }
                 }
+              },
+              "model": {
+                "type": "object",
+                "required": [
+                  "sha256",
+                  "bytes",
+                  "triangles",
+                  "box_mm"
+                ],
+                "properties": {
+                  "sha256": {
+                    "type": "string"
+                  },
+                  "bytes": {
+                    "type": "integer"
+                  },
+                  "triangles": {
+                    "type": "integer"
+                  },
+                  "box_mm": {
+                    "type": "object"
+                  }
+                }
+              },
+              "seat": {
+                "type": "object",
+                "required": [
+                  "turn_deg",
+                  "lift_mm"
+                ],
+                "properties": {
+                  "turn_deg": {
+                    "type": "number"
+                  },
+                  "lift_mm": {
+                    "type": "number"
+                  }
+                }
+              },
+              "not_verified": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "name",
+                    "words",
+                    "value",
+                    "origin"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "words": {
+                      "type": "string"
+                    },
+                    "origin": {
+                      "type": "string"
+                    }
+                  }
+                }
               }
             }
           },
@@ -616,6 +677,12 @@
           }
         }
       }
+    },
+    "flat_note": {
+      "type": [
+        "string",
+        "null"
+      ]
     },
     "fingerprint": {
       "type": "string"

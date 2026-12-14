@@ -30,6 +30,8 @@ STOPPED_LINE = "%s: no layout planned"
 PART_LINE, JOIN_LINE = "  %s, %s: %s", "  step %d, %s: %s"
 #: P2037: under a breadboard part's line, the maker of its 3D body, or flat and why each maker declined.
 BODY_LINE, DECLINED_WORDS = "    body: %s", "%s declined: %s"
+#: P2037 PR 2: a stored body's model (the file's sha256 begun, its triangles) and what nobody verified of it.
+STORED_WORDS, UNVERIFIED_WORDS = ", model %s, %d triangles", "; not verified: %s"
 #: The text view of a finding (its subject, when it has one, and its sentence, then its fix) and of a note.
 FINDING_LINE, FIX_LINE, NOTE_LINE = "  %s", "    fix: %s", "  %s"
 #: Value: what a scene shows: the surface id, every hole or the taken ones, and the picture or not.
@@ -62,7 +64,8 @@ def write_text_lines(scene):
 def body_words(body):
     """A part's `body` in words: the maker that answered, or "flat" and each decline (P2037)."""
     if body["made_by"]:
-        return body["made_by"]
+        return body["made_by"] + (STORED_WORDS % (body["model"]["sha256"][:12], body["model"]["triangles"]) if "model" in body else "") \
+            + (UNVERIFIED_WORDS % ", ".join(item["words"] for item in body["not_verified"]) if body.get("not_verified") else "")
     return "; ".join(["flat"] + [DECLINED_WORDS % (each["maker"], each["reason"]) for each in body["declines"]])
 
 
@@ -122,7 +125,9 @@ class ShowLayout(Operation):
 edits (each part edit of .spark/layout-edits.json with kept), history (the counts of layout.py undo and redo), finished_words (what a finished board says on its last step, on a board of more than one step and no finding), before_power (what to check before power, as facts: items, each with kind, subject, pin, record, said and users, and records, the ids that parts.py --show shows whole; the client words each item from its kind, and breadboard.md holds the sheet's text; it is there also when the plan stops, and edit-layout's scene leaves it out), fingerprint (the sha256 of what the scene is drawn from, only on an answer with no finding) and view_box, svg, undrawn and body_notes with --svg (undrawn is the one sentence for the jumpers not drawn, or null; body_notes the words and ids of the parts that lie flat in 3D, null on a perfboard or a stopped plan; docs/guide/agents/layout.md says what each key holds; a breadboard step holds number, words, holes, from and to). A hole's taken_by is
 {"part": ID}, {"join": STEP} or null; with --holes all, a hole under a body is
 {"part": ID, "body": true}. When the plan stops, holes, parts and joins are null. Each breadboard part holds body,
-{made_by, declines: [{maker, reason, missing}]}: the maker of its 3D body, or null when it lies flat, and why each maker declined.
+{made_by, declines: [{maker, reason, missing}]}: the maker of its 3D body, or null when it lies flat, and why each maker declined; a stored body
+also holds model {sha256, bytes, triangles, box_mm}, seat {turn_deg, lift_mm} and not_verified [{name, words, value, origin}]. flat_note is the words
+for a part whose body the core made but a screen did not load (never a path or the file).
 
 After you move a part in Wokwi and before the next build, this shows the moved part, as the next build will draw it.
 

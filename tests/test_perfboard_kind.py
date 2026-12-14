@@ -242,6 +242,7 @@ class TheShowTest(unittest.TestCase):
         self.assertEqual(schema_errors(data, surface_kind.SCENE_SCHEMA), [])
         # P2037: the 3D bodies are the breadboard's; a perfboard writes no body and says null for the notes
         self.assertIsNone(data["body_notes"])
+        self.assertIsNone(data["flat_note"])
         self.assertEqual([part for part in data["parts"] if "body" in part], [])
 
     def test_each_part_has_a_pill_that_covers_no_pin_no_ring_of_a_trail_and_no_other_label_and_a_part_with_no_free_place_has_a_leader(self):
