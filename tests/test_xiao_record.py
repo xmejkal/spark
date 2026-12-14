@@ -34,6 +34,8 @@ FRESH = json.loads((ROOT / "tests" / "data" / "breadboard" / "button-light-xiao"
 
 # The regulator's rating and its datasheet were read in P346, after the P229 bench record, so the fixture lacks them.
 READ_AFTER_THE_BENCH_RECORD = {"power": "regulator_3v3_a", "documents": "sgm6029-datasheet-rev-a-1"}
+# P2115: the 5V pad's voltage, added for the I2C pull-up check after the bench record, so the fixture lacks it.
+ADDED_FOR_PULL_UPS = {"power": "vbus_volts", "power_pads": ("5V", "volts")}
 SGM6029_SHA256 = "79d7e25abc3acfd18ab9c394e082663e07dc169151b4bfe0314c13510ced63e0"
 
 
@@ -68,7 +70,7 @@ class TheLibraryXiaoBuildsAButtonAndAnLedTest(unittest.TestCase):
 class TheCopiedFactsEqualTheCheckedRecordTest(unittest.TestCase):
     def test_power_equals_the_fresh_record_but_for_the_facts_of_the_board_s_own_power_parts(self):
         self.assertIsNone(FRESH["power"][READ_AFTER_THE_BENCH_RECORD["power"]]["value"])
-        own = ("charger", "regulator", "battery_input")
+        own = ("charger", "regulator", "battery_input", ADDED_FOR_PULL_UPS["power"])
         read_later = READ_AFTER_THE_BENCH_RECORD["power"]
         self.assertEqual({name: fact for name, fact in SHIPPED["power"].items() if name not in own + (read_later,)},
                          {name: fact for name, fact in FRESH["power"].items() if name != read_later})
@@ -76,7 +78,10 @@ class TheCopiedFactsEqualTheCheckedRecordTest(unittest.TestCase):
         self.assertEqual(SHIPPED["power"]["io_volts"]["value"], 3.3)
 
     def test_power_pads_equal_the_fresh_record(self):
-        self.assertEqual(SHIPPED["power_pads"], FRESH["power_pads"])
+        pad, key = ADDED_FOR_PULL_UPS["power_pads"]
+        shipped = json.loads(json.dumps(SHIPPED["power_pads"]))
+        self.assertEqual(shipped[pad].pop(key), ADDED_FOR_PULL_UPS["power"])
+        self.assertEqual(shipped, FRESH["power_pads"])
 
     def test_wokwi_power_pins_equal_the_fresh_record_and_name_every_power_pad(self):
         self.assertEqual(SHIPPED["wokwi_power_pins"], FRESH["wokwi_power_pins"])

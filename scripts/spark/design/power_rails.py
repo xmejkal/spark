@@ -188,6 +188,33 @@ def supply_nets(design):
             if net not in GROUND_NETS and not is_pair_side(supply)}
 
 
+def supply_volts(design):
+    """
+    `{net: {held, expected, unverified}}` for each supply net where a power pin states `volts` (P2115), None for no design.
+    `held` is the highest an output holds the net at, `expected` the highest an input states. An input's figure can only
+    raise the net for a refusal: what a part expects is not what the net is held at. `unverified` names each figure that
+    rests on an unverified fact.
+    """
+    if design is None:
+        return None
+    found = {}
+    for part, supply, net in power_connections(list(design.parts) + [module_as_part(design.board)]):
+        stated = volts_of(part, supply.get("volts"))
+        if net in GROUND_NETS or stated["value"] is None:
+            continue
+        seen = found.setdefault(net, {"held": None, "expected": None, "unverified": []})
+        key = "held" if supply.get("direction") == "out" else "expected"
+        seen[key] = max(stated["value"], seen[key] if seen[key] is not None else stated["value"])
+        if not stated["verified"]:
+            seen["unverified"].append("%s.%s's %s" % (component_name(part), supply["pin"], stated["why"]))
+    return found
+
+
+def logic_volts(design):
+    """The board's logic voltage, its record's `power.io_volts` (P2115), or None for no design or none stated."""
+    return None if design is None else volts_of(module_as_part(design.board), "io_volts")["value"]
+
+
 def pair_sides_without_a_driver(part_list):
     """
     The rails `rails_without_a_source` names that are one side of a driven pair (F15): every pin on one is an input naming

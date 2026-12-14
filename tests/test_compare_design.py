@@ -364,14 +364,72 @@ class APullUpToASupplyNetTest(unittest.TestCase):
         failures = rules_check.check_i2c_pullups(rules_check.Netlist(elements), ["VSDA"])
         self.assertIn("nothing pulls it up", failures[0].detail)
 
-    def test_a_pull_up_to_an_unflagged_supply_is_named_as_unread(self):
-        # fails today: no function.
+    def test_a_pull_up_to_an_unflagged_supply_with_no_voltage_is_named_as_unchecked(self):
+        # P1898's line, in P2115's words: MOTOR6V's voltage is stated by no record.
         rules = {"i2c_buses": ["Sensor.SDA"]}
-        said = rules_check.unread_supply_voltages(self.board("MOTOR6V"), rules, {"MOTOR6V"})
+        said = rules_check.unknown_pull_up_voltages(self.board("MOTOR6V"), rules, {"MOTOR6V"}, (3.3, LOGIC_RAIL))
         self.assertEqual([f.rule for f in said], ["i2c-pullups"])
-        self.assertIn("MOTOR6V", said[0].detail)
-        self.assertIn("whose voltage no check reads yet", said[0].detail)
-        self.assertEqual(rules_check.unread_supply_voltages(self.board("V33"), rules, {"V33"}), [])
+        self.assertIn("pulled up to MOTOR6V, whose voltage was not compared", said[0].detail)
+        self.assertEqual(rules_check.unknown_pull_up_voltages(self.board("V33"), rules, {"V33"}, (3.3, LOGIC_RAIL)), [])
+
+
+#: The voltages of the XIAO's records (`power_rails.supply_volts`): its 3V3 pad holds V33, its 5V pad expects 5 V.
+LOGIC_RAIL = {"V33": {"held": 3.3, "expected": None, "unverified": []}}
+XIAO_VOLTS = dict(LOGIC_RAIL, V5V={"held": None, "expected": 5.0, "unverified": ["Mcu.5V's vbus_volts"]})
+
+
+class APullUpAboveTheLogicVoltageTest(unittest.TestCase):
+    """P2115: the voltage of the net a pull-up reaches, from the records, against the board's power.io_volts."""
+    RULES = {"i2c_buses": ["Sensor.SDA"]}
+
+    def said(self, net, voltages, supply_nets=()):
+        elements = APullUpToASupplyNetTest.board(net, flagged=(net,))
+        return ([(f.detail, f.fix) for f in rules_check.run(elements, self.RULES, supply_nets, voltages)],
+                [f.detail for f in rules_check.unknown_pull_up_voltages(elements, self.RULES, supply_nets, voltages)])
+
+    def test_a_pull_up_to_5v_is_refused_in_one_sentence(self):
+        # fails today: V5V is flagged as power, so the line passes.
+        refused, unknown = self.said("V5V", (3.3, XIAO_VOLTS))
+        self.assertEqual(refused, [("pulled up to V5V at 5 V, above the board's 3.3 V logic, so 5 V reaches the pin "
+                                    "(no record verifies it: Mcu.5V's vbus_volts)", "move the pull-up to V33, the board's 3.3 V rail")])
+        self.assertEqual(unknown, [])
+
+    def test_a_pull_up_to_the_logic_rail_passes(self):
+        self.assertEqual(self.said("V33", (3.3, XIAO_VOLTS)), ([], []))
+
+    def test_a_flagged_net_with_no_voltage_is_unchecked_never_passed(self):
+        # fails today: a net tscircuit flags as power, whose voltage no record states, gets no line.
+        refused, unknown = self.said("VCC", (3.3, XIAO_VOLTS))
+        self.assertEqual(refused, [])
+        self.assertEqual(unknown, ["pulled up to VCC, whose voltage was not compared with the board's logic voltage: "
+                                   "no record states its voltage"])
+
+    def test_an_input_s_figure_alone_never_passes_a_net(self):
+        refused, unknown = self.said("V5V", (3.3, {"V5V": {"held": None, "expected": 3.3, "unverified": []}}))
+        self.assertEqual(refused, [])
+        self.assertIn("pulled up to V5V", unknown[0])
+
+    def test_no_logic_voltage_or_no_design_is_unchecked(self):
+        for net, voltages, why in (("V5V", (None, XIAO_VOLTS), "the board's record states no power.io_volts"),
+                                   ("V33", (None, XIAO_VOLTS), "the board's record states no power.io_volts"),
+                                   ("V33", (None, None), "no requirements file of the project describes this circuit")):
+            with self.subTest(net=net, why=why):
+                refused, unknown = self.said(net, voltages)
+                self.assertEqual(refused, [])
+                self.assertTrue(unknown[0].endswith(why), unknown)
+
+    def test_no_project_compares_nothing_as_before(self):
+        self.assertEqual(self.said("V5V", None), ([], []))
+
+    def test_one_line_pulled_to_a_known_and_an_unknown_net_gets_both(self):
+        elements = circuit({"Mcu": ["SDA"], "Sensor": ["SDA"], "Ra": ["pin1", "pin2"], "Rb": ["pin1", "pin2"]},
+                           pin_to_pin=[("Mcu.SDA", "Sensor.SDA"), ("Sensor.SDA", "Ra.pin1"), ("Sensor.SDA", "Rb.pin1")],
+                           to_net=[("V5V", "Ra.pin2"), ("MOTOR6V", "Rb.pin2")], resistors=("Ra", "Rb"))
+        next(e for e in elements if e.get("name") == "V5V")["is_power"] = True
+        refused = rules_check.run(elements, self.RULES, {"MOTOR6V"}, (3.3, XIAO_VOLTS))
+        unknown = rules_check.unknown_pull_up_voltages(elements, self.RULES, {"MOTOR6V"}, (3.3, XIAO_VOLTS))
+        self.assertEqual([f.detail.split(" at ")[0] for f in refused], ["pulled up to V5V"])
+        self.assertEqual([f.detail.split(",")[0] for f in unknown], ["pulled up to MOTOR6V"])
 
 
 class ASupplyNetTest(unittest.TestCase):
@@ -387,6 +445,39 @@ class ASupplyNetTest(unittest.TestCase):
         self.assertIn("MOTOR6V", supplies)
         self.assertTrue({"GND", "SPEAKER_P", "SPEAKER"}.isdisjoint(supplies))
         self.assertEqual(power_rails.supply_nets(None), ())
+
+    def test_the_xiao_records_give_its_rails_voltages(self):
+        # P2115, fails today (no function): the 3V3 pad holds V33 at io_volts, the 5V pad expects vbus_volts, unverified.
+        board = json.loads((ROOT / "boards/xiao-esp32-c6.json").read_text())
+        design = loader.Design(None, None, None, board, [], None, None)
+        self.assertEqual(power_rails.supply_volts(design), XIAO_VOLTS)
+        self.assertEqual(power_rails.logic_volts(design), 3.3)
+        self.assertEqual((power_rails.supply_volts(None), power_rails.logic_volts(None)), (None, None))
+        sensor = {"name": "Sensor", "facts": {"vin_volts": {"value": 5.0, "verified": True}},
+                  "power": [{"pin": "VIN", "rail": "logic", "direction": "in", "volts": "vin_volts"}]}
+        on_one_net = power_rails.supply_volts(loader.Design(None, None, None, board, [sensor], None, None))["V33"]
+        self.assertEqual(on_one_net, {"held": 3.3, "expected": 5.0, "unverified": []})
+
+    def test_check_all_refuses_a_pull_up_to_5v_on_the_led_board(self):
+        # P2115's "Value proven by", fails today: the button and LED board on the library XIAO, an I2C sensor pulled up to V5V.
+        project = ROOT / "tests/data/breadboard/button-light-xiao-library"
+        elements = json.loads((project / "dist/board/circuit.json").read_text())
+        added = circuit({"Sensor": ["SDA"], "Rpu": ["pin1", "pin2"]}, pin_to_pin=[("Sensor.SDA", "Rpu.pin1")], resistors=("Rpu",))
+        elements += json.loads(re.sub(r"source_(component|port)_(\d)", r"added_\1_\2", json.dumps(added)))
+        next(e for e in elements if e.get("name") == "Rpu")["resistance"] = 4700
+        elements += [{"type": "source_net", "source_net_id": "net_v5v", "name": "V5V", "is_power": True},
+                     {"type": "source_trace", "source_trace_id": "t_rpu", "connected_source_port_ids": ["added_port_1_1"],
+                      "connected_source_net_ids": ["net_v5v"]}]
+        folder = Path(tempfile.mkdtemp())
+        (folder / "circuit.json").write_text(json.dumps(elements))
+        (folder / "rules.json").write_text(json.dumps({"i2c_buses": ["Sensor.SDA"]}))
+        inputs = {"circuit": str(folder / "circuit.json"), "rules": str(folder / "rules.json"), "project": str(project)}
+        rules_vs_netlist = next(c for c in check.CHECKS if c.name == "rules-vs-netlist")
+        without_project = rules_vs_netlist.run(dict(inputs, project=None))
+        self.assertEqual((without_project["problems"], without_project["unchecked"]), ([], []), without_project)
+        said = rules_vs_netlist.run(inputs)
+        self.assertEqual(said["problems"], ["[i2c-pullups] Sensor.SDA: pulled up to V5V at 5 V, above the board's 3.3 V logic, "
+                                            "so 5 V reaches the pin (no record verifies it: Mcu.5V's vbus_volts)"], said)
 
     def test_check_all_times_the_pull_up_and_says_its_voltage_is_unread(self):
         # P1898, fails today: rules says "nothing pulls it up" and physics has no line for Sensor.SDA.

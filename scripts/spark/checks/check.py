@@ -115,8 +115,10 @@ class RulesCheck(Check):
     def call(self, inputs):
         from spark.checks import rules_check
         circuit = circuit_of(inputs)  # refuse an empty netlist before comparing anything against it
-        supplies = power_rails.supply_nets(matched_design_in(inputs.get("project"), circuit)[0])  # P1898: the nets the records say supply
-        result = rules_check.compare(inputs["circuit"], inputs["rules"], supplies)
+        design = matched_design_in(inputs.get("project"), circuit)[0]
+        supplies = power_rails.supply_nets(design)  # P1898: the nets the records say supply
+        voltages = (power_rails.logic_volts(design), power_rails.supply_volts(design)) if inputs.get("project") else None  # P2115
+        result = rules_check.compare(inputs["circuit"], inputs["rules"], supplies, voltages)
         if result["status"] == "could-not-run":
             return answer(unchecked=[result.get("reason") or "no reason given"])
         # The subject is the finding: "connects to nothing" four times over named nothing a
@@ -126,7 +128,7 @@ class RulesCheck(Check):
         return dict(answer(problems=["[%s] %s: %s" % (p["rule"], p["subject"], p["detail"]) for p in result.get("problems", [])],
                            unmeasured=["%s: held up by the board's internal pull-up, which the firmware sets and no netlist "
                                        "shows" % ".".join(pin) for pin in rules.get("pulled_by_firmware") or []],
-                           unchecked=["[%s] %s: %s" % (p.rule, p.subject, p.detail) for p in rules_check.unread_supply_voltages(circuit, rules, supplies)]),
+                           unchecked=["[%s] %s: %s" % (p.rule, p.subject, p.detail) for p in rules_check.unknown_pull_up_voltages(circuit, rules, supplies, voltages)]),
                     fixes=[p.get("fix") for p in result.get("problems", [])],  # P1790: each problem's own fix, in the order of `problems`
                     parts=[p["subject"].split(".")[0] if p["rule"] == "floating-input" else None for p in result.get("problems", [])])  # P1795: its component
 
