@@ -85,3 +85,27 @@ Keep your words to the team about spark as a feedback note, with a picture if yo
 | `--capture` | `FILE` | a JSON file a screen hands in: picture_png_base64, marks and state (docs/guide/agents/feedback.md); - reads stdin |
 
 <!-- /spark:operation add-feedback -->
+
+<!-- spark:operation list-feedback -->
+
+List the feedback notes kept in your store, the open ones by default, newest first.
+
+| flag | value | what it does |
+|---|---|---|
+| `--all` |  | list the closed notes too, after the open ones |
+| `--since` | `DATE` | only the notes made on this day or later, as 2026-12-14 |
+| `--id` | `ID` | only the note of this id, open or closed |
+
+<!-- /spark:operation list-feedback -->
+
+<!-- spark:operation close-feedback -->
+
+Close a feedback note with what the team did about it, such as the card it became.
+
+| flag | value | what it does |
+|---|---|---|
+| `note_id` | `ID` | the note's id, as feedback.py list shows it |
+| `--says` | `WORDS` | what the team did about the note, in free words: card #3041 |
+| `--link` | `URL` | a link to what the team did, such as the card's URL |
+
+<!-- /spark:operation close-feedback -->

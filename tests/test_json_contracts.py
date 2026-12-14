@@ -466,7 +466,10 @@ FORWARDED_CODES = {("catalogue_runner.py", "CatalogueRunner._checked", "code"), 
                    ("pin_assignment.py", "refused", "error.code"),
                    # P1326: moved from firmware's image_builder; board_build passes on the BoardError's records Code, and
                    # no_holder_error's parameter is each caller's own Code (records TOOL_MISSING, firmware NO_INTERPRETER)
-                   ("tool_finder.py", "board_build", "cannot.code"), ("tool_finder.py", "no_holder_error", "code")} | FIRMWARE_FORWARDED
+                   ("tool_finder.py", "board_build", "cannot.code"), ("tool_finder.py", "no_holder_error", "code"),
+                   # P2135: the feedback Operations pass on a StoreError's records Code (a store in git, a store it cannot write)
+                   ("add_feedback.py", "AddFeedback.run", "broken.code"), ("list_feedback.py", "ListFeedback.run", "broken.code"),
+                   ("close_feedback.py", "CloseFeedback.run", "broken.code")} | FIRMWARE_FORWARDED
 
 
 def dotted(node):

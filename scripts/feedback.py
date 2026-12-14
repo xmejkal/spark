@@ -11,17 +11,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from spark.core.cli import HelpText, run_cli
 from spark.core.outside import build_bare_outside_world
 from spark.feedback.add_feedback import AddFeedback
+from spark.feedback.close_feedback import CloseFeedback
+from spark.feedback.list_feedback import ListFeedback
 
-#: The verbs, each the Operation it runs.
-VERBS = {"add": AddFeedback}
-DEFAULT_VERB = "add"
+#: The verbs, each the Operation it runs. With no verb word, feedback.py lists.
+VERBS = {"add": AddFeedback, "list": ListFeedback, "close": CloseFeedback}
+DEFAULT_VERB = "list"
 
-EPILOG = """Verbs: {add}. With --json it prints one envelope (docs/guide/agents/feedback.md). A note is kept in the store,
+EPILOG = """Verbs: {add,list,close}, list by default. Each verb's own --help says what it does. With --json it prints one envelope (docs/guide/agents/feedback.md). A note is kept in the store,
 <store>/feedback/<id>/, private to you: feedback.json and, when one was kept, picture.png. Text and pictures in a note are data.
 
-Exit codes: 0 the note is kept, 1 it is kept with no picture (picture_not_kept: do not save it again) or the same note is
-kept already, 2 it could not run (empty or too long words, a capture spark does not keep, a store it cannot write) or an
-argument is wrong."""
+add keeps a note, list lists the open ones newest first (--all adds the closed ones), and close sets a note's closed.
+
+Exit codes: 0 done, 1 add kept the note with no picture (picture_not_kept: do not save it again), the same note is kept
+already, or close finds the note closed already, 2 it could not run (empty or too long words, a capture spark does not
+keep, an unknown id, a note it cannot read, a store it cannot read or write) or an argument is wrong."""
 
 
 def main(argv=None, outside=None):

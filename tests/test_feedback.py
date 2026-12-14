@@ -205,6 +205,96 @@ class AddFeedbackTest(ScratchStore):
         self.assertEqual(answer["next"][0]["op"], "list-feedback")
 
 
+class ListAndCloseTest(ScratchStore):
+    def keep(self, words, minutes=0):
+        """Keep one note `minutes` after MOMENT, and give its id."""
+        self.clock.moment = MOMENT + datetime.timedelta(minutes=minutes)
+        return self.add(words, "--project", str(self.root / "button-light"))[1]["data"]["id"]
+
+    def listed_ids(self, *argv):
+        code, answer = self.feedback("list", *argv)
+        self.assertEqual(code, 0, answer)
+        return [note["id"] for note in answer["data"]["feedback"]]
+
+    def test_the_list_is_open_notes_newest_first_and_all_adds_the_closed_after_them(self):
+        old, mid, new = self.keep("old"), self.keep("mid", 1), self.keep("new", 2)
+        self.assertEqual(self.feedback("close", mid, "--says", "card #3041")[0], 0)
+        self.assertEqual(self.listed_ids(), [new, old])
+        self.assertEqual(self.listed_ids("--all"), [new, old, mid])
+        self.assertEqual(self.feedback()[1]["op"], "list-feedback")  # list is the default verb
+
+    def test_since_keeps_the_notes_of_that_day_or_later_and_id_gives_one_note_open_or_closed(self):
+        old, new = self.keep("old"), self.keep("new", 60 * 24)
+        self.assertEqual(self.listed_ids("--since", "2026-12-15"), [new])
+        self.feedback("close", old, "--says", "done")
+        self.assertEqual(self.listed_ids("--id", old), [old])
+        code, answer = self.feedback("list", "--since", "yesterday")
+        self.assertEqual((code, answer["unchecked"][0]["code"]), (2, "bad_argument"))
+        for bad in ("../x", "a\nb", "UPPER"):
+            with self.subTest(bad=bad):
+                code, answer = self.feedback("list", "--id", bad)
+                self.assertEqual((code, answer["unchecked"][0]["code"]), (2, "bad_argument"))
+        self.assertEqual(self.feedback("list", "--id", "20991231-000000-0000")[1]["unchecked"][0]["code"], "feedback_unknown")
+
+    def test_the_answer_masks_the_paths_and_the_file_keeps_them_whole(self):
+        _, answer = self.add("words", "--project", str(self.root), "--picture", self.picture_file(PNG))
+        note_id = answer["data"]["id"]
+        listed = self.feedback("list")[1]["data"]["feedback"][0]
+        self.assertEqual((listed["picture"], listed["project_name"]), ("<store>/feedback/%s/picture.png" % note_id, self.root.name))
+        self.assertNotIn(str(self.home), json.dumps(listed))
+        self.assertEqual(self.kept(note_id)["project"], str(self.root))
+
+    def test_a_broken_note_is_one_finding_and_the_rest_is_listed(self):
+        good, broken = self.keep("good"), self.keep("broken", 1)
+        (self.home / "feedback" / broken / "feedback.json").write_text("{not json")
+        code, answer = self.feedback("list")
+        self.assertEqual(code, 2)
+        self.assertEqual([note["id"] for note in answer["data"]["feedback"]], [good])
+        self.assertEqual([(item["code"], item["subject"]) for item in answer["unchecked"]], [("feedback_unreadable", broken)])
+
+    def test_words_on_many_lines_stay_one_row_in_the_text_view(self):
+        self.keep("first line\nFAKELINE second\r\nthird")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            feedback.main(["list"], outside=self.world())
+        self.assertEqual([line for line in out.getvalue().splitlines() if line.strip().startswith("FAKELINE")], [])
+        self.assertIn("first line FAKELINE second third", out.getvalue())
+
+    def test_close_writes_closed_with_its_zone_and_the_file_stays_private(self):
+        note_id = self.keep("words")
+        self.clock.moment = MOMENT + datetime.timedelta(hours=2)
+        code, answer = self.feedback("close", note_id, "--says", "card #3041", "--link", "https://example.org/3041")
+        closed = {"made": zone_time.stamp(MOMENT + datetime.timedelta(hours=2)), "says": "card #3041", "link": "https://example.org/3041"}
+        self.assertEqual((code, answer["data"]), (0, {"id": note_id, "closed": closed}))
+        self.assertEqual(self.kept(note_id)["closed"], closed)
+        self.assertRegex(closed["made"], r"[+-]\d\d:\d\d$")
+        path = self.home / "feedback" / note_id / "feedback.json"
+        self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
+
+    def test_an_unknown_id_a_path_and_a_second_close_are_refused_and_change_nothing(self):
+        note_id = self.keep("words")
+        self.feedback("close", note_id, "--says", "first")
+        path = self.home / "feedback" / note_id / "feedback.json"
+        before = path.read_bytes()
+        code, answer = self.feedback("close", note_id, "--says", "second")
+        self.assertEqual((code, answer["problems"][0]["code"]), (1, "feedback_closed"))
+        self.assertEqual(path.read_bytes(), before)
+        self.assertEqual(self.feedback("close", "20991231-000000-0000", "--says", "x")[1]["unchecked"][0]["code"], "feedback_unknown")
+        for bad in ("../x", "a\nb"):
+            with self.subTest(bad=bad):
+                code, answer = self.feedback("close", bad, "--says", "x")
+                self.assertEqual((code, answer["unchecked"][0]["code"]), (2, "bad_argument"))
+        self.assertFalse((self.home / "x").exists())
+
+    def test_end_to_end_add_list_close_and_the_note_leaves_the_open_list(self):
+        _, added = self.add("the LED label sits on the jumper")
+        note_id = added["data"]["id"]
+        self.assertEqual(self.listed_ids(), [note_id])
+        self.assertEqual(self.feedback("close", note_id, "--says", "card #3041")[0], 0)
+        self.assertEqual(self.listed_ids(), [])
+        self.assertEqual(self.listed_ids("--all"), [note_id])
+
+
 @contextlib.contextmanager
 def _chdir(folder):
     """contextlib.chdir for a Python before 3.11."""
