@@ -118,5 +118,17 @@
   "name": "P2037 PR 2b-2: 54 the stored look carries another id as its record (board_3d.test: partId is the model's part_id)",
   "find": "partId: body.model.part_id",
   "replace": "partId: body.model.sha256"
+ },
+ {
+  "file": "tests/made_up_glb.py",
+  "name": "P2037 PR 2b-2: 55 the made-up box indexes 0 to 35 over 8 corners again (test_kept_model: every index names a corner)",
+  "find": "for triangle in box_triangles(corners) for i in triangle)",
+  "replace": "for triangle in box_triangles(corners) for i in triangle) + b\"\"\n    indices = b\"\".join(struct.pack(\"<H\", i) for i in range(36))"
+ },
+ {
+  "file": "tests/made_up_glb.py",
+  "name": "P2037 PR 2b-2: 56 the made-up box's triangles wind inward, so a viewer culls them (test_kept_model: each faces outward)",
+  "find": "if sum(cross[k] * outward[k] for k in range(3)) > 0 else (tri[0], tri[2], tri[1])",
+  "replace": "if sum(cross[k] * outward[k] for k in range(3)) < 0 else (tri[0], tri[2], tri[1])"
  }
 ]

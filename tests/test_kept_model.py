@@ -186,6 +186,36 @@ class TheKeptModelTest(unittest.TestCase):
         self.refused(record_for(data, usb_end="-z", box_mm=flipped["box_mm"]), "opposite")
 
 
+class TheMadeUpBoxDrawsTest(unittest.TestCase):
+    """P2037 PR 2b-2: the made-up GLB is a box that a viewer draws: every index names one of its 8 corners, and each triangle faces out.
+    (Its first form indexed 0 to 35 over 8 corners: the browser check on the web page drew nothing, with every refusal green.)"""
+
+    def triangles(self, data):
+        import struct
+        json_length = struct.unpack_from("<I", data, 12)[0]
+        gltf = json.loads(data[20:20 + json_length])
+        binary = data[20 + json_length + 8:]
+        positions = [struct.unpack_from("<3f", binary, 12 * i) for i in range(gltf["accessors"][0]["count"])]
+        view = gltf["bufferViews"][1]
+        indices = struct.unpack_from("<%dH" % gltf["accessors"][1]["count"], binary, view["byteOffset"])
+        return positions, [indices[i:i + 3] for i in range(0, len(indices), 3)]
+
+    def test_every_index_names_a_corner_and_each_triangle_faces_outward(self):
+        positions, triangles = self.triangles(made_up_glb.glb())
+        self.assertEqual((len(positions), len(triangles)), (8, 12))
+        self.assertTrue(all(index < len(positions) for triangle in triangles for index in triangle))
+        centre = [sum(corner[axis] for corner in positions) / 8 for axis in range(3)]
+        area = 0
+        for triangle in triangles:
+            p, q, r = (positions[i] for i in triangle)
+            u, v = [q[k] - p[k] for k in range(3)], [r[k] - p[k] for k in range(3)]
+            cross = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
+            self.assertGreater(sum(cross[k] * ((p[k] + q[k] + r[k]) / 3 - centre[k]) for k in range(3)), 0)
+            area += sum(c * c for c in cross) ** 0.5 / 2
+        w, h, d = made_up_glb.BOX_M
+        self.assertAlmostEqual(area, 2 * (w * h + w * d + h * d), places=9)  # the 12 triangles cover the whole box
+
+
 class TheRepositoryHoldsNoModelTest(unittest.TestCase):
     """Spark is public: no model file and no `models` block of a person's part is in the repository."""
 
