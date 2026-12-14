@@ -18,10 +18,10 @@
     "replace": "    return sorted(board for board in boards if board in every)"
   },
   {
-    "file": "scripts/spark/checks/check.py",
+    "file": "scripts/spark/checks/checked_folder.py",
     "name": "P1325: the folder's requirements are not read",
-    "find": "        boards.append(named or marked)",
-    "replace": "        boards.append(marked)"
+    "find": "            boards.append(named or marked)",
+    "replace": "            boards.append(marked)"
   },
   {
     "file": "scripts/spark/checks/check.py",
@@ -48,9 +48,9 @@
     "replace": "            pass"
   },
   {
-    "file": "scripts/spark/checks/check.py",
+    "file": "scripts/spark/checks/checked_folder.py",
     "name": "P1325: only the first requirements file is read",
-    "find": "    return list(dict.fromkeys(board for board in boards or [marked] if board))",
-    "replace": "    return list(dict.fromkeys(board for board in boards[:1] or [marked] if board))"
+    "find": "        return list(dict.fromkeys(board for board in boards or [marked] if board))",
+    "replace": "        return list(dict.fromkeys(board for board in boards[:1] or [marked] if board))"
   }
 ]
