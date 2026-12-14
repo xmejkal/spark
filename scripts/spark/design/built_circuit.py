@@ -214,4 +214,6 @@ def build_refusal(circuit_path):
         read_built(requirements, circuit_path)
     except (NotBuiltError, loader.DesignError) as refused:
         return Refusal(str(refused), refused.code)
+    except (KeyError, TypeError, RecursionError) as broken:  # a damaged circuit (no name, a type that is no text, nested too deep): P2121
+        return Refusal("%s cannot be read (%s): build again" % (circuit_path, type(broken).__name__), design_codes.BUILD_UNREADABLE)
     return None

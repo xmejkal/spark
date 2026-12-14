@@ -5646,9 +5646,23 @@ class TheSheetEditsTest(FlowTest):
         self.with_a_button_copy(project)
         said, code, breadboard = self.the_breadboard(project)
         self.assertEqual(breadboard, ("stale", [self.BUTTON_COPY]))
-        self.assertEqual(table(said)["build"][0], "ok")
-        self.assertEqual(said["data"]["stands_at"], "breadboard")
+        self.assertEqual(table(said)["build"][0], "stale")  # P2121: the build phase reads the record fingerprints too (it said ok)
+        self.assertEqual(said["data"]["stands_at"], "build")
         self.assertEqual(said["next"][0]["op"], "build-board")
+
+    def test_a_record_that_differs_after_the_build_makes_the_build_stale_in_plain_words_P2121(self):
+        project = self.built_with_the_record()
+        self.assertEqual(table(show(project)[0])["build"][0], "ok")
+        self.with_a_button_copy(project)
+        build = {phase["phase"]: phase for phase in show(project)[0]["data"]["phases"]}["build"]
+        self.assertEqual((build["status"], build["says"][0]), ("stale", "a part or board record changed after the build"))
+
+    def test_a_build_that_kept_no_record_hashes_leaves_the_build_phase_as_it_was_P2121(self):
+        project = self.built_with_the_record()
+        kept = json.loads((project / sheet_module.BUILT_FROM).read_text())
+        del kept["records_sha256"]
+        (project / sheet_module.BUILT_FROM).write_text(json.dumps(kept))
+        self.assertEqual(table(show(project)[0])["build"][0], "ok")
 
     def test_a_build_that_kept_no_record_hashes_makes_the_breadboard_could_not_run(self):
         project = self.built_with_the_record()

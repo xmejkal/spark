@@ -257,14 +257,16 @@ def record_project(checked):
 def record_inputs(checked, inputs):
     """The names of the inputs a record over `inputs` (`every_check`'s, after the flags' merge) hashes, by
     `check_record.input_name`, None for one outside the project and its roots: each CONVENTIONS input found or given, else
-    its first pattern when it is no glob, so a later build makes the record older; then the folder's requirements files
-    and boards/, which choose the board; then each board file checked."""
+    its first pattern when it is no glob, so a later build makes the record older; then the circuit's built-from.json when it exists, so a rebuild makes the record older (P2121), the folder's
+    requirements files and boards/, which choose the board; then each board file checked."""
     names = []
     for name, (_, patterns) in check.CONVENTIONS.items():
         if inputs.get(name):
             names.append(input_name(checked.project, inputs[name]))
         elif not GLOB & set(patterns[0]):
             names.append(patterns[0])
+    kept = Path(inputs["circuit"]).with_name(built_circuit.BUILT_FROM.name) if inputs.get("circuit") else None
+    names += [input_name(checked.project, kept)] if kept and kept.is_file() else []
     names += [input_name(checked.project, path)
               for path in sorted({Path(checked.folder) / REQUIREMENTS_NAME, *Path(checked.folder).glob(REQUIREMENTS_GLOB)})]
     names += [PROJECT_BOARDS_DIR + "/"] + [input_name(checked.project, board) for board in inputs.get("boards") or []]
