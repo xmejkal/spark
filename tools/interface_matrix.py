@@ -147,10 +147,15 @@ def step_rows():
     return rows
 
 
-def matrix():
-    """Every row, steps first. A cell has the home folder as `~` and its whitespace as single spaces: the page shows no path."""
+def tidy(rows):
+    """Each cell with the home folder as `~` and its whitespace as single spaces: the page shows no path."""
     home = str(Path.home())
-    return [{key: " ".join(str(value).replace(home, "~").split()) for key, value in row.items()} for row in step_rows() + operation_rows()]
+    return [{key: " ".join(str(value).replace(home, "~").split()) for key, value in row.items()} for row in rows]
+
+
+def matrix():
+    """Every row, steps first."""
+    return tidy(step_rows() + operation_rows())
 
 
 def main(argv=None):

@@ -4,7 +4,6 @@ import csv
 import io
 import sys
 import unittest
-import unittest.mock
 from contextlib import redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -101,8 +100,7 @@ class TheInterfaceMatrixTest(unittest.TestCase):
         self.assertNotIn(str(Path.home()), text)
 
     def test_a_cell_folds_whitespace_and_replaces_the_home_folder(self):
-        with unittest.mock.patch.object(matrix, "operation_rows", return_value=[dict.fromkeys(matrix.COLUMNS, "a  b\n%s/x" % Path.home())]):
-            row = matrix.matrix()[-1]
+        row = matrix.tidy([dict.fromkeys(matrix.COLUMNS, "a  b\n%s/x" % Path.home())])[0]
         self.assertEqual(row["details"], "a b ~/x")
 
 
