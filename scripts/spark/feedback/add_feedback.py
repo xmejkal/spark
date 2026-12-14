@@ -13,7 +13,7 @@ from spark.core.outcomes import PROBLEMS
 from spark.core.result import Finding, NextStep, OperationResult
 from spark.core.spark_version import CheckoutCommit, version
 from spark.feedback import feedback_codes
-from spark.feedback.feedback_note import PICTURE_FILE, TEXT_MAX, FeedbackNote, ScreenCapture, note_id, picture_problem
+from spark.feedback.feedback_note import PICTURE_FILE, PICTURE_MAX_BYTES, TEXT_MAX, FeedbackNote, ScreenCapture, note_id, picture_problem
 from spark.feedback.feedback_store import FeedbackStore
 from spark.records import store
 from spark.records.paths_privacy import paths_privacy
@@ -27,9 +27,10 @@ NEXT_WHY = "list the open feedback notes, this one first"
 
 
 def picture_bytes(path):
-    """The bytes of the file `path`, or (None, why) when it cannot be read."""
+    """The bytes of the file `path`, at most one more than a note keeps, or (None, why) when it cannot be read."""
     try:
-        return Path(path).read_bytes(), None
+        with open(path, "rb") as given:
+            return given.read(PICTURE_MAX_BYTES + 1), None
     except OSError as cannot:
         return None, "the picture %s cannot be read (%s)" % (path, cannot.strerror or cannot)
 

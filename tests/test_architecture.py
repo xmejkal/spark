@@ -956,6 +956,7 @@ class TheFeedbackAreaTest(unittest.TestCase):
     def test_each_feedback_module_imports_alone(self):
         each_module_imports_alone(self, "feedback")
 
+
 class TheFlowAreaTest(unittest.TestCase):
     """P825: the flow area's modules live in `scripts/spark/flow/`, its `__init__.py` imports nothing, each module imports
     alone, and `flow_operations.OPERATIONS` maps each op to its Operation. `scripts/` keeps the CLI `flow.py`."""

@@ -9,6 +9,7 @@ from spark.core.errors import SparkError
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument, Operation
 from spark.core.result import OperationResult
 from spark.core.text_guards import printable
+from spark.feedback import feedback_codes
 from spark.feedback.feedback_store import FeedbackStore
 from spark.records import store
 from spark.records.paths_privacy import paths_privacy
@@ -34,5 +35,7 @@ class CloseFeedback(Operation):
             note = FeedbackStore().close(note_id, closed)
         except store.StoreError as broken:  # a StoreError is no SparkError: the runner would crash on it
             raise SparkError("%s", str(broken), code=broken.code)
+        except (OSError, ValueError, TypeError) as broken:  # a feedback.json that is gone or is no note: nothing is written
+            raise SparkError("the note %s cannot be read: %s", note_id, printable(broken), code=feedback_codes.FEEDBACK_UNREADABLE)
         return OperationResult({"id": note.id, "closed": note.closed}, lines=["closed feedback note %s: %s" % (note.id, printable(says))])
 # --- end MVP ---

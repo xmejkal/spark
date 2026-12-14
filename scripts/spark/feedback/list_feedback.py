@@ -31,17 +31,21 @@ def since_date(since):
         raise SparkError("--since takes a date, not %r", since, code=feedback_codes.BAD_ARGUMENT_SINCE) from None
 
 
+def project_name(note):
+    """The name of the note's project folder, or None: a note made in the home folder names no project, and its name is the user's."""
+    return Path(note.project).name if note.project and Path(note.project) != Path.home() else None
+
+
 def listed(note, folder):
     """The note as the list gives it: whole, with `picture` as the kept file's path or null and `project_name`."""
-    return dict(note.as_json(), picture=str(folder / note.picture) if note.picture else None,
-                project_name=Path(note.project).name if note.project else None)
+    return dict(note.as_json(), picture=str(folder / note.picture) if note.picture else None, project_name=project_name(note))
 
 
 def row(note):
     """A note's one line: its id, open or closed, its project's name and the start of its words, on one line."""
     words = " ".join(note.text.split())
     words = words if len(words) <= SHOWN_WORDS else words[:SHOWN_WORDS - 1] + "…"
-    return "  %s  %-6s  %s  %s" % (note.id, "closed" if note.closed else "open", printable(Path(note.project or "-").name), printable(words))
+    return "  %s  %-6s  %s  %s" % (note.id, "closed" if note.closed else "open", printable(project_name(note) or "-"), printable(words))
 
 
 class ListFeedback(Operation):
@@ -51,7 +55,7 @@ class ListFeedback(Operation):
     summary = "List the feedback notes kept in your store, the open ones by default, newest first."
     arguments = (Argument(("--all",), "all_notes", bool, "list the closed notes too, after the open ones"),
                  Argument(("--since",), "since", str, "only the notes made on this day or later, as 2026-12-14", metavar="DATE"),
-                 Argument(("--id",), "note_id", str, "only the note of this id, open or closed", metavar="ID"),
+                 Argument(("--id",), "note_id", str, "only the note of this id, open or closed; --all and --since do not apply", metavar="ID"),
                  COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS,)
     project_places = ()  # it reads the store, not a project

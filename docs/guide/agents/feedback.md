@@ -52,7 +52,7 @@ not save that note again.
 `<store>/feedback/<id>`. `picture` is `true` for a kept picture. The `next` step is `feedback.py list`.
 
 `list-feedback` answers `data.feedback`: a list of the notes, each whole as above. In each note, `picture` is the kept
-file's path or `null`, and `project_name` is the name of the project folder. The list holds these notes:
+file's path or `null`, and `project_name` is the name of the project folder. For a note made in the home folder, `project_name` is `null`, because that folder's name is the user's. The list holds these notes:
 
 - By default, the open notes, newest first.
 - With `--all`, the closed notes too, after the open ones, also newest first.
@@ -64,7 +64,7 @@ from `$SPARK_HOME`. If a note's `feedback.json` cannot be read, the answer holds
 `feedback_unreadable`, with the note's id as `subject`. The other notes are still in the list.
 
 `close-feedback` answers `data` as `{id, closed}`. spark refuses an unknown id (`feedback_unknown`, exit 2) and a note
-that is closed already (`feedback_closed`, exit 1). Neither refusal changes the file.
+that is closed already (`feedback_closed`, exit 1). If the note's `feedback.json` cannot be read, it refuses the close (`feedback_unreadable`, exit 2). No refusal changes the file.
 
 Exit codes:
 
@@ -94,7 +94,7 @@ List the feedback notes kept in your store, the open ones by default, newest fir
 |---|---|---|
 | `--all` |  | list the closed notes too, after the open ones |
 | `--since` | `DATE` | only the notes made on this day or later, as 2026-12-14 |
-| `--id` | `ID` | only the note of this id, open or closed |
+| `--id` | `ID` | only the note of this id, open or closed; --all and --since do not apply |
 
 <!-- /spark:operation list-feedback -->
 

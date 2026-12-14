@@ -86,7 +86,7 @@ def picture_problem(data):
     if not data.startswith(PNG_SIGNATURE):
         return "the picture is no PNG"
     if len(data) > PICTURE_MAX_BYTES:
-        return "the picture has %d bytes, and a note keeps at most %d" % (len(data), PICTURE_MAX_BYTES)
+        return "the picture has more than %d bytes, the most a note keeps" % PICTURE_MAX_BYTES
     return None
 
 

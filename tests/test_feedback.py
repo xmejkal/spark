@@ -287,6 +287,37 @@ class ListAndCloseTest(ScratchStore):
                 self.assertEqual((code, answer["unchecked"][0]["code"]), (2, "bad_argument"))
         self.assertFalse((self.home / "x").exists())
 
+    def test_a_note_that_cannot_be_read_is_refused_by_close_and_nothing_is_written(self):
+        broken = {"bad json": "{not json", "an extra key": None, "no file": None}
+        for minutes, case in enumerate(broken):
+            with self.subTest(case=case):
+                note_id = self.keep(case, minutes)
+                path = self.home / "feedback" / note_id / "feedback.json"
+                if case == "bad json":
+                    path.write_text(broken[case])
+                elif case == "an extra key":
+                    path.write_text(json.dumps(dict(json.loads(path.read_text()), extra=1)))
+                else:
+                    path.unlink()
+                before = path.read_bytes() if path.exists() else None
+                code, answer = self.feedback("close", note_id, "--says", "x")
+                self.assertEqual((code, answer["unchecked"][0]["code"]), (2, "feedback_unreadable"))
+                self.assertEqual(path.read_bytes() if path.exists() else None, before)
+
+    def test_a_note_made_in_the_home_folder_names_no_project(self):
+        self.add("words", "--project", str(Path.home()))
+        listed = self.feedback("list")[1]["data"]["feedback"][0]
+        self.assertIsNone(listed["project_name"])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+            feedback.main(["list"], outside=self.world())
+        self.assertNotIn(Path.home().name, out.getvalue())
+        self.assertIn("  -  words", out.getvalue())
+
+    def test_a_picture_file_is_read_no_further_than_one_byte_past_the_cap(self):
+        _, answer = self.add("words", "--picture", self.picture_file(SIGNATURE + b"x" * (3 * TWO_MB)))
+        self.assertEqual(answer["problems"][0]["sentence"], "the picture has more than %d bytes, the most a note keeps" % TWO_MB)
+
     def test_end_to_end_add_list_close_and_the_note_leaves_the_open_list(self):
         _, added = self.add("the LED label sits on the jumper")
         note_id = added["data"]["id"]
