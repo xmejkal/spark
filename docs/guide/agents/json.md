@@ -181,7 +181,7 @@ Each script's top-level keys, as `tests/test_json_contracts.py` pins them (the t
     `emit_board.py` and the build stop at the footprint stage for it, before the schematic.
   - A fault in the requirements file is said first, under `schematic`, in `emit_board.py`'s order ([P407](https://github.com/xmejkal/spark/issues/532)): two parts of one name is a `[????] schematic` stage, exit 2.
     Pins that cannot be placed (`unknown_bus`, `not_a_bus_line`, `bus_line_not_on_board`, `unknown_need`, `no_such_pin`, `named_pin_unsuitable`,
-    `pin_taken`, `no_pin_left`) are a `problems` stage, `[!!  ]`, exit 1, from `assign_pins.py` and `emit_board.py` too (P671); `signal_name_unusable` is exit 1 from `assign_pins.py --emit-pins` only.
+    `pin_taken`, `no_pin_left`), and a signal name the pin map cannot hold (`signal_name_unusable`), are a `problems` stage, `[!!  ]`, exit 1, from `assign_pins.py` and `emit_board.py` too (P671, P2129).
   - A requirements file whose `signals` or `parts` is no list, or whose `pin` is no non-empty string, is refused the same
     way, under `requirements`, naming the file and the field (`car.json: signals[0].pin is a list; write a pin name …`,
     [P438](https://github.com/xmejkal/spark/issues/583)). A `.spark/rules.json` that is a folder is refused under `schematic`.

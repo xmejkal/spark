@@ -14,7 +14,7 @@ from spark.core.replies import TextFileWriter
 from spark.core.renderers import JsonDocument, JsonEnvelope
 from spark.core.result import Finding, OperationResult
 from spark.design import design_codes, loader
-from spark.design.pin_assigner import ImpossibleError, assign, pin_module, render
+from spark.design.pin_assigner import ImpossibleError, assign, pin_module_of_design, render
 from spark.records import board_records
 from spark.records.paths_privacy import paths_privacy
 from spark.sourcing import part_facts
@@ -49,8 +49,8 @@ def refused(severity, error, template, notes=()):
 class AssignPins(Operation):
     """
     Operation: place each signal of a design on a pin of its board, the scarce pins last, and say why. Its data is the
-    `assignments`, the `free` pins and what is `unverified` about the parts. A signal no pin can take is a problem, and
-    nothing is placed. A design that cannot be loaded is could-not-run. With `--emit-pins` it writes one file.
+    `assignments`, the `free` pins and what is `unverified` about the parts. A signal no pin can take, or a signal whose
+    name the pin map cannot hold, is a problem, and nothing is placed. A design that cannot be loaded is could-not-run. With `--emit-pins` it writes one file.
     """
 
     name = "assign-pins"
@@ -78,12 +78,11 @@ class AssignPins(Operation):
             pin_map = assign(loaded.board, loaded.signals)
         except ImpossibleError as impossible:
             return refused(impossible.status, impossible, NOT_PLACED, notes)
+        try:  # with or without --emit-pins: a name the pin map refuses is a problem (P2129)
+            module = pin_module_of_design(loaded, pin_map.assignments, Path(requirements).name)
+        except ImpossibleError as impossible:
+            return refused(impossible.status, impossible, NOT_WRITTEN, notes)
         if emit_pins:
-            try:
-                module = pin_module(loaded.board, pin_map.assignments, Path(requirements).name,
-                                    loader.pulled_up(loaded.parts), loader.directions(loaded.parts))
-            except ImpossibleError as impossible:
-                return refused(impossible.status, impossible, NOT_WRITTEN, notes)
             try:
                 TextFileWriter().write(emit_pins, module)
             except OSError as why:  # the person's file: read-only, a folder, a folder that cannot be made

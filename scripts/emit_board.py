@@ -22,7 +22,7 @@ from spark.design import loader  # noqa: E402
 from spark.design.board_emitter import BoardEmitter, RefusedInputError  # noqa: E402
 
 DESCRIPTION = "Turn a module list and a pin map into a board file."
-EXIT_CODES = ("Exit codes: 0 written. 1 problems: the pins cannot be placed (the same as assign_pins.py). "
+EXIT_CODES = ("Exit codes: 0 written. 1 problems: the pins cannot be placed, or a signal's name cannot go in the pin map (the same as assign_pins.py). "
               "2 could not run: the input was refused or could not be read.")
 
 
