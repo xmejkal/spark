@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import feedback  # noqa: E402
 from fakes import FakeClock, FakeOutsideWorld  # noqa: E402
-from spark.core import spark_version  # noqa: E402
+from spark.core import renderers, spark_version  # noqa: E402
 from spark.core import zone_time  # noqa: E402
 
 #: A moment in Prague's winter zone, so `made` and the id carry a zone that is not UTC's.
@@ -203,6 +203,7 @@ class AddFeedbackTest(ScratchStore):
         code, answer = self.add("x")
         self.assertEqual((code, answer["op"], answer["tool"]), (0, "add-feedback", "feedback"))
         self.assertEqual(answer["next"][0]["op"], "list-feedback")
+        self.assertEqual(renderers.script_of("list-feedback"), "feedback.py")  # the step runs feedback.py, which lists with no verb
 
 
 class ListAndCloseTest(ScratchStore):
