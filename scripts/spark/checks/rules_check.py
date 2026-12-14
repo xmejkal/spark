@@ -112,7 +112,7 @@ def nets_for_line(netlist, line):
     return sorted(netlist.nets_of(component, pin)) if pin else []
 
 
-def check_i2c_pullups(netlist, buses, supply_nets=()):
+def check_i2c_pullups(netlist, buses, supply_nets=(), voltages=None):
     """
     Every I2C line has a pull-up to a power rail, of a plausible value.
 
@@ -121,7 +121,8 @@ def check_i2c_pullups(netlist, buses, supply_nets=()):
     exactly why this gets left off a board — it works on the bench with one module and fails when
     that module is swapped for one without them.
 
-    `buses` names the nets to check, because no netlist format records that a net is an I2C line.
+    `buses` names the nets to check, because no netlist format records that a net is an I2C line. With `voltages` from the
+    records (`pull_up_voltages`), a pull-up to a net above the board's logic voltage fails too (P2115).
     """
     failures = []
 
@@ -145,6 +146,8 @@ def check_i2c_pullups(netlist, buses, supply_nets=()):
                 % (", ".join(on_the_net) or "nothing", line)))
             continue
         failures += out_of_band(line, pulled_up)
+        if voltages is not None:
+            failures += pull_up_voltages(netlist, line, net_ids, supply_nets, voltages)[0]
     return failures
 
 
@@ -164,18 +167,48 @@ def pull_ups_on(netlist, net_ids, supply_nets):
     return [(name, ohms) for name, ohms, far in resistor_far_ends(netlist, net_ids) if far & netlist.power_nets(supply_nets)]
 
 
-def unread_supply_voltages(circuit, rules, supply_nets):
-    """Value: a Failure for each I2C line with a pull-up to a supply net that tscircuit does not flag, whose voltage no check reads yet."""
-    netlist = Netlist(circuit)  # the same far-end walk as pull_ups_on, kept to the nets tscircuit does not flag
-    unflagged = netlist.power_nets(supply_nets) - netlist.power_nets()  # P2115 (#2987) checks the voltage from records and replaces this
+def pull_up_voltages(netlist, line, net_ids, supply_nets, voltages):
+    """
+    `(refusals, unknown)` for the supply nets the pull-ups of `line` reach (P2115). `voltages` is `(io_volts, net_volts)`
+    from the records (`power_rails.logic_volts`, `power_rails.supply_volts`). A net above the logic voltage is a refusal,
+    from its held or its expected figure. A net with no held figure, or a board with no logic voltage, is unknown, never a
+    pass. A `net_volts` of None (a project with no design that matches) leaves every net unknown.
+    """
+    io_volts, net_volts = voltages
+    power = netlist.power_nets(supply_nets)
+    reached = sorted({netlist.nets[net_id].get("name") for _, _, far in resistor_far_ends(netlist, net_ids) for net_id in far & power})
+    refusals, unknown = [], []
+    for name in reached:
+        stated = (net_volts or {}).get(name) or {}
+        highest = max([value for value in (stated.get("held"), stated.get("expected")) if value is not None], default=None)
+        if io_volts is not None and highest is not None and highest > io_volts:
+            refusals.append(Failure(
+                "i2c-pullups", line, "pulled up to %s at %g V, above the board's %g V logic, so %g V reaches the pin%s"
+                % (name, highest, io_volts, highest, "" if not stated["unverified"] else " (unverified: %s)" % "; ".join(stated["unverified"])),
+                "move the pull-up to V33, the board's %g V rail" % io_volts))
+        elif io_volts is None or stated.get("held") is None:
+            unknown.append(name)
+    return refusals, unknown
+
+
+def unknown_pull_up_voltages(circuit, rules, supply_nets, voltages):
+    """Value: a Failure for each I2C line pulled up to a supply net whose voltage no record gives (P2115, `pull_up_voltages`),
+    flagged by tscircuit or not; none for `voltages` None (no project: nothing was asked of the records)."""
+    if voltages is None:
+        return []
+    netlist = Netlist(circuit)
+    io_volts, net_volts = voltages
+    why = ("no requirements file of the project describes this circuit" if net_volts is None
+           else "the board's record states no power.io_volts" if io_volts is None else "no record states its voltage")
     failures = []
     for line in rules.get("i2c_buses") or []:
-        reached = {net_id for _, _, far in resistor_far_ends(netlist, nets_for_line(netlist, line)) for net_id in far & unflagged}
-        if reached:
+        unknown = pull_up_voltages(netlist, line, nets_for_line(netlist, line), supply_nets, voltages)[1]
+        if unknown:
             failures.append(Failure(
-                "i2c-pullups", line, "pulled up to %s, a supply whose voltage no check reads yet"
-                % ", ".join(sorted(netlist.nets[net_id].get("name") for net_id in reached)),
-                "compare that voltage by hand with the board's logic voltage (power.io_volts in its record): no higher is safe"))
+                "i2c-pullups", line, "pulled up to %s, whose voltage was not compared with the board's logic voltage: %s"
+                % (", ".join(unknown), why),
+                "state the voltage on the output pin that supplies it (`volts` in its part record), or compare it by hand "
+                "with the board's logic voltage (power.io_volts in its record): no higher is safe"))
     return failures
 
 
@@ -230,11 +263,11 @@ def check_floating_inputs(netlist, watch, rails=()):
     return failures
 
 
-def run(circuit, rules, supply_nets=()):
+def run(circuit, rules, supply_nets=(), voltages=None):
     netlist = Netlist(circuit)
     failures = []
     if rules.get("i2c_buses"):
-        failures += check_i2c_pullups(netlist, rules["i2c_buses"], supply_nets)
+        failures += check_i2c_pullups(netlist, rules["i2c_buses"], supply_nets, voltages)
     pulled = {tuple(pair) for pair in rules.get("pulled_by_firmware") or []}
     if rules.get("must_not_float"):
         failures += check_floating_inputs(  # a pin the firmware pulls up has no resistor to find (P204)
@@ -270,14 +303,14 @@ def read_inputs(circuit_path, rules_path):
         return None, could_not_run("not valid JSON: %s" % broken, check_codes.CIRCUIT_NOT_JSON)
 
 
-def compare(circuit_path, rules_path, supply_nets=()):
+def compare(circuit_path, rules_path, supply_nets=(), voltages=None):
     """Everything main() does except deciding how to say it."""
     circuit_path = Path(circuit_path)
     read, refused = read_inputs(circuit_path, Path(rules_path))
     if refused:
         return refused
     circuit, rules = read
-    failures = run(circuit, rules, supply_nets)
+    failures = run(circuit, rules, supply_nets, voltages)
     checked = len(rules.get("i2c_buses", [])) + len(rules.get("must_not_float", []))
     if not checked:
         # "0 rule(s) checked against the built design" and then "every rule holds", exit 0 —

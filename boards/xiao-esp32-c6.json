@@ -311,6 +311,12 @@
         "document": "xiao-c6-wiki",
         "at": "Battery Usage"
       }
+    },
+    "vbus_volts": {
+      "value": 5.0,
+      "verified": false,
+      "source": "Seeed's wiki names the pin '5V VBUS Power Input/Output' and gives 5V on Type-C; schematic U2 pin 14 is VBUS, the USB-C VBUS. The wiki: 'When using battery power, no voltage will be present on the 5V pin.' Not measured.",
+      "why_it_matters": "The voltage of the 5V pad while USB is plugged in: a pull-up to it puts that voltage on a 3.3 V pin (P2115)."
     }
   },
   "power_pads": {
@@ -330,7 +336,8 @@
       "rail": "5v",
       "direction": "in",
       "feeds": "3V3",
-      "//": "Schematic: U2 pin 14 is VBUS, the USB-C VBUS. The wiki: '5V VBUS Power Input/Output', and 'When using battery power, no voltage will be present on the 5V pin.' VBUS reaches the buck through a Schottky diode (block diagram sheet 02). So it is an input that also carries the USB 5 V out when USB is plugged in."
+      "//": "Schematic: U2 pin 14 is VBUS, the USB-C VBUS. The wiki: '5V VBUS Power Input/Output', and 'When using battery power, no voltage will be present on the 5V pin.' VBUS reaches the buck through a Schottky diode (block diagram sheet 02). So it is an input that also carries the USB 5 V out when USB is plugged in.",
+      "volts": "vbus_volts"
     }
   },
   "documents": {
