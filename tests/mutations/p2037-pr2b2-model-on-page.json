@@ -1,0 +1,68 @@
+[
+ {
+  "file": "screens/src/model_3d.ts",
+  "name": "P2037 PR 2b-2: 28 the minus on turn_deg is gone (model_3d.test: the asymmetric box's x runs -10.41 to 11.9 about the pins at 90 degrees)",
+  "find": "(-seat.turn_deg * Math.PI) / 180",
+  "replace": "(seat.turn_deg * Math.PI) / 180"
+ },
+ {
+  "file": "screens/src/model_3d.ts",
+  "name": "P2037 PR 2b-2: 29 no scale of 1000 (model_3d.test: the placed box is 17.78 mm wide, 4.84 high)",
+  "find": "object.scale.setScalar(MM_PER_M);",
+  "replace": "object.scale.setScalar(1);"
+ },
+ {
+  "file": "screens/src/model_3d.ts",
+  "name": "P2037 PR 2b-2: 37 the seat's lift is not applied (model_3d.test: the underside is 1.5 mm up)",
+  "find": "object.position.set(x, seat.lift_mm, z);",
+  "replace": "object.position.set(x, 0, z);"
+ },
+ {
+  "file": "screens/src/model_3d.ts",
+  "name": "P2037 PR 2b-2: 38 two parts share one material (model_3d.test: each part has its own)",
+  "find": ": object.material.clone();",
+  "replace": ": object.material;"
+ },
+ {
+  "file": "screens/src/model_3d.ts",
+  "name": "P2037 PR 2b-2: 39 a failed ask stays cached (model_3d.test: asked again at the next ask)",
+  "find": "scene ?? parsed.delete(look.sha256)",
+  "replace": "scene"
+ },
+ {
+  "file": "screens/src/model_3d.ts",
+  "name": "P2037 PR 2b-2: 40 a file is asked for once for each part (model_3d.test: one call for two parts of one sha256)",
+  "find": "let asked = parsed.get(look.sha256);",
+  "replace": "let asked: Promise<Object3D | null> | undefined;"
+ },
+ {
+  "file": "screens/src/board_3d.ts",
+  "name": "P2037 PR 2b-2: 41 a stored body with no model or seat has a look (board_3d.test: it lies flat, never a throw)",
+  "find": "body?.model && body.seat ?",
+  "replace": "body ?"
+ },
+ {
+  "file": "screens/src/part_shapes_3d.ts",
+  "name": "P2037 PR 2b-2: 42 a stored look gets a shape (viewer_3d.test: buildParts leaves the model's part out)",
+  "find": "!look || look.kind === \"stored\"",
+  "replace": "!look"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P2037 PR 2b-2: 43 a failed model keeps its look (switch_3d.test: flat_note names it)",
+  "find": "part.id === id ? { ...part, look: null } : part",
+  "replace": "part.id === id ? part : part"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P2037 PR 2b-2: 44 a model that arrives after a rebuild joins the new board (no bun test: needs WebGL; the browser look)",
+  "find": "if (this.board !== built) return;",
+  "replace": "if (false) return;"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P2037 PR 2b-2: 45 the model's part stays in the plate's picture after it arrives (no bun test: needs WebGL; the browser look)",
+  "find": "    this.shaped.push(part.id);\n",
+  "replace": "\n"
+ }
+]

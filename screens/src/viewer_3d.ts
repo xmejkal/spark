@@ -275,10 +275,10 @@ export class ThreeBoardRenderer implements Renderer3d {
 
   // The plate and the lit meshes of one step; the camera stays. A newer step, show or clear wins over an older plate that ends later.
   async step(view: View3d): Promise<void> {
+    this.lastView = view; // a late model draws this step again
     const board = this.board;
     if (!board) return;
     const mine = ++this.shown;
-    this.lastView = view;
     const plate = await plateOf(view.picture, this.box, this.holder.ownerDocument, this.shaped);
     if (mine !== this.shown) return plate.dispose();
     plate.anisotropy = this.renderer.capabilities.getMaxAnisotropy(); // the plate's text stays sharp at a low look
