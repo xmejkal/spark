@@ -216,6 +216,46 @@ class EachRefusalHasItsCodeTest(unittest.TestCase):
         self.assertEqual((code, out.getvalue()), (2, "no bom.csv in fab-gerbers.zip\n"))
 
 
+class AnUnreadablePackageIsRefusedTest(unittest.TestCase):
+    """P117 (P131): a package that is no zip, or whose bom.csv is not text, and a --circuit that is no file are one line
+    and exit 2, never a traceback and exit 1."""
+
+    def said(self, *argv):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            return check_bom.main([str(arg) for arg in argv]), out.getvalue()
+
+    def test_text_an_empty_file_and_a_bom_that_is_not_text_are_package_unreadable(self):
+        folder = Path(tempfile.mkdtemp())
+        (folder / "notzip.zip").write_text("nope")
+        (folder / "empty.zip").write_bytes(b"")
+        with zipfile.ZipFile(folder / "latin.zip", "w") as archive:
+            archive.writestr("bom.csv", "Designator\nR\xe9\n".encode("latin-1"))
+        with zipfile.ZipFile(folder / "damaged.zip", "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("bom.csv", "Designator\n" + "R1\n" * 200)
+        damaged = bytearray((folder / "damaged.zip").read_bytes())
+        damaged[40] ^= 0xFF  # a byte of the deflated bom.csv: zlib.error, not BadZipFile
+        (folder / "damaged.zip").write_bytes(bytes(damaged))
+        for name in ("notzip.zip", "empty.zip", "latin.zip", "damaged.zip"):
+            with self.subTest(name), self.assertRaises(order_check.PackageError) as raised:
+                order_check.read_bom(folder / name)
+            self.assertEqual(raised.exception.code, "package_unreadable")
+            code, out = self.said(folder / name)
+            self.assertEqual((code, out.count("\n")), (2, 1))
+            self.assertTrue(out.startswith("%s cannot be read as a fab package: " % name), out)
+
+    def test_a_circuit_that_is_no_file_or_not_json_is_refused(self):
+        missing = Path(tempfile.mkdtemp()) / "missing.json"
+        broken = Path(tempfile.mkdtemp()) / "broken.json"
+        broken.write_text("{bad")
+        number = Path(tempfile.mkdtemp()) / "number.json"
+        number.write_text("5")
+        for circuit, code in ((missing, "no_circuit"), (broken, "circuit_not_json"), (number, "circuit_not_json")):
+            rows, refusal = order_check.order_rows_after(str(circuit), package([]))
+            self.assertEqual((rows, refusal.code), (None, code))
+            self.assertEqual(self.said(package([]), "--circuit", circuit), (2, "%s\n" % refusal))
+
+
 class AStaleBuildIsRefusedTest(unittest.TestCase):
     def test_a_stale_build_is_could_not_run_with_read_built_s_sentence(self):
         with stale_circuit() as circuit:

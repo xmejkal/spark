@@ -38,6 +38,7 @@ import csv
 import io
 import json
 import zipfile
+import zlib
 from pathlib import Path
 
 from spark.checks import check_codes
@@ -60,12 +61,16 @@ class PackageError(Exception):
 
 
 def read_bom(package: Path):
-    """Value: the rows of the package's bom.csv. Raises PackageError when it holds none (P688's item 3)."""
-    with zipfile.ZipFile(package) as archive:
-        names = [n for n in archive.namelist() if n.endswith(BOM_NAME)]
-        if not names:
-            raise PackageError("no %s in %s" % (BOM_NAME, package.name), check_codes.NO_BOM_IN_PACKAGE)
-        text = archive.read(names[0]).decode()
+    """Value: the rows of the package's bom.csv. Raises PackageError when it holds none (P688's item 3), or when it is no
+    zip or its bom.csv is not text (P117)."""
+    try:
+        with zipfile.ZipFile(package) as archive:
+            names = [n for n in archive.namelist() if n.endswith(BOM_NAME)]
+            if not names:
+                raise PackageError("no %s in %s" % (BOM_NAME, package.name), check_codes.NO_BOM_IN_PACKAGE)
+            text = archive.read(names[0]).decode()
+    except (zipfile.BadZipFile, zlib.error, UnicodeDecodeError) as broken:
+        raise PackageError("%s cannot be read as a fab package: %s" % (package.name, broken), check_codes.PACKAGE_UNREADABLE) from broken
     return list(csv.DictReader(io.StringIO(text)))
 
 
@@ -84,6 +89,15 @@ def order_rows_after(circuit, package: Path):
     shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands."""
     if circuit and (stale := built_circuit.build_refusal(circuit)):
         return None, stale
+    if circuit:  # P117: check_design_warnings raised on a circuit it could not read, after the package was read
+        try:
+            elements = json.loads(Path(circuit).read_text())
+        except OSError:
+            return None, Refusal("no circuit at %s, so the design's own fab warnings cannot be read" % circuit, check_codes.NO_CIRCUIT)
+        except ValueError as broken:
+            return None, Refusal("%s is not valid JSON: %s" % (circuit, broken), check_codes.CIRCUIT_NOT_JSON)
+        if not isinstance(elements, list):
+            return None, Refusal("%s holds no list of circuit elements" % circuit, check_codes.CIRCUIT_NOT_JSON)
     return order_rows(package)
 # --- end MVP ---
 

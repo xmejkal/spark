@@ -40,7 +40,7 @@ inputs by hand and left two of the checks permanently unasked. The skill now run
 import json
 from pathlib import Path
 
-from spark.records import board_records, records_codes
+from spark.records import board_records
 from spark.build import build_record
 from spark.design import built_circuit, fab, loader, power_rails
 from spark.checks import check_codes
@@ -372,26 +372,6 @@ def first_matches(root, patterns):
     return []
 
 
-def folder_boards(checked):
-    """
-    The ids of the folder's boards (P1325), as a list: each `*requirements.json` of the folder names one in its `board`
-    (a folder can hold several, the car and its remote, as `matched_design_in` reads them), and a file that names none takes
-    the project's board (D35, P988). The build of the folder reads the folder's own file (loader.py:466), so a
-    sub-folder's board wins over its project's. Empty when no file and no project names a board. A requirements file
-    that cannot be read, or the build refuses (signals, parts), or whose `board` is no text, is a DesignError with its
-    own sentence.
-    """
-    marked = board_records.marked_board(checked.project)[0]
-    boards = []
-    for requirements in sorted(Path(checked.folder).glob(board_records.REQUIREMENTS_GLOB)):
-        named = loader.read(requirements).get("board")
-        if named is not None and not isinstance(named, str):
-            raise loader.DesignError("%s holds %r where one board id belongs", requirements, named,
-                                     code=records_codes.RECORD_FILE_BROKEN)
-        boards.append(named or marked)
-    return list(dict.fromkeys(board for board in boards or [marked] if board))
-
-
 def boards_to_verify(checked, boards):
     """
     The ids of the boards vendor-truth verifies without `--boards` (P1325): those of `boards` (the folder's boards)
@@ -414,7 +394,7 @@ def discover_boards(checked, found, notes):
     try:
         reason = None
         try:
-            boards = folder_boards(checked)
+            boards = checked.boards()
         except (loader.DesignError, board_records.BoardError) as broken:  # the folder's own file says why
             boards, reason = [], broken
         ids = boards_to_verify(checked, boards)
@@ -454,8 +434,7 @@ INPUTS = ("project",) + GIVEN
 
 
 def given_notes(notes, explicit):
-    """
-    `discover`'s notes with the line of each input an explicit flag names replaced in place, so the order stays, by
+    """`discover`'s notes with the line of each input an explicit flag names replaced in place, so the order stays, by
     the value as typed and `(given)`: the file checked, not the convention's (P783). A list is joined with ", ". A later
     note of that name is dropped (`discover_boards` can write two `boards` notes).
     """
@@ -476,15 +455,16 @@ def run(inputs, ambiguous=None):
 
 
 def every_check(project=None, boards=(), circuit=None, rules=None, package=None):
-    """(the dict `check_all.py --json` prints, the inputs the checks were given after the flags' merge, the CheckedFolder),
-    for the five inputs as plain values (P804, P1255): a refusal (`tool`, `status` could-not-run, `reason`), {} and None when
-    `project` names no usable folder, else `tool`, `status`, `unmeasured`, `resolved`, `results` and, when a folder was
-    checked, `project`. A stale build is a refusal too (P2120). `run` is the loop over the checks; this finds their inputs first. Writes nothing."""
+    """(the dict `check_all.py --json` prints, the inputs after the flags' merge, the CheckedFolder) for the five inputs (P804,
+    P1255): a refusal (`tool`, `status` could-not-run, `reason`) for no folder ({}, None), a broken board file or nothing to check (P117), or
+    a stale build (P2120), else `tool`, `status`, `unmeasured`, `resolved`, `results` and `project` for a folder. Writes nothing."""
     checked, refusal = CheckedFolder.named(project)
     if refusal:
         return {"tool": "check_all", "status": COULD_NOT_RUN, "reason": refusal}, {}, None
     values = {"project": project, "boards": [boards] if isinstance(boards, str) else list(boards or ()), "circuit": circuit, "rules": rules, "package": package}
     inputs, resolved, ambiguous = inputs_for(values, checked)
+    if checked and (refused := checked.board_refusal() or checked.empty_refusal(dict(ambiguous, **inputs), any(values[name] for name in GIVEN))):
+        return {"tool": "check_all", "status": COULD_NOT_RUN, "reason": refused}, inputs, checked
     circuit = inputs.get("circuit")  # an ambiguous circuit is no input, so it is refused by its own check
     if circuit and (stale := built_circuit.build_refusal(circuit)):  # shortcut: the four lone checks ask build_refusal themselves, so fold their calls in here when P2064 #2927 makes them Operations
         return {"tool": "check_all", "status": COULD_NOT_RUN, "reason": stale}, inputs, checked

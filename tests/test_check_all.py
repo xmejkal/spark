@@ -798,7 +798,8 @@ class CheckDesignIsAnOperationTest(unittest.TestCase):
         result = run_operation(CheckDesign(), {"project": missing}, FakeOutsideWorld())
         self.assertEqual([(found.severity, found.code) for found in result.findings], [(outcomes.COULD_NOT_RUN, "project_unusable")])
         self.assertEqual([found.fix for found in result.findings],
-                         ["give --project a folder that exists, or leave out --project and give each input with its own flag"])  # P935 PR 4
+                         ["give --project your project folder (one with a build, a fab package, a requirements file or a chosen board), "
+                          "or leave out --project and give each input with its own flag"])  # P935 PR 4, P117
         self.assertEqual(result.lines, ["  [????] check_all          %s" % result.data["reason"]])
 
 
@@ -876,10 +877,37 @@ class TheBuildsProjectIsCheckedTest(unittest.TestCase):
         self.assertIn("project      none up from here, so the parts and boards come from the plugin's library and "
                       "there are no rules", notes)
         self.assertTrue(any(note.startswith("rules        not found") for note in notes), notes)
+        # P117: this run answered ok with `project` null, from vendor-truth on the library's boards; nothing in it is checked now
+        code, answer = self._run(bare)
+        self.assertEqual((code, answer["status"]), (check_all.EXIT_COULD_NOT_RUN, check.COULD_NOT_RUN))
+        self.assertIn("nothing to check in %s:" % bare.resolve(), answer["reason"])
+        self.assertEqual(check.every_check(project=str(bare))[0]["reason"].code, "project_unusable")
+        self.assertNotIn("project", answer)
+
+    def _run(self, folder, *flags):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
-            check_all.main(["--project", str(bare), "--json"])
-        self.assertIsNone(json.loads(out.getvalue())["project"])
+            code = check_all.main(["--project", str(folder), "--json", *flags])
+        return code, json.loads(out.getvalue())
+
+    def test_an_empty_folder_inside_a_project_is_refused(self):
+        empty = self.parent / "empty"  # P117: the project's rules alone check nothing
+        empty.mkdir()
+        self.assertEqual(self._run(empty)[0], check_all.EXIT_COULD_NOT_RUN)
+        self.assertEqual(check.every_check(project=str(empty))[0]["reason"].code, "project_unusable")
+
+    def test_a_folder_with_only_a_requirements_file_or_a_flag_is_not_refused(self):
+        bare = Path(tempfile.mkdtemp())
+        self.assertNotIn("reason", self._run(bare, "--circuit", str(self.car / "dist" / "board" / "circuit.json"))[1])
+        (bare / "requirements.json").write_text(json.dumps({"board": "xiao-esp32-c6"}))
+        self.assertNotIn("reason", self._run(bare)[1])
+
+    def test_a_package_that_is_no_zip_is_could_not_run_in_check_all(self):
+        package = Path(tempfile.mkdtemp()) / "board-gerbers.zip"
+        package.write_text("nope")
+        result = check.every_check(project=str(self.car), package=str(package))[0]
+        order = next(r for r in result["results"] if r["check"] == "the-order")
+        self.assertEqual((order["status"], order["unchecked"][0].code), (check.COULD_NOT_RUN, "package_unreadable"))
 
     def test_an_explicit_rules_file_still_wins(self):
         chosen = written("chosen-rules.json", {})
@@ -940,6 +968,7 @@ class TheFolderBoardIsCheckedTest(unittest.TestCase):
         self.assertFalse(any("shelf-board" in note for note in answer["resolved"]), answer["resolved"])
 
     def test_a_project_that_names_no_board_checks_every_board(self):
+        self._requirements(self.project, {})  # P117: a project with no file at all is nothing to check, so it is refused
         _, answer = self._answer(self.project)
         boards = self._boards(answer)
         self.assertEqual(boards[0], "boards       3 definition(s): firebeetle2-esp32s3, shelf-board, xiao-esp32-c6")
@@ -977,7 +1006,7 @@ class TheFolderBoardIsCheckedTest(unittest.TestCase):
         _, answer = self._answer(car)
         self.assertEqual(self._boards(answer), ["boards       1 definition(s): firebeetle2-esp32s3"])
         self.assertEqual(loader.read(car / "requirements.json").get("board"), "firebeetle2-esp32s3")
-        self.assertEqual(check.folder_boards(check.CheckedFolder.at(car)), [loader.read(car / "requirements.json")["board"]])
+        self.assertEqual(check.CheckedFolder.at(car).boards(), [loader.read(car / "requirements.json")["board"]])
 
     def test_a_folder_in_no_project_checks_the_board_its_requirements_name(self):
         bare = Path(tempfile.mkdtemp())
@@ -1002,41 +1031,57 @@ class TheFolderBoardIsCheckedTest(unittest.TestCase):
         _, answer = self._answer(self.project)
         self.assertEqual(self._boards(answer), ["boards       2 definition(s): firebeetle2-esp32s3, xiao-esp32-c6"])
 
+    #: The PO, 2026-12-14 ("Refuse, exit 2 (Recommended)", on #51): a board file that cannot be read is could-not-run with
+    #: its fix, exit 2, never an ok from every board. These four checked every board and noted the file (P1325) before.
+    def _refused(self, folder):
+        """(the exit code, the refusal's sentence, its code) of check_all on `folder`."""
+        code, answer = self._answer(folder)
+        self.assertNotIn("results", answer)
+        return code, answer["reason"], check.every_check(project=str(folder))[0]["reason"].code
+
     def test_a_sub_folder_with_a_broken_file_says_its_own_sentence(self):
         self._requirements(self.project, {"board": "xiao-esp32-c6"})
         car = self.project / "car"
         car.mkdir()
         self._requirements(car, "{not json")
-        _, answer = self._answer(car)
-        boards = self._boards(answer)
-        self.assertEqual(boards[0], "boards       3 definition(s): firebeetle2-esp32s3, shelf-board, xiao-esp32-c6")
-        self.assertEqual(len(boards), 2, boards)
-        self.assertIn(str(car), boards[1])
+        code, said, refusal_code = self._refused(car)
+        self.assertEqual((code, refusal_code), (check_all.EXIT_COULD_NOT_RUN, "requirements_unreadable"))  # the loader's code
+        self.assertIn(str(car), said)
 
-    def test_a_requirements_file_the_build_refuses_checks_every_board_and_says_why(self):
+    def test_a_requirements_file_the_build_refuses_is_refused_with_the_build_s_sentence(self):
         self._requirements(self.project, {"board": "xiao-esp32-c6", "signals": [{"needs": []}]})  # a signal with no name
-        _, answer = self._answer(self.project)
-        boards = self._boards(answer)
-        self.assertEqual(boards[0], "boards       3 definition(s): firebeetle2-esp32s3, shelf-board, xiao-esp32-c6")
-        self.assertEqual(len(boards), 2, boards)
-        self.assertTrue(boards[1].startswith("boards       not resolved (") and "signals[0]" in boards[1], boards)
+        code, said, refusal_code = self._refused(self.project)
+        self.assertEqual(code, check_all.EXIT_COULD_NOT_RUN)
+        self.assertIn("signals[0]", said)
+        self.assertEqual(refusal_code, "requirements_field_wrong")  # the build's own code
 
     def test_a_sub_folder_whose_board_is_no_text_says_its_own_sentence(self):
         self._requirements(self.project, {"board": "xiao-esp32-c6"})
         car = self.project / "car"
         car.mkdir()
         self._requirements(car, {"board": 5})
-        _, answer = self._answer(car)
-        boards = self._boards(answer)
-        self.assertEqual(len(boards), 2, boards)
-        self.assertTrue(boards[1].startswith("boards       not resolved (") and str(car) in boards[1], boards)
+        code, said, refusal_code = self._refused(car)
+        self.assertEqual((code, refusal_code), (check_all.EXIT_COULD_NOT_RUN, "record_file_broken"))
+        self.assertIn(str(car), said)
 
-    def test_a_broken_requirements_file_checks_every_board_and_names_the_file(self):
+    def test_a_broken_requirements_file_is_refused_and_names_the_file(self):
         self._requirements(self.project, "{not json")
-        _, answer = self._answer(self.project)
-        boards = self._boards(answer)
-        self.assertEqual(boards[0], "boards       3 definition(s): firebeetle2-esp32s3, shelf-board, xiao-esp32-c6")
-        self.assertTrue(boards[1].startswith("boards       not resolved (") and "requirements.json" in boards[1], boards)
+        code, said, refusal_code = self._refused(self.project)
+        self.assertEqual((code, refusal_code), (check_all.EXIT_COULD_NOT_RUN, "record_file_broken"))
+        self.assertIn("requirements.json", said)
+
+    def test_a_broken_file_is_refused_with_boards_given_too(self):
+        self._requirements(self.project, "{not json")
+        code, answer = self._answer(self.project, "--boards", "xiao-esp32-c6")
+        self.assertEqual((code, answer["status"]), (check_all.EXIT_COULD_NOT_RUN, check.COULD_NOT_RUN))
+        self.assertIn("requirements.json", answer["reason"])
+
+    def test_a_broken_board_choice_is_refused_and_names_the_file(self):
+        (self.project / "boards").mkdir()
+        (self.project / "boards" / "active.json").write_text("{not json")
+        code, said, refusal_code = self._refused(self.project)
+        self.assertEqual((code, refusal_code), (check_all.EXIT_COULD_NOT_RUN, "record_file_broken"))
+        self.assertIn("active.json", said)
 
 
 class TwoOfSomethingIsNotNothingTest(unittest.TestCase):

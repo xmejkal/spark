@@ -38,8 +38,8 @@
  {
   "file": "scripts/spark/checks/physics_check.py",
   "name": "named nets the rules and records do not know are left out",
-  "find": "    for net in sorted((set(rails) | wired | set(nets or ())) - set(bus_nets)):",
-  "replace": "    for net in sorted((set(rails) | wired) - set(bus_nets)):"
+  "find": "    for net in sorted((here | wired | set(nets or ())) - set(bus_nets)):",
+  "replace": "    for net in sorted((here | wired) - set(bus_nets)):"
  },
  {
   "file": "scripts/spark/checks/physics_check.py",

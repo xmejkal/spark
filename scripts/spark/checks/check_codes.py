@@ -28,8 +28,9 @@ INPUT_AMBIGUOUS = codes.Code("input_ambiguous", "an input matched more than one 
 CHECK_CRASHED = codes.Code("check_crashed", "a check raised an error it did not expect, so it did not look",
                            "if the sentence names your input file, fix that file and run again, or else report it at "
                            "https://github.com/xmejkal/spark/issues with the sentence and the command you ran")
-PROJECT_UNUSABLE = codes.Code("project_unusable", "the folder --project names is not a project folder spark can read",
-                              "give --project a folder that exists, or leave out --project and give each input with its own flag")
+PROJECT_UNUSABLE = codes.Code("project_unusable", "the folder --project names is not there, or holds nothing spark can check",
+                              "give --project your project folder (one with a build, a fab package, a requirements file or a chosen board), "
+                              "or leave out --project and give each input with its own flag")
 #: check_all.py's Findings (P804): one check found problems, one could not look, or every check was skipped.
 CHECK_FOUND_PROBLEMS = codes.Code("check_found_problems", "a check ran and found problems in the design",
                                   "fix each problem the check lists, then run check_all.py again")
@@ -65,9 +66,12 @@ NO_PACKAGE = codes.Code("no_package", "there is no fab package at the path given
 NO_BOM_IN_PACKAGE = codes.Code("no_bom_in_package", "the fab package holds no bom.csv, so there is no order to check",
                                "in the project folder, export the package again with `npx --no tsci export \"$PWD/dist/board/circuit.json\" -f gerbers -o \"$PWD/board-gerbers.zip\"`, which writes bom.csv")
 
+PACKAGE_UNREADABLE = codes.Code("package_unreadable", "the fab package cannot be read: it is not a zip file, or its bom.csv is not text",
+                                "in the project folder, export the package again with `npx --no tsci export \"$PWD/dist/board/circuit.json\" -f gerbers -o \"$PWD/board-gerbers.zip\"`")
+
 #: Each code and the one sentence that says what it means.
 CODES = {code: code.meaning for code in (
     NO_CIRCUIT, NO_RULES_FILE, RULES_REFUSED, INPUT_AMBIGUOUS, CHECK_CRASHED, PROJECT_UNUSABLE, CHECK_FOUND_PROBLEMS,
     CHECK_COULD_NOT_LOOK, NOTHING_ASKED, CIRCUIT_NOT_JSON, NO_RULE_STATED, NO_VENDOR_VARIANT, NO_CACHED_HEADER,
-    HEADER_HAS_NO_PINS, NUMBER_LABEL_UNCLEAR, BOARD_HAS_NO_PROJECT, HEADER_NOT_FETCHED, HEADER_NOT_KEPT, NO_PACKAGE, NO_BOM_IN_PACKAGE)}
+    HEADER_HAS_NO_PINS, NUMBER_LABEL_UNCLEAR, BOARD_HAS_NO_PROJECT, HEADER_NOT_FETCHED, HEADER_NOT_KEPT, NO_PACKAGE, NO_BOM_IN_PACKAGE, PACKAGE_UNREADABLE)}
 # --- end MVP ---

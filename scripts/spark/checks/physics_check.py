@@ -71,7 +71,8 @@ RESISTOR_POWER_DERATING = 2.0
 
 #: The only severities a finding may carry. Free text let "problems" vanish: nothing rendered,
 #: counted or filtered it (P143). `could-not-run` is the outcome word of the same name.
-#: `not-examined` (P141) is a note: no rule reads the signal, and the status never reads it.
+#: `not-examined` (P141) is a note: no rule reads the signal, or a rail of the rules file is no net of this board (P140),
+#: and the status never reads it.
 NEEDS_MEASUREMENT = "needs-measurement"
 NOT_EXAMINED = "not-examined"
 SEVERITIES = (PROBLEM, NEEDS_MEASUREMENT, COULD_NOT_RUN, NOT_EXAMINED)
@@ -100,19 +101,18 @@ width_for_current_mm = copper.width_for_current_mm
 
 def check_trace_currents(board, rails, rise_c, loads=None):
     """
-    Can the copper carry what the rail is expected to carry?
-
-    A stated `max_current_a` comes first, because a measurement beats a sum. Where the rules leave
-    it null, the part records' own figures are used when they are complete (P52): sizing was
-    asking for a number the records already held.
+    Can the copper carry what the rail is expected to carry? A stated `max_current_a` comes first, because a measurement
+    beats a sum. Where the rules leave it null, the part records' own figures are used when they are complete (P52):
+    sizing was asking for a number the records already held. A rail that is no net of this board gets a note (P140).
     """
-    findings = []
+    nets = board.net_names()  # P140: the rules file is the project's, and two boards share it
+    findings = [not_a_net(rail, nets) for rail in sorted(rails) if rail not in nets]
     narrowest = board.narrowest_by_net()
     loads = loads or {}
 
     # No early return when nothing is routed: a board whose returns are all poured, or one checked before routing, is
     # told what is known about each rail, not "could not run". Absence of copper is a fact about a rail.
-    for rail, spec in sorted(rails.items()):
+    for rail, spec in sorted((rail, spec) for rail, spec in rails.items() if rail in nets):
         current, summed, origin = spec.get("max_current_a"), loads.get(rail), ""
         if current is None and summed and summed["complete"]:
             current, origin = summed["amps"], " (summed from the part records)"
@@ -138,6 +138,13 @@ def check_trace_currents(board, rails, rise_c, loads=None):
             continue
         findings += copper_findings(rail, current, origin, narrowest.get(rail), rise_c)
     return findings
+
+
+def not_a_net(rail, nets):
+    """Value: the not-examined Finding of a rail of the rules file that is no net of this board (P140)."""
+    return Finding("trace-current", rail, "not a net on this board (its nets: %s), so its copper is not checked here: a rail of "
+                   "another board of this project, or a misspelt name; names are case-sensitive" % (", ".join(sorted(nets)) or "none"),
+                   severity=NOT_EXAMINED, fix="if this board has the rail, write its net's name in the rules file")
 
 
 def copper_findings(rail, current, origin, width, rise_c):
@@ -349,7 +356,8 @@ def rail_span_volts(rails, loads=None, nets=None, bus_nets=()):
     wired = {net for net in loads if nets is None or net in nets}
     highest = lowest = 0.0
     unverified, unvoltaged = [], []
-    for net in sorted((set(rails) | wired | set(nets or ())) - set(bus_nets)):
+    here = {rail for rail in rails if nets is None or rail in nets}  # P140: a rail of another board of the project
+    for net in sorted((here | wired | set(nets or ())) - set(bus_nets)):
         if net.upper() in GROUND_NETS:
             continue
         volts = volts_in((rails.get(net) or {}).get("nominal_volts"))

@@ -342,7 +342,7 @@ class TheWholeRailAcrossAResistorTest(unittest.TestCase):
     def test_another_rail_of_unknown_voltage_leaves_it_unassessed(self):
         # The pull-up's far end could sit on a net at MOTOR6V, so 3.3 V bounds nothing.
         rails = {"V33": {}, "MOTOR6V": {"nominal_volts": None}}
-        findings = self._judge(10_000, rails, {"V33": rail_held_at(3.3)})
+        findings = self._judge(10_000, rails, {"V33": rail_held_at(3.3)}, more=[net("MOTOR6V")])  # P140: a net of this board
         self.assertEqual(self.severities(findings), ["could-not-run"])
         self.assertIn("MOTOR6V", findings[0].fix)
 
@@ -360,7 +360,7 @@ class TheWholeRailAcrossAResistorTest(unittest.TestCase):
     def test_a_negative_rail_widens_the_span(self):
         # 1k across 3.3 V is 0.011 W and clears; across 3.3 V to -5 V it is 0.069 W, over half the rating.
         rails = {"V33": {}, "VNEG": {"nominal_volts": -5}}
-        findings = self._judge(1_000, rails, {"V33": rail_held_at(3.3)})
+        findings = self._judge(1_000, rails, {"V33": rail_held_at(3.3)}, more=[net("VNEG")])  # P140: a net of this board
         self.assertEqual(self.severities(findings), ["could-not-run"])
 
     def test_a_board_with_no_voltage_but_ground_bounds_nothing(self):
@@ -578,7 +578,8 @@ class EachRuleHasANameTest(unittest.TestCase):
         rails = {"X": {"max_current_a": 1.0}}
         findings = physics_check.check_trace_currents(physics_board.Board([]), rails, 10)
         self.assertTrue(findings, "a rail with a stated current and no copper was passed in silence")
-        self.assertNotEqual(findings[0].severity, "problem")   # it could not measure, it did not fail it
+        self.assertEqual(findings[0].severity, "not-examined")   # P140: it names the rail as missing, it did not fail it
+        self.assertIn("not a net on this board (its nets: none)", findings[0].detail)
 
     def test_capacitor_voltages_with_no_rails_finds_nothing(self):
         self.assertEqual(physics_check.check_capacitor_voltages(physics_board.Board([]), {}), [])
@@ -701,6 +702,30 @@ class CanTheSupplyCarryItTest(unittest.TestCase):
         with_records = physics_check.run(circuit, rules, loads={"SERVO": summed(3.4)})
         self.assertIn("rail-supply", [f.rule for f in with_records])
         self.assertNotIn("rail-supply", [f.rule for f in physics_check.run(circuit, rules)])
+
+
+class ARailOfAnotherBoardIsNamedNotSizedTest(unittest.TestCase):
+    """P140: the RC car's remote and car share one rules file. The remote's nets are GND and V33, so SERVO and TRACTION
+    are no nets of it: each gets one not-examined line, never "carries up to" or "no voltage is stated"."""
+
+    RAILS = {"GND": {}, "V33": {"max_current_a": 0.5, "nominal_volts": 3.3},
+             "SERVO": {"max_current_a": 1.2}, "TRACTION": {"max_current_a": 2.9}}
+
+    def test_the_remote_names_the_car_s_rails_as_not_its_nets(self):
+        remote = [net("GND"), net("V33"), component("R1", "simple_resistor", resistance=10_000), port("R1", "pin1"),
+                  {"type": "cad_component", "source_component_id": "R1", "footprinter_string": "res0603"}]
+        remote += trace("V33", ["R1.pin1"], [0.25])
+        findings = physics_check.run(remote, {"physics": {"rails": self.RAILS}}, loads={})
+        theirs = [f for f in findings if f.subject in ("SERVO", "TRACTION")]
+        self.assertEqual([(f.subject, f.severity) for f in theirs], [("SERVO", "not-examined"), ("TRACTION", "not-examined")])
+        self.assertTrue(all("not a net on this board (its nets: GND, V33)" in f.detail for f in theirs), theirs)
+        self.assertFalse([f for f in findings if "SERVO" in f.detail or "TRACTION" in f.detail], findings)
+
+    def test_the_car_still_checks_both_widths(self):
+        car = [net("GND"), net("SERVO"), net("TRACTION")]
+        car += trace("SERVO", [], [0.44], trace_id="t1") + trace("TRACTION", [], [1.50], trace_id="t2")
+        findings = physics_check.check_trace_currents(physics_board.Board(car), self.RAILS, 10)
+        self.assertEqual([f.subject for f in findings if f.subject in ("SERVO", "TRACTION")], [])
 
 
 class CurrentIsWrittenSoASmallOneIsReadableTest(unittest.TestCase):
