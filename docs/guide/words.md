@@ -42,7 +42,7 @@ yet. The epic [P1152](https://github.com/xmejkal/spark/issues/1688) builds them 
 | relief (P2037) | a breadboard's 3D facts beyond the plain slab: its corners, channel and wells, from the facts of its record. `BreadboardRelief`; `null` when the record holds none | body (a part's 3D body, and the sheet's box) and shape (the viewer's family code) | `breadboard_relief.py` |
 | channel (P2037) | the cut along the middle of a breadboard: `channel_width_mm` below, `channel_mouth_mm` at the face, `channel_depth_mm` | gap (the sheet's painted band) and slot (a cut that takes a key) | the record's `facts` |
 | well (P2037) | a hole drawn with depth: `hole_mouth_mm` at the face, `hole_inside_mm` below it, `hole_funnel_mm` and `hole_depth_mm` | dimple | the record's `facts` |
-| cited, scaled, guess (P2037) | the three kinds of a size in a record's `facts`. Cited: verified, with `cites`. Scaled: not verified, with `cites` and `why_it_matters`: measured on the drawing. Guess: not verified, no `cites` | "measured" (the person's calipers) | `breadboard_relief.not_verified_of` |
+| cited, scaled, guess (P2037) | the three kinds of a size in a record's `facts`. Cited: verified, with `cites`. Scaled: not verified, with `cites` and `why_it_matters`: scaled off the drawing. Guess: not verified, no `cites` | "measured" (the person's calipers) | `breadboard_relief.not_verified_of` |
 
 A kept step's files are "the kept step's records", never "kept files". The P1160 finding's "kept files" (`finding.md:194`)
 means those records. "The way back" also names `Answer.from_result` (`record_kind.py:89`).

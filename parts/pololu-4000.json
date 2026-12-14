@@ -58,7 +58,7 @@
     "channel_mouth_mm": {
       "value": 3.2,
       "verified": false,
-      "source": "https://www.pololu.com/file/0J1701/pololu-400pt-breadboard-dimensions.pdf, measured on the drawing (no number is printed)",
+      "source": "https://www.pololu.com/file/0J1701/pololu-400pt-breadboard-dimensions.pdf, scaled off the drawing (no number is printed)",
       "cites": {
         "document": "pololu-4000-drawing",
         "at": "page 1, the top view: the channel's outer lines"
@@ -69,29 +69,29 @@
     "hole_mouth_mm": {
       "value": 2.1,
       "verified": false,
-      "source": "https://www.pololu.com/file/0J1701/pololu-400pt-breadboard-dimensions.pdf, measured on the drawing (no number is printed)",
+      "source": "https://www.pololu.com/file/0J1701/pololu-400pt-breadboard-dimensions.pdf, scaled off the drawing (no number is printed)",
       "cites": {
         "document": "pololu-4000-drawing",
         "at": "page 1, the top view: a tie point's square"
       },
-      "note": "A tie point's square on the 1:1 drawing, measured on the view; no number is printed.",
+      "note": "A tie point's square on the 1:1 drawing, scaled off the view; no number is printed.",
       "why_it_matters": "how big the holes look at the face of the 3D board"
     },
     "hole_inside_mm": {
       "value": 0.93,
       "verified": false,
-      "source": "https://www.pololu.com/file/0J1701/pololu-400pt-breadboard-dimensions.pdf, measured on the drawing (no number is printed)",
+      "source": "https://www.pololu.com/file/0J1701/pololu-400pt-breadboard-dimensions.pdf, scaled off the drawing (no number is printed)",
       "cites": {
         "document": "pololu-4000-drawing",
         "at": "page 1, the top view: the same square's inner line"
       },
-      "note": "The inner line of the same square, measured on the view; no number is printed.",
+      "note": "The inner line of the same square, scaled off the view; no number is printed.",
       "why_it_matters": "how narrow the hole is below its mouth in the 3D board"
     },
     "corner_radius_mm": {
       "value": 0,
       "verified": false,
-      "source": "https://www.pololu.com/file/0J1701/pololu-400pt-breadboard-dimensions.pdf, measured on the drawing (no number is printed)",
+      "source": "https://www.pololu.com/file/0J1701/pololu-400pt-breadboard-dimensions.pdf, scaled off the drawing (no number is printed)",
       "cites": {
         "document": "pololu-4000-drawing",
         "at": "page 1, the top view and the picture"

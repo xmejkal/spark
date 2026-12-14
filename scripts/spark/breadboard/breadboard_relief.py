@@ -1,7 +1,7 @@
 """
 The breadboard's relief (P2037 #2894, PR 7a-1): the sizes of its channel, its holes and its corners beyond the plain slab, which a
 breadboard's part record holds in `facts`, each as one of three kinds: cited (verified, with `cites`), scaled (not verified, with
-`cites`: measured on the drawing, where no number is printed) or a guess (not verified, no `cites`).
+`cites`: scaled off the drawing, where no number is printed) or a guess (not verified, no `cites`).
 
     relief_problems(part, validation)  ->  the record's one rule, in `part_records.RULES`: [] or the sentences that refuse it
     BreadboardRelief.of(record)        ->  the sizes and the `not_verified` rows, or None for a record with no relief facts
