@@ -1,0 +1,44 @@
+[
+ {
+  "file": "scripts/spark/checks/rules_check.py",
+  "name": "a pull-up above the logic voltage passes (P2115)",
+  "find": "        if io_volts is not None and highest is not None and highest > io_volts:",
+  "replace": "        if io_volts is not None and highest is not None and highest > io_volts + 100:"
+ },
+ {
+  "file": "scripts/spark/checks/rules_check.py",
+  "name": "an input's expected figure is not read, so the XIAO's 5V pad passes unchecked (P2115)",
+  "find": "        highest = max([value for value in (stated.get(\"held\"), stated.get(\"expected\")) if value is not None], default=None)",
+  "replace": "        highest = stated.get(\"held\")"
+ },
+ {
+  "file": "scripts/spark/checks/rules_check.py",
+  "name": "a net with no held voltage is a silent pass (P2115)",
+  "find": "        elif io_volts is None or stated.get(\"held\") is None:",
+  "replace": "        elif io_volts is None:"
+ },
+ {
+  "file": "scripts/spark/checks/rules_check.py",
+  "name": "check_i2c_pullups never compares the voltage (P2115)",
+  "find": "            failures += pull_up_voltages(netlist, line, net_ids, supply_nets, voltages)[0]",
+  "replace": "            pass"
+ },
+ {
+  "file": "scripts/spark/design/power_rails.py",
+  "name": "an input's figure counts as held, so a net only an input states passes (P2115)",
+  "find": "        key = \"held\" if supply.get(\"direction\") == \"out\" else \"expected\"",
+  "replace": "        key = \"held\""
+ },
+ {
+  "file": "scripts/spark/checks/check.py",
+  "name": "check_all passes no voltages, so a 5 V pull-up passes again (P2115)",
+  "find": "        result = rules_check.compare(inputs[\"circuit\"], inputs[\"rules\"], supplies, voltages)",
+  "replace": "        result = rules_check.compare(inputs[\"circuit\"], inputs[\"rules\"], supplies)"
+ },
+ {
+  "file": "scripts/spark/design/power_rails.py",
+  "name": "no figure is marked unverified (P2115)",
+  "find": "        if not stated[\"verified\"]:\n            seen[\"unverified\"].append(",
+  "replace": "        if False:\n            seen[\"unverified\"].append("
+ }
+]

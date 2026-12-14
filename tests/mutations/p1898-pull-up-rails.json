@@ -37,9 +37,9 @@
  },
  {
   "file": "scripts/spark/checks/rules_check.py",
-  "name": "P1898: no supply net is unflagged, so no line says its voltage is unread (test_compare_design test_a_pull_up_to_an_unflagged_supply_is_named_as_unread)",
-  "find": "unflagged = netlist.power_nets(supply_nets) - netlist.power_nets()",
-  "replace": "unflagged = set()"
+  "name": "P1898: a supply net that tscircuit does not flag is no pull-up net, so no line says its voltage is unchecked (test_compare_design test_a_pull_up_to_an_unflagged_supply_with_no_voltage_is_named_as_unchecked; P2115 re-anchored it)",
+  "find": "    power = netlist.power_nets(supply_nets)\n    reached = sorted(",
+  "replace": "    power = netlist.power_nets()\n    reached = sorted("
  },
  {
   "file": "scripts/spark/checks/physics_check.py",
@@ -50,7 +50,7 @@
  {
   "file": "scripts/spark/checks/check.py",
   "name": "P1898: RulesCheck reads no supply nets (test_compare_design ASupplyNetTest test_check_all_times_the_pull_up_and_says_its_voltage_is_unread)",
-  "find": "power_rails.supply_nets(matched_design_in(inputs.get(\"project\"), circuit)[0])",
-  "replace": "()"
+  "find": "supplies = power_rails.supply_nets(design)",
+  "replace": "supplies = ()"
  }
 ]
