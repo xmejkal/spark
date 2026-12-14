@@ -206,7 +206,7 @@ def supply_volts(design):
         key = "held" if supply.get("direction") == "out" else "expected"
         seen[key] = max(stated["value"], seen[key] if seen[key] is not None else stated["value"])
         if not stated["verified"]:
-            seen["unverified"].append("%s.%s: %s" % (component_name(part), supply["pin"], stated["why"]))
+            seen["unverified"].append("%s.%s's %s" % (component_name(part), supply["pin"], stated["why"]))
     return found
 
 

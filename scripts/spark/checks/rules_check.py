@@ -184,7 +184,7 @@ def pull_up_voltages(netlist, line, net_ids, supply_nets, voltages):
         if io_volts is not None and highest is not None and highest > io_volts:
             refusals.append(Failure(
                 "i2c-pullups", line, "pulled up to %s at %g V, above the board's %g V logic, so %g V reaches the pin%s"
-                % (name, highest, io_volts, highest, "" if not stated["unverified"] else " (unverified: %s)" % "; ".join(stated["unverified"])),
+                % (name, highest, io_volts, highest, "" if not stated["unverified"] else " (no record verifies it: %s)" % "; ".join(stated["unverified"])),
                 "move the pull-up to V33, the board's %g V rail" % io_volts))
         elif io_volts is None or stated.get("held") is None:
             unknown.append(name)

@@ -7,7 +7,7 @@
  },
  {
   "file": "scripts/spark/checks/rules_check.py",
-  "name": "an input's expected figure is not read, so the XIAO's 5V pad passes unchecked (P2115)",
+  "name": "an input's expected figure is not read, so the XIAO's 5V pad is unchecked, never refused (P2115)",
   "find": "        highest = max([value for value in (stated.get(\"held\"), stated.get(\"expected\")) if value is not None], default=None)",
   "replace": "        highest = stated.get(\"held\")"
  },
@@ -40,5 +40,23 @@
   "name": "no figure is marked unverified (P2115)",
   "find": "        if not stated[\"verified\"]:\n            seen[\"unverified\"].append(",
   "replace": "        if False:\n            seen[\"unverified\"].append("
+ },
+ {
+  "file": "scripts/spark/checks/rules_check.py",
+  "name": "a board with no logic voltage passes its held nets (P2115)",
+  "find": "        elif io_volts is None or stated.get(\"held\") is None:",
+  "replace": "        elif stated.get(\"held\") is None:"
+ },
+ {
+  "file": "scripts/spark/checks/rules_check.py",
+  "name": "no project still compares, and crashes on no voltages (P2115)",
+  "find": "    if voltages is None:\n        return []\n    netlist = Netlist(circuit)",
+  "replace": "    if False:\n        return []\n    netlist = Netlist(circuit)"
+ },
+ {
+  "file": "scripts/spark/checks/check.py",
+  "name": "a run with no project asks the records anyway, so every pull-up is unchecked (P2115)",
+  "find": "power_rails.supply_volts(design)) if inputs.get(\"project\") else None",
+  "replace": "power_rails.supply_volts(design)) if True else None"
  }
 ]
