@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { findingCode, findingWords } from "../src/envelope";
@@ -6,6 +6,10 @@ import { LookView } from "../src/look_view";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
 import { ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
 import { doc, El } from "./fake_dom";
+
+// a test that fakes the clipboard puts the real navigator back (GLTFLoader reads navigator.userAgent in a later file)
+const realNavigator = (globalThis as any).navigator;
+afterEach(() => void ((globalThis as any).navigator = realNavigator));
 
 const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
 // The answers of `look` through the --web policy, run by spark's own code with a fake mpremote and esptool, never a board (P1692): `no_port` is the real

@@ -355,8 +355,8 @@ export class ThreeBoardRenderer implements Renderer3d {
         material.dispose();
       }
     });
-    this.board = null;
     this.lastView = null;
+    this.board = null;
     this.outline.selectedObjects = [];
     this.size = null;
     this.board3d = null;
