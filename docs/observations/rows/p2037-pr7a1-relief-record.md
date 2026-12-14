@@ -21,5 +21,5 @@ These rows are what the build found where the plan was wrong or silent. This fil
 | 14 | lens NIT: the tests' temp folders leak when a test fails | lens | acted | `scratch(test)` removes each with `addCleanup` |
 | 15 | refuter NIT: "one with only some is refused" in `patterns-and-names.md` | refuter | acted | worded so, and the page keeps its line count |
 | 16 | refuter NIT: zero-size tests for the channel mouth and the hole inside | refuter | acted | added to the zero-size test |
-| 17 | lens NIT: a cited fact with no `cites` | lens | dropped because | it is not this rule's job: the plan's refusals do not list it, and `provenance`'s own checks own a fact's kind |
-| 18 | lens NIT and refuter NIT: the other words rows, and the `data/breadboards.json` `//records` clause | lens, refuter | dropped because | they belong to 7a-2 and 7c, which read the relief |
+| 17 | lens NIT: a cited fact with no `cites` | lens | rejected | dropped because it is not this rule's job: the plan's refusals do not list it, and `provenance`'s own checks own a fact's kind |
+| 18 | lens NIT and refuter NIT: the other words rows, and the `data/breadboards.json` `//records` clause | lens, refuter | rejected | dropped because they belong to 7a-2 and 7c, which read the relief |
