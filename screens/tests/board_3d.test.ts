@@ -72,6 +72,16 @@ describe("the parts' looks (P1889 step 6)", () => {
     expect(looks.board).toBeNull();
   });
 
+  test("P2037 PR 2b-2: a part whose body is stored has the model's look, from the part and not its family: the sha256, the seat and the box", () => {
+    const model = fixture("button-light-model");
+    const part = model.parts!.find((one) => one.id === "board")!;
+    const { sha256, box_mm } = part.body!.model!;
+    expect(part.family).toBeUndefined(); // no family: the family maker's look would be null
+    expect(lookOf(part)).toEqual({ kind: "stored", sha256, seat: { turn_deg: 90, lift_mm: 0 }, box: box_mm });
+    expect(board3dOf(model)!.parts.find((one) => one.id === "board")!.look).toEqual(lookOf(part));
+    expect(lookOf({ ...part, body: { made_by: "stored", declines: [] } })).toBeNull(); // a stored body without its model or seat lies flat, never a throw
+  });
+
   test("P2037: a part whose body the core gave no maker lies flat, even with a full family; the core's sizes rules are test_part_bodies'", () => {
     const flat = { made_by: null, declines: [{ maker: "family", reason: "its family gives no verified height_mm", missing: ["height_mm"] }] };
     for (const id of ["LedRed5mm", "R1", "TactileButton"]) {
