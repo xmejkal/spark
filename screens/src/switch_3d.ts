@@ -124,6 +124,7 @@ export function wireSwitch3d(parts: Switch3d, scene: Scene, preview: Preview | n
     follow();
   };
   const deep = async (): Promise<void> => {
+    if (board) board = board3dOf(scene); // a failure of the last show is not this one's: the viewer asks for the model again
     press(parts, true);
     parts.body.setAttribute("data-view3d", "on");
     switched();

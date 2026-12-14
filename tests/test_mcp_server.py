@@ -413,11 +413,11 @@ class SparkSideTest(ScratchStore):
         self.assertEqual(held.group(1), policy.YES_TO_KEY)
 
     def test_the_app_s_list_of_runs_is_the_reads_it_has_and_the_app_writable_list(self):
-        """P1577: screens/src/app.ts holds APP_RUNS, the App's own refusal before the bridge; it is the two reads and APP_WRITES."""
+        """P1577: screens/src/app.ts holds APP_RUNS, the App's own refusal before the bridge; it is the two reads, the kept model's base64 tool (P2037 PR 2b-2) and APP_WRITES."""
         source = (ROOT / "screens" / "src" / "app.ts").read_text()
         held = re.search(r"APP_RUNS\s*=\s*\[([^\]]*)\]", source)
         self.assertIsNotNone(held)
-        self.assertEqual(sorted(re.findall(r'"([^"]+)"', held.group(1))), sorted(["edit-layout-preview", "show-layout", *calls.APP_WRITES]))
+        self.assertEqual(sorted(re.findall(r'"([^"]+)"', held.group(1))), sorted(["edit-layout-preview", "show-layout", calls.BASE64_TOOL, *calls.APP_WRITES]))
 
     def test_the_build_is_listed_on_the_web_with_its_stages_not_tried_and_stdio_has_none(self):
         """P1700 PR 2 step 6: `spark/stages`, the rows of a build that has not begun, is the page's first frame."""

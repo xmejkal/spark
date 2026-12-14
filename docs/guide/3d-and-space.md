@@ -72,7 +72,7 @@ Every seam and setting name here is proposed, from a discovery or a pre-analysis
   no height, so the height is asked.
 - Job 1 in code (P2037): `breadboard/part_bodies.py` holds the chain of `StoredBodyMaker` (a kept model of the part's record: its facts and seat, PR 2b-1) and `FamilyBodyMaker`, the body of a
   part's family from its verified sizes. The scene writes its answer as `parts[].body` and the flat parts' words as
-  `body_notes`; a screen that does not show a stored body lies it flat and `flat_note` names it. The `--web` page loads the model late (PR 2b-2, `show-model-base64`): the part lies flat in the plate until it arrives, and stays flat, named in `flat_note`, if it does not (Claude Desktop's App does not run that tool). `box` comes in P2037's PR 6. v0.12 has no setting.
+  `body_notes`; a screen that does not show a stored body lies it flat and `flat_note` names it. The `--web` page loads the model late (PR 2b-2, `show-model-base64`): the part lies flat in the plate until it arrives, and stays flat, named in `flat_note`, if it does not (Claude Desktop's host has no such tool and refuses the call). `box` comes in P2037's PR 6. v0.12 has no setting.
 - A project that adds a `models` block to its board record builds again (`check_spine.py requirements.json --keep .`) before `show-layout` reads it: the record's fingerprint is part of the build, and the refusal says so.
 - A kept model in code (P2037 PR 2a): `sourcing/kept_model.py` checks a board's `models.rough` (a binary glTF in the store, its seat against
   the record's outline) and `parts.py --show-model` prints its facts and, with `--write-model FILE`, writes the file. The scene does not use it yet.

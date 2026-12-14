@@ -96,7 +96,7 @@ export function button(s: Lengths): Group {
   return g;
 }
 
-const middle = (pins: [number, number][]): [number, number] => [
+export const middle = (pins: [number, number][]): [number, number] => [
   pins.reduce((sum, p) => sum + p[0], 0) / pins.length,
   pins.reduce((sum, p) => sum + p[1], 0) / pins.length,
 ];

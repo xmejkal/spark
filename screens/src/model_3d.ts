@@ -3,6 +3,7 @@
 import { Mesh, type Object3D } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { Board3d, Part3d } from "./board_3d";
+import { middle } from "./part_shapes_3d";
 import type { OperationRunner } from "./operation_runner";
 import type { Seat } from "./scene";
 
@@ -34,7 +35,7 @@ export function arrived(now: { board: unknown; shaped: string[]; board3d: Board3
 // The model on the board: in mm, its origin on the pins' middle (the seat's `centre`), turned by the seat (`turn_deg` is how the core turns it
 // about the board's up axis, and three's positive turn is the other way), and lifted by its lift above the face.
 export function placeModel(object: Object3D, pins: [number, number][], seat: Seat): Object3D {
-  const [x, z] = [0, 1].map((axis) => pins.reduce((sum, pin) => sum + pin[axis], 0) / pins.length);
+  const [x, z] = middle(pins);
   object.scale.setScalar(MM_PER_M);
   object.position.set(x, seat.lift_mm, z);
   object.rotation.y = (-seat.turn_deg * Math.PI) / 180;

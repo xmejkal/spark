@@ -76,5 +76,23 @@
   "name": "P2037 PR 2b-2: 43 a failed model keeps its look (switch_3d.test: flat_note names it)",
   "find": "part.id === id ? { ...part, look: null } : part",
   "replace": "part.id === id ? part : part"
+ },
+ {
+  "file": "screens/src/screen.ts",
+  "name": "P2037 PR 2b-2: 48 the --web page's project \"\" gets no loader (screen.test: modelsOf(\"\") has one)",
+  "find": "typeof project !== \"string\"",
+  "replace": "!project"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P2037 PR 2b-2: 49 a failure of one show sticks in the next (switch_3d.test: fail, 2D, 3D with a good load names nothing)",
+  "find": "if (board) board = board3dOf(scene);",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/model_3d.ts",
+  "name": "P2037 PR 2b-2: 50 the pins' middle is the first pin (model_3d.test: the origin is the pins' middle)",
+  "find": "const [x, z] = middle(pins);",
+  "replace": "const [x, z] = pins[0];"
  }
 ]

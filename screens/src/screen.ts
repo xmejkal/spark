@@ -32,9 +32,10 @@ let webgl2: boolean | null = null;
 // P2037 PR 2b-2: the loader of the kept models of this host's project: only a host that can run a tool has it, and a host that does not run `show-model-base64`
 // (Claude Desktop's App) gives no model, so the part lies flat. One per runner and project, so a redraw asks the host for no file twice.
 let models: { runner: OperationRunner; project: string; load: ModelLoad } | null = null;
-const modelsOf = (host: Host): ModelLoad | undefined => {
+// The project is "" on the `--web` page (the server fills in its one project), so only a missing project (a host with no project to give) gives no loader.
+export const modelsOf = (host: Host): ModelLoad | undefined => {
   const project = host.drag?.project();
-  if (!host.runner?.available() || !project) return undefined;
+  if (!host.runner?.available() || typeof project !== "string") return undefined;
   if (models?.runner !== host.runner || models.project !== project) models = { runner: host.runner, project, load: modelOf(host.runner, project) };
   return models.load;
 };
