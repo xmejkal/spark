@@ -100,7 +100,7 @@ class StoredBodyMaker(PartBodyMaker):
         facts = found[0]
         seat = facts["seat"]
         turn = (request.part["turn"] + part_shape.frame_turn(request.record) + kept_model.MODEL_TURN[seat["usb_end"]]) % 360
-        model = {"sha256": facts["sha256"], "bytes": facts["bytes"], "triangles": facts["triangles"], "box_mm": seat["box_mm"]}
+        model = {"part_id": request.record["id"], "sha256": facts["sha256"], "bytes": facts["bytes"], "triangles": facts["triangles"], "box_mm": seat["box_mm"]}
         return PartBody(self.NAME, model, {"turn_deg": turn, "lift_mm": 0}, facts["not_verified"])
 
 

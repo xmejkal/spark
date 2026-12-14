@@ -126,7 +126,7 @@ edits (each part edit of .spark/layout-edits.json with kept), history (the count
 {"part": ID}, {"join": STEP} or null; with --holes all, a hole under a body is
 {"part": ID, "body": true}. When the plan stops, holes, parts and joins are null. Each breadboard part holds body,
 {made_by, declines: [{maker, reason, missing}]}: the maker of its 3D body, or null when it lies flat, and why each maker declined; a stored body
-also holds model {sha256, bytes, triangles, box_mm}, seat {turn_deg, lift_mm} and not_verified [{name, words, value, origin}]. flat_note is the words
+also holds model {part_id, sha256, bytes, triangles, box_mm} (part_id is the record that keeps the file, the id that show-model takes), seat {turn_deg, lift_mm} and not_verified [{name, words, value, origin}]. flat_note is the words
 for a part whose body the core made but a screen did not load (never a path or the file).
 
 After you move a part in Wokwi and before the next build, this shows the moved part, as the next build will draw it.
