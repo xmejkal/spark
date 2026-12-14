@@ -72,8 +72,9 @@ class RefusedInputError(Exception):
 def read_inputs(path, project, board_id=None):
     """
     The design at `path` and its pin assignments, or `RefusedInputError`: a fault in the requirements first, then pins that
-    cannot be placed, then a board record that cannot give a footprint. A fault in the requirements is said before a gap in
-    the board record, because a person who fixed the board would meet the typo next (P407). Prints nothing.
+    cannot be placed or whose names the pin map cannot hold, then a board record that cannot give a footprint. A fault in
+    the requirements is said before a gap in the board record, because a person who fixed the board would meet the typo
+    next (P407). Prints nothing.
     """
     try:
         design = loader.load(path, project, board_id)
@@ -81,6 +82,7 @@ def read_inputs(path, project, board_id=None):
         # The signals are the loader's — derived once, named per instance — so `assign_pins.py`
         # and this file cannot disagree about which signals a design has.
         assignments, _ = pin_assigner.assign(board, design.signals)
+        pin_assigner.pin_module_of_design(design, assignments, design.path.name)  # a name the pin map refuses stops the build (P2129)
     except (loader.DesignError, pin_assigner.ImpossibleError) as broken:
         # Everything wrong with the INPUT is could-not-run: the file was never a design. Reading
         # it used to happen above this `try`, and a malformed file was a traceback with exit 1 —

@@ -1190,7 +1190,7 @@ class TheBoardsOwnDisplayAndLabelledButtonsTest(unittest.TestCase):
                 assignments, _ = pin_assigner.assign(board(), [{"name": taken, "needs": []}])
                 with self.assertRaises(pin_assigner.ImpossibleError) as caught:
                     pin_assigner.pin_module(self.record(), assignments, "r.json")
-                self.assertEqual(str(caught.exception), "%s is a name pins.py gives a signal and the board's own %s: rename the signal"
+                self.assertEqual(str(caught.exception), "%s is a name pins.py gives a signal and the board's own %s: rename the signal, or the part whose name gives it"
                                  % (taken, "display" if "DISPLAY" in taken else "button"))
 
     def test_a_fact_may_not_take_the_name_of_the_pull_up_line_of_a_signal(self):
@@ -1353,8 +1353,6 @@ class TheAssignPinsOperationTest(unittest.TestCase):
                  "bus_line_not_on_board": [{"name": "SDA", "bus": "i2c"}], "unknown_need": [{"name": "A", "needs": ["teleport"]}],
                  "no_such_pin": [{"name": "A", "pin": "D99"}], "named_pin_unsuitable": [{"name": "BTN_BOOT", "pin": "D9"}],
                  "pin_taken": [{"name": "A", "pin": "D13"}, {"name": "B", "pin": "D13"}], "no_pin_left": wake,
-                 # pin_module and onboard_lines raise it, so only `assign_pins.py --emit-pins` and `--keep`'s pin map reach it:
-                 # the build's own `assign` places the signal, and a requirements file cannot spell a name Python rejects
                  "signal_name_unusable": [{"name": "ONBOARD_LED"}]}
         for wanted, signals in cases.items():
             with self.subTest(code=wanted):
@@ -1366,25 +1364,19 @@ class TheAssignPinsOperationTest(unittest.TestCase):
                     (root / "boards" / "firebeetle2-esp32s3.json").write_text(json.dumps(record))
                 was = os.getcwd()
                 os.chdir(root)
-                emit = ["--emit-pins", "pins.py"] if wanted == "signal_name_unusable" else []
                 try:
                     exits, spine = [], io.StringIO()
                     with mock.patch.dict(os.environ, {"SPARK_HOME": str(root / "home")}):
-                        for main, argv, out in ((assign_pins.main, emit, io.StringIO()), (emit_board.main, [], io.StringIO()),
+                        for main, argv, out in ((assign_pins.main, [], io.StringIO()), (emit_board.main, [], io.StringIO()),
                                                 (check_spine.main, ["--json"], spine)):
                             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
                                 exits.append(main(["requirements.json"] + argv))
                 finally:
                     os.chdir(was)
                 schematic = next(stage for stage in json.loads(spine.getvalue())["stages"] if stage["name"] == "schematic")
-                if wanted == "signal_name_unusable":
-                    # the build's own `assign` does not raise it: this fixture's exit 1 comes from other stages, and a design that
-                    # otherwise builds exits 0 with no pins.py, the bug P2129 #3019 fixes (the PR 2 refuter's run)
-                    self.assertEqual((exits[:2], schematic["status"]), ([1, 0], "ok"))
-                else:
-                    self.assertEqual((exits, schematic["status"], schematic["code"]), ([1, 1, 1], "problems", wanted))
+                self.assertEqual((exits, schematic["status"], schematic["code"]), ([1, 1, 1], "problems", wanted))
                 envelope = json.loads(TheDocumentedInvocationTest._main(
-                    ["requirements.json", "--json"] + emit, root)[1])
+                    ["requirements.json", "--json"], root)[1])
                 self.assertEqual([item["code"] for item in envelope["problems"]], [wanted])
 
     def test_a_pin_map_that_cannot_be_written_is_a_coded_refusal_naming_the_file(self):
