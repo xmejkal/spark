@@ -1,0 +1,98 @@
+[
+ {
+  "file": "scripts/spark/feedback/feedback_note.py",
+  "name": "P2135: the id hashes the words alone (test_feedback: another capture or picture makes two notes)",
+  "find": "for part in (text.encode(\"utf-8\"), capture.canonical().encode(\"utf-8\"), picture or b\"\"):",
+  "replace": "for part in (text.encode(\"utf-8\"),):"
+ },
+ {
+  "file": "scripts/spark/feedback/feedback_store.py",
+  "name": "P2135: the check for a kept id is gone, so copytree merges into the old note (test_feedback: twice in one second)",
+  "find": "if self.folder(note.id).exists():",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/feedback/feedback_note.py",
+  "name": "P2135: the PNG signature check is gone (test_feedback: a bad picture keeps the words)",
+  "find": "if not data.startswith(PNG_SIGNATURE):",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/feedback/feedback_note.py",
+  "name": "P2135: the picture cap is doubled (test_feedback: a picture over 2 MB is not kept)",
+  "find": "PICTURE_MAX_BYTES = 2 * 1024 * 1024",
+  "replace": "PICTURE_MAX_BYTES = 4 * 1024 * 1024"
+ },
+ {
+  "file": "scripts/spark/feedback/add_feedback.py",
+  "name": "P2135: a bad picture refuses the note and loses the words (test_feedback: picture_not_kept exits 1 with the note kept)",
+  "find": "kept = None if why else given",
+  "replace": "kept = None if why else given\n        if why:\n            raise SparkError(\"%s\", why, code=feedback_codes.PICTURE_NOT_KEPT)"
+ },
+ {
+  "file": "scripts/spark/feedback/add_feedback.py",
+  "name": "P2135: two pictures are taken (test_feedback: two pictures are refused)",
+  "find": "if picture is not None and screen.picture is not None:",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/feedback/feedback_note.py",
+  "name": "P2135: a state key off STATE_KEYS passes (test_feedback: a state key is refused)",
+  "find": "if state is not None and (not isinstance(state, dict) or set(state) - set(STATE_KEYS)):",
+  "replace": "if state is not None and not isinstance(state, dict):"
+ },
+ {
+  "file": "scripts/spark/feedback/feedback_note.py",
+  "name": "P2135: a mark kind off MARK_KINDS passes (test_feedback: a mark kind is refused)",
+  "find": "if mark.get(\"kind\") not in MARK_KINDS:",
+  "replace": "if mark.get(\"kind\") is None:"
+ },
+ {
+  "file": "scripts/spark/feedback/add_feedback.py",
+  "name": "P2135: made loses its zone (test_feedback: made carries its zone)",
+  "find": "zone_time.stamp(moment)",
+  "replace": "moment.replace(tzinfo=None).isoformat(timespec=\"seconds\")"
+ },
+ {
+  "file": "scripts/spark/core/spark_version.py",
+  "name": "P2135: the commit is an empty string after a git failure (test_feedback: a git that fails gives no commit)",
+  "find": "if done.returncode == 0 else None",
+  "replace": "if done.returncode == 0 else \"\""
+ },
+ {
+  "file": "scripts/spark/feedback/list_feedback.py",
+  "name": "P2135: list shows the closed notes by default (test_feedback: the open notes only, --all adds the closed)",
+  "find": "notes = [note for note in notes if all_notes or not note.closed]",
+  "replace": "notes = [note for note in notes if True]"
+ },
+ {
+  "file": "scripts/spark/feedback/feedback_store.py",
+  "name": "P2135: list gives the oldest note first (test_feedback: newest first)",
+  "find": "store.PLAIN.fullmatch(found.name)), reverse=True)",
+  "replace": "store.PLAIN.fullmatch(found.name)))"
+ },
+ {
+  "file": "scripts/spark/feedback/list_feedback.py",
+  "name": "P2135: a broken note is skipped in silence (test_feedback: one finding and the rest listed)",
+  "find": "findings.append(Finding.of(COULD_NOT_RUN, each,",
+  "replace": "len(Finding.of(COULD_NOT_RUN, each,"
+ },
+ {
+  "file": "scripts/spark/feedback/feedback_store.py",
+  "name": "P2135: a second close is taken over the first (test_feedback: a second close is refused and changes nothing)",
+  "find": "if note.closed is not None:",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/records/store.py",
+  "name": "P2135: feedback leaves store.PRIVATE, so a store in git is not refused (test_feedback, test_storage)",
+  "find": "\"launcher\", \"board-shelf\", \"passage-index\", \"feedback\")",
+  "replace": "\"launcher\", \"board-shelf\", \"passage-index\")"
+ },
+ {
+  "file": "scripts/spark/core/spark_version.py",
+  "name": "P2135: version() reads a wrong key of plugin.json (test_feedback, test_deploy_gate: the version is plugin.json's)",
+  "find": "[\"version\"]",
+  "replace": "[\"name\"]"
+ }
+]
