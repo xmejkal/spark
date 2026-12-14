@@ -197,7 +197,7 @@ caught 3 (`tools/mutate.py --ledger` counts it).
 
 *The roadmap on the Miro board, updated 2026-12-01: the MVP now, one core in progress, LangGraph in build, RAG left.*
 
-spark is at version 0.9.0, an MVP that is not launched. Measured on 2026-12-01 with `git`, `gh` and the code:
+Spark was at version 0.9.0, an MVP that was not launched. Measured on 2026-12-01 with `git`, `gh` and the code:
 
 | fact | count | how it was counted |
 | --- | --- | --- |

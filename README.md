@@ -22,7 +22,7 @@ It is for a hobbyist with an ESP32 dev board, not for chip-down boards made in v
 
 ## Where it stands
 
-v0.9.0 is an MVP that is not launched. On 2026-12-01, 69 days after the first commit, the repository held 698 merged
+On 2026-12-01, spark was at v0.9.0, an MVP that was not launched. That day, 69 days after the first commit, the repository held 698 merged
 pull requests, 1,454 issues (746 open), 58 Operations in the catalogue, 8,266 Python test functions and 5,946
 mutation rows ([how each was counted](docs/guide/how-spark-is-made.md#where-it-stands-in-numbers)). Each journey step's
 status and the date of its proof are in [What works today](#what-works-today).
