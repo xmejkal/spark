@@ -46,7 +46,7 @@ class FakeTimers implements Timers {
   tick() { this.fn?.(); }
 }
 
-const WORDS = { refused: "Not passed on.", buildStopped: "Stopped.", buildWorking: "Building {seconds} s", buildBuilt: "Built", buildFailed: "Build failed", buildRun: "Build", buildAgain: "Again", buildCameBack: "A build is running. This page came back to it: it started at {time} ({zone}), {n} s ago.", buildLastEnded: "The last build ended at {time} ({zone}). spark keeps it only until it restarts.", buildBoard: "Board", cancel: "Cancel", yesSays: "{effects}: {project}" };
+const WORDS = { refused: "Not passed on.", buildStopped: "Stopped.", buildWorking: "Building {seconds} s", buildBuilt: "Built", buildFailed: "Build failed", buildRun: "Build", yes: "Yes, run it", buildAgain: "Again", buildCameBack: "A build is running. This page came back to it: it started at {time} ({zone}), {n} s ago.", buildLastEnded: "The last build ended at {time} ({zone}). spark keeps it only until it restarts.", buildBoard: "Board", cancel: "Cancel", yesSays: "{effects}: {project}" };
 const ok = (data: Record<string, unknown>, more: Record<string, unknown> = {}): RunResult => ({ ok: true, structured: { op: "build-board", status: "ok", data, next: [], ...more }, text: "" });
 
 class Gate implements OperationRunner {
@@ -707,4 +707,13 @@ test("a build that kept only routine files draws no list on the maker page (P185
   p.root.find("build-run")[0].click();
   await settle();
   expect(p.root.find("kept").length).toBe(0);
+});
+
+test("P1980: while the build asks, its button says the yes card's word, not Build the board; the first press says Build", async () => {
+  const p = page(() => "wait");
+  p.screen.open("build-board");
+  expect(p.root.find("build-run")[0].textContent).toBe("Build");
+  await p.screen.submit({});
+  expect(p.screen.state?.stage).toBe("yes");
+  expect(p.root.find("build-run")[0].textContent).toBe("Yes, run it");
 });
