@@ -7,14 +7,14 @@ Part of the [guide for AI agents](../agents.md).
 Read every `results[].status`, not only the top one, and every `unchecked` list. A run can answer `"status": "ok"`
 and exit 0 while some of its five checks were never asked ([what exit 0 means](json.md#what-exit-0-means)). Until
 [P117](https://github.com/xmejkal/spark/issues/51), an empty folder did so. Now `check_all.py` refuses a folder that
-gives the checks nothing:
+gives the checks nothing. In an empty folder:
 
 <!-- runs: exit 2 -->
 ```sh
 python3 "$CLAUDE_PLUGIN_ROOT/scripts/check_all.py" --project . --json
 ```
 
-<!-- output: run 2026-12-14, in an empty folder -->
+<!-- output: run 2026-12-14, spark 0.9.0 -->
 ```text
 {
   "tool": "check_all",
