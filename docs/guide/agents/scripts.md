@@ -64,12 +64,8 @@ spark keeps the person's drawer, catalog, tools list and projects list in their 
 ([how it works](../how-it-works.md#your-store) says where); `SPARK_HOME` overrides it. When you check someone else's
 project, use a scratch `SPARK_HOME`.
 
-Every `parts.py` operation that writes holds the store's lock from its plan to its last byte (`store.locked()`), so two
-writes at once take turns instead of each writing what the other never read. The lock is on the store's own folder and
-is no file, so `TMPDIR` does not change it ([P922](https://github.com/xmejkal/spark/issues/1305)). The drawer, its
-imports, the shelf, the projects list and the history are the places only the person should see (`PRIVATE` in
-`scripts/spark/records/store.py`): spark writes them 0600 in folders 0700 and never inside a git work tree, and you
-never put them into a URL, a web search, a research agent's prompt or a commit.
+Every `parts.py` operation that writes holds the store's lock from its plan to its last byte (`store.locked()`), so two writes at once take turns instead of each writing what the other never read. The lock is on the store's own folder and is no file, so `TMPDIR` does not change it ([P922](https://github.com/xmejkal/spark/issues/1305)).
+The drawer, its imports, the shelf, the projects list, the history and the feedback notes are the places only the person should see (`PRIVATE` in `scripts/spark/records/store.py`): spark writes them 0600 in folders 0700 and never inside a git work tree, and you never put them into a URL, a web search, a research agent's prompt or a commit.
 
 A scratch store hides three things, so tell the person:
 
@@ -190,6 +186,7 @@ Run a short piece of code on the running board inside a grant, say whether the b
 These write:
 
 - `flash_image.py`: the image file named by `-o`, and its folder when it is missing. It touches no board.
+- `feedback.py add` and `feedback.py close`: one feedback note in the store, `<store>/feedback/<id>/`, private ([feedback.md](feedback.md)). They write no project.
 - `init_project.py`: four project files, three files that AI tools read, plus the store's projects list. With `--board`, it says when `requirements.json` names another board than the selection, whose board stays the project's ([P1024](https://github.com/xmejkal/spark/issues/1498)). With or without `--board`, it refuses a boards/active.json that cannot be opened, is a folder or is a dangling link: exit 2, nothing written ([P1099](https://github.com/xmejkal/spark/issues/1617)). With `--answers`, a brief that git holds as it is, on a branch, changes in one commit, and `git revert --no-edit <sha>` takes it back, newest first ([the brief step](needs-basis.md#the-brief-step-and-the-way-back)). The brief's `name` ([P1616](https://github.com/xmejkal/spark/issues/2293)) is what the person calls the project: give it in `--answers`, or run `--ask-name`, which with no name in the brief or in `--answers` exits 2 with `needs_reply` on `project.name` and writes the question to `.spark/research-replies.json`; fill its `value` and run `next[0]` (`--replies <file>`), and the reply is written as the name. Never invent a name. A plain run asks nothing and a dry run neither. It is the Operation `init-project` (P1419): `--json` prints its envelope, and `--dry-run` writes nothing, not the projects list either, names in `data.would_write` the files a run writes and in `next` that run, which waits for the person's yes.
 - `flow.py run-request`: it deletes `.spark/page-request.json` and runs the step the page asked for there, a pick or several picks in one run, the parts list or the build, which writes what its offer's effect says, only when spark can run it now and the page was read at the project's fingerprint now; else it runs nothing and says why ([a page request](flow.md#a-page-request), P829). Exit 0 the step ran ok, 1 it ran with problems, 2 nothing ran or the step could not run.
 - `breadboard.py`: `breadboard.md` beside the requirements file, or `--out`, new each time. It reads the drawer for what

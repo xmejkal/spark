@@ -100,7 +100,7 @@ Each finding of `check_physics` and `check_footprints` carries one: `problem`, `
 An **assumption** is a fact an answer rests on that nobody has checked: an open fact of a part (`--unverified`), or a
 CONFLICT whose arithmetic uses one (`--show`, which prints it with a `?`). It never changes the outcome, so it is listed
 for whoever acts on the answer, with what would settle it. A **note** is said and never fails, like a pick's "maybe
-owned — check the drawer first". Both are keys of `parts.py`'s envelope (P124).
+owned — check the drawer first". Both are keys of `parts.py`'s envelope (P124). A feedback note (`feedback.py`, P2135) is another thing: the person's words to the team.
 
 **The failure behind them:** `parts.py --show l9110s-module --json` answered a clean `ok` while its text printed two
 CONFLICT lines, so an agent acting on the JSON, as the guide told it to, missed both.
