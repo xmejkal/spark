@@ -177,8 +177,12 @@ class BreadboardSurfaceKind(SurfaceKind):
         (C2)."""
         return [{"subject": named.subject, "code": named.code, "sentence": named.line} for named in plan.not_kept]
 
-    def rebuild_notes(self):
-        """The sheet's files are drawn by the next build, not by show-layout."""
+    def rebuild_notes(self, project):
+        """The sheet's files are drawn by the next build, not by show-layout. With a kept sheet it is the sheet's own rule (`stale`): a note
+        and the build while it differs, nothing when it is current. With none kept, the build is what draws it (NOT_REBUILT)."""
+        if (Path(project) / sheet.SHEET).is_file():
+            stale, _ = self.stale(project)
+            return Rebuild(stale, REBUILD_HEADLINE if stale else "")
         return Rebuild([{"subject": "breadboard.md", "sentence": NOT_REBUILT}], REBUILD_HEADLINE)
 
     def stale(self, project):

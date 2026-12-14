@@ -697,10 +697,11 @@ class TheEditOnAPerfboardTest(unittest.TestCase):
         self.assertNotIn("the next build draws the sheet", out)
 
     def test_the_breadboard_keeps_its_rebuild_note_and_build_step(self):
-        kind = SURFACE_KINDS["breadboard"]()
-        self.assertEqual([note["subject"] for note in kind.rebuild_notes().notes], ["breadboard.md"])
-        self.assertEqual(kind.rebuild_notes().headline, ", the next build draws the sheet")
-        self.assertEqual(PerfboardSurfaceKind().rebuild_notes(), ([], ""))
+        kind, no_sheet = SURFACE_KINDS["breadboard"](), Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, no_sheet, True)
+        self.assertEqual([note["subject"] for note in kind.rebuild_notes(no_sheet).notes], ["breadboard.md"])
+        self.assertEqual(kind.rebuild_notes(no_sheet).headline, ", the next build draws the sheet")
+        self.assertEqual(PerfboardSurfaceKind().rebuild_notes(no_sheet), ([], ""))
 
     def test_a_pad_a_kept_part_holds_is_refused_by_the_place_check_and_nothing_is_written(self):
         project = project_with_a_perfboard({"perfboard": SurfaceEdits("perfboard", RECORD_ID, (PartEdit("TactileButton", "1.l", "k20", 0),))})
