@@ -34,8 +34,15 @@ HALF_BOARD = (("channel_width_mm", 2.2, "cited"), ("channel_depth_mm", 3.0, "cit
 RELIEF_NAMES = [name for name, _, _ in HALF_BOARD]
 
 
-def in_store():
-    return mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()})
+def scratch(test):
+    """A temp folder that the test removes at its end, even when it fails."""
+    folder = tempfile.mkdtemp()
+    test.addCleanup(shutil.rmtree, folder, True)
+    return folder
+
+
+def in_store(test):
+    return mock.patch.dict(os.environ, {"SPARK_HOME": scratch(test)})
 
 
 def half_board():
@@ -73,9 +80,9 @@ class TheHalfBoardTest(unittest.TestCase):
 
     def test_the_relief_reads_the_values(self):
         relief = breadboard_relief.BreadboardRelief.of(half_board())
-        self.assertEqual(relief[:8], (2.2, 3.0, 3.2, 2.1, 0.93, 0.4, 3.0, 0))
+        self.assertEqual(relief[:8], (2.2, 3.0, 3.2, 2.1, 0.93, 0, 3.0, 0.4))
         self.assertEqual(relief._fields[:8], ("channel_width_mm", "channel_depth_mm", "channel_mouth_mm", "hole_mouth_mm",
-                                              "hole_inside_mm", "hole_funnel_mm", "hole_depth_mm", "corner_radius_mm"))
+                                              "hole_inside_mm", "corner_radius_mm", "hole_depth_mm", "hole_funnel_mm"))
 
     def test_not_verified_holds_a_row_for_each_scaled_or_guessed_fact_in_record_order(self):
         rows = breadboard_relief.BreadboardRelief.of(half_board()).not_verified
@@ -97,7 +104,7 @@ class TheHalfBoardTest(unittest.TestCase):
         self.assertEqual(len(rows), 6)
 
     def test_the_record_check_stays_clean_and_finds_the_cited_document(self):
-        with in_store():
+        with in_store(self):
             self.assertEqual(part_records.validate(half_board(), RECORD), [])
             record = half_board()
             record["facts"]["corner_radius_mm"]["cites"]["document"] = "no-such-document"
@@ -106,7 +113,7 @@ class TheHalfBoardTest(unittest.TestCase):
     def test_a_scaled_fact_with_no_why_is_refused_by_the_record_check(self):
         record = half_board()
         del record["facts"]["channel_mouth_mm"]["why_it_matters"]
-        with in_store():
+        with in_store(self):
             self.assertTrue([p for p in part_records.validate(record, RECORD) if "channel_mouth_mm" in p and "why_it_matters" in p])
 
 
@@ -140,24 +147,22 @@ class SomeFactsTest(unittest.TestCase):
     def test_a_projects_copy_with_some_stops_the_plan_with_surface_record_broken(self):
         record = half_board()
         del record["facts"]["hole_funnel_mm"]
-        folder = Path(tempfile.mkdtemp()) / "made-up-test-board"
+        folder = Path(scratch(self)) / "made-up-test-board"
         (folder / "parts").mkdir(parents=True)
         (folder / "parts" / "pololu-4000.json").write_text(json.dumps(record))
-        with in_store(), self.assertRaises(SparkError) as refused:
+        with in_store(self), self.assertRaises(SparkError) as refused:
             planned_layout.record_of("wokwi-breadboard-half", folder)
         self.assertEqual(refused.exception.code, "surface_record_broken")
         self.assertIn("hole_funnel_mm", str(refused.exception) + str(refused.exception.fix))
-        shutil.rmtree(folder.parent)
 
     def test_a_projects_copy_with_none_loads_and_draws_no_relief(self):
         record = half_board()
         record["facts"] = {}
-        folder = Path(tempfile.mkdtemp()) / "made-up-test-board"
+        folder = Path(scratch(self)) / "made-up-test-board"
         (folder / "parts").mkdir(parents=True)
         (folder / "parts" / "pololu-4000.json").write_text(json.dumps(record))
-        with in_store():
+        with in_store(self):
             self.assertEqual(planned_layout.record_of("wokwi-breadboard-half", folder).id, "pololu-4000")
-        shutil.rmtree(folder.parent)
 
 
 class TheRuleTest(unittest.TestCase):
@@ -201,15 +206,27 @@ class TheRuleTest(unittest.TestCase):
                     self.assertTrue(refused_with(**{name: bad}))
 
     def test_a_size_of_0_or_less_is_refused_but_the_corner_and_the_funnel_take_0(self):
-        for name in ("channel_width_mm", "channel_depth_mm", "hole_mouth_mm", "hole_depth_mm"):
+        for name in ("channel_width_mm", "channel_depth_mm", "channel_mouth_mm", "hole_mouth_mm", "hole_inside_mm", "hole_depth_mm"):
             with self.subTest(name):
                 self.assertTrue(refused_with(**{name: 0}))
         self.assertEqual(refused_with(hole_funnel_mm=0), [])
 
-    def test_a_record_with_no_thickness_is_refused_for_its_depths(self):
-        record = half_board()
-        del record["physical"]
-        self.assertTrue([p for p in breadboard_relief.relief_problems(record, None) if "thickness" in p])
+    def test_a_hole_mouth_not_narrower_than_the_pitch_is_refused(self):
+        self.assertTrue(refused_with(hole_mouth_mm=2.6))
+        self.assertTrue(refused_with(hole_mouth_mm=2.54))
+        self.assertEqual(refused_with(hole_mouth_mm=2.1), [])
+
+    def test_a_record_with_no_thickness_or_no_body_number_says_so(self):
+        for where, key in (("physical", None), ("body_mm", None), ("body_mm", "width")):
+            record = half_board()
+            if key is None:
+                del record[where]
+            else:
+                record[where][key] = "wide"
+            with self.subTest(where=where, key=key):
+                problems = breadboard_relief.relief_problems(record, None)
+                self.assertEqual(len(problems), 1)
+                self.assertIn("physical.thickness_mm and body_mm to hold numbers", problems[0])
 
 
 if __name__ == "__main__":

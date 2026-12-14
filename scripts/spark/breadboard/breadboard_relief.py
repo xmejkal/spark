@@ -20,6 +20,8 @@ RELIEF_FACTS = {"channel_width_mm": "channel width", "channel_depth_mm": "channe
                 "hole_depth_mm": "hole depth", "hole_funnel_mm": "funnel"}
 #: A size may be 0 for these two (square corners, no funnel); the others are above 0.
 MAY_BE_0 = ("corner_radius_mm", "hole_funnel_mm")
+#: The holes' pitch in mm. The record holds none (no pitch fact in `pololu-4000.json`), so it is the standard 2.54 here; a hole mouth must be narrower, or the wells overlap.
+HOLE_PITCH_MM = 2.54
 
 
 def _size(value):
@@ -32,7 +34,7 @@ def relief_problems(part, validation):
     The record's relief rule (P2037 PR 7a-1), for `kind: breadboard` only. A record with none of the relief facts has no relief
     and passes. One with some names the rest; one with all refuses a size that is no number above 0 (0 for the corner and the
     funnel), a depth that is not less than the thickness, a channel width that is not less than the body's height, a mouth narrower
-    than the channel, a hole's inside wider than its mouth, a funnel deeper than the hole, and a corner over half the shorter side.
+    than the channel, a hole's inside wider than its mouth, a mouth not narrower than the pitch, a funnel deeper than the hole, and a corner over half the shorter side.
     """
     facts = part.get("facts") if isinstance(part.get("facts"), dict) else {}
     if part.get("kind") != "breadboard" or not any(name in facts for name in RELIEF_FACTS):
@@ -56,6 +58,8 @@ def relief_problems(part, validation):
         problems.append("facts.channel_width_mm (%s) is not less than the body's height (%s)" % (size["channel_width_mm"], body["height"]))
     if size["channel_mouth_mm"] < size["channel_width_mm"]:
         problems.append("facts.channel_mouth_mm (%s) is narrower than channel_width_mm (%s)" % (size["channel_mouth_mm"], size["channel_width_mm"]))
+    if not size["hole_mouth_mm"] < HOLE_PITCH_MM:
+        problems.append("facts.hole_mouth_mm (%s) is not narrower than the holes' pitch (%s)" % (size["hole_mouth_mm"], HOLE_PITCH_MM))
     if size["hole_inside_mm"] > size["hole_mouth_mm"]:
         problems.append("facts.hole_inside_mm (%s) is wider than hole_mouth_mm (%s)" % (size["hole_inside_mm"], size["hole_mouth_mm"]))
     if not 0 <= size["hole_funnel_mm"] <= size["hole_depth_mm"]:
@@ -82,7 +86,7 @@ def not_verified_of(record, names):
 
 
 class BreadboardRelief(collections.namedtuple("BreadboardRelief", "channel_width_mm channel_depth_mm channel_mouth_mm hole_mouth_mm "
-                                              "hole_inside_mm hole_funnel_mm hole_depth_mm corner_radius_mm not_verified")):
+                                              "hole_inside_mm corner_radius_mm hole_depth_mm hole_funnel_mm not_verified")):
     """Value: a breadboard's relief sizes in mm and `not_verified`, the rows of its scaled and guessed facts."""
 
     @classmethod
