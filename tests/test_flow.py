@@ -5655,7 +5655,7 @@ class TheSheetEditsTest(FlowTest):
         self.assertEqual(table(show(project)[0])["build"][0], "ok")
         self.with_a_button_copy(project)
         build = {phase["phase"]: phase for phase in show(project)[0]["data"]["phases"]}["build"]
-        self.assertEqual((build["status"], build["says"][0]), ("stale", flow_codes.BUILD_RECORDS_STALE_MESSAGE))
+        self.assertEqual((build["status"], build["says"][0]), ("stale", "a part or board record changed after the build"))
 
     def test_a_build_that_kept_no_record_hashes_leaves_the_build_phase_as_it_was_P2121(self):
         project = self.built_with_the_record()
