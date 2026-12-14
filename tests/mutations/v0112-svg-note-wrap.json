@@ -1,0 +1,8 @@
+[
+ {
+  "file": "scripts/spark/breadboard/svg_diagram.py",
+  "name": "P1574: a note line is wrapped at the holes' extent, so it ends inside the right edge, before and after a move (test_show_layout TheNotesStayInsideThePictureTest)",
+  "find": "textwrap.wrap(line, room)]",
+  "replace": "[line]]"
+ }
+]
