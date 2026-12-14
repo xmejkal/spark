@@ -2,7 +2,7 @@
 The viewer package, `screens/`, reads the scene that Python writes (P1395). This pins both sides of that contract.
 
 Schema 1 is `surface_kind.SCENE_SCHEMA`, the one list of the scene's keys. The test writes it to
-`screens/schema/scene-1.json`, and writes three fixtures (the third a perfboard) from `layout.py show --json --svg` on spark's golden projects.
+`screens/schema/scene-1.json`, and writes four fixtures (the third a perfboard, the fourth a board that keeps a made-up model) from `layout.py show --json --svg` on spark's golden projects.
 The bun tests read those same files. If Python's scene changes and the files do not, this fails and names the one
 command that rewrites them: `python3 tests/test_screens_contract.py --write`. Spark's goldens are rewritten by hand, on
 purpose, as `tests/test_breadboard.py` does for its sheet.
@@ -31,13 +31,15 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "tests"))
+import made_up_glb  # noqa: E402  (a made-up model for the fixture of a stored body, never a file of the person's)
 from check_commit import TSC_VERSION  # noqa: E402  (the one tsc the gate pins, P1061)
 from spark.layout.surface_kind import SCENE_SCHEMA  # noqa: E402
 
 SCREENS = ROOT / "screens"
 SCHEMA_FILE = SCREENS / "schema" / "scene-1.json"
 FIXTURES = SCREENS / "tests" / "fixtures"
-PROJECTS = ("button-light-xiao", "button-light", "button-light.perfboard")
+PROJECTS = ("button-light-xiao", "button-light", "button-light.perfboard", "button-light-model")
 REWRITE = "python3 tests/test_screens_contract.py --write"
 APP = SCREENS / "app"
 REBUILD = "bun screens/build_app.ts"
@@ -82,6 +84,11 @@ def fixture_text(project):
     golden `NAME` in a scratch copy (`perfboard_copy`), shown with `--surface perfboard`."""
     with tempfile.TemporaryDirectory() as store, tempfile.TemporaryDirectory() as scratch:
         name, _, board = project.partition(".")
+        if name == "button-light-model":  # P2037 PR 2b-1: the xiao project whose board keeps a made-up model (its sha256 is that of spark's own bytes)
+            copy = Path(scratch) / "button-light-xiao"
+            shutil.copytree(ROOT / "tests" / "data" / "breadboard" / "button-light-xiao", copy)
+            made_up_glb.keep_model(copy, store)
+            return run_layout(store, ROOT, "show", "--project", str(copy), "--svg", "--json")
         if not board:
             return run_layout(store, ROOT, "show", "--project", "tests/data/breadboard/%s" % name, "--svg", "--json")
         copy = perfboard_copy(scratch, name, store)

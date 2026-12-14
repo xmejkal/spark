@@ -8,7 +8,9 @@ reports as could-not-run (`check_commit.mcp_refusal`), never a pass.
     python3 -m unittest tests.test_mcp_server
 """
 
+import base64
 import getpass
+import hashlib
 import json
 import os
 import re
@@ -30,6 +32,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+import made_up_glb  # noqa: E402  (a made-up model, built at run time)
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -1004,7 +1007,7 @@ class TheToolsMatchTheCatalogueTest(ScratchStore):
             with self.subTest(tool=tool["name"]):
                 preview = tool["name"] in calls.PREVIEW_TOOLS
                 operation = operation_catalogue.CATALOGUE[tool["name"].removesuffix(calls.PREVIEW_SUFFIX) if preview else tool["name"]]
-                effects = operation().effects_of(calls.PREVIEW_PRESET if preview else calls.DRY_RUN_PRESET) if preview or tool["name"] in calls.DRY_ONLY else operation.effects
+                effects = operation().effects_of(calls.PREVIEW_PRESET if preview else calls.DRY_RUN_PRESET) if preview or tool["name"] in calls.DRY_ONLY else operation().widest_effects()  # P2037 PR 2b-1: the widest run's, so show-model says it can write
                 self.assertEqual(tool["annotations"], hints_of(effects))
                 self.assertTrue(tool["description"].startswith(summary_of(operation)))
                 hidden = calls.policy(preview).hidden(operation)
@@ -2237,7 +2240,7 @@ class RoundTripTest(ScratchStore):
 #: The tools that `--web` serves (P1688, P1692): every tool of ALLOW, deploy as its dry run alone, in ALLOW's order with each preview after its own.
 WEB_TOOLS = ["show-layout", "edit-layout", "edit-layout-preview", "add-surface", "add-surface-preview", "make-picture", "undo-layout-edit", "redo-layout-edit",
              "list-projects", "show-flow", "needs", "match", "offer", "tally", "shopping-list", "requirements", "requirements-preview", "pick", "pick-preview",
-             "needs-set", "needs-set-preview", "drawer", "drawer-set", "drawer-set-preview", "build-board", "check-firmware", "check-design", "run-scenario", "init-project", "flash-image", "look", "deploy"]
+             "needs-set", "needs-set-preview", "drawer", "drawer-set", "drawer-set-preview", "build-board", "check-firmware", "check-design", "run-scenario", "init-project", "flash-image", "look", "deploy", "show-model", "show-model-base64"]
 #: The places of the project that a `--web` page never names (P1688): the server fills each.
 PROJECT_PLACES = ("project", "keep", "requirements")
 
@@ -2286,6 +2289,85 @@ class TheRemovalAnswerTest(ScratchStore):
         self.assertIn("The parts list changed since your answer, so nothing is removed. Answer again below.",
                       [note["sentence"] for note in other["notes"]], other)
         self.assertEqual(tree_of(self.project), before)
+
+
+class TheShowModelToolsTest(unittest.TestCase):
+    """P2037 #2894 PR 2b-1: `show-model` on every host, and `show-model-base64`, the page's tool, on `--web` alone."""
+
+    PART = "xiao-esp32-c6-fresh"
+
+    def setUp(self):
+        self.store = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.store, True)
+        each = mock.patch.dict(os.environ, {"SPARK_HOME": self.store})
+        each.start()
+        self.addCleanup(each.stop)
+        self.project = Path(self.store) / "p"
+        shutil.copytree(GOLDEN, self.project)
+        self.sha = made_up_glb.keep_model(self.project, self.store)
+        self.hosts = {"stdio": calls.McpRunPolicy, "http": calls.HttpPolicy(str(self.project)), "web": calls.WebPolicy(str(self.project))}
+
+    def call(self, name, host, **given):
+        given = dict(given, part_id=self.PART)
+        if host == "stdio":
+            given["project"] = str(self.project)
+        return calls.result_of(name, given, self.hosts[host])
+
+    def test_show_model_is_listed_on_every_host_without_answer_base64_and_refuses_it_everywhere(self):
+        for host, make_policy in self.hosts.items():
+            with self.subTest(host=host):
+                tool = {one["name"]: one for one in calls.listed(make_policy)}["show-model"]
+                self.assertNotIn("answer_base64", tool["inputSchema"]["properties"])
+                texts, answer, is_error = self.call("show-model", host, answer_base64=True)
+                self.assertEqual((is_error, answer["unchecked"][0]["code"], answer["unchecked"][0]["sentence"]),
+                                 (True, "bad_argument", "show-model: this server does not take `answer_base64`"))
+                self.assertIsNone(answer["data"])  # nothing ran, so no bytes
+
+    def test_the_hints_are_the_widest_run_s_so_show_model_does_not_say_read_only_and_the_base64_tool_does(self):
+        tools = {tool["name"]: tool for tool in calls.listed(self.hosts["web"])}
+        self.assertFalse(tools["show-model"]["annotations"]["readOnlyHint"])  # `--write-model` writes a file
+        self.assertTrue(tools["show-model-base64"]["annotations"]["readOnlyHint"])
+        self.assertNotIn("output", tools["show-model-base64"]["inputSchema"]["properties"])
+        self.assertEqual(tools["show-model-base64"]["_meta"]["ui"]["visibility"], ["app"])  # its answer holds the file's bytes: the page's, not the model's
+
+    def test_the_base64_tool_is_listed_on_web_alone_and_a_call_by_its_name_elsewhere_is_no_tool(self):
+        for host in ("stdio", "http"):
+            with self.subTest(host=host):
+                self.assertNotIn("show-model-base64", [tool["name"] for tool in calls.listed(self.hosts[host])])
+                _, answer, is_error = self.call("show-model-base64", host)
+                self.assertTrue(is_error)
+                self.assertIn("no operation", json.dumps(answer["unchecked"]))
+        self.assertEqual([tool["name"] for tool in calls.listed(self.hosts["web"])].count("show-model-base64"), 1)
+
+    def test_the_base64_tool_gives_the_page_the_file_and_claude_s_text_holds_none_of_it(self):
+        texts, answer, is_error = self.call("show-model-base64", "web")
+        self.assertEqual((is_error, answer["status"]), (False, "ok"))
+        data = base64.b64decode(answer["data"]["base64"])
+        self.assertEqual(hashlib.sha256(data).hexdigest(), self.sha)
+        self.assertNotIn(answer["data"]["base64"][:200], "".join(texts))
+        self.assertNotIn('"base64"', "".join(texts))
+        self.assertEqual(answer["data"]["sha256"], self.sha)
+        _, plain, _ = self.call("show-model", "web")  # the same tool without the preset: no bytes
+        self.assertIsNone(plain["data"]["base64"])
+
+    def test_the_base64_tool_takes_no_file_to_write(self):
+        _, answer, is_error = self.call("show-model-base64", "web", output=str(self.project / "o.glb"))
+        self.assertEqual((is_error, answer["unchecked"][0]["sentence"]), (True, "show-model: this server does not take `output`"))
+        self.assertFalse((self.project / "o.glb").exists())
+
+    def test_a_file_is_written_inside_the_project_only_and_a_relative_one_is_the_server_s_folder_so_refused(self):
+        for host in self.hosts:
+            with self.subTest(host=host):
+                for output in ("o.glb", "../o.glb", "/tmp/spark-no-such-out.glb", str(self.project / "boards" / "x.json")):
+                    _, answer, is_error = self.call("show-model", host, output=output)
+                    self.assertTrue(is_error, output)
+                    self.assertEqual(answer["status"], "could-not-run")
+                self.assertFalse((self.project / "o.glb").exists())
+                self.assertFalse(Path("o.glb").exists())
+                _, answer, is_error = self.call("show-model", host, output=str(self.project / "o.glb"))
+                self.assertEqual((is_error, answer["data"]["written"]["sha256"]), (False, self.sha))
+                self.assertEqual(hashlib.sha256((self.project / "o.glb").read_bytes()).hexdigest(), self.sha)
+                (self.project / "o.glb").unlink()
 
 
 class WebRunPolicyTest(ScratchStore):

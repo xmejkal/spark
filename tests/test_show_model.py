@@ -123,6 +123,7 @@ class TheShowModelTest(unittest.TestCase):
         self.assertEqual(operation.effects_of({"output": None, "dry_run": False}), (READS,))
         self.assertEqual(operation.effects_of({"output": "o.glb", "dry_run": True}), (READS,))
         self.assertEqual(operation.effects_of({"output": "o.glb", "dry_run": False}), (READS, WRITES))
+        self.assertEqual(operation.widest_effects(), (READS, WRITES))  # what a frontend lists as the tool's hints
 
     def test_the_mcp_policy_takes_a_glb_of_the_project_and_refuses_a_record_or_a_file_outside(self):
         sys.path.insert(0, str(ROOT / "servers" / "mcp"))

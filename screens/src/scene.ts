@@ -25,6 +25,10 @@ export interface Part {
 export interface Body {
   made_by: string | null;
   declines: { maker: string; reason: string; missing: string[] }[];
+  // P2037 PR 2: a `stored` body's facts: its file (by sha256; never a path or bytes), where it sits, and what nobody verified
+  model?: { sha256: string; bytes: number; triangles: number; box_mm: unknown };
+  seat?: { turn_deg: number; lift_mm: number };
+  not_verified?: { name: string; words: string; value: unknown; origin: string }[];
 }
 // The words of the parts that lie flat (P2037): `words` holds `{parts}` once, for the sheet's names of the parts shown at the step.
 export interface BodyNote {
@@ -111,6 +115,7 @@ export interface Scene {
   svg: string | null;
   undrawn: string | null; // P1717: with the picture, Python's one sentence for the jumpers not drawn, or null
   body_notes: BodyNote[] | null; // P2037: with the picture, the flat parts' words; null on a perfboard or with no picture
+  flat_note: string | null; // P2037: with the picture, the words for a part whose model this screen does not show, with `{parts}` once; null on a perfboard or with no picture
   fingerprint: string | null; // show-layout's sha256 of what the scene is drawn from (P1579); null in an edit-layout's scene
   history: History | null; // show-layout's counts of undo and redo (P1579); null in an edit-layout's scene
   before_power: BeforePower | null; // show-layout's items to check before power (P888); null in an edit-layout's scene
@@ -220,6 +225,7 @@ export function readScene(value: unknown): Scene {
     svg: (svg ?? null) as string | null,
     undrawn: (undrawn ?? null) as string | null,
     body_notes: value.body_notes == null ? null : list<BodyNote>("body_notes", value.body_notes, okBodyNote, false),
+    flat_note: (value.flat_note ?? null) as string | null,
     fingerprint: (fingerprint ?? null) as string | null,
     history: (history ?? null) as History | null,
     before_power: (power ?? null) as BeforePower | null,

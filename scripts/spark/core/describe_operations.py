@@ -34,7 +34,7 @@ def summary_of(operation):
 
 def effect_words_of(operation):
     """The printed effect words of an Operation class, in `EFFECT_WORDS` order."""
-    return [word for effect, word in EFFECT_WORDS if effect in operation.effects]
+    return [word for effect, word in EFFECT_WORDS if effect in operation.widest_effects()]
 
 
 def options_of(registry):

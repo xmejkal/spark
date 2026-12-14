@@ -40,11 +40,12 @@ class BreadboardJsonScene:
     picture draws, and `picture` draws it: the sheet's own (`planned_layout.SCENE_MAKER` and its SVG renderer).
     """
 
-    def __init__(self, maker=None, picture=None):
+    def __init__(self, maker=None, picture=None, bodies=None):
         self.scene = JsonScene(lambda hole: [round_px(hole.x), round_px(hole.y)], spotlight=True, family=picture_makers.scene_family_of)
         self.maker = maker or planned_layout.SCENE_MAKER
         self.picture = picture or next(renderer for renderer in planned_layout.DRAWING_RENDERERS
                                        if isinstance(renderer, svg_diagram.SvgBreadboardDiagram))
+        self.bodies = bodies or part_bodies.default_chain()  # P2037: the makers of each part's 3D body, asked in their order
         self._made = {}
 
     def made(self, layout):
@@ -82,8 +83,9 @@ class BreadboardJsonScene:
                    "title": BREADBOARD.capitalize()}  # the make of the person's board is not known: its kind names it (P1545)
         shape = SceneLayout(layout.geometry.surface, layout.parts, layout.jumpers) if layout else None
         data = self.scene.render(surface, shape, steps, find_put_in_steps(steps) if layout else {}, all_holes)
-        for part in data["parts"] or []:  # P2037: the core picks each part's 3D body, and says why one lies flat (a stopped plan: no parts)
-            part["body"] = part_bodies.body_of(part)
+        records = {placed.id: placed.record for placed in layout.parts} if layout else {}  # by id, never by position: a part never gets another's model
+        for part in data["parts"] or []:  # P2037: the core picks each part's 3D body from its record, and says why one lies flat (a stopped plan: no parts)
+            part["body"] = part_bodies.body_of(part, records.get(part["id"]), self.bodies)
         if layout:
             self._allowed(data["joins"], layout)
             past = self.made(layout).off_board_pieces()  # P2029: the pieces of each join's drawn wire past the board's edge
@@ -105,5 +107,6 @@ class BreadboardJsonScene:
             data["svg"] = self.picture.text(scene) if scene else None
             data["undrawn"] = scene.undrawn_words() if scene else None  # P1717: the line under the picture; the sentence is Python's
             data["body_notes"] = part_bodies.body_notes(data["parts"]) if scene else None  # P2037: the 3D caption's flat parts
+            data["flat_note"] = part_bodies.FLAT_NOTE if scene else None  # P2037: and its words for a model that is not shown
         return data
 # --- end MVP ---

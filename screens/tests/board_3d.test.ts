@@ -147,7 +147,7 @@ describe("flatPartAt (P1953)", () => {
     expect(flatPartAt(board, [1, 1])).toBeNull();
   });
   test("a small box inside a large one wins", () => {
-    const part = (id: string, pins: [number, number][]) => ({ id, name: id, pins, look: null, assumed: false });
+    const part = (id: string, pins: [number, number][]) => ({ id, name: id, pins, look: null, assumed: false, made: false });
     const made: Board3d = { ...board, parts: [part("big", [[0, 0], [20, 20]]), part("small", [[9, 9], [11, 11]])] };
     expect(flatPartAt(made, [10, 10])).toBe("small");
     expect(flatPartAt(made, [2, 2])).toBe("big");

@@ -200,6 +200,13 @@ class Operation:
         return self.effects
 
     @classmethod
+    def widest_effects(cls):
+        """The effects of the widest run this Operation can make: `effects`, unless a flag adds to them (show-model's `--write-model`). What every
+        frontend says of the Operation (`--describe`, the design basis, a tool's hints), so a client asks before the run that writes; `effects_of`
+        narrows for the call that was made, and `effects` stays the truth of that narrowing."""
+        return cls.effects
+
+    @classmethod
     def path_arguments(cls):
         """The paths this Operation takes, as `(dest, index)`: each `Path` kind (index None, the value itself) and each token that
         a `path_token` marks (its index in the value's tokens). The one reader of which argument is a path (P1534): a frontend's

@@ -36,6 +36,7 @@ from spark.layout.surface_kind import SurfaceRef  # noqa: E402
 from test_breadboard_keep import (BUTTON_ONLY, FULL, PITCH_PX, build, change_requirements, diagram, edit, holes_of,  # noqa: E402
                                   keep_edits, move, new_project)
 from test_breadboard_match import moved  # noqa: E402
+import made_up_glb  # noqa: E402
 
 DATA = ROOT / "tests" / "data" / "breadboard"
 BREADBOARD_REF = SurfaceRef("breadboard", "breadboard", None)
@@ -209,6 +210,10 @@ class TheBodyTest(unittest.TestCase):
         self.assertNotIn("body_notes", self.plain)
         self.assertEqual(self.drawn["body_notes"], [])
 
+    def test_the_flat_note_is_the_core_s_words_with_the_parts_named_once_and_comes_with_svg_only(self):
+        self.assertNotIn("flat_note", self.plain)
+        self.assertEqual(self.drawn["flat_note"], "Flat on this screen, as its model is not shown: {parts}.")
+
     def test_a_resistor_with_no_bands_lies_flat_and_the_note_names_it_in_the_schema(self):
         """Review R2: a non-empty `body_notes` through the scene and its schema, with and without --svg."""
         from test_show_layout import schema_errors
@@ -234,7 +239,7 @@ class TheBodyTest(unittest.TestCase):
         with in_store():
             read = kind.read(copied("button-light"), BREADBOARD_REF)
         scene = kind.scene(read, planned_layout.PlannedLayout(None, drawing.NotDrawnError("no room", drawing.NO_HOLE_LEFT, "R1"), []), False, True)
-        self.assertEqual((scene["parts"], scene["body_notes"]), (None, None))
+        self.assertEqual((scene["parts"], scene["body_notes"], scene["flat_note"]), (None, None, None))
 
 
 class TheFindingsTest(unittest.TestCase):
@@ -471,6 +476,58 @@ class TheFreshPlanTest(unittest.TestCase):
             first, second = kind.plan(project, read), kind.plan(project, read)
             self.assertIsNot(kind.json_scene.made(first.layout), kind.json_scene.made(second.layout))
             self.assertEqual(kind.join_ways(first), kind.join_ways(second))
+
+
+class TheStoredBodyTest(unittest.TestCase):
+    """P2037 PR 2b-1: a board record that keeps a model gives the board a stored body: facts and seat, no path and no file's bytes."""
+
+    def test_a_board_that_keeps_a_model_is_stored_and_the_scene_holds_no_path_and_no_base64(self):
+        project, store = copied("button-light-xiao"), tempfile.mkdtemp()
+        sha = made_up_glb.keep_model(project, store)
+        with mock.patch.dict(os.environ, {"SPARK_HOME": store}):
+            kind = BreadboardSurfaceKind()
+            read = kind.read(project, BREADBOARD_REF)
+            scene = kind.scene(read, kind.plan(project, read), False, True)
+        board = next(part for part in scene["parts"] if part["id"] == "board")
+        self.assertEqual((board["body"]["made_by"], board["body"]["declines"]), ("stored", []))
+        self.assertEqual(board["body"]["model"]["sha256"], sha)
+        self.assertEqual((board["body"]["seat"]["lift_mm"], board["body"]["seat"]["turn_deg"]), (0, board["turn"] % 360))  # the frame's half turn and the model's cancel
+        self.assertEqual([each["name"] for each in board["body"]["not_verified"]], ["thickness_mm", "shield_height_mm"])
+        others = [part["body"] for part in scene["parts"] if part["id"] != "board"]
+        self.assertTrue(others and all(body["declines"] == [] or body["made_by"] is None for body in others))
+        text = json.dumps(scene)
+        self.assertNotIn("rough.glb", text)
+        self.assertNotIn("base64", text)
+        self.assertIn("board thickness and shield height not verified", json.dumps(scene["body_notes"]))
+
+    def test_a_record_with_a_new_models_block_is_refused_until_the_next_build_and_the_refusal_says_so(self):
+        project, store = copied("button-light-xiao"), tempfile.mkdtemp()
+        made_up_glb.keep_model(project, store, restamp=False)  # what the person did: the block, and no build yet
+        with mock.patch.dict(os.environ, {"SPARK_HOME": store}), self.assertRaises(SparkError) as refused:
+            BreadboardSurfaceKind().read(project, BREADBOARD_REF)
+        self.assertIn("xiao-esp32-c6-fresh", str(refused.exception))
+        self.assertIn("differs", str(refused.exception))
+        self.assertIn("build again in the project folder: `check_spine.py requirements.json --keep .`", str(refused.exception))
+
+    def test_a_part_gets_its_own_record_by_id_whatever_the_order_of_the_layout(self):
+        project, store = copied("button-light-xiao"), tempfile.mkdtemp()
+        made_up_glb.keep_model(project, store)
+        with mock.patch.dict(os.environ, {"SPARK_HOME": store}):
+            kind = BreadboardSurfaceKind()
+            read = kind.read(project, BREADBOARD_REF)
+            plan = kind.plan(project, read)
+            parts = list(plan.layout.parts)
+            reversed_plan = plan._replace(layout=plan.layout._replace(parts=parts[::-1])) if hasattr(plan.layout, "_replace") else None
+            if reversed_plan is None:
+                self.skipTest("the layout is no namedtuple")
+            scene = kind.scene(read, reversed_plan, False, True)
+        made = {part["id"]: part["body"]["made_by"] for part in scene["parts"]}
+        self.assertEqual(made["board"], "stored")
+        self.assertNotIn("stored", [by for part_id, by in made.items() if part_id != "board"])
+
+    def test_a_board_that_keeps_none_is_not_stored(self):
+        scene, _, _ = shown(copied("button-light-xiao"), svg=True)
+        self.assertNotIn("stored", [part["body"]["made_by"] for part in scene["parts"]])
 
 
 class TheRendererTest(unittest.TestCase):

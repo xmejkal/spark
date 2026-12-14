@@ -53,7 +53,8 @@ export interface CaptionWords {
 export function captionOf(board: Board3d, words: CaptionWords, wires: boolean): string {
   const listed = (sentence: string | undefined, names: string[]) => (names.length && sentence ? sentence.replace("{parts}", names.join(", ")) : "");
   const named = (ids: string[]) => board.parts.filter((part) => ids.includes(part.id)).map((part) => part.name); // only the parts shown at the step
-  const flat = board.notes.map((note) => listed(note.words, named(note.parts)));
+  const unloaded = board.parts.filter((part) => part.made && !part.look).map((part) => part.id); // the core gave a body, this screen has no look: its own notes would lie
+  const flat = [...board.notes.map((note) => listed(note.words, named(note.parts.filter((id) => !unloaded.includes(id))))), listed(board.flatNote ?? undefined, named(unloaded))];
   const assumed = board.parts.filter((part) => part.look && part.assumed).map((part) => part.name);
   return [words.turn, ...flat, listed(words.assumed, assumed), board.thickness === null || board.outline === null ? words.flatBoard : undefined, wires ? words.flatWires : undefined].filter(Boolean).join(" ");
 }

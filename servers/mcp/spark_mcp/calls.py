@@ -26,7 +26,7 @@ from spark_mcp.tools import hints_of, visibility_of
 #: gets APP_FOR and APP_SAYS.
 ALLOW = ("show-layout", "edit-layout", "add-surface", "make-picture", "undo-layout-edit", "redo-layout-edit",
          "list-projects", "show-flow", "needs", "match", "offer", "tally", "shopping-list", "requirements", "pick", "needs-set", "drawer", "drawer-set", "build-board", "check-firmware", "check-design", "run-scenario",
-         "init-project", "flash-image", "look", "deploy")
+         "init-project", "flash-image", "look", "deploy", "show-model")
 #: The Operations whose dry run the server lists as a second tool, `<op>-preview` (P1491): a read, so its hints say so and the
 #: client need not ask. Each is in ALLOW and its catalogue row says `dry_run` with no `apply`. A page's Keep runs the write with the values
 #: of the preview it showed (P1688).
@@ -35,8 +35,19 @@ PREVIEWED = ("add-surface", "edit-layout", "needs-set", "pick", "requirements", 
 #: policy refuses any call whose `dry_run` is not true, and the tool lists the hints of the dry run, and `dry_run` as required and `const` true.
 DRY_ONLY = {"run-scenario": DryOnly("spends Wokwi minutes", shlex.join([str(CHECKOUT / "scripts" / "run_scenario.py"), "SCENARIO", "--project", "PROJECT"]))}
 #: The arguments that stdio and --http neither list nor take, by Operation (P1821, until P1789 #2553): `reply` answers a removal, which is
-#: the person's, and an agent's call cannot prove a person said it. --web serves it: the press is the person's.
-NOT_SERVED = {"requirements": ("reply",)}
+#: the person's, and an agent's call cannot prove a person said it. --web serves it: the press is the person's. `show-model`'s `answer_base64` is a
+#: screen's argument, no agent's: only the page's tool (BASE64_TOOL) presets it, so no other call puts a file's bytes in Claude's text.
+NOT_SERVED = {"requirements": ("reply",), "show-model": ("answer_base64",)}
+#: What `--web` serves of NOT_SERVED: the person's press (P1686). `answer_base64` of `show-model` stays refused on every host: the page gets the
+#: bytes from the one tool that presets it, BASE64_TOOL (P2037 PR 2b-1).
+WEB_SERVES = ("reply",)
+#: The tool that a `--web` start lists after `show-model` (P2037 #2894): the same Operation with `answer_base64` preset, which the page's
+#: model loader calls. Its whole answer goes to the page and Claude's text drops `base64` (BASE64_KEY). It reads only: it takes no `--write-model`.
+BASE64_TOOL = "show-model-base64"
+BASE64_PRESET = {"answer_base64": True}
+BASE64_NOT_SERVED = {"show-model": ("output",)}
+BASE64_SAYS = "Reads only: the same run as `show-model` with the file's bytes as base64 in `data.base64`, for the page's loader; nothing is written."
+BASE64_KEY = "base64"
 #: The writes that the viewer App runs with no ask (P1577 #2240): the person's press on Keep on a shown preview is the yes, so their
 #: `_meta.ui.visibility` is ["model", "app"]. Every other write stays ["model"]. `APP_RUNS` in screens/src/app.ts is the App's own list
 #: of what it may run, and a test keeps the two in step. The History line (P1629) runs undo-layout-edit and redo-layout-edit.
@@ -136,7 +147,8 @@ class WebPolicy:
             self._hold(progress)
 
     def __call__(self, *args, **kwargs):  # the dry-only map of HttpPolicy too: every HTTP start has one
-        return WebRunPolicy(self.project, *args, slot=self.slot, served=ALLOW, **dict(kwargs, dry_only=HTTP_DRY_ONLY, not_served={}))
+        served = {op: tuple(dest for dest in dests if dest not in WEB_SERVES) for op, dests in kwargs.get("not_served", {}).items()}
+        return WebRunPolicy(self.project, *args, slot=self.slot, served=ALLOW, **dict(kwargs, dry_only=HTTP_DRY_ONLY, not_served=served))
 
 
 class HttpPolicy:
@@ -151,20 +163,21 @@ class HttpPolicy:
         return OneProjectRunPolicy(self.project, *args, **dict(kwargs, dry_only=HTTP_DRY_ONLY))
 
 
-def policy(preview=False, make_policy=McpRunPolicy):
+def policy(preview=False, make_policy=McpRunPolicy, base64=False):
     """The RunPolicy of this server, made by the host's `make_policy` (McpRunPolicy for stdio, an `HttpPolicy` for `--http` and `--online`, or a `--web` start's `WebPolicy`, P1687): the
     paths' mask, and `svg` set on the Operations whose tool APP_FOR draws (looked up by the tool's name, kept by the Operation's): of a
     preview policy, the PREVIEWED ones whose preview tool it draws (`needs-set` takes no `svg`). The checkout is for the fix of a relative
-    path. A preview policy also presets `dry_run`."""
+    path. A preview policy also presets `dry_run`; the `base64` policy (BASE64_TOOL's) presets `answer_base64` and refuses `output`."""
     app_ops = tuple(op for op in PREVIEWED if tool_name(op, True) in APP_FOR) if preview else tuple(op for op in ALLOW if op in APP_FOR)
-    return make_policy(_privacy_of, app_ops, CHECKOUT, PREVIEW_PRESET if preview else None, dry_only=DRY_ONLY, not_served=NOT_SERVED)
+    preset = BASE64_PRESET if base64 else PREVIEW_PRESET if preview else None
+    return make_policy(_privacy_of, app_ops, CHECKOUT, preset, dry_only=DRY_ONLY, not_served=BASE64_NOT_SERVED if base64 else NOT_SERVED)
 
 
-def runner(preview=False, make_policy=McpRunPolicy, reporter=None):
+def runner(preview=False, make_policy=McpRunPolicy, reporter=None, base64=False):
     """The CatalogueRunner of this server: its slice of the catalogue (with `preview`, the PREVIEWED Operations, run as a dry run) that
     the allow-list holds, the area's outside builder, `reporter` (stderr when none) for events and the paths' mask on every run."""
-    rules = policy(preview, make_policy)
-    registry = {op: operation_catalogue.CATALOGUE[op] for op in (PREVIEWED if preview else ALLOW)}
+    rules = policy(preview, make_policy, base64)
+    registry = {op: operation_catalogue.CATALOGUE[op] for op in (PREVIEWED if preview else ("show-model",) if base64 else ALLOW)}
     return CatalogueRunner(registry, operation_catalogue.outside_builder_for, reporter or TerminalReporter(sys.stderr), rules, TOOL)
 
 
@@ -173,16 +186,20 @@ def listed(make_policy=McpRunPolicy):
     and `_meta` that MCP adds. Each PREVIEWED Operation's preview tool follows its own, with the hints of the Operation's own
     `effects_of` for a dry run."""
     served, previews = runner(False, make_policy), runner(True, make_policy)
+    page = runner(False, make_policy, base64=True) if isinstance(make_policy, WebPolicy) else None  # only the page's start lists BASE64_TOOL
     previewed = {row["op"]: row for row in previews.describe()["operations"]}
     tools = []
     for row in served.describe()["operations"]:
         op = row["op"]
         dry = op in served.policy.dry_only
-        tools.append(_tool(served.registry[op], row, op, served.registry[op]().effects_of(served.policy.dry_only[op].preset) if dry else served.registry[op].effects,
+        tools.append(_tool(served.registry[op], row, op, served.registry[op]().effects_of(served.policy.dry_only[op].preset) if dry else served.registry[op]().widest_effects(),
                            " " + DRY_ONLY_SAYS % served.policy.dry_only[op].cost if dry else "", served.policy))
         if op in previewed:
             tools.append(_tool(previews.registry[op], previewed[op], tool_name(op, True), previews.registry[op]().effects_of(PREVIEW_PRESET),
                                " " + PREVIEW_SAYS % op, previews.policy))
+        if page and op == "show-model":
+            row = next(one for one in page.describe()["operations"] if one["op"] == op)  # its own words alone: the summary's write sentence is not this tool's
+            tools.append(_tool(page.registry[op], dict(row, summary=""), BASE64_TOOL, page.registry[op]().effects_of(BASE64_PRESET), BASE64_SAYS, page.policy))
     return tools
 
 
@@ -199,7 +216,7 @@ def _tool(operation, row, name, effects, says, rules):
     meta, ui = rules.tool_meta(operation, effects), {}
     if name in APP_FOR:
         ui["resourceUri"] = meta[LEGACY_URI_KEY] = APP_FOR[name]
-    visibility = ["model", "app"] if name in APP_WRITES else visibility_of(effects)
+    visibility = ["model", "app"] if name in APP_WRITES else ["app"] if name == BASE64_TOOL else visibility_of(effects)  # the bytes are the page's, never the model's
     if visibility:
         ui["visibility"] = visibility
     if ui:
@@ -229,7 +246,7 @@ def _scene_of(data):
 def _without_svg(data):
     """`data` without its picture, wherever `_scene_of` finds it, without `preview` (P1504), the marks that only the App draws, and without
     each step's `spotlight` (P1549), the veil's key, which only the App reads."""
-    data = {key: value for key, value in data.items() if key != PREVIEW_KEY}
+    data = {key: value for key, value in data.items() if key not in (PREVIEW_KEY, BASE64_KEY)}  # base64: a model's bytes, which only the page's loader reads
     held = _scene_of(data)
     if held is None:
         return data
@@ -280,6 +297,8 @@ def _served(name, make_policy, reporter=None):
     for op in PREVIEWED:
         if name == tool_name(op, True):
             return runner(True, make_policy, reporter), op
+    if name == BASE64_TOOL and isinstance(make_policy, WebPolicy):
+        return runner(False, make_policy, reporter, base64=True), "show-model"
     return runner(False, make_policy, reporter), name
 
 
@@ -301,7 +320,7 @@ def result_of(name, given, make_policy=McpRunPolicy, reporter=None):
              and envelope["status"] != outcomes.COULD_NOT_RUN)
     drawn = drawn and not (name in HISTORY_STEPS and not envelope["data"].get("written"))  # a dry run of an undo or redo shows nothing
     drawn = drawn and (envelope["status"] == outcomes.OK or name not in PREVIEW_TOOLS + APP_WRITES)  # the App shows a refused move's words, not a plan (nor 'the layout after the undo')
-    app = name in APP_FOR or name in [tool_name(one, True) for one in PREVIEWED]  # the picture goes to the structured envelope only
+    app = name in APP_FOR or name in [tool_name(one, True) for one in PREVIEWED] + [BASE64_TOOL]  # the picture and the bytes go to the structured envelope only
     claude = _for_claude(envelope, app, served.registry.get(op), {} if given is None else given)
     texts = ([APP_SAYS[name]] if drawn else []) + [outcomes.dumps(claude)]
     return texts, envelope if app else claude, _is_error(envelope)

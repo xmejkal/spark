@@ -35,12 +35,16 @@ class ShowModel(PartOperation):
                  Argument(("--write-model",), "output", str, "with --show-model: write the model's file here (a .glb)", metavar="FILE", path_token=0),
                  Argument(("--answer-base64",), "answer_base64", bool, "the model's bytes as base64 in the answer, for a screen's tool", screen_only=True),
                  ANSWER_ARGUMENTS["project"], ANSWER_ARGUMENTS["dry_run"], COMMON_ARGUMENTS[JSON_DEST])
-    effects = (READS,)  # a run that gives `--write-model` writes the file too: `effects_of`
+    effects = (READS,)  # a run that gives `--write-model` writes the file too: `effects_of` and `widest_effects`
     #: A frontend that serves one project writes the file only as a `*.glb` of it (P1661, as `make_flash_image`'s `sim/*.bin`): never a record.
     inside_project = {"output": "*.glb"}
 
     def effects_of(self, values):
         return (READS, WRITES) if values.get("output") and not values["dry_run"] else self.effects
+
+    @classmethod
+    def widest_effects(cls):
+        return (READS, WRITES)
 
     def build_answer(self, part_id, project, output, dry_run, answer_base64):
         home, record = record_home.find_record(part_id, project)

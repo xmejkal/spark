@@ -23,7 +23,7 @@ LEVEL = "rough"
 #: The seat's `centre`: the model's x and z zero is the middle of the pins.
 CENTRE = "pins-middle"
 #: The degrees that a model with its USB end at `usb_end` is turned from spark's frame, which has the USB end at +z (`part_shape.frame_turn`).
-#: PR 2a reads only its keys, to know the ends; the turn itself is used from PR 2b-1 (`StoredBodyMaker`).
+#: The seat check reads its keys, to know the ends; `StoredBodyMaker` adds the turn to the part's.
 MODEL_TURN = {"-z": 180, "+z": 0}
 _JSON_CHUNK = 0x4E4F534A  # "JSON", little-endian
 
@@ -32,14 +32,18 @@ def _refused(why):
     return Refusal("the kept model is refused: " + why, sourcing_codes.MODEL_REFUSED)
 
 
+def has_block(record):
+    """Whether the record names a rough model at all: a record with none is no model's to check (`StoredBodyMaker` leaves such a part to the next maker)."""
+    models = record.get("models") if isinstance(record, dict) else None
+    return isinstance(models, dict) and isinstance(models.get(LEVEL), dict)
+
+
 def model_of(record):
     """(the facts, the bytes) of the record's kept model, or a Refusal. The facts: sha256, bytes (the count), triangles, seat,
     not_verified, made_by and credit. Never raises for a record or a file that is broken."""
-    record = record if isinstance(record, dict) else {}
-    models = record.get("models") if isinstance(record.get("models"), dict) else {}
-    block = models.get(LEVEL)
-    if not isinstance(block, dict):
+    if not has_block(record):
         return _refused("the record has no models.%s block" % LEVEL)
+    block = record["models"][LEVEL]
     documents = record.get("documents")
     data, why = kept_document.read(documents, block.get("document"), (lambda: store.place("sources"),), MODEL_MAX_BYTES)
     if data is None:
@@ -55,8 +59,22 @@ def model_of(record):
     why = _seat_problem(seat, sha, record.get("physical"))
     if why:
         return _refused(why)
-    return {"sha256": sha, "bytes": len(data), "triangles": triangles, "seat": seat, "not_verified": block.get("not_verified") or [],
+    unsaid = block.get("not_verified", [])
+    why = _not_verified_problem(unsaid)
+    if why:
+        return _refused(why)
+    return {"sha256": sha, "bytes": len(data), "triangles": triangles, "seat": seat, "not_verified": unsaid,
             "made_by": block.get("made_by"), "credit": block.get("credit")}, data
+
+
+def _not_verified_problem(items):
+    """The reason `not_verified` is no list of {name, words, origin, value}, the scene's form (surface_kind `_BODY`), or None."""
+    if not isinstance(items, list):
+        return "its not_verified is not a list"
+    for item in items:
+        if not (isinstance(item, dict) and "value" in item and all(isinstance(item.get(key), str) for key in ("name", "words", "origin"))):
+            return "an item of its not_verified lacks a name, words, value or origin (each text but the value)"
+    return None
 
 
 def _glb(data):
