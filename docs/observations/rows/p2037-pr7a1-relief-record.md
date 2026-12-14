@@ -1,0 +1,15 @@
+# P2037 PR 7a-1: the record and its rule: rows
+
+Card: [P2037 #2894](https://github.com/xmejkal/spark/issues/2894). The plan is `plans/p2037-pr7-breadboard-shape.md` of the store, sections 2, 6 and 8.
+These rows are what the build found where the plan was wrong or silent. This file holds the acted, raised and rejected findings only.
+
+| # | claim | source | status | evidence / where it went |
+| --- | --- | --- | --- | --- |
+| 1 | "The rule list at `:570` gains `relief_problems`" | the plan, section 6 | acted | `part_records.RULES` (line numbers moved); one import and one name. `sourcing` already imports `breadboard` modules, and `breadboard_relief` imports only `spark.records.provenance`, so no cycle |
+| 2 | "`tests/test_architecture.py`: if the breadboard area has a module list, it gains `breadboard_relief`" (plan: not checked) | the plan | acted | `TheBreadboardAreaTest.MODULES` is that list, and its count word is now "thirty-nine" |
+| 3 | `KEY_FACTS` is named in the module's list | the plan | acted, not built | nothing in 7a-1 reads the keys, so the constant would be dead code. It comes with PR 7c, whose rule reads it (row 27) |
+| 4 | the plan's table lists the funnel before the hole depth; the sentence says "hole depth and funnel" | the plan, sections 1 and 2 | acted | the record holds the facts in the caption's order (channel width, depth, mouth, hole mouth, inside, corner, depth, funnel) so `not_verified` needs no sort; the words are "corners" and "funnel", as the sentence says them |
+| 5 | `relief_problems` "names each missing fact" | the plan | acted | one sentence that lists every missing name, not one sentence for each |
+| 6 | the plan's rule does not say what a record with no `physical.thickness_mm` does | the build | acted | with relief facts and no thickness (or a body that is no number) the rule refuses: a depth cannot be checked against nothing. The corner and the funnel may be 0 (square corners, no funnel); the other sizes are above 0 |
+| 7 | the rows 1 to 6 of the plan's section 8 | the plan | acted | `tests/mutations/p2037-pr7a1-relief-record.json`; each mutant, planted by hand on the module with `tests.test_breadboard_relief` alone, turned it red; `--anchors` says every anchor is present once. The proving run of the rows belongs to the sweep |
+| 8 | not run: no other test module, no full run, no `check_commit` FAST_TESTS | the brief | raised | the session runs the rest before the push (`test_architecture`, `test_check_docs`, the part library's record checks, the map and design-basis goldens, `test_self_confirmation`) |
