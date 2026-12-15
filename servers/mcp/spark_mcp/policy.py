@@ -39,7 +39,7 @@ PAGE_PROGRAM = "the spark page"
 #: The argument the server sets itself on the Operations that an App draws: the picture, which only the App reads. It is
 #: also the data key of an answer's picture (make-picture's), which stays in Claude's text up to SVG_TEXT_MAX_BYTES.
 SVG_KEY = "svg"
-#: The most of a picture's UTF-8 bytes that an answer's text carries for Claude (the largest picture spark draws today is 21,104).
+#: The most of a picture's UTF-8 bytes that an answer's text carries for Claude (the largest picture spark draws today is a perfboard's, 141,545: it never reaches Claude's text, the cap declines it).
 SVG_TEXT_MAX_BYTES = 65536
 #: The argument only the App sends (P1579): the fingerprint of the scene it holds, so a model never fills it.
 SEEN_KEY = "seen"

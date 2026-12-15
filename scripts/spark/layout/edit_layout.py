@@ -267,7 +267,7 @@ build draws the sheet from it (a perfboard has no sheet: show-layout is all that
 With --json, data holds scene (show-layout's, with the edit when it stands), edit, changed (each part and join whose
 holes move, each join by its ends, and with --svg each join whose way differs; a join row says moved: holes or way), tell (a sentence for Claude, with a second that names the other parts that move and counts the other joins, or null when nothing stands), written, ways_compared (true with --svg), history (what layout.py undo and redo hold after this run: last, undo, redo) and preview (the facts and words the viewer marks the move with on the finished board, or null: it needs --svg and a move that stands). Without --svg a rerouted wire with the same holes is not listed. A move stands when the
 place check keeps it, it adds no difference and it moves no other kept part or join; --clear always stands. --svg adds the picture to
-data.scene (20 to 124 KB), drawn from the plan after the edit, or as it stands when the place check refuses the edit (an edit refused before any plan has no picture); spark's MCP server sets it on the preview tool, never a model. To see the layout, run
+data.scene (20 to 141 KB), drawn from the plan after the edit, or as it stands when the place check refuses the edit (an edit refused before any plan has no picture); spark's MCP server sets it on the preview tool, never a model. To see the layout, run
 layout.py show."""
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder, built with check_spine.py --keep (default: here)"),
                  Argument(("--surface",), "surface", str, "the surface id (default: %s, the one a project has)"
