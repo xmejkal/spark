@@ -1,0 +1,14 @@
+[
+ {
+  "file": "scripts/spark/design/netlist.py",
+  "name": "P2134: the records branch takes back tscircuit's flag (test_netlist test_a_signal_net_tscircuit_flags_as_power_is_no_supply_once_the_records_name_supplies, test_compare_design APullUpToASupplyNetTest and AnInputPulledToASignalNetTest, the VSDA tests)",
+  "find": "(net.get(\"name\") in named and not net.get(\"is_ground\")) if named else net.get(\"is_power\")",
+  "replace": "net.get(\"is_power\") or (net.get(\"name\") in named and not net.get(\"is_ground\"))"
+ },
+ {
+  "file": "scripts/spark/design/netlist.py",
+  "name": "P2134: with no records no net is a supply (test_netlist test_power_nets_are_the_ones_that_say_so, test_a_net_tscircuit_flags_as_power_holds_as_before)",
+  "find": "if named else net.get(\"is_power\")",
+  "replace": "if named else False"
+ }
+]

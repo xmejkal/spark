@@ -237,7 +237,7 @@ def check_floating_inputs(netlist, watch, supply_nets=(), voltages=None):
     A floating CMOS input drifts, and on a motor driver both halves of a bridge can conduct. This
     asked only "is it connected", so the quickstart's two buttons — each wired to a GPIO and to
     nothing else — read [ok] (B13). A pin holds when its net is a supply net or a ground, or a resistor on its net reaches
-    one. A supply net is one tscircuit flags as power or one in `supply_nets`, from the records (P2116): the rules
+    one. A supply net is one in `supply_nets`, from the records (P2116, P2134); with none named, one tscircuit flags as power: the rules
     file's rails are not read, because the build writes every named net there, signal nets too. A ground is one
     tscircuit flags or a name in GROUND_NETS. `watch` names the pins worth caring about. With `voltages` from the
     records, a pin pulled up above the board's logic voltage fails too (`pull_up_voltages`): spark wires each watched
