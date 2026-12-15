@@ -762,9 +762,11 @@ class ThePillsTest(unittest.TestCase):
                            and min(piece[0][0], piece[1][0]) < box.left and box.right < max(piece[0][0], piece[1][0])) or
                           (piece[0][0] == piece[1][0] == pill.x and pill.turned
                            and min(piece[0][1], piece[1][1]) < box.top and box.bottom < max(piece[0][1], piece[1][1]))]
+                    # P2124 (#3006): on one-pass pill 7 of the xiao sheet lies off bp by the wider pass, up to nine pitches (FAR) from its wire
+                    reach = wire_pills.PillLayout.FAR + 2 if (fixture, step) == ("button-light-xiao", 7) else 6
                     beside = [piece for piece in pieces if boxes_meet(
                         (box.left, box.top, box.right, box.bottom), (min(piece[0][0], piece[1][0]), min(piece[0][1], piece[1][1]),
-                                                                     max(piece[0][0], piece[1][0]), max(piece[0][1], piece[1][1])), 6)]
+                                                                     max(piece[0][0], piece[1][0]), max(piece[0][1], piece[1][1])), reach)]
                     self.assertEqual((pill.free, bool(on or beside)), (True, True), (step, pill))
 
     def test_no_pill_and_no_caption_of_the_half_board_meets_a_number(self):
