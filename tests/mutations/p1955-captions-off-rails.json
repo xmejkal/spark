@@ -15,7 +15,7 @@
   "file": "scripts/spark/breadboard/part_captions.py",
   "name": "P1955: the rail lines are hard, so the LED's caption leaves the outline (test_wire_pills.TheCaptionsOffTheRailsTest)",
   "find": "list(taken) + list(holes) + [LightBox(*box) for box in lines]",
-  "replace": "list(taken) + list(holes) + [Box(*box) for box in lines]"
+  "replace": "list(taken) + list(holes) + list(lines)"
  },
  {
   "file": "scripts/spark/breadboard/part_captions.py",
