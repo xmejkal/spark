@@ -103,18 +103,19 @@ class PillLayout:
             others = [_box(piece, self.reach) for step, path in paths.items() if step != jumper.step for piece in _pieces(path.points)]
             taken = blocked + dots + others + [one.box() for one in pills.values()]
             other_rails = self._other_rail_boxes(jumper, rule.boxes)
-            pill = self._placed(jumper, paths, taken + (other_rails if rule.hard else []), mine, bounds)
+            pill = self._placed(jumper, paths, taken + (other_rails if rule.hard else []), (mine, self.NEAR), bounds)
             if rule.hard and other_rails and not pill.free:  # no place off the other rails within NEAR: a wider reach, then its old place
-                pill = self._placed(jumper, paths, taken + other_rails, mine, bounds, self.FAR)
+                pill = self._placed(jumper, paths, taken + other_rails, (mine, self.FAR), bounds)
                 if not pill.free:
-                    pill = self._placed(jumper, paths, taken, mine, bounds)
+                    pill = self._placed(jumper, paths, taken, (mine, self.NEAR), bounds)
             if not pill.free:
                 stuck.add(jumper.step)
             pills[jumper.step] = pill._replace(free=pill.free and not any(pill.box().meets(box, 0) for box in other_rails))
         return pills, stuck
 
-    def _placed(self, jumper, paths, taken, mine, bounds, reach=NEAR):
-        """The jumper's pill among the boxes in `taken`, within `reach` px of its own pieces `mine` when it has no place on them."""
+    def _placed(self, jumper, paths, taken, near, bounds):
+        """The jumper's pill among the boxes in `taken`, within `reach` px of its own pieces `mine` when it has no place on them; `near` is (mine, reach)."""
+        mine, reach = near
         placer = LabelPlacer(taken, self.CLEAR, bounds)
         return placer.place_near(self._tries(jumper, paths[jumper.step].points),
                                  lambda: placer.near(self._pill(jumper), mine, reach, self.NEAR_STEP),

@@ -340,5 +340,5 @@ class TheCaptionsOffTheRailsTest(unittest.TestCase):
     def test_a_caption_walled_in_by_a_rail_box_sits_above_its_body_and_is_not_free(self):
         part, body = CaptionedPart("LED", {"name": "LED"}), BodyBox(100, 100, 140, 120)
         wall = Box(0, 0, 300, 300)
-        caption = part_captions.PartCaption(TheCaptionInsideTheOutlineTest.Seven(), 9.6).place([part], [body], [], None, [wall])["LED"]
+        caption = part_captions.PartCaption(TheCaptionInsideTheOutlineTest.Seven(), 9.6).place([part], [body], [], None, part_captions.RailBoxes([wall], []))["LED"]
         self.assertEqual((caption.y < body.top, caption.free), (True, False))
