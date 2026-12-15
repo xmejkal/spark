@@ -82,7 +82,7 @@ write, its next is layout.py show --surface ID. --seen is the dry run's data.fin
 project's parts/ or your shelf changed since, nothing is written (changed_since_preview).
 
 With --json, data holds surface ({id, kind, record}), name (the record's name), tell (one sentence for Claude), written
-fingerprint (a dry run's, else null) and svg (with --dry-run --svg, the picture of the board the write adds, 141 KB on the FIT0193 and 1 to 6 s to plan; else null: show-layout draws a kept or held board)."""
+fingerprint (a dry run's, else null) and svg (with --dry-run --svg, the picture of the board the write adds, up to about 141 KB and 1 to 6 s to plan, by project; else null: show-layout draws a kept or held board)."""
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder (default: here)"),
                  Argument(("--record",), "record", str, "the id of the board's part record (default: the nearest one a surface kind accepts: your project, your shelf, spark's library)", metavar="ID"),
                  Argument(("--surface",), "surface", str, "the new surface's id (default: the kind's name, perfboard)", metavar="ID"),
