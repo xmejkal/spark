@@ -120,6 +120,9 @@ class Operation:
     summary = None
     #: `summary` in the words of the `--web` page (P1798, `host_words.PAGE_SUFFIX`), or None: only `--web` sends it.
     summary_on_page = None
+    #: One sentence the `--web` page shows while the Operation runs (P2146), naming the work, or None: only `--web` sends it, and the page draws it
+    #: with a sliding bar, which shows activity and no measure of progress.
+    working_on_page = None
     #: The long text of what the Operation does, the paragraphs after the arguments in `--help` (P481), or None. The
     #: frontend's own text (its `--json`, a bad flag, its exit codes) is not in it.
     details = None

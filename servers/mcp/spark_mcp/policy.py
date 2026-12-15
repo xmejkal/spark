@@ -88,6 +88,8 @@ EFFECTS_META, PROJECT_META, FILLS_META = "spark/effects", "spark/project", "spar
 STAGES_META = "spark/stages"
 #: The `_meta` keys of the page's words for a tool (P1798): the button label of its op (`page_words.label_of`) and `Operation.summary_on_page`.
 LABEL_META, SUMMARY_ON_PAGE_META = "spark/label", "spark/summary_on_page"
+#: The `_meta` key of `Operation.working_on_page` (P2146): the sentence the page shows, with a bar, while the tool runs.
+WORKING_ON_PAGE_META = "spark/working_on_page"
 #: A call on one project (`--web`, `--http`, `--online`) whose project place (P1688: the project, `keep`, a list's token 0, `requirements`) is not the
 #: start's project: the op and the dest.
 OTHER_PROJECT_SENTENCE = "%s: this server serves the one project it was started with, and `%s` names another folder"
@@ -358,6 +360,8 @@ class WebRunPolicy(OneProjectRunPolicy):
             meta[LABEL_META] = label
         if operation.summary_on_page:
             meta[SUMMARY_ON_PAGE_META] = operation.summary_on_page
+        if operation.working_on_page:
+            meta[WORKING_ON_PAGE_META] = operation.working_on_page
         extra = {dest: Path(fill).relative_to(self.project).as_posix() for dest, fill in self._fills(operation).items() if dest not in operation.project_places}
         return dict(meta, **{FILLS_META: extra}) if extra else meta
 
