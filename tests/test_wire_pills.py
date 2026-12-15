@@ -324,3 +324,20 @@ class TheCaptionsOffTheRailsTest(unittest.TestCase):
             for member in planned_layout.TRACK_ROUTINGS:
                 with self.subTest(hole=hole, routing=member):
                     self.assertOffRailHoles(scene_after_a_move(hole, member)[1])
+
+    def test_the_led_caption_of_the_led_sheet_lies_on_a_rail_line_inside_the_outline_and_is_not_free(self):
+        # no clear place is left for "Kingbright L-7113ID 5 mm red LED" in rail-crossing and bus-together: inside, off every hole, on the tn line
+        for fixture in ("button-light-xiao", "button-light-xiao-library"):
+            scene = planned_layout.scene_maker_for("rail-crossing").make(planned(fixture))
+            caption = next(part.caption for part in scene.parts if part.caption.words.endswith("red LED"))
+            bounds, box = scene.marks.bounds(), caption.box()
+            with self.subTest(fixture):
+                self.assertEqual((bounds.left <= box.left and bounds.top <= box.top and box.right <= bounds.right and box.bottom <= bounds.bottom,
+                                  [rail for rail, hole in scene.marks.rail_hole_boxes() if box.meets(hole, 0)],
+                                  any(box.meets(line, 0) for line in scene.marks.rail_line_boxes()), caption.free), (True, [], True, False))
+
+    def test_a_caption_walled_in_by_a_rail_box_sits_above_its_body_and_is_not_free(self):
+        part, body = CaptionedPart("LED", {"name": "LED"}), BodyBox(100, 100, 140, 120)
+        wall = Box(0, 0, 300, 300)
+        caption = part_captions.PartCaption(TheCaptionInsideTheOutlineTest.Seven(), 9.6).place([part], [body], [], None, [wall])["LED"]
+        self.assertEqual((caption.y < body.top, caption.free), (True, False))

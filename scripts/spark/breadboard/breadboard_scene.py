@@ -235,7 +235,8 @@ class BreadboardSceneMaker:
         bounds = marks.bounds()
         pills = self.pill_layout.place(layout.jumpers, paths, obstacles._replace(marks=obstacles.marks + printed), bounds, marks.rail_hole_boxes())
         captions = PartCaption(self.measure, surface.pitch).place(layout.parts, bodies, bodies + [
-            LightBox(*box) for box in obstacles.marks + printed] + wire_boxes(layout.jumpers, paths, pills), bounds)
+            LightBox(*box) for box in obstacles.marks + printed] + wire_boxes(layout.jumpers, paths, pills), bounds,
+            [box for _, box in marks.rail_hole_boxes()], marks.rail_line_boxes())
         joined = frozenset(self._joined_groups(layout))
         parts = tuple(self._part(part, layout.geometry.part(part.type), body, captions[part.id], joined)
                       for part, body in zip(layout.parts, bodies))
