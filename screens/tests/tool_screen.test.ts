@@ -443,3 +443,25 @@ test("P1854: a step's button in the generic view opens its tool on the person's 
   root.all().find((e) => e.name === "button" && e.textContent === "Build the board")!.click();
   expect([s.screen.state!.tool.name, s.screen.state!.go]).toEqual(["build-board", true]);
 });
+
+test("P2146: the busy line of show-layout names the work with a bar; a tool with no such meta keeps its bare line", async () => {
+  const said = tools.find((tool) => tool.name === "show-layout")!._meta!["spark/working_on_page"];
+  expect(said).toBe("spark is planning the board: placing each part on its holes and joining the pins.");
+  const busyOf = (name: string) => {
+    const root = new El("section");
+    root.attached = true;
+    const runner = new FakeOperationRunner();
+    runner.run = () => new Promise(() => {}); // held: the page stays busy
+    const states: ScreenState[] = [];
+    const screen = new ToolScreen({ runner, tools, render: (state) => states.push(state), draw: () => {}, refused: "x" });
+    screen.open(name, true, {});
+    paintScreen(doc, root as unknown as HTMLElement, states[states.length - 1], screen, tools);
+    return root.all();
+  };
+  const layout = busyOf("show-layout");
+  expect(layout.filter((e) => e.className === "status").map((e) => e.textContent)).toEqual([said]);
+  expect(layout.filter((e) => e.className === "bar").length).toBe(1);
+  const flow = busyOf("show-flow");
+  expect(flow.filter((e) => e.className === "status").map((e) => e.textContent)).toEqual(["Running…"]);
+  expect(flow.filter((e) => e.className === "bar").length).toBe(0);
+});

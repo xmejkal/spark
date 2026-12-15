@@ -1,0 +1,32 @@
+[
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "the page's working sentence is not sent (P2146)",
+  "find": "meta[WORKING_ON_PAGE_META] = operation.working_on_page",
+  "replace": "pass"
+ },
+ {
+  "file": "scripts/spark/layout/show_layout.py",
+  "name": "show-layout names no work (P2146)",
+  "find": "working_on_page = \"spark is planning the board: placing each part on its holes and joining the pins.\"",
+  "replace": "working_on_page = \"\""
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "the busy line says the bare word, not the work (P2146)",
+  "find": "named ? working : words.busy",
+  "replace": "words.busy"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "the busy line has no bar (P2146)",
+  "find": "if (named) root.append(el(\"div\", undefined, \"bar\"));",
+  "replace": "void named;"
+ },
+ {
+  "file": "screens/src/tool_screen.ts",
+  "name": "every busy line gets the bar (P2146)",
+  "find": "if (named) root.append(el(\"div\", undefined, \"bar\"));",
+  "replace": "root.append(el(\"div\", undefined, \"bar\"));"
+ }
+]
