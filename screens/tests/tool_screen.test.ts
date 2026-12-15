@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { FakeOperationRunner, type RunResult } from "../src/operation_runner";
-import { GENERIC, HOME_TOOL, menuOf, outcomeLine, paintScreen, pressOf, setView, ToolScreen, type ListedTool, type ScreenState, type ToolView } from "../src/tool_screen";
+import { GENERIC, HOME_TOOL, MAKER_MODE, menuOf, outcomeLine, paintScreen, pressOf, setView, ToolScreen, type ListedTool, type ScreenState, type ToolView } from "../src/tool_screen";
 import { yesCardOf, yesWords } from "../src/yes_card";
 import { doc, El } from "./fake_dom";
 
@@ -447,7 +447,7 @@ test("P1854: a step's button in the generic view opens its tool on the person's 
 test("P2146: the busy line of show-layout names the work with a bar; a tool with no such meta keeps its bare line", async () => {
   const said = tools.find((tool) => tool.name === "show-layout")!._meta!["spark/working_on_page"];
   expect(said).toBe("spark is planning the board: placing each part on its holes and joining the pins.");
-  const busyOf = (name: string) => {
+  const busyOf = (name: string, paint = paintScreen as ToolView["paint"]) => {
     const root = new El("section");
     root.attached = true;
     const runner = new FakeOperationRunner();
@@ -455,10 +455,13 @@ test("P2146: the busy line of show-layout names the work with a bar; a tool with
     const states: ScreenState[] = [];
     const screen = new ToolScreen({ runner, tools, render: (state) => states.push(state), draw: () => {}, refused: "x" });
     screen.open(name, true, {});
-    paintScreen(doc, root as unknown as HTMLElement, states[states.length - 1], screen, tools);
+    paint(doc, root as unknown as HTMLElement, states[states.length - 1], screen, tools);
     return root.all();
   };
   const layout = busyOf("show-layout");
+  const maker = busyOf("show-layout", MAKER_MODE.fallback.paint); // the maker's page reaches the same line
+  expect(maker.filter((e) => e.className === "status").map((e) => e.textContent)).toEqual([said]);
+  expect(maker.filter((e) => e.className === "bar").length).toBe(1);
   expect(layout.filter((e) => e.className === "status").map((e) => e.textContent)).toEqual([said]);
   expect(layout.filter((e) => e.className === "bar").length).toBe(1);
   const flow = busyOf("show-flow");
