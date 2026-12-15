@@ -92,7 +92,10 @@ RELEASE_SLICE = "v0.12 The board turns"
 #: outside the pick, is no release card. P1837 reads the same set. A card joins only by a commit that adds its number and
 #: quotes his yes. 29 cards.
 RELEASE_CARDS = frozenset({2701, 2703, 2708, 2709, 2710, 2711, 2777, 2778, 2782, 2803, 2806, 2829, 2864, 2876, 2908, 2909,
-                           2863, 2865, 2885, 2886, 2894, 2895, 2896, 2905, 2911, 2914, 2915, 2917, 2919, 2961})
+                           2863, 2865, 2885, 2886, 2894, 2895, 2896, 2905, 2911, 2914, 2915, 2917, 2919, 2961,
+                           # The PO, 2026-12-15, on the six cards the milestone held beyond this list: "What about the
+                           # six extra cards? prioritize them and lets do it".
+                           2857, 2933, 2971, 2973, 3033, 3035})
 #: What problems() says of the open cards on the release's slice that the PO did not pick (P1837, #2628: the list changed
 #: on his word there: #1647 out, #2634 in, #2448 left for another project). A card joins only by a commit that adds its number and quotes his yes.
 RELEASE_HOLDS = ('the slice "%s" holds %d card(s) the PO did not pick (%s) — move each to a later slice, '

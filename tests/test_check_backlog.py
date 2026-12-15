@@ -1112,7 +1112,8 @@ class TheReleaseTest(unittest.TestCase):
 
     SLICE = "v0.12 The board turns"
     PICKED = {2701, 2703, 2708, 2709, 2710, 2711, 2777, 2778, 2782, 2803, 2806, 2829, 2864, 2876, 2908, 2909,
-              2863, 2865, 2885, 2886, 2894, 2895, 2896, 2905, 2911, 2914, 2915, 2917, 2919, 2961}
+              2863, 2865, 2885, 2886, 2894, 2895, 2896, 2905, 2911, 2914, 2915, 2917, 2919, 2961,
+              2857, 2933, 2971, 2973, 3033, 3035}  # the PO, 2026-12-15: "prioritize them and lets do it"
 
     def on_slice(self, number, status="Idea", **kwargs):
         return item(number, status, slice_=self.SLICE, **kwargs)
