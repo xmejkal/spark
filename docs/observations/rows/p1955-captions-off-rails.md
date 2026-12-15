@@ -35,9 +35,7 @@ move 17t.c | one-pass, rail-crossing, bus-together | 9 B to - rail | 75.0, 46.3 
 
 ## The three widened tests
 
-| test | widened to | why |
-| --- | --- | --- |
-| `tests/test_wire_pills.py:105-108`, `test_each_pill_is_within_three_pitches_of_its_own_wire` | 88.4 px for 11b.i pill 8 and 17t.c pill 9 | #3006's Done-when orders no pill on another rail's hole at 17t.c and after every move of pin A; the plan's probe shows only a reach of nine pitches (`FAR`) clears 11b.i |
-| `tests/test_breadboard_svg.py:766`, `test_every_pill_finds_a_free_place_on_every_fixture` | `FAR + 2` for xiao pill 7 on one-pass | the same Done-when: pill 7 no longer lies on bp, so it is free but lies up to nine pitches out |
+- `tests/test_wire_pills.py:105-108`, `test_each_pill_is_within_three_pitches_of_its_own_wire`: 88.4 px for 11b.i pill 8 and 17t.c pill 9. #3006's Done-when orders no pill on another rail's hole at 17t.c and after every move of pin A; only a reach of nine pitches (`FAR`) clears 11b.i.
+- `tests/test_breadboard_svg.py:766`, `test_every_pill_finds_a_free_place_on_every_fixture`: `FAR + 2` for xiao pill 7 on one-pass. The same Done-when: pill 7 no longer lies on bp, so it is free but lies up to nine pitches out.
 
 #3006's Done-when text does not itself name the nine pitches; the reach comes from the plan's probe (57.6 px clears 4 of 5 cases, 86.4 px all 5).
