@@ -23,10 +23,11 @@ import now  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 AGENT_NAME = re.compile(r"^[a-z0-9-]+$")
-KEYCHAIN_ITEM = "spark-team-runner"
+KEYCHAIN_ITEM = "spark-anthropic-key"  # the one item the PO stored (P2182 #3097)
 SOURCES = ["project"]  # never "user" (it sends the API to a local router) nor "local" (it allows gh pr merge)
 SCRUBBED = ("ANTHROPIC_", "CLAUDE_CODE_", "CLAUDE_AGENT_")
-ALLOWED = ["Bash", "WebFetch", "mcp__graphify__*"]
+# Listed one by one: with the subprocess scrub on, the SDK forces the default mode and asks for every tool not listed.
+ALLOWED = ["Read", "Glob", "Grep", "Edit", "Write", "Bash", "WebFetch", "mcp__graphify__*"]
 # The PO's user-scope ask rules do not load without "user", so a paid simulation and every push bypass are denied here.
 DENIED = ["Bash(wokwi-cli *)", "Bash(make simulate *)", "Bash(make simulate-all *)",
           "Bash(git push -f*)", "Bash(git push * -f*)", "Bash(git push *+*)", "Bash(git push --force*)",

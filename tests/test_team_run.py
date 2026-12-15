@@ -65,6 +65,7 @@ class TeamRunTest(unittest.TestCase):
         self.assertIn("Bash(wokwi-cli *)", options.disallowed_tools)
         self.assertIn("Bash(git push --no-verify*)", options.disallowed_tools)
         self.assertIn("Bash(gh pr merge*)", options.disallowed_tools)
+        self.assertTrue({"Edit", "Write"} <= set(options.allowed_tools))  # a builder edits without a prompt
 
     def test_a_finished_run_writes_the_report_and_the_cost_and_no_file_holds_the_key(self):
         code, line = self.runner(FakeQuery(INIT, result())).run("refuter", str(self.brief), 5.0, "sonnet")
