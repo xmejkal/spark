@@ -1,0 +1,56 @@
+[
+ {
+  "file": "tools/team_run.py",
+  "name": "P2151: the cap is not passed to the SDK (test_team_run options test)",
+  "find": "max_budget_usd=cap,",
+  "replace": "max_budget_usd=None,"
+ },
+ {
+  "file": "tools/team_run.py",
+  "name": "P2151: the user settings load, with the router's base URLs (test_team_run options test)",
+  "find": "SOURCES = [\"project\", \"local\"]",
+  "replace": "SOURCES = [\"user\", \"project\", \"local\"]"
+ },
+ {
+  "file": "tools/team_run.py",
+  "name": "P2151: the scrub keeps the ANTHROPIC_ names (test_team_run scrub test)",
+  "find": "SCRUBBED = (\"ANTHROPIC_\", \"CLAUDE_CODE_\", \"CLAUDE_AGENT_\")",
+  "replace": "SCRUBBED = (\"CLAUDE_CODE_\", \"CLAUDE_AGENT_\")"
+ },
+ {
+  "file": "tools/team_run.py",
+  "name": "P2151: the cap's end exits 0 (test_team_run exit codes test)",
+  "find": "            return CAP_HIT, line",
+  "replace": "            return DONE, line"
+ },
+ {
+  "file": "tools/team_run.py",
+  "name": "P2151: a run billed another way goes on (test_team_run key source test)",
+  "find": "if source != \"ANTHROPIC_API_KEY\":",
+  "replace": "if source == \"never\":"
+ },
+ {
+  "file": "tools/team_run.py",
+  "name": "P2151: three live runs are allowed (test_team_run guard test)",
+  "find": "if len(live) >= MAX_LIVE:",
+  "replace": "if len(live) > MAX_LIVE:"
+ },
+ {
+  "file": "tools/team_run.py",
+  "name": "P2151: an agent name may leave the folder (test_team_run guard test)",
+  "find": "AGENT_NAME = re.compile(r\"^[a-z0-9-]+$\")",
+  "replace": "AGENT_NAME = re.compile(r\"^[a-z0-9./-]+$\")"
+ },
+ {
+  "file": "tools/team_run.py",
+  "name": "P2151: a run with no result exits 0 (test_team_run exit codes test)",
+  "find": "            return FAILED, \"no result from the run; see %s\" % cost",
+  "replace": "            return DONE, \"no result from the run; see %s\" % cost"
+ },
+ {
+  "file": "tools/team_run.py",
+  "name": "P2151: a paid simulation is not denied (test_team_run options test)",
+  "find": "DENIED = [\"Bash(wokwi-cli *)\", ",
+  "replace": "DENIED = ["
+ }
+]
