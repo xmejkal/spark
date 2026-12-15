@@ -2,7 +2,7 @@
  {
   "file": "servers/mcp/spark_mcp/calls.py",
   "name": "P1688: a preview policy sets svg on every PREVIEWED Operation (test_mcp_server.TheThreeWritesTest.test_each_new_preview_runs_on_stdio_with_no_svg_and_writes_nothing_P1688)",
-  "find": "app_ops = tuple(op for op in PREVIEWED if tool_name(op, True) in APP_FOR) if preview",
+  "find": "app_ops = tuple(op for op in PREVIEWED if tool_name(op, True) in APP_FOR or op in PICTURED_PREVIEWS) if preview",
   "replace": "app_ops = PREVIEWED if preview"
  },
  {
