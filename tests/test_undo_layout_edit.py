@@ -7,8 +7,12 @@ P1485 (undo and redo of kept layout edits): edit-layout keeps a history in `.spa
 
 import hashlib
 import json
+import os
+import shutil
 import sys
+import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
@@ -19,11 +23,12 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import layout  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
+from spark.breadboard import sheet  # noqa: E402
 from spark.core import renderers  # noqa: E402
 from spark.layout.layout_edits import EditHistory  # noqa: E402
 from spark.layout.undo_redo import RedoLayoutEdit, UndoLayoutEdit  # noqa: E402
 from test_perfboard_kind import project_with_a_perfboard  # noqa: E402
-from test_edit_layout import STEP_6, copied, pins, record, run_cli, shas  # noqa: E402
+from test_edit_layout import DATA, STEP_6, copied, text_of as text_view, pins, record, run_cli, shas  # noqa: E402
 
 LED = ["--part", "LedRed5mm", "--pin", "A", "--hole"]
 MOVE_A, MOVE_B = LED + ["19b.f"], LED + ["55b.f"]
@@ -444,3 +449,33 @@ class TheUndrawnJumperIsSaidTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheSheetFreshnessOfAWriteTest(unittest.TestCase):
+    """P1857: a written answer reads the sheet with the rule of show-layout and the flow (`SurfaceKind.stale`): a note and the build while a
+    kept sheet differs from the layout, neither when it is current."""
+
+    def sheet_project(self):
+        project = Path(tempfile.mkdtemp()) / "button-light-xiao"
+        shutil.copytree(DATA / "button-light-xiao", project)
+        self.addCleanup(shutil.rmtree, project.parent, True)
+        (project / "breadboard.md").write_text("# the sheet\n")
+        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
+            sheet.record_built_from(project / "requirements.json", project / "dist" / "board" / "built-from.json")
+        return project
+
+    def test_a_keep_on_a_current_sheet_notes_it_stale_and_the_undo_that_brings_it_back_says_so_no_more(self):
+        project = self.sheet_project()
+        code, kept = edit(project, *MOVE_A)
+        self.assertEqual(code, 0)
+        self.assertEqual([note["code"] for note in kept["notes"]], ["sheet_stale"])
+        self.assertIn("sentence_on_page", kept["notes"][0])
+        self.assertEqual([one["op"] for one in kept["next"]], ["show-layout", "build-board"])
+        shown = text_view(["undo", "--project", str(project)])  # the text view's first line is the headline
+        self.assertNotIn("the next build draws the sheet", shown)
+        self.assertNotIn("sheet", shown.splitlines()[0])
+        code, redone = step("redo", project)
+        self.assertEqual([note["code"] for note in redone["notes"]], ["sheet_stale"])
+        self.assertEqual([one["op"] for one in redone["next"]], ["show-layout", "build-board"])
+        code, undone = step("undo", project)
+        self.assertEqual((undone.get("notes") or [], [one["op"] for one in undone["next"]]), ([], ["show-layout"]))

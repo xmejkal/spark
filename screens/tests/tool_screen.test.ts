@@ -84,6 +84,47 @@ test("P1761: the board gets the values the screen ran with, so its re-read asks 
   expect(s.drawnWith[0]?.surface).toBe("perfboard");
 });
 
+test("P1980: a reload at ?surface= opens show-layout on that surface through the screen, which runs it and draws it with its notes and steps", async () => {
+  const note = { subject: "breadboard.md", code: "sheet_stale", sentence: "The wiring sheet is out of date. Build the board again." };
+  const s = screenOf({ "show-layout": ok("show-layout", { data: { svg: "<svg/>" }, notes: [note], next: [{ op: "build-board", argv: [], why: "Build the board", pressable: true, values: {} }] }) });
+  s.screen.open("show-layout", true, { surface: "perfboard" });
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(s.runner.calls).toEqual([{ op: "show-layout", values: { surface: "perfboard" } }]);
+  expect(s.drawnWith[0]?.surface).toBe("perfboard");
+  expect(s.last().answer?.notes.length).toBe(1);
+  expect(s.last().answer?.steps[0].button).toBe(true);
+});
+
+test("P1980: took puts a write's notes and steps in place of the shown ones, minus the step of the screen's own tool", async () => {
+  const note = { subject: "breadboard.md", sentence: "The wiring sheet is out of date. Press Build the board." };
+  const step = (op: string) => ({ op, argv: [], why: op, pressable: true, values: {} });
+  const s = screenOf({ "show-layout": ok("show-layout", { data: { svg: "<svg/>" } }) });
+  s.screen.open("show-layout", true, {});
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(s.last().answer?.notes).toEqual([]);
+  s.screen.took({ op: "edit-layout", status: "ok", notes: [note], next: [step("show-layout"), step("build-board")] }); // a Keep
+  expect(s.last().answer?.notes).toEqual(["breadboard.md: " + note.sentence]);
+  expect(s.last().answer?.steps.map((one) => [one.op, one.button])).toEqual([["build-board", true]]);
+  s.screen.took({ op: "undo-layout-edit", status: "ok", next: [step("show-layout")] }); // an Undo or a Redo that leaves the sheet current
+  expect([s.last().answer?.notes, s.last().answer?.steps]).toEqual([[], []]);
+});
+
+test("P1980: a refused show-layout that still offers the build shows it as a button, beside the refusal's words once", async () => {
+  const root = new El("section");
+  root.attached = true;
+  const refused: RunResult = { ok: false, refused: false, finding: "The build is from other requirements. Press Build the board.",
+    structured: { op: "show-layout", status: "could-not-run", data: null, next: [{ op: "build-board", argv: [], why: "Build the board", label: "Build the board", pressable: true, values: {} }] } };
+  const s = screenOf({ "show-layout": refused });
+  s.screen.open("show-layout", true, {});
+  for (let i = 0; i < 10; i++) await Promise.resolve();
+  paintScreen(doc, root as unknown as HTMLElement, s.last(), s.screen, tools);
+  expect(root.all().filter((e) => e.textContent.includes("Press Build the board.")).length).toBeGreaterThan(0);
+  root.all().find((e) => e.name === "button" && e.textContent === "Build the board")!.click();
+  expect(s.screen.state!.tool.name).toBe("build-board");
+});
+
 test("a tool that an App draws hands its answer to the board too; a refusal shows the finding or the shell's words", async () => {
   const s = screenOf({ "show-layout": ok("show-layout", { data: { svg: "<svg/>" } }), "show-flow": { ok: false, refused: false, finding: "No project." } });
   s.screen.open("show-layout");

@@ -410,6 +410,19 @@ class TheStaleSheetNoteTest(unittest.TestCase):
         self.assertIn("Press Build the board.", answer["notes"][0]["sentence_on_page"])
         self.assertIn(answer["notes"][0]["sentence"], self.shown(project))
 
+    def test_a_refusal_that_asks_to_build_again_offers_the_build_and_one_that_does_not_offers_none(self):
+        project = self.project([])
+        requirements = project / "requirements.json"
+        requirements.write_text(json.dumps(dict(json.loads(requirements.read_text()), goal="other")))  # P1980: other requirements than the build drew
+        answer = json.loads(self.shown(project, "--json"))
+        self.assertEqual(answer["status"], "could-not-run")
+        self.assertEqual([step["op"] for step in answer["next"]], ["build-board"])
+        self.assertIn("Press Build the board.", answer["unchecked"][0]["fix_on_page"])
+        (project / ".spark").mkdir(exist_ok=True)
+        (project / ".spark" / "layout-edits.json").write_text("{")
+        unusable = json.loads(self.shown(project, "--json"))
+        self.assertEqual((unusable["status"], unusable.get("next") or []), ("could-not-run", []))
+
     def test_a_current_sheet_has_no_note_and_no_next(self):
         answer = json.loads(self.shown(self.project([]), "--json"))
         self.assertEqual((answer.get("notes") or [], answer.get("next") or []), ([], []))

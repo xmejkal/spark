@@ -39,16 +39,19 @@ async function connected(search = "") {
   return { ...f, bridge, inputs, results };
 }
 
-test("connect keeps the fragment's token in session storage, clears the fragment and opens show-layout on the start's project", async () => {
-  const c = await connected("?surface=perfboard");
-  expect(c.stored.get(TOKEN_KEY)).toBe(TOKEN);
-  expect(c.replaced).toEqual(["/?surface=perfboard"]);
-  expect(c.posts.length).toBe(1);
-  expect(c.posts[0].url).toBe("/mcp");
-  expect(c.posts[0].body.method).toBe("tools/call");
-  expect(c.posts[0].body.params).toEqual({ name: "show-layout", arguments: { project: "", surface: "perfboard" } });
-  expect(c.inputs).toEqual([{ project: "", surface: "perfboard" }]);
-  expect(c.results).toEqual([SHOWN]);
+// P1980: `?surface=` runs nothing here. The page asks its journey to open show-layout on that surface, the way the Home button does, so a
+// reload shows the sheet's note, the next steps and a refusal's words as the journey draws them.
+test("connect keeps the fragment's token in session storage, clears the fragment and says that the journey opens show-layout on the surface", async () => {
+  const f = fakeWindow("#" + TOKEN, "?surface=perfboard");
+  const bridge = new WebBridge(f.win);
+  const inputs: any[] = [];
+  const results: any[] = [];
+  bridge.onToolInput((args) => inputs.push(args));
+  bridge.onToolResult((result) => results.push(result));
+  expect(await bridge.connect()).toEqual({ board: false, open: { tool: "show-layout", values: { surface: "perfboard" } } });
+  expect(f.stored.get(TOKEN_KEY)).toBe(TOKEN);
+  expect(f.replaced).toEqual(["/?surface=perfboard"]);
+  expect([f.posts, inputs, results]).toEqual([[], [], []]);
 });
 
 test("with no surface in the query the bridge opens no board, so the page opens the journey (P1688)", async () => {
@@ -88,6 +91,7 @@ test("progress is one GET of /progress with the bearer and no body, and a refuse
 
 test("each call is one POST with the bearer, the transport's Accept and no MCP-Protocol-Version header", async () => {
   const c = await connected("?surface=breadboard");
+  await c.bridge.callTool("show-layout", { project: "", surface: "breadboard" });
   const headers = c.posts[0].init.headers;
   expect(c.posts[0].init.method).toBe("POST");
   expect(Object.keys(headers).sort()).toEqual(["Accept", "Authorization", "Content-Type"]);
@@ -103,6 +107,7 @@ test("a reload has no fragment and reads the token from session storage", async 
   f.stored.set(TOKEN_KEY, TOKEN);
   const bridge = new WebBridge(f.win);
   await bridge.connect();
+  await bridge.callTool("show-layout", { project: "" });
   expect(f.replaced).toEqual([]);
   expect(f.posts[0].init.headers.Authorization).toBe("Bearer " + TOKEN);
 });
@@ -142,16 +147,17 @@ test("a refused request, a JSON-RPC error and a fetch that throws are refusals; 
   }
 });
 
-test("a show-layout that the server refuses fails the connect", async () => {
+test("a surface in the query asks nothing of the server, so a refusal is the journey's to show, not the connect's", async () => {
   const f = fakeWindow("#" + TOKEN, "?surface=breadboard", () => ({ status: 401 }));
-  await expect(new WebBridge(f.win).connect()).rejects.toThrow("401");
+  await new WebBridge(f.win).connect();
+  expect(f.posts).toEqual([]);
 });
 
 test("the context and the size go nowhere in a browser", async () => {
   const c = await connected("?surface=breadboard");
   expect(await c.bridge.updateContext("Picked: R1")).toBe(false);
   c.bridge.reportSize();
-  expect(c.posts.length).toBe(1);
+  expect(c.posts.length).toBe(0);
 });
 
 test("chooseBridge gives a top-level window the WebBridge and a frame the McpAppBridge", () => {

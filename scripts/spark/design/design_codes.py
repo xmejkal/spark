@@ -124,6 +124,11 @@ BUILD_UNREADABLE = codes.Code(
     "build again, so that the circuit and built-from.json beside it are written whole: `check_spine.py` with the requirements file "
     "and `--keep .`, or /spark:build")
 
+#: The four refusals that ask to build again (P1980): not BUILD_FAILED, whose fix is to repair what failed first, and not NOT_BUILT, whose
+#: answer test_show_layout holds to name no project path (D9), which a build step's argv would. show-layout offers the build with them, and
+#: says it in the page's words.
+BUILD_AGAIN_CODES = (BUILT_FROM_OTHER_REQUIREMENTS, BUILT_FROM_OTHER_RECORDS, BUILT_FROM_UNKNOWN_RECORDS, BUILD_UNREADABLE)
+
 #: Each code and the one sentence that says what it means.
 CODES = {code: code.meaning for code in (
     NO_REQUIREMENTS, REQUIREMENTS_UNREADABLE, REQUIREMENTS_FIELD_WRONG, NAME_USED_TWICE, NO_PROJECT_FOLDER, PART_UNUSABLE,

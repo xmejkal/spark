@@ -41,6 +41,8 @@ applyPageWords(document); // P1730: the page's words on the `--web` page, the Ap
 bridge.onError = (e) => console.warn("spark-viewer:", e.message);
 let sized = false;
 const sink = new HostContextSink(bridge);
+let journey: ToolScreen | null = null; // the journey's screen, set by openJourney; a page with no journey has none
+
 // What the App may run: the two reads, the kept model of a part (P2037 PR 2b-2: only the `--web` page serves it; Claude Desktop's host has no such tool and refuses it, so the part lies flat) and the writes the server lists for an App (`APP_WRITES` in servers/mcp/spark_mcp/calls.py; a test keeps both in step). Each of
 // them is run only by a press that is the person's yes (Keep, P1577; Undo and Redo, P1629).
 const APP_RUNS = ["edit-layout-preview", "show-layout", "edit-layout", "undo-layout-edit", "redo-layout-edit", "show-model-base64"];
@@ -57,6 +59,7 @@ const drawer = new AppDrawer({
   keep: document.getElementById("keep") as HTMLButtonElement | null,
   keepNote: document.getElementById("keepnote"),
   history: historyLine(document),
+  onWritten: (envelope) => journey?.took(envelope), // P1980: a write from the board tells the journey's screen its notes and steps
   tell: (text) => sink.tell(text),
   afterDraw: () => {
     // The frame's size: told once after the first render, and again whenever the content changes size.
@@ -115,6 +118,9 @@ async function openJourney(said: unknown): Promise<void> {
   views.look = new LookView();
   const screen: ToolScreen = screenFor((state) => screen.viewFor(state.tool.name).paint(document, root, state, screen, tools));
   root.hidden = false;
+  journey = screen;
+  const opened = (said as { open?: { tool: string; values: Record<string, unknown> } }).open;
+  if (opened) return screen.open(opened.tool, true, opened.values); // P1980: `?surface=` opens the board through the journey, as the Home button does
   // P1700 PR 3: a reload goes back to a build that runs or has ended (the server holds it in memory); with none, or no /progress, the home
   const before = await bridge.progress?.().catch(() => null);
   screen.resume("build-board", build.resume(before ?? null));

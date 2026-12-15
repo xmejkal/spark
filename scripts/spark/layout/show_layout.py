@@ -139,7 +139,7 @@ signal wires between the same two parts (a bus on the board) side by side, with 
 and bus-together draw a picture that differs from breadboard.svg. A perfboard refuses it.
 
 --holes all lists every hole, 25 to 56 KB more; --svg adds the picture, 20 to 66 KB (a perfboard's, with both faces, its parts and trails, is 124 KB), and its view_box and undrawn. A call for
-Claude leaves both out. --holes and --svg change only the --json answer: the text view lists the parts, each breadboard part's body line, and the joins. On a breadboard, a note says when breadboard.md is out of date, and next holds the build step.
+Claude leaves both out. --holes and --svg change only the --json answer: the text view lists the parts, each breadboard part's body line, and the joins. On a breadboard, a note says when breadboard.md is out of date, and next holds the build step. A build from other requirements or records is refused with the same build in next. A project that is not built is refused with no build in next.
 
 To wire the board, follow the steps in breadboard.md, and check each before_power item with the person before power. To change where a part goes, run layout.py edit --dry-run first:
 its next is the one write, to .spark/layout-edits.json. --surface perfboard draws a perfboard that layout.py add put in
@@ -170,6 +170,7 @@ has its body, its pads a1 to z36, its two rails, each trail dashed and grey and 
 
     def run(self, *, outside, **values):
         project, surface = values["project"], values.get("surface") or kind_for_module.DEFAULT_SURFACE
+        kind = None
         try:
             edits = read_edits(project)
             ref = kind_for_module.surface_of(edits, surface)
@@ -184,7 +185,11 @@ has its body, its pads a1 to z36, its two rails, each trail dashed and grey and 
             plan, scene = plan_and_scene(kind, project, read, edits, view)
         except SparkError as refused:  # its status line and its finding say why, also in the text view
             found = Finding.of(refused.status, None, refused.code, str(refused), refused.fix)
-            return OperationResult(None, [found], headline=Headline(REFUSED_HEADLINE, Headline.of_status(refused.status)))
+            again = kind.build_again(refused, project) if kind else None  # P1980: a build that is not current is mended by the build
+            if again:
+                found = found._replace(on_page=(refused.code.meaning, again[1]))
+            return OperationResult(None, [found], next=again[0] if again else [],
+                                   headline=Headline(REFUSED_HEADLINE, Headline.of_status(refused.status)))
         findings, notes = kind.findings(plan), kind.notes(plan) + stale
         shown = SceneFingerprint.unless_finding(fingerprint, findings)
         counts = {"history": edits.history.counts(surface)}

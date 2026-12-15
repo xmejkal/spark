@@ -14,6 +14,7 @@ from spark.breadboard import wire_routing
 from spark.breadboard.breadboard_codes import JOIN_NO_WAY, join_no_way_words
 from spark.breadboard.spacing import BodyBox
 from spark.core.codes import BAD_ARGUMENT
+from spark.design import design_codes
 from spark.core.errors import SparkError
 from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
 from spark.core.result import Finding
@@ -47,6 +48,7 @@ REBUILD_HEADLINE = ", the next build draws the sheet"
 SHEET_STALE_CODE = "sheet_stale"
 SHEET_STALE = "The wiring sheet is out of date. Build the board again."
 SHEET_STALE_ON_PAGE = "The wiring sheet is out of date. Press Build the board."
+BUILD_AGAIN_ON_PAGE = "Press Build the board."
 
 
 
@@ -177,9 +179,17 @@ class BreadboardSurfaceKind(SurfaceKind):
         (C2)."""
         return [{"subject": named.subject, "code": named.code, "sentence": named.line} for named in plan.not_kept]
 
-    def rebuild_notes(self):
-        """The sheet's files are drawn by the next build, not by show-layout."""
+    def rebuild_notes(self, project):
+        """The sheet's files are drawn by the next build, not by show-layout. With a kept sheet it is the sheet's own rule (`stale`): a note
+        and the build while it differs, nothing when it is current. With none kept, the build is what draws it (NOT_REBUILT)."""
+        if (Path(project) / sheet.SHEET).is_file():
+            stale, _ = self.stale(project)
+            return Rebuild(stale, REBUILD_HEADLINE if stale else "")
         return Rebuild([{"subject": "breadboard.md", "sentence": NOT_REBUILT}], REBUILD_HEADLINE)
+
+    def build_again(self, refused, project):
+        """A build that is not current (`design_codes.BUILD_AGAIN_CODES`) is mended by the build: its step, and the page's words."""
+        return ([build_step(project)], BUILD_AGAIN_ON_PAGE) if refused.code in design_codes.BUILD_AGAIN_CODES else None
 
     def stale(self, project):
         if not sheet_reading.why_sheet_stale(project):

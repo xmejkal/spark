@@ -153,7 +153,7 @@ def written_result(project, kind, surface, chosen, answer):
     """The OperationResult of a write that stands: `answer` is (data, tell, headline, why). Its next steps are show-layout, with `why`
     (the picture is current now), and the build when the kind says a rebuild is owed."""
     data, tell, headline, why = answer
-    rebuild = kind.rebuild_notes()
+    rebuild = kind.rebuild_notes(project)
     show = NextStep(show_layout.ShowLayout.name, ["--project", str(whole(project)), "--surface", surface] + kind_for_module.setting_flags(chosen),
                     why, (READS,), False)
     return OperationResult(data, [], next=[show] + ([build_step(project)] if rebuild.notes else []), lines=[tell], notes=rebuild.notes,
