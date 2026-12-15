@@ -24,13 +24,14 @@ import now  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 AGENT_NAME = re.compile(r"^[a-z0-9-]+$")
 KEYCHAIN_ITEM = "spark-team-runner"
-SOURCES = ["project", "local"]  # never "user": the PO's user settings send the API to a local router
+SOURCES = ["project"]  # never "user" (it sends the API to a local router) nor "local" (it allows gh pr merge)
 SCRUBBED = ("ANTHROPIC_", "CLAUDE_CODE_", "CLAUDE_AGENT_")
 ALLOWED = ["Bash", "WebFetch", "mcp__graphify__*"]
 # The PO's user-scope ask rules do not load without "user", so a paid simulation and every push bypass are denied here.
 DENIED = ["Bash(wokwi-cli *)", "Bash(make simulate *)", "Bash(make simulate-all *)",
           "Bash(git push -f*)", "Bash(git push * -f*)", "Bash(git push *+*)", "Bash(git push --force*)",
-          "Bash(git push * --force*)", "Bash(git push --no-verify*)", "Bash(git push * --no-verify*)", "Bash(git -c *)"]
+          "Bash(git push * --force*)", "Bash(git push --no-verify*)", "Bash(git push * --no-verify*)", "Bash(git -c *)",
+          "Bash(gh pr merge*)", "Bash(gh * merge*)"]  # merging stays the coordinator's
 MAX_LIVE = 2  # the two-test-agent rule of the 8 GB Mac
 CRITICAL_PRESSURE = "4"
 DONE, FAILED, NOT_RUN, CAP_HIT = 0, 1, 2, 3
@@ -77,7 +78,11 @@ def graphify_server(config=Path("~/.claude.json")):
     return {"graphify": server} if server else {}
 
 
-def alive(pid):
+def alive(text):
+    """Whether a mark's pid runs. An empty or broken mark, or pid 0 (which kill reads as our own group), is dead."""
+    pid = int(text) if text.strip().isdigit() else 0
+    if pid <= 0:
+        return False
     try:
         os.kill(pid, 0)
     except (ProcessLookupError, ValueError):
@@ -102,7 +107,7 @@ class TeamRun:
             allowed_tools=ALLOWED, disallowed_tools=DENIED, strict_mcp_config=True, mcp_servers=self.servers(),
             env={"ANTHROPIC_API_KEY": self.key, "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1"})
 
-    def check(self, agent, brief):
+    def check(self, agent, brief, cap):
         if not AGENT_NAME.match(agent) or not (self.root / ".claude" / "agents" / ("%s.md" % agent)).is_file():
             raise NotRun("no agent %r in .claude/agents/" % agent)
         if not Path(brief).is_file():
@@ -111,31 +116,45 @@ class TeamRun:
             raise NotRun(NO_KEY)
         if self.pressure() == CRITICAL_PRESSURE:
             raise NotRun("memory pressure is critical (level 4): start nothing new")
+        if not cap > 0:
+            raise NotRun("the cap must be above 0 dollars")
+
+    def claim(self, name):
+        """Write this run's mark first, then count the others, so two runs that start together cannot both pass."""
         self.runs.mkdir(parents=True, exist_ok=True)
-        live = [mark for mark in self.runs.glob("*.running") if alive(int(mark.read_text() or 0))]
-        if len(live) >= MAX_LIVE:
-            raise NotRun("%d runs are live already (%s)" % (len(live), ", ".join(mark.stem for mark in live)))
+        mark = self.runs / ("%s.running" % name)
+        mark.write_text(str(os.getpid()))
+        others = [other for other in self.runs.glob("*.running") if other != mark and alive(other.read_text())]
+        if len(others) >= MAX_LIVE:
+            mark.unlink(missing_ok=True)
+            raise NotRun("%d runs are live already (%s)" % (len(others), ", ".join(other.stem for other in others)))
+        return mark
 
     def run(self, agent, brief, cap, model):
         """(exit code, the line to print). The key never reaches a file or the line."""
-        self.check(agent, brief)
-        name = "%s-%s" % (re.sub(r"[^0-9T+-]", "", self.stamp()), agent)
-        mark = self.runs / ("%s.running" % name)
-        mark.write_text(str(os.getpid()))
+        self.check(agent, brief, cap)
+        name = "%s-%s-%d" % (re.sub(r"[^0-9T+-]", "", self.stamp()), agent, os.getpid())
+        mark = self.claim(name)
         try:
             result, source = asyncio.run(self._last(Path(brief).read_text(), self.options(agent, cap, model)))
+        except NotRun:
+            raise
+        except Exception as error:  # the SDK's own error ends the run as failed, said in one line, no traceback
+            return FAILED, "the run failed: %s: %s" % (type(error).__name__, error)
         finally:
-            mark.unlink()
+            mark.unlink(missing_ok=True)
         return self._write(name, agent, model, cap, result, source)
 
     async def _last(self, prompt, options):
         result, source = None, "unknown"
         async for message in self.query(prompt=prompt, options=options):
             data = getattr(message, "data", None)
-            if getattr(message, "subtype", None) == "init" and isinstance(data, dict) and "apiKeySource" in data:
-                source = data["apiKeySource"]
+            if getattr(message, "subtype", None) == "init" and isinstance(data, dict):
+                source = str(data.get("apiKeySource", "none"))
                 if source != "ANTHROPIC_API_KEY":  # anything else bills the subscription or another account
                     raise NotRun("the run would be billed through %s, not the API key: stopped" % source)
+            elif source == "unknown":  # fail closed: nothing goes on before the run says how it is billed
+                raise NotRun("the run did not say how it is billed before its first message: stopped")
             if hasattr(message, "total_cost_usd"):
                 result = message
         return result, source
