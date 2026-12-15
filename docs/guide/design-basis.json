@@ -945,7 +945,8 @@
     "name",
     "tell",
     "written",
-    "fingerprint"
+    "fingerprint",
+    "svg"
    ],
    "network": false
   },

@@ -177,6 +177,21 @@ class TheOperationTest(unittest.TestCase):
         code, envelope = add(self.project, "--dry-run")
         self.assertEqual((code, envelope["data"]["surface"]["record"]), (0, RECORD_ID))
 
+    def test_a_dry_run_with_svg_draws_the_board_the_keep_adds_and_every_other_run_answers_null(self):
+        """P1968: --svg on a dry run is the picture that show-layout draws after the Keep; off by default, and a write or a held surface answers null."""
+        _, envelope = add(self.project, "--record", RECORD_ID, "--dry-run")
+        self.assertIsNone(envelope["data"]["svg"])
+        _, envelope = add(self.project, "--record", RECORD_ID, "--dry-run", "--svg")
+        preview = envelope["data"]["svg"]
+        self.assertTrue(preview.startswith("<svg"))
+        self.assertFalse((self.project / RECORD_FILE).exists())
+        _, envelope = add(self.project, "--record", RECORD_ID, "--svg")
+        self.assertIsNone(envelope["data"]["svg"])
+        _, out, _ = run_cli(["show", "--project", str(self.project), "--surface", "perfboard", "--svg", "--json"])
+        self.assertEqual(json.loads(out)["data"]["svg"], preview)
+        _, envelope = add(self.project, "--record", RECORD_ID, "--dry-run", "--svg")  # held already: show-layout draws it
+        self.assertIsNone(envelope["data"]["svg"])
+
     def test_the_effects_are_a_read_for_a_dry_run_and_a_write_otherwise(self):
         self.assertEqual(AddSurface().effects_of({"dry_run": True}), ("reads",))
         self.assertEqual(AddSurface().effects_of({}), ("reads", "writes"))

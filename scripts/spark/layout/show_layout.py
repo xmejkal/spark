@@ -138,7 +138,7 @@ straight over the other rail's hole in its column, with fewer bends; one-pass, w
 signal wires between the same two parts (a bus on the board) side by side, with power and ground out of the way. The sheet follows the default (breadboard.svg, the Wokwi diagram), so one-pass
 and bus-together draw a picture that differs from breadboard.svg. A perfboard refuses it.
 
---holes all lists every hole, 25 to 56 KB more; --svg adds the picture, 20 to 66 KB (a perfboard's, with both faces, its parts and trails, is 124 KB), and its view_box and undrawn. A call for
+--holes all lists every hole, 25 to 56 KB more; --svg adds the picture, 20 to 66 KB (a perfboard's, with both faces, its parts and trails, is 141 KB), and its view_box and undrawn. A call for
 Claude leaves both out. --holes and --svg change only the --json answer: the text view lists the parts, each breadboard part's body line, and the joins. On a breadboard, a note says when breadboard.md is out of date, and next holds the build step. A build from other requirements or records is refused with the same build in next. A project that is not built is refused with no build in next.
 
 To wire the board, follow the steps in breadboard.md, and check each before_power item with the person before power. To change where a part goes, run layout.py edit --dry-run first:

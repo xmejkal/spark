@@ -71,6 +71,8 @@ APP_URI = "ui://spark/viewer.html"
 #: The preview tool is drawn by the same viewer: `sceneOf` takes its `data.scene` (P1575 #2238).
 #: A written edit's tool is drawn too (P1504): the viewer opens it on the finished board with what moved marked, as it does a preview. Who may
 #: call the write: the model and, by APP_WRITES, the App (Keep, Undo and Redo).
+#: P1968: the previews whose answer holds a picture that the page's own screen draws, with no viewer of the App's (the add screen's board).
+PICTURED_PREVIEWS = ("add-surface",)
 APP_FOR = {"show-layout": APP_URI, "edit-layout": APP_URI, "edit-layout-preview": APP_URI,
            "undo-layout-edit": APP_URI, "redo-layout-edit": APP_URI}
 #: What each App does, as a fact for Claude, by TOOL name. It is appended to the tool's description and put before the
@@ -166,9 +168,9 @@ class HttpPolicy:
 def policy(preview=False, make_policy=McpRunPolicy, base64=False):
     """The RunPolicy of this server, made by the host's `make_policy` (McpRunPolicy for stdio, an `HttpPolicy` for `--http` and `--online`, or a `--web` start's `WebPolicy`, P1687): the
     paths' mask, and `svg` set on the Operations whose tool APP_FOR draws (looked up by the tool's name, kept by the Operation's): of a
-    preview policy, the PREVIEWED ones whose preview tool it draws (`needs-set` takes no `svg`). The checkout is for the fix of a relative
+    preview policy, the PREVIEWED ones whose preview tool it draws or that PICTURED_PREVIEWS names (`needs-set` takes no `svg`). The checkout is for the fix of a relative
     path. A preview policy also presets `dry_run`; the `base64` policy (BASE64_TOOL's) presets `answer_base64` and refuses `output`."""
-    app_ops = tuple(op for op in PREVIEWED if tool_name(op, True) in APP_FOR) if preview else tuple(op for op in ALLOW if op in APP_FOR)
+    app_ops = tuple(op for op in PREVIEWED if tool_name(op, True) in APP_FOR or op in PICTURED_PREVIEWS) if preview else tuple(op for op in ALLOW if op in APP_FOR)
     preset = BASE64_PRESET if base64 else PREVIEW_PRESET if preview else None
     return make_policy(_privacy_of, app_ops, CHECKOUT, preset, dry_only=DRY_ONLY, not_served=BASE64_NOT_SERVED if base64 else NOT_SERVED)
 
@@ -227,7 +229,7 @@ def _tool(operation, row, name, effects, says, rules):
 
 
 def _for_claude(envelope, app_draws=True, operation=None, arguments=None):
-    """The envelope as Claude reads it. One that an App draws (`app_draws`, the Operation is in APP_FOR) loses `data.svg` (SVG_KEY, 20 to 124 KB): the
+    """The envelope as Claude reads it. One that an App draws (`app_draws`, the Operation is in APP_FOR) loses `data.svg` (SVG_KEY, 20 to 141 KB): the
     App shows it. Any other keeps its picture in the text, up to SVG_TEXT_MAX_BYTES, else `_capped` says why and what next."""
     data = envelope.get("data")
     if not isinstance(data, dict):

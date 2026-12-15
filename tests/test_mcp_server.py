@@ -323,6 +323,17 @@ class SparkSideTest(ScratchStore):
         self.assertEqual((structured["data"]["written"], structured["next"][0]["op"]), (True, "show-layout"))
         self.assertIn(structured["next"][0]["op"], calls.ALLOW)
 
+    def test_add_surface_preview_answers_the_picture_for_the_page_and_not_for_claude(self):
+        """P1968: the server asks for the picture of add-surface-preview (values_for drops svg outside app_ops), keeps it out of Claude's text and out of every schema."""
+        copy = Path(self.store.name) / "q"
+        shutil.copytree(GOLDEN, copy)
+        texts, structured, _ = calls.result_of("add-surface-preview", {"project": str(copy)})
+        self.assertTrue(structured["data"]["svg"].startswith("<svg"))
+        self.assertNotIn("<svg", texts[-1])
+        self.assertNotIn("svg", {tool["name"]: tool for tool in calls.listed()}["add-surface-preview"]["inputSchema"]["properties"])
+        _, structured, _ = calls.result_of("add-surface", {"project": str(copy), "dry_run": True, "svg": True})
+        self.assertIsNone(structured["data"]["svg"])  # the model's own call never asks for the picture
+
     def test_undo_and_redo_are_listed_as_writes_for_the_model_and_the_app_with_the_viewer_and_no_preview(self):
         tools = {tool["name"]: tool for tool in calls.listed()}
         for name, summary in (("undo-layout-edit", summary_of(UndoLayoutEdit)), ("redo-layout-edit", summary_of(RedoLayoutEdit))):
