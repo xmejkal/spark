@@ -71,7 +71,7 @@ describe("the scene of button-light-xiao", () => {
 describe("the scene of button-light", () => {
   const scene = sceneOf(answer("button-light"));
   test("its own view box and steps", () => {
-    expect(scene.view_box).toEqual([-12.4, -25.8, 672, 268.8]);
+    expect(scene.view_box).toEqual([-12.4, -31.6, 672, 274.6]);
     expect(scene.steps.length).toBe(9);
     expect(scene.parts?.length).toBe(4);
   });
