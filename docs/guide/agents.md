@@ -24,7 +24,7 @@ Read these rules before you run a script:
 5. **Ask `parts.py --describe --json` first.** It says which `parts.py` operations write and which reach the
    network. Run each write with `--dry-run` first. A network operation needs the person's yes
    ([what reads and what writes](agents/scripts.md#what-reads-and-what-writes)).
-6. **Build with `--keep <folder>`, then read `missing_facts`.** `status` can be `ok` while the board record lacks a fact
+6. **Build with `--keep .` from the project folder, then read `missing_facts`.** `status` can be `ok` while the board record lacks a fact
    the firmware needs. Never guess it. Ask the person ([`missing_facts`](agents/json.md#check_spinepy)). Then write
    `firmware/main.py` from `pins.py` and follow `next`. A `signals` entry takes a `pin` ([the file](../../commands/build.md#the-requirements-file)).
 7. **Check someone else's project in a scratch store** (`SPARK_HOME`). Never put the person's drawer, history or
