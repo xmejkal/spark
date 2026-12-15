@@ -56,10 +56,10 @@ def nearest_surface_record(project):
     return None
 
 
-def _shown(result, record, fingerprint):
-    """`result` with `data.name` (the record's `name`, else its id) and `data.fingerprint` (a dry run's, else None): what the page's add screen reads."""
+def _shown(result, record, fingerprint, svg=None):
+    """`result` with `data.name` (the record's `name`, else its id) and `data.fingerprint` (a dry run's, else None) and `data.svg` (the board a dry run adds, if asked, else None): what the page's add screen reads."""
     name = record.get("name") if isinstance(record.get("name"), str) and record["name"] else result.data["surface"]["record"]
-    return result._replace(data=dict(result.data, name=name, fingerprint=fingerprint))
+    return result._replace(data=dict(result.data, name=name, fingerprint=fingerprint, svg=svg))
 
 
 class AddSurface(Operation):
@@ -134,9 +134,9 @@ fingerprint (a dry run's, else null) and svg (with --dry-run --svg, the picture 
             save(project, added)
         # P1968: the picture of the board the Keep adds, planned as show-layout plans it after the Keep (the surface's settings are the defaults)
         svg = show_layout.plan_and_scene(made, project, read, added, show_layout.View(surface, svg=True))[1]["svg"] if dry_run and values.get("svg") else None
-        return _shown(self._answer(project, ref, not dry_run, dry_run, svg=svg), record, previewed)
+        return _shown(self._answer(project, ref, not dry_run, dry_run), record, previewed, svg)
 
-    def _answer(self, project, ref, written, dry_run, held=False, svg=None):
+    def _answer(self, project, ref, written, dry_run, held=False):
         shown = layout_step(project, ref.id, words.ADD_SHOW_WHY, env=None)  # add-surface's step has never named the store
         if held:
             tell, headline, steps = words.ALREADY_TELL % (ref.id, ref.record), words.ALREADY_HEADLINE, [shown]
@@ -146,6 +146,6 @@ fingerprint (a dry run's, else null) and svg (with --dry-run --svg, the picture 
             steps = [NextStep(self.name, argv, words.ADD_WHY, (READS, WRITES), False)]
         else:
             tell, headline, steps = words.ADDED_TELL % (ref.record, ref.id), words.ADDED_HEADLINE, [shown]
-        data = {"surface": ref._asdict(), "tell": printable(tell), "written": written, "svg": svg}
+        data = {"surface": ref._asdict(), "tell": printable(tell), "written": written}
         return OperationResult(data, [], next=steps, lines=[data["tell"]], headline=Headline(headline, Headline.of_status(OK)))
 # --- end MVP ---
