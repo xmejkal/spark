@@ -37,7 +37,7 @@ Read these rules before you run a script:
 A build of spark's button-and-LED example, shortened with `...`:
 
 ```sh
-python3 "$CLAUDE_PLUGIN_ROOT/scripts/check_spine.py" requirements.json --keep build --json
+python3 "$CLAUDE_PLUGIN_ROOT/scripts/check_spine.py" requirements.json --keep . --json
 ```
 
 <!-- output: run 2026-11-01, spark 0.9.0 -->
@@ -46,10 +46,10 @@ python3 "$CLAUDE_PLUGIN_ROOT/scripts/check_spine.py" requirements.json --keep bu
  "stages": [{"name": "board", "status": "ok", "detail": "DFRobot FireBeetle 2 ESP32-S3 ..."},
             ...
             {"name": "simulation", "status": "ok", "detail": "7 wire(s) in the diagram\n ... onboard GPIOs: not checked: ..."}],
- "kept": [{"file": "build/breadboard.md", "did": "wrote", "why": "the parts and how to wire them on a breadboard"},
-          {"file": "build/breadboard.json", "did": "not written", "code": "no_wokwi_part", "subject": null,
+ "kept": [{"file": "breadboard.md", "did": "wrote", "why": "the parts and how to wire them on a breadboard"},
+          {"file": "breadboard.json", "did": "not written", "code": "no_wokwi_part", "subject": null,
            "expected": true, "why": "Wokwi has no part for the board"},
-          {"file": "build/firmware/pins.py", "did": "wrote", "why": "the pins the firmware imports"},
+          {"file": "firmware/pins.py", "did": "wrote", "why": "the pins the firmware imports"},
           ...]}
 ```
 

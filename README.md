@@ -79,24 +79,24 @@ In Claude Code, type `/spark:build`. In a terminal, clone spark and run the same
 
 ```sh
 git clone https://github.com/xmejkal/spark
-python3 spark/scripts/check_spine.py requirements.json --keep build
+python3 spark/scripts/check_spine.py requirements.json --keep .
 ```
 
-spark builds the board, checks it, and keeps what it made in `build/`. This run took 7 seconds:
+spark builds the board, checks it, and keeps what it made in the project folder. This run took 7 seconds:
 
 <!-- output: run 2026-11-01, spark 0.9.0 -->
 ```text
-  wrote build/board.tsx
-  wrote build/breadboard.md — the parts and how to wire them on a breadboard
-  wrote build/firmware/pins.py — the pins the firmware imports
-  wrote build/sim — the simulation project: diagram.json, wokwi.toml and the chips
+  wrote board.tsx
+  wrote breadboard.md — the parts and how to wire them on a breadboard
+  wrote firmware/pins.py — the pins the firmware imports
+  wrote sim — the simulation project: diagram.json, wokwi.toml and the chips
   ...
   [ok  ] build            7 trace(s), 0 errors, tsci 0.0.2600
   ...
   the chain runs end to end
 ```
 
-`build/breadboard.md` gives one connection per step, by the labels printed on the board. Step 6 of this run:
+`breadboard.md` gives one connection per step, by the labels printed on the board. Step 6 of this run:
 
 > 6\. Run a jumper from board D3 to the row of 6x6 mm tactile push button A.
 

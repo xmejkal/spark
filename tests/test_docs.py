@@ -218,6 +218,15 @@ class TheChecksTest(unittest.TestCase):
         self.assertEqual(check_docs.personal_paths(Path("README.md"), "fine\nsee /private/var/folders/x\n"),
                          ["README.md line 2 names a personal path or checkout: /private/"])
 
+    def test_a_keep_folder_that_flow_does_not_read_is_named(self):
+        # P2139: only --keep . writes the .spark/build.json that flow reads. The folder is joined so no check reads this line.
+        folder = "bu" + "ild"
+        said = check_docs.keep_not_here(Path("README.md"), "ok\ncheck_spine.py r.json --keep %s --json\n" % folder)
+        self.assertEqual(said, ["README.md line 2: check_spine --keep %s keeps the build where flow does not read it; use --keep ." % folder])
+        for fine in ("check_spine.py r.json --keep . --json", "`check_spine.py --keep` writes", "check_spine --keep DIR", "check_spine.py --keep --json"):
+            self.assertEqual(check_docs.keep_not_here(Path("a.md"), fine), [])
+        self.assertEqual([found for page in check_docs.doc_files() for found in check_docs.keep_not_here(page, page.read_text())], [])
+
     def test_a_docs_path_that_is_not_a_file_is_named(self):
         # The stale path is joined from parts, so that no check reads this line as a real citation.
         stale = "/".join(["docs", "gone"]) + ".md"
