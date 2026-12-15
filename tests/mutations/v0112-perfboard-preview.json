@@ -1,0 +1,50 @@
+[
+ {
+  "file": "scripts/spark/layout/add_surface.py",
+  "name": "P1968: test_add_surface: the dry run's plan draws no picture",
+  "find": "show_layout.View(surface, svg=True)",
+  "replace": "show_layout.View(surface)"
+ },
+ {
+  "file": "scripts/spark/layout/add_surface.py",
+  "name": "P1968: test_add_surface: --svg puts no picture in data on a dry run",
+  "find": "if dry_run and values.get(\"svg\") else None",
+  "replace": "if False else None"
+ },
+ {
+  "file": "scripts/spark/layout/add_surface.py",
+  "name": "P1968: test_add_surface: a write answers a picture too",
+  "find": "if dry_run and values.get(\"svg\") else None",
+  "replace": "if values.get(\"svg\") else None"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/calls.py",
+  "name": "P1968: test_mcp_server: the preview of add-surface is not asked for its picture",
+  "find": " or op in PICTURED_PREVIEWS) if preview",
+  "replace": ") if preview"
+ },
+ {
+  "file": "screens/src/add_surface_view.ts",
+  "name": "P1968: add_surface_view.test: Keep is never the main button",
+  "find": "drawn ? \"keep main\" : \"keep\"",
+  "replace": "\"keep\""
+ },
+ {
+  "file": "screens/src/add_surface_view.ts",
+  "name": "P1968: add_surface_view.test: an unsafe picture is drawn",
+  "find": "const drawn = parsed !== null && typeof parsed !== \"string\";",
+  "replace": "const drawn = parsed !== null;"
+ },
+ {
+  "file": "screens/src/add_surface_view.ts",
+  "name": "P1968: add_surface_view.test: the picture is drawn from a kept answer too",
+  "find": "const text = keeping ? pictureOf(state.answer) : null;",
+  "replace": "const text = pictureOf(state.answer);"
+ },
+ {
+  "file": "screens/src/add_surface_view.ts",
+  "name": "P1968: add_surface_view.test: after Keep the steps are dropped",
+  "find": "steps: state.outcome === \"written\" ? state.answer.steps : []",
+  "replace": "steps: []"
+ }
+]
