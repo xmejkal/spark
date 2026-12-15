@@ -24,7 +24,7 @@ Read these rules before you run a script:
 5. **Ask `parts.py --describe --json` first.** It says which `parts.py` operations write and which reach the
    network. Run each write with `--dry-run` first. A network operation needs the person's yes
    ([what reads and what writes](agents/scripts.md#what-reads-and-what-writes)).
-6. **Build with `--keep <folder>`, then read `missing_facts`.** `status` can be `ok` while the board record lacks a fact
+6. **Build with `--keep .` from the project folder, then read `missing_facts`.** `status` can be `ok` while the board record lacks a fact
    the firmware needs. Never guess it. Ask the person ([`missing_facts`](agents/json.md#check_spinepy)). Then write
    `firmware/main.py` from `pins.py` and follow `next`. A `signals` entry takes a `pin` ([the file](../../commands/build.md#the-requirements-file)).
 7. **Check someone else's project in a scratch store** (`SPARK_HOME`). Never put the person's drawer, history or
@@ -37,7 +37,7 @@ Read these rules before you run a script:
 A build of spark's button-and-LED example, shortened with `...`:
 
 ```sh
-python3 "$CLAUDE_PLUGIN_ROOT/scripts/check_spine.py" requirements.json --keep build --json
+python3 "$CLAUDE_PLUGIN_ROOT/scripts/check_spine.py" requirements.json --keep . --json
 ```
 
 <!-- output: run 2026-11-01, spark 0.9.0 -->
@@ -46,10 +46,10 @@ python3 "$CLAUDE_PLUGIN_ROOT/scripts/check_spine.py" requirements.json --keep bu
  "stages": [{"name": "board", "status": "ok", "detail": "DFRobot FireBeetle 2 ESP32-S3 ..."},
             ...
             {"name": "simulation", "status": "ok", "detail": "7 wire(s) in the diagram\n ... onboard GPIOs: not checked: ..."}],
- "kept": [{"file": "build/breadboard.md", "did": "wrote", "why": "the parts and how to wire them on a breadboard"},
-          {"file": "build/breadboard.json", "did": "not written", "code": "no_wokwi_part", "subject": null,
+ "kept": [{"file": "breadboard.md", "did": "wrote", "why": "the parts and how to wire them on a breadboard"},
+          {"file": "breadboard.json", "did": "not written", "code": "no_wokwi_part", "subject": null,
            "expected": true, "why": "Wokwi has no part for the board"},
-          {"file": "build/firmware/pins.py", "did": "wrote", "why": "the pins the firmware imports"},
+          {"file": "firmware/pins.py", "did": "wrote", "why": "the pins the firmware imports"},
           ...]}
 ```
 
