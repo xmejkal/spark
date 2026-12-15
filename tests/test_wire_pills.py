@@ -102,8 +102,10 @@ class TheLabelsStayOffOtherWiresTest(unittest.TestCase):
                 root, _ = self.covers(hole)
                 for group, (_, color, _) in zip(root.findall("svg:g[@class='wire']", NS), wires(root)):
                     box = pill_box(pill_of(group))
-                    # three pitches (28.8 px) and 2 px for the wire's half stroke and the pill's clearance
-                    self.assertTrue(any(boxes_meet(box, (min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])), 30.8)
+                    # three pitches (28.8 px) and 2 px for the wire's half stroke and the pill's clearance; nine (86.4 px) for the two pills that
+                    # P2124 (#3006) moves off another net's rail by the wider pass (PillLayout.FAR): 11b.i pill 8 and 17t.c pill 9
+                    reach = 88.4 if (hole, group.get("data-step")) in (("11b.i", "8"), ("17t.c", "9")) else 30.8
+                    self.assertTrue(any(boxes_meet(box, (min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])), reach)
                                         for a, b in segments(color)), (hole, group.get("data-step")))
 
     def test_the_gnd_and_k_pills_of_the_pin_at_11b_i_lie_across(self):
@@ -279,28 +281,27 @@ class ThePillsOffOtherRailsTest(unittest.TestCase):
     on a hole of a rail its wire does not end in; and after the two moves of pin A that leave one no such place, that pill
     is not free (rows p2056)."""
 
-    def test_no_pill_of_the_led_sheet_lies_on_another_rail_but_one_pass_pill_7(self):
+    def test_no_pill_of_the_led_sheet_lies_on_another_rail(self):
+        # P2124 (#3006): the second, wider pass (FAR) leaves one-pass pill 7 of the xiao sheet off bp too, which rows p2039 row 10 and
+        # p2056 rows 5 and 10 had pinned as the bug
         for fixture in ("button-light-xiao", "button-light-xiao-library"):
             layout = planned(fixture)
             for member in planned_layout.TRACK_ROUTINGS:
                 with self.subTest(fixture=fixture, routing=member):
                     scene = planned_layout.scene_maker_for(member).make(layout)
                     pills = {jumper.pill.step: jumper.pill for jumper in scene.jumpers}
-                    found = on_other_rails(layout.jumpers, pills, scene.marks.rail_hole_boxes())
-                    # rows p2039 row 10: on one-pass, the way back, pill 7 has no free place inside the outline: it is clamped, not free
-                    # (after P2111 rebuilt the library's project, its pill 7 has a free place on one-pass too)
-                    self.assertEqual(found, [(7, "bp", False)] if (fixture, member) == ("button-light-xiao", "one-pass") else [])
+                    self.assertEqual(on_other_rails(layout.jumpers, pills, scene.marks.rail_hole_boxes()), [])
 
     def pills_after_a_move(self, hole, member="rail-crossing"):
         layout, scene = scene_after_a_move(hole, member)
         return on_other_rails(layout.jumpers, {jumper.pill.step: jumper.pill for jumper in scene.jumpers}, scene.marks.rail_hole_boxes())
 
-    def test_after_a_move_of_pin_a_a_pill_on_another_rail_is_not_free(self):
-        # 11b.i: pill 8 "K to - rail" has no place off the + rail bp, so it keeps its old place and is not free; 17t.c: with the
-        # rails hard pill 9 has no place at all, so pill 9 keeps its old place and the others lie off the other rails (rows p2056)
-        for hole, expected in (("11b.i", [(8, "bp", False)]), ("17t.c", [])):
-            with self.subTest(hole):
-                self.assertEqual(self.pills_after_a_move(hole), expected)
+    def test_after_a_move_of_pin_a_no_pill_lies_on_another_rail(self):
+        # P2124 (#3006): 11b.i in each routing and 17t.b one-pass left a pill on another rail (rows p2056 rows 4, 10); 17t.c has none
+        for hole, member in (("11b.i", "one-pass"), ("11b.i", "rail-crossing"), ("11b.i", "bus-together"), ("17t.b", "one-pass"),
+                             ("17t.c", "rail-crossing")):
+            with self.subTest(hole=hole, routing=member):
+                self.assertEqual(self.pills_after_a_move(hole, member), [])
 
 
 class TheCaptionsOffTheRailsTest(unittest.TestCase):
