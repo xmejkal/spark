@@ -258,6 +258,15 @@ class TheRailBoxesTest(unittest.TestCase):
         self.assertEqual(self.placed(near).free, True)
 
 
+def scene_after_a_move(hole, member):
+    """(layout, scene) of the LED sheet after pin A moves to `hole`, drawn with the routing `member`."""
+    project = copied("button-light-xiao")
+    assert edit_pin_a(project, hole) == 0
+    with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
+        layout = planned_layout.plan_in(planned_layout.read_build(project / "requirements.json"), project).planned.layout
+    return layout, planned_layout.scene_maker_for(member).make(layout)
+
+
 def on_other_rails(jumpers, pills, rail_boxes):
     """[(step, rail, free)] of each pill that lies on a hole of a rail that its wire does not end in."""
     own = {jumper.step: (jumper.one.group, jumper.other.group) for jumper in jumpers}
@@ -282,12 +291,8 @@ class ThePillsOffOtherRailsTest(unittest.TestCase):
                     # (after P2111 rebuilt the library's project, its pill 7 has a free place on one-pass too)
                     self.assertEqual(found, [(7, "bp", False)] if (fixture, member) == ("button-light-xiao", "one-pass") else [])
 
-    def pills_after_a_move(self, hole):
-        project = copied("button-light-xiao")
-        self.assertEqual(edit_pin_a(project, hole), 0)
-        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
-            layout = planned_layout.plan_in(planned_layout.read_build(project / "requirements.json"), project).planned.layout
-        scene = planned_layout.scene_maker_for("rail-crossing").make(layout)
+    def pills_after_a_move(self, hole, member="rail-crossing"):
+        layout, scene = scene_after_a_move(hole, member)
         return on_other_rails(layout.jumpers, {jumper.pill.step: jumper.pill for jumper in scene.jumpers}, scene.marks.rail_hole_boxes())
 
     def test_after_a_move_of_pin_a_a_pill_on_another_rail_is_not_free(self):
@@ -296,3 +301,26 @@ class ThePillsOffOtherRailsTest(unittest.TestCase):
         for hole, expected in (("11b.i", [(8, "bp", False)]), ("17t.c", [])):
             with self.subTest(hole):
                 self.assertEqual(self.pills_after_a_move(hole), expected)
+
+
+class TheCaptionsOffTheRailsTest(unittest.TestCase):
+    """P1955 (#2784): no caption lies on a hole of a rail, in each member of breadboard-track-routing, on the LED sheets and
+    after two moves of pin A (rows p1955)."""
+
+    def assertOffRailHoles(self, scene):
+        holes = [box for _, box in scene.marks.rail_hole_boxes()]
+        for part in scene.parts:
+            self.assertEqual([box for box in holes if part.caption.box().meets(box, 0)], [], part.caption.words)
+
+    def test_no_caption_lies_on_a_rail_hole(self):
+        for fixture in ("button-light-xiao", "button-light-xiao-library", "button-light"):
+            layout = planned(fixture)
+            for member in planned_layout.TRACK_ROUTINGS:
+                with self.subTest(fixture=fixture, routing=member):
+                    self.assertOffRailHoles(planned_layout.scene_maker_for(member).make(layout))
+
+    def test_no_caption_lies_on_a_rail_hole_after_a_move_of_pin_a(self):
+        for hole in ("17t.a", "11b.i"):
+            for member in planned_layout.TRACK_ROUTINGS:
+                with self.subTest(hole=hole, routing=member):
+                    self.assertOffRailHoles(scene_after_a_move(hole, member)[1])
