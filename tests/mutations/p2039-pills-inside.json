@@ -20,14 +20,14 @@
  {
   "file": "scripts/spark/breadboard/part_captions.py",
   "name": "P2039: the caption placer gets no bounds (test_wire_pills: a caption whose place above lies outside goes below its body)",
-  "find": "placer, captions = LabelPlacer(taken, self.CLEAR, bounds), {}",
-  "replace": "placer, captions = LabelPlacer(taken, self.CLEAR), {}"
+  "find": "[LightBox(*box) for box in lines], self.CLEAR, bounds), {}",
+  "replace": "[LightBox(*box) for box in lines], self.CLEAR), {}"
  },
  {
   "file": "scripts/spark/breadboard/breadboard_scene.py",
   "name": "P2039: the maker passes the captions no bounds (test_wire_pills: every pill and caption lies inside after a move of pin A, at 11b.f)",
-  "find": "wire_boxes(layout.jumpers, paths, pills), bounds)",
-  "replace": "wire_boxes(layout.jumpers, paths, pills), None)"
+  "find": "wire_boxes(layout.jumpers, paths, pills), bounds,",
+  "replace": "wire_boxes(layout.jumpers, paths, pills), None,"
  },
  {
   "file": "scripts/spark/breadboard/wire_pills.py",

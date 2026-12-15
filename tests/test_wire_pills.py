@@ -102,8 +102,10 @@ class TheLabelsStayOffOtherWiresTest(unittest.TestCase):
                 root, _ = self.covers(hole)
                 for group, (_, color, _) in zip(root.findall("svg:g[@class='wire']", NS), wires(root)):
                     box = pill_box(pill_of(group))
-                    # three pitches (28.8 px) and 2 px for the wire's half stroke and the pill's clearance
-                    self.assertTrue(any(boxes_meet(box, (min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])), 30.8)
+                    # three pitches (28.8 px) and 2 px for the wire's half stroke and the pill's clearance; nine (86.4 px) for the two pills that
+                    # P2124 (#3006) moves off another net's rail by the wider pass (PillLayout.FAR): 11b.i pill 8 and 17t.c pill 9
+                    reach = 88.4 if (hole, group.get("data-step")) in (("11b.i", "8"), ("17t.c", "9")) else 30.8
+                    self.assertTrue(any(boxes_meet(box, (min(a[0], b[0]), min(a[1], b[1]), max(a[0], b[0]), max(a[1], b[1])), reach)
                                         for a, b in segments(color)), (hole, group.get("data-step")))
 
     def test_the_gnd_and_k_pills_of_the_pin_at_11b_i_lie_across(self):
@@ -258,6 +260,15 @@ class TheRailBoxesTest(unittest.TestCase):
         self.assertEqual(self.placed(near).free, True)
 
 
+def scene_after_a_move(hole, member):
+    """(layout, scene) of the LED sheet after pin A moves to `hole`, drawn with the routing `member`."""
+    project = copied("button-light-xiao")
+    assert edit_pin_a(project, hole) == 0
+    with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
+        layout = planned_layout.plan_in(planned_layout.read_build(project / "requirements.json"), project).planned.layout
+    return layout, planned_layout.scene_maker_for(member).make(layout)
+
+
 def on_other_rails(jumpers, pills, rail_boxes):
     """[(step, rail, free)] of each pill that lies on a hole of a rail that its wire does not end in."""
     own = {jumper.step: (jumper.one.group, jumper.other.group) for jumper in jumpers}
@@ -270,29 +281,64 @@ class ThePillsOffOtherRailsTest(unittest.TestCase):
     on a hole of a rail its wire does not end in; and after the two moves of pin A that leave one no such place, that pill
     is not free (rows p2056)."""
 
-    def test_no_pill_of_the_led_sheet_lies_on_another_rail_but_one_pass_pill_7(self):
+    def test_no_pill_of_the_led_sheet_lies_on_another_rail(self):
+        # P2124 (#3006): the second, wider pass (FAR) leaves one-pass pill 7 of the xiao sheet off bp too, which rows p2039 row 10 and
+        # p2056 rows 5 and 10 had pinned as the bug
         for fixture in ("button-light-xiao", "button-light-xiao-library"):
             layout = planned(fixture)
             for member in planned_layout.TRACK_ROUTINGS:
                 with self.subTest(fixture=fixture, routing=member):
                     scene = planned_layout.scene_maker_for(member).make(layout)
                     pills = {jumper.pill.step: jumper.pill for jumper in scene.jumpers}
-                    found = on_other_rails(layout.jumpers, pills, scene.marks.rail_hole_boxes())
-                    # rows p2039 row 10: on one-pass, the way back, pill 7 has no free place inside the outline: it is clamped, not free
-                    # (after P2111 rebuilt the library's project, its pill 7 has a free place on one-pass too)
-                    self.assertEqual(found, [(7, "bp", False)] if (fixture, member) == ("button-light-xiao", "one-pass") else [])
+                    self.assertEqual(on_other_rails(layout.jumpers, pills, scene.marks.rail_hole_boxes()), [])
 
-    def pills_after_a_move(self, hole):
-        project = copied("button-light-xiao")
-        self.assertEqual(edit_pin_a(project, hole), 0)
-        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
-            layout = planned_layout.plan_in(planned_layout.read_build(project / "requirements.json"), project).planned.layout
-        scene = planned_layout.scene_maker_for("rail-crossing").make(layout)
+    def pills_after_a_move(self, hole, member="rail-crossing"):
+        layout, scene = scene_after_a_move(hole, member)
         return on_other_rails(layout.jumpers, {jumper.pill.step: jumper.pill for jumper in scene.jumpers}, scene.marks.rail_hole_boxes())
 
-    def test_after_a_move_of_pin_a_a_pill_on_another_rail_is_not_free(self):
-        # 11b.i: pill 8 "K to - rail" has no place off the + rail bp, so it keeps its old place and is not free; 17t.c: with the
-        # rails hard pill 9 has no place at all, so pill 9 keeps its old place and the others lie off the other rails (rows p2056)
-        for hole, expected in (("11b.i", [(8, "bp", False)]), ("17t.c", [])):
-            with self.subTest(hole):
-                self.assertEqual(self.pills_after_a_move(hole), expected)
+    def test_after_a_move_of_pin_a_no_pill_lies_on_another_rail(self):
+        # P2124 (#3006): 11b.i in each routing and 17t.b one-pass left a pill on another rail (rows p2056 rows 4, 10); 17t.c has none
+        for hole, member in (("11b.i", "one-pass"), ("11b.i", "rail-crossing"), ("11b.i", "bus-together"), ("17t.b", "one-pass"),
+                             ("17t.c", "rail-crossing")):
+            with self.subTest(hole=hole, routing=member):
+                self.assertEqual(self.pills_after_a_move(hole, member), [])
+
+
+class TheCaptionsOffTheRailsTest(unittest.TestCase):
+    """P1955 (#2784): no caption lies on a hole of a rail, in each member of breadboard-track-routing, on the LED sheets and
+    after two moves of pin A (rows p1955)."""
+
+    def assertOffRailHoles(self, scene):
+        holes = [box for _, box in scene.marks.rail_hole_boxes()]
+        for part in scene.parts:
+            self.assertEqual([box for box in holes if part.caption.box().meets(box, 0)], [], part.caption.words)
+
+    def test_no_caption_lies_on_a_rail_hole(self):
+        for fixture in ("button-light-xiao", "button-light-xiao-library", "button-light"):
+            layout = planned(fixture)
+            for member in planned_layout.TRACK_ROUTINGS:
+                with self.subTest(fixture=fixture, routing=member):
+                    self.assertOffRailHoles(planned_layout.scene_maker_for(member).make(layout))
+
+    def test_no_caption_lies_on_a_rail_hole_after_a_move_of_pin_a(self):
+        for hole in ("17t.a", "11b.i"):
+            for member in planned_layout.TRACK_ROUTINGS:
+                with self.subTest(hole=hole, routing=member):
+                    self.assertOffRailHoles(scene_after_a_move(hole, member)[1])
+
+    def test_the_led_caption_of_the_led_sheet_lies_on_a_rail_line_inside_the_outline_and_is_not_free(self):
+        # no clear place is left for "Kingbright L-7113ID 5 mm red LED" in rail-crossing and bus-together: inside, off every hole, on the tn line
+        for fixture in ("button-light-xiao", "button-light-xiao-library"):
+            scene = planned_layout.scene_maker_for("rail-crossing").make(planned(fixture))
+            caption = next(part.caption for part in scene.parts if part.caption.words.endswith("red LED"))
+            bounds, box = scene.marks.bounds(), caption.box()
+            with self.subTest(fixture):
+                self.assertEqual((bounds.left <= box.left and bounds.top <= box.top and box.right <= bounds.right and box.bottom <= bounds.bottom,
+                                  [rail for rail, hole in scene.marks.rail_hole_boxes() if box.meets(hole, 0)],
+                                  any(box.meets(line, 0) for line in scene.marks.rail_line_boxes()), caption.free), (True, [], True, False))
+
+    def test_a_caption_walled_in_by_a_rail_box_sits_above_its_body_and_is_not_free(self):
+        part, body = CaptionedPart("LED", {"name": "LED"}), BodyBox(100, 100, 140, 120)
+        wall = Box(0, 0, 300, 300)
+        caption = part_captions.PartCaption(TheCaptionInsideTheOutlineTest.Seven(), 9.6).place([part], [body], [], None, part_captions.RailBoxes([wall], []))["LED"]
+        self.assertEqual((caption.y < body.top, caption.free), (True, False))

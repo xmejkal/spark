@@ -55,8 +55,8 @@ class PillLayout:
     (P2039): every place outside it is skipped, and the last-resort place is clamped into it.
 
     A pill never lies on a hole of a rail its wire does not end in (P2056). The holes of the other rails, those its wire's
-    holes do not name, are given as `rail_boxes` and are hard, as a body is. When no place is free off them, the pill is
-    placed again without them, in its old place, and is not `free` if it lies on one. When that leaves a pill with no
+    holes do not name, are given as `rail_boxes` and are hard, as a body is. When no place within NEAR is free off them, the pill
+    looks again within FAR (P2124); when still none is, it is placed without them, in its old place, and is not `free` if it lies on one. When that leaves a pill with no
     place at all where it had one in its old place, those pills keep their old places and the others are placed
     again off the other rails; if one still has none, every pill keeps its old place.
     """
@@ -65,6 +65,8 @@ class PillLayout:
     SLIDE, CLEAR = 1.2, 1.0
     #: How far from its own wire a pill that has no place on or by it may lie (three pitches), and the grid it is tried on, in px (P1512).
     NEAR, NEAR_STEP = 28.8, 4.8
+    #: How far (nine pitches, as `PartCaption.FARTHEST`) a pill with no place within NEAR that keeps off the other rails may lie from its wire, before it keeps its old place on one (P2124).
+    FAR = 86.4
 
     def __init__(self, under_stroke, end_dot, measure):
         """`under_stroke` is the wire's white under-stroke's width and `end_dot` the radius of an end's dot with its
@@ -101,19 +103,22 @@ class PillLayout:
             others = [_box(piece, self.reach) for step, path in paths.items() if step != jumper.step for piece in _pieces(path.points)]
             taken = blocked + dots + others + [one.box() for one in pills.values()]
             other_rails = self._other_rail_boxes(jumper, rule.boxes)
-            pill = self._placed(jumper, paths, taken + (other_rails if rule.hard else []), mine, bounds)
-            if rule.hard and other_rails and not pill.free:  # no place off the other rails: its old place
-                pill = self._placed(jumper, paths, taken, mine, bounds)
+            pill = self._placed(jumper, paths, taken + (other_rails if rule.hard else []), (mine, self.NEAR), bounds)
+            if rule.hard and other_rails and not pill.free:  # no place off the other rails within NEAR: a wider reach, then its old place
+                pill = self._placed(jumper, paths, taken + other_rails, (mine, self.FAR), bounds)
+                if not pill.free:
+                    pill = self._placed(jumper, paths, taken, (mine, self.NEAR), bounds)
             if not pill.free:
                 stuck.add(jumper.step)
             pills[jumper.step] = pill._replace(free=pill.free and not any(pill.box().meets(box, 0) for box in other_rails))
         return pills, stuck
 
-    def _placed(self, jumper, paths, taken, mine, bounds):
-        """The jumper's pill among the boxes in `taken`, near its own pieces `mine` when it has no place on them."""
+    def _placed(self, jumper, paths, taken, near, bounds):
+        """The jumper's pill among the boxes in `taken`, within `reach` px of its own pieces `mine` when it has no place on them; `near` is (mine, reach)."""
+        mine, reach = near
         placer = LabelPlacer(taken, self.CLEAR, bounds)
         return placer.place_near(self._tries(jumper, paths[jumper.step].points),
-                                 lambda: placer.near(self._pill(jumper), mine, self.NEAR, self.NEAR_STEP),
+                                 lambda: placer.near(self._pill(jumper), mine, reach, self.NEAR_STEP),
                                  self._fallback(jumper, paths[jumper.step].points, bounds))
 
     @staticmethod

@@ -5,7 +5,13 @@ record (`PartCaption`, placing a `Label`), and its line of the note under the pi
 `svg_diagram` draws them; nothing here draws.
 """
 
-from spark.layout.label_placer import Label, LabelPlacer
+import collections
+
+from spark.layout.label_placer import Label, LabelPlacer, LightBox
+
+
+#: Value: the rail boxes a caption keeps off (P1955): `holes`, those of every rail hole, and `lines`, those of every rail line.
+RailBoxes = collections.namedtuple("RailBoxes", "holes lines")
 
 
 class PartCaption:
@@ -21,6 +27,7 @@ class PartCaption:
     place at all, the caption sits above its body, left-aligned. The canvas holds it wherever it lies. Given the board's
     outline as `bounds` (P2039), every try and near place must lie inside it; with none inside, clear or over a printed
     mark, a clear near place outside it comes before the place above the body.
+    A caption keeps off every rail hole (`rails.holes`) and lies on a rail line (`rails.lines`) only when no clear place is left (P1955); it is `free` when it meets neither.
     """
 
     #: The space between a caption and its body, and the space it keeps from everything else, in px; its font weight.
@@ -40,11 +47,14 @@ class PartCaption:
         name = record.get("name").split(",")[0].strip() if isinstance(record.get("name"), str) else ""
         return (name, True) if name else (record.get("id") or part.id, False)
 
-    def place(self, parts, bodies, taken, bounds=None):
+    def place(self, parts, bodies, taken, bounds=None, rails=RailBoxes((), ())):
         """{part id: Label} of `parts`, in order, their BodyBoxes `bodies`; `taken` lists the BodyBoxes a caption keeps
         clear of, each placed caption's added. With `bounds`, the board's outline (P2039): if a place inside it exists,
-        a caption takes it, a clear one first, then one over a printed mark. With none, it takes a clear place near its body outside the outline, or else sits above its body as before (the canvas holds it)."""
-        placer, captions = LabelPlacer(taken, self.CLEAR, bounds), {}
+        a caption takes it, a clear one first, then one over a printed mark. With none, it takes a clear place near its body outside the outline, or else sits above its body as before (the canvas holds it).
+        `rails` are the boxes of the rail holes (`BoardMarks.rail_hole_boxes`), hard, as a body is, and of the rail lines (`rail_line_boxes`),
+        light, so a caption lies on a line only when no clear place is left (P1955). A caption that meets either is not `free`."""
+        holes, lines = rails
+        placer, captions = LabelPlacer(list(taken) + list(holes) + [LightBox(*box) for box in lines], self.CLEAR, bounds), {}
         for part, body in zip(parts, bodies):
             words, named = self.words(part)
             size, width = self.measure.caption(words)
@@ -53,7 +63,8 @@ class PartCaption:
             tries = [caption._replace(x=body.left + step * self.pitch, y=y + side * away * self.pitch)
                      for step in range(int((body.right - body.left) // self.pitch) + 1) for away in range(self.FARTHEST + 1)
                      for side, y in ((-1, caption.y), (1, below))]
-            captions[part.id] = placer.place_near(tries, lambda: placer.near(caption, [body], self.FARTHEST * self.pitch, self.pitch / 2), caption, outside=True)
+            found = placer.place_near(tries, lambda: placer.near(caption, [body], self.FARTHEST * self.pitch, self.pitch / 2), caption, outside=True)
+            captions[part.id] = found._replace(free=not any(found.box().meets(box, 0) for box in list(holes) + list(lines)))
         return captions
 
 

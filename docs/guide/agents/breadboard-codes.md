@@ -71,8 +71,8 @@ the board's printed label, the part's printed name, or a resistor's `R1 end 1`. 
 across, else on its longest run along a column (turned), else beside a stub into a rail or past its end, else across at
 the nearest free place within three pitches of its wire (P1512). On a run or beside a stub it touches no part's body, end dot,
 other wire, other pill, letter, number or rail sign; at that nearest place it can lie over a letter, number or rail sign, and
-it never touches a body, end dot, other wire or other pill. A pill never lies on a hole of a rail its wire does not end in (P2056), except when no place off the other rails is free: then it keeps the place it would have had, is not `free`, and the sheet draws it there, over that rail, like any other pill. It sits in its jumper's `data-step` group. A part's caption has the
-same last place, within nine pitches of its body, and never touches a wire. Each wire is drawn in the hex of its colour word from `palette.wires` in `data/breadboards.json`,
+it never touches a body, end dot, other wire or other pill. A pill never lies on a hole of a rail its wire does not end in (P2056): when no place off them lies within three pitches of its wire, it looks again within nine (P2124), and only when still none is free it keeps the place it would have had, is not `free`, and the sheet draws it there, over that rail, like any other pill. It sits in its jumper's `data-step` group. A part's caption has the
+same last place, within nine pitches of its body, and never touches a wire. It keeps off every rail hole (P1955, #2784) and lies on a rail line only when no clear place is left, then its `free` is False (it is True for any caption that meets neither); inside the board's outline when the board has a record. Each wire is drawn in the hex of its colour word from `palette.wires` in `data/breadboards.json`,
 each at least 4.5:1 with white; the sheet and Wokwi keep the word (cyan is drawn `#0b7fa8`).
 
 ## The labels, the captions and the note
