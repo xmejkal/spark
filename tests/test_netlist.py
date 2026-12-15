@@ -100,11 +100,20 @@ class WhatTheRulesAskItTest(unittest.TestCase):
 
 
 class TheSupplyNetsArePowerNetsTest(unittest.TestCase):
-    def test_the_records_supply_joins_the_flagged_one(self):
+    def test_the_records_name_the_supplies_and_the_flag_is_the_guess_without_them(self):
         # P1898, fails without the argument: on the motor fixture tscircuit flags V33 and leaves MOTOR6V unflagged.
         motor = netlist.Netlist(json.loads((ROOT / "tests/data/breadboard/motor/dist/board/circuit.json").read_text()))
         self.assertEqual(motor.power_nets(), {motor.net_named("V33")})
         self.assertEqual(motor.power_nets({"MOTOR6V", "V33", "V5V"}), {motor.net_named("V33"), motor.net_named("MOTOR6V")})
+
+    def test_a_signal_net_tscircuit_flags_as_power_is_no_supply_once_the_records_name_supplies(self):
+        # P2134, fails today: VSDA is flagged by its leading V, and the records name only V33.
+        elements = circuit()
+        elements.append({"type": "source_net", "source_net_id": "n_vsda", "name": "VSDA", "is_power": True})
+        elements.append({"type": "source_net", "source_net_id": "n_v33", "name": "V33"})
+        n = netlist.Netlist(elements)
+        self.assertEqual(n.power_nets({"V33"}), {"n_v33"})
+        self.assertEqual(n.power_nets(), {"n_gnd", "n_vsda"}, "with no records, tscircuit's flag stays the guess")
 
     def test_a_net_tscircuit_flags_as_ground_is_never_a_supply(self):
         # guard: GND stays out of the power nets even when a caller names it.

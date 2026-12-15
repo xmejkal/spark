@@ -328,6 +328,11 @@ class AnInputPulledToASignalNetTest(unittest.TestCase):
     def test_a_net_tscircuit_flags_as_power_holds_as_before(self):
         self.assertEqual(self.floats(self.pulled_to("V33", flag="is_power")), [])
 
+    def test_an_input_pulled_to_a_flagged_signal_net_floats_once_the_records_name_supplies(self):
+        # P2134, fails today: VSDA is flagged by its leading V, and the records name only V33.
+        self.assertEqual(self.floats(self.pulled_to("VSDA", flag="is_power"), supply_nets={"V33"}),
+                         [("floating-input", "Drv.IN", "joined to Mcu.D3, R.pin1")])
+
     def test_a_pin_on_two_nets_holds_by_either(self):
         elements = circuit({"Mcu": ["D3"], "Drv": ["IN"], "R": ["pin1", "pin2"]},
                            to_net=[("SIG_A", "Drv.IN"), ("SIG_B", "Drv.IN"), ("SIG_B", "R.pin1"), ("V33", "R.pin2"), ("SIG_A", "Mcu.D3")],
@@ -398,6 +403,11 @@ class APullUpToASupplyNetTest(unittest.TestCase):
         rules = {"i2c_buses": ["Sensor.SDA"]}
         self.assertEqual(rules_check.run(elements, rules, supply_nets={"MOTOR6V"}), [])
         self.assertIn("nothing pulls it up", rules_check.run(elements, rules)[0].detail)
+
+    def test_a_pull_up_to_a_signal_net_tscircuit_flags_as_power_is_none_once_the_records_name_supplies(self):
+        # P2134, fails today: VSDA is flagged by its leading V, and the records name only V33.
+        failures = rules_check.run(self.board("VSDA", flagged=("VSDA",)), {"i2c_buses": ["Sensor.SDA"]}, supply_nets={"V33"})
+        self.assertIn("nothing pulls it up", failures[0].detail)
 
     def test_a_resistor_to_a_named_signal_net_is_no_pull_up(self):
         # guard: passes today. MOTOR_SENSE is a rail of the rules file, but no record's power pin sits on it.
