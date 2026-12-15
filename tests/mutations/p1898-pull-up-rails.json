@@ -2,8 +2,8 @@
  {
   "file": "scripts/spark/design/netlist.py",
   "name": "P1898: power_nets drops the supply-net term (test_netlist TheSupplyNetsArePowerNetsTest, test_compare_design APullUpToASupplyNetTest test_a_pull_up_to_a_supply_the_records_name_counts)",
-  "find": "if net.get(\"is_power\") or (net.get(\"name\") in named and not net.get(\"is_ground\"))",
-  "replace": "if net.get(\"is_power\")"
+  "find": "(net.get(\"name\") in named and not net.get(\"is_ground\")) if named else net.get(\"is_power\")",
+  "replace": "net.get(\"is_power\")"
  },
  {
   "file": "scripts/spark/design/netlist.py",

@@ -87,12 +87,14 @@ class Netlist:
 
     def power_nets(self, supply_nets=()):
         """
-        Ids of the nets that supply: tscircuit's `is_power`, or a name in `supply_nets` (an iterable of net names, from the
-        part records: `power_rails.supply_nets`) that it does not flag as ground. tscircuit's guess leaves MOTOR6V unflagged (P1898).
+        Ids of the nets that supply. The records decide: with names in `supply_nets` (an iterable of net names, from the part
+        records: `power_rails.supply_nets`), a net counts when its name is there and tscircuit does not flag it as ground,
+        and tscircuit's `is_power` is ignored, because it guesses from the name (a signal net VSDA reads as power, MOTOR6V does
+        not, P1898). With no names (an empty `supply_nets`, no project) the flag stays the guess. P2134.
         """
         named = set(supply_nets)
         return {net_id for net_id, net in self.nets.items()
-                if net.get("is_power") or (net.get("name") in named and not net.get("is_ground"))}
+                if ((net.get("name") in named and not net.get("is_ground")) if named else net.get("is_power"))}
 
     @staticmethod
     def names_of(port):

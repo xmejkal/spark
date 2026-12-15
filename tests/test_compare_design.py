@@ -496,8 +496,8 @@ class APullUpAboveTheLogicVoltageTest(unittest.TestCase):
                            pin_to_pin=[("Mcu.SDA", "Sensor.SDA"), ("Sensor.SDA", "Ra.pin1"), ("Sensor.SDA", "Rb.pin1")],
                            to_net=[("V5V", "Ra.pin2"), ("MOTOR6V", "Rb.pin2")], resistors=("Ra", "Rb"))
         next(e for e in elements if e.get("name") == "V5V")["is_power"] = True
-        refused = rules_check.run(elements, self.RULES, {"MOTOR6V"}, (3.3, XIAO_VOLTS))
-        unknown = rules_check.unknown_pull_up_voltages(elements, self.RULES, {"MOTOR6V"}, (3.3, XIAO_VOLTS))
+        refused = rules_check.run(elements, self.RULES, {"MOTOR6V", "V5V"}, (3.3, XIAO_VOLTS))
+        unknown = rules_check.unknown_pull_up_voltages(elements, self.RULES, {"MOTOR6V", "V5V"}, (3.3, XIAO_VOLTS))
         self.assertEqual([f.detail.split(" at ")[0] for f in refused], ["pulled up to V5V"])
         self.assertEqual([f.detail.split(",")[0] for f in unknown], ["pulled up to MOTOR6V"])
 
