@@ -13,6 +13,7 @@ import math
 import re
 from pathlib import Path
 
+from spark.breadboard.breadboard_relief import relief_problems
 from spark.core.errors import CodedMessageError, SparkError
 from spark.records import board_records
 from spark.records import provenance
@@ -572,7 +573,7 @@ RULES = (id_problems, field_type_problems, retired_key_problems, need_problems, 
          pin_order_pad_problems, pad_count_problems, power_direction_problems, part_fact_problems,
          part_host_part_problems, part_i2c_pullup_problems, part_document_problems, part_picture_problems, part_family_problems,
          pin_order_proof_problems, own_socket_problems,
-         part_simulation_problems, part_function_problems)
+         part_simulation_problems, part_function_problems, relief_problems)
 #: The part kind (P724). `field_type_problems` stops the rules after it: they read the fields it checks, so they run
 #: only on a record whose types are right.
 PART = RecordKind("part", SUPPORTED_SCHEMA, REQUIRED_KEYS, RULES, stop_after=(field_type_problems,))

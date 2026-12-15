@@ -1,0 +1,80 @@
+[
+ {
+  "file": "scripts/spark/breadboard/breadboard_relief.py",
+  "name": "P2037 PR 7a-1: 1 a depth equal to the thickness passes (test_breadboard_relief: a depth equal to the thickness is refused)",
+  "find": "if not size[name] < thickness:",
+  "replace": "if not size[name] <= thickness:"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_relief.py",
+  "name": "P2037 PR 7a-1: 2 the mouth-against-width rule is dropped (test_breadboard_relief: a mouth narrower than the width is refused)",
+  "find": "if size[\"channel_mouth_mm\"] < size[\"channel_width_mm\"]:",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_relief.py",
+  "name": "P2037 PR 7a-1: 3 the inside-against-mouth rule is dropped (test_breadboard_relief: an inside wider than the mouth is refused)",
+  "find": "if size[\"hole_inside_mm\"] > size[\"hole_mouth_mm\"]:",
+  "replace": "if False:"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_relief.py",
+  "name": "P2037 PR 7a-1: 4 the corner of 0 is refused (test_breadboard_relief: a corner of 0 passes)",
+  "find": "if not 0 <= size[\"corner_radius_mm\"] <=",
+  "replace": "if not 0 < size[\"corner_radius_mm\"] <="
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_relief.py",
+  "name": "P2037 PR 7a-1: 5 the missing-facts check is removed (test_breadboard_relief: a partial record names each missing fact once and stops the load)",
+  "find": "    if missing:\n",
+  "replace": "    if False:\n"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_relief.py",
+  "name": "P2037 PR 7a-1: 6 the mapper keeps every unverified fact of the record (test_breadboard_relief: the rows hold relief names only)",
+  "find": "        if name in names:\n",
+  "replace": "        if name is not None:\n"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_relief.py",
+  "name": "P2037 PR 7a-1: 7 a hole mouth not narrower than the pitch passes (test_breadboard_relief: a hole mouth not narrower than the pitch is refused)",
+  "find": "    if not size[\"hole_mouth_mm\"] < HOLE_PITCH_MM:\n",
+  "replace": "    if False:\n"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_relief.py",
+  "name": "P2037 PR 7a-1: 8 a channel as wide as the body's height passes (test_breadboard_relief: a channel width not less than the body's height is refused)",
+  "find": "if not size[\"channel_width_mm\"] < body[\"height\"]:",
+  "replace": "if not size[\"channel_width_mm\"] <= body[\"height\"]:"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_relief.py",
+  "name": "P2037 PR 7a-1: 9 a funnel as deep as the hole is refused (test_breadboard_relief: an equal funnel passes)",
+  "find": "<= size[\"hole_depth_mm\"]:",
+  "replace": "< size[\"hole_depth_mm\"]:"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_relief.py",
+  "name": "P2037 PR 7a-1: 10 the corner's upper bound is twice the shorter side (test_breadboard_relief: a corner over half the shorter side is refused)",
+  "find": "<= min(body[\"width\"], body[\"height\"]) / 2:",
+  "replace": "<= min(body[\"width\"], body[\"height\"]) * 2:"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_relief.py",
+  "name": "P2037 PR 7a-1: 11 a bool is a size (test_breadboard_relief: a size that is a bool is refused)",
+  "find": " and not isinstance(value, bool)",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_relief.py",
+  "name": "P2037 PR 7a-1: 12 a nan or an inf is a size (test_breadboard_relief: a size that is not finite is refused)",
+  "find": " and math.isfinite(value)",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_relief.py",
+  "name": "P2037 PR 7a-1: 13 the missing-thickness refusal is dropped (test_breadboard_relief: no thickness or no body number says so)",
+  "find": "    if not (_size(thickness) and",
+  "replace": "    if False and (_size(thickness) and"
+ }
+]
