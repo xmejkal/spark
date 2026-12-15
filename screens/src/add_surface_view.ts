@@ -3,7 +3,14 @@
 // Keep runs the write with the preview's fingerprint (`screen.keep`), then the kept line stands. It holds no sentence: the labels are the shell's
 // `data-add-surface-*`, and the toolbar, the findings and the notes come from `paintScreen`; the tool's form and its outcome strip are left out (the PO's screen has none). A refusal draws only what `paintScreen` draws.
 import type { EnvelopeView } from "./envelope_view";
+import { parseSvg } from "./safe_svg";
 import { paintScreen, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
+
+// The picture of the board that Keep adds (Python's `data.svg`, P1968), or null: a kept board's answer has none.
+export function pictureOf(answer: EnvelopeView | null): string | null {
+  const svg = answer?.data.find((row) => row.key === "svg")?.value;
+  return answer !== null && answer.status === "ok" && typeof svg === "string" ? svg : null;
+}
 
 // The perfboard's name of an ok answer, else null (a refusal has no screen of its own).
 export function nameOf(answer: EnvelopeView | null): string | null {
@@ -21,21 +28,33 @@ export class AddSurfaceView implements ToolView {
       return made;
     };
     const keeping = state.stage === "preview";
-    // the raw data and the next steps are left out: the rows below are the screen, and Home opens the Perfboard step
-    paintScreen(doc, root, { ...keeping ? { ...state, stage: "answer" as const } : state, fields: [], outcome: null, answer: state.answer && { ...state.answer, data: [], steps: [] } }, screen, tools);
+    // the raw data is left out, and the next steps too until Keep: then the answer's show-layout step is the button to the perfboard (P1968)
+    paintScreen(doc, root, { ...keeping ? { ...state, stage: "answer" as const } : state, fields: [], outcome: null, answer: state.answer && { ...state.answer, data: [], steps: state.outcome === "written" ? state.answer.steps : [] } }, screen, tools);
     const name = state.refusal === null ? nameOf(state.answer) : null;
     if (name === null) return;
     const section = el("section", undefined, "add-surface");
     const line = el("p", undefined, "add-surface-line");
     line.append(el("span", words.addSurfaceLine ?? "", "label"), el("span", name, "name"));
     section.append(el("h2", words.addSurfaceHeading ?? "", "add-surface-heading"), el("p", words.addSurfaceSentence ?? "", "add-surface-sentence"), line);
+    // the board Keep adds, through the house SVG guard: a picture that does not parse or is unsafe draws nothing
+    const text = keeping ? pictureOf(state.answer) : null;
+    const parsed = text === null ? null : parseSvg(text);
+    const drawn = parsed !== null && typeof parsed !== "string";
+    if (drawn) {
+      const svg = doc.importNode(parsed, true) as unknown as SVGSVGElement;
+      svg.setAttribute("width", "100%");
+      svg.removeAttribute("height");
+      const picture = el("div", undefined, "add-surface-picture");
+      picture.append(svg);
+      section.append(picture);
+    }
     if (state.outcome === "written") section.append(el("p", words.addSurfaceKept ?? "", "add-surface-kept"));
     root.append(section);
     if (keeping) {
       const again = el("button", words.preview ?? "Preview", "preview");
       again.type = "button";
       again.addEventListener("click", () => void screen.submit({}));
-      const keep = el("button", words.keep ?? "Keep", "keep");
+      const keep = el("button", words.keep ?? "Keep", drawn ? "keep main" : "keep");
       keep.type = "button";
       keep.addEventListener("click", () => void screen.keep());
       root.append(again, keep);
