@@ -4,7 +4,7 @@
 each part's holes and step, each join and each step. It reads the project and writes nothing. `layout.py edit`
 (op `edit-layout`, L3 and L4) keeps one part, or one join (a jumper), where you put it, in the layout record `.spark/layout-edits.json`; see below.
 `layout.py add` (op `add-surface`, P1500) adds a perfboard to that record as one more surface, and `show --surface ID` then places each part
-of the build on its pads; see the last section. On the `--web` home, the Wiring station opens `show` and the Perfboard station opens `show --surface ID` (P1770); on a fresh build with no perfboard held, the Perfboard station opens `add` (P1791), the page's add screen. `layout.py undo` and `layout.py redo` (ops `undo-layout-edit` and `redo-layout-edit`, P1485) step a kept edit back and forward; see
+of the build on its pads; see the last section. On the `--web` home, the Wiring station opens `show` and the Perfboard station opens `show --surface ID` (P1770); on a fresh build with no perfboard held, the Perfboard station opens `add` (P1791), the page's add screen, which draws the board the Keep adds and, after Keep, gives a button to open it. `layout.py undo` and `layout.py redo` (ops `undo-layout-edit` and `redo-layout-edit`, P1485) step a kept edit back and forward; see
 [Undo and redo](#undo-and-redo-layoutpy-undo-and-layoutpy-redo).
 
 ```
@@ -225,7 +225,7 @@ project's copy of the same id wins when you have one (`parts.py --list` shows ea
 changed since, nothing is written and the answer is `changed_since_preview`, with the page's words (`sentence_on_page`, `fix_on_page`). With no `--seen` it writes as before.
 `data` holds `surface` (`{id, kind, record}`), `name` (the record's `name`, else its id), `fingerprint` (a dry run's, else null), `tell` (one sentence, ids only: `Add the board
 dfrobot-fit0193 as the surface perfboard.` on a dry run, `I added ...` after) and `written`. Spark's MCP server serves it
-as `add-surface` and its dry run as the read `add-surface-preview`; the `--web` page's add screen shows the preview (the board's `name`, Preview, Keep) and its Keep writes with `--seen`.
+as `add-surface` and its dry run as the read `add-surface-preview`; the `--web` page's add screen shows the preview (the board's `name` and its picture, `data.svg`, then Preview and Keep) and its Keep writes with `--seen`; after Keep it shows the answer's show-layout step as a button. `--svg` (on a `--dry-run` only, 141 KB and about 2 s on the FIT0193, null otherwise) adds the picture that `show --surface ID --svg` draws after the Keep; the MCP server asks for it on `add-surface-preview` only, never in Claude's text, and the CLI and agents leave it out.
 
 Exit 1, `problems`: `surface_taken`, when another entry or another kind's name (`breadboard`) holds the id; its fix asks
 for another `--surface`. Exit 2, `unchecked`: `record_not_a_surface` (the record is no board spark can add; the fix names
