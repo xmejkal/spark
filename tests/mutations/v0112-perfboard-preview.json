@@ -43,8 +43,8 @@
  },
  {
   "file": "screens/src/add_surface_view.ts",
-  "name": "P1968: add_surface_view.test: after Keep the steps are dropped",
-  "find": "steps: state.outcome === \"written\" ? state.answer.steps : []",
-  "replace": "steps: []"
+  "name": "P1968: add_surface_view.test: after Keep no button opens the perfboard",
+  "find": "if (!step.button || step.op !== \"show-layout\") continue;",
+  "replace": "continue;"
  }
 ]

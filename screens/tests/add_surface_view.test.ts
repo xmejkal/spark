@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { AddSurfaceView } from "../src/add_surface_view";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
-import { ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
+import { DEVELOPER, MAKER_MODE, ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
 
 // P1791: the add screen of a perfboard. Python's answer is the dry run of add-surface (`add-surface-preview`), and its Keep runs the write.
 const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
@@ -54,12 +54,12 @@ class Script implements OperationRunner {
 }
 const settle = async (n = 30) => { for (let i = 0; i < n; i++) await Promise.resolve(); };
 
-function page(reply: (op: string, values: Record<string, unknown>) => RunResult = (op) => (op === "add-surface-preview" ? answer() : answer({ written: true, fingerprint: null }))) {
+function page(reply: (op: string, values: Record<string, unknown>) => RunResult = (op) => (op === "add-surface-preview" ? answer() : answer({ written: true, fingerprint: null })), mode = DEVELOPER) {
   const runner = new Script(reply);
   const root = new El("section");
   root.dataset = { ...WORDS };
   const views: Record<string, ToolView> = { "add-surface": new AddSurfaceView() };
-  const screen: ToolScreen = new ToolScreen({ runner, tools, render: (state) => screen.viewFor(state.tool.name).paint(doc, root as unknown as HTMLElement, state, screen, tools), views, draw: () => {}, refused: WORDS.refused });
+  const screen: ToolScreen = new ToolScreen({ runner, tools, render: (state) => screen.viewFor(state.tool.name).paint(doc, root as unknown as HTMLElement, state, screen, tools), views, draw: () => {}, refused: WORDS.refused, mode });
   return { runner, root, screen };
 }
 const shown = async (p = page()) => { p.screen.open("add-surface", true); await settle(); return p; };
@@ -145,12 +145,14 @@ test("P1968: a picture that is unsafe or missing draws nothing and Keep is a pla
 
 test("P1968: after Keep the answer's show-layout step is a button that opens the perfboard", async () => {
   parsing([]);
-  const p = await shown(page(pictured));
+  const p = await shown(page(pictured, MAKER_MODE)); // the maker mode makes a line card of a step with no view of its own: the view paints this one as a button
   p.root.find("keep")[0].click();
   await settle();
   expect(p.root.find("add-surface-kept").length).toBe(1);
   const buttons = p.root.all().filter((e) => e.name === "button").map((b) => b.textContent);
-  expect(buttons).toEqual(expect.arrayContaining(["Open the perfboard"]));
+  expect(buttons).toContain("Open the perfboard");
+  expect(p.root.find("add-surface-open").length).toBe(1);
+  expect(p.root.find("line-card").length).toBe(0);
   const open = p.root.all().find((e) => e.name === "button" && e.textContent === "Open the perfboard")!;
   open.click();
   await settle();

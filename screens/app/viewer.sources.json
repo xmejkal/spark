@@ -1,8 +1,8 @@
 {
   "bun": "1.4.2",
-  "bundle": "50db3157f4f7ecdd0839ec86d9ef26aeefc6498eabe406552a7f0ad27ce3d784",
+  "bundle": "e87b1c379277067170132885b93772d7c09385220876379986bcdb3ca87add05",
   "sources": {
-    "src/add_surface_view.ts": "dfade1290036d348ae478d13699a071fdb05a0703fa10629e23065cf95b8428a",
+    "src/add_surface_view.ts": "3793528b4c9a591e751f52efe6f16c9dd85bc88fb42ffa2b7301770774975f03",
     "src/app.ts": "727391fe118742e5d98e4aa78120a0064601415ff2a664c4e3c156aef6d9ca5e",
     "src/app_draw.ts": "00c6696469669df57503e0ea770433b3b83a482909cea2370c3ba7a72a8e3f21",
     "src/board_3d.ts": "bbd12bf899996655edc7e100852a032219f60ee772eb7bb0a48bea15db21f877",

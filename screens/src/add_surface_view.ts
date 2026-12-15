@@ -28,8 +28,8 @@ export class AddSurfaceView implements ToolView {
       return made;
     };
     const keeping = state.stage === "preview";
-    // the raw data is left out, and the next steps too until Keep: then the answer's show-layout step is the button to the perfboard (P1968)
-    paintScreen(doc, root, { ...keeping ? { ...state, stage: "answer" as const } : state, fields: [], outcome: null, answer: state.answer && { ...state.answer, data: [], steps: state.outcome === "written" ? state.answer.steps : [] } }, screen, tools);
+    // the raw data and the next steps are left out: after Keep the answer's show-layout step is drawn below as the button to the perfboard (P1968, not as the maker mode's line card)
+    paintScreen(doc, root, { ...keeping ? { ...state, stage: "answer" as const } : state, fields: [], outcome: null, answer: state.answer && { ...state.answer, data: [], steps: [] } }, screen, tools);
     const name = state.refusal === null ? nameOf(state.answer) : null;
     if (name === null) return;
     const section = el("section", undefined, "add-surface");
@@ -50,6 +50,15 @@ export class AddSurfaceView implements ToolView {
     }
     if (state.outcome === "written") section.append(el("p", words.addSurfaceKept ?? "", "add-surface-kept"));
     root.append(section);
+    if (state.outcome === "written") {
+      for (const step of state.answer?.steps ?? []) {
+        if (!step.button || step.op !== "show-layout") continue;
+        const open = el("button", step.label, "add-surface-open");
+        open.type = "button";
+        open.addEventListener("click", () => screen.open(step.op, true, step.values));
+        root.append(open);
+      }
+    }
     if (keeping) {
       const again = el("button", words.preview ?? "Preview", "preview");
       again.type = "button";
