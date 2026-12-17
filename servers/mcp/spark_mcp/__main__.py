@@ -26,6 +26,7 @@ from spark.records import store
 from spark_mcp import calls
 from spark_mcp.authenticator import AuthMiddleware, BearerToken
 from spark_mcp.http_settings import HttpTransportSettings, OneProject
+from spark_mcp.names import NAMES
 from spark_mcp.online import TUNNEL_SETTING, TUNNELS, OnlineService, OnlineState, OnlineStopper, chosen_tunnel
 from spark_mcp.token_commands import TokenMaker, make_path, ignored_variable_line, start_refusal
 from spark_mcp.token_store import PATH_ACCOUNT, KeychainToken, TokenStore
@@ -213,12 +214,12 @@ def parser():
 
 def main(argv=None):
     arguments = parser().parse_args(argv)
-    tokens = TokenStore()
+    tokens = TokenStore.of(NAMES)
     if arguments.make_token or arguments.revoke_token:
-        job = TokenMaker(KeychainToken(), os.environ)
+        job = TokenMaker(KeychainToken(NAMES.service), os.environ)
         sys.exit(job.make(sys.stderr) if arguments.make_token else job.revoke(sys.stderr))
     if arguments.make_path:
-        sys.exit(make_path(KeychainToken(account=PATH_ACCOUNT), sys.stderr))
+        sys.exit(make_path(KeychainToken(NAMES.service, account=PATH_ACCOUNT), sys.stderr))
     if arguments.project is not None and not (arguments.web or arguments.http or arguments.online):
         parser().error("--project is refused unless --web, --http or --online")
     if arguments.url_file is not None and not arguments.web:
@@ -253,7 +254,7 @@ def main(argv=None):
         name = chosen_tunnel(arguments.tunnel, os.environ)
         if name is None:
             parser().error("%s names no tunnel: use one of %s" % (TUNNEL_SETTING, ", ".join(sorted(TUNNELS))))
-        service = OnlineService(TUNNELS[name](), tokens, functools.partial(serve_http, project=str(project.folder)), OnlineState(), stopper, path_keeper=KeychainToken(account=PATH_ACCOUNT))
+        service = OnlineService(TUNNELS[name](), tokens, functools.partial(serve_http, project=str(project.folder)), OnlineState(), stopper, path_keeper=KeychainToken(NAMES.service, account=PATH_ACCOUNT))
         sys.exit(service.run(settings, arguments.minutes or 60, sys.stderr))
     if start_refusal(tokens):
         parser().error(start_refusal(tokens))

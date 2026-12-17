@@ -21,7 +21,7 @@ from spark.records import store
 from spark_mcp import CHECKOUT
 from spark_mcp.http_settings import HttpTransportSettings, netloc
 from spark_mcp.token_commands import NO_TOKEN, kept_secret_path, start_refusal
-from spark_mcp.token_store import run_security
+from spark_mcp.token_store import run_command as run_security
 
 #: A plain DNS name. localhost.run's output comes from outside spark, so its host is not trusted before it matches this.
 HOST_SHAPE = re.compile(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+", re.IGNORECASE)

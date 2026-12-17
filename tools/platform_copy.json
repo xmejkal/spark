@@ -39,6 +39,7 @@
     "scripts/spark/core/text_style.py": "6ee1284ede980a23615deff08fb025cd698947db96179ce7037946b6479688dc",
     "scripts/spark/core/view_reporter.py": "700a273b0b9dd5323a6b118a4c2d6f7e24ecc0aecbf536f11be1a32a872d8eb2",
     "scripts/spark/core/zone_time.py": "ec0210dfe5d43b1f31899679b04b387cccca4e491185b48913396f6025065541",
-    "servers/mcp/spark_mcp/authenticator.py": "42533f276de2f2b05f908a3fc7ec76cf74fcbb36bd6da2013fc5472f3bdd5d51"
+    "servers/mcp/spark_mcp/authenticator.py": "42533f276de2f2b05f908a3fc7ec76cf74fcbb36bd6da2013fc5472f3bdd5d51",
+    "servers/mcp/spark_mcp/token_store.py": "be30b7940f1bc77c238ead858b2bdd25283752a2f084863fbff6de3de76f191b"
   }
 }

@@ -278,7 +278,7 @@ class MakePathTest(unittest.TestCase):
 
     def test_the_keychain_of_the_path_sends_its_account_on_stdin_and_never_in_argv(self):
         calls = []
-        KeychainToken(runner=lambda arguments, text=None: calls.append((arguments, text)) or (0, ""), account="path").write("x" * 32)
+        KeychainToken("spark-mcp", runner=lambda arguments, text=None: calls.append((arguments, text)) or (0, ""), account="path").write("x" * 32)
         self.assertEqual(calls[0][0], ["security", "-i"])
         self.assertIn("-a path ", calls[0][1])
 

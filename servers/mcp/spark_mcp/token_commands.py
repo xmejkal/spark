@@ -4,7 +4,8 @@ revoke it. The token is shown only to a terminal, never to an agent's transcript
 import secrets
 
 from spark_mcp.authenticator import CACHE_SECONDS
-from spark_mcp.token_store import ENV_NAME, is_token, run_security
+from spark_mcp.names import ENV_NAME
+from spark_mcp.token_store import is_token, run_command as run_security
 
 NO_TOKEN = ("no token: run `python -m spark_mcp --make-token` in your own terminal first (or set %s to a token of at least 32 characters). "
             "The server never serves --http without one" % ENV_NAME)

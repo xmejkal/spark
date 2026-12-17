@@ -19,7 +19,8 @@ sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 
 from spark_mcp.authenticator import CACHE_SECONDS, AuthMiddleware, BearerToken  # noqa: E402
 from spark_mcp.token_commands import NO_TOKEN, NOT_A_TERMINAL, TokenMaker, ignored_variable_line, start_refusal  # noqa: E402
-from spark_mcp.token_store import ENV_NAME, EnvironmentToken, KeychainToken, TokenStore, run_security  # noqa: E402
+from spark_mcp.names import ENV_NAME, NAMES  # noqa: E402
+from spark_mcp.token_store import EnvironmentToken, KeychainToken, TokenStore, run_command  # noqa: E402
 
 
 def a_token():
@@ -156,26 +157,26 @@ class FakeKeychain:
 class TokenStoreTest(unittest.TestCase):
     def test_the_environment_wins_over_the_keychain_and_the_keychain_is_not_asked(self):
         env_token, kept = a_token(), FakeKeychain(a_token())
-        store = TokenStore([EnvironmentToken({ENV_NAME: env_token}), KeychainToken(kept)])
+        store = TokenStore([EnvironmentToken(ENV_NAME, {ENV_NAME: env_token}), KeychainToken(NAMES.service, kept)])
         self.assertEqual(store.read(), env_token)
         self.assertEqual(kept.commands, [])
 
     def test_the_default_parts_are_the_environment_then_the_keychain(self):
-        self.assertEqual([type(part) for part in TokenStore().parts], [EnvironmentToken, KeychainToken])
+        self.assertEqual([type(part) for part in TokenStore.of(NAMES).parts], [EnvironmentToken, KeychainToken])
 
     def test_without_the_variable_the_keychain_answers_and_with_neither_there_is_no_token(self):
         kept = FakeKeychain(a_token())
-        self.assertEqual(TokenStore([EnvironmentToken({}), KeychainToken(kept)]).read(), kept.held)
-        self.assertIsNone(TokenStore([EnvironmentToken({}), KeychainToken(FakeKeychain())]).read())
+        self.assertEqual(TokenStore([EnvironmentToken(ENV_NAME, {}), KeychainToken(NAMES.service, kept)]).read(), kept.held)
+        self.assertIsNone(TokenStore([EnvironmentToken(ENV_NAME, {}), KeychainToken(NAMES.service, FakeKeychain())]).read())
 
     def test_a_short_or_odd_token_in_either_part_is_no_token(self):
         for bad in ("", "a" * 31, "has a space " + "a" * 40, "x" * 40 + "\x00"):
-            self.assertIsNone(EnvironmentToken({ENV_NAME: bad}).read(), repr(bad))
-            self.assertIsNone(KeychainToken(FakeKeychain(bad)).read(), repr(bad))
+            self.assertIsNone(EnvironmentToken(ENV_NAME, {ENV_NAME: bad}).read(), repr(bad))
+            self.assertIsNone(KeychainToken(NAMES.service, FakeKeychain(bad)).read(), repr(bad))
 
     def test_the_keychain_gets_the_token_on_stdin_of_security_i_and_never_in_argv(self):
         token, kept = a_token(), FakeKeychain()
-        keychain = KeychainToken(kept)
+        keychain = KeychainToken(NAMES.service, kept)
         keychain.write(token)
         self.assertEqual(keychain.read(), token)
         keychain.delete()
@@ -194,8 +195,8 @@ class TokenStoreTest(unittest.TestCase):
             real = os.environ["PATH"]
             os.environ["PATH"] = folder
             try:
-                code, said = run_security(["security", "-i"], "find-generic-password\n")
-                missing = run_security(["nothing-here"], "x")
+                code, said = run_command(["security", "-i"], "find-generic-password\n")
+                missing = run_command(["nothing-here"], "x")
             finally:
                 os.environ["PATH"] = real
             self.assertEqual((code, said), (0, "args: -i\nfind-generic-password\n"))
@@ -219,12 +220,12 @@ class TokenCommandsTest(unittest.TestCase):
             self.copied.append((arguments, text))
             return copied, ""
 
-        return TokenMaker(KeychainToken(self.kept), environ or {}, copier)
+        return TokenMaker(KeychainToken(NAMES.service, self.kept), environ or {}, copier)
 
     def test_no_token_is_a_refusal_and_a_token_is_none(self):
-        self.assertEqual(start_refusal(TokenStore([EnvironmentToken({}), KeychainToken(FakeKeychain())])), NO_TOKEN)
+        self.assertEqual(start_refusal(TokenStore([EnvironmentToken(ENV_NAME, {}), KeychainToken(NAMES.service, FakeKeychain())])), NO_TOKEN)
         self.assertIn("--make-token", NO_TOKEN)
-        self.assertIsNone(start_refusal(TokenStore([EnvironmentToken({ENV_NAME: a_token()})])))
+        self.assertIsNone(start_refusal(TokenStore([EnvironmentToken(ENV_NAME, {ENV_NAME: a_token()})])))
 
     def test_make_token_refuses_when_it_is_not_a_terminal_and_shows_and_keeps_nothing(self):
         maker, out = self.maker(), Terminal(False)
@@ -242,11 +243,11 @@ class TokenCommandsTest(unittest.TestCase):
         self.assertIn("Bearer " + token, shown)
         self.assertIn("the token alone:  " + token, shown)
         self.assertIn("on your clipboard", shown)
-        self.assertEqual(TokenStore([KeychainToken(self.kept)]).read(), token)
+        self.assertEqual(TokenStore([KeychainToken(NAMES.service, self.kept)]).read(), token)
 
     def test_a_keychain_that_does_not_keep_it_shows_no_token(self):
         out = Terminal(True)
-        maker = TokenMaker(KeychainToken(lambda arguments, text=None: (1, "")), {}, lambda arguments, text=None: (0, ""))
+        maker = TokenMaker(KeychainToken(NAMES.service, lambda arguments, text=None: (1, "")), {}, lambda arguments, text=None: (0, ""))
         self.assertEqual(maker.make(out), 1)
         self.assertIn("Nothing was shown", out.getvalue())
 
@@ -264,7 +265,7 @@ class TokenCommandsTest(unittest.TestCase):
                 return super().__call__(arguments, text) if not text.startswith("delete") else (1, "")
 
         out = Terminal(False)
-        code = TokenMaker(KeychainToken(Stubborn(token)), {}, None).revoke(out)
+        code = TokenMaker(KeychainToken(NAMES.service, Stubborn(token)), {}, None).revoke(out)
         self.assertEqual(code, 1)
         self.assertIn("still in the macOS Keychain", out.getvalue())
         self.assertNotIn("is removed", out.getvalue())
@@ -295,7 +296,7 @@ class LiveTokenTest(unittest.TestCase):
 
     def setUp(self):
         self.kept, self.now = FakeKeychain(a_token()), [100.0]
-        self.guard = BearerToken(TokenStore([KeychainToken(self.kept)]).read, clock=lambda: self.now[0])
+        self.guard = BearerToken(TokenStore([KeychainToken(NAMES.service, self.kept)]).read, clock=lambda: self.now[0])
 
     def header(self, token):
         return b"Bearer " + token.encode()
@@ -303,7 +304,7 @@ class LiveTokenTest(unittest.TestCase):
     def test_a_revoke_refuses_the_next_request_past_the_cache_and_a_missing_token_fails_closed(self):
         old = self.kept.held
         self.assertTrue(self.guard.allows(self.header(old)))
-        TokenMaker(KeychainToken(self.kept), {}).revoke(Terminal(False))
+        TokenMaker(KeychainToken(NAMES.service, self.kept), {}).revoke(Terminal(False))
         self.now[0] += CACHE_SECONDS + 0.1
         self.assertFalse(self.guard.allows(self.header(old)))
         self.assertFalse(self.guard.allows(b"Bearer "))
@@ -345,10 +346,10 @@ class LiveTokenTest(unittest.TestCase):
 
     def test_the_revoke_and_make_words_say_a_running_server_follows_within_seconds(self):
         out = Terminal(False)
-        TokenMaker(KeychainToken(self.kept), {}).revoke(out)
+        TokenMaker(KeychainToken(NAMES.service, self.kept), {}).revoke(out)
         self.assertIn("a running --http server follows within about %d seconds" % CACHE_SECONDS, out.getvalue())
         out = Terminal(True)
-        TokenMaker(KeychainToken(self.kept), {}, lambda *a: (0, "")).make(out)
+        TokenMaker(KeychainToken(NAMES.service, self.kept), {}, lambda *a: (0, "")).make(out)
         self.assertIn("a running --http server follows within about %d seconds" % CACHE_SECONDS, out.getvalue())
 
 
