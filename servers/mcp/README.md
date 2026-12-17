@@ -21,9 +21,10 @@ flowchart LR
 
 Every job serves the one `make_server()`, so a tool cannot exist on one and not on the other. `--web` serves the same ones, with its own rules (`WebRunPolicy`).
 
-`authenticator.py` and `token_store.py` in `spark_mcp/` are copies from platform-base, written by `tools/platform_copy.py`,
-and `names.py` gives them spark's names. Change them there, never here
-([how](../../docs/guide/platform-copy.md)).
+`authenticator.py`, `token_store.py`, `token_commands.py`, `http_settings.py` and `online.py` in `spark_mcp/` are copies from
+platform-base, written by `tools/platform_copy.py`, and `names.py` gives them spark's names. Change them there, never here
+([how](../../docs/guide/platform-copy.md)). `start_rules.py` holds spark's own rules of a start over them: the one project,
+the address of `--web` and where `--online` keeps its state.
 
 ## Set up
 
@@ -74,7 +75,7 @@ server another store than the default. The venv stays in the default store whate
 | the kept path across tunnels | one path for every `--online` tunnel; localhost.run ends TLS on its servers, so after a run over it, make a new path with `--make-path` before you rely on that path with Funnel | `--make-path` |
 | how long `--online` stays on | 60 minutes | the command (`--minutes`) |
 | where `--online` keeps its URL and what `--online-stop` needs | `<store>/mcp-online.json`, 0600, removed at the end | code (`OnlineState`) |
-| the address of `--http` | loopback only (127.0.0.1, localhost, ::1); any other host is refused: a tunnel is the way in | code (`HttpTransportSettings`) |
+| the address of `--http` | loopback only (127.0.0.1, localhost, ::1); any other host is refused: a tunnel is the way in | code (`StartSettings`) |
 | the bearer token of `--http` | none: the server refuses to start without one. A token has 32 or more characters of `A-Z a-z 0-9 - _`. Keep the token in the macOS Keychain with `--make-token` (item `spark-mcp`, account `bearer`). When the variable `SPARK_MCP_TOKEN` is set, it wins over the Keychain. It is meant for a test or an automated run, not for your shell's profile | your machine (`--make-token`, `--revoke-token`) |
 
 ## Serve claude.ai through a tunnel (P1451)
@@ -278,7 +279,7 @@ person, own terminal: deploy.py ... --token T  -> types yes -> erase + write
 | `--online`: "localhost.run gave no host" | exit 1 after 30 seconds, the tunnel stopped | ssh out to port 22 must be allowed (a sandbox can block it); try again |
 | `--online` on a port that is in use | uvicorn fails after the tunnel started, exit 1; the tunnel is stopped | free the port or give `--port` |
 | `--online --tunnel funnel`: no `tailscale` command, Tailscale stopped or signed out, Funnel or HTTPS off for the tailnet, a host other than 127.0.0.1 or localhost | exit 1 with a sentence that names the step; nothing is changed | install Tailscale with its command line and sign in; connect; turn on HTTPS and Funnel in the admin console; start without `--host ::1` |
-| `--online --tunnel funnel`: port 443 already serves something | exit 1; spark leaves it on. If it is exactly a proxy to this port, the sentence says it is probably a leftover of a spark run | `tailscale funnel status`, then `tailscale funnel --https=443 off` if you no longer need it |
+| `--online --tunnel funnel`: port 443 already serves something | exit 1; it is left on. If it is exactly a proxy to this port, the sentence says it is probably a leftover of a run | `tailscale funnel status`, then `tailscale funnel --https=443 off` if you no longer need it |
 | `--online-stop` or a stale start: "was not checked" | the run was gone and its tunnel's record could not be checked (a crash, or a Funnel that holds more than spark's proxy) | `tailscale funnel status` (funnel) or `ps -p <pid>` (localhost.run) |
 | `--online`: "the Keychain keeps no secret path" | the Keychain did not keep the path (a sandbox can block it): this connector URL is new on each start | run in your own terminal |
 | `--online` while one is on | exit 2, "already online until ..." | `--online-stop` |
@@ -295,6 +296,6 @@ The App shows every finding of the envelope, in the envelope's own order, whenev
 ## Tests
 
 `tests/test_mcp_server.py`: the spark side with no SDK, and a round trip that starts the server with the store's venv and
-speaks JSON-RPC to it over stdio. `HttpTransportSettingsTest` tests the HTTP rules with no SDK, and `HttpRoundTripTest` starts `--http --project` once on loopback, on a golden project listed in a scratch store, with a token made at run time, and compares its tool list with the one project's and with stdio's, on both protocol paths, and checks the 401. `WebRunPolicyTest` tests `--web`'s rules with no SDK, and `WebRoundTripTest` starts `--web` once on a scratch
+speaks JSON-RPC to it over stdio. `StartSettingsTest` tests spark's HTTP rules with no SDK, and `HttpRoundTripTest` starts `--http --project` once on loopback, on a golden project listed in a scratch store, with a token made at run time, and compares its tool list with the one project's and with stdio's, on both protocol paths, and checks the 401. `WebRunPolicyTest` tests `--web`'s rules with no SDK, and `WebRoundTripTest` starts `--web` once on a scratch
 copy of a golden project (with `BROWSER=true`, so no browser opens) and checks the page, the token, the Origin port, the version header,
-Keep and Undo, and the refusals. `tests/test_mcp_bearer.py` tests the guard, the token store and the make and revoke jobs with no SDK and a fake runner: no test reads or writes a real Keychain. `tests/test_mcp_online.py` tests `--online` (P1752) with no SDK and no network: a Python child stands in for ssh, and the rest are fakes; the CLI refusals are in `test_mcp_server.py`. Without the venv the gate stops (`check_commit.mcp_refusal`).
+Keep and Undo, and the refusals. The guard, the token store, the make and revoke jobs, the address and `--online` (P1752) are copies from platform-base ([the copies](../../docs/guide/platform-copy.md)), tested there with no SDK, no network and a fake runner: no test reads or writes a real Keychain. `tests/test_mcp_online.py` tests where spark keeps the state of `--online` and its command page; the CLI refusals are in `test_mcp_server.py`. Without the venv the gate stops (`check_commit.mcp_refusal`).

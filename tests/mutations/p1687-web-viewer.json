@@ -42,28 +42,16 @@
   "replace": "    served, op = _served(name, McpRunPolicy, reporter)"
  },
  {
-  "file": "servers/mcp/spark_mcp/authenticator.py",
-  "name": "P1687: an open path passes any method (test_mcp_bearer.AuthMiddlewareTest.test_an_open_path_passes_a_get_with_no_token_and_only_that_exact_path_and_method)",
-  "find": "scope.get(\"method\") == \"GET\" and ",
-  "replace": ""
- },
- {
-  "file": "servers/mcp/spark_mcp/authenticator.py",
-  "name": "P1687: an open path is a prefix (test_mcp_bearer.AuthMiddlewareTest.test_an_open_path_passes_a_get_with_no_token_and_only_that_exact_path_and_method)",
-  "find": "scope[\"path\"] in self.open_paths",
-  "replace": "scope[\"path\"].startswith(self.open_paths)"
- },
- {
-  "file": "servers/mcp/spark_mcp/http_settings.py",
-  "name": "P1687: the page's Origin is any loopback port (test_mcp_server.HttpTransportSettingsTest.test_a_web_start_lets_in_its_own_port_only_and_its_url_carries_the_token_in_the_fragment)",
+  "file": "servers/mcp/spark_mcp/start_rules.py",
+  "name": "P1687: the page's Origin is any loopback port (test_mcp_server.StartSettingsTest.test_a_web_start_lets_in_its_own_port_only_and_its_url_carries_the_token_in_the_fragment)",
   "find": "return [\"%s:%d\" % (name, self.port) for name in",
   "replace": "return [\"%s:*\" % name for name in"
  },
  {
-  "file": "servers/mcp/spark_mcp/http_settings.py",
-  "name": "P1687: the token goes in the query, which a server logs (test_mcp_server.HttpTransportSettingsTest.test_a_web_start_lets_in_its_own_port_only_and_its_url_carries_the_token_in_the_fragment)",
-  "find": "return \"http://%s/#%s\" % (self._netloc(), token)",
-  "replace": "return \"http://%s/?token=%s\" % (self._netloc(), token)"
+  "file": "servers/mcp/spark_mcp/start_rules.py",
+  "name": "P1687: the token goes in the query, which a server logs (test_mcp_server.StartSettingsTest.test_a_web_start_lets_in_its_own_port_only_and_its_url_carries_the_token_in_the_fragment)",
+  "find": "return \"http://%s/#%s\" % (netloc(self.host, self.port), token)",
+  "replace": "return \"http://%s/?token=%s\" % (netloc(self.host, self.port), token)"
  },
  {
   "file": "servers/mcp/spark_mcp/__main__.py",
@@ -114,7 +102,7 @@
   "replace": "        refusal = None  # first (decision 15)"
  },
  {
-  "file": "servers/mcp/spark_mcp/http_settings.py",
+  "file": "servers/mcp/spark_mcp/start_rules.py",
   "name": "P1687 decision 15: --web starts on an unlisted project (test_mcp_server.OneProjectTest)",
   "find": "        if listed is None:\n",
   "replace": "        if False:\n"

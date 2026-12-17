@@ -4,4 +4,3 @@ command line that a sentence names."""
 from spark_mcp.token_store import AppNames
 
 NAMES = AppNames("spark", "python -m spark_mcp")
-ENV_NAME = NAMES.token_variable

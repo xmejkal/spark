@@ -1,36 +1,31 @@
-"""`--online` (P1752): one command starts a tunnel to the loopback port and serves `--http` behind it, and one stop path ends both, with
-no SDK. `Tunnel` is the Strategy (`LocalhostRun` and `Funnel` (P1755, Tailscale, a fixed host) are its members, `TUNNELS` its registry), `OnlineState` is the 0600 file that
-`OnlineStopper` reads from another process, and `OnlineService` runs the steps. The URL goes to the clipboard and to the state file,
-and to stderr only when it is a terminal, so no agent's transcript holds it. Nothing here prints or logs the bearer token."""
+"""`--online`: one command starts a tunnel to the loopback port and serves HTTP behind it, and one stop path ends both, with no SDK.
+`Tunnel` is the Strategy (`LocalhostRun` and `Funnel` (Tailscale, a fixed host) are its members, `TUNNELS` its registry), `OnlineState`
+is the 0600 file that `OnlineStopper` reads from another process, and `OnlineService` runs the steps. The URL goes to the clipboard and to
+the state file, and to stderr only when it is a terminal, so no agent's transcript holds it. Nothing here prints or logs the bearer token.
+From spark's `servers/mcp/online.py`, with its names as parameters, and an ssh tunnel that ends its whole process group."""
 
 import contextlib
 import json
 import os
 import queue
 import re
-import shlex
 import signal
 import subprocess
-import sys
 import threading
 import time
 from datetime import datetime, timedelta
 
 from spark.core import zone_time
-from spark.records import store
-
-from spark_mcp import CHECKOUT
 from spark_mcp.http_settings import HttpTransportSettings, netloc
-from spark_mcp.token_commands import NO_TOKEN, kept_secret_path, start_refusal
-from spark_mcp.token_store import run_command as run_security
+from spark_mcp.token_commands import kept_secret_path, no_token, start_refusal
+from spark_mcp.token_store import end_group, run_command, write_private
 
-#: A plain DNS name. localhost.run's output comes from outside spark, so its host is not trusted before it matches this.
+#: A plain DNS name. localhost.run's output comes from outside, so its host is not trusted before it matches this.
 HOST_SHAPE = re.compile(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+", re.IGNORECASE)
 #: The one line of localhost.run's output that names the host (pinned from a real run of 2026-12-07, step 0 of P1752).
 HOST_LINE = re.compile(r"tunneled with tls termination, https://(\S*)\s*$")
 STATE_FILE = "mcp-online.json"
 STOP_SECONDS = 15
-TUNNEL_SETTING = "SPARK_MCP_TUNNEL"  # the user's layer; --tunnel wins for one run (epic P1194 moves it into the settings seam)
 
 
 class TunnelError(Exception):
@@ -38,7 +33,7 @@ class TunnelError(Exception):
 
 
 class OnlineStop(Exception):
-    """A SIGTERM to the supervisor: a normal end, not an error."""
+    """A SIGTERM or SIGHUP to the supervisor: a normal end, not an error."""
 
 
 def host_in(line):
@@ -47,7 +42,7 @@ def host_in(line):
     return found.group(1) if found and HOST_SHAPE.fullmatch(found.group(1)) else None
 
 
-def command_of(pid, runner=run_security):
+def command_of(pid, runner=run_command):
     """What `ps` shows as the command of `pid` (its whole line), or None when no process has that pid."""
     code, said = runner(["ps", "-p", str(pid), "-o", "command="])
     return said.strip() or None if code == 0 else None
@@ -79,10 +74,10 @@ class LocalhostRun(Tunnel):
     name = "localhost.run"
     look = "ps -p <pid of ssh>"
 
-    def __init__(self, record=None, runner=run_security, kill=os.kill, deadline=30):
+    def __init__(self, record=None, runner=run_command, kill=os.killpg, deadline=30):
         super().__init__(record)
         self.runner, self.kill, self.deadline = runner, kill, deadline
-        self.child = None
+        self.child, self.ended = None, False
 
     def command(self, host, port):
         return ["ssh", "-T", "-o", "ExitOnForwardFailure=yes", "-o", "ServerAliveInterval=30", "-o", "StrictHostKeyChecking=accept-new",
@@ -92,6 +87,7 @@ class LocalhostRun(Tunnel):
         try:
             self.child = subprocess.Popen(self.command(host, port), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                           start_new_session=True)  # Ctrl-C then does not reach ssh: the run stops it itself
+            self.ended = False
         except OSError:
             raise TunnelError("ssh could not start: localhost.run needs the ssh program") from None
         found = queue.Queue()
@@ -126,18 +122,14 @@ class LocalhostRun(Tunnel):
 
     def stop(self):
         if self.child is not None:
-            if self.child.poll() is None:
-                self.child.terminate()
-                try:
-                    self.child.wait(5)
-                except subprocess.TimeoutExpired:
-                    self.child.kill()
-                    self.child.wait()
-            self.child.stdin.close()
+            if not self.ended:  # once: after that its pid can be another's
+                self.ended = True
+                end_group(self.child)  # all that it started, also when ssh itself is gone
+                self.child.stdin.close()
             return True
         record = self.record or {}
         if record.get("command") and command_of(record["pid"], self.runner) == record["command"]:  # a reused pid or a zombie does not match
-            self.kill(record["pid"], signal.SIGTERM)
+            self.kill(record["pid"], signal.SIGTERM)  # the group: `start_new_session` made the pid its leader
         return not self.record or bool(record.get("command"))  # a record with no command (a crash before the start ended) is not checked
 
 
@@ -150,12 +142,12 @@ TAILSCALE_STOPPED = ("Tailscale is not connected: open the Tailscale app and con
 TAILSCALE_SIGNED_OUT = "Tailscale is not signed in: sign in in the Tailscale app, then start again"
 FUNNEL_OFF = ("Funnel is not on for your tailnet: in Tailscale's admin console turn on HTTPS certificates (DNS) and the funnel attribute "
               "(Access controls), then start again")
-PORT_443_LEFTOVER = ("port 443 already proxies to this server's port: probably a leftover of a spark run that ended hard. "
+PORT_443_LEFTOVER = ("port 443 already proxies to this server's port: probably a leftover of a run that ended hard. "
                      "Turn it off with tailscale funnel --https=443 off, then start again")
-PORT_443_BUSY = ("port 443 of this Mac's Tailscale already serves something that spark did not start, so spark leaves it on. "
+PORT_443_BUSY = ("port 443 of this Mac's Tailscale already serves something that this server did not start, so it is left on. "
                  "Look with tailscale funnel status. If you no longer need it, turn it off yourself (tailscale funnel --https=443 off), "
                  "then start again")
-NO_FUNNEL_STATUS = "tailscale funnel status gave no answer that spark can read, so spark starts nothing on port 443"
+NO_FUNNEL_STATUS = "tailscale funnel status gave no answer that can be read, so nothing is started on port 443"
 SIGNED_OUT_STATES = ("NeedsLogin", "NeedsMachineAuth", "NoState")
 
 
@@ -175,7 +167,7 @@ def port_443_busy(config):
 
 
 def ours(config, local):
-    """The `Web` key of 443 whose handlers are exactly one proxy to `local`, else None: only that one is spark's to turn off."""
+    """The `Web` key of 443 whose handlers are exactly one proxy to `local`, else None: only that one is ours to turn off."""
     return next((key for key, web in (config.get("Web") or {}).items() if key.endswith(":443") and
                  (web or {}).get("Handlers") == {"/": {"Proxy": local}}), None)
 
@@ -186,7 +178,7 @@ class Funnel(Tunnel):
     name = "funnel"
     look = "tailscale funnel status"
 
-    def __init__(self, record=None, runner=run_security):
+    def __init__(self, record=None, runner=run_command):
         super().__init__(record)
         self.runner = runner
         self.ended = threading.Event()
@@ -208,7 +200,7 @@ class Funnel(Tunnel):
             raise TunnelError(FUNNEL_OFF)
         public = str(me.get("DNSName", "")).rstrip(".")
         if not HOST_SHAPE.fullmatch(public):
-            raise TunnelError("Tailscale gave no host name that spark can use: look with tailscale status")
+            raise TunnelError("Tailscale gave no usable host name: look with tailscale status")
         local = "http://" + netloc(host, port)
         code, config = tailscale_json(self.runner, "funnel", "status", "--json")
         if code != 0 or config is None:
@@ -219,11 +211,11 @@ class Funnel(Tunnel):
         code, _ = self.runner(["tailscale", "funnel", "--bg", "--https=443", local])
         if code != 0:
             self.stop()
-            raise TunnelError("tailscale funnel did not start (exit %d): spark turned off only what it turned on" % code)
+            raise TunnelError("tailscale funnel did not start (exit %d): only what it turned on is turned off" % code)
         return public
 
     def wait(self, seconds):
-        # shortcut: a Funnel turned off outside spark, or Tailscale that stops in the run, is seen only at the time limit; upgrade: poll
+        # shortcut: a Funnel turned off outside this run, or Tailscale that stops in the run, is seen only at the time limit; upgrade: poll
         return self.ended.wait(seconds)
 
     def stop(self):
@@ -244,20 +236,20 @@ class Funnel(Tunnel):
 TUNNELS = {LocalhostRun.name: LocalhostRun, Funnel.name: Funnel}
 
 
-def chosen_tunnel(given, environ):
-    """The tunnel's name: `--tunnel`, else the setting SPARK_MCP_TUNNEL, else localhost.run. None for a name that is no tunnel."""
-    name = given or environ.get(TUNNEL_SETTING, "").strip() or LocalhostRun.name
+def chosen_tunnel(given, environ, variable):
+    """The tunnel's name: `--tunnel`, else the environment's `variable`, else localhost.run. None for a name that is no tunnel."""
+    name = given or environ.get(variable, "").strip() or LocalhostRun.name
     return name if name in TUNNELS else None
 
 
 class OnlineState:
     """The 0600 file `<store>/mcp-online.json`: what `--online-stop` and the next `--online` need. It only reads, writes and removes."""
 
-    def __init__(self, path=None):
-        self.path = store.home() / STATE_FILE if path is None else path
+    def __init__(self, path):
+        self.path = path
 
     def write(self, data):
-        store.write_file(self.path, json.dumps(data, indent=1) + "\n", private=True)
+        write_private(self.path, json.dumps(data, indent=1) + "\n")
 
     def read(self):
         try:
@@ -274,7 +266,7 @@ class OnlineStopper:
     """Ends a run from another process: the tunnel first (the public way in closes in every case), then the supervisor, which is
     signalled only when its whole `ps` command is the one it wrote in the state. Never `pkill`."""
 
-    def __init__(self, state, tunnels=TUNNELS, runner=run_security, kill=os.kill, sleep=time.sleep):
+    def __init__(self, state, tunnels=TUNNELS, runner=run_command, kill=os.kill, sleep=time.sleep):
         self.state, self.tunnels, self.runner, self.kill, self.sleep = state, tunnels, runner, kill, sleep
 
     def alive(self, data):
@@ -308,11 +300,11 @@ class OnlineStopper:
 
 
 class OnlineService:
-    """The steps of one `--online` run. `serve` is `serve_http`; `stop_server` ends it from the watcher thread."""
+    """The steps of one `--online` run. `serve(settings, read_token)` serves HTTP until a stop; `stop_server` ends it from the watcher thread."""
 
-    def __init__(self, tunnel, tokens, serve, state, stopper, copier=run_security, stop_server=None, signals=signal, clock=datetime.now,
-                 runner=run_security, path_keeper=None):
-        self.tunnel, self.tokens, self.serve, self.state, self.stopper = tunnel, tokens, serve, state, stopper
+    def __init__(self, names, tunnel, tokens, serve, state, stopper, copier=run_command, stop_server=None, signals=signal, clock=datetime.now,
+                 runner=run_command, path_keeper=None):
+        self.names, self.tunnel, self.tokens, self.serve, self.state, self.stopper = names, tunnel, tokens, serve, state, stopper
         self.copier, self.signals, self.clock, self.runner, self.path_keeper = copier, signals, clock, runner, path_keeper  # path_keeper=None: a path that is new on each start
         self.stop_server = stop_server or (lambda: os.kill(os.getpid(), signal.SIGTERM))
         self.done = threading.Event()
@@ -342,10 +334,8 @@ class OnlineService:
 
     def run(self, settings, minutes, out):
         """The exit code. SIGTERM is `OnlineStop` here, not `on_quit`: `on_quit` turns SIGTERM into stdio's interrupt of a call."""
-        if start_refusal(self.tokens):
-            print(NO_TOKEN, file=out)
-            print("Run this in your own terminal, then start again:  PYTHONPATH=%s %s -m spark_mcp --make-token" %
-                  (shlex.quote(str(CHECKOUT / "servers" / "mcp")), shlex.quote(sys.executable)), file=out)
+        if start_refusal(self.tokens, self.names):
+            print(no_token(self.names), file=out)
             return 2
         held = self.state.read()
         if held and self.stopper.alive(held):
@@ -354,13 +344,14 @@ class OnlineService:
             return 2
         if held:
             self.stopper.stop(out)  # a run that was killed left its tunnel on: close it first
-        previous = {number: self.signals.signal(number, handler)  # before the start: a stop during its 30 seconds ends it cleanly
+        # SIGHUP is a closed terminal. Both are set before the start, so that a stop during its 30 seconds ends it cleanly.
+        previous = {number: self.signals.signal(number, handler)
                     for number, handler in ((signal.SIGTERM, self._on_term), (signal.SIGHUP, self._on_hangup))}
         local = "http://" + netloc(settings.host, settings.port)
         opened = False
         try:
-            self.state.write({"command": command_of(os.getpid(), self.runner), "pid": os.getpid(), "tunnel": self.tunnel.name,
-                              "record": {"local": local}})  # so that --online-stop finds a tunnel that a crash in the start left on
+            me = {"command": command_of(os.getpid(), self.runner), "pid": os.getpid(), "tunnel": self.tunnel.name}
+            self.state.write(dict(me, record={"local": local}))  # so that --online-stop finds a tunnel that a crash in the start left on
             public = self.tunnel.start(settings.host, settings.port)
             opened = True
             secret = kept_secret_path(self.path_keeper) if self.path_keeper else None
@@ -371,12 +362,11 @@ class OnlineService:
             now = self.clock()
             ends = zone_time.stamp(now + timedelta(minutes=minutes))
             copied = self.copier(["pbcopy"], url)[0] == 0
-            self.state.write({"command": command_of(os.getpid(), self.runner), "pid": os.getpid(), "tunnel": self.tunnel.name,
-                              "record": dict(self.tunnel.record or {}, local=local), "url": url, "started": zone_time.stamp(now), "ends": ends})
+            self.state.write(dict(me, record=dict(self.tunnel.record or {}, local=local), url=url, started=zone_time.stamp(now), ends=ends))
             self._start_line(out, url, copied, ends, minutes)
             self.watcher = threading.Thread(target=self._watch, args=(minutes * 60,), daemon=True)
             self.watcher.start()
-            self.serve(served, self.tokens.read, announce=False, graceful_seconds=5)
+            self.serve(served, self.tokens.read)
         except TunnelError as failed:
             print(failed, file=out)
             return 1
@@ -384,7 +374,7 @@ class OnlineService:
             self.reason = self.reason or ("stopped" if opened else "stopped during the tunnel's start")
             return 0
         except KeyboardInterrupt:
-            self.reason = "stopped" if opened else "stopped during the tunnel's start"  # Ctrl-C reaches ssh too: this is a stop
+            self.reason = "stopped" if opened else "stopped during the tunnel's start"  # Ctrl-C is the person's stop (the tunnel's own session never sees it)
             return 0
         finally:
             # A second signal must not cut the clean-up halfway (ssh would stay on and the state would stay).
@@ -398,8 +388,8 @@ class OnlineService:
                 self.watcher.join(timeout=5)
             if opened or self.reason:  # a refused start prints only its sentence
                 with contextlib.suppress(OSError):  # the terminal that hung up takes no line
-                    print("online ended: %s. %s" % (self.reason or "the server ended", "The tunnel is closed and the address is gone." if closed is not False
-                          else "The tunnel was not checked: look with %s." % self.tunnel.look), file=out)
+                    print("online ended: %s. %s" % (self.reason or "the server ended", "The tunnel is closed and the address is gone."
+                          if closed is not False else "The tunnel was not checked: look with %s." % self.tunnel.look), file=out)
             for number, handler in previous.items():
                 self.signals.signal(number, handler if handler is not None else signal.SIG_DFL)
         return 0

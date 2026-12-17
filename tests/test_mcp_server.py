@@ -57,7 +57,8 @@ from micropython_fakes import fake_interpreter  # noqa: E402
 from suite_runs import needs_littlefs, needs_tool  # noqa: E402
 from spark.records import store  # noqa: E402
 from spark.core.operation import ASKS, DELETES, FETCHES, READS, RUNS, WRITES  # noqa: E402
-from spark_mcp.http_settings import HttpTransportSettings  # noqa: E402
+from spark_mcp.http_settings import LOOPBACK  # noqa: E402
+from spark_mcp.start_rules import StartSettings  # noqa: E402
 from spark_mcp import CHECKOUT, policy  # noqa: E402
 from spark_mcp.policy import KNOWN_NAMES_FIX, NO_PROJECT_FIX, NO_PROJECT_SENTENCE, OTHER_PROJECT_SENTENCE  # noqa: E402
 from spark_mcp.tools import hints_of, visibility_of  # noqa: E402
@@ -97,43 +98,25 @@ class ScratchStore(unittest.TestCase):
         self.addCleanup(lambda: os.environ.pop("SPARK_HOME", None) if before is None else os.environ.update(SPARK_HOME=before))
 
 
-class HttpTransportSettingsTest(unittest.TestCase):
-    """P1451: the rules of the HTTP transport, with no SDK."""
+class StartSettingsTest(unittest.TestCase):
+    """P1451: spark's rules of the HTTP transport, with no SDK. The address itself is tested in platform-base, which it is copied from."""
 
     def test_a_loopback_host_has_no_refusal_and_any_other_gets_the_sentence(self):
-        for host in HttpTransportSettings.LOOPBACK:
-            self.assertIsNone(HttpTransportSettings(host=host).refusal(), host)
+        for host in LOOPBACK:
+            self.assertIsNone(StartSettings(host=host).refusal(), host)
         for host in ("0.0.0.0", "192.168.1.10", "example.com"):
-            self.assertIn("binds only to 127.0.0.1", HttpTransportSettings(host=host).refusal(), host)
-
-    def test_two_settings_have_different_secret_paths_of_at_least_32_characters(self):
-        first, second = HttpTransportSettings(), HttpTransportSettings()
-        self.assertNotEqual(first.path, second.path)
-        self.assertTrue(first.path.startswith("/") and first.path.endswith("/mcp"))
-        self.assertGreaterEqual(len(first.path) - len("//mcp"), 32)
-
-    def test_a_given_secret_is_in_the_path(self):
-        self.assertEqual(HttpTransportSettings(secret="abc").path, "/abc/mcp")
-
-    def test_allowed_hosts_are_the_loopback_list_plus_the_given_hosts_in_order(self):
-        loopback = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
-        self.assertEqual(HttpTransportSettings().allowed_hosts(), loopback)
-        self.assertEqual(HttpTransportSettings(allowed_hosts=("a.example", "b.example")).allowed_hosts(), loopback + ["a.example", "b.example"])
-
-    def test_the_local_url_follows_the_host_with_brackets_for_ipv6(self):
-        self.assertEqual(HttpTransportSettings(host="::1", port=4000, secret="abc").local_url(), "http://[::1]:4000/abc/mcp")
-        self.assertEqual(HttpTransportSettings(host="localhost", port=4000, secret="abc").local_url(), "http://localhost:4000/abc/mcp")
+            self.assertIn("binds only to 127.0.0.1", StartSettings(host=host).refusal(), host)
 
     def test_a_web_start_lets_in_its_own_port_only_and_its_url_carries_the_token_in_the_fragment(self):
         """P1687: the page's Host and Origin are the start's own port; another loopback port is another site."""
-        settings = HttpTransportSettings(port=4000)
+        settings = StartSettings(port=4000)
         self.assertEqual(settings.web_hosts(), ["127.0.0.1:4000", "localhost:4000", "[::1]:4000"])
         self.assertEqual(settings.web_origins(), ["http://127.0.0.1:4000", "http://localhost:4000", "http://[::1]:4000"])
         self.assertEqual(settings.web_url("t" * 43), "http://127.0.0.1:4000/#" + "t" * 43)
-        self.assertEqual(HttpTransportSettings(host="::1", port=4000).web_url("t"), "http://[::1]:4000/#t")
+        self.assertEqual(StartSettings(host="::1", port=4000).web_url("t"), "http://[::1]:4000/#t")
 
     def test_the_web_start_line_shows_the_token_only_to_a_terminal_and_stops_when_nothing_can_open_P1819(self):
-        settings, token = HttpTransportSettings(port=4000), "tok" + "e" * 40
+        settings, token = StartSettings(port=4000), "tok" + "e" * 40
         line, stops = settings.web_start_line(token, shown=True, opened=False)
         self.assertIn("http://127.0.0.1:4000/#" + token, line)
         self.assertFalse(stops)
@@ -148,17 +131,12 @@ class HttpTransportSettingsTest(unittest.TestCase):
             self.assertNotIn("#", settings.web_start_line(token, shown, opened)[0])
 
     def test_a_url_file_start_names_the_file_and_never_shows_the_token_even_in_a_terminal_P1819(self):
-        settings, token = HttpTransportSettings(port=4000), "tok" + "e" * 40
+        settings, token = StartSettings(port=4000), "tok" + "e" * 40
         for shown in (True, False):
             line, stops = settings.web_start_line(token, shown, opened=False, url_file="/scratch/url.txt")
             self.assertIn("/scratch/url.txt", line)
             self.assertNotIn(token, line)
             self.assertFalse(stops)
-
-    def test_the_urls(self):
-        settings = HttpTransportSettings(port=4000, secret="abc")
-        self.assertEqual(settings.local_url(), "http://127.0.0.1:4000/abc/mcp")
-        self.assertEqual(settings.connector_url("x.example"), "https://x.example/abc/mcp")
 
 
 def served_names():
@@ -1820,14 +1798,14 @@ class TheQuitTest(unittest.TestCase):
 #: A run of the venv's Python (P1819): `serve_web` with a browser that does not open and a stubbed uvicorn, stderr a pipe.
 WEB_PROBE = """import sys, webbrowser
 from spark_mcp import __main__ as server
-from spark_mcp.http_settings import HttpTransportSettings
+from spark_mcp.start_rules import StartSettings
 webbrowser.open = lambda url: False
 class Stub:
     def __init__(self, *a, **k): pass
     def run(self, **k): print("served")
 server.uvicorn.Config = Stub
 server.uvicorn.Server = Stub
-server.serve_web(HttpTransportSettings(port=int(sys.argv[1])), "/x")
+server.serve_web(StartSettings(port=int(sys.argv[1])), "/x")
 """
 
 
@@ -3137,7 +3115,7 @@ class OneProjectTest(ScratchStore):
     """P1687 fix pass, P1842, P1943: the one project of a `--web`, `--http` or `--online` start, with no SDK: resolved once, a spark project (its brief or requirements.json), no shared place, and on the store's list (decision 15)."""
 
     def test_no_folder_a_bare_folder_a_shared_place_and_an_unlisted_project_are_refused_and_a_listed_one_starts(self):
-        from spark_mcp.http_settings import OneProject
+        from spark_mcp.start_rules import OneProject
         project = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, project)
         bare = Path(self.store.name) / "bare"
@@ -3155,7 +3133,7 @@ class OneProjectTest(ScratchStore):
         self.assertEqual((listed.refusal(), listed.folder), (None, project.resolve()))
 
     def test_a_folder_with_only_its_brief_starts_when_listed_and_is_otherwise_the_unlisted_sentence_P1842(self):
-        from spark_mcp.http_settings import OneProject
+        from spark_mcp.start_rules import OneProject
         project = Path(self.store.name) / "brief-only"
         (project / ".spark").mkdir(parents=True)
         (project / ".spark" / "project.json").write_text(json.dumps({"goal": "a light"}))
@@ -3164,7 +3142,7 @@ class OneProjectTest(ScratchStore):
         self.assertIsNone(OneProject(str(project), "--web").refusal())
 
     def test_a_linked_spark_folder_holds_no_brief_and_the_start_is_refused_P1842(self):
-        from spark_mcp.http_settings import OneProject
+        from spark_mcp.start_rules import OneProject
         real, project = Path(self.store.name) / "real", Path(self.store.name) / "linked"
         real.mkdir()
         project.mkdir()
@@ -3174,7 +3152,7 @@ class OneProjectTest(ScratchStore):
         self.assertIn("no spark project yet", OneProject(str(project), "--web").refusal())
 
     def test_the_home_folder_a_folder_above_it_the_store_and_the_checkout_are_refused_P1842(self):
-        from spark_mcp.http_settings import OneProject
+        from spark_mcp.start_rules import OneProject
         elsewhere = tempfile.TemporaryDirectory()  # a home that is not the store's folder or inside it
         self.addCleanup(elsewhere.cleanup)
         home = Path(elsewhere.name).resolve() / "home"
