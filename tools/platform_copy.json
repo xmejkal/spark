@@ -1,5 +1,5 @@
 {
-  "commit": "8e69fa172da102388352637427343d13abd8cb88",
+  "commit": "811e53b3ebead041bfcf62a172e9470ae6e15591",
   "renames": {
     "platform_base.core": "spark.core",
     "platform_base.server": "spark_mcp"
@@ -42,7 +42,6 @@
     "servers/mcp/spark_mcp/authenticator.py": "42533f276de2f2b05f908a3fc7ec76cf74fcbb36bd6da2013fc5472f3bdd5d51",
     "servers/mcp/spark_mcp/token_store.py": "be30b7940f1bc77c238ead858b2bdd25283752a2f084863fbff6de3de76f191b",
     "screens/src/mcp_app_bridge.ts": "0e26eef3073649bdaf58d26e30667e40e4f30de0e938f00b10b9a32901436fce",
-    "screens/src/host_bridge.ts": "c68ba094a906751c8622d85597be1f554851ad4a1563d2cb06c7d7cb9a1efbac",
     "screens/src/yes_card.ts": "b88d82d119ad02cc83bd9b3ba5f1f97c4c5312be6382bf6eb4346e8028f82d8e",
     "screens/src/envelope_view.ts": "ae3032b724100dfbb0ef0f1ffd717f656fb72fe34d687c63a487279972ea4c37",
     "screens/src/operation_form.ts": "6c7b322b72c0187050dc8b3f0d126fd835a5d56b6f1f7418f87c1124ee3854bf",

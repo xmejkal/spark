@@ -15,8 +15,8 @@ The App's one bundle also runs in a browser, served by `python -m spark_mcp --we
 
 ## The parts
 
-Ten files of `src/` are copies from platform-base, which [`tools/platform_copy.json`](../tools/platform_copy.json) names:
-`mcp_app_bridge`, `host_bridge`, `yes_card`, `envelope_view`, `operation_form`, `operation_runner`, `keep`,
+Nine files of `src/` are copies from platform-base, which [`tools/platform_copy.json`](../tools/platform_copy.json) names:
+`mcp_app_bridge`, `yes_card`, `envelope_view`, `operation_form`, `operation_runner`, `keep`,
 `view_parts`, `context_sink` and `envelope`. Change them in platform-base, never here
 ([how](../docs/guide/platform-copy.md)). `move_envelope.ts` and `pick_line.ts` are
 spark's halves beside two of them.
