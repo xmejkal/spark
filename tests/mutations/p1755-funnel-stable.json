@@ -44,8 +44,8 @@
  {
   "file": "servers/mcp/spark_mcp/online.py",
   "name": "P1755: the SIGTERM handler is not set before the start (test_mcp_online.ServiceTest)",
-  "find": "self.signals.signal(number, self._on_term)",
-  "replace": "self.signals.signal(number, signal.SIG_DFL)"
+  "find": "(signal.SIGTERM, self._on_term)",
+  "replace": "(signal.SIGTERM, signal.SIG_DFL)"
  },
  {
   "file": "servers/mcp/spark_mcp/online.py",

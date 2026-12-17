@@ -1,6 +1,7 @@
 """The files copied from platform-base are what `tools/platform_copy.py` wrote: a hand edit is refused (factory#75)."""
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -18,10 +19,16 @@ import platform_copy  # noqa: E402
 CHANGE_IT = "a copy from platform-base: change it there, then run python3 tools/platform_copy.py --commit <new commit>"
 
 
+#: A mutation changes a copy's bytes on purpose, so under `tools/mutate.py` the hashes would catch every one and hide a test's gap.
+not_mutating = unittest.skipIf(os.environ.get("SPARK_MUTATION"), "a mutation run changes the copies")
+
+
 class TheCopyTest(unittest.TestCase):
+    @not_mutating
     def test_every_copied_file_is_what_the_tool_wrote(self):
         self.assertEqual(platform_copy.mismatches(), [], CHANGE_IT)
 
+    @not_mutating
     def test_a_changed_byte_a_missing_file_and_a_new_file_in_the_core_are_refused(self):
         root = Path(tempfile.mkdtemp())
         for name in (platform_copy.MANIFEST, *platform_copy.manifest_of(ROOT)["files"]):
@@ -46,7 +53,8 @@ class TheCopyTest(unittest.TestCase):
         (root / platform_copy.MANIFEST).write_text(json.dumps({
             "commit": "none", "renames": {"platform_base.core": "spark.core"},
             "folders": {"scripts/spark/core": "platform_base/core"}, "files": {"scripts/spark/core/a.py": ""}}))
-        self.assertEqual(platform_copy.copy(source, root, commit), ["scripts/spark/core/a.py"])
+        self.assertEqual(platform_copy.copy(source, root, "HEAD"), ["scripts/spark/core/a.py"])
+        self.assertEqual(platform_copy.manifest_of(root)["commit"], commit)
         self.assertEqual((root / "scripts/spark/core/a.py").read_text(), "from spark.core import codes\n")
         self.assertEqual(platform_copy.mismatches(root), [])
         before = (root / platform_copy.MANIFEST).read_bytes()

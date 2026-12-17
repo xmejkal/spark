@@ -28,7 +28,9 @@ def manifest_of(root):
 def copy(source, root=ROOT, commit=None):
     """Write each file of the manifest from `source` at the commit, with the manifest's renames. Returns the files that changed."""
     manifest = manifest_of(root)
-    manifest["commit"] = commit or manifest["commit"]
+    # the hash is stored, never `main` or `HEAD`, which a later run would read as a newer platform
+    manifest["commit"] = subprocess.run(["git", "-C", str(source), "rev-parse", "--verify", "%s^{commit}" % (commit or manifest["commit"])],
+                                        check=True, capture_output=True, text=True).stdout.strip()
     wrote = {}
     for name in manifest["files"]:
         folder, _, file = name.rpartition("/")

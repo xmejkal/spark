@@ -38,7 +38,7 @@ class TunnelError(Exception):
 
 
 class OnlineStop(Exception):
-    """A SIGTERM or SIGHUP to the supervisor: a normal end, not an error."""
+    """A SIGTERM to the supervisor: a normal end, not an error."""
 
 
 def host_in(line):
@@ -341,7 +341,7 @@ class OnlineService:
         out.flush()
 
     def run(self, settings, minutes, out):
-        """The exit code. SIGTERM and SIGHUP (a closed terminal) are `OnlineStop` here, not `on_quit`: `on_quit` turns SIGTERM into stdio's interrupt of a call."""
+        """The exit code. SIGTERM is `OnlineStop` here, not `on_quit`: `on_quit` turns SIGTERM into stdio's interrupt of a call."""
         if start_refusal(self.tokens):
             print(NO_TOKEN, file=out)
             print("Run this in your own terminal, then start again:  PYTHONPATH=%s %s -m spark_mcp --make-token" %
@@ -354,7 +354,8 @@ class OnlineService:
             return 2
         if held:
             self.stopper.stop(out)  # a run that was killed left its tunnel on: close it first
-        previous = {number: self.signals.signal(number, self._on_term) for number in (signal.SIGTERM, signal.SIGHUP)}  # before the start: a stop during its 30 seconds ends it cleanly
+        previous = {number: self.signals.signal(number, handler)  # before the start: a stop during its 30 seconds ends it cleanly
+                    for number, handler in ((signal.SIGTERM, self._on_term), (signal.SIGHUP, self._on_hangup))}
         local = "http://" + netloc(settings.host, settings.port)
         opened = False
         try:
@@ -402,6 +403,13 @@ class OnlineService:
             for number, handler in previous.items():
                 self.signals.signal(number, handler if handler is not None else signal.SIG_DFL)
         return 0
+
+    def _on_hangup(self, signum, frame):
+        """A closed terminal. The server takes no SIGHUP, so an exception here would land inside its event loop and could be
+        lost: the public way in closes first, then the server stops as at the time limit."""
+        self.reason = self.reason or "stopped"
+        self.tunnel.stop()
+        self.stop_server()
 
     @staticmethod
     def _on_term(signum, frame):

@@ -187,7 +187,8 @@ def _from_source(prefix):
         # A mutation run never runs the quick run (P425): a defect only a slow test catches would escape it. Nor is its
         # tree the gate's archive (P797): a copy holds untracked files, which no address check may walk.
         environment = dict({name: value for name, value in os.environ.items() if name not in ("SPARK_SUITE", GATE_TREE)},
-                           PYTHONDONTWRITEBYTECODE="1", PYTHONPYCACHEPREFIX=str(run / "pycache"), TMPDIR=str(run / "tmp"))
+                           PYTHONDONTWRITEBYTECODE="1", PYTHONPYCACHEPREFIX=str(run / "pycache"), TMPDIR=str(run / "tmp"),
+                           SPARK_MUTATION="1")  # the hash test of the platform copies skips: every mutation of a copy would fail it
         yield environment
     finally:
         if run is not None:

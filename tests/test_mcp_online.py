@@ -644,14 +644,14 @@ class ServiceTest(unittest.TestCase):
                     raise OSError(5, "Input/output error")
                 return super().write(text)
 
-        out, tunnel = HungUp(), FakeTunnel()
+        out, tunnel = HungUp(), FakeTunnel(events=self.events)
         before = signal.getsignal(signal.SIGHUP)
 
         def hang_up(*arguments, **keywords):
             out.gone = True
             self.assertNotIn(signal.getsignal(signal.SIGHUP), (signal.SIG_DFL, before))  # else the raise below would end the test run
-            signal.raise_signal(signal.SIGHUP)
-            self.fail("SIGHUP did not end the serve")
+            signal.raise_signal(signal.SIGHUP)  # the handler returns: an exception would be lost in the server's event loop
+            self.assertEqual(self.events[:2], ["tunnel.stop", "stop_server"])
 
         self.assertEqual(self.service(tunnel, hang_up).run(self.settings, 2, out), 0)
         self.assertGreaterEqual(tunnel.stops, 1)
