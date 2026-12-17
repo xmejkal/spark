@@ -1,0 +1,58 @@
+"""The files copied from platform-base are what `tools/platform_copy.py` wrote: a hand edit is refused (factory#75)."""
+
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
+import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import platform_copy  # noqa: E402
+
+CHANGE_IT = "a copy from platform-base: change it there, then run python3 tools/platform_copy.py --commit <new commit>"
+
+
+class TheCopyTest(unittest.TestCase):
+    def test_every_copied_file_is_what_the_tool_wrote(self):
+        self.assertEqual(platform_copy.mismatches(), [], CHANGE_IT)
+
+    def test_a_changed_byte_a_missing_file_and_a_new_file_in_the_core_are_refused(self):
+        root = Path(tempfile.mkdtemp())
+        for name in (platform_copy.MANIFEST, *platform_copy.manifest_of(ROOT)["files"]):
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / name, root / name)
+        self.assertEqual(platform_copy.mismatches(root), [])
+        (root / "scripts/spark/core/codes.py").write_bytes((root / "scripts/spark/core/codes.py").read_bytes() + b" ")
+        (root / "servers/mcp/spark_mcp/authenticator.py").unlink()
+        (root / "scripts/spark/core/extra.py").write_text("")
+        self.assertEqual(platform_copy.mismatches(root),
+                         ["scripts/spark/core/codes.py", "servers/mcp/spark_mcp/authenticator.py", "scripts/spark/core/extra.py"])
+
+    def test_the_copy_renames_writes_the_hash_and_a_second_run_changes_nothing(self):
+        source, root = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+        git = ["git", "-C", str(source), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
+        (source / "platform_base" / "core").mkdir(parents=True)
+        (source / "platform_base" / "core" / "a.py").write_text("from platform_base.core import codes\n")
+        for arguments in (["init", "-q"], ["add", "."], ["commit", "-qm", "a"]):
+            subprocess.run(git + arguments, check=True, capture_output=True)
+        commit = subprocess.run(git + ["rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+        (root / "tools").mkdir()
+        (root / platform_copy.MANIFEST).write_text(json.dumps({
+            "commit": "none", "renames": {"platform_base.core": "spark.core"},
+            "folders": {"scripts/spark/core": "platform_base/core"}, "files": {"scripts/spark/core/a.py": ""}}))
+        self.assertEqual(platform_copy.copy(source, root, commit), ["scripts/spark/core/a.py"])
+        self.assertEqual((root / "scripts/spark/core/a.py").read_text(), "from spark.core import codes\n")
+        self.assertEqual(platform_copy.mismatches(root), [])
+        before = (root / platform_copy.MANIFEST).read_bytes()
+        self.assertEqual(platform_copy.copy(source, root), [])
+        self.assertEqual((root / platform_copy.MANIFEST).read_bytes(), before)
+
+
+if __name__ == "__main__":
+    unittest.main()

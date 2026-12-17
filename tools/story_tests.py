@@ -37,7 +37,7 @@ SHOWN_ALWAYS_RUN_TESTS = ("test_architecture", "test_self_confirmation", "test_r
 ALWAYS_RUN_TESTS = SHOWN_ALWAYS_RUN_TESTS + (
     "test_docs", "test_journey", "test_doc_blocks", "test_lint", "test_no_magic_strings", "test_no_board_address",
     "test_orphans", "test_python_floor", "test_scripts_isolated", "test_json_contracts", "test_part_shape",
-    "test_suite_temp", "test_suite_runs", "test_agents_block")
+    "test_suite_temp", "test_suite_runs", "test_agents_block", "test_platform_copy")  # a hand edit of a copy never leaves the machine
 
 #: An area whose golden net has another area's name. Every other area's net is test_golden_<area>. Idea's operation runs in
 #: the records net (`parts.py --needs-drop`, P802). Layout's holes are drawn by the breadboard's goldens (P1378).

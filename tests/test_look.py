@@ -1003,14 +1003,14 @@ class ACrashTest(LookScriptCase):
         self.assertEqual((code, len(said), envelope["status"], envelope["data"], envelope["problems"], envelope["next"]),
                          (2, 1, "could-not-run", None, [], []))
         self.assertEqual([(item["code"], item["fix"]) for item in envelope["unchecked"]],
-                         [("crash", "report this to the spark maintainers with the stderr traceback")])
+                         [("crash", "report this to the maintainers of the app with the stderr traceback")])
         self.assertIn("RuntimeError: boom at /opt/someone/project", problems)
 
     def test_a_crash_without_json_says_the_class_on_stderr_and_exits_2(self):
         self.run_the_scenario()
         code, said, problems = self.go_with(self.crashing())
         self.assertEqual((code, said), (2, []))
-        self.assertEqual(problems.splitlines()[:3], ["look: crashed, RuntimeError", "report this to the spark maintainers with the stderr traceback",
+        self.assertEqual(problems.splitlines()[:3], ["look: crashed, RuntimeError", "report this to the maintainers of the app with the stderr traceback",
                                                      "Traceback (most recent call last):"])
 
     def test_the_sentence_of_a_crash_holds_no_message(self):

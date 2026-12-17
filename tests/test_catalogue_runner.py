@@ -38,10 +38,10 @@ KEYS = sorted(full_envelope(OperationResult(), "t", "o"))
 #: The words and the fixes of the refusals, as an agent reads them: literals, so a test never takes the code's own text.
 NOT_SERVED, NEEDS_YES, BAD_ARGUMENT = "not_served", "needs_yes", "bad_argument"
 PICK_ONE = "pick one of the operations this frontend lists"
-NO_PATH = "leave out every path: this frontend sets the project and takes no other path"
+NO_PATH = "leave the path out, or give one inside the project where this frontend takes paths"
 SEND_WITH_YES = "ask the person, then send the run again with yes set to true"
 AS_THE_SCHEMA = "give the values as the operation's input schema lists them"
-REPORT_IT = "report this to the spark maintainers with the stderr traceback"
+REPORT_IT = "report this to the maintainers of the app with the stderr traceback"
 NAME_ITS_FOLDER = "run the operation where you name its folder yourself: this frontend sets the project, and the operation takes none"
 SERVES_READS_AND_WRITES = "run the operation where it may run programs, touch a board or fetch: this frontend serves reads and writes only"
 
