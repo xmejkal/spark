@@ -1,4 +1,4 @@
-"""The files copied from platform-base are what `tools/platform_copy.py` wrote: a hand edit is refused (factory#75)."""
+"""The files copied from platform-base are what `tools/platform_copy.py` wrote: a hand edit is refused."""
 
 import json
 import os
