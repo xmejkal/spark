@@ -103,6 +103,34 @@ export const lineCard = (el: ReturnType<typeof elFor>, words: Record<string, str
   return card;
 };
 
+// Copy `text` (P1758): the clipboard first. Where it is refused or missing, as in a card's frame without the clipboard permission,
+// `select` selects the text and the browser's older copy command copies the selection; that counts only when its copy event fired,
+// as the command answers true even when nothing was copied. True when the text was copied. Call it from the press, which allows the command.
+export async function copyText(doc: Pick<Document, "execCommand" | "addEventListener" | "removeEventListener"> | null | undefined,
+  text: string, select: () => void): Promise<boolean> {
+  try {
+    if (navigator.clipboard) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // refused: the older command below
+  }
+  select();
+  if (typeof doc?.execCommand !== "function") return false;
+  let fired = false;
+  const heard = (): void => void (fired = true);
+  doc.addEventListener("copy", heard);
+  try {
+    doc.execCommand("copy");
+  } catch {
+    // no such command: not copied
+  } finally {
+    doc.removeEventListener("copy", heard);
+  }
+  return fired;
+}
+
 const COPY_SAID_MS = 2000; // how long the button says "Copied." (P1758)
 
 // A line to copy (P1257, taken out of `lineCard`): the `<code>` line and its Copy button, which puts the line on the clipboard.
@@ -117,14 +145,9 @@ export const copyLine = (el: ReturnType<typeof elFor>, words: Record<string, str
     moment = setTimeout(() => void (copy.textContent = words.copy ?? "Copy"), COPY_SAID_MS);
   };
   copy.addEventListener("click", () => {
-    const refused = (): void => { // the frame has no clipboard permission, or no clipboard: select the line for a hand copy (as tell_copy's select)
-      code.ownerDocument?.defaultView?.getSelection()?.selectAllChildren(code);
-      said(words.copyFailed);
-    };
-    if (!navigator.clipboard) refused();
-    else try { // the write happens in the click, so a throw at once is a refusal too
-      void Promise.resolve(navigator.clipboard.writeText(line)).then(() => said(words.copied ?? "Copied."), refused);
-    } catch { refused(); }
+    // where it cannot copy, the line is selected for a hand copy (as tell_copy's select)
+    const select = (): void => code.ownerDocument?.defaultView?.getSelection()?.selectAllChildren(code);
+    void copyText(code.ownerDocument, line, select).then((copied) => said(copied ? words.copied ?? "Copied." : words.copyFailed));
   });
   return [code, copy];
 };

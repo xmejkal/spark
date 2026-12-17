@@ -13,7 +13,7 @@ from pathlib import Path
 
 from spark_mcp.authenticator import MIN_TOKEN_LENGTH
 
-ACCOUNT, PATH_ACCOUNT = "bearer", "path"
+ACCOUNT, PATH_ACCOUNT, WEB_ACCOUNT = "bearer", "path", "web"
 TOKEN_SHAPE = re.compile(r"[A-Za-z0-9_-]+")
 #: A name goes into a command line of `security -i`, so it holds no space, quote or newline.
 NAME_SHAPE = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")

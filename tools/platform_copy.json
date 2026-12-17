@@ -1,5 +1,5 @@
 {
-  "commit": "811e53b3ebead041bfcf62a172e9470ae6e15591",
+  "commit": "36339d41437a1d25105f5ba122c323ee7b212998",
   "renames": {
     "platform_base.core": "spark.core",
     "platform_base.server": "spark_mcp"
@@ -40,14 +40,14 @@
     "scripts/spark/core/view_reporter.py": "700a273b0b9dd5323a6b118a4c2d6f7e24ecc0aecbf536f11be1a32a872d8eb2",
     "scripts/spark/core/zone_time.py": "ec0210dfe5d43b1f31899679b04b387cccca4e491185b48913396f6025065541",
     "servers/mcp/spark_mcp/authenticator.py": "42533f276de2f2b05f908a3fc7ec76cf74fcbb36bd6da2013fc5472f3bdd5d51",
-    "servers/mcp/spark_mcp/token_store.py": "be30b7940f1bc77c238ead858b2bdd25283752a2f084863fbff6de3de76f191b",
-    "screens/src/mcp_app_bridge.ts": "0e26eef3073649bdaf58d26e30667e40e4f30de0e938f00b10b9a32901436fce",
+    "servers/mcp/spark_mcp/token_store.py": "208757b4e42f70342e44f086d6f591b62c0751928839015087837d1291157b24",
+    "screens/src/mcp_app_bridge.ts": "062f275cf361c7af5f3c9b5170d651cb478cc7c85b5f627820aceaf0cf7acef8",
     "screens/src/yes_card.ts": "b88d82d119ad02cc83bd9b3ba5f1f97c4c5312be6382bf6eb4346e8028f82d8e",
     "screens/src/envelope_view.ts": "ae3032b724100dfbb0ef0f1ffd717f656fb72fe34d687c63a487279972ea4c37",
     "screens/src/operation_form.ts": "6c7b322b72c0187050dc8b3f0d126fd835a5d56b6f1f7418f87c1124ee3854bf",
     "screens/src/operation_runner.ts": "828d62869e339ecdc66a2487e918eabc7b54e9a287736df28ec1490890dd19cb",
     "screens/src/keep.ts": "2b6209d736d7620008e18a33674e6d5bdba5a7daf97a22ede998835214aeda0c",
-    "screens/src/view_parts.ts": "feee29798b478c57d3af16a9d1bf32017f2289962abd90149a2b2a75151bfe4e",
+    "screens/src/view_parts.ts": "98637b33c10d08fba4a473c7983b0f9b00eab6e76379dfa07b7e842f4f396bad",
     "screens/src/context_sink.ts": "a5c4681906abb25f75fdc7e4d45ba7adbf73e8b0a3ea0bacb715494df33c247f",
     "screens/src/envelope.ts": "f6a95efeacf239255b99f56b52a4684e64b5ea3f4215682c42797dc0044bfad8"
   }
