@@ -1,4 +1,4 @@
-// The yes card (P1688, P1686 decision 1): the one press of a write that has no preview to keep (build-board, check-firmware). It says what
+// The yes card (P1688, P1686 decision 1): the one press of a write that has no preview to keep. It says what
 // the run does, by the Operation's own effect words (the server's `spark/effects`, the core's), into which project (`spark/project`), and
 // the values the press will send; the tool's description stays in the heading. The shell's `data-*` words say each effect and label Yes
 // and Cancel. Pressing Yes is the person's yes in the browser, as Keep is on a shown preview.
@@ -14,8 +14,8 @@ export function yesWords(words: Record<string, string | undefined>, card: YesCar
 
 export const EFFECTS_META = "spark/effects";
 export const PROJECT_META = "spark/project";
-export const STAGES_META = "spark/stages"; // the rows of a build that has not begun, every stage "not tried" (P1700)
-export const LABEL_META = "spark/label"; // the op's button label (P1798): the requirements page's heading
+export const STAGES_META = "spark/stages"; // the rows of a run that has not begun, every stage "not tried" (P1700)
+export const LABEL_META = "spark/label"; // the op's button label (P1798): a tool's own page heading
 export const SUMMARY_ON_PAGE_META = "spark/summary_on_page"; // the Operation's `summary_on_page` (P1798): its sentence
 export const WORKING_ON_PAGE_META = "spark/working_on_page"; // the Operation's `working_on_page` (P2146): what runs, said while it does
 export const FILLS_META = "spark/fills"; // each path the server fills beyond the project, relative to it (P1691)
@@ -53,7 +53,7 @@ export function fillsList(doc: Document, words: Record<string, string | undefine
   return list;
 }
 
-// The press of a yes card as the firmware views draw it (P1758: one place for the image, the check and the look): the `yes-says` line, the fills, the
+// The press of a yes card as a tool's own view draws it (P1758: one place for every such view): the `yes-says` line, the fills, the
 // run button (`run.key` is its `data-*` name) and Cancel (its label the shell's `data-cancel`). The caller says the classes, so each screen keeps its colour.
 export interface YesButton { label: string; key: string; cls: string }
 export function yesButtons(doc: Document, words: Record<string, string | undefined>, card: YesCard, run: YesButton, cancel: Pick<YesButton, "key" | "cls">, screen: Pick<ToolScreen, "yes" | "cancel">): HTMLElement[] {

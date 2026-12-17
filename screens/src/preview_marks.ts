@@ -4,7 +4,7 @@
 // by the marks' classes: the marks carry no style and no animation. The data half (`marksOf`) is pure: it turns Python's `preview` into
 // plain marks, each with spark's own SVG vocabulary (svg_vocabulary.ts) and no sentence of its own; the tags are Python's. The DOM half
 // (`drawMarks`) builds them in one group over the picture and refuses the whole group when anything in it is outside the vocabulary.
-import type { Box, JoinMark, PartMark, Preview, Way } from "./envelope";
+import type { Box, JoinMark, PartMark, Preview, Way } from "./move_envelope";
 import { SceneError } from "./scene";
 import { SVG_NAMESPACE } from "./svg_vocabulary";
 import { type Node_, parseSvg, unsafeIn } from "./safe_svg";

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { previewOf, type Box, type Preview } from "../src/envelope";
+import { previewOf, type Box, type Preview } from "../src/move_envelope";
 import { firstStep, lastStep, marksShown, openingStep, stepFrom, stepLine } from "../src/player";
 import { asNode, build, DEFAULT_TAG_SIZE, INK, marksOf, strippedCopy, wiresOf, type Mark } from "../src/preview_marks";
 import { showPreview } from "../src/screen";

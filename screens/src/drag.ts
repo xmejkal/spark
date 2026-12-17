@@ -3,7 +3,8 @@
 // the shell, which draws it as any preview. The App decides nothing: it snaps to the nearest pad, calls, and shows Python's words. A `Mover`
 // is the Strategy of one kind of board (what is grabbed, which holes it owns, which call a drop makes); the session, the snap and the dry
 // runs are the same for every board.
-import { findingWords, type Preview, previewOf, tellOf } from "./envelope";
+import { findingWords } from "./envelope";
+import { type Preview, previewOf, tellOf } from "./move_envelope";
 import type { Pad, Pt } from "./faces";
 import type { OperationRunner, RunResult } from "./operation_runner";
 

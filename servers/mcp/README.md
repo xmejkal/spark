@@ -21,6 +21,10 @@ flowchart LR
 
 Every job serves the one `make_server()`, so a tool cannot exist on one and not on the other. `--web` serves the same ones, with its own rules (`WebRunPolicy`).
 
+`authenticator.py` and `token_store.py` in `spark_mcp/` are copies from platform-base, written by `tools/platform_copy.py`,
+and `names.py` gives them spark's names. Change them there, never here
+([how](../../docs/guide/platform-copy.md)).
+
 ## Set up
 
 It needs uv or Python 3.12 (and a `python3` to ask the venv's path, `spark_mcp/venv.py`, the one owner of it).

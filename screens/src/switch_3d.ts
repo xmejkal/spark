@@ -2,7 +2,7 @@
 // (a written preview's marks stay in the plate, as 2D shows them); for an unkept move and elsewhere the switch stays in sight with 3D greyed out and the shell's reason. No DOM is needed:
 // each part is anything with the few fields used here, and the renderer is a dependency (viewer_3d.ts's Renderer3d).
 import { type Board3d, board3dOf } from "./board_3d";
-import type { Preview } from "./envelope";
+import type { Preview } from "./move_envelope";
 import type { Scene } from "./scene";
 import type { Renderer3d, View3d } from "./viewer_3d";
 

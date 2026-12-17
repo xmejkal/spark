@@ -27,7 +27,7 @@ export const nextStart = (t: EnvelopeView["truncated"], start: number): number |
   return next >= t.total ? null : next;
 };
 
-// The pages of a paged tool from `start` (the needs page's `match`, the drawer's rest, P1769): `op` with `values` and the page's `start`, each ok page
+// The pages of a paged tool from `start` (P1769): `op` with `values` and the page's `start`, each ok page
 // handed to `onPage` with its answer. A failed page goes to `onFail` and ends the load. False when the load stopped (a failed page, or a screen
 // that is no longer the current one), true when every page came.
 export async function loadPages(runner: OperationRunner, op: string, values: Record<string, unknown>, isCurrent: () => boolean,
@@ -55,8 +55,7 @@ export const elFor = (doc: Document) => <K extends keyof HTMLElementTagNameMap>(
   return made;
 };
 
-// The "Do you own …?" box (P1769, P1900): Python's sentence, then the controls that answer it. The drawer's maybe owned and the needs page's pick
-// draw it, so both screens ask in one look.
+// A question box (P1769, P1900): Python's sentence, then the controls that answer it, so every screen asks in one look.
 export const questionBox = (el: ReturnType<typeof elFor>, sentence: string, ...controls: HTMLElement[]): HTMLElement => {
   const box = el("div", undefined, "question");
   box.append(el("p", sentence), ...controls);
@@ -77,7 +76,7 @@ export const refusalParts = (el: ReturnType<typeof elFor>, lines: readonly strin
 const STAGE_CLASS: Record<string, string> = { ok: "done", skipped: "skipped", running: "working", "not tried": "nt" };
 export const stageClass = (status: string): string => STAGE_CLASS[status] ?? "failed";
 
-// One chip for each row of an answer's `stages` (build's and deploy's, P1692): its name and detail, and for a status that is not ok the status and the
+// One chip for each row of an answer's `stages` (P1692): its name and detail, and for a status that is not ok the status and the
 // code. Every word is Python's. A stage the answer leaves out is not drawn.
 export const stageChips = (el: ReturnType<typeof elFor>, rows: Obj[], chips: HTMLElement = el("ul", undefined, "stages")): HTMLElement => {
   for (const stage of rows) {

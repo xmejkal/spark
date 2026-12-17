@@ -16,8 +16,8 @@ export type InputSchema = { properties?: Record<string, Prop>; required?: string
 
 // select: an enum; checkbox: a boolean; number: an integer; lines: a list of strings, one per line; json: an object, a list of
 // several kinds or `prefixItems` (`wrap`: the one item of a list, so the text is the item and the list is built here). `item` names what a
-// list's line holds, by its schema alone, the same rule for every list: a string item's `metavar` (pick's NEED=ID); a payload item
-// (an object or a list, needs-set's) is JSON, never its CLI metavar FILE, and gets null (the screen says JSON).
+// list's line holds, by its schema alone, the same rule for every list: a string item's `metavar` (such as ID=VALUE); a payload item
+// (an object or a list) is JSON, never its CLI metavar FILE, and gets null (the screen says JSON).
 export type FieldKind = "text" | "number" | "checkbox" | "select" | "lines" | "json";
 export interface Field {
   name: string;

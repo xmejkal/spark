@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { previewOf } from "../src/envelope";
+import { previewOf } from "../src/move_envelope";
 import { dragMarks, lift, mouseReach, oldPlace, REST_OPACITY, restMarksOf, withoutOwn } from "../src/drag_view";
 import { asNode, INK, marksOf, RANK_OWN, safeGroup, type Mark } from "../src/preview_marks";
 import { SceneError } from "../src/scene";

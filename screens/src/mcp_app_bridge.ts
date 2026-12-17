@@ -1,7 +1,7 @@
 // The App side of MCP Apps (protocol 2026-01-26) by hand: JSON-RPC 2.0 over window.parent.postMessage. It does what
-// the viewer needs and no more: ui/initialize, ui/notifications/initialized, the tool-result and the tool-input the host sends, the size
+// a screen needs and no more: ui/initialize, ui/notifications/initialized, the tool-result and the tool-input the host sends, the size
 // of the document (ui/notifications/size-changed), the teardown and the host's ping. It tells Claude two things, each
-// only when the person acts (P1483): the pick, by ui/update-model-context, and "Tell Claude", by ui/message. Claude reads the
+// only when the person acts (P1483): the context, by ui/update-model-context, and "Tell Claude", by ui/message. Claude reads the
 // text of the tool's answer as before. It keeps the host's capabilities (hostCan) and makes one more call, tools/call
 // (callTool, P1575), only when the host announced serverTools; the OperationRunner of operation_runner.ts is its one user.
 
@@ -35,6 +35,12 @@ type ObserverCtor = new (callback: () => void) => { observe(target: Element): vo
 // The answer of one callTool: the tool's own result, or the host's refusal of this call (its words are for the log, never the person's).
 export type ToolCall = { answered: true; result: ToolResult } | { answered: false; refusal: string };
 
+// What an app takes from its host: the tool call that opened it, and its result.
+export interface AppBridge {
+  onToolResult(handler: (result: ToolResult) => void): void;
+  onToolInput(handler: (args: Record<string, unknown>) => void): void;
+}
+
 type Handler = (params: ToolResult) => void;
 type InputHandler = (args: Record<string, unknown>) => void;
 
@@ -50,6 +56,7 @@ export class McpAppBridge {
   private pending = new Map<number, Pending>();
   private handler: Handler = () => {};
   private inputHandler: InputHandler = () => {};
+  private contextHandler: (context: unknown) => void = () => {};
   onError: (error: Error) => void = () => {};
 
   constructor(
@@ -71,6 +78,11 @@ export class McpAppBridge {
     this.inputHandler = handler;
   }
 
+  // The host's theme, style variables and safe area (hostContext): once at connect, then each change.
+  onHostContext(handler: (context: unknown) => void): void {
+    this.contextHandler = handler;
+  }
+
   async connect(): Promise<unknown> {
     const result = await this.request("ui/initialize", {
       appInfo: this.appInfo,
@@ -80,6 +92,7 @@ export class McpAppBridge {
     const announced = (result as { hostCapabilities?: unknown } | null)?.hostCapabilities;
     this.hostCapabilities = typeof announced === "object" && announced !== null && !Array.isArray(announced) ? (announced as Record<string, unknown>) : {};
     this.connected = true;
+    this.contextHandler((result as { hostContext?: unknown } | null)?.hostContext);
     this.send({ jsonrpc: "2.0", method: "ui/notifications/initialized" });
     return result;
   }
@@ -90,7 +103,7 @@ export class McpAppBridge {
     return this.ask("ui/message", { role: "user", content: [{ type: "text", text }] });
   }
 
-  // The pick, as the model's context (ui/update-model-context): each call replaces the last, and an empty text clears it.
+  // The model's context (ui/update-model-context): each call replaces the last, and an empty text clears it.
   updateContext(text: string): Promise<boolean> {
     return this.ask("ui/update-model-context", { content: text === "" ? [] : [{ type: "text", text }] });
   }
@@ -111,8 +124,11 @@ export class McpAppBridge {
     return sent.ok ? { answered: true, result: (sent.result ?? {}) as ToolResult } : { answered: false, refusal: sent.error.message };
   }
 
+  // A host that turns a message down may answer with isError and no error.
   private async ask(method: string, params: unknown): Promise<boolean> {
-    return this.connected && (await this.safe(method, params)).ok;
+    if (!this.connected) return false;
+    const sent = await this.safe(method, params);
+    return sent.ok && (sent.result as { isError?: unknown } | null)?.isError !== true;
   }
 
   // The one request that never throws: its error goes to onError and comes back as a value.
@@ -155,6 +171,7 @@ export class McpAppBridge {
       if (hasId) this.answer(m);
       else if (m.method === "ui/notifications/tool-result") this.handler(m.params);
       else if (m.method === "ui/notifications/tool-input") this.inputHandler(argumentsOf(m.params));
+      else if (m.method === "ui/notifications/host-context-changed") this.contextHandler(m.params);
     } else if (hasId && ("result" in m || "error" in m)) {
       const p = this.pending.get(m.id);
       if (!p) return; // an id we do not know

@@ -2,7 +2,7 @@
 // ?answers=e9=fixtures/a.json,*=fixtures/b.json (P1636) gives the page a runner for the drag, for the Chrome check only: a dry run through a
 // pad (or, on a breadboard, to a hole or a jumper's first hole) answers with that file, else the `*` file (spark's own answers, written by
 // tests/test_screens_contract.py), and a drop opens the answer. ?holes=fixtures/c.scene.json (P1637) is the breadboard's every hole, as show-layout's holes "all".
-import { previewOf } from "./envelope";
+import { previewOf } from "./move_envelope";
 import type { OperationRunner, RunResult } from "./operation_runner";
 import { open, refuse } from "./screen";
 import type { Host } from "./screen";
