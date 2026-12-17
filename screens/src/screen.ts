@@ -2,7 +2,7 @@
 // step 1, and the pick of a part (picker.ts). Every step's words and every part's words are the scene's; a shell writes
 // none of its own. A shell holds the ids sheet (with its data-pick-label), words, step, readout (with its data-label),
 // back and next, and the faces control (the top row's #faces with its three buttons).
-import type { Preview } from "./envelope";
+import type { Preview } from "./move_envelope";
 import { wireFaces } from "./faces";
 import { type DragHost, type DragShell, wireDrag } from "./drag_view";
 import { wireTellCopy } from "./tell_copy";
@@ -10,7 +10,8 @@ import { step3dAt } from "./board_3d";
 import { type ModelLoad, modelOf } from "./model_3d";
 import { firstStep, joinsAt, lastStep, marksShown, openingStep, UNKEPT_LABEL, stepFrom, stepLine, veilAt, walkWords, navAt } from "./player";
 import type { Scene } from "./scene";
-import { type ContextSink, pickLine, tellPick, writeReadout } from "./context_sink";
+import { type ContextSink } from "./context_sink";
+import { pickLine, tellPick, writeReadout } from "./pick_line";
 import type { OperationRunner } from "./operation_runner";
 import { inRadiogroup, wirePicker } from "./picker";
 import { type Target3d, wirePick3d } from "./pick_3d";

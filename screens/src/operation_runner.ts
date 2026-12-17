@@ -16,7 +16,8 @@ export type RunResult =
 export interface OperationRunner {
   // Whether a run can work now. The one check a button reads; a refused run does not turn it off.
   available(): boolean;
-  run(op: string, values: Record<string, unknown>): Promise<RunResult>;
+  // `heard` gets each progress note of a run, where the host passes them on (the page does, a chat's card does not).
+  run(op: string, values: Record<string, unknown>, heard?: (said: string) => void): Promise<RunResult>;
   // Told once when a run has changed what a record holds, so the picture can be asked for again. No runner fires it yet (P1579).
   onChanged(listener: () => void): void;
 }
@@ -24,7 +25,7 @@ export interface OperationRunner {
 // What the host runner needs of the bridge: tests pass a fake.
 export interface ToolBridge {
   hostCan(name: string): boolean;
-  callTool(name: string, args: Record<string, unknown>): Promise<ToolCall>;
+  callTool(name: string, args: Record<string, unknown>, heard?: (said: string) => void): Promise<ToolCall>;
 }
 
 // A tool result as a RunResult: the one map, for a call this page sent and for a held build's result (P1700 PR 3); no result is a refusal.
@@ -50,9 +51,9 @@ export class McpHostRunner implements OperationRunner {
     return this.bridge.hostCan("serverTools");
   }
 
-  async run(op: string, values: Record<string, unknown>): Promise<RunResult> {
+  async run(op: string, values: Record<string, unknown>, heard?: (said: string) => void): Promise<RunResult> {
     if (!this.allowed.includes(op)) return { ok: false, refused: true, finding: null };
-    const call = await this.bridge.callTool(op, values);
+    const call = await this.bridge.callTool(op, values, heard);
     if (!call.answered) return { ok: false, refused: true, finding: null };
     return resultOf(call.result);
   }

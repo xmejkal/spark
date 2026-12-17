@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Preview } from "../src/envelope";
+import type { Preview } from "../src/move_envelope";
 import { type Scene, sceneOf } from "../src/scene";
 import { cannot3d, type Switch3d, wireSwitch3d } from "../src/switch_3d";
 import { board3dOf, step3dAt } from "../src/board_3d";

@@ -1,4 +1,4 @@
-"""Who may reach spark's MCP server over HTTP (P1581). `Authenticator` is the Strategy: `allows(authorization)` says yes or no to
+"""Who may reach the server over HTTP (P1581). `Authenticator` is the Strategy: `allows(authorization)` says yes or no to
 the value of one request's `Authorization` header. `BearerToken` is the first, `OAuth` the later one (it will pass `auth=` and
 `token_verifier=` to the SDK instead of wrapping the app). `AuthMiddleware` is pure ASGI and has no SDK import."""
 
@@ -40,7 +40,7 @@ class BearerToken:
 
 class AuthMiddleware:
     """Outermost: a request without the right credential gets a bare 401 before any Host or path answer. A lifespan passes, and so
-    does a GET of one of `open_paths`, exactly (P1687: `--web` serves its bundle at `/`, which holds no data, no path and no token)."""
+    does a GET of one of `open_paths`, exactly (P1687: `--web` serves its page at `/`, which holds no data, no path and no token)."""
 
     def __init__(self, app, authenticator, open_paths=()):
         self.app, self.authenticator, self.open_paths = app, authenticator, tuple(open_paths)

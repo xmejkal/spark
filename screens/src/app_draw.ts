@@ -2,14 +2,16 @@
 // scene, and says to the revalidator what is on screen. Only a show-layout scene is tracked, never a move's preview or a written edit; a
 // revalidated redraw stays on the step the person is at and does not clear Claude's pick (telling Claude of a redraw is P1578's); `connectApp`
 // hands the host's tool-result to `draw` and the call's arguments to the revalidator. The seams (open, refuse) are injected for a test.
-import { contextLine } from "./context_sink";
+import type { AppBridge } from "./mcp_app_bridge";
+import { contextLine } from "./pick_line";
 import type { DragHost } from "./drag_view";
-import { findingWords, isRefusedMove, previewOf, tellOf } from "./envelope";
+import { findingWords } from "./envelope";
+import { isRefusedMove, previewOf, tellOf } from "./move_envelope";
 import { fingerprintOf, keepValues, writeOutcome } from "./keep";
 import type { WriteOutcome } from "./keep";
 import { blocked, historyOf, historyWords, stepValues } from "./history_line";
 import type { Blocked } from "./history_line";
-import type { Preview } from "./envelope";
+import type { Preview } from "./move_envelope";
 import type { ToolResult } from "./mcp_app_bridge";
 import type { Tracker } from "./revalidator";
 import { sceneOf } from "./scene";
@@ -355,11 +357,6 @@ export class AppDrawer {
 }
 
 // What connectApp needs of the bridge and of the revalidator: tests pass fakes.
-export interface AppBridge {
-  onToolResult(handler: (result: ToolResult) => void): void;
-  onToolInput(handler: (args: Record<string, unknown>) => void): void;
-}
-
 export function connectApp(bridge: AppBridge, drawer: AppDrawer, revalidator: { use(args: Record<string, unknown>): void }): void {
   bridge.onToolInput((args) => {
     revalidator.use(args);

@@ -4,12 +4,12 @@
 // other write shows the yes card first. A tool that an App draws (`_meta.ui.resourceUri`) hands its answer to the board as well. A
 // next step whose `op` is listed opens that tool's screen. `ToolScreen` holds the state, with no DOM; `paintScreen` draws it.
 import { viewOf, type EnvelopeView, type StepView } from "./envelope_view";
-import { isRefusedMove } from "./envelope";
+import { isRefusedMove } from "./move_envelope";
 import { fingerprintOf, keepValues, refusalLines, STALE_CODES, withRefusal, writeOutcome } from "./keep";
 import type { ToolResult } from "./mcp_app_bridge";
 import { fieldsOf, FormError, valuesOf, type Field, type InputSchema } from "./operation_form";
 import type { OperationRunner, RunResult } from "./operation_runner";
-import { fillsList, LABEL_META, PROJECT_META, SUMMARY_ON_PAGE_META, yesCardOf, yesWords, type YesCard } from "./yes_card";
+import { fillsList, LABEL_META, PROJECT_META, SUMMARY_ON_PAGE_META, WORKING_ON_PAGE_META, yesCardOf, yesWords, type YesCard } from "./yes_card";
 import { copyLine, elFor, lineCard, refusalParts, wordOf } from "./view_parts";
 
 // The suffix of a preview tool's name: `PREVIEW_SUFFIX` of servers/mcp/spark_mcp/calls.py, which a test keeps in step.
@@ -404,7 +404,13 @@ export function paintScreen(doc: Document, root: HTMLElement, state: ScreenState
   const form = formOf(doc, words, state.fields, state.press === "read" ? words.run ?? "Run" : state.press === "preview" ? words.preview ?? "Preview" : words.continue ?? "Continue", (raw) => void screen.submit(raw));
   if (state.fields.length > 0 || state.stage === "form") root.append(form);
 
-  if (state.stage === "busy") root.append(el("p", words.busy ?? "Running…", "status"));
+  if (state.stage === "busy") {
+    // P2146: a tool that says what runs draws it with the sliding bar (activity, no measure of progress); any other keeps the bare line
+    const working = state.tool._meta?.[WORKING_ON_PAGE_META];
+    const named = typeof working === "string" && working !== "";
+    root.append(el("p", named ? working : words.busy ?? "Running…", "status"));
+    if (named) root.append(el("div", undefined, "bar"));
+  }
   if (state.refusal !== null) root.append(el("p", state.refusal, "refusal"));
   if (state.card !== null) {
     const card = el("div", undefined, "yes-card");

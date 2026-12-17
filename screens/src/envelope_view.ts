@@ -16,6 +16,7 @@ export interface StepView {
   button: boolean;
   values: Record<string, unknown>; // what the server parsed of the step's argv for its tool's listed arguments (P1738): the screen opens with them
   effects: string[]; // the core's effect words of the step (`deletes` for the erase), which a view warns by
+  tap?: boolean; // one press may run it (a glance's button)
 }
 export interface DataRow {
   key: string;
@@ -42,7 +43,7 @@ export function stepOf(step: Obj, listed: readonly string[]): StepView {
   const why = typeof step.why === "string" ? step.why : op;
   return { op, why, label: typeof step.label === "string" ? step.label : why, line: typeof step.line === "string" ? step.line : null,
     effects: Array.isArray(step.effects) ? step.effects.map(String) : [], values: isObj(step.values) ? step.values : {},
-    button: step.pressable === true && listed.includes(op) };
+    button: step.pressable === true && listed.includes(op), ...(step.tap === true ? { tap: true } : {}) };
 }
 
 export function viewOf(envelope: unknown, listed: readonly string[], project: string | null = null): EnvelopeView {

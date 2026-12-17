@@ -6,7 +6,7 @@ import { BreadboardMover, type Grab } from "./breadboard_mover";
 import { DragSession, DryRuns, HoleSnap, type Mover, type Pad, type Pt, trailLine, type Verdict } from "./drag";
 import { padsIn } from "./faces";
 import type { OperationRunner } from "./operation_runner";
-import type { Box, Preview } from "./envelope";
+import type { Box, Preview } from "./move_envelope";
 import { boxOfElement, build, INK, type Mark, marksOf, OUTLINE, RANK_OWN, safeGroup, strippedCopy } from "./preview_marks";
 import type { Hole, Scene } from "./scene";
 import { type Trail, TrailMover } from "./trail_mover";

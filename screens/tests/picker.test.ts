@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { FakeContextSink, tellPick } from "../src/context_sink";
+import { FakeContextSink } from "../src/context_sink";
+import { tellPick } from "../src/pick_line";
 import { inRadiogroup, RING, type Ring, type RingState, svgRing, wirePicker } from "../src/picker";
 import { sceneOf } from "../src/scene";
 

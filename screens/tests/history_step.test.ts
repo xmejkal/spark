@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { AppDrawer } from "../src/app_draw";
 import { blocked, historyOf, historyWords, stepValues } from "../src/history_line";
 import { FakeOperationRunner, McpHostRunner } from "../src/operation_runner";
-import { previewOf, isRefusedMove } from "../src/envelope";
+import { previewOf, isRefusedMove } from "../src/move_envelope";
 import { sceneOf } from "../src/scene";
 
 const fixture = (name: string): any => JSON.parse(readFileSync(join(import.meta.dir, "fixtures", name), "utf8"));

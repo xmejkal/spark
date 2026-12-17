@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
-import { FakeContextSink, HostContextSink, pickLine, readoutLine, tellPick, writeReadout } from "../src/context_sink";
+import { FakeContextSink, HostContextSink } from "../src/context_sink";
+import { pickLine, readoutLine, tellPick, writeReadout } from "../src/pick_line";
 
 test("the host sink sends each text to the bridge's updateContext, in order", () => {
   const told: string[] = [];

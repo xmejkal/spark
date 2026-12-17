@@ -456,8 +456,8 @@ class SparkSideTest(ScratchStore):
         view = (ROOT / "screens" / "src" / "envelope_view.ts").read_text()  # P1688 fix pass: the mask's word and the two `_meta` keys
         self.assertEqual(re.findall(r'PROJECT_PLACEHOLDER = "([^"]*)"', view), [PROJECT_PLACEHOLDER])
         card = (ROOT / "screens" / "src" / "yes_card.ts").read_text()
-        self.assertEqual(re.findall(r'(?:EFFECTS|PROJECT|STAGES|LABEL|SUMMARY_ON_PAGE)_META = "([^"]*)"', card),
-                         [policy.EFFECTS_META, policy.PROJECT_META, policy.STAGES_META, policy.LABEL_META, policy.SUMMARY_ON_PAGE_META])
+        self.assertEqual(re.findall(r'(?:EFFECTS|PROJECT|STAGES|LABEL|SUMMARY_ON_PAGE|WORKING_ON_PAGE)_META = "([^"]*)"', card),
+                         [policy.EFFECTS_META, policy.PROJECT_META, policy.STAGES_META, policy.LABEL_META, policy.SUMMARY_ON_PAGE_META, policy.WORKING_ON_PAGE_META])
 
     def test_a_write_with_a_seen_that_is_not_the_fingerprint_now_keeps_nothing(self):
         project = Path(tempfile.mkdtemp()) / "button-light-xiao"
@@ -2505,6 +2505,14 @@ class WebRunPolicyTest(ScratchStore):
         build = rules.values_for(operation_catalogue.CATALOGUE["build-board"], {})
         self.assertEqual((build["keep"], build["requirements"]), (project, str(Path(project) / "requirements.json")))
         self.assertEqual(rules.values_for(operation_catalogue.CATALOGUE["show-flow"], {})["project"], project)
+
+    def test_show_layout_says_what_runs_under_web_alone_P2146(self):
+        """P2146: `--web` sends the layout screen's wait one sentence naming the work, so the page writes none; stdio sends none."""
+        tools = {tool["name"]: tool for tool in calls.listed(self.web)}
+        said = tools["show-layout"]["_meta"][policy.WORKING_ON_PAGE_META]
+        self.assertTrue(said.startswith("spark is planning the board"), said)
+        self.assertNotIn(policy.WORKING_ON_PAGE_META, tools["show-flow"]["_meta"])
+        self.assertNotIn(policy.WORKING_ON_PAGE_META, json.dumps(calls.listed()))
 
     def test_each_web_tool_says_its_effects_and_the_project_s_name(self):
         """P1688 fix pass, items 11 and 13: the yes card names what a write does and where, from the core's effect facts."""

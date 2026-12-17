@@ -49,7 +49,7 @@ BAD_ARGUMENT_REPLIES_UNWRITABLE = Code(BAD_ARGUMENT, BAD_ARGUMENT.meaning,
                                        "make the file writable, so that spark can mark the reply as used, then run again")
 #: The Operation raised an exception it did not turn into a Finding: a defect in spark, never in the project.
 CRASH = Code("crash", "the operation crashed, a defect in spark: the traceback is on stderr",
-             "report this to the spark maintainers with the stderr traceback")
+             "report this to the maintainers of the app with the stderr traceback")
 #: The Operation reached an outside its `effects` do not declare (it ran a program without `runs`): a defect in spark.
 UNDECLARED_EFFECT = Code("undeclared_effect", "the operation reached an outside that its effects do not declare, a defect in spark",
                          "a defect in spark: report it, with the command")
@@ -82,7 +82,7 @@ BAD_ARGUMENT_VALUES = Code(BAD_ARGUMENT, BAD_ARGUMENT.meaning, "give the values 
 #: itself, or a run its policy refuses. A core fix is every frontend's, so it names no command and no route.
 NOT_SERVED = Code("not_served", "a run that this frontend does not serve", "pick one of the operations this frontend lists")
 #: A variant of NOT_SERVED: the values hold a path, and this frontend sets the project and takes no other path (P1402).
-NOT_SERVED_PATH = Code(NOT_SERVED, NOT_SERVED.meaning, "leave out every path: this frontend sets the project and takes no other path")
+NOT_SERVED_PATH = Code(NOT_SERVED, NOT_SERVED.meaning, "leave the path out, or give one inside the project where this frontend takes paths")
 #: A run that writes, sent with no yes (P1402). Only the local server's policy gives it. Its own word (P1430), so a
 #: frontend tells it from the other refusals by the code and never by the fix's prose.
 NEEDS_YES = Code("needs_yes", "a run that writes, which this frontend runs only with the person's yes",

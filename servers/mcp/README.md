@@ -21,6 +21,10 @@ flowchart LR
 
 Every job serves the one `make_server()`, so a tool cannot exist on one and not on the other. `--web` serves the same ones, with its own rules (`WebRunPolicy`).
 
+`authenticator.py` and `token_store.py` in `spark_mcp/` are copies from platform-base, written by `tools/platform_copy.py`,
+and `names.py` gives them spark's names. Change them there, never here
+([how](../../docs/guide/platform-copy.md)).
+
 ## Set up
 
 It needs uv or Python 3.12 (and a `python3` to ask the venv's path, `spark_mcp/venv.py`, the one owner of it).
@@ -161,7 +165,7 @@ the port; `--host` takes 127.0.0.1, localhost or ::1.
   tool of `--web` also carries `_meta` `spark/effects` (the core's effect words) and `spark/project` (the project's name), which the
   yes card says, and an Operation that has `stages` (the build, the deploy) `spark/stages`: its rows before it begins, every stage `not tried`
   (P1700). A tool whose op has a button label carries it as `spark/label`, and one whose Operation has `summary_on_page` (`requirements`) `spark/summary_on_page`:
-  the heading and sentence of the maker's requirements page (P1798); stdio lists neither. A `--web` call of `build-board` gets its own `StageProgressReporter` (`spark.core.stage_progress`), a Decorator that passes each event on
+  the heading and sentence of the maker's requirements page (P1798); stdio lists neither. One whose Operation has `working_on_page` (`show-layout`) carries it as `spark/working_on_page`: the sentence the page draws, with a sliding bar, while the tool runs (P2146); stdio lists none. A `--web` call of `build-board` gets its own `StageProgressReporter` (`spark.core.stage_progress`), a Decorator that passes each event on
   and keeps the codes of its BEGINs; the start holds it from its first BEGIN (a call refused before any run reports none, so it never replaces a
   running build) and the call ends it with its answer, a crash too. `GET /progress`, behind the start's token like `/mcp`, answers
   `{"state": "none" | "running" | "ended", "stages": [{name, status}, ...]}` from memory (a row the answer lists keeps its `detail` and `code` too; a call refused before any event is held over an ended build, never over a running one): one held build for each start, the rows by the core's

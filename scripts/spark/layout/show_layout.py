@@ -119,6 +119,7 @@ class ShowLayout(Operation):
     """
 
     name = "show-layout"
+    working_on_page = "spark is planning the board: placing each part on its holes and joining the pins."
     summary = ("show the layout the next build draws as data: each part's holes and step, each join and each step, "
                "and what to check before power (P1237, P888)")
     details = """With --json, data is the scene of schema 1: schema, surface, surfaces, holes, parts, joins, steps and

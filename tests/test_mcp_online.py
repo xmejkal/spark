@@ -278,7 +278,7 @@ class MakePathTest(unittest.TestCase):
 
     def test_the_keychain_of_the_path_sends_its_account_on_stdin_and_never_in_argv(self):
         calls = []
-        KeychainToken(runner=lambda arguments, text=None: calls.append((arguments, text)) or (0, ""), account="path").write("x" * 32)
+        KeychainToken("spark-mcp", runner=lambda arguments, text=None: calls.append((arguments, text)) or (0, ""), account="path").write("x" * 32)
         self.assertEqual(calls[0][0], ["security", "-i"])
         self.assertIn("-a path ", calls[0][1])
 
@@ -634,6 +634,29 @@ class ServiceTest(unittest.TestCase):
         self.assertIn("stopped during the tunnel's start", said)
         self.assertEqual((seen["state"]["pid"], seen["state"]["tunnel"], seen["state"]["record"]), (os.getpid(), "localhost.run", {"local": "http://127.0.0.1:4321"}))
         self.assertNotIn("ends", seen["state"])
+
+    def test_a_closed_terminal_stops_the_tunnel_removes_the_state_and_exits_0_though_the_end_line_cannot_be_written(self):
+        class HungUp(Out):
+            gone = False
+
+            def write(self_, text):
+                if self_.gone:
+                    raise OSError(5, "Input/output error")
+                return super().write(text)
+
+        out, tunnel = HungUp(), FakeTunnel(events=self.events)
+        before = signal.getsignal(signal.SIGHUP)
+
+        def hang_up(*arguments, **keywords):
+            out.gone = True
+            self.assertNotIn(signal.getsignal(signal.SIGHUP), (signal.SIG_DFL, before))  # else the raise below would end the test run
+            signal.raise_signal(signal.SIGHUP)  # the handler returns: an exception would be lost in the server's event loop
+            self.assertEqual(self.events[:2], ["tunnel.stop", "stop_server"])
+
+        self.assertEqual(self.service(tunnel, hang_up).run(self.settings, 2, out), 0)
+        self.assertGreaterEqual(tunnel.stops, 1)
+        self.assertIsNone(self.state.read())
+        self.assertEqual(signal.getsignal(signal.SIGHUP), before)
 
     def test_a_stop_that_was_not_checked_keeps_the_state_and_names_the_command_of_its_tunnel(self):
         for tunnel, command in ((FakeTunnel(ends=False), "ps -p"), (Funnel(runner=FunnelRunner(config=None)), "tailscale funnel status")):

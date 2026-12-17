@@ -3,6 +3,7 @@ no SDK. `Tunnel` is the Strategy (`LocalhostRun` and `Funnel` (P1755, Tailscale,
 `OnlineStopper` reads from another process, and `OnlineService` runs the steps. The URL goes to the clipboard and to the state file,
 and to stderr only when it is a terminal, so no agent's transcript holds it. Nothing here prints or logs the bearer token."""
 
+import contextlib
 import json
 import os
 import queue
@@ -21,7 +22,7 @@ from spark.records import store
 from spark_mcp import CHECKOUT
 from spark_mcp.http_settings import HttpTransportSettings, netloc
 from spark_mcp.token_commands import NO_TOKEN, kept_secret_path, start_refusal
-from spark_mcp.token_store import run_security
+from spark_mcp.token_store import run_command as run_security
 
 #: A plain DNS name. localhost.run's output comes from outside spark, so its host is not trusted before it matches this.
 HOST_SHAPE = re.compile(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+", re.IGNORECASE)
@@ -353,7 +354,8 @@ class OnlineService:
             return 2
         if held:
             self.stopper.stop(out)  # a run that was killed left its tunnel on: close it first
-        previous = self.signals.signal(signal.SIGTERM, self._on_term)  # before the start: a stop during its 30 seconds ends it cleanly
+        previous = {number: self.signals.signal(number, handler)  # before the start: a stop during its 30 seconds ends it cleanly
+                    for number, handler in ((signal.SIGTERM, self._on_term), (signal.SIGHUP, self._on_hangup))}
         local = "http://" + netloc(settings.host, settings.port)
         opened = False
         try:
@@ -385,8 +387,9 @@ class OnlineService:
             self.reason = "stopped" if opened else "stopped during the tunnel's start"  # Ctrl-C reaches ssh too: this is a stop
             return 0
         finally:
-            # A second SIGTERM must not cut the clean-up halfway (ssh would stay on and the state would stay).
-            self.signals.signal(signal.SIGTERM, signal.SIG_IGN)
+            # A second signal must not cut the clean-up halfway (ssh would stay on and the state would stay).
+            for number in previous:
+                self.signals.signal(number, signal.SIG_IGN)
             self.done.set()
             closed = self.tunnel.stop()
             if closed is not False:
@@ -394,10 +397,19 @@ class OnlineService:
             if self.watcher is not None:
                 self.watcher.join(timeout=5)
             if opened or self.reason:  # a refused start prints only its sentence
-                print("online ended: %s. %s" % (self.reason or "the server ended", "The tunnel is closed and the address is gone." if closed is not False
-                      else "The tunnel was not checked: look with %s." % self.tunnel.look), file=out)
-            self.signals.signal(signal.SIGTERM, previous if previous is not None else signal.SIG_DFL)
+                with contextlib.suppress(OSError):  # the terminal that hung up takes no line
+                    print("online ended: %s. %s" % (self.reason or "the server ended", "The tunnel is closed and the address is gone." if closed is not False
+                          else "The tunnel was not checked: look with %s." % self.tunnel.look), file=out)
+            for number, handler in previous.items():
+                self.signals.signal(number, handler if handler is not None else signal.SIG_DFL)
         return 0
+
+    def _on_hangup(self, signum, frame):
+        """A closed terminal. The server takes no SIGHUP, so an exception here would land inside its event loop and could be
+        lost: the public way in closes first, then the server stops as at the time limit."""
+        self.reason = self.reason or "stopped"
+        self.tunnel.stop()
+        self.stop_server()
 
     @staticmethod
     def _on_term(signum, frame):

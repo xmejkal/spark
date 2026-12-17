@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { findingWords, isCurrent, isRefusedMove } from "../src/envelope";
+import { findingWords } from "../src/envelope";
+import { isCurrent, isRefusedMove } from "../src/move_envelope";
 
 test("a could-not-run envelope gives its sentence and its fix", () => {
   const envelope = { status: "could-not-run", problems: [], unchecked: [{ sentence: "nothing is built", fix: "build again" }] };
@@ -48,7 +49,7 @@ test("a real refusal's sentence and fix are two sentences, the fix once", () => 
 });
 
 // P1705: the change list's fields are optional, so an older preview still fits, and a bad one is refused, never guessed.
-import { previewOf } from "../src/envelope";
+import { previewOf } from "../src/move_envelope";
 import { SceneError } from "../src/scene";
 describe("the preview's change list fields", () => {
   const part = { id: "A", tag: "moved", turned: false, before_box: null, after_box: [1, 2, 3, 4], arrow: null, ghost: null };

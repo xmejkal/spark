@@ -177,7 +177,7 @@ class CodesTest(unittest.TestCase):
                           for code in (codes.NOT_SERVED, codes.NOT_SERVED_PATH, codes.NEEDS_YES, codes.NOT_SERVED_NO_PRESET,
                                        codes.NOT_SERVED_BEYOND_WRITES, codes.BAD_ARGUMENT_VALUES)],
                          [(Code, "not_served", served, "pick one of the operations this frontend lists"),
-                          (Code, "not_served", served, "leave out every path: this frontend sets the project and takes no other path"),
+                          (Code, "not_served", served, "leave the path out, or give one inside the project where this frontend takes paths"),
                           (Code, "needs_yes", "a run that writes, which this frontend runs only with the person's yes",
                            "ask the person, then send the run again with yes set to true"),
                           (Code, "not_served", served, "run the operation where you name its folder yourself: this frontend sets the project, and the operation takes none"),
@@ -669,7 +669,7 @@ class RunOperationTest(unittest.TestCase):
 
         for what, expected in (("problems", ["kept for a crash", "an aside"]), ("error", ["kept for a crash"]),
                                ("crash", ["kept for a crash", "toy: crashed, RuntimeError",
-                                         "report this to the spark maintainers with the stderr traceback", "Traceback (most recent call last):"])):
+                                         "report this to the maintainers of the app with the stderr traceback", "Traceback (most recent call last):"])):
             with self.subTest(what=what):
                 result = run_operation(Adding(), toy_values(what), FakeOutsideWorld(find_tool={"flasher": TOOL}.get))
                 self.assertEqual(list(result.diagnostics[:len(expected)]), expected)
@@ -712,10 +712,10 @@ class RunOperationTest(unittest.TestCase):
         self.assertEqual(code, 2)
         expected = {"envelope": 1, "tool": "toy", "op": "toy", "status": "could-not-run", "data": None, "problems": [],
                     "unchecked": [{"code": "crash", "sentence": "RuntimeError: the traceback is on stderr",
-                                   "fix": "report this to the spark maintainers with the stderr traceback"}], "next": [], "truncated": None}
+                                   "fix": "report this to the maintainers of the app with the stderr traceback"}], "next": [], "truncated": None}
         self.assertEqual(json.loads(out), expected)
         self.assertEqual(out, json.dumps(expected, separators=(",", ":")) + "\n")  # the key order, as the goldens compare it
-        self.assertTrue(err.startswith("toy: crashed, RuntimeError\nreport this to the spark maintainers with the stderr traceback\n"
+        self.assertTrue(err.startswith("toy: crashed, RuntimeError\nreport this to the maintainers of the app with the stderr traceback\n"
                                        "Traceback (most recent call last):\n"), err)
         self.assertIn("RuntimeError: boom at /opt/someone/project", err)
         self.assertNotIn("/opt/someone", out)

@@ -179,7 +179,7 @@ class WhatTheChoiceRemovesTest(unittest.TestCase):
 
     def test_every_always_run_test_exists_in_this_repository(self):
         texts = {found.stem: "" for found in (ROOT / "tests").glob("test_*.py")}
-        self.assertEqual(len(story_tests.select(["README.md"], texts, {}).modules), 21)
+        self.assertEqual(len(story_tests.select(["README.md"], texts, {}).modules), 22)
 
     def test_every_chosen_story_run_holds_the_seven(self):
         # P1748 (R12.1): the seven tests that read the whole tree run in every story run
