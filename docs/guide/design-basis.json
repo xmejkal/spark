@@ -1230,7 +1230,7 @@
    "key": "op:add-feedback",
    "op": "add-feedback",
    "area": "feedback",
-   "summary": "Keep your words to the team about spark as a feedback note, with a picture if you give one.",
+   "summary": "Keep your words to the team as a feedback note, with a picture if you give one.",
    "effects": [
     "writes"
    ],
@@ -1257,7 +1257,7 @@
    "key": "op:close-feedback",
    "op": "close-feedback",
    "area": "feedback",
-   "summary": "Close a feedback note with what the team did about it, such as the card it became.",
+   "summary": "Close a feedback note with what the team did about it.",
    "effects": [
     "writes"
    ],

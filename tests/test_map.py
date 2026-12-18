@@ -84,6 +84,18 @@ class TheMapTest(unittest.TestCase):
     def test_a_cli_lists_the_operations_it_imports(self):
         self.assertIn("| `demo_cli.py` | `thing` (`spark.demo.one.Thing`) |", self.text)
 
+    def test_a_cli_lists_an_operation_bound_from_another_module_s_class_with_that_class_s_name(self):
+        # a copy of the platform holds the Operation and its name; the area's class binds it and sets no name of its own
+        copy = self.root / "scripts" / "spark" / "demo" / "copied"
+        copy.mkdir()
+        (copy / "__init__.py").write_text("")
+        (copy / "kept.py").write_text("class Operation:\n    pass\n\n\nclass _Base(Operation):\n    pass\n\n\nclass Keep(_Base):\n    name = \"keep\"\n")
+        (self.root / "scripts" / "spark" / "demo" / "bound.py").write_text(
+            "from spark.demo.copied import kept\n\n\nclass Keep(kept.Keep):\n    pass\n\n\nclass Other(kept.Other):\n    pass\n")
+        (self.root / "scripts" / "bound_cli.py").write_text("from spark.demo.bound import Keep, Other\n")
+        text = "".join(area_map.AreaMap.of(self.root, ()).pages().values())
+        self.assertIn("| `bound_cli.py` | `keep` (`spark.demo.bound.Keep`) |", text)
+
     def test_a_registry_with_one_key_renders_one_row(self):
         self.assertIn("- `ONLY`: lonely\n", self.text)
 

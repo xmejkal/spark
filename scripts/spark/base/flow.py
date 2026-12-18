@@ -30,7 +30,7 @@ class ChangeLog:
     """One JSON line per change: at (with its zone), who, verb, subject, from, to.
 
     `where` is the log's file. With `key`, `where` is a store (`read`, and `write` with `was`) that holds the log under that
-    key: a row added while somebody else writes it is refused (`store_changed`), never lost. `ledger.MonthLedger` takes the
+    key: a row added while somebody else writes it is refused (`store_changed`), never lost. The monthly ledger of paid calls takes the
     file form alone."""
 
     def __init__(self, where, clock=SystemClock(), key=None):

@@ -49,7 +49,6 @@ from spark.design import board_emitter, design_codes  # noqa: E402
 from spark.breadboard import breadboard_codes  # noqa: E402
 from spark.core import codes  # noqa: E402
 from spark.core.codes import Code  # noqa: E402
-from spark.feedback import feedback_codes  # noqa: E402
 from spark.idea import idea_codes  # noqa: E402
 from spark.bench import board_grant  # noqa: E402
 from spark.bench import board_look  # noqa: E402
@@ -415,8 +414,9 @@ class TheBenchCodesTableTest(unittest.TestCase):
 
 
 #: P853: each area whose codes are Codes, with its table. An area joins when its codes take their fix (P935).
+#: The feedback notes' codes are platform-base's (`scripts/spark/base/memory/feedback.py`, a copy), checked there.
 AREAS_WITH_FIXES = {"idea": idea_codes, "core": codes, "records": records_codes, "sourcing": sourcing_codes, "design": design_codes,
-                   "checks": check_codes, "build": build_codes, "feedback": feedback_codes}
+                   "checks": check_codes, "build": build_codes}
 #: P829: a table of Codes in an area whose other codes are plain words yet (the flow's `flow_codes`, the layout area's
 #: `layout_codes`, P1355), so the scan of the area's Findings would name those: each Code holds its meaning and its fix,
 #: as an area's in AREAS_WITH_FIXES does.
@@ -466,10 +466,7 @@ FORWARDED_CODES = {("catalogue_runner.py", "CatalogueRunner._checked", "code"), 
                    ("pin_assignment.py", "refused", "error.code"),
                    # P1326: moved from firmware's image_builder; board_build passes on the BoardError's records Code, and
                    # no_holder_error's parameter is each caller's own Code (records TOOL_MISSING, firmware NO_INTERPRETER)
-                   ("tool_finder.py", "board_build", "cannot.code"), ("tool_finder.py", "no_holder_error", "code"),
-                   # P2135: the feedback Operations pass on a StoreError's records Code (a store in git, a store it cannot write)
-                   ("add_feedback.py", "AddFeedback.run", "broken.code"), ("list_feedback.py", "ListFeedback.run", "broken.code"),
-                   ("close_feedback.py", "CloseFeedback.run", "broken.code")} | FIRMWARE_FORWARDED
+                   ("tool_finder.py", "board_build", "cannot.code"), ("tool_finder.py", "no_holder_error", "code")} | FIRMWARE_FORWARDED
 
 
 def dotted(node):

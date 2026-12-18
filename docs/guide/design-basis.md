@@ -299,13 +299,13 @@ How to read this page:
 
 - `op:add-feedback`
   - Effects: writes. Data keys: id, made, where, picture.
-  - Summary: Keep your words to the team about spark as a feedback note, with a picture if you give one.
+  - Summary: Keep your words to the team as a feedback note, with a picture if you give one.
 - `op:list-feedback`
   - Effects: none, it only reads. Data keys: feedback.
   - Summary: List the feedback notes kept in your store, the open ones by default, newest first.
 - `op:close-feedback`
   - Effects: writes. Data keys: id, closed.
-  - Summary: Close a feedback note with what the team did about it, such as the card it became.
+  - Summary: Close a feedback note with what the team did about it.
 
 ## Station after the nine
 

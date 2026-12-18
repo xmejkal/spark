@@ -68,15 +68,25 @@ def parse(path):
     return ast.parse(path.read_text())
 
 
-def operation_names(tree):
-    """{class name: the Operation's printed name} for each class in `tree` that has `Operation` among its bases and sets a string `name`."""
-    found = {}
-    for node in tree.body:
-        if isinstance(node, ast.ClassDef) and "Operation" in [getattr(base, "id", getattr(base, "attr", "")) for base in node.bases]:
-            for statement in node.body:
-                if (isinstance(statement, ast.Assign) and [t.id for t in statement.targets if isinstance(t, ast.Name)] == ["name"]
-                        and isinstance(statement.value, ast.Constant) and isinstance(statement.value.value, str)):
-                    found[node.name] = statement.value.value
+def operation_names(tree, taken=lambda dotted: {}):
+    """{class name: the Operation's printed name} for each class in `tree` whose bases reach `Operation` and that sets a
+    string `name` or has a base that does. A base of another module, `module.Class` with the module imported, counts as
+    `taken(<its dotted name>)` says: a copy's Operation, bound by a class here that sets no `name` of its own."""
+    imported = {alias.asname or alias.name: "%s.%s" % (node.module, alias.name)
+                for node in tree.body if isinstance(node, ast.ImportFrom) and node.module for alias in node.names}
+    operations, found = {"Operation"}, {}
+    for node in (node for node in tree.body if isinstance(node, ast.ClassDef)):
+        named = [statement.value.value for statement in node.body
+                 if isinstance(statement, ast.Assign) and [t.id for t in statement.targets if isinstance(t, ast.Name)] == ["name"]
+                 and isinstance(statement.value, ast.Constant) and isinstance(statement.value.value, str)]
+        for base in node.bases:
+            word = getattr(base, "id", getattr(base, "attr", ""))
+            outside = isinstance(base, ast.Attribute) and isinstance(base.value, ast.Name) and base.value.id in imported
+            names = taken(imported[base.value.id]) if outside else found
+            if word in operations or word in names:
+                operations.add(node.name)
+                if named or word in names:
+                    found[node.name] = named[0] if named else names[word]
     return found
 
 
@@ -130,13 +140,16 @@ class AreaMap:
         Each script in `scripts/` with the Operations it imports from an area, as `from spark.<area>.<module> import
         <Class>` only (`import spark.<area>.<module>` is not read). A module that is not there is skipped.
         """
+        def names_in(dotted):
+            module = root / "scripts" / Path(*dotted.split(".")).with_suffix(".py")
+            return operation_names(parse(module), names_in) if module.is_file() else {}
+
         clis = []
         for script in sorted((root / "scripts").glob("*.py")):
             found = []
             for node in ast.walk(parse(script)):
                 if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("spark.") and node.module.count(".") == 2:
-                    module = root / "scripts" / Path(*node.module.split(".")).with_suffix(".py")
-                    names = operation_names(parse(module)) if module.is_file() else {}
+                    names = names_in(node.module)
                     found += [(names[alias.name], "%s.%s" % (node.module, alias.name)) for alias in node.names if alias.name in names]
             if found:
                 clis.append((script.name, sorted(found)))

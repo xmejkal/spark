@@ -98,7 +98,7 @@ NOT_SERVED_BEYOND_WRITES = Code(NOT_SERVED, NOT_SERVED.meaning, "run the operati
 #: project and writes it (build with `--keep`, pick, move-hold's target, deploy, firmware check and scenario, check-design), and the local server's web
 #: policy for any run that is not read-only. It is refused at once and never queued; `busy` is the page's word for a run that is out, so this one has its own.
 WRITE_RUNNING = Code("write_running", "a run that is not read-only, sent while another one is still running on this project",
-                     "wait for the running one to end, then send the run again. show-flow says where the project stands")
+                     "wait for the running one to end, then send the run again")
 
 #: The file system refused spark a file or folder that a run reads or writes (P1802): EACCES only. The fix is a template of the path.
 PERMISSION_DENIED = Code("permission_denied", "the file system's permissions refused spark a file or folder that the run reads or writes",
