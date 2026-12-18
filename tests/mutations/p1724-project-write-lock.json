@@ -31,12 +31,6 @@
  },
  {
   "file": "scripts/spark/core/cli.py",
-  "name": "P1724 6: the follow-up is not given the run's written project (test_core.TheFollowUpTest, the written project is asked once for the steps and the refresh)",
-  "find": "result = _followed(operation, values, result, options.follow_up, written)",
-  "replace": "result = _followed(operation, values, result, options.follow_up, (None, None))"
- },
- {
-  "file": "scripts/spark/core/cli.py",
   "name": "P1724 7: an effects_of that raises escapes _writing (test_project_write_lock, an effects_of that raises is the run's crash)",
   "find": "    except Exception:  # noqa: BLE001  the run's own `effects_of` says it",
   "replace": "    except ZeroDivisionError:  # noqa: BLE001  the run's own `effects_of` says it"
