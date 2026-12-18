@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from spark.records import deploy_record_store, tool_finder  # noqa: E402
 from fakes import FakeDeployRecordStore, FakeOutsideWorld, FakeReporter, FakeToolFinder  # noqa: E402
 from spark.core import outcomes, renderers  # noqa: E402
-from spark.core.cli import (HelpText, run_cli)
+from spark.core.cli import HelpText, run_cli  # noqa: E402
 from spark.core.renderers import copy_line, step_command  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
 from spark.core.events import Event  # noqa: E402
