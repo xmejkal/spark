@@ -1,5 +1,5 @@
 {
-  "commit": "23bad13facc26e5d59ac403523bed231945a77b2",
+  "commit": "17ead10fafa57d27d56838b093dee035812b2ea4",
   "renames": {
     "platform_base.core": "spark.core",
     "platform_base.server": "spark_mcp",
