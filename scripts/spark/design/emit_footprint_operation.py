@@ -5,6 +5,7 @@ refuses to guess.
 """
 
 import json
+from pathlib import Path
 
 from spark.core.operation import READS, WRITES, Argument, Operation
 from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
@@ -51,7 +52,7 @@ class EmitFootprint(Operation):
         text = render(found, rules)
         if not out:
             return OperationResult(None, lines=text.removesuffix("\n").split("\n"))
-        store.replace_file(out, text)
+        store.replace_file(Path(out).resolve(), text)  # a link at `out` is written through, as before
         return self.said(as_document, OK, "wrote %s (%d pads, %.2f mm holes)" % (out, len(pads(found)), hole_diameter_mm(rules)))
 
     @staticmethod

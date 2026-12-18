@@ -14,13 +14,13 @@
  {
   "file": "scripts/spark/breadboard/sheet_operation.py",
   "name": "P1909 3: breadboard.py takes no lock (test_project_write_lock.BreadboardHoldsTheLockOfTheSheetsFolderTest)",
-  "find": "return values[\"out\"].parent if values[\"out\"] else values[\"requirements\"].resolve().parent",
+  "find": "return Path(values[\"out\"]).parent if values[\"out\"] else values[\"requirements\"].resolve().parent",
   "replace": "return None"
  },
  {
   "file": "scripts/spark/breadboard/sheet_operation.py",
   "name": "P1909 4: the lock is on the requirements' folder, not the sheet's (test_project_write_lock.BreadboardHoldsTheLockOfTheSheetsFolderTest)",
-  "find": "return values[\"out\"].parent if values[\"out\"] else values[\"requirements\"].resolve().parent",
+  "find": "return Path(values[\"out\"]).parent if values[\"out\"] else values[\"requirements\"].resolve().parent",
   "replace": "return values[\"requirements\"].resolve().parent"
  }
 ]

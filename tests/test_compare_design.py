@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.checks import check, rules_check  # noqa: E402
+from spark.checks.compare_operation import CompareDesign  # noqa: E402
 from spark.design import loader, power_rails  # noqa: E402
 import compare_design  # noqa: E402
 from spark.design import built_circuit  # noqa: E402
@@ -248,7 +249,7 @@ class AStaleBuildIsRefusedTest(unittest.TestCase):
     def test_a_stale_build_is_could_not_run_with_read_built_s_sentence_and_code(self):
         with stale_circuit() as circuit:
             sentence = built_circuit.build_refusal(circuit)
-            result = rules_check.compare(str(circuit), circuit.parent.parent.parent / ".spark" / "rules.json")
+            result = CompareDesign().run(str(circuit), outside=None).data
             self.assertEqual((result["status"], str(result["reason"]), result["reason"].code),
                              ("could-not-run", str(sentence), "built_from_other_requirements"))
             self.assertEqual(compare_design.main([str(circuit)]), 2)

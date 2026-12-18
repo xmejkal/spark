@@ -86,7 +86,7 @@
  {
   "file": "scripts/spark/breadboard/sheet_operation.py",
   "name": "--out is ignored",
-  "find": "write(requirements, out or requirements.resolve().parent / SHEET)",
+  "find": "write(requirements, Path(out) if out else requirements.resolve().parent / SHEET)",
   "replace": "write(requirements, requirements.resolve().parent / SHEET)"
  },
  {

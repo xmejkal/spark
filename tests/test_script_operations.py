@@ -69,6 +69,7 @@ class TheSixScriptsAreOperationsTest(unittest.TestCase):
         project = Path(tempfile.mkdtemp()) / "button-light"
         shutil.copytree(BUTTON_LIGHT, project)
         sheet = WriteBreadboardSheet().run(project / "requirements.json", outside=None)
+        self.assertEqual(sheet.data, {"sheet": str((project / "breadboard.md").resolve())})
         self.assertEqual(sorted(sheet.data), sorted(WriteBreadboardSheet.data_keys))
         self.assertIs(operation_catalogue.CATALOGUE[CompareDesign.name], CompareDesign)
 
@@ -119,6 +120,16 @@ class TheCoreHoldsTheSheetsFolderTest(unittest.TestCase):
                 self.assertIn("(write_running)", stderr)
                 self.assertFalse(Path(out or project / "breadboard.md").exists())
             self.assertEqual(run(breadboard.main, argv)[0], 0, "the lock of the refused run, and of the one before, is let go")
+
+
+class TheFootprintsFileTest(unittest.TestCase):
+    def test_a_link_at_out_is_written_through_and_stays_a_link(self):
+        folder = Path(tempfile.mkdtemp())
+        (folder / "real.tsx").write_text("old")
+        (folder / "link.tsx").symlink_to(folder / "real.tsx")
+        self.assertEqual(run(emit_footprint.main, ["--board", "firebeetle2-esp32s3", "-o", str(folder / "link.tsx")])[0], 0)
+        self.assertTrue((folder / "link.tsx").is_symlink())
+        self.assertNotEqual((folder / "real.tsx").read_text(), "old")
 
 
 class TheFootprintsJsonIsTheScriptsOwnTest(unittest.TestCase):

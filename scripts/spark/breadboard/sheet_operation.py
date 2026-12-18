@@ -65,8 +65,8 @@ class WriteBreadboardSheet(Operation):
     summary = "The breadboard sheet: from the board that was built, what to put on a breadboard and how to wire it."
     details = DETAILS
     arguments = (Argument(("requirements",), "requirements", Path, "the project's requirements.json, after a build with --keep", required=True),
-                 Argument(("--out",), "out", Path, "where to write the sheet (default: breadboard.md beside the requirements file; refused while another "
-                          "run holds the write lock of that folder)"))
+                 Argument(("--out",), "out", str, "where to write the sheet (default: breadboard.md beside the requirements file; refused while another "
+                          "run holds the write lock of that folder)", path_token=0))
     effects = (READS, WRITES)
     json_renderer = JsonDocument  # it has no --json: a bad argument under it gets the usage, as before
     data_keys = ("sheet",)
@@ -74,11 +74,11 @@ class WriteBreadboardSheet(Operation):
 
     def written_project(self, values):
         """The folder the sheet goes to, the one the core locks (P1909): the requirements file's, or `--out`'s."""
-        return values["out"].parent if values["out"] else values["requirements"].resolve().parent
+        return Path(values["out"]).parent if values["out"] else values["requirements"].resolve().parent
 
     def run(self, requirements, out=None, *, outside):
         try:
-            written = write(requirements, out or requirements.resolve().parent / SHEET)
+            written = write(requirements, Path(out) if out else requirements.resolve().parent / SHEET)
         except REFUSALS as stopped:  # each has a code (refusal_code)
             answer = planned_layout.refused(stopped)
             fix = "\n  fix: %s" % getattr(stopped, "fix", None) if getattr(stopped, "fix", None) and stopped.fix not in str(stopped) else ""  # a fix: the layout record's (P1237 L3); one the message already holds is not repeated (P1897)
