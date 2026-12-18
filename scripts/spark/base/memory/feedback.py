@@ -25,10 +25,10 @@ from spark.core.text_guards import printable
 from spark.base.memory.store import PLAIN
 
 FEEDBACK_EXISTS = Code("feedback_exists", "a note with that id is kept already: the same words and capture were saved twice in one "
-                       "second", "nothing is lost: list-feedback shows the kept note, and words that differ save as a note of their own")
-FEEDBACK_UNKNOWN = Code("feedback_unknown", "the store keeps no feedback note of that id", "list-feedback --all names every kept note")
+                       "second", "nothing is lost: the list of the notes shows the kept note, and words that differ save as a note of their own")
+FEEDBACK_UNKNOWN = Code("feedback_unknown", "the store keeps no feedback note of that id", "list the notes, the closed ones too: it names every kept note")
 FEEDBACK_CLOSED = Code("feedback_closed", "the feedback note is closed already, so its close stays as it was",
-                       "list-feedback --id ID shows how it was closed")
+                       "list only the note of that id: it says how the note was closed")
 FEEDBACK_UNREADABLE = Code("feedback_unreadable", "a feedback note's file cannot be read as a note, so it is not listed",
                            "open the note's feedback.json in the store's feedback folder and fix or move it")
 PICTURE_NOT_KEPT = Code("picture_not_kept", "the picture is no PNG or is too large, so the note was kept with its words and no picture",
@@ -37,15 +37,15 @@ CAPTURE_REFUSED = Code("capture_refused", "the screen's capture is not one the a
                        "give a capture with only picture_png_base64, marks and state, each mark a pen, loop or arrow with "
                        "points from 0 to 1, and state keys that the screen names; or give one picture only")
 BAD_ARGUMENT_TEXT = Code(codes.BAD_ARGUMENT, codes.BAD_ARGUMENT.meaning, "give the note's words, 1 to 4000 characters")
-BAD_ARGUMENT_SINCE = Code(codes.BAD_ARGUMENT, codes.BAD_ARGUMENT.meaning, "give --since as a date: 2026-12-14")
-BAD_ARGUMENT_ID = Code(codes.BAD_ARGUMENT, codes.BAD_ARGUMENT.meaning, "give a note's id as list-feedback shows it: 20261214-143110-3f9a")
+BAD_ARGUMENT_SINCE = Code(codes.BAD_ARGUMENT, codes.BAD_ARGUMENT.meaning, "give the day as a date: 2026-12-14")
+BAD_ARGUMENT_ID = Code(codes.BAD_ARGUMENT, codes.BAD_ARGUMENT.meaning, "give a note's id as the list shows it: 20261214-143110-3f9a")
 
 SCHEMA = 1
 TEXT_MAX = 4000
 PICTURE_MAX_BYTES = 2 * 1024 * 1024
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 PLACE, NOTE_FILE, PICTURE_FILE = "feedback", "feedback.json", "picture.png"
-NONE_LINE = "no feedback notes to list: add-feedback \"WORDS\" keeps one"
+NONE_LINE = "no feedback notes to list: add a note with your words to keep one"
 #: The kinds of mark a screen draws over its picture.
 MARK_KINDS = ("pen", "loop", "arrow")
 #: What a screen may say of itself in `state`; a key off it is refused, and a key the screen does not know is left out.
@@ -249,7 +249,7 @@ class AddFeedback(_FeedbackOperation):
             raise SparkError("a note's words are 1 to %d characters, and these are %d", TEXT_MAX, len(words), code=BAD_ARGUMENT_TEXT)
         screen = ScreenCapture.of(capture)
         if picture is not None and screen.picture is not None:
-            raise SparkError("a note keeps one picture, and both --picture and the capture give one", code=CAPTURE_REFUSED)
+            raise SparkError("a note keeps one picture, and both the picture file and the capture give one", code=CAPTURE_REFUSED)
         given, why = read_picture(picture) if picture is not None else (screen.picture, None)
         why = why or (picture_problem(given) if given is not None else None)
         kept = None if why else given
@@ -285,7 +285,7 @@ class ListFeedback(_FeedbackOperation):
     summary = "List the feedback notes kept in your store, the open ones by default, newest first."
     arguments = (Argument(("--all",), "all_notes", bool, "list the closed notes too, after the open ones"),
                  Argument(("--since",), "since", str, "only the notes made on this day or later, as 2026-12-14", metavar="DATE"),
-                 Argument(("--id",), "note_id", str, "only the note of this id, open or closed; --all and --since do not apply", metavar="ID"),
+                 Argument(("--id",), "note_id", str, "only the note of this id, open or closed; the other choices do not apply", metavar="ID"),
                  COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS,)
     data_keys = ("feedback",)
@@ -294,7 +294,7 @@ class ListFeedback(_FeedbackOperation):
         try:
             after = datetime.date.fromisoformat(since) if since is not None else None
         except (TypeError, ValueError):
-            raise SparkError("--since takes a date, not %r", since, code=BAD_ARGUMENT_SINCE) from None
+            raise SparkError("the day takes a date, not %r", since, code=BAD_ARGUMENT_SINCE) from None
         place = self.store.home / PLACE
         if note_id is not None:
             ids = [note_folder(self.store, note_id).name]
@@ -328,7 +328,7 @@ class CloseFeedback(_FeedbackOperation):
 
     name = "close-feedback"
     summary = "Close a feedback note with what the team did about it."
-    arguments = (Argument(("note_id",), "note_id", str, "the note's id, as list-feedback shows it", metavar="ID", required=True),
+    arguments = (Argument(("note_id",), "note_id", str, "the note's id, as the list shows it", metavar="ID", required=True),
                  Argument(("--says",), "says", str, "what the team did about the note, in free words", metavar="WORDS", required=True),
                  Argument(("--link",), "link", str, "a link to what the team did", metavar="URL"),
                  COMMON_ARGUMENTS[JSON_DEST])
