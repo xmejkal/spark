@@ -1809,6 +1809,32 @@ server.serve_web(StartSettings(port=int(sys.argv[1])), "/x")
 """
 
 
+#: A run of the venv's Python: `--online` up to the service, which prints how it would serve; argv[1] is a listed project.
+ONLINE_PROBE = """import sys
+from spark_mcp import __main__ as server
+def service(names, tunnel, tokens, serve, *rest, **more):
+    print(serve.keywords["announce"], serve.keywords["graceful_seconds"])
+    raise SystemExit(0)
+server.OnlineService = service
+sys.argv = ["spark_mcp", "--online", "--project", sys.argv[1]]
+server.main()
+"""
+
+
+@needs_mcp_venv
+class TheOnlineStartTest(unittest.TestCase):
+    def test_online_prints_no_connector_url_from_the_server_and_a_stop_waits_5_seconds_P1752(self):
+        with tempfile.TemporaryDirectory() as folder:
+            project = Path(folder).resolve() / "light"
+            (project / ".spark").mkdir(parents=True)
+            (project / ".spark" / "project.json").write_text(json.dumps({"goal": "a light"}))
+            (Path(folder) / "projects.json").write_text(json.dumps({"light": str(project)}))
+            said = subprocess.run([str(VENV_PYTHON), "-c", ONLINE_PROBE, str(project)], capture_output=True, text=True, timeout=60,
+                                  env=dict(os.environ, SPARK_HOME=folder, PYTHONPATH=str(ROOT / "servers" / "mcp")), cwd=str(ROOT),
+                                  stdin=subprocess.DEVNULL)
+        self.assertEqual((said.returncode, said.stdout.split()), (0, ["False", "5"]), said.stderr)
+
+
 @needs_mcp_venv
 class TheWebStartTest(unittest.TestCase):
     def test_a_start_from_a_pipe_with_no_browser_stops_with_2_and_shows_no_token_P1819(self):

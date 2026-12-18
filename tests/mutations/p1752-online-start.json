@@ -4,5 +4,11 @@
   "name": "P1752: --online takes --allow-host (test_mcp_server)",
   "find": "if arguments.online and arguments.allowed_hosts:",
   "replace": "if False:"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/__main__.py",
+  "name": "P1752: --online serves without printing the connector URL (test_mcp_server)",
+  "find": "announce=False, graceful_seconds=5)",
+  "replace": "announce=True, graceful_seconds=5)"
  }
 ]
