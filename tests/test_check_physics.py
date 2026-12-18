@@ -36,6 +36,7 @@ from spark.checks import build_check, physics_check  # noqa: E402
 from spark.checks import physics_board  # noqa: E402
 from spark.core.outcomes import status_of  # noqa: E402
 import check_physics  # noqa: E402
+from spark.checks.check_physics import CheckPhysics  # noqa: E402
 from spark.design import built_circuit  # noqa: E402
 from stale_project import stale_circuit  # noqa: E402
 
@@ -984,7 +985,7 @@ class AStaleBuildIsRefusedTest(unittest.TestCase):
     def test_a_stale_build_is_could_not_run_with_read_built_s_sentence(self):
         with stale_circuit() as circuit:
             sentence = built_circuit.build_refusal(circuit)
-            result = check_physics.run_on_files(str(circuit), None)
+            result = CheckPhysics().run(str(circuit), outside=None).data
             self.assertEqual((result["status"], str(result["reason"]), result["reason"].code),
                              ("could-not-run", str(sentence), "built_from_other_requirements"))
             self.assertEqual(check_physics.main([str(circuit)]), 2)

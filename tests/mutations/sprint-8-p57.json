@@ -30,10 +30,10 @@
   "replace": "    for finding in problems + unchecked:"
  },
  {
-  "file": "scripts/check_footprints.py",
+  "file": "scripts/spark/checks/lone_check.py",
   "name": "an advisory fails the exit",
-  "find": "    status = status_of(problems, unchecked)",
-  "replace": "    status = status_of(problems + advisories_in(findings), unchecked)"
+  "find": "for row in rows if row[\"severity\"] in (PROBLEM, COULD_NOT_RUN)]",
+  "replace": "for row in rows if row[\"severity\"] in (PROBLEM, COULD_NOT_RUN, \"advisory\")]"
  },
  {
   "file": "scripts/spark/checks/check.py",

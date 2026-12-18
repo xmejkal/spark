@@ -66,9 +66,9 @@
   "replace": "  #"
  },
  {
-  "file": "scripts/spark/checks/build_check.py",
+  "file": "scripts/spark/checks/check_footprints.py",
   "name": "P434: a rules refusal with --json is bare text",
-  "find": "    return json.dumps({\"tool\": \"check_footprints\", \"status\": COULD_NOT_RUN, \"message\": str(refusal), \"code\": refusal.code}) if as_json else str(refusal)",
-  "replace": "    return str(refusal)"
+  "find": "return json.dumps(result.data) if \"message\" in result.data else JsonDocument.render(result, tool, op)",
+  "replace": "return result.data[\"message\"] if \"message\" in result.data else JsonDocument.render(result, tool, op)"
  }
 ]

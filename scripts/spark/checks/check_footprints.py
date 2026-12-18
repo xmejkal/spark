@@ -39,6 +39,7 @@ class CheckFootprints(Operation):
                           "(a value that is no finite number or is below its lowest is refused: exit 2)", path_token=0),
                  COMMON_ARGUMENTS["json"]._replace(help="the result as data"))
     effects = (READS,)
+    project_places = ()  # it takes no project folder: the files are its own arguments
     json_renderer = RefusalOrDocument
     #: The keys of an answer that looked; a refusal holds `tool`, `status`, `message` and `code` only.
     data_keys = ("tool", "status", "findings")

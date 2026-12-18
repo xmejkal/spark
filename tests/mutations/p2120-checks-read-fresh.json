@@ -30,16 +30,16 @@
   "replace": "Finding.of(COULD_NOT_RUN, None, check_codes.PROJECT_UNUSABLE, str(said[\"reason\"]))"
  },
  {
-  "file": "scripts/spark/checks/physics_check.py",
+  "file": "scripts/spark/checks/check_physics.py",
   "name": "check_physics reads a stale build",
-  "find": "    if stale := built_circuit.build_refusal(circuit_path):  # shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands",
-  "replace": "    if False:  # shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands"
+  "find": "result = refused_run(stale) if stale else run_on_files(circuit, rules)",
+  "replace": "result = run_on_files(circuit, rules)"
  },
  {
-  "file": "scripts/spark/checks/build_check.py",
+  "file": "scripts/spark/checks/check_footprints.py",
   "name": "check_footprints reads a stale build",
-  "find": "    return path, built_circuit.build_refusal(path)  # shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands",
-  "replace": "    return path, None  # shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands"
+  "find": "refusal = refusal or built_circuit.build_refusal(path)",
+  "replace": "refusal = refusal"
  },
  {
   "file": "scripts/spark/checks/rules_check.py",
@@ -48,10 +48,10 @@
   "replace": "    if False:  # shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands"
  },
  {
-  "file": "scripts/spark/checks/order_check.py",
+  "file": "scripts/spark/checks/check_bom.py",
   "name": "check_bom reads a stale build",
-  "find": "    if circuit and (stale := built_circuit.build_refusal(circuit)):",
-  "replace": "    if False:"
+  "find": "rows, refusal = (None, stale) if stale else order_rows_after(circuit, Path(package))",
+  "replace": "rows, refusal = order_rows_after(circuit, Path(package))"
  },
  {
   "file": "scripts/spark/checks/check_design.py",

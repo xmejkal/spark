@@ -30,6 +30,7 @@ class CheckBom(Operation):
                  Argument(("--circuit",), "circuit", str, "the built netlist, for warnings that are fatal at fab. " + built_circuit.REFUSED_HELP, path_token=0),
                  COMMON_ARGUMENTS["json"])
     effects = (READS,)
+    project_places = ()  # it takes no project folder: the files are its own arguments
     #: The keys of an answer that looked; a refusal has no data.
     data_keys = ("checked",)
 

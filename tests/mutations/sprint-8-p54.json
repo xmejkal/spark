@@ -68,9 +68,9 @@
   "replace": "        if False:"
  },
  {
-  "file": "scripts/check_bom.py",
+  "file": "scripts/spark/checks/check_bom.py",
   "name": "problems found and the exit says fine",
-  "find": "    return EXIT_PROBLEMS\n",
-  "replace": "    return EXIT_OK\n"
+  "find": "[Finding.of(PROBLEMS, None, check_codes.CHECK_FOUND_PROBLEMS, one) for one in problems]",
+  "replace": "[]"
  }
 ]

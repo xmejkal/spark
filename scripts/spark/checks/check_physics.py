@@ -28,6 +28,7 @@ class CheckPhysics(Operation):
                           "check_all --project reads them. A top level that is no object, a value that is no finite number or is below its lowest, or physics of the wrong shape: exit 2, naming the file", path_token=0),
                  COMMON_ARGUMENTS["json"]._replace(help="the result as data"))
     effects = (READS,)
+    project_places = ()  # it takes no project folder: the files are its own arguments
     json_renderer = JsonDocument
     #: The keys of an answer that looked; a refusal holds `tool`, `status` and `reason` only.
     data_keys = ("tool", "status", "design", "findings")

@@ -54,6 +54,7 @@ class CheckVendorPins(Operation):
                                                    "that kept a header adds wrote, the path of that file; by_number lists the labels held to "
                                                    "their own GPIO number"))
     effects = (READS, RUNS, WRITES)
+    project_places = ()  # it takes no project folder: the board files are its own arguments
     data_keys = ("boards",)
     json_renderer = BoardList
 
