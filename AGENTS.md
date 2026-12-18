@@ -76,8 +76,10 @@ These are the PO's standing rules for work on spark itself. Where a decision is 
 - Stay ready for other devices, and build nothing for them yet. A new action is a core Operation, as above. An answer
   carries its meaning as data and as the core's words, never only as a picture. A screen learns what the device can do
   from its host bridge (`screens/src/host_bridge.ts`), which gets a method when a screen first needs one, and never
-  asks whether the device is a phone. No screen calls an AI model itself. A call from a screen or the MCP server names
-  its absolute project folder (the CLI's `--project` still defaults to the current folder). A write from a preview
+  asks whether the device is a phone. No screen calls an AI model itself. An Operation may call one, only through a
+  `ChatModel` that is handed to it. The key stays in the server process, and a paid run asks the person first
+  ([P2158](https://github.com/xmejkal/spark/issues/3066), the PO, 2026-12-15). A call from a screen or the MCP server
+  names its absolute project folder (the CLI's `--project` still defaults to the current folder). A write from a preview
   carries its `seen` fingerprint, and the core refuses a stale one (built, P1696). Who made each change goes only
   into the activity log (planned, [P1762](https://github.com/xmejkal/spark/issues/2504)), never into the layout's edit
   history (`EditHistory`) ([P1936](https://github.com/xmejkal/spark/issues/2764), the PO, 2026-12-11).
