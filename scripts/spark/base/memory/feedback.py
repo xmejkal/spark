@@ -213,6 +213,12 @@ class _FeedbackOperation(Operation):
     checkout = None  # the app's own folder, whose git commit a note keeps; `memory_operations` binds it
     note_key = APP_KEY  # an app that kept its notes under a key of its own names it, so its older versions read the new notes
 
+    def __init_subclass__(cls, **kept):
+        super().__init_subclass__(**kept)
+        taken = {field.name for field in dataclasses.fields(FeedbackNote)} - {APP_KEY}
+        if cls.note_key in taken:
+            raise ValueError("note_key %r is a field of the note itself; name the app's key otherwise" % cls.note_key)
+
     def old_key(self):
         """The key in place of `app` that this app's notes from before may have."""
         return OLD_APP_KEY if self.note_key == APP_KEY else self.note_key
