@@ -28,7 +28,7 @@ from spark.layout.scene_fingerprint import SceneFingerprint
 from spark.layout.show_layout import View, plan_and_scene, read_edits
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.records.check_record import stale_refusal
-from spark.records.paths_privacy import paths_privacy
+from spark.records import spark_store
 
 # --- MVP ---
 #: The keys of edit-layout's `edit`, which `data.edit` of both Operations has too, for the edit that was undone or redone.
@@ -68,7 +68,7 @@ class HistoryStepService:
                  COMMON_ARGUMENTS["json"])
     effects = (READS, WRITES)
     data_keys = ("scene", "edit", "changed", "tell", "written", "history", "preview", "fingerprint")
-    privacy_for = staticmethod(paths_privacy)
+    privacy_for = staticmethod(spark_store.privacy_for)
     #: What each of the two says: the history's method, the code for no row, the tells (a dry run's, then a write's), the why of a dry
     #: run's next step, the headlines, the strip (its word, and a function from the label to its sentence) and the finding of a stale `--seen`
     #: (its sentence and the status line).

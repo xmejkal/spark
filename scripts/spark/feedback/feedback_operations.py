@@ -7,31 +7,15 @@ The feedback Operations on the core by the `op` each prints, for the frontends (
 """
 
 from spark.base.memory import feedback
-from spark.base.memory.store import MemoryStore
 from spark.core import spark_version
-from spark.records import store
+from spark.records.spark_store import SPARK_STORE
 
 
 # --- MVP ---
-class SparkStore(MemoryStore):
-    """Store: spark's store as the feedback notes reach it. Its folder is read on every use, as spark's store reads
-    SPARK_HOME, and a close holds spark's own lock, which every spark writer of the store holds."""
-
-    app = "spark"
-    home = property(lambda self: store.home().resolve())
-    version = property(lambda self: spark_version.version())
-
-    def __init__(self):
-        pass  # the folder and the version are read on each use
-
-    def locked(self):
-        return store.locked()
-
-
 class Bound:
     """Value: what each feedback Operation takes from spark: its store, its checkout, whose commit a note keeps, and its key."""
 
-    store, checkout, note_key = SparkStore(), spark_version.SPARK_ROOT, "spark"
+    store, checkout, note_key = SPARK_STORE, spark_version.SPARK_ROOT, "spark"
 
 
 class AddFeedback(Bound, feedback.AddFeedback):

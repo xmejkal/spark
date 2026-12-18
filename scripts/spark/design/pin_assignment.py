@@ -16,7 +16,7 @@ from spark.core.result import Finding, OperationResult
 from spark.design import design_codes, loader
 from spark.design.pin_assigner import ImpossibleError, assign, pin_module_of_design, render
 from spark.records import board_records
-from spark.records.paths_privacy import paths_privacy
+from spark.records import spark_store
 from spark.sourcing import part_facts
 
 # --- MVP ---
@@ -63,7 +63,7 @@ class AssignPins(Operation):
     effects = (READS, WRITES)
     json_renderer = PinMapDocument
     data_keys = ("tool", "board", "unverified", "assignments", "free")
-    privacy_for = staticmethod(lambda project: paths_privacy(board_records.project_here(project)))
+    privacy_for = staticmethod(lambda project: spark_store.privacy_for(board_records.project_here(project)))
 
     def effects_of(self, values):
         return self.effects if values.get("emit_pins") else (READS,)

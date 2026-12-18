@@ -283,14 +283,14 @@ class BenchGoldenPathsTest(unittest.TestCase):
         self.assertEqual((places["/nowhere/s"], places["/nowhere/p"]), ("<spark-home>", "<project-dir>"))
 
 
-class PathsPrivacyTest(unittest.TestCase):
-    """P1237 (C4): one `paths_privacy` in the records masks the project, the store and the home folder, for the audit,
-    the flow and show-layout. bench_privacy keeps its own, because it adds its pasted places."""
+class StoreMaskTest(unittest.TestCase):
+    """P1237 (C4): one `spark_store.privacy_for` in the records masks the project, the store and the home folder, for the audit,
+    the flow and show-layout. bench_privacy gives it the account tokens and its pasted places."""
 
-    def test_the_audit_masks_the_project_the_store_and_the_home_through_paths_privacy(self):
+    def test_the_audit_masks_the_project_the_store_and_the_home_through_the_store_s_mask(self):
         from spark.design.audit_records import AuditRecords
-        from spark.records.paths_privacy import paths_privacy
-        self.assertIs(AuditRecords.privacy_for, paths_privacy)
+        from spark.records import spark_store
+        self.assertIs(AuditRecords.privacy_for, spark_store.privacy_for)
         home = Path.home()
         project, store_path = home / "gadgets" / "lamp", home / "stores" / "spark"
         with mock.patch.dict(os.environ, {"SPARK_HOME": str(store_path)}):

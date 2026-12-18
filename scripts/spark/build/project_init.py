@@ -26,7 +26,7 @@ from spark.core.result import Finding, NextStep, OperationResult, Refusal
 from spark.design import built_circuit, footprint_emitter
 from spark.records import store
 from spark.records.brief import NAME_KEY, Brief
-from spark.records.paths_privacy import paths_privacy
+from spark.records import spark_store
 from spark.sourcing import record_home
 
 # --- MVP ---
@@ -133,7 +133,7 @@ class InitProject(Operation):
     # P1939: every run, a dry one too, asks git in the folder, and git can read the folder's own config.
     runs_project_code = True
     data_keys = ("project", "board", "rails", "unanswered", "written", "would_write", "dry_run", "open")
-    privacy_for = staticmethod(paths_privacy)
+    privacy_for = staticmethod(spark_store.privacy_for)
 
     def effects_of(self, values):
         return (READS, RUNS) if values.get("dry_run") else self.effects
