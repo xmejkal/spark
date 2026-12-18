@@ -26,7 +26,7 @@ class CheckBom(Operation):
 
     name = "check-bom"
     summary = "Check that a fab package orders the parts the schematic specifies."
-    arguments = (Argument(("package",), "package", str, "the exported fab package, e.g. board-gerbers.zip", path_token=0),
+    arguments = (Argument(("package",), "package", str, "the exported fab package, e.g. board-gerbers.zip", path_token=0, required=True),
                  Argument(("--circuit",), "circuit", str, "the built netlist, for warnings that are fatal at fab. " + built_circuit.REFUSED_HELP, path_token=0),
                  COMMON_ARGUMENTS["json"])
     effects = (READS,)

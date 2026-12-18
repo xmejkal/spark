@@ -34,7 +34,7 @@ class CheckFootprints(Operation):
 
     name = "check-footprints"
     summary = "Check that a board can actually be built and populated."
-    arguments = (Argument(("circuit",), "circuit", str, "the built netlist, usually dist/board/circuit.json. " + built_circuit.REFUSED_HELP, path_token=0),
+    arguments = (Argument(("circuit",), "circuit", str, "the built netlist, usually dist/board/circuit.json. " + built_circuit.REFUSED_HELP, path_token=0, required=True),
                  Argument(("--rules",), "rules", str, "the project's .spark/rules.json, whose `fabrication` section says what ITS board house can make "
                           "(a value that is no finite number or is below its lowest is refused: exit 2)", path_token=0),
                  COMMON_ARGUMENTS["json"]._replace(help="the result as data"))

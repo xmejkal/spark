@@ -22,7 +22,7 @@ class CheckPhysics(Operation):
 
     name = "check-physics"
     summary = "Check a built board against physics rather than against itself."
-    arguments = (Argument(("circuit",), "circuit", str, "the built netlist, usually dist/board/circuit.json. " + built_circuit.REFUSED_HELP, path_token=0),
+    arguments = (Argument(("circuit",), "circuit", str, "the built netlist, usually dist/board/circuit.json. " + built_circuit.REFUSED_HELP, path_token=0, required=True),
                  Argument(("--rules",), "rules", str, "JSON naming rails, currents and voltages. Run alone, physics "
                           "reads no part records, so a pull-up counts only to a net tscircuit marks as power, no resistor clears by the rail-span bound and no bus line or analogue input is named as not examined; "
                           "check_all --project reads them. A top level that is no object, a value that is no finite number or is below its lowest, or physics of the wrong shape: exit 2, naming the file", path_token=0),

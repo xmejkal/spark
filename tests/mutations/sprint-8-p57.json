@@ -32,8 +32,8 @@
  {
   "file": "scripts/spark/checks/lone_check.py",
   "name": "an advisory fails the exit",
-  "find": "for row in rows if row[\"severity\"] in (PROBLEM, COULD_NOT_RUN)]",
-  "replace": "for row in rows if row[\"severity\"] in (PROBLEM, COULD_NOT_RUN, \"advisory\")]"
+  "find": "for row in rows if row[\"severity\"] == COULD_NOT_RUN])",
+  "replace": "for row in rows if row[\"severity\"] in (COULD_NOT_RUN, \"advisory\")])"
  },
  {
   "file": "scripts/spark/checks/check.py",

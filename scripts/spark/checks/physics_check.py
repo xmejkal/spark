@@ -41,6 +41,7 @@ from spark.checks import rules_check
 from spark.checks.build_check import package_of, PACKAGE_POWER_W, PROBLEM
 from spark.core.outcomes import COULD_NOT_RUN, status_of
 from spark.core.result import Refusal
+from spark.core.text_guards import printable
 from spark.checks.physics_board import Board
 
 # `package_of` (`res0603` -> `0603`) is build_check's one copy: a table keyed on the bare size matched nothing (A7).
@@ -554,7 +555,7 @@ def rules_or_reason(circuit_path, rules_path):
     """`(rules, None)`, or `(None, the Refusal that says why nothing can run)`: a file that is missing, or rules that
     fab.read_rules refuses."""
     if not circuit_path.is_file():
-        return None, Refusal("no built design at %s" % circuit_path, check_codes.NO_CIRCUIT)
+        return None, Refusal("no built design at %s" % printable(circuit_path), check_codes.NO_CIRCUIT)
     if not rules_path.is_file():
         return None, Refusal("no rules at %s" % rules_path, check_codes.NO_RULES_FILE)
     try:

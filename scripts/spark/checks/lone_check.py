@@ -17,11 +17,11 @@ def refused(refusal, subject=None):
 
 
 def found_in(rows):
-    """The Findings of a check's `rows`, each a dict with `rule`, `subject`, `detail`, `fix` and `severity` (`Finding.as_data`): a
-    problem is a problem and a could-not-run row could not look. Any other severity (an advisory, a measurement owed) says
-    something and fails nothing, so it is no Finding: the status is `outcomes.status_of` over these two."""
-    return [Finding.of(PROBLEMS if row["severity"] == PROBLEM else COULD_NOT_RUN, row["subject"],
-                       check_codes.CHECK_FOUND_PROBLEMS if row["severity"] == PROBLEM else check_codes.CHECK_COULD_NOT_LOOK,
-                       "[%s] %s" % (row["rule"], row["detail"]), row.get("fix"))
-            for row in rows if row["severity"] in (PROBLEM, COULD_NOT_RUN)]
+    """The Findings of a check's `rows`, each a dict with `rule`, `subject`, `detail`, `fix` and `severity` (`Finding.as_data`): the
+    problems first, then the rows that could not look. Any other severity (an advisory, a measurement owed) says something and
+    fails nothing, so it is no Finding: the status is `outcomes.status_of` over these two."""
+    return ([Finding.of(PROBLEMS, row["subject"], check_codes.CHECK_FOUND_PROBLEMS, "[%s] %s" % (row["rule"], row["detail"]))
+             for row in rows if row["severity"] == PROBLEM]
+            + [Finding.of(COULD_NOT_RUN, row["subject"], check_codes.CHECK_COULD_NOT_LOOK, "[%s] %s" % (row["rule"], row["detail"]))
+               for row in rows if row["severity"] == COULD_NOT_RUN])
 # --- end MVP ---

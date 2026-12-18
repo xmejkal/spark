@@ -15,7 +15,6 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
@@ -24,9 +23,6 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import check_bom  # noqa: E402
-import check_footprints  # noqa: E402
-import check_physics  # noqa: E402
-import check_vendor_pins  # noqa: E402
 from golden_checks import fab_package  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
 from spark.checks.bom_operation import CheckBom  # noqa: E402
@@ -34,7 +30,9 @@ from spark.checks.footprints_operation import CheckFootprints  # noqa: E402
 from spark.checks.physics_operation import CheckPhysics  # noqa: E402
 from spark.checks.vendor_pins_operation import CheckVendorPins  # noqa: E402
 from spark.checks.lone_check import found_in  # noqa: E402
+from spark.core.cli import HelpText, run_cli  # noqa: E402
 from spark.core.operation import READS, RUNS, WRITES  # noqa: E402
+from spark.core.outside import build_bare_outside_world  # noqa: E402
 
 SHIPPED_BOARD = str(ROOT / "boards" / "firebeetle2-esp32s3.json")
 
@@ -85,11 +83,10 @@ class TheLoneChecksAreOperationsTest(unittest.TestCase):
         self.assertEqual([item["code"] for item in said["problems"]], ["check_found_problems"] * 2)
 
     def test_a_crash_under_json_is_exit_2_and_the_renderer_does_not_raise_whatever_the_check(self):
-        for script, operation in ((check_bom, CheckBom), (check_footprints, CheckFootprints), (check_physics, CheckPhysics),
-                                  (check_vendor_pins, CheckVendorPins)):
-            with self.subTest(op=operation.name), mock.patch.object(operation, "run", side_effect=ZeroDivisionError), \
-                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
-                self.assertEqual(script.main(["some-file", "--json"]), 2)
+        for operation in (CheckBom, CheckFootprints, CheckPhysics, CheckVendorPins):
+            crashing = type("Crashing", (operation,), {"run": lambda self, **values: 1 / 0})
+            with self.subTest(op=operation.name), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(run_cli(HelpText("x"), crashing(), ["some-file", "--json"], outside_builder=build_bare_outside_world), 2)
                 self.assertIn("ZeroDivisionError", err.getvalue(), "the crash's traceback is on stderr")
 
     def test_a_frontend_is_told_what_each_reaches(self):

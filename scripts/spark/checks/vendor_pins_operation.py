@@ -47,7 +47,7 @@ class CheckVendorPins(Operation):
     name = "check-vendor-pins"
     summary = "Compare a board definition against the vendor's own pin header: the Arduino core's pins_arduino.h for the variant its vendor.arduino_variant names."
     details = DETAILS
-    arguments = (Argument(("boards",), "boards", str, "board definition files", nargs="+", path_token=0),  # shortcut: only the first board is marked a path, a list of paths waits for a path_token that takes all, when a frontend serves this
+    arguments = (Argument(("boards",), "boards", str, "board definition files", nargs="+", path_token=0, required=True),  # shortcut: only the first board is marked a path, a list of paths waits for a path_token that takes all, when a frontend serves this
                  Argument(("--offline",), "offline", bool, "never fetch: read the header a live run kept, the project's first, then spark's own; could-not-run if neither has it"),
                  Argument(("--repo",), "repo", str, "the GitHub repository holding the variant headers (default: %s)" % ARDUINO_ESP32_REPO, ARDUINO_ESP32_REPO),
                  COMMON_ARGUMENTS["json"]._replace(help="a JSON list, one entry per board, for a caller that is not a person; a live run "

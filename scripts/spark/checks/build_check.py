@@ -34,6 +34,7 @@ from spark.design import fab
 from spark.checks import check_codes
 from spark.core.outcomes import COULD_NOT_RUN
 from spark.core.result import Refusal
+from spark.core.text_guards import printable
 
 #: Every number below comes from `data/fabrication.json` through `fab`, so the generator that
 #: draws a footprint and the check that judges it cannot hold different values. See that file's
@@ -548,5 +549,5 @@ def built_design(argument):
     """Value: (the path of the built design `argument` names, None), or (that path, the Refusal that says it is not there)."""
     path = Path(argument)
     if not path.is_file():
-        return path, Refusal("no built design at %s — build it first" % path, check_codes.NO_CIRCUIT)
+        return path, Refusal("no built design at %s — build it first" % printable(path), check_codes.NO_CIRCUIT)
     return path, None
