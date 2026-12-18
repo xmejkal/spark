@@ -1864,7 +1864,7 @@ class ThePageLineIsShowsLineTest(DeployInAHome):
 
     def test_the_page_s_code_box_unescaped_is_show_s_command(self):
         command = self.shown().data["guide"]["now"]["command"]
-        write_page(self.project, lambda project: reading_of(project, None, self.scripts), store=FlowPageStore())
+        write_page(self.project, lambda project: reading_of(project, None, TABLE._replace(folder=self.scripts)), store=FlowPageStore())
         boxes = re.findall(r'<div class="run"><strong>[^<]*</strong> <code>([^<]*)</code></div>',
                            (self.project / "page.html").read_text(encoding="utf-8"))
         self.assertEqual((command, [html.unescape(box) for box in boxes]), (self.line, [command]))

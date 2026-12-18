@@ -2722,7 +2722,7 @@ class WebRunPolicyTest(ScratchStore):
         line = rules.for_host({"next": [step]}, home, TABLE._replace(folder=scripts))["next"][0]["line"]
         self.assertEqual(line, '"$HOME"/scripts/%s sim/scenarios/a.scenario.yaml --project "$HOME"/p' % TABLE.script_of("run-scenario"))
         outside = Path(self.store.name) / "elsewhere"
-        self.assertIsNone(rules.for_host({"next": [step]}, home, outside)["next"][0]["line"])  # a script outside the home folder: no line, by design
+        self.assertIsNone(rules.for_host({"next": [step]}, home, TABLE._replace(folder=outside))["next"][0]["line"])  # a script outside the home folder: no line, by design
 
     def test_a_subfolder_in_any_project_place_is_refused(self):
         """Decision 5: every project token and `keep` equal the project after resolve, and `requirements` its requirements.json."""

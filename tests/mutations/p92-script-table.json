@@ -1,0 +1,68 @@
+[
+ {
+  "file": "scripts/spark/records/spark_app.py",
+  "name": "P92: parts.py's list leaves out shopping-list, so a step of it prints shopping-list.py (test_spark_app: parts.py runs each op it lists)",
+  "find": "\"pick\", \"needs-drop\", \"move-hold\", \"requirements\", \"step\", \"tally\", \"shopping-list\")",
+  "replace": "\"pick\", \"needs-drop\", \"move-hold\", \"requirements\", \"step\", \"tally\")"
+ },
+ {
+  "file": "scripts/spark/records/spark_app.py",
+  "name": "P92: edit-layout runs look.py (test_spark_app: each op with a verb has its script)",
+  "find": "\"edit-layout\": \"layout.py\", \"add-surface\"",
+  "replace": "\"edit-layout\": \"look.py\", \"add-surface\""
+ },
+ {
+  "file": "scripts/spark/records/spark_app.py",
+  "name": "P92: undo and redo swap their verb word (test_undo_layout_edit: the verb of each op)",
+  "find": "\"undo-layout-edit\": \"undo\", \"redo-layout-edit\": \"redo\"}",
+  "replace": "\"undo-layout-edit\": \"redo\", \"redo-layout-edit\": \"undo\"}"
+ },
+ {
+  "file": "scripts/spark/records/spark_app.py",
+  "name": "P92: a script's HelpText carries no table, so a text view with a step crashes (test_spark_app: the help text carries the table)",
+  "find": "HelpText = partial(CoreHelpText, table=TABLE)",
+  "replace": "HelpText = partial(CoreHelpText)"
+ },
+ {
+  "file": "scripts/spark/records/spark_app.py",
+  "name": "P92: the root is the scripts folder, so no plugin.json is found (test_spark_app: the root is the folder of the plugin.json)",
+  "find": "ROOT = Path(__file__).resolve().parents[3]",
+  "replace": "ROOT = Path(__file__).resolve().parents[2]"
+ },
+ {
+  "file": "scripts/spark/records/spark_app.py",
+  "name": "P92: the table's folder is the checkout, so no step names a script that exists (test_spark_app: each script is a file of the scripts folder)",
+  "find": "TABLE = ScriptTable(Path(__file__).resolve().parents[2], SCRIPTS, VERBS)",
+  "replace": "TABLE = ScriptTable(Path(__file__).resolve().parents[3], SCRIPTS, VERBS)"
+ },
+ {
+  "file": "scripts/spark/records/record_kind.py",
+  "name": "P92: an Answer's next line leaves out the verb word (test_undo_layout_edit via text_lines: layout.py edit)",
+  "find": "TABLE.verb_of(step[\"op\"]) + list(step[\"argv\"])",
+  "replace": "list(step[\"argv\"])"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/policy.py",
+  "name": "P92: the unlisted-project fix names the look script, not init_project.py (test_mcp_server: the fix names init_project.py)",
+  "find": "TABLE.script_of(\"init-project\")",
+  "replace": "TABLE.script_of(\"look\")"
+ },
+ {
+  "file": "scripts/spark/flow/now_follow_up.py",
+  "name": "P92: the flow's follow-up sets no table, so its step line raises NoScriptTable (test_flow: the pick's line)",
+  "find": "    refreshes = FlowHtmlPage.FILE_NAME\n    table = TABLE\n\n    def __init__(self, renderer=None, store=None, says_now=False):",
+  "replace": "    refreshes = FlowHtmlPage.FILE_NAME\n\n    def __init__(self, renderer=None, store=None, says_now=False):"
+ },
+ {
+  "file": "scripts/spark/bench/board_envelope.py",
+  "name": "P92: the build's next lines are written with no table (test_check_spine: each own next line is its step's command)",
+  "find": "step_line(NextStep(**each), TABLE)",
+  "replace": "step_line(NextStep(**each), None)"
+ },
+ {
+  "file": "scripts/spark/feedback/feedback_operations.py",
+  "name": "P92: a note keeps the commit of the folder above spark's root, so no commit is found (test_feedback: the commit)",
+  "find": "store, checkout, note_key = SPARK_STORE, ROOT, \"spark\"",
+  "replace": "store, checkout, note_key = SPARK_STORE, ROOT.parent, \"spark\""
+ }
+]

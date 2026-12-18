@@ -2,8 +2,8 @@
  {
   "file": "scripts/spark/feedback/feedback_operations.py",
   "name": "P2135: a note keeps spark's version and commit under app, so an older spark cannot read it (test_feedback: kept under spark)",
-  "find": "store, checkout, note_key = SPARK_STORE, spark_version.SPARK_ROOT, \"spark\"",
-  "replace": "store, checkout, note_key = SPARK_STORE, spark_version.SPARK_ROOT, \"app\""
+  "find": "store, checkout, note_key = SPARK_STORE, ROOT, \"spark\"",
+  "replace": "store, checkout, note_key = SPARK_STORE, ROOT, \"app\""
  },
  {
   "file": "scripts/spark/records/spark_store.py",
