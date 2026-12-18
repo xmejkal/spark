@@ -73,7 +73,6 @@ and stops_why (the sentence that names the missing fields, or null)."""
 def main(argv=None, outside=None) -> int:
     """The exit code. `outside` is the OutsideWorld a test gives `--list` (a run builds the bare one)."""
     import argparse
-
     argv = sys.argv[1:] if argv is None else list(argv)
     if any(len(item) > len("--") and LIST_FLAG.startswith(item) for item in argv):
         from spark.core.cli import run_cli

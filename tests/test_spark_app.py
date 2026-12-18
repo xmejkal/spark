@@ -1,6 +1,7 @@
 """#92 and #96: what spark tells the platform's copies about itself (`spark.records.spark_app`). The rule that a table names a
 script is platform-base's (`renderers.ScriptTable`, tested there). These tests hold spark's data: its table and its root."""
 
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -12,8 +13,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import parts  # noqa: E402
+from spark.core import spark_version  # noqa: E402
 from spark.records.spark_app import PARTS_OPS, TABLE, HelpText  # noqa: E402
-from spark.records import spark_app  # noqa: E402
+from spark.records.spark_app import ROOT as APP_ROOT  # noqa: E402
 
 
 class TheScriptTableTest(unittest.TestCase):
@@ -39,8 +41,7 @@ class TheScriptTableTest(unittest.TestCase):
         self.assertEqual(HelpText("x.py", tool="t").tool, "t")
 
     def test_the_root_is_the_folder_of_the_plugin_json(self):
-        self.assertEqual(spark_app.ROOT, ROOT)
-        self.assertTrue((spark_app.ROOT / ".claude-plugin" / "plugin.json").is_file())
+        self.assertEqual(spark_version.version(APP_ROOT), json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["version"])
 
 
 if __name__ == "__main__":

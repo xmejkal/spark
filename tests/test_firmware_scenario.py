@@ -23,7 +23,8 @@ from fakes import FakeReporter, FakeToolFinder  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.core.cli import HelpText, run_cli, run_operation  # noqa: E402
+from spark.core.cli import run_cli, run_operation  # noqa: E402
+from spark.records.spark_app import HelpText  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
 from spark.core.outside import build_outside_world  # noqa: E402
 from spark.firmware import sim_project  # noqa: E402
