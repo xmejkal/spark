@@ -5,14 +5,14 @@ an indented document, which check_all and assign_pins print (P804), and `FullEnv
 (P707), each a `--json` line, `full_envelope`, the dict a frontend that is not the CLI answers with (P1263); and
 `TextReport`, the text view a person reads (P1032): a result with a headline as a status line, the facts, the findings
 with their fix, a Note and the next step, painted plain or, through rich when it imports, in colour, and `StatusLine`,
-the status line alone (P478).
+the status line alone (P478). A step's command is `step_command`'s, from the `ScriptTable` the app hands in (#92).
 """
 
 import io
 import json
 import shlex
 import types
-from pathlib import Path
+from collections import namedtuple
 
 from spark.core import outcomes, shell_line
 from spark.core.privacy import forms_of
@@ -114,17 +114,33 @@ class JsonDocument:
 
 
 # --- MVP ---
-#: The scripts folder: a step's op runs `<SCRIPTS>/<script_of(op)>`.
-SCRIPTS = Path(__file__).resolve().parents[2]
-#: The script of each step op that is not `<op>.py` (P1081 #1585, P1078). Which script runs an op is the CLI frontend's
-#: fact, which the Operation catalogue does not hold (P1077): `step_command` reads it through `script_of`, and the build's
-#: and the follow-up's `next:` lines are `step_command`'s (P1256).
-OP_SCRIPTS = {"check-firmware": "check_firmware.py", "check-design": "check_all.py", "pick": "parts.py", "requirements": "parts.py", "needs": "parts.py", "needs-drop": "parts.py", "move-hold": "parts.py",
-              "build-board": "check_spine.py", "edit-layout": "layout.py", "add-surface": "layout.py", "undo-layout-edit": "layout.py", "redo-layout-edit": "layout.py", "show-layout": "layout.py", "research-part": "research.py", "run-scenario": "run_scenario.py", "init-project": "init_project.py", "flash-image": "flash_image.py",
-              "list-feedback": "feedback.py"}  # feedback.py lists with no verb word
-#: The verb word of each step op whose script runs several Operations by a verb (P1237 L3: `layout.py edit`), written
-#: after the script and before the argv. A CLI fact, as OP_SCRIPTS is: each key is one of OP_SCRIPTS'.
-OP_VERBS = {"edit-layout": "edit", "add-surface": "add", "undo-layout-edit": "undo", "redo-layout-edit": "redo"}
+
+
+class ScriptTable(namedtuple("ScriptTable", "folder scripts verbs")):
+    """Value: which script runs a step, the app's CLI fact, which the Operation catalogue does not hold (P1077, #92). The
+    app hands it in (`HelpText.table`, `FollowUp.table`), and the platform keeps only the rule. `folder` is the app's
+    scripts folder (a Path), `scripts` maps each op whose script is not `<op>.py` to its file name, and `verbs` maps each op
+    whose script runs several Operations by a verb (`layout.py edit`) to that word, written after the script and before
+    the argv."""
+
+    __slots__ = ()
+
+    def script_of(self, op):
+        """The file name of the script in `folder` that runs a step whose op is `op`: its `scripts` entry, else `<op>.py`."""
+        return self.scripts.get(op, "%s.py" % op)
+
+    def verb_of(self, op):
+        """[the verb word] of a step whose op is `op` (`verbs`), else []."""
+        return [self.verbs[op]] if op in self.verbs else []
+
+
+class NoScriptTable(TypeError):
+    """A step's line was asked for with no ScriptTable: the app did not hand its table in, and a guess would name a script
+    that does not exist (#92)."""
+
+
+#: The sentence of NoScriptTable: the step's op, and where the app hands its table in.
+NO_TABLE_MESSAGE = "%s: no ScriptTable names its script: the app hands its table in (HelpText.table, FollowUp.table)"
 #: The symbol of each mark on the status line, when the stream can encode it.
 MARK_SYMBOLS = {MARK_OK: "✓", MARK_STOP: "✗", MARK_WARNING: "!", MARK_UNCHECKED: "?"}
 #: The ASCII word of each mark, for a stream whose encoding cannot encode the symbols (D8).
@@ -139,19 +155,16 @@ SECTIONS = ((outcomes.PROBLEMS, "Problems"), (outcomes.COULD_NOT_RUN, "Not check
 #: The Next section's line when there is no step: it points to the first item that says why.
 NO_COMMAND_MESSAGE = "No command: the first item under %s above says why."
 #: The Next heading's words for a step that needs the person, and for one that needs their yes.
-YOU_MESSAGE, YES_MESSAGE = " you, in your own terminal.", " %s.py asks for your yes."
+YOU_MESSAGE, YES_MESSAGE = " you, in your own terminal.", " %s asks for your yes."
 #: The Next line of a `needs_person` step with no yes: the person's turn comes first, and the step's why says who runs it (P1177).
 PERSON_FIRST_MESSAGE = " you first, as its why says."
 
 
-def script_of(op):
-    """The file name of the script in SCRIPTS that runs a step whose op is `op`: its OP_SCRIPTS entry, else `<op>.py`."""
-    return OP_SCRIPTS.get(op, "%s.py" % op)
-
-
-def verb_of(op):
-    """[the verb word] of a step whose op is `op` (OP_VERBS), else []."""
-    return [OP_VERBS[op]] if op in OP_VERBS else []
+def script_path(step, table):
+    """The script in `table`'s folder that runs `step`. NoScriptTable when `table` is None."""
+    if table is None:
+        raise NoScriptTable(NO_TABLE_MESSAGE % step.op)
+    return table.folder / table.script_of(step.op)
 
 
 def shell_word(word, homes=()):
@@ -164,27 +177,28 @@ def shell_word(word, homes=()):
     return "'%s'" % word if word.startswith("=") else shlex.quote(word)
 
 
-def step_command(step, homes=(), scripts=SCRIPTS):
-    """The one line a person runs for `step`: `NAME=value` for each variable of its env, then its script in `scripts` and
-    its argv, all shell-quoted (`shell_word`, with `homes` in the `"$HOME"` form) and through `printable`, so a newline in an
-    argument shows as `?` and never breaks the line. With no `homes` it writes whole paths: the `next:` lines."""
+def step_command(step, table, homes=()):
+    """The one line a person runs for `step`: `NAME=value` for each variable of its env, then its script and verb in the
+    app's `table` (a ScriptTable, `script_path`) and its argv, all shell-quoted (`shell_word`, with `homes` in the `"$HOME"`
+    form) and through `printable`, so a newline in an argument shows as `?` and never breaks the line. With no `homes` it
+    writes whole paths: the `next:` lines."""
     names = ["%s=%s" % (name, shlex.quote(str(value))) for name, value in sorted((step.env or {}).items())]
-    words = [scripts / script_of(step.op)] + verb_of(step.op) + list(step.argv)
+    words = [script_path(step, table)] + table.verb_of(step.op) + list(step.argv)
     return printable(" ".join(names + [shell_word(str(each), homes) for each in words]))
 
 
-def copy_line(step, home, privacy, scripts=SCRIPTS):
+def copy_line(step, home, privacy, table):
     """The line a page offers a person to paste for `step` (P1286): `step_command` with `home`, the person's home folder,
-    in the `"$HOME"` form (`privacy.forms_of`: as written and resolved). None when its script in `scripts` lies outside
+    in the `"$HOME"` form (`privacy.forms_of`: as written and resolved). None when its script in `table` lies outside
     the home folder, so no line holds a path outside it (the review), the step has an env, the script is no file,
     `printable` changes a word, `privacy` (the page's) changes the line, or the line fails `shell_line.copyable`: the page
     then says why there is none."""
-    script, homes = scripts / script_of(step.op), forms_of(home)
+    script, homes = script_path(step, table), forms_of(home)
     if not any(str(script).startswith(form + "/") for form in homes):
         return None
     if step.env or not script.is_file() or any(printable(word) != word for word in map(str, [script, *step.argv])):
         return None
-    line = step_command(step, homes, scripts)
+    line = step_command(step, table, homes)
     if privacy.mask_text(line) != line or not shell_line.copyable(line, str(home)):
         return None
     return line
@@ -248,13 +262,14 @@ class TextReport:
     headline gives its lines as they are; one with a headline gives the layout (P1032)."""
 
     @classmethod
-    def render(cls, result, style=PLAIN, tool=None, painter=None):
+    def render(cls, result, style=PLAIN, tool=None, painter=None, table=None):
         """The text of `result` in `style`. `tool` is the op's name on the status line, and `painter` paints it (None:
-        `painter_for(style, import_rich)`; the CLI gives the one its View chose, P478). A paint that raises gives the plain
-        text."""
+        `painter_for(style, import_rich)`; the CLI gives the one its View chose, P478). `table` is the app's ScriptTable,
+        which the CLI takes from `HelpText.table`: a result with a step and no table raises NoScriptTable. A paint that
+        raises gives the plain text."""
         if result.headline is None:
             return "\n".join(result.lines)
-        return paint_or_plain(painter or painter_for(style, import_rich), cls.layout(result, style, tool))
+        return paint_or_plain(painter or painter_for(style, import_rich), cls.layout(result, style, tool, table))
 
     @staticmethod
     def status_line(result, style, tool):
@@ -264,16 +279,17 @@ class TextReport:
         return [(mark, "mark-" + headline.mark), (" %s: %s. %s" % (tool, result.status(), printable(headline.sentence)), "status")]
 
     @classmethod
-    def layout(cls, result, style, tool):
+    def layout(cls, result, style, tool, table):
         """The lines of the text view, each a list of (text, role) spans: the status line, the facts, then the findings,
-        the Note and Next, each block after a blank line. A command is always the last line, alone."""
+        the Note and Next, each block after a blank line, each step's command written from `table`. A command is always
+        the last line, alone."""
         headline = result.headline
         lines = [cls.status_line(result, style, tool), []]
         lines += [[(line, "fact")] for line in result.lines]
         # a note is a str or {subject, code, sentence} (C2): the text view says its sentence (P1237 L3)
         notes = [note["sentence"] if isinstance(note, dict) else note for note in result.notes or ()] + list(headline.text_notes)
         blocks = [TextReport.findings_block(result.findings, headline),
-                  TextReport.section("Note", [[("    " + printable(note), "quiet")] for note in notes]), TextReport.next_block(result)]
+                  TextReport.section("Note", [[("    " + printable(note), "quiet")] for note in notes]), TextReport.next_block(result, table)]
         for block in blocks:
             lines += [[]] + block if block else []
         return lines
@@ -298,14 +314,16 @@ class TextReport:
         return block
 
     @staticmethod
-    def next_block(result):
-        """Next: per step a heading, its why and its command, the command last; with no step, the line that points to the
-        section of the headline's blocker (else Not checked, else Problems), and nothing when there is no finding either."""
+    def next_block(result, table):
+        """Next: per step a heading, its why and its command in `table` (a step that needs a yes names its script), the
+        command last; with no step, the line that points to the section of the headline's blocker (else Not checked, else
+        Problems), and nothing when there is no finding either."""
         block = []
         for step in result.next:
-            said = (YOU_MESSAGE if step.needs_yes else PERSON_FIRST_MESSAGE if step.needs_person else "") + (YES_MESSAGE % step.op if step.needs_yes else "")
+            command = step_command(step, table)  # first, so a missing table raises NoScriptTable before the yes line reads it
+            said = (YOU_MESSAGE if step.needs_yes else PERSON_FIRST_MESSAGE if step.needs_person else "") + (YES_MESSAGE % table.script_of(step.op) if step.needs_yes else "")
             block += [[("  Next:", "heading"), (said, "fact")], [("    why: " + printable(step.why), "fact")],
-                      [("    " + step_command(step), "command")]]
+                      [("    " + command, "command")]]
         if block:
             return block
         severities = [each.severity for each in result.findings if each.code == result.headline.blocker][:1] or \
@@ -320,6 +338,6 @@ class StatusLine(TextReport):
     result with no headline gives its lines as `TextReport` does."""
 
     @classmethod
-    def layout(cls, result, style, tool):
+    def layout(cls, result, style, tool, table):
         return [[], cls.status_line(result, style, tool)]
 # --- end MVP ---
