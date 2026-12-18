@@ -136,6 +136,9 @@ class ADoubtRunsTheQuickRunTest(unittest.TestCase):
     def test_the_core_runs_the_quick_run(self):
         self.assert_quick(chosen("scripts/spark/core/widget.py"), "every area depends on scripts/spark/core/widget.py")
 
+    def test_a_copy_of_the_platform_runs_the_quick_run_so_that_its_user_is_tested(self):
+        self.assert_quick(chosen("scripts/spark/base/flow.py"), "every area depends on scripts/spark/base/flow.py")
+
     def test_a_package_file_runs_the_quick_run(self):
         self.assert_quick(chosen("scripts/spark/firmware/__init__.py"), "every area depends on scripts/spark/firmware/__init__.py")
 

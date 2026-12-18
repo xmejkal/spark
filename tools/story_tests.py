@@ -44,6 +44,7 @@ ALWAYS_RUN_TESTS = SHOWN_ALWAYS_RUN_TESTS + (
 GOLDEN_NET_ELSEWHERE = {"build": "design", "feedback": "records", "flow": "design", "idea": "records", "layout": "breadboard", "perfboard": "breadboard", "sourcing": "records"}
 
 CORE_FOLDER = "scripts/spark/core/"
+BASE_FOLDER = "scripts/spark/base/"  # copies of the platform: the one user of flow.py is tools/board.py, which no test names as an import
 PACKAGE_FILE = "__init__.py"
 AREA_MODULE = re.compile(r"scripts/spark/([^/]+)/")
 NO_TEST_OF_THEIR_OWN = ("docs/", "scrum/")
@@ -231,7 +232,7 @@ def select(changed, test_texts, golden_texts, script_texts=None):
     chosen = set(ALWAYS_RUN_TESTS)
     walk = ImportWalk(test_texts, script_texts or {})
     for name in changed:
-        if name.startswith(CORE_FOLDER) or PurePosixPath(name).name == PACKAGE_FILE:
+        if name.startswith((CORE_FOLDER, BASE_FOLDER)) or PurePosixPath(name).name == PACKAGE_FILE:
             return _quick_run(WHY_EVERY_AREA % name)
         tests = _tests_for(name, test_texts, golden_texts, walk)
         if tests is None:
