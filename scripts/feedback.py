@@ -10,9 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from spark.core.cli import HelpText, run_cli
 from spark.core.outside import build_bare_outside_world
-from spark.feedback.add_feedback import AddFeedback
-from spark.feedback.close_feedback import CloseFeedback
-from spark.feedback.list_feedback import ListFeedback
+from spark.feedback.feedback_operations import AddFeedback, CloseFeedback, ListFeedback
 
 #: The verbs, each the Operation it runs. With no verb word, feedback.py lists.
 VERBS = {"add": AddFeedback, "list": ListFeedback, "close": CloseFeedback}

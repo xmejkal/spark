@@ -8,9 +8,9 @@ import re
 import signal
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
+from spark.core.part_name import write_file
 from spark_mcp.authenticator import MIN_TOKEN_LENGTH
 
 ACCOUNT, PATH_ACCOUNT, WEB_ACCOUNT = "bearer", "path", "web"
@@ -74,14 +74,7 @@ def write_private(path, text):
     if any((parent / ".git").exists() for parent in path.parents):
         raise ValueError("%s is inside a git work tree: name a path outside it" % path)
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    descriptor, part = tempfile.mkstemp(dir=path.parent, prefix=".")  # mkstemp makes it 0600
-    try:
-        with open(descriptor, "w", encoding="utf-8") as out:
-            out.write(text)
-        os.replace(part, path)
-    except BaseException:
-        Path(part).unlink(missing_ok=True)
-        raise
+    write_file(path, text, private=True)
 
 
 class EnvironmentToken:

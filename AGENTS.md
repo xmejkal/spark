@@ -45,7 +45,7 @@ joins and which groups they connect, and `show-layout`, which shows a planned la
 `scripts/spark/perfboard` holds the perfboard as a board of holes: its pads and the kind that `show-layout` reads it by ([P1500](https://github.com/xmejkal/spark/issues/2134)).
 `scripts/spark/breadboard` holds the sheet that a person wires from. `scripts/spark/firmware` holds the flash
 image, the import check and a scenario's run. `scripts/spark/bench` holds the Operations on a board on USB.
-`scripts/spark/flow` says where a project stands. `scripts/spark/feedback` keeps the person's feedback notes to the team ([P2135](https://github.com/xmejkal/spark/issues/3033)). The module `spark.operation_catalogue`, beside the areas and
+`scripts/spark/flow` says where a project stands. `scripts/spark/feedback` binds platform-base's feedback notes (`scripts/spark/base/memory`, a copy) to spark's store: the person's notes to the team ([P2135](https://github.com/xmejkal/spark/issues/3033)). The module `spark.operation_catalogue`, beside the areas and
 outside the core, lists every Operation of every area and each area's outside builder: `--describe`, the docs and
 the MCP server read this one list. Beside `scripts/`, `screens/` holds the viewer (TypeScript, which reads the scene
 that `show-layout` writes and writes no sentence), and `servers/mcp` holds spark's MCP server and the App that shows

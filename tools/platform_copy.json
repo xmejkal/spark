@@ -1,14 +1,16 @@
 {
-  "commit": "cf88fa4c632062dcc05176f3fbc8cfbd43318ecd",
+  "commit": "cde9816dd30e9cd425da784679d7a63e58794975",
   "renames": {
     "platform_base.core": "spark.core",
-    "platform_base.server": "spark_mcp"
+    "platform_base.server": "spark_mcp",
+    "platform_base.memory": "spark.base.memory"
   },
   "folders": {
     "scripts/spark/core": "platform_base/core",
     "servers/mcp/spark_mcp": "platform_base/server",
     "screens/src": "screens/src",
-    "scripts/spark/base": "platform_base"
+    "scripts/spark/base": "platform_base",
+    "scripts/spark/base/memory": "platform_base/memory"
   },
   "files": {
     "scripts/spark/core/__init__.py": "aade78ae7613f27de95c847beb7649ed567f66ecfc67a20ff39f4ad48d5b0558",
@@ -26,11 +28,11 @@
     "scripts/spark/core/operation_help_table.py": "1bc680d390d42c2d3f87ed0752105119764cf8507fc65b66ce116d8145303a69",
     "scripts/spark/core/outcomes.py": "92378484162ee37734c699c88ea2d8f24e915aa19f0572148fab2c21cf64c65a",
     "scripts/spark/core/outside.py": "a87e1b58a28860cd8ba7f936aa22bdfa8fdba560eeaa005341e51275132c9dd2",
-    "scripts/spark/core/part_name.py": "efd4d32263b57545e78a3624fccf233812216f77d44b6c21d6f80e07698e79e8",
+    "scripts/spark/core/part_name.py": "6ed23d3687fe21e29082abe1431d685ebd94195a60b6a070d94aeff6955b6ea6",
     "scripts/spark/core/privacy.py": "ff7094e75d331bc28193856a74e5b166c5a4cac42c0afe4d01943e4ee99ee50d",
     "scripts/spark/core/project_lock.py": "76dde78758f68413cfcbd700c89a5345a16fc37a29548ebc3b5b982868363e22",
     "scripts/spark/core/renderers.py": "1ac99e618c266e3ff6104ff9a96673cfcec1ddfb94e6c8924b37fa849b678513",
-    "scripts/spark/core/replies.py": "cf54372aab739c0a53e95099dd127359fcf6720e3fe80f54e71e421cf174e18f",
+    "scripts/spark/core/replies.py": "7465aa76a6b6a8cb2d77aa7194720390915a6b0499adc6b2837e511c7649246e",
     "scripts/spark/core/result.py": "5b378abd10ba59dd870520f8c493a3ecc4bb64216a93a261a84462c378445852",
     "scripts/spark/core/shell_line.py": "7ba0c87255f690c7132458ef78eec4b14aaacd94eaf2817597fc99381184a186",
     "scripts/spark/core/spark_version.py": "c989506129c93d70c3a8b81d5878e3ad87ce227c729f6cf143824ee1779736e0",
@@ -41,7 +43,7 @@
     "scripts/spark/core/view_reporter.py": "700a273b0b9dd5323a6b118a4c2d6f7e24ecc0aecbf536f11be1a32a872d8eb2",
     "scripts/spark/core/zone_time.py": "ec0210dfe5d43b1f31899679b04b387cccca4e491185b48913396f6025065541",
     "servers/mcp/spark_mcp/authenticator.py": "42533f276de2f2b05f908a3fc7ec76cf74fcbb36bd6da2013fc5472f3bdd5d51",
-    "servers/mcp/spark_mcp/token_store.py": "acdbf83e2d2e3401d6cd6a0b610c3b6110ccda59f03b47b77de97d388d9311ec",
+    "servers/mcp/spark_mcp/token_store.py": "fdc1be461795ec6a4a6f7b332b7b1401f2d9e1b04b54e496f9640e313a0f4484",
     "servers/mcp/spark_mcp/online.py": "e1814fec8bbb7a29e45d6963220c132583daea0907417649d79bc8523c509f25",
     "servers/mcp/spark_mcp/token_commands.py": "7207589d8c4a65ff3b945d9d8797fd10099acc1aad3a707655153a7a0a9f91e7",
     "servers/mcp/spark_mcp/http_settings.py": "448a7de8d4de26a9590b05f5d857acf5424143a01385066340d4c7d28a5d0e04",
@@ -55,6 +57,10 @@
     "screens/src/context_sink.ts": "a5c4681906abb25f75fdc7e4d45ba7adbf73e8b0a3ea0bacb715494df33c247f",
     "screens/src/envelope.ts": "f6a95efeacf239255b99f56b52a4684e64b5ea3f4215682c42797dc0044bfad8",
     "scripts/spark/base/__init__.py": "222efd92adcb021254848768a133636fc363907ffe00bd22ef0d8e9264f4fd2a",
-    "scripts/spark/base/flow.py": "f3f59b0c741448a75b1505914d10876b6aa33d9111360037bcf118127281f080"
+    "scripts/spark/base/flow.py": "20fd964ce0a8da7f64c6ff10f05b78cd0264d72af427f60dd160ea440aeb7c82",
+    "scripts/spark/base/memory/__init__.py": "e87a51f6db283663b394364ae14962a43201201c6f2c245af20c6b471a0841b2",
+    "scripts/spark/base/memory/feedback.py": "0be07a749d1343d58f1175d61e1df2d8fc60fec88c4058c7a63a83b3559d9f55",
+    "scripts/spark/base/memory/projects.py": "6d786e68d191ed91b485841a2d5a56cc3b139ffea4c93bb172a7cafa8dc14d41",
+    "scripts/spark/base/memory/store.py": "7264aa535aaffd35b31c6c6da7b9dcc64d6ef1d6e5ac61386ffd42c12fb710c7"
   }
 }
