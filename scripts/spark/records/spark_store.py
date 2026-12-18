@@ -1,7 +1,7 @@
 """
 Spark's store as the copied memory module reaches it (`spark.base.memory.store`): the feedback notes and the one mask
 of the paths of a run on a project (P1237, C4), which every Operation that names a project gives as its
-`privacy_for`. The bench adds its pasted places to its own (`bench.bench_privacy`).
+`privacy_for`. The bench gives it its account tokens and its pasted places (`bench.bench_privacy`).
 """
 
 from spark.base.memory.store import MemoryStore

@@ -13,13 +13,12 @@ How to mark a raw place is in `spark.core.privacy`'s docstring.
 """
 
 import os
-from pathlib import Path
 
 from spark.bench import board_codes
 from spark.bench import board_envelope
-from spark.records import store
+from spark.records import spark_store
 from spark.records import tool_finder
-from spark.core.privacy import MIN_SECRET, Pasted, Privacy
+from spark.core.privacy import MIN_SECRET, Pasted
 
 # --- MVP ---
 
@@ -49,5 +48,5 @@ PASTED = Pasted(board_codes.PASTED_CODES, board_envelope.PASTED_KEYS)
 def privacy_for(project):
     """The Privacy of a bench run on `project` (P677): its paths, the store's and the home folder's masked, the account
     tokens too, and the lines a person pastes (PASTED) as they are."""
-    return Privacy.of(project, store.home(), Path.home(), AccountSecrets.read(project), PASTED)
+    return spark_store.privacy_for(project, AccountSecrets.read(project), PASTED)
 # --- end MVP ---

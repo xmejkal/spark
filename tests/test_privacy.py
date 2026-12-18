@@ -285,7 +285,7 @@ class BenchGoldenPathsTest(unittest.TestCase):
 
 class StoreMaskTest(unittest.TestCase):
     """P1237 (C4): one `spark_store.privacy_for` in the records masks the project, the store and the home folder, for the audit,
-    the flow and show-layout. bench_privacy keeps its own, because it adds its pasted places."""
+    the flow and show-layout. bench_privacy gives it the account tokens and its pasted places."""
 
     def test_the_audit_masks_the_project_the_store_and_the_home_through_the_store_s_mask(self):
         from spark.design.audit_records import AuditRecords
