@@ -84,10 +84,10 @@
   "replace": "                                for field, here, pinned in [])"
  },
  {
-  "file": "scripts/tools.py",
+  "file": "scripts/spark/records/manage_tools.py",
   "name": "I2: status exits ok with a row that reads missing",
-  "find": "    return sum(1 for state, _, _ in rows if state == \"missing\")",
-  "replace": "    return len(missing)"
+  "find": "return lines, sum(1 for state, _, _ in rows if state == \"missing\")",
+  "replace": "return lines, 0"
  },
  {
   "file": "scripts/spark/build/project_refusals.py",

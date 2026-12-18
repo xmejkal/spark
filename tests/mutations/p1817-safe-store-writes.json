@@ -66,7 +66,7 @@
   "replace": "destination.write_text(json.dumps("
  },
  {
-  "file": "scripts/tools.py",
+  "file": "scripts/spark/records/manage_tools.py",
   "name": "P1817: tools.py answers a store's refusal with a traceback (test_store: one sentence not a traceback)",
   "find": "except CodedMessageError as problem:",
   "replace": "except SystemExit as problem:"

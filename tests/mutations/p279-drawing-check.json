@@ -48,10 +48,10 @@
   "replace": "if False:"
  },
  {
-  "file": "scripts/breadboard.py",
+  "file": "scripts/spark/breadboard/sheet_operation.py",
   "name": "stderr line never",
-  "find": "for differs in written.differs:",
-  "replace": "for differs in []:"
+  "find": "for differs in written.differs]",
+  "replace": "for differs in []]"
  },
  {
   "file": "scripts/spark/breadboard/planned_layout.py",

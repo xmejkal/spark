@@ -84,10 +84,10 @@
   "replace": "                      for pin in []]"
  },
  {
-  "file": "scripts/breadboard.py",
+  "file": "scripts/spark/breadboard/sheet_operation.py",
   "name": "--out is ignored",
-  "find": "    out = Path(args.out) if args.out else args.requirements.resolve().parent / SHEET",
-  "replace": "    out = args.requirements.resolve().parent / SHEET"
+  "find": "write(requirements, out or requirements.resolve().parent / SHEET)",
+  "replace": "write(requirements, requirements.resolve().parent / SHEET)"
  },
  {
   "file": "scripts/spark/build/kept_files.py",

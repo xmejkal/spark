@@ -60,10 +60,10 @@
   "replace": "        if entry.get(\"needs_account\"):"
  },
  {
-  "file": "scripts/tools.py",
+  "file": "scripts/spark/records/manage_tools.py",
   "name": "status says all is well with a tool missing",
-  "find": "            return EXIT_COULD_NOT_RUN if print_status(project, None) else EXIT_OK",
-  "replace": "            return print_status(project, None) and EXIT_OK"
+  "find": "[Finding.of(COULD_NOT_RUN, None, records_codes.TOOL_MISSING, \"%d tool(s) are missing\" % missing)] if missing else []",
+  "replace": "[]"
  },
  {
   "file": "scripts/spark/records/tool_choices.py",

@@ -12,15 +12,15 @@
   "replace": "        result = _followed(operation, values, _refused_result(refused)._replace(diagnostics=[refusal_line(refused)]), options.follow_up, written)\n    except Exception as crashed:  # noqa: BLE001  taking the lock failed"
  },
  {
-  "file": "scripts/breadboard.py",
+  "file": "scripts/spark/breadboard/sheet_operation.py",
   "name": "P1909 3: breadboard.py takes no lock (test_project_write_lock.BreadboardHoldsTheLockOfTheSheetsFolderTest)",
-  "find": "with ProjectWriteLock(out.parent).held(\"breadboard sheet\"):",
-  "replace": "if True:"
+  "find": "return values[\"out\"].parent if values[\"out\"] else values[\"requirements\"].resolve().parent",
+  "replace": "return None"
  },
  {
-  "file": "scripts/breadboard.py",
+  "file": "scripts/spark/breadboard/sheet_operation.py",
   "name": "P1909 4: the lock is on the requirements' folder, not the sheet's (test_project_write_lock.BreadboardHoldsTheLockOfTheSheetsFolderTest)",
-  "find": "ProjectWriteLock(out.parent)",
-  "replace": "ProjectWriteLock(args.requirements.resolve().parent)"
+  "find": "return values[\"out\"].parent if values[\"out\"] else values[\"requirements\"].resolve().parent",
+  "replace": "return values[\"requirements\"].resolve().parent"
  }
 ]
