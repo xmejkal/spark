@@ -44,10 +44,11 @@ from spark.idea.move_hold import MoveHold  # noqa: E402
 from spark.sourcing.research import research_part  # noqa: E402
 
 # --- MVP ---
-#: The Operation classes under scripts/spark that are no entry, each with its reason (D4): the two bases, which no frontend
-#: runs, and the core's DescribeOperations, which needs a registry to be built (the one exception to the construction
+#: The Operation classes under scripts/spark that are no entry, each with its reason (D4): the bases, which no frontend
+#: runs (`_FeedbackOperation` is the base of platform-base's feedback Operations, in the copy scripts/spark/base/memory),
+#: and the core's DescribeOperations, which needs a registry to be built (the one exception to the construction
 #: contract) and is every CLI's.
-NO_ENTRY = {"AnswerOperation", "PartOperation", "DescribeOperations"}
+NO_ENTRY = {"AnswerOperation", "PartOperation", "DescribeOperations", "_FeedbackOperation"}
 #: The ops with no `data_keys` today (S3, FE-3's 11). The list only shrinks: P937 #1333 (piece 7) fills them.
 NO_DATA_KEYS = {"look", "deploy", "issue-grant", "check-grant", "live", "reach", "needs-drop", "build-board", "list-boards",
                 "research-part", "disallow-direct-flashing"}
