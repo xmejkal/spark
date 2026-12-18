@@ -34,7 +34,8 @@ class EmitFootprint(Operation):
     effects = (READS, WRITES)
     project_places = ()  # the project is named by `--project`, or none
     json_renderer = JsonDocument  # a bad argument under --json gets the usage, as before
-    data_keys = ()
+    #: The keys of an answer that is no footprint on stdout: the document.
+    data_keys = ("check", "status", "message")
 
     def effects_of(self, values):
         return self.effects if values["out"] else (READS,)
@@ -56,7 +57,9 @@ class EmitFootprint(Operation):
     @staticmethod
     def said(as_document, status, message, finding=None):
         """The answer that says `message`: the document on stdout, or the sentence on stderr, after `status` unless the run is ok."""
+        document = {"check": "emit-footprint", "status": status, "message": message}
+        found = [finding] if finding else []
         if as_document:
-            return OperationResult(None, [finding] if finding else [], lines=[json.dumps({"check": "emit-footprint", "status": status, "message": message})])
-        return OperationResult(None, [finding] if finding else [], diagnostics=[message if status == OK else "%s: %s" % (status, message)])
+            return OperationResult(document, found, lines=[json.dumps(document)])
+        return OperationResult(document, found, diagnostics=[message if status == OK else "%s: %s" % (status, message)])
 # --- end MVP ---

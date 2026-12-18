@@ -69,6 +69,7 @@ class WriteBreadboardSheet(Operation):
                           "run holds the write lock of that folder)"))
     effects = (READS, WRITES)
     json_renderer = JsonDocument  # it has no --json: a bad argument under it gets the usage, as before
+    data_keys = ("sheet",)
     project_places = ()  # the requirements file is no folder: the sheet's own folder is locked, `written_project`
 
     def written_project(self, values):
@@ -88,5 +89,5 @@ class WriteBreadboardSheet(Operation):
         said += ["not kept: %s" % named.line for named in written.not_kept]
         said += ["drawing differs: %s" % differs.why for differs in written.differs]
         said += ["%s not written: %s" % (not_written.renderer.FILE_NAME, not_written.why) for not_written in written.not_written]
-        return OperationResult(None, lines=written.sheet.read_text().removesuffix("\n").split("\n"), diagnostics=said)
+        return OperationResult({"sheet": str(written.sheet)}, lines=written.sheet.read_text().removesuffix("\n").split("\n"), diagnostics=said)
 # --- end MVP ---

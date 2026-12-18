@@ -61,8 +61,14 @@ class TheSixScriptsAreOperationsTest(unittest.TestCase):
             with self.subTest(op=operation.name):
                 self.assertIs(operation_catalogue.CATALOGUE[operation.name], operation)
                 self.assertEqual(sorted(operation().run(outside=None, **values).data), sorted(operation.data_keys))
-        for operation in (CompareDesign, EmitFootprint, ManageTools, WriteBreadboardSheet):
-            self.assertIs(operation_catalogue.CATALOGUE[operation.name], operation)
+        self.assertIs(operation_catalogue.CATALOGUE[ManageTools.name], ManageTools)
+        footprint = EmitFootprint().run("no-such-board", outside=None)
+        self.assertEqual(sorted(footprint.data), sorted(EmitFootprint.data_keys))
+        project = Path(tempfile.mkdtemp()) / "button-light"
+        shutil.copytree(BUTTON_LIGHT, project)
+        sheet = WriteBreadboardSheet().run(project / "requirements.json", outside=None)
+        self.assertEqual(sorted(sheet.data), sorted(WriteBreadboardSheet.data_keys))
+        self.assertIs(operation_catalogue.CATALOGUE[CompareDesign.name], CompareDesign)
 
     def test_a_transcript_that_is_no_file_is_one_could_not_run_finding_and_a_line_on_stderr(self):
         code, out, err = run(cost.main, [str(Path(tempfile.mkdtemp()) / "gone.jsonl")])
