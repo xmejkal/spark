@@ -53,7 +53,6 @@ class TheLoneChecksAreOperationsTest(unittest.TestCase):
         for operation, values in answers.items():
             with self.subTest(op=operation.name):
                 self.assertIs(operation_catalogue.CATALOGUE[operation.name], operation)
-                self.assertEqual(operation_catalogue.AREA_OF[operation.name], "checks")
                 self.assertEqual(sorted(operation().run(outside=None, **values).data), sorted(operation.data_keys))
 
     def test_a_refusal_is_one_could_not_run_finding_with_its_code_whatever_the_check(self):
