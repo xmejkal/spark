@@ -884,6 +884,57 @@
    "network": false
   },
   {
+   "key": "op:check-bom",
+   "op": "check-bom",
+   "area": "checks",
+   "summary": "Check that a fab package orders the parts the schematic specifies.",
+   "effects": [],
+   "data_keys": [
+    "checked"
+   ],
+   "network": false
+  },
+  {
+   "key": "op:check-footprints",
+   "op": "check-footprints",
+   "area": "checks",
+   "summary": "Check that a board can actually be built and populated.",
+   "effects": [],
+   "data_keys": [
+    "tool",
+    "status",
+    "findings"
+   ],
+   "network": false
+  },
+  {
+   "key": "op:check-physics",
+   "op": "check-physics",
+   "area": "checks",
+   "summary": "Check a built board against physics rather than against itself.",
+   "effects": [],
+   "data_keys": [
+    "tool",
+    "status",
+    "design",
+    "findings"
+   ],
+   "network": false
+  },
+  {
+   "key": "op:check-vendor-pins",
+   "op": "check-vendor-pins",
+   "area": "checks",
+   "summary": "Compare a board definition against the vendor's own pin header: the Arduino core's pins_arduino.h for the variant its vendor.arduino_variant names.",
+   "effects": [
+    "writes"
+   ],
+   "data_keys": [
+    "boards"
+   ],
+   "network": false
+  },
+  {
    "key": "op:show-layout",
    "op": "show-layout",
    "area": "layout",
