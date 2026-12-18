@@ -394,6 +394,30 @@ class PlantedBreachesTest(unittest.TestCase):
                          [measure.Drift("V1:scripts/x.py:OneError", "entry-gone", None, 2)])
 
 
+class EveryScriptRunsThroughTheCoreTest(unittest.TestCase):
+    """P2064 (#2927): each script in `scripts/*.py` is a frontend of the core, so it calls `run_cli`, and a script that does not fails the
+    test by its name."""
+    #: A script that is no frontend of the core, by name, with its reason. None is.
+    NOT_THROUGH_THE_CORE = {}
+
+    @classmethod
+    def without_run_cli(cls, scripts):
+        """The names of the scripts in `scripts` that call no `run_cli`, but those the table excuses."""
+        def calls_it(path):
+            return any(isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "run_cli" for node in ast.walk(ast.parse(path.read_text())))
+        return sorted(path.name for path in scripts.glob("*.py") if path.name not in cls.NOT_THROUGH_THE_CORE and not calls_it(path))
+
+    def test_each_script_calls_run_cli(self):
+        self.assertEqual(self.without_run_cli(ROOT / "scripts"), [])
+
+    def test_a_planted_script_that_parses_and_prints_itself_is_named(self):
+        import tempfile
+        scripts = Path(tempfile.mkdtemp())
+        (scripts / "thin.py").write_text("def main():\n    return run_cli(None, None)\n")
+        (scripts / "fat.py").write_text("import argparse\n\n\ndef main():\n    return argparse.ArgumentParser().parse_args()\n")
+        self.assertEqual(self.without_run_cli(scripts), ["fat.py"])
+
+
 class TheBenchAreaTest(unittest.TestCase):
     """W5-3a (P679, S11): the bench's modules live in `scripts/spark/bench/`, and each one imports alone."""
     BENCH = ROOT / "scripts" / "spark" / "bench"

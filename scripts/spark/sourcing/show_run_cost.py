@@ -34,7 +34,7 @@ class ShowRunCost(Operation):
     arguments = (Argument(("transcript",), "transcript", Path, "the run's transcript, a .jsonl file", required=True), COMMON_ARGUMENTS["json"])
     effects = (READS,)
     project_places = ()  # it takes no project folder: the transcript is its own argument
-    data_keys = COUNTED + ("unreadable_lines",)
+    data_keys = COUNTED  # `unreadable_lines` joins them when a line was left out
 
     def run(self, transcript, *, outside):
         if not transcript.is_file():
