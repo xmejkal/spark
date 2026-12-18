@@ -14,7 +14,7 @@
  {
   "file": "scripts/spark/build/project_init.py",
   "name": "P1419: init-project answers with the project's whole path (test_init_project.TheInitOperationTest.test_a_program_runs_it_through_the_catalogue_runner_and_gets_the_masked_envelope)",
-  "find": "    privacy_for = staticmethod(paths_privacy)",
+  "find": "    privacy_for = staticmethod(spark_store.privacy_for)",
   "replace": "    privacy_for = None"
  },
  {

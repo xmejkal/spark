@@ -43,7 +43,7 @@ from spark.layout.undo_redo import RedoLayoutEdit, UndoLayoutEdit  # noqa: E402
 from spark.layout.scene_fingerprint import SceneFingerprint  # noqa: E402
 from spark.layout.show_layout import ShowLayout, View  # noqa: E402
 from spark.layout.surface_kind import SurfaceKind, SurfaceRef  # noqa: E402
-from spark.records.paths_privacy import paths_privacy  # noqa: E402
+from spark.records import spark_store  # noqa: E402
 
 DATA = ROOT / "tests" / "data" / "breadboard"
 #: The words of JSON Schema the walker knows: SCENE_SCHEMA uses no other (`exclusiveMinimum` since P1892, `additionalProperties` since P1893, `minimum` and the note `description` since P2029).
@@ -893,7 +893,7 @@ class TheBreadboardThroughTheCliTest(unittest.TestCase):
     def test_an_absolute_project_with_no_build_shows_no_home_path_and_the_run_is_masked(self):
         # D9: the CLI masks through privacy_for, the paths mask the audit and the flow share; a server reaches the
         # Operation only through a runner that passes it (R1, R2)
-        self.assertIs(ShowLayout.privacy_for, paths_privacy)
+        self.assertIs(ShowLayout.privacy_for, spark_store.privacy_for)
         project = Path(tempfile.mkdtemp())
         shutil.copy(DATA / "button-light-xiao" / "requirements.json", project / "requirements.json")
         code, out, _ = run_cli(["show", "--project", str(project), "--json"])
