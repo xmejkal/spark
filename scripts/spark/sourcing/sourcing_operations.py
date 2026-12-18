@@ -1,6 +1,6 @@
 """
 The sourcing Operations on the core by the `op` each prints, for the frontends (P726 PR 2 and PR 3): the twenty-seven
-sourcing operations of this table, each on `part_operation.PartOperation`. The table is a module, not the area's `__init__`, because that imports
+sourcing operations of this table on `part_operation.PartOperation`, and `show-run-cost` (`cost.py`, P2064), on the core's `Operation`. The table is a module, not the area's `__init__`, because that imports
 nothing (the wave 5 cycles, P676), as design's `design_operations` is.
 """
 
@@ -29,6 +29,7 @@ from spark.sourcing.set_features import SetFeatures
 from spark.sourcing.set_function import SetFunction
 from spark.sourcing.show_model import ShowModel
 from spark.sourcing.show_part import ShowPart
+from spark.sourcing.show_run_cost import ShowRunCost
 from spark.sourcing.validate_parts import ValidateParts
 from spark.sourcing.write_skeleton import WriteSkeleton
 
@@ -36,5 +37,5 @@ from spark.sourcing.write_skeleton import WriteSkeleton
 OPERATIONS = {operation.name: operation for operation in (
     ListParts, ShowPart, ValidateParts, ListSignals, ListUnverified, WriteSkeleton, ResolveSources, FetchDocuments, FindDocuments, KeepFile,
     KeepPicture, DrawPictureFrame, MakePicture, ShowModel,
-    ReadDatasheet, FindKept, IndexPassages, FindPassages, PromoteRecord, ListCatalog, ListDrawer, MarkStep, SetDrawer, ImportDrawer, SetFunction, SetFacts, SetFeatures)}
+    ReadDatasheet, FindKept, IndexPassages, FindPassages, PromoteRecord, ListCatalog, ListDrawer, MarkStep, SetDrawer, ImportDrawer, SetFunction, SetFacts, SetFeatures, ShowRunCost)}
 # --- end MVP ---

@@ -1,0 +1,52 @@
+"""
+show-run-cost as an Operation on the core (P2064): what one run cost, read from its transcript (P97). `cost.py` is its CLI.
+The count is `run_cost`, which says what it counts and what it leaves out.
+"""
+
+from pathlib import Path
+
+from spark.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation
+from spark.core.outcomes import COULD_NOT_RUN
+from spark.core.result import Finding, OperationResult
+from spark.sourcing import sourcing_codes
+from spark.sourcing.run_cost import _moment, _read, count
+
+# --- MVP ---
+#: The keys of the answer in the order its lines print them; `unreadable_lines` follows when a line was left out.
+COUNTED = ("requests", "by_tool", "runs", "documents", "tokens", "minutes")
+
+
+def stopped(sentence):
+    """The answer of a transcript that cannot be counted: one could-not-run Finding, and the sentence on stderr."""
+    return OperationResult(None, [Finding.of(COULD_NOT_RUN, None, sourcing_codes.TRANSCRIPT_UNREADABLE, sentence)], diagnostics=["cost.py: " + sentence])
+
+
+class ShowRunCost(Operation):
+    """
+    Operation: what one run did, from its transcript: its requests to the network, what ran, the documents it read, its new
+    tokens and its minutes (`run_cost.count`). Its lines are the text the CLI prints. A transcript that is no file, cannot be
+    read or holds no time is one could-not-run Finding, never a zero. It reads one file.
+    """
+
+    name = "show-run-cost"
+    summary = "What one run cost, read from its transcript (a research agent's, for instance)."
+    arguments = (Argument(("transcript",), "transcript", Path, "the run's transcript, a .jsonl file", required=True), COMMON_ARGUMENTS["json"])
+    effects = (READS,)
+    project_places = ()  # it takes no project folder: the transcript is its own argument
+    data_keys = COUNTED + ("unreadable_lines",)
+
+    def run(self, transcript, *, outside):
+        if not transcript.is_file():
+            return stopped("%s is not a file" % transcript)
+        try:
+            entries, unreadable = _read([transcript])
+        except OSError as cannot:
+            return stopped(str(cannot))
+        stamps = sorted(moment for moment in map(_moment, entries) if moment)
+        if not stamps:
+            return stopped("%s holds no time cost.py can read, so what the run cost is not known" % transcript.name)
+        counted = count(entries)
+        counted["minutes"] = round((stamps[-1] - stamps[0]).total_seconds() / 60)
+        counted.update({"unreadable_lines": unreadable} if unreadable else {})
+        return OperationResult(counted, lines=["%-9s %s" % (key, counted[key]) for key in (*COUNTED, "unreadable_lines") if key in counted])
+# --- end MVP ---
