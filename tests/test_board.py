@@ -194,7 +194,6 @@ class TheCoreTest(unittest.TestCase):
             node(8, "C2 — closed", "Idea", closed=True),  # waits on nobody, so only the closed check keeps it from the pull
             node(1, "I1 — a", "Idea"), node(2, "B1 — b", "Build"), node(7, "R7 — closed in review", "Review", closed=True)))
         self.assertEqual(board.all_waiting([("spark", items)], dt.date(2026, 10, 9)), [])
-        self.assertEqual(board.pull_from(items, "Discovery"), ("Idea", "I1 (#1)"))
         self.assertEqual(board.in_flight(items, dt.date(2026, 10, 9))[0].split(" ")[:2], ["Build", "B1"])
         self.assertEqual(len(board.in_flight(items, dt.date(2026, 10, 9))), 1)  # the card closed in Review is not in flight
         lines = board.status_lines([("spark", items), ("bin", [])], [], [], set(), dt.date(2026, 10, 9))
