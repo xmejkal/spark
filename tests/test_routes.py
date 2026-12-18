@@ -556,12 +556,13 @@ class TheNetworkIsThePersonsYesTest(unittest.TestCase):
     def test_a_line_naming_a_network_operation_after_an_allowed_one_runs_neither(self):
         from spark.records import store
         import tools
+        from spark.records import manage_tools
         out = io.StringIO()
         with mock.patch.object(store, "fetch", side_effect=AssertionError("the network was reached")), \
                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
             code = parts.main(["--pick", "p", "a=b", "--fetch", "x-part", "--json"])
         self.assertEqual((code, json.loads(out.getvalue())["status"]), (2, "could-not-run"))
-        with mock.patch.object(tools, "install", side_effect=AssertionError("an install ran")), \
+        with mock.patch.object(manage_tools, "install", side_effect=AssertionError("an install ran")), \
                 contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             tools.main(["--status", "--install", "x-tool"])
 
