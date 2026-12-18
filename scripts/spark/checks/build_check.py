@@ -26,12 +26,10 @@ layout tool that already does them. This checks the things a DRC has no opinion 
 they depend on what goes INTO the hole rather than on the copper around it.
 """
 
-import json
 import math
 from collections import defaultdict
 from pathlib import Path
 
-from spark.design import built_circuit
 from spark.design import fab
 from spark.checks import check_codes
 from spark.core.outcomes import COULD_NOT_RUN
@@ -546,15 +544,9 @@ def rules_asked(argument):
         return None, Refusal(str(refused), check_codes.RULES_REFUSED)
 
 
-def refusal_said(refusal, as_json):
-    """The line check_footprints.py prints for a Refusal (P688): JSON with `tool`, `status`, `message` and `code` under --json, the
-    sentence alone without. The CLI prints it and exits could-not-run."""
-    return json.dumps({"tool": "check_footprints", "status": COULD_NOT_RUN, "message": str(refusal), "code": refusal.code}) if as_json else str(refusal)
-
-
 def built_design(argument):
     """Value: (the path of the built design `argument` names, None), or (that path, the Refusal that says it is not there)."""
     path = Path(argument)
     if not path.is_file():
         return path, Refusal("no built design at %s — build it first" % path, check_codes.NO_CIRCUIT)
-    return path, built_circuit.build_refusal(path)  # shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands
+    return path, None
