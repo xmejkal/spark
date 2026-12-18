@@ -1,5 +1,5 @@
 {
-  "commit": "36339d41437a1d25105f5ba122c323ee7b212998",
+  "commit": "76ef75b16324c4c8b2e2ce9a571e6e7e510f66bc",
   "renames": {
     "platform_base.core": "spark.core",
     "platform_base.server": "spark_mcp"
@@ -32,7 +32,7 @@
     "scripts/spark/core/replies.py": "cf54372aab739c0a53e95099dd127359fcf6720e3fe80f54e71e421cf174e18f",
     "scripts/spark/core/result.py": "5b378abd10ba59dd870520f8c493a3ecc4bb64216a93a261a84462c378445852",
     "scripts/spark/core/shell_line.py": "7ba0c87255f690c7132458ef78eec4b14aaacd94eaf2817597fc99381184a186",
-    "scripts/spark/core/spark_version.py": "76b987a13ab3934408dedb192f1fe60f9ae9c6750044b6ab9c48f442e0e2bacc",
+    "scripts/spark/core/spark_version.py": "c989506129c93d70c3a8b81d5878e3ad87ce227c729f6cf143824ee1779736e0",
     "scripts/spark/core/spinner.py": "f506f830f4317cd32e89bdb4b8825b4287e92428645b0fd59742d602ce214a3d",
     "scripts/spark/core/stage_progress.py": "6e24ddd23b50c3b15f10cabe14431d896a10e98ea77bc1feba3bb63ffadefa76",
     "scripts/spark/core/text_guards.py": "2ee3f489dea92d9db45adf18dc647659bbb37f52555bc500adcd2d4bbd7e1d5d",
@@ -40,7 +40,10 @@
     "scripts/spark/core/view_reporter.py": "700a273b0b9dd5323a6b118a4c2d6f7e24ecc0aecbf536f11be1a32a872d8eb2",
     "scripts/spark/core/zone_time.py": "ec0210dfe5d43b1f31899679b04b387cccca4e491185b48913396f6025065541",
     "servers/mcp/spark_mcp/authenticator.py": "42533f276de2f2b05f908a3fc7ec76cf74fcbb36bd6da2013fc5472f3bdd5d51",
-    "servers/mcp/spark_mcp/token_store.py": "208757b4e42f70342e44f086d6f591b62c0751928839015087837d1291157b24",
+    "servers/mcp/spark_mcp/token_store.py": "acdbf83e2d2e3401d6cd6a0b610c3b6110ccda59f03b47b77de97d388d9311ec",
+    "servers/mcp/spark_mcp/online.py": "e1814fec8bbb7a29e45d6963220c132583daea0907417649d79bc8523c509f25",
+    "servers/mcp/spark_mcp/token_commands.py": "7207589d8c4a65ff3b945d9d8797fd10099acc1aad3a707655153a7a0a9f91e7",
+    "servers/mcp/spark_mcp/http_settings.py": "448a7de8d4de26a9590b05f5d857acf5424143a01385066340d4c7d28a5d0e04",
     "screens/src/mcp_app_bridge.ts": "062f275cf361c7af5f3c9b5170d651cb478cc7c85b5f627820aceaf0cf7acef8",
     "screens/src/yes_card.ts": "b88d82d119ad02cc83bd9b3ba5f1f97c4c5312be6382bf6eb4346e8028f82d8e",
     "screens/src/envelope_view.ts": "ae3032b724100dfbb0ef0f1ffd717f656fb72fe34d687c63a487279972ea4c37",

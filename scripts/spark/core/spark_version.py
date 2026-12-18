@@ -19,15 +19,15 @@ def version():
 
 
 class CheckoutCommit:
-    """Adapter: the short commit of spark's checkout, through the `run` it is given (an OutsideWorld's). None when git is
-    missing, fails or there is no checkout (a copied install), never a guess."""
+    """Adapter: the short commit of the checkout `root` (spark's by default), through the `run` it is given (an
+    OutsideWorld's). None when git is missing, fails or there is no checkout (a copied install), never a guess."""
 
-    def __init__(self, run):
-        self.run = run
+    def __init__(self, run, root=SPARK_ROOT):
+        self.run, self.root = run, root
 
     def commit(self):
         try:
-            done = self.run(["git", "-C", str(SPARK_ROOT), "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5)
+            done = self.run(["git", "-C", str(self.root), "rev-parse", "--short", "HEAD"], capture_output=True, text=True, timeout=5)
         except (OSError, subprocess.SubprocessError):
             return None
         return (done.stdout.strip() or None) if done.returncode == 0 else None

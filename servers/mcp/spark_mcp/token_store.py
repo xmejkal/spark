@@ -69,8 +69,8 @@ def run_command(arguments, text=None, timeout=30):
 
 def write_private(path, text):
     """`text` as the whole file `path`, readable by the person alone, and never inside a git work tree, where it could be committed.
-    A write that fails halfway leaves the old file."""
-    path = Path(path).resolve()
+    A write that fails halfway leaves the old file. A link at `path` is replaced, never written through."""
+    path = Path(path).parent.resolve() / Path(path).name
     if any((parent / ".git").exists() for parent in path.parents):
         raise ValueError("%s is inside a git work tree: name a path outside it" % path)
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
