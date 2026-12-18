@@ -68,7 +68,7 @@
  {
   "file": "scripts/spark/checks/footprints_operation.py",
   "name": "P434: a rules refusal with --json is bare text",
-  "find": "return json.dumps(result.data) if \"message\" in result.data else JsonDocument.render(result, tool, op)",
-  "replace": "return result.data[\"message\"] if \"message\" in result.data else JsonDocument.render(result, tool, op)"
+  "find": "return json.dumps(result.data) if result.data and \"message\" in result.data else JsonDocument.render(result, tool, op)",
+  "replace": "return result.data[\"message\"] if result.data and \"message\" in result.data else JsonDocument.render(result, tool, op)"
  }
 ]

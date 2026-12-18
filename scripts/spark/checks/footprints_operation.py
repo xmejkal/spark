@@ -18,11 +18,11 @@ from spark.design import built_circuit
 
 # --- MVP ---
 class RefusalOrDocument(JsonDocument):
-    """Renderer: a refusal (`message` and `code`) as one line, the answer of a run as the indented document, as the script printed them."""
+    """Renderer: a refusal (`message` and `code`) as one line, the answer of a run as the indented document, as the script printed them, and a crash (no data) as nothing."""
 
     @staticmethod
     def render(result, tool, op):
-        return json.dumps(result.data) if "message" in result.data else JsonDocument.render(result, tool, op)
+        return json.dumps(result.data) if result.data and "message" in result.data else JsonDocument.render(result, tool, op)
 
 
 class CheckFootprints(Operation):

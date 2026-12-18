@@ -34,7 +34,7 @@ class BoardList(JsonDocument):
 
     @staticmethod
     def render(result, tool, op):
-        return json.dumps(result.data["boards"], indent=2)
+        return "" if result.data is None else json.dumps(result.data["boards"], indent=2)  # a crash has no data: nothing is printed, as JsonDocument
 
 
 class CheckVendorPins(Operation):

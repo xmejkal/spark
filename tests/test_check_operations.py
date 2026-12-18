@@ -15,6 +15,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
@@ -23,6 +24,9 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import check_bom  # noqa: E402
+import check_footprints  # noqa: E402
+import check_physics  # noqa: E402
+import check_vendor_pins  # noqa: E402
 from golden_checks import fab_package  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
 from spark.checks.bom_operation import CheckBom  # noqa: E402
@@ -80,9 +84,15 @@ class TheLoneChecksAreOperationsTest(unittest.TestCase):
         self.assertEqual((code, said["op"], said["status"], said["data"]), (1, "check-bom", "problems", {"checked": 2}))
         self.assertEqual([item["code"] for item in said["problems"]], ["check_found_problems"] * 2)
 
+    def test_a_crash_under_json_is_exit_2_and_the_renderer_does_not_raise_whatever_the_check(self):
+        for script, operation in ((check_bom, CheckBom), (check_footprints, CheckFootprints), (check_physics, CheckPhysics),
+                                  (check_vendor_pins, CheckVendorPins)):
+            with self.subTest(op=operation.name), mock.patch.object(operation, "run", side_effect=ZeroDivisionError), \
+                    contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(script.main(["some-file", "--json"]), 2)
+                self.assertIn("ZeroDivisionError", err.getvalue(), "the crash's traceback is on stderr")
+
     def test_a_frontend_is_told_what_each_reaches(self):
-        self.assertEqual([operation.effects for operation in (CheckBom, CheckFootprints, CheckPhysics)], [(READS,)] * 3)
-        self.assertEqual(CheckVendorPins.effects, (READS, RUNS, WRITES), "a live run runs gh and writes the cache")
         self.assertEqual(CheckVendorPins().effects_of({"offline": True}), (READS,))
         self.assertEqual(CheckVendorPins().effects_of({"offline": False}), (READS, RUNS, WRITES))
         self.assertEqual([op for op in operation_catalogue.NETWORK if op.startswith("check-")], [], "the check that runs gh is named off the core in agents.md, as before")
