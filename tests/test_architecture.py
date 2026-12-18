@@ -206,6 +206,12 @@ class PlantedBreachesTest(unittest.TestCase):
             "T1:scripts/touch.py:os.getenv": 1, "T1:scripts/touch.py:subprocess": 2, "T1:scripts/touch.py:time": 3,
             "T1:scripts/touch.py:urllib": 1})
 
+    def test_a_copied_file_is_not_judged_and_the_same_breach_in_a_file_of_spark_is(self):
+        source = "class Gone(Exception):\n    \"\"\"Error: x.\"\"\"\n"
+        root = planted({"scripts/spark/core/copied.py": source, "scripts/spark/design/own.py": source,
+                        "tools/platform_copy.json": '{"files": {"scripts/spark/core/copied.py": "sha"}}'})
+        self.assertEqual({key.split(":")[1] for key in measure.breaches(root)}, {"scripts/spark/design/own.py"})
+
     def test_t2_the_mock_patches_of_a_test_file_but_not_those_on_the_environment(self):
         root = planted({"tests/test_a.py": (
             "import os\nimport sys\nfrom unittest import mock\n\n\n@mock.patch(\"a.b\")\ndef test_x(b):\n"
@@ -711,7 +717,7 @@ class TheRecordsAreaTest(unittest.TestCase):
     #: The modules of the area so far, by the names of its page (`areas/records.md`).
     MODULES = ["answer_operation", "board_pads", "board_records", "board_rules", "brief", "check_record", "chip_table", "deploy_record_store", "fact_needs", "folder_walk", "kept_document", "launcher",
                "manage_tools", "missing_facts", "onboard_parts", "project_commit", "project_view", "provenance", "record_kind", "records_codes", "records_operations", "registered_project_store",
-               "setup_report", "spark_store", "storage", "store", "tool_choices",
+               "setup_report", "spark_app", "spark_store", "storage", "store", "tool_choices",
                "tool_finder", "tool_python", "versions"]
     #: Each CLI's own top-level functions: `main` and what only it uses to print (`_validate_all`).
     #: `boards.py --list` runs design's `ListBoards`, imported inside `main` (P707). A library function back in a CLI,
