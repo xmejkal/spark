@@ -4,11 +4,11 @@ alone, `check-bom`, `check-footprints`, `check-physics` and `check-vendor-pins` 
 `__init__` imports nothing.
 """
 
-from spark.checks.check_bom import CheckBom
+from spark.checks.bom_operation import CheckBom
 from spark.checks.check_design import CheckDesign
-from spark.checks.check_footprints import CheckFootprints
-from spark.checks.check_physics import CheckPhysics
-from spark.checks.check_vendor_pins import CheckVendorPins
+from spark.checks.footprints_operation import CheckFootprints
+from spark.checks.physics_operation import CheckPhysics
+from spark.checks.vendor_pins_operation import CheckVendorPins
 
 # --- MVP ---
 OPERATIONS = {operation.name: operation for operation in (CheckDesign, CheckBom, CheckFootprints, CheckPhysics, CheckVendorPins)}

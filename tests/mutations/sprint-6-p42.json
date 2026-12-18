@@ -18,13 +18,13 @@
   "replace": "        unchecked=[])]"
  },
  {
-  "file": "scripts/spark/checks/check_vendor_pins.py",
+  "file": "scripts/spark/checks/vendor_pins_operation.py",
   "name": "the vendor check's refusal reads as a pass",
   "find": "for one in results if one[\"status\"] in (\"mismatch\", \"could-not-run\")]",
   "replace": "for one in results if one[\"status\"] == \"mismatch\"]"
  },
  {
-  "file": "scripts/spark/checks/check_footprints.py",
+  "file": "scripts/spark/checks/footprints_operation.py",
   "name": "buildability's exit stops following its status",
   "find": "result = OperationResult(None, found_in(rows), lines=",
   "replace": "result = OperationResult(None, [], lines="

@@ -25,10 +25,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import check_bom  # noqa: E402
 from golden_checks import fab_package  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
-from spark.checks.check_bom import CheckBom  # noqa: E402
-from spark.checks.check_footprints import CheckFootprints  # noqa: E402
-from spark.checks.check_physics import CheckPhysics  # noqa: E402
-from spark.checks.check_vendor_pins import CheckVendorPins  # noqa: E402
+from spark.checks.bom_operation import CheckBom  # noqa: E402
+from spark.checks.footprints_operation import CheckFootprints  # noqa: E402
+from spark.checks.physics_operation import CheckPhysics  # noqa: E402
+from spark.checks.vendor_pins_operation import CheckVendorPins  # noqa: E402
 from spark.checks.lone_check import found_in  # noqa: E402
 from spark.core.operation import READS, RUNS, WRITES  # noqa: E402
 

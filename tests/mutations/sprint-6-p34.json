@@ -6,7 +6,7 @@
   "replace": "    return PROBLEMS if problems else OK"
  },
  {
-  "file": "scripts/spark/checks/check_physics.py",
+  "file": "scripts/spark/checks/physics_operation.py",
   "name": "the physics exit code stops following its status",
   "find": "found = [refused(result[\"reason\"])] if \"reason\" in result else found_in(result[\"findings\"])",
   "replace": "found = [] if \"reason\" in result else found_in(result[\"findings\"])"

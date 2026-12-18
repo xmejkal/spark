@@ -136,7 +136,7 @@ read, or a project another run holds, is refused before the run with one line on
   `check_vendor_pins.py`. `check_bom.py` prints one line and exits 2 for a fab package that is not a zip or whose
   bom.csv is not text (`package_unreadable`), and for a `--circuit` that is missing (`no_circuit`) or not JSON
   (`circuit_not_json`) ([P117](https://github.com/xmejkal/spark/issues/51)).
-- One input still crashes a script: `check_vendor_pins.py` without `gh`, unless given `--offline` ([P119](https://github.com/xmejkal/spark/issues/53)).
+- One input still crashes a script: `check_vendor_pins.py` without `gh`, unless given `--offline` ([P119](https://github.com/xmejkal/spark/issues/53)). It goes through the core now ([P2064](https://github.com/xmejkal/spark/issues/2927)), so its crash is one `crash` Finding: exit 2, with the traceback on stderr.
 - `emit_board.py` with the library LED on a board whose file states no `power.io_volts` (the library's XIAO did not
   until P278) is a refusal, not a crash: exit 2, nothing on stdout, and on stderr `cannot emit a board: led-red-5mm asks
   for 5 mA through a series resistor, but the board states no power.io_volts — nothing to compute it from`

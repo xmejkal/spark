@@ -6,7 +6,7 @@ Does the board definition match what the vendor says, or only what somebody type
     check_vendor_pins.py boards/*.json --offline      # use the cache, never the network
 
 The check is `spark/checks/vendor_pins_check.py`, which says why it exists, and its Operation
-`spark/checks/check_vendor_pins.CheckVendorPins` (P2064). This CLI hands the arguments to the core, which parses them and prints.
+`spark/checks/vendor_pins_operation.CheckVendorPins` (P2064). This CLI hands the arguments to the core, which parses them and prints.
 Its own word for "ran, and the answer is no" is `mismatch`; the exit code is the shared rule all the same (P42).
 """
 
@@ -15,9 +15,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from spark.checks.check_vendor_pins import CheckVendorPins  # noqa: E402
+from spark.checks.vendor_pins_operation import CheckVendorPins  # noqa: E402
 from spark.core.cli import HelpText, run_cli  # noqa: E402
-from spark.core.outcomes import EXIT_OK as EXIT_OK, EXIT_COULD_NOT_RUN as EXIT_COULD_NOT_RUN, EXIT_PROBLEMS as EXIT_MISMATCH  # noqa: E402
+from spark.core.outcomes import EXIT_OK as EXIT_OK, EXIT_COULD_NOT_RUN as EXIT_COULD_NOT_RUN, EXIT_PROBLEMS as EXIT_MISMATCH  # noqa: E402, F401
 from spark.core.outside import build_bare_outside_world  # noqa: E402
 
 

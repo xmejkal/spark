@@ -36,7 +36,7 @@ from spark.checks import build_check, physics_check  # noqa: E402
 from spark.checks import physics_board  # noqa: E402
 from spark.core.outcomes import status_of  # noqa: E402
 import check_physics  # noqa: E402
-from spark.checks.check_physics import CheckPhysics  # noqa: E402
+from spark.checks.physics_operation import CheckPhysics  # noqa: E402
 from spark.design import built_circuit  # noqa: E402
 from stale_project import stale_circuit  # noqa: E402
 

@@ -5,7 +5,7 @@ Will this board be buildable, and will the parts go in it?
     check_footprints.py dist/board/circuit.json
 
 The check is `spark/checks/build_check.py`, which says why it exists, and its Operation
-`spark/checks/check_footprints.CheckFootprints` (P2064). This CLI hands the arguments to the core, which parses them and prints.
+`spark/checks/footprints_operation.CheckFootprints` (P2064). This CLI hands the arguments to the core, which parses them and prints.
 """
 
 import sys
@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from spark.checks.check_footprints import CheckFootprints  # noqa: E402
+from spark.checks.footprints_operation import CheckFootprints  # noqa: E402
 from spark.core.cli import HelpText, run_cli  # noqa: E402
 from spark.core.outcomes import EXIT_OK as EXIT_OK, EXIT_PROBLEMS as EXIT_PROBLEMS, EXIT_COULD_NOT_RUN as EXIT_COULD_NOT_RUN  # noqa: E402
 from spark.core.outside import build_bare_outside_world  # noqa: E402

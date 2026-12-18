@@ -5,7 +5,7 @@ Does the fab package order the parts the schematic actually specifies?
     check_bom.py board-gerbers.zip
     check_bom.py board-gerbers.zip --circuit dist/board/circuit.json
 
-The check is `spark/checks/order_check.py`, which says why it exists, and its Operation `spark/checks/check_bom.CheckBom`
+The check is `spark/checks/order_check.py`, which says why it exists, and its Operation `spark/checks/bom_operation.CheckBom`
 (P2064). This CLI hands the arguments to the core, which parses them and prints.
 """
 
@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from spark.checks.check_bom import CheckBom  # noqa: E402
+from spark.checks.bom_operation import CheckBom  # noqa: E402
 from spark.core.cli import HelpText, run_cli  # noqa: E402
 from spark.core.outcomes import EXIT_OK as EXIT_OK, EXIT_PROBLEMS as EXIT_PROBLEMS, EXIT_COULD_NOT_RUN as EXIT_COULD_NOT_RUN  # noqa: E402
 from spark.core.outside import build_bare_outside_world  # noqa: E402

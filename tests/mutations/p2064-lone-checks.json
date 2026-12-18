@@ -1,7 +1,7 @@
 [
  {"file": "scripts/spark/checks/lone_check.py", "name": "a check's problem row is a could-not-run Finding", "find": "PROBLEMS if row[\"severity\"] == PROBLEM else COULD_NOT_RUN, row[\"subject\"],", "replace": "COULD_NOT_RUN, row[\"subject\"],"},
  {"file": "scripts/spark/checks/lone_check.py", "name": "a could-not-run row carries the code of a problem", "find": "check_codes.CHECK_FOUND_PROBLEMS if row[\"severity\"] == PROBLEM else check_codes.CHECK_COULD_NOT_LOOK,", "replace": "check_codes.CHECK_FOUND_PROBLEMS,"},
- {"file": "scripts/spark/checks/check_vendor_pins.py", "name": "an offline run still declares that it runs gh and writes", "find": "return (READS,) if values.get(\"offline\") else self.effects", "replace": "return self.effects"},
- {"file": "scripts/spark/checks/check_vendor_pins.py", "name": "--json prints the answer's wrapper, not the list of boards", "find": "return json.dumps(result.data[\"boards\"], indent=2)", "replace": "return json.dumps(result.data, indent=2)"},
- {"file": "scripts/spark/checks/check_bom.py", "name": "the answer counts no line of the package", "find": "{\"checked\": len(rows)}", "replace": "{\"checked\": 0}"}
+ {"file": "scripts/spark/checks/vendor_pins_operation.py", "name": "an offline run still declares that it runs gh and writes", "find": "return (READS,) if values.get(\"offline\") else self.effects", "replace": "return self.effects"},
+ {"file": "scripts/spark/checks/vendor_pins_operation.py", "name": "--json prints the answer's wrapper, not the list of boards", "find": "return json.dumps(result.data[\"boards\"], indent=2)", "replace": "return json.dumps(result.data, indent=2)"},
+ {"file": "scripts/spark/checks/bom_operation.py", "name": "the answer counts no line of the package", "find": "{\"checked\": len(rows)}", "replace": "{\"checked\": 0}"}
 ]
