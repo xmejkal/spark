@@ -69,6 +69,7 @@ from spark.flow.flow_codes import WIRED_BUILD_MESSAGE, WIRED_SHEET_MESSAGE, WIRE
 from spark.flow.wired_board import day_of  # noqa: E402
 from spark.flow.phase_steps import PIN_NAMES_WHY, REWIRE_WHY, SCENARIO_PLACEHOLDER  # noqa: E402
 from spark.records import store  # noqa: E402
+from spark.records.spark_app import TABLE  # noqa: E402
 from spark.core.result import NextStep  # noqa: E402
 
 #: A built project: requirements.json, the board it names and the circuit a finished build kept with its built-from.json.
@@ -1363,7 +1364,7 @@ class TheGuideTest(FlowTest):
         (scripts / "layout.py").write_text("")
         project = self.user_home / "p"
         step = {"op": "show-layout", "argv": ["--project", str(project), "--surface", "perfboard"], "why": "w", "effects": ["reads"], "needs_yes": False}
-        said = with_perfboard_command({"perfboard": {"step": step}}, project, scripts)["perfboard"]["command"]
+        said = with_perfboard_command({"perfboard": {"step": step}}, project, TABLE._replace(folder=scripts))["perfboard"]["command"]
         self.assertTrue(said.endswith('/scripts/layout.py --project "$HOME"/p --surface perfboard'), said)
         self.assertEqual(with_perfboard_command({"perfboard": {"step": None}}, project), {"perfboard": {"step": None}})
 
@@ -3458,8 +3459,8 @@ class TheFollowUpTest(FlowTest):
         steps = now_steps(project, *flow_and_guide(project))
         self.assertEqual((code, [step.op for step in steps]), (0, ["pick"]))
         for step in steps:
-            self.assertIn(step_command(step), "\n".join(lines))
-            self.assertTrue(copyable(step_command(step), Path(tempfile.gettempdir()).resolve()), step_command(step))
+            self.assertIn(step_command(step, TABLE), "\n".join(lines))
+            self.assertTrue(copyable(step_command(step, TABLE), Path(tempfile.gettempdir()).resolve()), step_command(step, TABLE))
 
     def test_each_placeholder_stands_in_single_quotes_and_the_command_passes_the_copyable_rule(self):
         # P1256 (R3-2): the rule is asked of the command only, never of the whole line, whose why can hold `<part>`
@@ -3477,8 +3478,8 @@ class TheFollowUpTest(FlowTest):
         for quoted, step in steps.items():
             with self.subTest(op=step.op):
                 self.assertIn(" %s" % quoted, FlowFollowUp().line(step))
-                self.assertIn(" '%s'" % project, step_command(step))
-                self.assertTrue(copyable(step_command(step), home), step_command(step))
+                self.assertIn(" '%s'" % project, step_command(step, TABLE))
+                self.assertTrue(copyable(step_command(step, TABLE), home), step_command(step, TABLE))
 
     def test_a_dry_run_pick_names_no_flow_step(self):
         import parts
@@ -3608,29 +3609,26 @@ class TheFollowUpTest(FlowTest):
         return ops
 
     def test_every_op_a_flow_step_names_has_its_script(self):
-        from spark.core.renderers import script_of
         ops = self.flow_step_ops()
         self.assertTrue({"pick", "requirements", "build-board", "needs-drop", "init-project", "run-scenario", "look"} <= ops, ops)
         for op in sorted(ops):
             with self.subTest(op=op):
-                self.assertTrue((ROOT / "scripts" / script_of(op)).is_file())
+                self.assertTrue((ROOT / "scripts" / TABLE.script_of(op)).is_file())
 
     def test_every_catalogue_op_a_step_names_has_its_script(self):
         # P1081 #1585: one script_of for the CLI frontend, and every op on the core that a step names runs a script
-        from spark.core.renderers import script_of
         from spark.operation_catalogue import CATALOGUE
         named = self.flow_step_ops() & set(CATALOGUE)
         self.assertTrue({"pick", "requirements", "build-board", "needs-drop", "run-scenario", "look"} <= named, named)
         for op in sorted(named):
             with self.subTest(op=op):
-                self.assertTrue((ROOT / "scripts" / script_of(op)).is_file())
-        self.assertEqual((script_of("run-scenario"), script_of("pick"), script_of("look")), ("run_scenario.py", "parts.py", "look.py"))
+                self.assertTrue((ROOT / "scripts" / TABLE.script_of(op)).is_file())
+        self.assertEqual((TABLE.script_of("run-scenario"), TABLE.script_of("pick"), TABLE.script_of("look")), ("run_scenario.py", "parts.py", "look.py"))
 
     def test_every_op_a_next_step_is_built_with_has_its_script(self):
         # P1081 #1585 (the review of P1078): each NextStep(...) in scripts/spark whose op is a literal, a module constant or
         # a class's `name` runs the script script_of names, and that script exists
         import ast
-        from spark.core.renderers import script_of
         ops = set()
         for module in sorted((ROOT / "scripts" / "spark").rglob("*.py")):
             tree = ast.parse(module.read_text())
@@ -3662,8 +3660,8 @@ class TheFollowUpTest(FlowTest):
         self.assertTrue({"look", "move-hold", "research-part", "run-scenario", "pick", "init-project"} <= ops, ops)
         for op in sorted(ops):
             with self.subTest(op=op):
-                self.assertTrue((ROOT / "scripts" / script_of(op)).is_file(), script_of(op))
-        self.assertEqual((script_of("move-hold"), script_of("research-part")), ("parts.py", "research.py"))
+                self.assertTrue((ROOT / "scripts" / TABLE.script_of(op)).is_file(), TABLE.script_of(op))
+        self.assertEqual((TABLE.script_of("move-hold"), TABLE.script_of("research-part")), ("parts.py", "research.py"))
 
 
 class TheClosingLineTest(FlowTest):
@@ -4798,7 +4796,7 @@ class DeployInAHome(FlowTest):
         self.line = '"$HOME"/spark/scripts/look.py --project "$HOME"%s --no-simulation' % shlex.quote("/" + self.project.name)
 
     def shown(self, project=None):
-        return run_operation(ShowFlow(scripts=self.scripts), {"project": str(project or self.project)}, FakeOutsideWorld(clock=FakeClock()))
+        return run_operation(ShowFlow(table=TABLE._replace(folder=self.scripts)), {"project": str(project or self.project)}, FakeOutsideWorld(clock=FakeClock()))
 
 
 class TheLineToTypeTest(DeployInAHome):

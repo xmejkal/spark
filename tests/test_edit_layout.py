@@ -184,7 +184,8 @@ class AWriteTest(unittest.TestCase):
         self.assertEqual((code, shown["data"]["edits"][0]["kept"]), (0, True))
         from spark.core.renderers import step_command
         from spark.core.result import NextStep
-        line = step_command(NextStep(step["op"], step["argv"], step["why"]))
+        from spark.records.spark_app import TABLE
+        line = step_command(NextStep(step["op"], step["argv"], step["why"]), TABLE)
         self.assertRegex(line, r"/scripts/layout\.py --project \S+ --surface breadboard$")
 
 
@@ -825,8 +826,8 @@ class TheStandRuleTest(unittest.TestCase):
 
 class TheCatalogueTest(unittest.TestCase):
     def test_the_verb_runs_the_op_and_the_entry_builds_with_no_argument(self):
-        from spark.core import renderers
-        for op, verb in renderers.OP_VERBS.items():
+        from spark.records.spark_app import TABLE
+        for op, verb in TABLE.verbs.items():
             self.assertEqual(layout.VERBS[verb]().name, op)
         self.assertIs(operation_catalogue.CATALOGUE["edit-layout"], EditLayout)
         self.assertIs(layout_operations.OPERATIONS["edit-layout"], EditLayout)

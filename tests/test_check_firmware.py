@@ -32,7 +32,8 @@ from spark.core.result import Refusal  # noqa: E402
 from spark.core.operation import READS, RUNS, WRITES  # noqa: E402
 from spark.core.zone_time import stamp  # noqa: E402
 from spark.firmware import own_tests  # noqa: E402
-from spark.core.renderers import SCRIPTS, script_of, step_command  # noqa: E402
+from spark.core.renderers import script_path, step_command  # noqa: E402
+from spark.records.spark_app import TABLE  # noqa: E402
 from spark.firmware.firmware_check import CheckFirmware, check_step  # noqa: E402
 from spark.records.check_record import CheckRecordStore  # noqa: E402
 from spark.firmware.project_secrets import is_secret_path  # noqa: E402
@@ -461,8 +462,8 @@ class TheStepTest(unittest.TestCase):
         self.assertEqual((step.op, step.why, step.effects, step.needs_yes, bool(step.needs_person)),
                          ("check-firmware", "because", (READS, RUNS, WRITES), False, False))
         self.assertEqual(step.argv, ["--project", str((Path("some") / "project").absolute())])
-        self.assertTrue(step_command(step).split(" ")[0].endswith("check_firmware.py"), step_command(step))
-        self.assertTrue((SCRIPTS / script_of(step.op)).is_file())
+        self.assertTrue(step_command(step, TABLE).split(" ")[0].endswith("check_firmware.py"), step_command(step, TABLE))
+        self.assertTrue(script_path(step, TABLE).is_file())
 
 
 if __name__ == "__main__":

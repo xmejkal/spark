@@ -47,6 +47,7 @@ from spark.flow.show_flow import need_lines, privacy_for, read_flow, reading_of 
 from spark.records.folder_walk import MISSING  # noqa: E402
 from spark.flow import flow_codes  # noqa: E402
 from spark.core.renderers import copy_line  # noqa: E402
+from spark.records.spark_app import TABLE  # noqa: E402
 from spark.core.result import NextStep  # noqa: E402
 from spark.flow.flow_codes import LINE_TO_TYPE_LABEL, NO_LINE_TO_TYPE_SAYS  # noqa: E402
 from spark.flow.flow_codes import WIRED_BUILD_MESSAGE, WIRED_SHEET_MESSAGE, WIRED_STEP_MESSAGE  # noqa: E402
@@ -1848,7 +1849,7 @@ class TheGuideSectionTest(unittest.TestCase):
         scripts.mkdir(parents=True)
         (scripts / "look.py").write_text("")
         with mock.patch.dict(os.environ, {"HOME": str(home), "SPARK_HOME": str(home / ".local" / "share" / "spark")}):
-            line = copy_line(NextStep("look", ["--project", str(project)], "why"), home, privacy_for(project), scripts)
+            line = copy_line(NextStep("look", ["--project", str(project)], "why"), home, privacy_for(project), TABLE._replace(folder=scripts))
             now = dict(a_guide()["now"], phase="deploy", offer=None, command=line, no_command=None)
             page = FlowPage("t", [a_phase("one").to_dict()], "one", [], [], None, None, None, a_guide(now=now))
             paths = privacy_for(project, secrets=())

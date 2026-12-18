@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import layout  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
-from spark.core import renderers  # noqa: E402
+from spark.records.spark_app import TABLE  # noqa: E402
 from spark.layout.layout_edits import EditHistory  # noqa: E402
 from spark.layout.undo_redo import RedoLayoutEdit, UndoLayoutEdit  # noqa: E402
 from test_perfboard_kind import project_with_a_perfboard  # noqa: E402
@@ -48,9 +48,9 @@ class TheOperationsAreWiredTest(unittest.TestCase):
         self.assertEqual((layout.VERBS["undo"], layout.VERBS["redo"]), (UndoLayoutEdit, RedoLayoutEdit))
         for operation in (UndoLayoutEdit, RedoLayoutEdit):
             self.assertIs(operation_catalogue.CATALOGUE[operation.name], operation)
-            self.assertEqual(renderers.OP_SCRIPTS[operation.name], "layout.py")
+            self.assertEqual(TABLE.scripts[operation.name], "layout.py")
             self.assertEqual(operation.data_keys, ("scene", "edit", "changed", "tell", "written", "history", "preview", "fingerprint"))
-        self.assertEqual((renderers.OP_VERBS["undo-layout-edit"], renderers.OP_VERBS["redo-layout-edit"]), ("undo", "redo"))
+        self.assertEqual((TABLE.verbs["undo-layout-edit"], TABLE.verbs["redo-layout-edit"]), ("undo", "redo"))
         self.assertEqual(EditHistory().counts("breadboard")["undo"], 0)
 
 

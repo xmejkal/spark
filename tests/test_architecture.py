@@ -426,6 +426,39 @@ class EveryScriptRunsThroughTheCoreTest(unittest.TestCase):
         self.assertEqual(self.without_run_cli(scripts), ["fat.py"])
 
 
+class EveryScriptHandsItsTableToTheCoreTest(unittest.TestCase):
+    """#92: a CLI's text view writes each step's command from the app's script table, so each script in `scripts/*.py` builds its
+    `HelpText` from `spark.records.spark_app`, which carries the table, and a script that does not fails the test by its name. Without
+    a table, `run_cli` ends a text view that has a step in a crash line."""
+
+    @staticmethod
+    def without_table(scripts):
+        """The names of the scripts in `scripts` that call a `HelpText` that is not spark_app's with no `table=`, or call none."""
+        named = []
+        for path in sorted(scripts.glob("*.py")):
+            tree = ast.parse(path.read_text())
+            ours = {each.asname or each.name for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module == "spark.records.spark_app"
+                    for each in node.names}
+            calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+                     and (getattr(node.func, "id", None) == "HelpText" or getattr(node.func, "attr", None) == "HelpText")]
+            handed = [call for call in calls if getattr(call.func, "id", None) in ours or any(word.arg == "table" for word in call.keywords)]
+            if not handed or len(handed) != len(calls):
+                named.append(path.name)
+        return named
+
+    def test_each_script_builds_its_help_text_with_the_table(self):
+        self.assertEqual(self.without_table(ROOT / "scripts"), [])
+
+    def test_a_planted_script_with_the_core_s_help_text_or_none_is_named(self):
+        import tempfile
+        scripts = Path(tempfile.mkdtemp())
+        (scripts / "good.py").write_text("from spark.records.spark_app import HelpText\n\n\ndef main():\n    return HelpText('good.py')\n")
+        (scripts / "keyword.py").write_text("from spark.core.cli import HelpText\n\n\ndef main():\n    return HelpText('k.py', table=1)\n")
+        (scripts / "core.py").write_text("from spark.core.cli import HelpText\n\n\ndef main():\n    return HelpText('core.py')\n")
+        (scripts / "none.py").write_text("def main():\n    return 0\n")
+        self.assertEqual(self.without_table(scripts), ["core.py", "none.py"])
+
+
 class TheBenchAreaTest(unittest.TestCase):
     """W5-3a (P679, S11): the bench's modules live in `scripts/spark/bench/`, and each one imports alone."""
     BENCH = ROOT / "scripts" / "spark" / "bench"

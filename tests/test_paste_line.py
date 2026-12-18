@@ -26,6 +26,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 from spark.core.privacy import Privacy  # noqa: E402
 from spark.core.renderers import copy_line  # noqa: E402
+from spark.records.spark_app import TABLE  # noqa: E402
 from spark.core.result import NextStep  # noqa: E402
 from check_commit import PASTE_SHELLS  # noqa: E402  the gate's own list of the shells
 
@@ -64,7 +65,7 @@ class ThePastedLineRunsTest(unittest.TestCase):
         return dict(env, HOME=str(self.home))
 
     def test_each_shell_runs_the_line_as_printed_and_writes_nothing(self):
-        line = copy_line(self.step, self.home, Privacy.of(self.project, self.tmp / "store", self.home, ()), self.scripts)
+        line = copy_line(self.step, self.home, Privacy.of(self.project, self.tmp / "store", self.home, ()), TABLE._replace(folder=self.scripts))
         self.assertTrue(line and line.startswith('"$HOME"/'), line)
         for name in PASTE_SHELLS:
             with self.subTest(shell=name):
