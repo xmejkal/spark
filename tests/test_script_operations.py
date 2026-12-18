@@ -62,6 +62,8 @@ class TheSixScriptsAreOperationsTest(unittest.TestCase):
                 self.assertIs(operation_catalogue.CATALOGUE[operation.name], operation)
                 self.assertEqual(sorted(operation().run(outside=None, **values).data), sorted(operation.data_keys))
         self.assertIs(operation_catalogue.CATALOGUE[ManageTools.name], ManageTools)
+        picture = ManageTools().run(status=True, outside=None)
+        self.assertEqual(sorted(picture.data), sorted(ManageTools.data_keys))
         footprint = EmitFootprint().run("no-such-board", outside=None)
         self.assertEqual(sorted(footprint.data), sorted(EmitFootprint.data_keys))
         project = Path(tempfile.mkdtemp()) / "button-light"

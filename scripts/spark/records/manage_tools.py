@@ -49,7 +49,7 @@ class ManageTools(Operation):
                  Argument(("--dry-run",), "dry_run", bool, "with --install: print each command and run nothing"))
     effects = (READS, RUNS, WRITES)
     project_places = ()  # the project is named by `--project`, or none: the person's own file
-    data_keys = ()
+    data_keys = ("missing",)  # how many tools the picture says are missing: 0 for a choice
 
     def __init__(self, run=None):
         self.runs_as = run
@@ -67,7 +67,7 @@ class ManageTools(Operation):
         except CodedMessageError as problem:  # a ToolError, or the store's refusal under choose's lock (P1817)
             return self.stopped(problem)
         found = [Finding.of(COULD_NOT_RUN, None, records_codes.TOOL_MISSING, "%d tool(s) are missing" % missing)] if missing else []
-        return OperationResult(None, found, lines=lines)
+        return OperationResult({"missing": missing}, found, lines=lines)
 
     @staticmethod
     def stopped(problem):

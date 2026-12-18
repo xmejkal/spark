@@ -67,7 +67,7 @@ How to read this page:
 ### records
 
 - `op:manage-tools`
-  - Effects: writes. Data keys: none.
+  - Effects: writes. Data keys: missing.
   - Summary: The tools spark depends on: what is here, what is missing, and the choices: what /spark:setup runs.
 
 ### idea
