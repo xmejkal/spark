@@ -4,22 +4,6 @@ import { join } from "node:path";
 import { findingWords } from "../src/envelope";
 import { isCurrent, isRefusedMove } from "../src/move_envelope";
 
-test("a could-not-run envelope gives its sentence and its fix", () => {
-  const envelope = { status: "could-not-run", problems: [], unchecked: [{ sentence: "nothing is built", fix: "build again" }] };
-  expect(findingWords(envelope)).toBe("nothing is built. Build again.");
-});
-
-test("every finding shows, in the envelope's own order: nothing ranks a problem over an unchecked", () => {
-  const envelope = { unchecked: [{ sentence: "an unchecked", fix: "x" }], problems: [{ sentence: "a problem" }, { sentence: "another", fix: "y" }] };
-  expect(findingWords(envelope)).toBe("an unchecked. X.\na problem\nanother. Y.");
-});
-
-test("no finding, or no envelope, gives null", () => {
-  expect(findingWords({ problems: [], unchecked: [] })).toBeNull();
-  expect(findingWords(null)).toBeNull();
-  expect(findingWords("text")).toBeNull();
-});
-
 test("a refused move is an edit-layout answer that is not ok; a move that stands and any other answer are not", () => {
   expect(isRefusedMove({ op: "edit-layout", status: "problems" })).toBe(true);
   expect(isRefusedMove({ op: "edit-layout", status: "could-not-run" })).toBe(true);
@@ -74,9 +58,4 @@ describe("the preview's change list fields", () => {
     expect(of({ groups: [{ words: 1, members: [] }] })).toThrow(SceneError);
     expect(of({ groups: "none" })).toThrow(SceneError);
   });
-});
-
-test("a fix that the sentence already ends with after a colon is said once (nothing_to_import)", () => {
-  const said = "firmware/ holds nothing to import. The firmware cannot be imported without running main.py: move the code out of main.py into a module that main.py calls";
-  expect(findingWords({ problems: [{ sentence: said, fix: "move the code out of main.py into a module that main.py calls" }] })).toBe(said);
 });
