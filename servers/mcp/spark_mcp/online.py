@@ -277,7 +277,8 @@ class OnlineStopper:
         if data is None:
             print("nothing online", file=out)
             return 0
-        self.state.write(dict(data, stopping=True))
+        with contextlib.suppress(OSError, ValueError):  # no mark, such as in a git work tree: the tunnel closes in every case
+            self.state.write(dict(data, stopping=True))
         known = data.get("tunnel") in self.tunnels
         closed = known and self.tunnels[data["tunnel"]](data.get("record")).stop()
         if not self.alive(data):
@@ -351,7 +352,11 @@ class OnlineService:
         opened = False
         try:
             me = {"command": command_of(os.getpid(), self.runner), "pid": os.getpid(), "tunnel": self.tunnel.name}
-            self.state.write(dict(me, record={"local": local}))  # so that --online-stop finds a tunnel that a crash in the start left on
+            try:
+                self.state.write(dict(me, record={"local": local}))  # so that --online-stop finds a tunnel that a crash in the start left on
+            except ValueError as refused:  # the store is inside a git work tree: nothing is opened yet
+                print(refused, file=out)
+                return 1
             public = self.tunnel.start(settings.host, settings.port)
             opened = True
             secret = kept_secret_path(self.path_keeper) if self.path_keeper else None

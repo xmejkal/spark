@@ -1,5 +1,5 @@
 {
-  "commit": "36d70edaa11bfe298c4823387eec35c4827dea74",
+  "commit": "76ef75b16324c4c8b2e2ce9a571e6e7e510f66bc",
   "renames": {
     "platform_base.core": "spark.core",
     "platform_base.server": "spark_mcp"
@@ -40,8 +40,8 @@
     "scripts/spark/core/view_reporter.py": "700a273b0b9dd5323a6b118a4c2d6f7e24ecc0aecbf536f11be1a32a872d8eb2",
     "scripts/spark/core/zone_time.py": "ec0210dfe5d43b1f31899679b04b387cccca4e491185b48913396f6025065541",
     "servers/mcp/spark_mcp/authenticator.py": "42533f276de2f2b05f908a3fc7ec76cf74fcbb36bd6da2013fc5472f3bdd5d51",
-    "servers/mcp/spark_mcp/token_store.py": "208757b4e42f70342e44f086d6f591b62c0751928839015087837d1291157b24",
-    "servers/mcp/spark_mcp/online.py": "781b80e6071ccf15ab7f12d4b65e1ff6e890c7c7d4a354af2951bec3b422cb8e",
+    "servers/mcp/spark_mcp/token_store.py": "acdbf83e2d2e3401d6cd6a0b610c3b6110ccda59f03b47b77de97d388d9311ec",
+    "servers/mcp/spark_mcp/online.py": "e1814fec8bbb7a29e45d6963220c132583daea0907417649d79bc8523c509f25",
     "servers/mcp/spark_mcp/token_commands.py": "7207589d8c4a65ff3b945d9d8797fd10099acc1aad3a707655153a7a0a9f91e7",
     "servers/mcp/spark_mcp/http_settings.py": "448a7de8d4de26a9590b05f5d857acf5424143a01385066340d4c7d28a5d0e04",
     "screens/src/mcp_app_bridge.ts": "062f275cf361c7af5f3c9b5170d651cb478cc7c85b5f627820aceaf0cf7acef8",
