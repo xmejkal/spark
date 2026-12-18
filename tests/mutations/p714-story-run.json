@@ -2,14 +2,14 @@
  {
   "file": "tools/story_tests.py",
   "name": "the core is treated as any module",
-  "find": "if name.startswith(CORE_FOLDER) or PurePosixPath(name).name == PACKAGE_FILE:",
+  "find": "if name.startswith((CORE_FOLDER, BASE_FOLDER)) or PurePosixPath(name).name == PACKAGE_FILE:",
   "replace": "if PurePosixPath(name).name == PACKAGE_FILE:"
  },
  {
   "file": "tools/story_tests.py",
   "name": "a package file is treated as any module",
-  "find": "if name.startswith(CORE_FOLDER) or PurePosixPath(name).name == PACKAGE_FILE:",
-  "replace": "if name.startswith(CORE_FOLDER):"
+  "find": "if name.startswith((CORE_FOLDER, BASE_FOLDER)) or PurePosixPath(name).name == PACKAGE_FILE:",
+  "replace": "if name.startswith((CORE_FOLDER, BASE_FOLDER)):"
  },
  {
   "file": "tools/story_tests.py",
@@ -142,5 +142,11 @@
   "name": "a module that cannot compile leaves the line with no reason",
   "find": "suite_said or last_line_said",
   "replace": "suite_said"
+ },
+ {
+  "file": "tools/story_tests.py",
+  "name": "a copy of the platform is treated as any module",
+  "find": "if name.startswith((CORE_FOLDER, BASE_FOLDER)) or PurePosixPath(name).name == PACKAGE_FILE:",
+  "replace": "if name.startswith(CORE_FOLDER) or PurePosixPath(name).name == PACKAGE_FILE:"
  }
 ]
