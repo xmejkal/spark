@@ -1300,8 +1300,11 @@ class TheCheckListItselfTest(unittest.TestCase):
         #   check_codes — the leaf of the checks' refusal codes (P693): a table, not a check.
         #   physics_board — the netlist that `physics_check` reads (P708): a Value, not a check.
         #   check_design, checks_operations — check_all as an Operation on the core and its table (P804): the runner's frontend.
+        #   bom_operation, footprints_operation, physics_operation, vendor_pins_operation, lone_check — the four checks that run alone as
+        #   Operations on the core (P2064) and what they share: each is its script's frontend, and the runner calls the library check itself.
         # `check_spine` (it BUILDS a design) and `check_commit` (it measures a commit) are not in the area.
-        NOT_A_CHECK = {"__init__", "check", "check_codes", "checked_folder", "check_design", "checks_operations", "physics_board"}
+        NOT_A_CHECK = {"__init__", "check", "check_codes", "checked_folder", "check_design", "checks_operations", "physics_board",
+                       "bom_operation", "footprints_operation", "physics_operation", "vendor_pins_operation", "lone_check"}
         on_disk = {path.stem for path in (ROOT / "scripts" / "spark" / "checks").glob("*.py")} - NOT_A_CHECK
 
         wired = set()

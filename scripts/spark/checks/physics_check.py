@@ -32,7 +32,6 @@ import json
 import math
 from pathlib import Path
 
-from spark.design import built_circuit
 from spark.design import copper
 from spark.design import fab
 from spark.design.power_rails import GROUND_NETS
@@ -42,6 +41,7 @@ from spark.checks import rules_check
 from spark.checks.build_check import package_of, PACKAGE_POWER_W, PROBLEM
 from spark.core.outcomes import COULD_NOT_RUN, status_of
 from spark.core.result import Refusal
+from spark.core.text_guards import printable
 from spark.checks.physics_board import Board
 
 # `package_of` (`res0603` -> `0603`) is build_check's one copy: a table keyed on the bare size matched nothing (A7).
@@ -555,9 +555,7 @@ def rules_or_reason(circuit_path, rules_path):
     """`(rules, None)`, or `(None, the Refusal that says why nothing can run)`: a file that is missing, or rules that
     fab.read_rules refuses."""
     if not circuit_path.is_file():
-        return None, Refusal("no built design at %s" % circuit_path, check_codes.NO_CIRCUIT)
-    if stale := built_circuit.build_refusal(circuit_path):  # shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands
-        return None, stale
+        return None, Refusal("no built design at %s" % printable(circuit_path), check_codes.NO_CIRCUIT)
     if not rules_path.is_file():
         return None, Refusal("no rules at %s" % rules_path, check_codes.NO_RULES_FILE)
     try:
@@ -566,15 +564,20 @@ def rules_or_reason(circuit_path, rules_path):
         return None, Refusal(str(refused), check_codes.RULES_REFUSED)
 
 
+def refused_run(reason):
+    """The dict `check_physics.py --json` prints for a refusal: `tool`, `status` could-not-run and the `reason`."""
+    return {"tool": "check_physics", "status": COULD_NOT_RUN, "reason": reason}
+
+
 def run_on_files(circuit_path, rules_path=None):
-    """The dict `check_physics.py --json` prints, for a built netlist and a rules file: a refusal (`tool`, `status`
-    could-not-run, `reason`) when one is missing or refused, else `tool`, `status`, `design` and `findings`. `rules_path`
-    None is the project's `.spark/rules.json`, three folders up from the netlist. Reads the two files; writes nothing."""
+    """The dict `check_physics.py --json` prints, for a built netlist and a rules file: a refusal (`refused_run`) when one is
+    missing or refused, else `tool`, `status`, `design` and `findings`. `rules_path` None is the project's `.spark/rules.json`,
+    three folders up from the netlist. Reads the two files; writes nothing. A stale build is the Operation's to refuse."""
     circuit_path = Path(circuit_path)
     rules_path = Path(rules_path or circuit_path.parent.parent.parent / ".spark/rules.json")
     rules, reason = rules_or_reason(circuit_path, rules_path)
     if reason:
-        return {"tool": "check_physics", "status": COULD_NOT_RUN, "reason": reason}
+        return refused_run(reason)
 
     findings = run(json.loads(circuit_path.read_text()), rules)
     problems = [f for f in findings if f.severity == PROBLEM]

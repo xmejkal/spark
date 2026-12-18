@@ -216,6 +216,18 @@ How to read this page:
 - `op:check-design`
   - Effects: writes. Data keys: tool, status, unmeasured, resolved, results, project, verdict_on_page, written, not_written.
   - Summary: Run every deterministic check and answer once.
+- `op:check-bom`
+  - Effects: none, it only reads. Data keys: checked.
+  - Summary: Check that a fab package orders the parts the schematic specifies.
+- `op:check-footprints`
+  - Effects: none, it only reads. Data keys: tool, status, findings.
+  - Summary: Check that a board can actually be built and populated.
+- `op:check-physics`
+  - Effects: none, it only reads. Data keys: tool, status, design, findings.
+  - Summary: Check a built board against physics rather than against itself.
+- `op:check-vendor-pins`
+  - Effects: writes. Data keys: boards.
+  - Summary: Compare a board definition against the vendor's own pin header: the Arduino core's pins_arduino.h for the variant its vendor.arduino_variant names.
 
 ### layout
 

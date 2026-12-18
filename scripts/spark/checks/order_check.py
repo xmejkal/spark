@@ -43,7 +43,7 @@ from pathlib import Path
 
 from spark.checks import check_codes
 from spark.core.result import Refusal
-from spark.design import built_circuit
+from spark.core.text_guards import printable
 
 BOM_NAME = "bom.csv"
 
@@ -77,7 +77,7 @@ def read_bom(package: Path):
 def order_rows(package: Path):
     """Value: (the rows of the package's bom.csv, None), or (None, the Refusal that says why there are none)."""
     if not package.is_file():
-        return None, Refusal("no fab package at %s — export it first" % package, check_codes.NO_PACKAGE)
+        return None, Refusal("no fab package at %s — export it first" % printable(package), check_codes.NO_PACKAGE)
     try:
         return read_bom(package), None
     except PackageError as unreadable:
@@ -85,19 +85,16 @@ def order_rows(package: Path):
 
 
 def order_rows_after(circuit, package: Path):
-    """`order_rows`, but (None, the Refusal of a stale build) first when `circuit` (a path, or None) is one (P2120).
-    shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands."""
-    if circuit and (stale := built_circuit.build_refusal(circuit)):
-        return None, stale
+    """`order_rows`, but (None, the Refusal) first when `circuit` (a path, or None) is no readable list of circuit elements."""
     if circuit:  # P117: check_design_warnings raised on a circuit it could not read, after the package was read
         try:
             elements = json.loads(Path(circuit).read_text())
         except OSError:
-            return None, Refusal("no circuit at %s, so the design's own fab warnings cannot be read" % circuit, check_codes.NO_CIRCUIT)
+            return None, Refusal("no circuit at %s, so the design's own fab warnings cannot be read" % printable(circuit), check_codes.NO_CIRCUIT)
         except ValueError as broken:
-            return None, Refusal("%s is not valid JSON: %s" % (circuit, broken), check_codes.CIRCUIT_NOT_JSON)
+            return None, Refusal("%s is not valid JSON: %s" % (printable(circuit), broken), check_codes.CIRCUIT_NOT_JSON)
         if not isinstance(elements, list):
-            return None, Refusal("%s holds no list of circuit elements" % circuit, check_codes.CIRCUIT_NOT_JSON)
+            return None, Refusal("%s holds no list of circuit elements" % printable(circuit), check_codes.CIRCUIT_NOT_JSON)
     return order_rows(package)
 # --- end MVP ---
 
