@@ -66,7 +66,7 @@ The converter's own [ARCHITECTURE.md](../../tools/circuit-to-wokwi/ARCHITECTURE.
 ## The scripts
 
 Each one is described in its own words, the first line of its docstring. Most checks and chain scripts take `--json`.
-[The JSON guide for AI agents](agents/json.md#which-scripts-take---json) lists which do and which do not; `check_bom.py` and `emit_board.py` do
+[The JSON guide for AI agents](agents/json.md#which-scripts-take---json) lists which do and which do not; `breadboard.py` and `tools.py` do
 not.
 
 ### The one command for checks

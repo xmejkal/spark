@@ -36,10 +36,10 @@
   "replace": "    return \"\""
  },
  {
-  "file": "scripts/check_vendor_pins.py",
+  "file": "scripts/spark/checks/vendor_pins_operation.py",
   "name": "the could-not-run line stops saying which file it wrote (P179, council TL-2a)",
-  "find": "print(\"  %-24s could not run: %s%s\" % (result[\"board\"], result[\"reason\"], wrote_note(result)))",
-  "replace": "print(\"  %-24s could not run: %s%s\" % (result[\"board\"], result[\"reason\"], \"\"))"
+  "find": "lines.append(\"  %-24s could not run: %s%s\" % (result[\"board\"], result[\"reason\"], wrote_note(result)))",
+  "replace": "lines.append(\"  %-24s could not run: %s%s\" % (result[\"board\"], result[\"reason\"], \"\"))"
  },
  {
   "file": "scripts/spark/checks/vendor_pins_check.py",

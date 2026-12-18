@@ -25,7 +25,7 @@ from spark.layout.surface_kind import SurfaceRef
 from spark.records import record_kind, records_codes, store
 from spark.records.answer_operation import ANSWER_ARGUMENTS, PAGE_FIX, STALE_SENTENCE
 from spark.records.check_record import inputs_fingerprint, stale_refusal
-from spark.records.paths_privacy import paths_privacy
+from spark.records import spark_store
 from spark.sourcing import part_records
 
 # --- MVP ---
@@ -92,7 +92,7 @@ fingerprint (a dry run's, else null) and svg (with --dry-run --svg, the picture 
                  COMMON_ARGUMENTS["json"])
     effects = (READS, WRITES)
     data_keys = ("surface", "name", "tell", "written", "fingerprint", "svg")
-    privacy_for = staticmethod(paths_privacy)
+    privacy_for = staticmethod(spark_store.privacy_for)
 
     def effects_of(self, values):
         return (READS,) if values.get("dry_run") else (READS, WRITES)

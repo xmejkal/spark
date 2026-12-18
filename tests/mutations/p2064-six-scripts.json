@@ -1,0 +1,8 @@
+[
+ {"file": "scripts/spark/sourcing/show_run_cost.py", "name": "a transcript that is no file is not said so", "find": "if transcript is None or not transcript.is_file():", "replace": "if False:"},
+ {"file": "scripts/spark/design/emit_footprint_operation.py", "name": "under --json the sentence is also a line on stderr", "find": "        if as_document:\n            return OperationResult(document, found, lines=[json.dumps(document)])", "replace": "        if as_document:\n            return OperationResult(document, found, lines=[json.dumps(document)], diagnostics=[message])"},
+ {"file": "scripts/spark/design/emit_footprint_operation.py", "name": "a footprint that was asked for stdout is written to a file nobody named", "find": "        if not out:\n            return OperationResult(None, lines=", "replace": "        if False:\n            return OperationResult(None, lines="},
+ {"file": "scripts/spark/records/manage_tools.py", "name": "a run of tools with no mode does not refuse", "find": "        if not asked:", "replace": "        if False:"},
+ {"file": "scripts/spark/checks/compare_operation.py", "name": "a refusal of the rules is no could-not-run Finding", "find": "found = [refused(result[\"reason\"])] if \"reason\" in result else [", "replace": "found = [] if \"reason\" in result else ["},
+ {"file": "scripts/spark/breadboard/sheet_operation.py", "name": "the answer names no sheet", "find": "{\"sheet\": str(written.sheet)}", "replace": "{\"sheet\": None}"}
+]

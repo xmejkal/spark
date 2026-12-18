@@ -102,7 +102,7 @@ class TheOperationCatalogueTest(unittest.TestCase):
     def test_every_table_s_operations_are_in_the_catalogue_once(self):
         tables = operation_catalogue.TABLES
         self.assertEqual([package for package, _ in tables],
-                         ["idea", "sourcing", "sourcing.research", "design", "build", "checks", "layout", "firmware", "bench", "flow", "feedback"])
+                         ["records", "idea", "sourcing", "sourcing.research", "design", "build", "checks", "layout", "breadboard", "firmware", "bench", "flow", "feedback"])
         for package, table in tables:
             for op, cls in table.items():
                 self.assertIs(operation_catalogue.CATALOGUE.get(op), cls, (package, op))
@@ -335,6 +335,7 @@ class TheRunnerRoundTripTest(unittest.TestCase):
         from spark.core.cli import HelpText, _argv_of, run_cli
         from spark.core.events import TerminalReporter
         from spark.core.operation import JSON_DEST, READS, own_argument
+        from spark.core.renderers import JsonDocument
         reads = [op for op, entry in operation_catalogue.CATALOGUE.items() if set(entry.effects) == {READS}]
         project, crashed = Path(tempfile.mkdtemp()), []
         for op in reads:
@@ -351,9 +352,13 @@ class TheRunnerRoundTripTest(unittest.TestCase):
                                      RunPolicy(), "spark-test")
             answer = runner.run(op, {key: as_json(value) for key, value in values.items()})
             printed = json.loads(out.getvalue())
-            printed = dict(printed, **{key: [] for key in ("notes", "assumptions") if key not in printed})
+            document = issubclass(operation.json_renderer, JsonDocument)  # its --json prints only its data (P2064, the PO 2026-12-18)
+            printed = printed if document else dict(printed, **{key: [] for key in ("notes", "assumptions") if key not in printed})
             with self.subTest(op=op):
-                self.assertEqual(dict(answer.envelope, tool=None), dict(printed, tool=None))
+                if document:
+                    self.assertEqual(answer.envelope["data"], printed)
+                else:
+                    self.assertEqual(dict(answer.envelope, tool=None), dict(printed, tool=None))
                 self.assertEqual(err.getvalue(), events.getvalue() + "".join(line + "\n" for line in answer.diagnostics))
             if "crash" in [item["code"] for item in answer.envelope["unchecked"]]:
                 crashed.append(op)

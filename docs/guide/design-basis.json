@@ -183,6 +183,19 @@
    "tell": "Look at this project's board with me."
   },
   {
+   "key": "op:manage-tools",
+   "op": "manage-tools",
+   "area": "records",
+   "summary": "The tools spark depends on: what is here, what is missing, and the choices: what /spark:setup runs.",
+   "effects": [
+    "writes"
+   ],
+   "data_keys": [
+    "missing"
+   ],
+   "network": false
+  },
+  {
    "key": "op:needs-drop",
    "op": "needs-drop",
    "area": "idea",
@@ -616,6 +629,22 @@
    "network": false
   },
   {
+   "key": "op:show-run-cost",
+   "op": "show-run-cost",
+   "area": "sourcing",
+   "summary": "What one run cost, read from its transcript (a research agent's, for instance).",
+   "effects": [],
+   "data_keys": [
+    "requests",
+    "by_tool",
+    "runs",
+    "documents",
+    "tokens",
+    "minutes"
+   ],
+   "network": false
+  },
+  {
    "key": "op:research-part",
    "op": "research-part",
    "area": "sourcing.research",
@@ -832,6 +861,32 @@
    "network": false
   },
   {
+   "key": "op:emit-board",
+   "op": "emit-board",
+   "area": "design",
+   "summary": "Turn a module list and a pin map into a board file.",
+   "effects": [],
+   "data_keys": [
+    "board_file"
+   ],
+   "network": false
+  },
+  {
+   "key": "op:emit-footprint",
+   "op": "emit-footprint",
+   "area": "design",
+   "summary": "Turn a board definition into the footprint module its generated design imports.",
+   "effects": [
+    "writes"
+   ],
+   "data_keys": [
+    "check",
+    "status",
+    "message"
+   ],
+   "network": false
+  },
+  {
    "key": "op:build-board",
    "op": "build-board",
    "area": "build",
@@ -880,6 +935,72 @@
     "verdict_on_page",
     "written",
     "not_written"
+   ],
+   "network": false
+  },
+  {
+   "key": "op:check-bom",
+   "op": "check-bom",
+   "area": "checks",
+   "summary": "Check that a fab package orders the parts the schematic specifies.",
+   "effects": [],
+   "data_keys": [
+    "checked"
+   ],
+   "network": false
+  },
+  {
+   "key": "op:check-footprints",
+   "op": "check-footprints",
+   "area": "checks",
+   "summary": "Check that a board can actually be built and populated.",
+   "effects": [],
+   "data_keys": [
+    "tool",
+    "status",
+    "findings"
+   ],
+   "network": false
+  },
+  {
+   "key": "op:check-physics",
+   "op": "check-physics",
+   "area": "checks",
+   "summary": "Check a built board against physics rather than against itself.",
+   "effects": [],
+   "data_keys": [
+    "tool",
+    "status",
+    "design",
+    "findings"
+   ],
+   "network": false
+  },
+  {
+   "key": "op:check-vendor-pins",
+   "op": "check-vendor-pins",
+   "area": "checks",
+   "summary": "Compare a board definition against the vendor's own pin header: the Arduino core's pins_arduino.h for the variant its vendor.arduino_variant names.",
+   "effects": [
+    "writes"
+   ],
+   "data_keys": [
+    "boards"
+   ],
+   "network": false
+  },
+  {
+   "key": "op:compare-design",
+   "op": "compare-design",
+   "area": "checks",
+   "summary": "Compare written rules against the design that was built.",
+   "effects": [],
+   "data_keys": [
+    "tool",
+    "status",
+    "design",
+    "checked",
+    "problems"
    ],
    "network": false
   },
@@ -987,6 +1108,19 @@
     "history",
     "preview",
     "fingerprint"
+   ],
+   "network": false
+  },
+  {
+   "key": "op:write-breadboard-sheet",
+   "op": "write-breadboard-sheet",
+   "area": "breadboard",
+   "summary": "The breadboard sheet: from the board that was built, what to put on a breadboard and how to wire it.",
+   "effects": [
+    "writes"
+   ],
+   "data_keys": [
+    "sheet"
    ],
    "network": false
   },

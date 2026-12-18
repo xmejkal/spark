@@ -90,10 +90,10 @@
   "replace": "layout, default = fresh, None"
  },
  {
-  "file": "scripts/breadboard.py",
+  "file": "scripts/spark/breadboard/sheet_operation.py",
   "name": "the command does not print what it did not keep",
-  "find": "        print(\"not kept: %s\" % named.line, file=sys.stderr)",
-  "replace": "        pass"
+  "find": "said += [\"not kept: %s\" % named.line for named in written.not_kept]",
+  "replace": "pass"
  },
  {
   "file": "scripts/spark/breadboard/drawing.py",

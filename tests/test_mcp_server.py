@@ -61,7 +61,8 @@ from spark_mcp.http_settings import LOOPBACK  # noqa: E402
 from spark_mcp.start_rules import StartSettings  # noqa: E402
 from spark_mcp import CHECKOUT, policy  # noqa: E402
 from spark_mcp.policy import KNOWN_NAMES_FIX, NO_PROJECT_FIX, NO_PROJECT_SENTENCE, OTHER_PROJECT_SENTENCE  # noqa: E402
-from spark_mcp.tools import hints_of, visibility_of  # noqa: E402
+from spark_mcp.hints import hints_of  # noqa: E402
+from spark_mcp.tools import visibility_of  # noqa: E402
 from spark.layout.add_surface import AddSurface  # noqa: E402
 from spark.layout.undo_redo import RedoLayoutEdit, UndoLayoutEdit  # noqa: E402
 from spark.layout.edit_layout import EditLayout  # noqa: E402

@@ -20,7 +20,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import golden_bench  # noqa: E402
 import tools  # noqa: E402
 from spark.records import tool_choices  # noqa: E402
-from spark.records import setup_report, tool_finder  # noqa: E402
+from spark.records import manage_tools, setup_report, tool_finder  # noqa: E402
 from flat_message import NASTY  # noqa: E402
 
 DEFAULTS = {
@@ -37,14 +37,14 @@ def layer(data):
     return path
 
 
-#: The library's names that the CLI `tools.py` imports by name and `main` reads: a test that runs `main` patches each in
+#: The library's names that the Operation `manage_tools` imports by name and `main` reads: a test that runs `main` patches each in
 #: both modules, where each looks it up (P719).
 CLI_READS = ("PERSONAL", "DOWNLOADS")
 
 
 def patch_where_looked_up(test, name, value):
-    """Patch `name` in the library, and in the CLI too when `main` reads it, until the test ends."""
-    for module in (tool_finder, tools) if name in CLI_READS else (tool_finder,):
+    """Patch `name` in the library, and in the Operation too when `main` reads it, until the test ends."""
+    for module in (tool_finder, manage_tools) if name in CLI_READS else (tool_finder,):
         patcher = mock.patch.object(module, name, value)
         patcher.start()
         test.addCleanup(patcher.stop)

@@ -18,7 +18,7 @@ from spark.layout.layout_codes import FINISHED_WORDS, turn_words
 from spark.layout.layout_edits import read_layout_edits, scene_edits, scene_join_edits
 from spark.layout.scene_fingerprint import SceneFingerprint
 from spark.records.brief import Brief
-from spark.records.paths_privacy import paths_privacy
+from spark.records import spark_store
 
 # --- MVP ---
 #: The values of --holes: only the holes a pin or a join takes, or every hole of the surface, the holes under a body
@@ -160,7 +160,7 @@ has its body, its pads a1 to z36, its two rails, each trail dashed and grey and 
                  COMMON_ARGUMENTS["json"])
     effects = (READS,)
     data_keys = tuple(surface_kind.SCENE_SCHEMA["properties"])
-    privacy_for = staticmethod(paths_privacy)
+    privacy_for = staticmethod(spark_store.privacy_for)
 
     def __init__(self, kind_for=None):
         self.kind_for = kind_for or kind_for_module.kind_for

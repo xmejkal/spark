@@ -394,6 +394,38 @@ class PlantedBreachesTest(unittest.TestCase):
                          [measure.Drift("V1:scripts/x.py:OneError", "entry-gone", None, 2)])
 
 
+class EveryScriptRunsThroughTheCoreTest(unittest.TestCase):
+    """P2064 (#2927): each script in `scripts/*.py` is a frontend of the core, so it calls `run_cli`, and a script that does not fails the
+    test by its name."""
+    #: A script that is no frontend of the core, by name, with its reason. None is.
+    NOT_THROUGH_THE_CORE = {}
+
+    @classmethod
+    def without_run_cli(cls, scripts):
+        """The names of the scripts in `scripts` whose `main` reaches no `run_cli`, itself or through a function of the script, but those the table excuses."""
+        def calls_it(path):
+            calls = {each.name: {node.func.id for node in ast.walk(each) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)}
+                     for each in ast.parse(path.read_text()).body if isinstance(each, ast.FunctionDef)}
+            reached, waiting = set(), ["main"]
+            while waiting:
+                name = waiting.pop()
+                if name not in reached:
+                    reached.add(name)
+                    waiting += calls.get(name, ())
+            return "run_cli" in reached
+        return sorted(path.name for path in scripts.glob("*.py") if path.name not in cls.NOT_THROUGH_THE_CORE and not calls_it(path))
+
+    def test_each_script_calls_run_cli(self):
+        self.assertEqual(self.without_run_cli(ROOT / "scripts"), [])
+
+    def test_a_planted_script_that_parses_and_prints_itself_is_named(self):
+        import tempfile
+        scripts = Path(tempfile.mkdtemp())
+        (scripts / "thin.py").write_text("def main():\n    return run_cli(None, None)\n")
+        (scripts / "fat.py").write_text("import argparse\n\n\ndef main():\n    return argparse.ArgumentParser().parse_args()\n\n\ndef unused():\n    return run_cli(None, None)\n")
+        self.assertEqual(self.without_run_cli(scripts), ["fat.py"])
+
+
 class TheBenchAreaTest(unittest.TestCase):
     """W5-3a (P679, S11): the bench's modules live in `scripts/spark/bench/`, and each one imports alone."""
     BENCH = ROOT / "scripts" / "spark" / "bench"
@@ -472,8 +504,8 @@ class TheBreadboardAreaTest(unittest.TestCase):
     #: `feature_measure` and `features_picture` in P956, `spacing`, `wire_routing` and `part_captions` in P953, `board_marks`, `wire_pills`, `breadboard_scene` and `label_measure` in P969,
     #: `pixels` and `wokwi_diagram` in P1357, `planned_layout`, `breadboard_kind` and `breadboard_json_scene` in P1237, `svg_part` in P1359 S2, `part_footprint`
     #: and `place_rules` in P1237 L2, `kept_edits` in L3, `family_drawings` in P1467 F1, `part_bodies` in P2037.
-    MODULES = ["before_power", "bench_changes", "board_marks", "breadboard_codes", "breadboard_json_scene", "breadboard_kind", "breadboard_scene", "drawing", "drawing_catalog", "drawing_match", "family_drawings", "feature_check",
-               "feature_measure", "features_picture", "kept_edits", "kept_moves", "label_measure", "part_bodies", "part_captions", "part_footprint", "part_pictures", "part_shape", "picture_check", "picture_makers", "picture_transform", "pixels", "place_rules", "planned_layout", "rails", "sheet", "spacing",
+    MODULES = ["before_power", "bench_changes", "board_marks", "breadboard_codes", "breadboard_json_scene", "breadboard_kind", "breadboard_operations", "breadboard_scene", "drawing", "drawing_catalog", "drawing_match", "family_drawings", "feature_check",
+               "feature_measure", "features_picture", "kept_edits", "kept_moves", "label_measure", "part_bodies", "part_captions", "part_footprint", "part_pictures", "part_shape", "picture_check", "picture_makers", "picture_transform", "pixels", "place_rules", "planned_layout", "rails", "sheet", "sheet_operation", "spacing",
                "svg_diagram", "svg_part", "tabbed_page", "wire_pills", "wire_routing", "wiring_steps", "wokwi_diagram"]
 
     def test_scripts_holds_the_cli_and_no_breadboard_library_module(self):
@@ -501,7 +533,7 @@ class TheChecksAreaTest(unittest.TestCase):
     P1208), and each CLI defines `main` only."""
     CHECKS = ROOT / "scripts" / "spark" / "checks"
     #: The modules of the area, by the names of its page (`areas/checks.md`).
-    MODULES = ["build_check", "check", "check_codes", "check_design", "checked_folder", "checks_operations", "order_check", "physics_board", "physics_check", "rules_check", "vendor_pins_check"]
+    MODULES = ["bom_operation", "build_check", "check", "check_codes", "check_design", "checked_folder", "checks_operations", "compare_operation", "footprints_operation", "lone_check", "order_check", "physics_board", "physics_check", "physics_operation", "rules_check", "vendor_pins_check", "vendor_pins_operation"]
     CLIS = ["check_all.py", "check_bom.py", "check_footprints.py", "check_physics.py", "check_vendor_pins.py",
             "compare_design.py"]
 
@@ -530,7 +562,7 @@ class TheChecksAreaTest(unittest.TestCase):
         code = ("from spark.core.operation import Operation; from spark.checks import checks_operations as c; "
                 "print(sorted(c.OPERATIONS)); print([op for op, cls in c.OPERATIONS.items() if cls.name != op or not issubclass(cls, Operation)])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-        self.assertEqual(run.stdout.split("\n")[:2], ["['check-design']", "[]"], run.stderr)
+        self.assertEqual(run.stdout.split("\n")[:2], ["['check-bom', 'check-design', 'check-footprints', 'check-physics', 'check-vendor-pins', 'compare-design']", "[]"], run.stderr)
 # --- end MVP ---
 
 
@@ -541,13 +573,13 @@ class TheDesignAreaTest(unittest.TestCase):
     `scripts/` keeps the three CLIs."""
     DESIGN = ROOT / "scripts" / "spark" / "design"
     #: The modules of the area so far, by the names of its page (`areas/design.md`).
-    MODULES = ["audit_records", "board_components", "board_emitter", "board_sections", "built_circuit", "circuit_ends", "copper", "design_codes", "design_operations", "entry_origin", "fab",
+    MODULES = ["audit_records", "board_components", "board_emitter", "board_sections", "built_circuit", "circuit_ends", "copper", "design_codes", "design_operations", "emit_board_operation", "emit_footprint_operation", "entry_origin", "fab",
                "find_offers", "footprint_emitter", "list_boards", "list_needs", "loader", "match_needs", "need_requirements",
                "needs", "needs_basis", "netlist", "owned_pick", "pad_order", "pick_parts", "pin_assigner", "pin_assignment", "power_rails", "restricted_pins", "set_needs", "show_offer", "show_shopping_list", "tally_cost",
                "to_get", "write_requirements"]
     #: Each CLI's own top-level functions: `main` and what only it uses to print. A library function back in a CLI, under
     #: any name, fails the check.
-    CLIS = {"assign_pins.py": ["main"], "emit_board.py": ["main"], "emit_footprint.py": ["_report", "main"]}
+    CLIS = {"assign_pins.py": ["main"], "emit_board.py": ["main"], "emit_footprint.py": ["main"]}
 
     def test_scripts_holds_the_cli_and_no_design_library_module(self):
         self.assertEqual(sorted(path.stem for path in self.DESIGN.glob("*.py") if path.name != "__init__.py"), self.MODULES)
@@ -582,7 +614,7 @@ class TheDesignAreaTest(unittest.TestCase):
         code = ("from spark.core.operation import Operation; from spark.design import design_operations as d; "
                 "print(sorted(d.OPERATIONS)); print([op for op, cls in d.OPERATIONS.items() if cls.name != op or not issubclass(cls, Operation)])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-        self.assertEqual(run.stdout.split("\n")[:2], ["['assign-pins', 'audit', 'list-boards', 'match', 'need', 'needs', 'needs-set', 'offer', 'pick', 'requirements', 'shopping-list', 'tally']", "[]"], run.stderr)
+        self.assertEqual(run.stdout.split("\n")[:2], ["['assign-pins', 'audit', 'emit-board', 'emit-footprint', 'list-boards', 'match', 'need', 'needs', 'needs-set', 'offer', 'pick', 'requirements', 'shopping-list', 'tally']", "[]"], run.stderr)
 # --- end MVP ---
 
 
@@ -645,13 +677,13 @@ class TheRecordsAreaTest(unittest.TestCase):
     RECORDS = ROOT / "scripts" / "spark" / "records"
     #: The modules of the area so far, by the names of its page (`areas/records.md`).
     MODULES = ["answer_operation", "board_pads", "board_records", "board_rules", "brief", "check_record", "chip_table", "deploy_record_store", "fact_needs", "folder_walk", "kept_document", "launcher",
-               "missing_facts", "onboard_parts", "paths_privacy", "project_commit", "project_view", "provenance", "record_kind", "records_codes", "registered_project_store",
-               "setup_report", "storage", "store", "tool_choices",
+               "manage_tools", "missing_facts", "onboard_parts", "project_commit", "project_view", "provenance", "record_kind", "records_codes", "records_operations", "registered_project_store",
+               "setup_report", "spark_store", "storage", "store", "tool_choices",
                "tool_finder", "tool_python", "versions"]
-    #: Each CLI's own top-level functions: `main` and what only it uses to print (`_validate_all` and `print_status`).
+    #: Each CLI's own top-level functions: `main` and what only it uses to print (`_validate_all`).
     #: `boards.py --list` runs design's `ListBoards`, imported inside `main` (P707). A library function back in a CLI,
     #: under any name, fails the check.
-    CLIS = {"boards.py": ["_validate_all", "main"], "tools.py": ["main", "print_status"]}
+    CLIS = {"boards.py": ["_validate_all", "main"], "tools.py": ["main"]}
 
     def test_scripts_holds_the_cli_and_no_records_library_module(self):
         modules = sorted(path.stem for path in self.RECORDS.glob("*.py") if path.name != "__init__.py")
@@ -710,7 +742,7 @@ class TheSourcingAreaTest(unittest.TestCase):
     MODULES = ["brief_choices", "datasheets", "drawer", "fetch_documents", "find_documents", "find_kept", "find_passages", "import_drawer", "index_passages", "keep_file", "keep_picture", "kept_model",
                "list_catalog", "list_drawer", "list_parts", "list_signals", "list_unverified", "make_picture", "mark_step", "matching", "offers", "part_facts", "part_families",
                "part_operation", "part_records", "part_rules", "passage_index", "passages", "picture_frame", "promote_record", "read_datasheet", "record_home", "resolve_sources",
-               "retriever", "run_cost", "seller_links", "set_drawer", "set_facts", "set_features", "set_function", "show_model", "show_part", "sourcing_codes", "sourcing_operations",
+               "retriever", "run_cost", "seller_links", "set_drawer", "set_facts", "set_features", "set_function", "show_model", "show_part", "show_run_cost", "sourcing_codes", "sourcing_operations",
                "validate_parts", "vendor_documents", "write_answers", "write_skeleton"]
     #: `parts.py`'s own top-level names since P726 PR 3: the CLI's flag shape of `DropNeed`, the route to the Operations on
     #: the core, the help epilog and `main`. The text printer's rule is `record_kind.Answer.text_lines` and `run_cli`'s.
@@ -754,12 +786,12 @@ class TheSourcingAreaTest(unittest.TestCase):
                 "print(sorted(s.OPERATIONS)); print([op for op, cls in s.OPERATIONS.items() if cls.name != op or not issubclass(cls, Operation)])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
         self.assertEqual(run.stdout.split("\n")[:2], ["['catalog', 'drawer', 'drawer-import', 'drawer-set', 'fact-set', 'features-set', 'fetch', 'find-documents', 'find-passages', 'function-set', 'index-passages', 'keep', 'keep-picture', 'kept', "
-                                                     "'list', 'make-picture', 'picture-frame', 'promote', 'read', 'show', 'show-model', 'signals', 'skeleton', 'sources', 'step', 'unverified', 'validate']", "[]"], run.stderr)
+                                                     "'list', 'make-picture', 'picture-frame', 'promote', 'read', 'show', 'show-model', 'show-run-cost', 'signals', 'skeleton', 'sources', 'step', 'unverified', 'validate']", "[]"], run.stderr)
 
     def test_the_first_argument_of_every_parts_operation_is_its_flag(self):
         # P726 PR 2: parts.py routes by that flag, and a PartError's subject is its value (`PartOperation.answer_refusal`)
         code = ("from spark.design import design_operations as d; from spark.sourcing import sourcing_operations as s; "
-                "print([op for op, cls in {**d.OPERATIONS, **s.OPERATIONS}.items() if cls.arguments[0].flags != ('--' + op,) and op not in ('list-boards', 'assign-pins')])")
+                "print([op for op, cls in {**d.OPERATIONS, **s.OPERATIONS}.items() if cls.arguments[0].flags != ('--' + op,) and op not in ('list-boards', 'assign-pins', 'emit-board', 'emit-footprint', 'show-run-cost')])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
         self.assertEqual(run.stdout.strip(), "[]", run.stderr)
 # --- end MVP ---

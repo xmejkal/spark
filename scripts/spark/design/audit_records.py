@@ -16,7 +16,7 @@ from spark.core.privacy import PastedLine
 from spark.core.result import Finding, OperationResult
 from spark.core.text_guards import guard_lines
 from spark.records import board_records, record_kind, store
-from spark.records.paths_privacy import paths_privacy
+from spark.records import spark_store
 from spark.records.answer_operation import START_FIX, START_SENTENCE
 from spark.records.record_kind import Answer, _cannot, owes, _parse, _shape_problems, _with_project
 from spark.sourcing import drawer
@@ -111,7 +111,7 @@ class AuditRecords(Operation):
                  COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS,)
     json_renderer = FullEnvelope
-    privacy_for = staticmethod(paths_privacy)  # its path, the store's and the home folder's masked (P985)
+    privacy_for = staticmethod(spark_store.privacy_for)  # its path, the store's and the home folder's masked (P985)
 
     def run(self, project, start, *, outside, audit=True):
         if start < 0:

@@ -95,6 +95,16 @@ class AddFeedbackTest(ScratchStore):
         self.assertEqual((kept["text"], kept["project"], kept["spark"]["commit"], kept["closed"], kept["picture"]),
                          ("the LED label sits on the jumper", str(self.root), "abc1234", None, None))
 
+    def test_a_store_that_links_into_a_git_work_tree_keeps_no_note(self):
+        repository = self.root / "repository"
+        (repository / ".git").mkdir(parents=True)
+        (repository / "store").mkdir()
+        self.home.symlink_to(repository / "store")
+        code, answer = self.add("words")
+        self.assertEqual((answer["status"], answer["unchecked"][0]["code"]), ("could-not-run", "store_in_repository"), answer)
+        self.assertNotEqual(code, 0)
+        self.assertFalse((repository / "store" / "feedback").exists())
+
     def test_the_cli_answers_with_the_envelope_s_keys(self):
         code, answer = self.add("x")
         self.assertEqual((code, answer["op"], answer["tool"]), (0, "add-feedback", "feedback"))

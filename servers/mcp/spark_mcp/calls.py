@@ -16,11 +16,12 @@ from spark.core.catalogue_runner import CatalogueRunner
 from spark.core.events import TerminalReporter
 from spark.core.project_lock import ProjectWriteLock
 from spark.core.stage_progress import StageProgressReporter, progress_answer
-from spark.records.paths_privacy import paths_privacy
+from spark.records import spark_store
 
 from spark_mcp import CHECKOUT
 from spark_mcp.policy import DRY_ONLY_SAYS, DRY_RUN_PRESET, DryOnly, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy, OneProjectRunPolicy, WebRunPolicy
-from spark_mcp.tools import hints_of, visibility_of
+from spark_mcp.hints import hints_of
+from spark_mcp.tools import visibility_of
 
 #: The Operations this server serves, by name. A wider server edits this one tuple. An Operation that an App draws also
 #: gets APP_FOR and APP_SAYS.
@@ -119,7 +120,7 @@ def _privacy_of(project):
     (`/` in Claude Desktop), so the mask gets only an absolute one, and the checkout's path in the fix is masked right. The
     bench's pasted places stay raw (`bench_privacy.PASTED`, P1661), as the Operation's own mask keeps them, so a line the person
     runs in their terminal (`run_in_terminal`, the no_terminal sentence) is whole."""
-    return paths_privacy(project if project is not None and Path(project).is_absolute() else None, pasted=bench_privacy.PASTED)
+    return spark_store.privacy_for(project if project is not None and Path(project).is_absolute() else None, pasted=bench_privacy.PASTED)
 
 
 def tool_name(op, preview=False):

@@ -24,7 +24,7 @@ from spark.flow.phase_readers import (MARKS, BreadboardReader, BuildReader, Depl
 from spark.firmware.project_secrets import ProjectSecrets
 from spark.records import store
 from spark.records.brief import Brief
-from spark.records.paths_privacy import paths_privacy
+from spark.records import spark_store
 from spark.core.operation import COMMON_ARGUMENTS, READS, Operation
 from spark.core.privacy import is_open_placeholder
 from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
@@ -63,7 +63,7 @@ def privacy_for(project, secrets=None):
     secrets files as `***` (P1060): `secrets`, else `ProjectSecrets.read`'s. With `secrets=()` it masks the paths only."""
     if secrets is None:
         secrets = ProjectSecrets.read(project).values
-    return paths_privacy(project, secrets)
+    return spark_store.privacy_for(project, secrets)
 
 
 def said_of(items):
