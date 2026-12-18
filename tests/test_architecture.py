@@ -680,10 +680,10 @@ class TheRecordsAreaTest(unittest.TestCase):
                "manage_tools", "missing_facts", "onboard_parts", "project_commit", "project_view", "provenance", "record_kind", "records_codes", "records_operations", "registered_project_store",
                "setup_report", "spark_store", "storage", "store", "tool_choices",
                "tool_finder", "tool_python", "versions"]
-    #: Each CLI's own top-level functions: `main` and what only it uses to print (`_validate_all` and `print_status`).
+    #: Each CLI's own top-level functions: `main` and what only it uses to print (`_validate_all`).
     #: `boards.py --list` runs design's `ListBoards`, imported inside `main` (P707). A library function back in a CLI,
     #: under any name, fails the check.
-    CLIS = {"boards.py": ["_validate_all", "main"], "tools.py": ["main", "print_status"]}
+    CLIS = {"boards.py": ["_validate_all", "main"], "tools.py": ["main"]}
 
     def test_scripts_holds_the_cli_and_no_records_library_module(self):
         modules = sorted(path.stem for path in self.RECORDS.glob("*.py") if path.name != "__init__.py")

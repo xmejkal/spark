@@ -451,6 +451,9 @@ FIRMWARE_FORWARDED = {("firmware_check.py", "CheckFirmware.import_findings", "en
 FORWARDED_CODES = {("catalogue_runner.py", "CatalogueRunner._checked", "code"),  # P1675: a policy error's own Code (a broken projects.json), else crash
                    ("lone_check.py", "refused", "refusal.code"),  # P2064: a Refusal's own code, made by the check's library
                    ("check.py", "VendorPinsCheck.call", "result['reason'].code"),  # vendor_pins_check.check_board's Refusal
+                   ("emit_board_operation.py", "EmitBoard.run", "refusal.code"),  # P2064: BoardEmitter.emit's Refusal
+                   ("emit_footprint_operation.py", "EmitFootprint.run", "refusal.code"),  # P2064: board_to_draw's or why_no_footprint's Refusal
+                   ("emit_footprint_operation.py", "EmitFootprint.run", "disagreement.code"),  # P2064: why_header_disagrees' Refusal
                    ("manage_tools.py", "ManageTools.stopped", "problem.code"),  # P2064: a ToolError's or the store's own code
                    ("check_design.py", "CheckDesign.run", "said['reason'].code"),  # P2120: check.every_check's Refusal, a folder's or read_built's
                    ("check_record.py", "stale_refusal", "code"),  # P1696: the guard's parameter: each Operation passes a Code of its own table
