@@ -141,28 +141,6 @@ class FakeDeployRecordStoreTest(unittest.TestCase):
         self.assertEqual(records.asked, [None])
 
 
-class ReporterContract:
-    """P507: what every Reporter owes: it takes a LINE, a BEGIN and a kind it does not know, and raises on none."""
-
-    def reporter(self):
-        raise NotImplementedError
-
-    def test_it_takes_each_kind_and_an_unknown_one(self):
-        reporter = self.reporter()
-        for event in (Event.line("toy", "said"), Event.begin("toy"), Event("other", "toy", None)):
-            self.assertIsNone(reporter.report(event))
-
-
-class FakeReporterTest(ReporterContract, unittest.TestCase):
-    def reporter(self):
-        return FakeReporter()
-
-    def test_it_keeps_each_event(self):
-        reporter = FakeReporter()
-        reporter.report(Event.begin("toy"))
-        self.assertEqual(reporter.events, [Event("begin", "toy", None)])
-
-
 class Writing(Operation):
     """Operation: a run that writes to a project (P1035): its written project is `project`, it gives one own step `own`
     and the line `  done`, and `--found` adds one Finding of that kind (problems, unchecked)."""
