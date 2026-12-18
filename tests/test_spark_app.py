@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import parts  # noqa: E402
 from spark.core import spark_version  # noqa: E402
+from spark.records.record_kind import Answer  # noqa: E402
 from spark.records.spark_app import PARTS_OPS, TABLE, HelpText  # noqa: E402
 from spark.records.spark_app import ROOT as APP_ROOT  # noqa: E402
 
@@ -35,6 +36,10 @@ class TheScriptTableTest(unittest.TestCase):
         self.assertEqual({TABLE.script_of(op) for op in PARTS_OPS}, {"parts.py"})
         self.assertEqual((TABLE.script_of("look"), TABLE.script_of("run-scenario"), TABLE.script_of("list-feedback")),
                          ("look.py", "run_scenario.py", "feedback.py"))
+
+    def test_the_next_line_of_a_parts_answer_names_the_script_and_its_verb(self):
+        step = {"op": "edit-layout", "argv": ["--project", "."], "why": "move it"}
+        self.assertEqual(Answer(next=[step]).text_lines(), ["  next: layout.py edit --project . — move it"])
 
     def test_the_help_text_every_script_builds_carries_the_table(self):
         self.assertIs(HelpText("x.py").table, TABLE)

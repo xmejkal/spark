@@ -1,7 +1,7 @@
 [
  {
   "file": "scripts/spark/records/spark_app.py",
-  "name": "P92: parts.py's list leaves out shopping-list, so a step of it prints shopping-list.py (test_spark_app: parts.py runs each op it lists)",
+  "name": "P92: parts.py's list leaves out shopping-list, so a step of it prints shopping-list.py (test_shopping_list: the op's flag)",
   "find": "\"pick\", \"needs-drop\", \"move-hold\", \"requirements\", \"step\", \"tally\", \"shopping-list\")",
   "replace": "\"pick\", \"needs-drop\", \"move-hold\", \"requirements\", \"step\", \"tally\")"
  },
@@ -37,7 +37,7 @@
  },
  {
   "file": "scripts/spark/records/record_kind.py",
-  "name": "P92: an Answer's next line leaves out the verb word (test_undo_layout_edit via text_lines: layout.py edit)",
+  "name": "P92: an Answer's next line leaves out the verb word (test_spark_app: the next line of a parts answer)",
   "find": "TABLE.verb_of(step[\"op\"]) + list(step[\"argv\"])",
   "replace": "list(step[\"argv\"])"
  },
@@ -61,7 +61,7 @@
  },
  {
   "file": "scripts/spark/feedback/feedback_operations.py",
-  "name": "P92: a note keeps the commit of the folder above spark's root, so no commit is found (test_feedback: the commit)",
+  "name": "P92: a note keeps the commit of the folder above spark's root, so no commit is found (test_feedback: the commit is asked of spark's own folder)",
   "find": "store, checkout, note_key = SPARK_STORE, ROOT, \"spark\"",
   "replace": "store, checkout, note_key = SPARK_STORE, ROOT.parent, \"spark\""
  }

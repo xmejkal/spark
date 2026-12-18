@@ -80,6 +80,12 @@ class ScratchStore(unittest.TestCase):
 
 
 class AddFeedbackTest(ScratchStore):
+    def test_the_commit_of_a_note_is_asked_of_spark_s_own_folder(self):
+        asked, answer = [], self.git
+        self.git = lambda command, **options: (asked.append(command), answer(command, **options))[1]
+        self.add("words")
+        self.assertEqual([command[:3] for command in asked], [["git", "-C", str(ROOT)]])
+
     def test_a_note_is_kept_private_with_its_zone_and_a_plain_id(self):
         code, answer = self.add("the LED label sits on the jumper", "--project", str(self.root))
         self.assertEqual((code, answer["status"], sorted(answer["data"])), (0, "ok", ["id", "made", "picture", "where"]))
