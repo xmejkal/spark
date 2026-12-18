@@ -34,7 +34,7 @@ from spark.layout.show_layout import REFUSED_HEADLINE, View, plan_and_scene, rea
 from spark.records import store
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.records.check_record import stale_refusal
-from spark.records.paths_privacy import paths_privacy
+from spark.records import spark_store
 
 # --- MVP ---
 #: The one fix of a bad mix of the arguments (the core's bad_argument): its three forms. A join has one or two ends.
@@ -290,7 +290,7 @@ layout.py show."""
                  COMMON_ARGUMENTS["json"])
     effects = (READS, WRITES)
     data_keys = ("scene", "edit", "changed", "tell", "written", "ways_compared", "preview", "history", "fingerprint")
-    privacy_for = staticmethod(paths_privacy)
+    privacy_for = staticmethod(spark_store.privacy_for)
 
     def __init__(self, kind_for=None):
         self.kind_for = kind_for or kind_for_module.kind_for

@@ -1120,7 +1120,7 @@ class TheBriefWriteIsOneCommitTest(unittest.TestCase):
 
 class TheInitOperationTest(unittest.TestCase):
     """P1419 #2036: init is the Operation `init-project` in the build's table. init_project.py is one run_cli call, a
-    program reaches the same class through CatalogueRunner, and each answer is masked by `paths_privacy`."""
+    program reaches the same class through CatalogueRunner, and each answer is masked by `spark_store.privacy_for`."""
 
     def _cli(self, home, *argv):
         """(exit code, stdout, stderr) of init_project.main with `argv`, on the store `home`."""
@@ -1132,10 +1132,10 @@ class TheInitOperationTest(unittest.TestCase):
     def test_the_catalogue_holds_it_with_its_effects_and_its_mask(self):
         from spark import operation_catalogue
         from spark.build.project_init import InitProject
-        from spark.records.paths_privacy import paths_privacy
+        from spark.records import spark_store
         self.assertIs(operation_catalogue.CATALOGUE["init-project"], InitProject)
         self.assertEqual(InitProject.effects, ("reads", "runs", "writes"))
-        self.assertIs(InitProject.privacy_for, paths_privacy)
+        self.assertIs(InitProject.privacy_for, spark_store.privacy_for)
 
     def test_a_program_runs_it_through_the_catalogue_runner_and_gets_the_masked_envelope(self):
         from spark import operation_catalogue

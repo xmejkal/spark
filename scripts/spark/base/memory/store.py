@@ -11,7 +11,7 @@ from pathlib import Path
 from spark.core.codes import Code
 from spark.core.errors import SparkError
 from spark.core.part_name import PART_SUFFIX, write_file
-from spark.core.privacy import Privacy
+from spark.core.privacy import Pasted, Privacy
 from spark.core.project_lock import locked_file
 
 STORE_IN_REPOSITORY = Code("store_in_repository", "the store would be inside a git work tree, and what the person owns stays out of every repository",
@@ -78,9 +78,10 @@ class MemoryStore:
     def __init__(self, app, home, version=None):
         self.app, self.home, self.version = app, Path(home).expanduser().resolve(), version
 
-    def privacy_for(self, project):
-        """The mask of a run's paths: the project's, the store's and the home folder's."""
-        return Privacy.of(project, self.home, Path.home(), ())
+    def privacy_for(self, project, secrets=(), pasted=Pasted()):
+        """The mask of a run's paths: the project's, the store's and the home folder's, each value of `secrets` as `***`,
+        and the places a person pastes (`pasted`) as they are."""
+        return Privacy.of(project, self.home, Path.home(), secrets, pasted)
 
     def folder(self, *parts):
         """The folder `parts` of the store, made private with each folder above it in the store; refused inside a git work tree."""

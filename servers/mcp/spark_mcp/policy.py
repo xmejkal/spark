@@ -30,7 +30,7 @@ from spark.core.renderers import SCRIPTS, copy_line, script_of, shell_word
 from spark.core.result import Finding, NextStep
 from spark.records import board_records, project_view, store
 
-from spark_mcp.tools import hints_of
+from spark_mcp.hints import hints_of
 
 #: The `--web` page's call key (P1727): the key of the question that the person pressed Yes to.
 YES_TO_KEY = "yes_to"

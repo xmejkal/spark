@@ -31,7 +31,7 @@ from spark.layout import layout_operations  # noqa: E402
 from spark.core.result import Finding  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
 from spark.layout.edit_layout import EditLayout, changed_between, named_edit, tell_of, turn_now, why_not_standing  # noqa: E402
-from spark.records.paths_privacy import paths_privacy  # noqa: E402
+from spark.records import spark_store  # noqa: E402
 from test_breadboard_keep import FULL, build, edit, move, new_project  # noqa: E402
 from test_perfboard_kind import project_with_a_perfboard  # noqa: E402
 
@@ -710,9 +710,9 @@ class TheArgumentsTest(unittest.TestCase):
         self.assertNotIn("default", turn)  # P1515: no turn named keeps the part's own
 
     def test_an_absolute_project_shows_no_home_path_and_its_data_no_project_path(self):
-        # the next step is runnable, so its argv keeps the project; the data and the text are masked (paths_privacy)
+        # the next step is runnable, so its argv keeps the project; the data and the text are masked (spark_store.privacy_for)
         project = copied()
-        self.assertIs(EditLayout.privacy_for, paths_privacy)
+        self.assertIs(EditLayout.privacy_for, spark_store.privacy_for)
         out = io.StringIO()
         with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}), contextlib.redirect_stdout(out):
             layout.main(["edit", "--project", str(project), "--dry-run", "--json"] + MOVE)

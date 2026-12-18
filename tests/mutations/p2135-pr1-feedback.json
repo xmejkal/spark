@@ -2,17 +2,17 @@
  {
   "file": "scripts/spark/feedback/feedback_operations.py",
   "name": "P2135: a note keeps spark's version and commit under app, so an older spark cannot read it (test_feedback: kept under spark)",
-  "find": "store, checkout, note_key = SparkStore(), spark_version.SPARK_ROOT, \"spark\"",
-  "replace": "store, checkout, note_key = SparkStore(), spark_version.SPARK_ROOT, \"app\""
+  "find": "store, checkout, note_key = SPARK_STORE, spark_version.SPARK_ROOT, \"spark\"",
+  "replace": "store, checkout, note_key = SPARK_STORE, spark_version.SPARK_ROOT, \"app\""
  },
  {
-  "file": "scripts/spark/feedback/feedback_operations.py",
+  "file": "scripts/spark/records/spark_store.py",
   "name": "P2135: the notes go to another folder than SPARK_HOME's store (test_feedback: the note is kept in the store)",
-  "find": "home = property(lambda self: store.home().resolve())",
-  "replace": "home = property(lambda self: (store.home() / \"elsewhere\").resolve())"
+  "find": "home = property(lambda self: store.home().absolute())",
+  "replace": "home = property(lambda self: (store.home() / \"elsewhere\").absolute())"
  },
  {
-  "file": "scripts/spark/feedback/feedback_operations.py",
+  "file": "scripts/spark/records/spark_store.py",
   "name": "P2135: a close takes the platform's lock file, not spark's lock of the store, so an older spark's close does not wait (test_feedback: a close waits for spark's own store lock)",
   "find": "        return store.locked()",
   "replace": "        return MemoryStore.locked(self)"

@@ -9,7 +9,7 @@ from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, Operation
 from spark.core.result import OperationResult
 from spark.core.text_guards import printable
 from spark.records import project_view, store
-from spark.records.paths_privacy import paths_privacy
+from spark.records import spark_store
 
 # --- MVP ---
 NO_PROJECTS_LINE = "no projects listed yet: init_project.py --project FOLDER lists one"
@@ -61,7 +61,7 @@ class ListProjects(Operation):
     effects = (READS,)
     project_places = ()  # it acts on the store, not on a project
     data_keys = ("projects", "missing")
-    privacy_for = staticmethod(paths_privacy)
+    privacy_for = staticmethod(spark_store.privacy_for)
 
     def run(self, *, outside):
         try:
