@@ -24,8 +24,12 @@ from spark.build.build_board import BuildBoard  # noqa: E402
 from spark.build.stage_help_table import StageHelpTable, StageMarkdownTable  # noqa: E402
 from spark.build.stages import (BOARD, BUILD_STAGES, DESIGN_ERROR, DESIGN_PROBLEM, FOOTPRINT, NO_PARTS_ENDING, PARTS, SCHEMATIC,  # noqa: E402
                                 STAGE_NAMED, StageDefinition, StageEnding)
+from spark.core.events import Event  # noqa: E402
+from spark.core.operation import names_that_begin  # noqa: E402
 from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS, SKIPPED  # noqa: E402
 from spark.design import board_emitter  # noqa: E402
+from spark.core.renderers import PlainPainter  # noqa: E402
+from spark.core.view_reporter import TextViewReporter  # noqa: E402
 from spark.design.loader import DesignError  # noqa: E402
 
 #: Every ending of the table, once, with a stage that has it.
@@ -217,6 +221,19 @@ class TheMarkdownTableTest(unittest.TestCase):
         # P936: --describe and MCP read BuildBoard.stages, never the rendered help
         self.assertIs(BuildBoard.stages, BUILD_STAGES)
         self.assertEqual(BuildBoard.details, StageHelpTable.render(BUILD_STAGES))
+
+
+class TheStagesThatBeginTest(unittest.TestCase):
+    """P1700: the table's `begins` marks are the numbering that the text view and the live rows read."""
+
+    def test_the_seven_stages_that_begin_in_order(self):
+        self.assertEqual(["requirements", "board", "parts", "schematic", "footprint", "build", "simulation"],
+                         names_that_begin(BUILD_STAGES))
+
+    def test_only_the_stages_that_begin_are_numbered(self):
+        reporter = TextViewReporter(io.StringIO(), PlainPainter, BUILD_STAGES)
+        reporter.report(Event.begin("footprint"))
+        self.assertEqual(reporter.stream.getvalue(), "[5/7] footprint\n")
 
 
 if __name__ == "__main__":

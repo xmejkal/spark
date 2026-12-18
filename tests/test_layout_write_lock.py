@@ -13,6 +13,7 @@ import fcntl
 import io
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import threading
@@ -33,6 +34,8 @@ from spark.layout import add_surface, edit_layout, kind_for as kind_for_module, 
 from spark.layout.layout_codes import CODES, LAYOUT_RECORD_CHANGED  # noqa: E402
 from spark.layout.layout_edits import LayoutEdits, LayoutRecordError  # noqa: E402
 from spark.layout.show_layout import read_edits  # noqa: E402
+from spark.records import store  # noqa: E402
+from spark.core.part_name import part_of  # noqa: E402
 from test_edit_layout import copied, record, run_cli  # noqa: E402
 
 LED = ["--part", "LedRed5mm", "--pin", "A", "--hole"]
@@ -159,3 +162,37 @@ class TheOperationsTest(unittest.TestCase):
         self.assertEqual(text_of(project), theirs)
 
 
+class AWriteHasAPartOfItsOwnTest(unittest.TestCase):
+    def test_a_second_write_leaves_the_first_one_s_live_part_alone(self):
+        target = Path(tempfile.mkdtemp()) / "record.json"
+        live = part_of(target)
+        with open(store._new_part(live, 0o666), "w") as first:  # the first writer, half way through
+            first.write("first, half")
+            first.flush()
+            store.write_file(target, "second\n")
+            self.assertEqual((target.read_text(), live.read_text()), ("second\n", "first, half"))
+        live.unlink()
+
+
+class ADeadWritersPartIsRemovedTest(unittest.TestCase):
+    def test_a_write_removes_the_parts_of_dead_processes_and_keeps_a_live_one(self):
+        folder = Path(tempfile.mkdtemp())
+        target = folder / "record.json"
+        ended = subprocess.run([sys.executable, "-c", "import os; print(os.getpid())"], capture_output=True, text=True).stdout.strip()
+        dead, live, other = folder / ("record.json.%s.0123abcd.part" % ended), part_of(target), folder / ("other.json.%s.0123abcd.part" % ended)
+        for left in (dead, live, other):
+            left.write_text("half of a write")
+        store.write_file(target, "new\n")
+        self.assertEqual((dead.exists(), live.exists(), other.exists(), target.read_text()), (False, True, True, "new\n"))
+
+    def test_a_name_no_process_can_have_or_a_folder_at_a_dead_name_never_stops_the_write(self):
+        folder = Path(tempfile.mkdtemp())
+        target = folder / "record.json"
+        huge = folder / "record.json.99999999999999999999.0123abcd.part"
+        huge.write_text("a pid that no process has")
+        ended = subprocess.run([sys.executable, "-c", "import os; print(os.getpid())"], capture_output=True, text=True).stdout.strip()
+        taken = folder / ("record.json.%s.0123abcd.part" % ended)
+        taken.mkdir()
+        (taken / "inside").write_text("not ours")
+        store.write_file(target, "new\n")
+        self.assertEqual((target.read_text(), huge.exists(), (taken / "inside").exists()), ("new\n", False, True))
