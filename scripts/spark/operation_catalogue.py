@@ -14,6 +14,7 @@ The word is not parts.py's --catalog, catalog_records or CATALOG_KEYS: those are
 
 from spark.bench import OPERATIONS as BENCH
 from spark.bench import build_project_outside_world
+from spark.breadboard.breadboard_operations import OPERATIONS as BREADBOARD
 from spark.build.build_operations import OPERATIONS as BUILD
 from spark.checks.checks_operations import OPERATIONS as CHECKS
 from spark.core.operation import FETCHES
@@ -24,6 +25,7 @@ from spark.firmware.firmware_operations import OPERATIONS as FIRMWARE
 from spark.flow.flow_operations import OPERATIONS as FLOW
 from spark.idea import OPERATIONS as IDEA
 from spark.layout.layout_operations import OPERATIONS as LAYOUT
+from spark.records.records_operations import OPERATIONS as RECORDS
 from spark.records.tool_finder import build_tool_outside_world
 from spark.sourcing.research import build_research_outside_world
 from spark.sourcing.research.research_operations import OPERATIONS as RESEARCH
@@ -31,8 +33,8 @@ from spark.sourcing.sourcing_operations import OPERATIONS as SOURCING
 
 # --- MVP ---
 #: Each table by the package under spark that holds it, in the journey's order (AGENTS.md).
-TABLES = (("idea", IDEA), ("sourcing", SOURCING), ("sourcing.research", RESEARCH), ("design", DESIGN),
-          ("build", BUILD), ("checks", CHECKS), ("layout", LAYOUT), ("firmware", FIRMWARE), ("bench", BENCH), ("flow", FLOW),
+TABLES = (("records", RECORDS), ("idea", IDEA), ("sourcing", SOURCING), ("sourcing.research", RESEARCH), ("design", DESIGN),
+          ("build", BUILD), ("checks", CHECKS), ("layout", LAYOUT), ("breadboard", BREADBOARD), ("firmware", FIRMWARE), ("bench", BENCH), ("flow", FLOW),
           ("feedback", FEEDBACK))
 #: Every Operation on the core, by the op it prints. A name in two tables keeps only the later one, so the test counts.
 CATALOGUE = {op: operation for _, table in TABLES for op, operation in table.items()}

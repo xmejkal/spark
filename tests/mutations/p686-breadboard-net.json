@@ -30,9 +30,9 @@
   "replace": "rebuild_as(project, case.then)"
  },
  {
-  "file": "scripts/breadboard.py",
+  "file": "scripts/spark/breadboard/sheet_operation.py",
   "name": "breadboard.py stops printing its not kept: lines",
-  "find": "print(\"not kept: %s\" % named.line, file=sys.stderr)",
+  "find": "said += [\"not kept: %s\" % named.line for named in written.not_kept]",
   "replace": "pass"
  }
 ]

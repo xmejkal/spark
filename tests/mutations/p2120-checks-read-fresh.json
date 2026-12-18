@@ -42,10 +42,10 @@
   "replace": "refusal = refusal"
  },
  {
-  "file": "scripts/spark/checks/rules_check.py",
+  "file": "scripts/spark/checks/compare_operation.py",
   "name": "compare_design reads a stale build",
-  "find": "    if stale := built_circuit.build_refusal(circuit_path):  # shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands",
-  "replace": "    if False:  # shortcut: each lone check calls build_refusal itself, move it into the Operation when P2064 #2927 lands"
+  "find": "result = {\"tool\": \"compare_design\", \"status\": COULD_NOT_RUN, \"reason\": stale} if stale else",
+  "replace": "result = compare(circuit, rules or Path(circuit).parent.parent.parent / \".spark/rules.json\") if True else"
  },
  {
   "file": "scripts/spark/checks/bom_operation.py",

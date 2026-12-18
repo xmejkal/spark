@@ -6,6 +6,8 @@ cycles, P676); an area whose `__init__` imports nothing holds its table in `<are
 """
 
 from spark.design.audit_records import AuditRecords
+from spark.design.emit_board_operation import EmitBoard
+from spark.design.emit_footprint_operation import EmitFootprint
 from spark.design.find_offers import FindOffers
 from spark.design.list_boards import ListBoards
 from spark.design.list_needs import ListNeeds
@@ -20,5 +22,5 @@ from spark.design.write_requirements import WriteRequirements
 
 # --- MVP ---
 OPERATIONS = {operation.name: operation for operation in (ListBoards, AuditRecords, FindOffers, ListNeeds, MatchNeeds, ShowOffer,
-                                                          WriteRequirements, TallyCost, ShowShoppingList, SetNeeds, PickParts, AssignPins)}
+                                                          WriteRequirements, TallyCost, ShowShoppingList, SetNeeds, PickParts, AssignPins, EmitBoard, EmitFootprint)}
 # --- end MVP ---

@@ -18,9 +18,6 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 
 ROOT = Path(__file__).resolve().parent.parent
 
-#: `--help` of these exits with a code other than 0: cost.py prints its own usage and exits 2.
-HELP_EXIT = {"cost.py": 2}
-
 
 class EveryScriptRunsIsolatedTest(unittest.TestCase):
     def test_help_starts_under_isolated_mode(self):
@@ -33,7 +30,7 @@ class EveryScriptRunsIsolatedTest(unittest.TestCase):
                                      capture_output=True, text=True, timeout=30)
                 self.assertNotIn("Traceback", run.stderr)
                 self.assertNotIn("ModuleNotFoundError", run.stderr)
-                self.assertEqual(run.returncode, HELP_EXIT.get(script.name, 0), run.stderr)
+                self.assertEqual(run.returncode, 0, run.stderr)
 
 
 if __name__ == "__main__":

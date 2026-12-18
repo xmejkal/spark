@@ -64,6 +64,12 @@ How to read this page:
 
 ## Operations
 
+### records
+
+- `op:manage-tools`
+  - Effects: writes. Data keys: missing.
+  - Summary: The tools spark depends on: what is here, what is missing, and the choices: what /spark:setup runs.
+
 ### idea
 
 - `op:needs-drop`
@@ -156,6 +162,9 @@ How to read this page:
 - `op:features-set`
   - Effects: writes. Data keys: record, features, anchors, colour, written.
   - Summary: write a board's main features (chips, sockets, buttons, LEDs, holes, labels), measured in the pixels of the maker's top view that the record keeps, into its record in mm: scaled by the outline, turned so the USB end is at the bottom (never mirrored), checked against the record's pads and mounting holes; verified false, each with its source
+- `op:show-run-cost`
+  - Effects: none, it only reads. Data keys: requests, by_tool, runs, documents, tokens, minutes.
+  - Summary: What one run cost, read from its transcript (a research agent's, for instance).
 
 ### sourcing.research
 
@@ -201,6 +210,12 @@ How to read this page:
 - `op:assign-pins`
   - Effects: writes. Data keys: tool, board, unverified, assignments, free.
   - Summary: Work out which pin each signal should go on, and say why.
+- `op:emit-board`
+  - Effects: none, it only reads. Data keys: board_file.
+  - Summary: Turn a module list and a pin map into a board file.
+- `op:emit-footprint`
+  - Effects: writes. Data keys: check, status, message.
+  - Summary: Turn a board definition into the footprint module its generated design imports.
 
 ### build
 
@@ -228,6 +243,9 @@ How to read this page:
 - `op:check-vendor-pins`
   - Effects: writes. Data keys: boards.
   - Summary: Compare a board definition against the vendor's own pin header: the Arduino core's pins_arduino.h for the variant its vendor.arduino_variant names.
+- `op:compare-design`
+  - Effects: none, it only reads. Data keys: tool, status, design, checked, problems.
+  - Summary: Compare written rules against the design that was built.
 
 ### layout
 
@@ -246,6 +264,12 @@ How to read this page:
 - `op:redo-layout-edit`
   - Effects: writes. Data keys: scene, edit, changed, tell, written, history, preview, fingerprint.
   - Summary: redo the newest undone layout edit of a surface: put the part or join where the undone edit had it, through the one place check; run with --dry-run first, its next is the exact write (P1485)
+
+### breadboard
+
+- `op:write-breadboard-sheet`
+  - Effects: writes. Data keys: sheet.
+  - Summary: The breadboard sheet: from the board that was built, what to put on a breadboard and how to wire it.
 
 ### firmware
 

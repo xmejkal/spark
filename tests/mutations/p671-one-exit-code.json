@@ -30,10 +30,10 @@
   "replace": "ending = DESIGN_ERROR"
  },
  {
-  "file": "scripts/emit_board.py",
+  "file": "scripts/spark/design/emit_board_operation.py",
   "name": "emit_board exits 2 on every refusal (test_emit_board)",
-  "find": "return EXIT_FOR[refused.status]",
-  "replace": "return EXIT_COULD_NOT_RUN"
+  "find": "Finding.of(refused.status, None, refused.code, str(refused))",
+  "replace": "Finding.of(COULD_NOT_RUN, None, refused.code, str(refused))"
  },
  {
   "file": "scripts/spark/design/board_emitter.py",
