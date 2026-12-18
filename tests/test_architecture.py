@@ -501,7 +501,7 @@ class TheChecksAreaTest(unittest.TestCase):
     P1208), and each CLI defines `main` only."""
     CHECKS = ROOT / "scripts" / "spark" / "checks"
     #: The modules of the area, by the names of its page (`areas/checks.md`).
-    MODULES = ["build_check", "check", "check_codes", "check_design", "checked_folder", "checks_operations", "order_check", "physics_board", "physics_check", "rules_check", "vendor_pins_check"]
+    MODULES = ["bom_operation", "build_check", "check", "check_codes", "check_design", "checked_folder", "checks_operations", "footprints_operation", "lone_check", "order_check", "physics_board", "physics_check", "physics_operation", "rules_check", "vendor_pins_check", "vendor_pins_operation"]
     CLIS = ["check_all.py", "check_bom.py", "check_footprints.py", "check_physics.py", "check_vendor_pins.py",
             "compare_design.py"]
 
@@ -530,7 +530,7 @@ class TheChecksAreaTest(unittest.TestCase):
         code = ("from spark.core.operation import Operation; from spark.checks import checks_operations as c; "
                 "print(sorted(c.OPERATIONS)); print([op for op, cls in c.OPERATIONS.items() if cls.name != op or not issubclass(cls, Operation)])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-        self.assertEqual(run.stdout.split("\n")[:2], ["['check-design']", "[]"], run.stderr)
+        self.assertEqual(run.stdout.split("\n")[:2], ["['check-bom', 'check-design', 'check-footprints', 'check-physics', 'check-vendor-pins']", "[]"], run.stderr)
 # --- end MVP ---
 
 
