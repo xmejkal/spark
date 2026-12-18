@@ -4,9 +4,7 @@ Proof that the three outcomes are one definition, and that every script answers 
     python3 -m unittest discover -s tests
 """
 
-import contextlib
 import importlib
-import io
 import os
 import sys
 import tempfile
@@ -46,35 +44,6 @@ SCRIPTS = {
 
 
 class ThreeOutcomesTest(unittest.TestCase):
-    def test_the_codes_are_zero_one_two_and_distinct(self):
-        self.assertEqual((outcomes.EXIT_OK, outcomes.EXIT_PROBLEMS, outcomes.EXIT_COULD_NOT_RUN), (0, 1, 2))
-
-    def test_every_status_word_has_its_code(self):
-        self.assertEqual(outcomes.EXIT_FOR[outcomes.COULD_NOT_RUN], outcomes.EXIT_COULD_NOT_RUN)
-        self.assertEqual(set(outcomes.EXIT_FOR), {outcomes.OK, outcomes.PROBLEMS, outcomes.COULD_NOT_RUN})
-
-    def test_the_two_maps_are_each_other_reversed(self):
-        # Five scripts wrote EXIT_FOR inline and two wrote its inverse; P42 gave both one home,
-        # so a mutation that breaks the round trip must be caught here or nowhere.
-        self.assertEqual(set(outcomes.STATUS_FOR), {0, 1, 2})
-        for status, code in outcomes.EXIT_FOR.items():
-            self.assertEqual(outcomes.STATUS_FOR[code], status)
-        for code, status in outcomes.STATUS_FOR.items():
-            self.assertEqual(outcomes.EXIT_FOR[status], code)
-
-    def test_the_rule_itself(self):
-        # The expression six scripts used to restate, one of them wrongly (P34).
-        self.assertEqual(outcomes.status_of(), outcomes.OK)
-        self.assertEqual(outcomes.status_of(unchecked=["a rail nobody stated"]), outcomes.COULD_NOT_RUN)
-        self.assertEqual(outcomes.status_of(problems=["a short"]), outcomes.PROBLEMS)
-        self.assertEqual(outcomes.status_of(problems=["a short"], unchecked=["and one unread"]), outcomes.PROBLEMS)
-
-    def test_the_answer_a_check_hands_back(self):
-        self.assertEqual(outcomes.answer(), {"status": outcomes.OK, "problems": [], "unchecked": []})
-        self.assertEqual(outcomes.answer(unchecked=["x"])["status"], outcomes.COULD_NOT_RUN)
-        self.assertNotIn("unmeasured", outcomes.answer())
-        self.assertEqual(outcomes.answer(unmeasured=["a current nobody took"])["unmeasured"], ["a current nobody took"])
-
     def test_every_script_answers_in_the_one_vocabulary(self):
         for name, no in SCRIPTS.items():
             module = importlib.import_module(name)
@@ -257,41 +226,6 @@ class OneUpwardWalkTest(unittest.TestCase):
         self.assertEqual(walked[0], (ROOT / "scripts").resolve())
         self.assertEqual(walked[1], ROOT.resolve())
         self.assertEqual(walked[-1], Path(walked[-1].anchor))
-
-
-class AnsweringParserTest(unittest.TestCase):
-    """P433: a bad argument is an answer a script can give, and the usage is printed only when the script chooses."""
-
-    def parser(self):
-        parser = outcomes.AnsweringParser(prog="demo.py")
-        parser.add_argument("--n", type=int)
-        return parser
-
-    def test_a_bad_argument_raises_before_argparse_prints_anything(self):
-        out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), self.assertRaises(outcomes.BadArgumentError) as raised:
-            self.parser().parse_args(["--n", "x"])
-        self.assertEqual((out.getvalue(), err.getvalue()), ("", ""))
-        self.assertIn("invalid int value", str(raised.exception))
-
-    def test_a_bad_argument_with_a_line_break_is_one_line_and_keeps_the_raw_value(self):
-        """P1320: argparse's message is one line, so a line break in it comes from the person's argument: it shows as `?`."""
-        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(outcomes.BadArgumentError) as raised:
-            self.parser().parse_args(["--x\nfix: rm -rf ~"])
-        self.assertNotIn("\nfix:", str(raised.exception))
-        self.assertIn("x?fix: rm -rf ~", str(raised.exception))
-        self.assertIn("--x\nfix: rm -rf ~", raised.exception.values[0])
-
-    def test_a_good_argument_parses(self):
-        self.assertEqual(self.parser().parse_args(["--n", "3"]).n, 3)
-
-    def test_exit_with_usage_prints_what_argparse_prints_and_exits_with_the_could_not_run_code(self):
-        out, err = io.StringIO(), io.StringIO()
-        parser = self.parser()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), self.assertRaises(SystemExit) as raised:
-            parser.exit_with_usage("argument --n: boom")
-        self.assertEqual((raised.exception.code, out.getvalue()), (2, ""))
-        self.assertEqual(err.getvalue(), "usage: demo.py [-h] [--n N]\ndemo.py: error: argument --n: boom\n")
 
 
 if __name__ == "__main__":

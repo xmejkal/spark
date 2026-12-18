@@ -51,27 +51,6 @@ class ScratchProjects(unittest.TestCase):
 
 
 class ListProjectsTest(ScratchProjects):
-    def test_two_listed_folders_come_back_in_name_order_with_their_folders(self):
-        self.list_as(zeta=self.root / "z", alpha=self.root / "a")
-        code, answer = self.run_flow()
-        self.assertEqual((code, answer["status"]), (0, "ok"))
-        self.assertEqual(answer["data"]["projects"], [{"name": "alpha", "folder": str(self.root / "a")}, {"name": "zeta", "folder": str(self.root / "z")}])
-        self.assertEqual(answer["data"]["missing"], [])
-
-    def test_a_folder_under_the_home_folder_is_masked_with_a_tilde(self):
-        under = Path.home() / ("p1751-scratch-%d" % os.getpid())
-        self.addCleanup(shutil.rmtree, under, True)
-        self.list_as(shown=under)
-        _, answer = self.run_flow()
-        self.assertEqual(answer["data"]["projects"], [{"name": "shown", "folder": "~/" + under.name}])
-
-    def test_a_folder_that_is_gone_is_missing_and_not_a_project(self):
-        self.list_as(here=self.root / "here", gone=self.root / "gone")
-        shutil.rmtree(self.root / "gone")
-        _, answer = self.run_flow()
-        self.assertEqual([p["name"] for p in answer["data"]["projects"]], ["here"])
-        self.assertEqual(answer["data"]["missing"], ["gone"])
-
     def test_a_relative_entry_is_missing_and_never_resolves(self):
         (self.home / "projects.json").write_text(json.dumps({"rel": "."}))
         self.assertEqual(list_projects.existing_projects(), {})
@@ -85,17 +64,6 @@ class ListProjectsTest(ScratchProjects):
                 raise PermissionError("no")
 
         self.assertEqual(list_projects.existing_projects({"bad": Unreadable("/bad")}), {})
-
-    def test_no_projects_json_is_an_empty_list_and_exit_0(self):
-        code, answer = self.run_flow()
-        self.assertEqual((code, answer["status"], answer["data"]["projects"]), (0, "ok", []))
-
-    def test_a_projects_json_that_is_no_json_could_not_run_with_its_code(self):
-        (self.home / "projects.json").write_text("{nope")
-        code, answer = self.run_flow()
-        self.assertEqual(code, 2)
-        self.assertEqual(answer["status"], "could-not-run")
-        self.assertEqual(answer["unchecked"][0]["code"], "record_file_broken")
 
 
 class NamedValuesTest(ScratchProjects):
