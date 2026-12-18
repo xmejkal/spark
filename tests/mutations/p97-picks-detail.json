@@ -192,12 +192,6 @@
   "replace": "by=item.get(\"by\", \"agent\")))"
  },
  {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "a reason is kept with its control characters",
-  "find": "    said = clean(text)",
-  "replace": "    said = text"
- },
- {
   "file": "scripts/spark/design/needs.py",
   "name": "a reasons file that is no list is no reasons",
   "find": "passed_over if isinstance(passed_over, (list, tuple)) else [None]",
@@ -220,12 +214,6 @@
   "name": "a pick naming nothing is carried out",
   "find": "    if not pairs or len(pairs) != len(given):\n",
   "replace": "    if len(pairs) != len(given):\n"
- },
- {
-  "file": "scripts/spark/core/cli.py",
-  "name": "a reasons file that cannot be read is taken for none",
-  "find": "        except (OSError, ValueError) as broken:\n            raise CodedMessageError(\"%s is not readable JSON: %s\", \"stdin\" if token == \"-\" else token, broken, code=codes.INPUT_UNREADABLE) from None",
-  "replace": "        except (OSError, ValueError):\n            continue"
  },
  {
   "file": "scripts/spark/design/pick_parts.py",

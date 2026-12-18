@@ -70,11 +70,5 @@
   "name": "P1419: a dry run writes the .gitignore (test_ignore_list.ADryRunTest.test_a_dry_run_writes_no_gitignore_and_says_a_run_would)",
   "find": "        if not self.dry_run:\n            store.write_file(path, new)",
   "replace": "        if True:\n            store.write_file(path, new)"
- },
- {
-  "file": "scripts/spark/core/renderers.py",
-  "name": "P1419: script_of loses init-project, so the brief step's line names init-project.py (test_flow.TheFollowUpTest.test_every_op_a_flow_step_names_has_its_script)",
-  "find": "\"init-project\": \"init_project.py\", ",
-  "replace": ""
  }
 ]

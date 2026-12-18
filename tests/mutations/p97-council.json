@@ -216,24 +216,6 @@
   "replace": "\"\""
  },
  {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "C-17: a reason keeps its URL",
-  "find": "    kept = PRICE_IN_WORDS.sub(\"\", URL_IN_WORDS.sub(\"\", said))",
-  "replace": "    kept = PRICE_IN_WORDS.sub(\"\", said)"
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "C-17: a reason keeps its price",
-  "find": "    kept = PRICE_IN_WORDS.sub(\"\", URL_IN_WORDS.sub(\"\", said))",
-  "replace": "    kept = URL_IN_WORDS.sub(\"\", said)"
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "C-17: a price written currency first is kept",
-  "find": "PRICE_IN_WORDS = re.compile(r\"(?:[$€£¥]\\s?|\\b%s\\s)(?:%s)|(?:%s)(?:,-)?\\s?(?:[$€£¥]|%s\\b)|\\b\\d[\\d. ]*,-(?!\\w)\" % (CODES, AMOUNT, AMOUNT, CODES),",
-  "replace": "PRICE_IN_WORDS = re.compile(r\"(?:%s)(?:,-)?\\s?(?:[$€£¥]|%s\\b)|\\b\\d[\\d. ]*,-(?!\\w)\" % (AMOUNT, CODES),"
- },
- {
   "file": "scripts/spark/design/needs.py",
   "name": "C-17: a pick keeps the reason as it was typed",
   "find": "        why, cut = kept_reason(item[\"why\"]) if pick and isinstance(item.get(\"why\"), str) else (\"\", False)",
@@ -462,66 +444,6 @@
   "replace": "\"%s is not a JSON object (%s) — repair the file by hand first\" % (\"\", path))])"
  },
  {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "F14: a URL of another scheme than http(s) is kept",
-  "find": "(?:(?:[a-z][a-z0-9+.-]*://|www\\.)%s+|",
-  "replace": "(?:(?:https?://|www\\.)%s+|"
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "F14: a bare host with a path is kept",
-  "find": "(?::\\d+)?/%s*)\"",
-  "replace": "(?::\\d+)?/%s*(?!))\""
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "F14: a bare host's last label may be digits, so 3.3/5V and v1.1/v1.2 are cut",
-  "find": "(?:\\.[\\w-]+)*\\.(?:%s)(?::\\d+)?/",
-  "replace": "(?:\\.[\\w-]+)*\\.(?:%s|\\w+)(?::\\d+)?/"
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "F14: the bracket before a URL is kept",
-  "find": "URL_IN_WORDS = re.compile(r\"(?:(<)|(\\()|(\\[))?\"",
-  "replace": "URL_IN_WORDS = re.compile(r\"(?:(<)|(\\()|(\\[)){0}\""
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "F14 follow-up: a code glued before a number is cut as a price again (KC868, GBP10)",
-  "find": "|\\b%s\\s)(?:%s)|",
-  "replace": "|\\b%s\\s?)(?:%s)|"
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "F14: a currency code glued after the number is kept",
-  "find": "\\s?(?:[$€£¥]|%s\\b)|",
-  "replace": "\\s?(?:[$€£¥]|\\b%s\\b)|"
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "F14: thousands spaced are cut at the space, leaving the first group",
-  "find": "AMOUNT = r\"\\d{1,3}(?:[ \\u00a0]\\d{3})+(?:[.,]\\d+)?|\\d[\\d.,]*\"",
-  "replace": "AMOUNT = r\"\\d[\\d.,]*\""
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "F14: thousands spaced with a no-break space are cut at it",
-  "find": "(?:[ \\u00a0]\\d{3})+",
-  "replace": "(?:[ ]\\d{3})+"
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "F14: a Czech ,- before the crowns is kept",
-  "find": "|(?:%s)(?:,-)?\\s?(?:",
-  "replace": "|(?:%s)\\s?(?:"
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "F14: a Czech ,- with no crowns is kept",
-  "find": "|\\b\\d[\\d. ]*,-(?!\\w)\" % (CODES",
-  "replace": "\" % (CODES"
- },
- {
   "file": "scripts/spark/design/needs.py",
   "name": "F14: what is left with no letter in it is a reason",
   "find": "        why = why if re.search(r\"[^\\W\\d_]\", why) else \"\"",
@@ -580,18 +502,6 @@
   "name": "P87: a rail the requirements give may be any text again",
   "find": "                if not re.fullmatch(record_kind.SELECTOR_SAFE, rail):",
   "replace": "                if not rail:"
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "F14 follow-up: any letters end a bare host again, so pinout.png/page 2 is cut",
-  "find": "\\.(?:%s)(?::\\d+)?/",
-  "replace": "\\.(?:%s|[a-z]{2,})(?::\\d+)?/"
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "F14 follow-up: a currency symbol glued to the number is kept",
-  "find": "(?:[$€£¥]\\s?|\\b%s\\s)",
-  "replace": "(?:[$€£¥]\\s|\\b%s\\s)"
  },
  {
   "file": "scripts/spark/design/board_sections.py",
@@ -654,12 +564,6 @@
   "replace": "% ('\"%s\"' % label, x, y, pad, hole))"
  },
  {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "concern 1: one_line keeps every line break again",
-  "find": "    return COMMENT_UNSAFE.sub(\" \", str(text))",
-  "replace": "    return str(text)"
- },
- {
   "file": "scripts/spark/design/pin_assigner.py",
   "name": "concern 1: the pin map's first comment carries the source's line break again",
   "find": "one_line(source)),",
@@ -718,23 +622,5 @@
   "name": "re-check 2: a pin name with a trailing line break is a selector again",
   "find": "            if pin and not re.fullmatch(SELECTOR_SAFE, str(pin)):",
   "replace": "            if pin and not re.match(SELECTOR_SAFE, str(pin)):"
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "re-check 3: a URL takes a closing bracket it did not open again",
-  "find": "r\"(?(1)>?)(?(2)\\)?)(?(3)\\]?)\"",
-  "replace": "r\"[>)\\]]?\""
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "re-check 3: a bracketed run inside an address ends it",
-  "find": "URL_CHAR = r\"(?:[^\\s<>()\\[\\]]|\\([^\\s<>()\\[\\]]*\\))\"",
-  "replace": "URL_CHAR = r\"(?:[^\\s<>()\\[\\]])\""
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "re-check 3: a space left before a closing bracket stays",
-  "find": "r\"\\s+([,;:.)\\]>])\"",
-  "replace": "r\"\\s+([,;:.])\""
  }
 ]

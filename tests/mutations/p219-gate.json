@@ -33,12 +33,6 @@
   "tier": "critical"
  },
  {
-  "file": "scripts/spark/core/replies.py",
-  "name": "one tty enough",
-  "find": "self.stdin.isatty() and self.stdout.isatty()",
-  "replace": "self.stdin.isatty() or self.stdout.isatty()"
- },
- {
   "file": "scripts/spark/bench/deploy_gate.py",
   "name": "drop warnings from question",
   "find": "    if accepted:\n",

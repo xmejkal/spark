@@ -51,12 +51,30 @@ class ScratchProjects(unittest.TestCase):
 
 
 class ListProjectsTest(ScratchProjects):
+    def test_a_relative_entry_is_missing_and_never_resolves(self):
+        (self.home / "projects.json").write_text(json.dumps({"rel": "."}))
+        self.assertEqual(list_projects.existing_projects(), {})
+        self.assertEqual(list_projects.named_values(ShowFlow, {"project": "rel"}), {})
+        _, answer = self.run_flow()
+        self.assertEqual((answer["data"]["projects"], answer["data"]["missing"]), ([], ["rel"]))
+
+    def test_an_unreadable_entry_is_missing_and_does_not_crash(self):
+        class Unreadable(type(Path())):  # Path.is_dir raises on an unreadable parent on Python 3.10
+            def is_dir(self):
+                raise PermissionError("no")
+
+        self.assertEqual(list_projects.existing_projects({"bad": Unreadable("/bad")}), {})
+
     def test_two_listed_folders_come_back_in_name_order_with_their_folders(self):
         self.list_as(zeta=self.root / "z", alpha=self.root / "a")
         code, answer = self.run_flow()
         self.assertEqual((code, answer["status"]), (0, "ok"))
         self.assertEqual(answer["data"]["projects"], [{"name": "alpha", "folder": str(self.root / "a")}, {"name": "zeta", "folder": str(self.root / "z")}])
         self.assertEqual(answer["data"]["missing"], [])
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(io.StringIO()):
+            flow.main(["projects"])
+        self.assertIn("  2 projects", said.getvalue())  # the count line, plural for two
 
     def test_a_folder_under_the_home_folder_is_masked_with_a_tilde(self):
         under = Path.home() / ("p1751-scratch-%d" % os.getpid())
@@ -71,20 +89,6 @@ class ListProjectsTest(ScratchProjects):
         _, answer = self.run_flow()
         self.assertEqual([p["name"] for p in answer["data"]["projects"]], ["here"])
         self.assertEqual(answer["data"]["missing"], ["gone"])
-
-    def test_a_relative_entry_is_missing_and_never_resolves(self):
-        (self.home / "projects.json").write_text(json.dumps({"rel": "."}))
-        self.assertEqual(list_projects.existing_projects(), {})
-        self.assertEqual(list_projects.named_values(ShowFlow, {"project": "rel"}), {})
-        _, answer = self.run_flow()
-        self.assertEqual((answer["data"]["projects"], answer["data"]["missing"]), ([], ["rel"]))
-
-    def test_an_unreadable_entry_is_missing_and_does_not_crash(self):
-        class Unreadable(type(Path())):  # Path.is_dir raises on an unreadable parent on Python 3.10
-            def is_dir(self):
-                raise PermissionError("no")
-
-        self.assertEqual(list_projects.existing_projects({"bad": Unreadable("/bad")}), {})
 
     def test_no_projects_json_is_an_empty_list_and_exit_0(self):
         code, answer = self.run_flow()

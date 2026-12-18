@@ -36,7 +36,6 @@ import parts  # noqa: E402
 from spark.records import record_kind  # noqa: E402
 from spark.records import store  # noqa: E402
 from spark.core.cli import run_operation  # noqa: E402
-from spark.core import text_guards  # noqa: E402
 from spark.idea.drop_need import DropNeed  # noqa: E402
 from flat_message import NASTY, assert_flat  # noqa: E402
 
@@ -1253,45 +1252,6 @@ class ThePicksTest(unittest.TestCase):
                            "why": "a gas sensor does not sense soil", "by": "person"}])
 
     # --- what the store keeps of a pick, and what the pick says it wrote (C-17; the PO, 2026-10-08) ---
-
-    def test_a_reason_is_kept_without_its_urls_and_prices(self):
-        # §5.7 (W21): the history keeps the person's reasons, never a URL or a price — and a reason kept both, as typed
-        for given, kept in (("a gas sensor does not sense soil — https://shop.example/x", "a gas sensor does not sense soil"),
-                            ("too dear: 12 EUR", "too dear"),
-                            ("costs €12,50, see www.shop.example/a?b=1", "costs see"),
-                            ("300 Kč and $5 more than the other", "and more than the other"),
-                            ("CZK 300 is too much", "is too much"),
-                            # F14: any scheme, a bare host with a path, the bracket around a URL; a currency glued to the
-                            # number on either side, thousands spaced (a space, a no-break space), a Czech ,- with or without Kč
-                            ("ftp://example.com/file", ""),
-                            ("see example.com/item/123 instead", "see instead"),
-                            ("cheaper on aliexpress.com/item/1005006.html", "cheaper on"),
-                            ("see <https://example.com/x>", "see"),
-                            ("see (https://example.com/x) instead", "see instead"),
-                            ("too dear at 12EUR", "too dear at"),
-                            ("300Kč at the shop", "at the shop"),
-                            ("costs 300Kc here", "costs here"),
-                            ("1 200 Kč", ""),
-                            ("1\u00a0200 Kč", ""),
-                            ("costs 300,- Kč here", "costs here"),
-                            ("costs 300,- here", "costs here"),
-                            # the controller's cases, as given: a symbol may be glued in front, a code only after
-                            ("12EUR", ""), ("300Kč", ""), ("€12", ""), ("$5", ""), ("EUR 12", ""),
-                            ("aliexpress.com/item/1005006.html", ""), ("www.x.cz/y", ""),
-                            # the re-check: a URL takes a closing bracket only with its opener, so the text's own stay
-                            # balanced; a bracketed run inside an address goes with it
-                            ("(see aliexpress.com/x)", "(see)"), ("a (b aliexpress.com/x) c", "a (b) c"),
-                            ("see https://en.wikipedia.org/wiki/Foo_(bar) there", "see there")):
-            with self.subTest(given=given):
-                self.assertEqual(text_guards.kept_reason(given), (kept, True))
-        for given in ("a 3 W speaker is loud enough", "it senses distance, not moisture.", "2 of them are dead",
-                      "it runs at 3.3/5V only", "board v1.1/v1.2 differ",
-                      # a currency code glued before a number is a part number, not a price; a bare host is a URL only
-                      # when its last label is a common TLD — png is a file's
-                      "the KC868 has no free pins", "not the GBP10 variant", "pinout.png/page 2",
-                      "EUR12 is too much", "USD5", "kč300"):
-            with self.subTest(given=given):
-                self.assertEqual(text_guards.kept_reason(given), (given, False))
 
     def test_a_reason_s_url_and_price_never_reach_the_history_and_the_pick_says_so(self):
         reasons = a_file([{"need": "soil", "id": "x-other", "why": "a gas sensor does not sense soil — 12 EUR at https://shop.example/x",

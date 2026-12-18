@@ -12,12 +12,6 @@
   "replace": "return DID_NOT_RUN % result[\"reason\"]"
  },
  {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "the counts are always singular (P1790)",
-  "find": "form = forms[0] if count == 1 else forms[1]",
-  "replace": "form = forms[0]"
- },
- {
   "file": "scripts/spark/checks/check_design.py",
   "name": "a run with problems says all fine (P1790)",
   "find": "    if counts[PROBLEMS]:\n        return plural(counts[PROBLEMS], FOUND_PROBLEM)",

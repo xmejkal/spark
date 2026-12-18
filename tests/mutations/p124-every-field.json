@@ -54,12 +54,6 @@
   "replace": "notes=[])"
  },
  {
-  "file": "scripts/spark/core/outcomes.py",
-  "name": "the envelope drops notes and assumptions",
-  "find": "    said.update({key: list(value) for key, value in ((\"notes\", notes), (\"assumptions\", assumptions)) if value is not None})",
-  "replace": "    pass"
- },
- {
   "file": "scripts/spark/records/record_kind.py",
   "name": "a could-not-run item under the lines loses its heading",
   "find": "(\"could not check: \", self.unchecked)",

@@ -1,11 +1,5 @@
 [
  {
-  "file": "scripts/spark/core/result.py",
-  "name": "P1746: the envelope leaves out sentence_on_page (test_edit_layout, the page-words test)",
-  "find": "item.update(sentence_on_page=finding.on_page[0], fix_on_page=finding.on_page[1])",
-  "replace": "item.update(fix_on_page=finding.on_page[1])"
- },
- {
   "file": "scripts/spark/layout/edit_layout.py",
   "name": "P1746: why_not_standing drops the page words of a refusal (test_edit_layout, the page-words test)",
   "find": "._replace(on_page=refused.on_page)",

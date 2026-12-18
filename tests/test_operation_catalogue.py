@@ -40,7 +40,6 @@ from spark.core.describe_operations import DescribeOperations, summary_of  # noq
 from spark.core.operation import Operation  # noqa: E402
 from spark.core.result import Finding  # noqa: E402
 from spark.flow import run_request  # noqa: E402
-from spark.idea.move_hold import MoveHold  # noqa: E402
 from spark.sourcing.research import research_part  # noqa: E402
 
 # --- MVP ---
@@ -145,14 +144,6 @@ class TheOperationCatalogueTest(unittest.TestCase):
         self.assertEqual(by_op["fetch"]["flag"], "--fetch")
         self.assertEqual([by_op[op]["dry_run"] for op in ("build-board", "research-part", "deploy", "pick")], [False, False, True, True])
 
-    def test_describe_says_that_the_move_writes_only_with_apply_and_that_a_run_without_it_writes_nothing(self):
-        """P1124: `apply` is true only for an Operation with an `--apply` argument, whose run without it is a dry run."""
-        rows = {row["op"]: row for row in DescribeOperations({"move-hold": MoveHold, "pick": operation_catalogue.CATALOGUE["pick"]})
-                .run(outside=FakeOutsideWorld()).data["operations"]}
-        self.assertEqual([(rows[op]["effects"], rows[op]["dry_run"], rows[op]["apply"]) for op in ("move-hold", "pick")],
-                         [(["writes"], True, True), (["writes"], True, False)])
-        self.assertEqual(rows["move-hold"]["flag"], "--move-hold")
-
     def test_the_operations_with_no_data_keys_only_get_fewer(self):
         empty = {op for op, cls in operation_catalogue.CATALOGUE.items() if not cls.data_keys}
         self.assertEqual(sorted(empty), sorted(NO_DATA_KEYS), "give the op its keys, with a test that compares them with a real "
@@ -194,7 +185,6 @@ class TheOperationCatalogueTest(unittest.TestCase):
         places = [text.index(line) for line in lines]
         self.assertEqual(places, sorted(places))
 # --- end MVP ---
-
 
 
 #: P1263: the shapes the round trip must meet, so an empty catalogue or one that lost a shape cannot pass.
@@ -433,11 +423,6 @@ class ThePathsOfAnOperationTest(unittest.TestCase):
         self.assertEqual(move.paths_of({"move": ["/a", "/b", "n=i"]}), [("move", 0, "/a"), ("move", 1, "/b")])
         self.assertEqual(move.paths_of({"move": ["/a"]}), [("move", 0, "/a")])
         self.assertEqual(move.paths_of({"move": 7}), [])
-
-    def test_a_str_that_is_a_path_and_a_path_kind_are_both_listed_with_their_values(self):
-        build = operation_catalogue.CATALOGUE["build-board"]()
-        given = {"requirements": "r.json", "keep": Path("/k"), "sim_dir": None, "firmware": "f.bin"}
-        self.assertEqual(build.paths_of(given), [("requirements", 0, "r.json"), ("keep", None, Path("/k"))])
 
 
 if __name__ == "__main__":

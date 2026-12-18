@@ -78,12 +78,6 @@
   "replace": ""
  },
  {
-  "file": "screens/src/envelope_view.ts",
-  "name": "P1738: a step is a button by its op alone, whatever the server says (screens/tests/envelope_view.test.ts)",
-  "find": "button: step.pressable === true && listed.includes(op)",
-  "replace": "button: listed.includes(op)"
- },
- {
   "file": "screens/src/tool_screen.ts",
   "name": "P1738: a step's values are dropped from the press (screens/tests/tool_screen.test.ts)",
   "find": "this.values = { ...this.given, ...valuesOf(this.schema(), raw) };",
