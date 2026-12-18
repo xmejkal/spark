@@ -98,7 +98,7 @@ List the feedback notes kept in your store, the open ones by default, newest fir
 |---|---|---|
 | `--all` |  | list the closed notes too, after the open ones |
 | `--since` | `DATE` | only the notes made on this day or later, as 2026-12-14 |
-| `--id` | `ID` | only the note of this id, open or closed; --all and --since do not apply |
+| `--id` | `ID` | only the note of this id, open or closed; the other choices do not apply |
 
 <!-- /spark:operation list-feedback -->
 
@@ -108,7 +108,7 @@ Close a feedback note with what the team did about it.
 
 | flag | value | what it does |
 |---|---|---|
-| `note_id` | `ID` | the note's id, as list-feedback shows it |
+| `note_id` | `ID` | the note's id, as the list shows it |
 | `--says` | `WORDS` | what the team did about the note, in free words |
 | `--link` | `URL` | a link to what the team did |
 
