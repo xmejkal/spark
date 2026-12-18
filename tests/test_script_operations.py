@@ -72,7 +72,7 @@ class TheSixScriptsAreOperationsTest(unittest.TestCase):
 
     def test_a_transcript_that_is_no_file_is_one_could_not_run_finding_and_a_line_on_stderr(self):
         code, out, err = run(cost.main, [str(Path(tempfile.mkdtemp()) / "gone.jsonl")])
-        self.assertEqual((code, out, err.endswith("gone.jsonl is not a file\n")), (2, "", True))
+        self.assertEqual((code, out, err.startswith("usage: cost.py <transcript.jsonl>")), (2, "", True))
         folder = Path(tempfile.mkdtemp())
         (folder / "t.jsonl").write_text(TRANSCRIPT)
         code, out, _ = run(cost.main, [str(folder / "t.jsonl"), "--json"])

@@ -17,9 +17,13 @@ from spark.sourcing.run_cost import _moment, _read, count
 COUNTED = ("requests", "by_tool", "runs", "documents", "tokens", "minutes")
 
 
-def stopped(sentence):
-    """The answer of a transcript that cannot be counted: one could-not-run Finding, and the sentence on stderr."""
-    return OperationResult(None, [Finding.of(COULD_NOT_RUN, None, sourcing_codes.TRANSCRIPT_UNREADABLE, sentence)], diagnostics=["cost.py: " + sentence])
+#: What a run with no transcript, or one that is no file, says on stderr, as the script always did.
+USAGE = "usage: cost.py <transcript.jsonl> — what one run cost, from its transcript"
+
+
+def stopped(sentence, said=None):
+    """The answer of a transcript that cannot be counted: one could-not-run Finding, and `said`, else the sentence, on stderr."""
+    return OperationResult(None, [Finding.of(COULD_NOT_RUN, None, sourcing_codes.TRANSCRIPT_UNREADABLE, sentence)], diagnostics=[said or "cost.py: " + sentence])
 
 
 class ShowRunCost(Operation):
@@ -31,14 +35,14 @@ class ShowRunCost(Operation):
 
     name = "show-run-cost"
     summary = "What one run cost, read from its transcript (a research agent's, for instance)."
-    arguments = (Argument(("transcript",), "transcript", Path, "the run's transcript, a .jsonl file", required=True), COMMON_ARGUMENTS["json"])
+    arguments = (Argument(("transcript",), "transcript", Path, "the run's transcript, a .jsonl file", nargs="?"), COMMON_ARGUMENTS["json"])
     effects = (READS,)
     project_places = ()  # it takes no project folder: the transcript is its own argument
     data_keys = COUNTED  # `unreadable_lines` joins them when a line was left out
 
-    def run(self, transcript, *, outside):
-        if not transcript.is_file():
-            return stopped(flat_line("%s is not a file", transcript))
+    def run(self, transcript=None, *, outside):
+        if transcript is None or not transcript.is_file():
+            return stopped(flat_line("%s is not a file", transcript or "no transcript"), USAGE)
         try:
             entries, unreadable = _read([transcript])
         except OSError as cannot:
