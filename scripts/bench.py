@@ -10,7 +10,8 @@ from spark.bench import build_project_outside_world
 from spark.bench.record_deploy import RecordDeploy
 from spark.bench.register_project import RegisterProject
 from spark.bench.show_bench import ShowBench
-from spark.core.cli import HelpText, run_cli
+from spark.core.cli import run_cli
+from spark.records.spark_app import HelpText
 
 #: The verbs, each the Operation it runs. With no verb word, bench.py shows.
 VERBS = {"show": ShowBench, "register": RegisterProject, "record": RecordDeploy}

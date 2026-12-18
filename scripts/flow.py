@@ -10,7 +10,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from spark.core.cli import HelpText, run_cli
+from spark.core.cli import run_cli
+from spark.records.spark_app import HelpText
 from spark.core.outside import build_bare_outside_world
 from spark.flow.list_projects import ListProjects
 from spark.flow.run_request import RunRequest

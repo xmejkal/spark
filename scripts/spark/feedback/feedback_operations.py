@@ -7,7 +7,7 @@ The feedback Operations on the core by the `op` each prints, for the frontends (
 """
 
 from spark.base.memory import feedback
-from spark.core import spark_version
+from spark.records.spark_app import ROOT
 from spark.records.spark_store import SPARK_STORE
 
 
@@ -15,7 +15,7 @@ from spark.records.spark_store import SPARK_STORE
 class Bound:
     """Value: what each feedback Operation takes from spark: its store, its checkout, whose commit a note keeps, and its key."""
 
-    store, checkout, note_key = SPARK_STORE, spark_version.SPARK_ROOT, "spark"
+    store, checkout, note_key = SPARK_STORE, ROOT, "spark"
 
 
 class AddFeedback(Bound, feedback.AddFeedback):

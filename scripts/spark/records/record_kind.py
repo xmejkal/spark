@@ -16,10 +16,11 @@ import re
 from collections import namedtuple
 from pathlib import Path
 
-from spark.core import outcomes, renderers
+from spark.core import outcomes
 from spark.core.result import Finding, NextStep, OperationResult, step_dicts
 from spark.core.text_guards import guard_lines
 from spark.records import store
+from spark.records.spark_app import TABLE
 
 #: Parts ship with the plugin, and a project may keep its own in `parts/`. A project's own wins,
 #: for the same reason a board definition does: what you verified yourself must not be replaced.
@@ -79,12 +80,6 @@ SELECTOR_SAFE = "^[A-Za-z0-9_]+$"
 REFUSED_PREFIX = "parts.py: "
 
 
-def script_of(op):
-    """The script a step of an Answer runs: the core's `renderers.OP_SCRIPTS` (init-project is init_project.py), else
-    parts.py, whose Operations answer with an Answer (P1901: a step of another script was printed as parts.py)."""
-    return renderers.OP_SCRIPTS.get(op, "parts.py")
-
-
 class Answer(namedtuple("Answer", "data lines problems unchecked next truncated notes assumptions diagnostics",
                         defaults=(None, (), (), (), (), None, (), (), ()))):
     """
@@ -119,7 +114,7 @@ class Answer(namedtuple("Answer", "data lines problems unchecked next truncated 
                                              " — " + assumption["sentence"] if assumption.get("sentence") else ""))
             if assumption.get("upgrade") and not said(assumption["upgrade"]):
                 lines.append("    to settle it: %s" % assumption["upgrade"])
-        lines += ["  next: %s %s — %s" % (script_of(step["op"]), " ".join(renderers.verb_of(step["op"]) + list(step["argv"])), step["why"]) for step in self.next]
+        lines += ["  next: %s %s — %s" % (TABLE.script_of(step["op"]), " ".join(TABLE.verb_of(step["op"]) + list(step["argv"])), step["why"]) for step in self.next]
         return lines
 
     def to_result(self):

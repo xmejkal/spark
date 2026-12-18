@@ -16,6 +16,7 @@ from pathlib import Path
 from spark.bench.board_connection import RAW_REPL_REFUSED, BoardUnreachableError, BoardCodeError
 from spark.core import spark_version
 from spark.firmware import image_builder
+from spark.records.spark_app import ROOT
 
 #: The facts file's path on the board. No passed run names it, so the board's log names its sha256 (D45).
 FACTS_FILE = "spark.json"
@@ -31,7 +32,7 @@ def facts(project, board, mac, data, files, moment, simulation):
 
 def facts_without_image(project, board, mac, moment, simulation):
     """The facts of `facts` that need no read of the image file, with no image sha256, no banner and no files (P1112)."""
-    return {"spark": spark_version.version(), "project": Path(project).resolve().name,
+    return {"spark": spark_version.version(ROOT), "project": Path(project).resolve().name,
             "board": board, "mac": mac, "image_sha256": None, "micropython_banner": None, "files": (),
             "simulation": simulation, "deployed": moment.isoformat(timespec="seconds")}
 

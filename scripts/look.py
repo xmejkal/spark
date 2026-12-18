@@ -7,7 +7,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from spark.bench import build_project_outside_world
 from spark.bench.look_at_board import LookAtBoard
-from spark.core.cli import HelpText, run_cli
+from spark.core.cli import run_cli
+from spark.records.spark_app import HelpText
 
 EPILOG = """--json prints one envelope on stdout (docs/guide/agents/json.md): the look in `data`, the stops and warnings as
 `problems`, the unknown fields, a missing token and a last deploy it could not check as `unchecked`, and, when there is

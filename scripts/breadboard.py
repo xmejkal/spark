@@ -22,7 +22,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from spark.breadboard.sheet_operation import WriteBreadboardSheet  # noqa: E402
-from spark.core.cli import HelpText, run_cli  # noqa: E402
+from spark.core.cli import run_cli  # noqa: E402
+from spark.records.spark_app import HelpText  # noqa: E402
 from spark.core.outcomes import EXIT_OK as EXIT_OK  # noqa: E402
 from spark.core.outside import build_bare_outside_world  # noqa: E402
 

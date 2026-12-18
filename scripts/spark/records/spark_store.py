@@ -7,6 +7,7 @@ of the paths of a run on a project (P1237, C4), which every Operation that names
 from spark.base.memory.store import MemoryStore
 from spark.core import spark_version
 from spark.records import store
+from spark.records.spark_app import ROOT
 
 
 # --- MVP ---
@@ -17,7 +18,7 @@ class SparkStore(MemoryStore):
 
     app = "spark"
     home = property(lambda self: store.home().absolute())
-    version = property(lambda self: spark_version.version())
+    version = property(lambda self: spark_version.version(ROOT))
 
     def __init__(self):
         pass  # the folder and the version are read on each use

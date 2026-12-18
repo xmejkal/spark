@@ -60,7 +60,8 @@ SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
 
 from spark.build.build_board import BuildBoard  # noqa: E402
-from spark.core.cli import HelpText, run_cli  # noqa: E402
+from spark.core.cli import run_cli  # noqa: E402
+from spark.records.spark_app import HelpText  # noqa: E402
 from spark.core.outcomes import EXIT_OK as EXIT_OK, EXIT_PROBLEMS as EXIT_PROBLEMS, EXIT_COULD_NOT_RUN as EXIT_COULD_NOT_RUN  # noqa: E402
 from spark.core.outcomes import OK as OK, PROBLEMS as PROBLEMS, COULD_NOT_RUN as COULD_NOT_RUN, SKIPPED as SKIPPED  # noqa: E402
 from spark.core.outside import build_bare_outside_world  # noqa: E402

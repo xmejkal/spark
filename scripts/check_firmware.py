@@ -20,7 +20,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from spark.core.cli import HelpText, run_cli  # noqa: E402
+from spark.core.cli import run_cli  # noqa: E402
+
+from spark.records.spark_app import HelpText  # noqa: E402
 from spark.firmware.firmware_check import CheckFirmware  # noqa: E402
 from spark.flow.now_follow_up import PageFollowUp  # noqa: E402
 from spark.records.tool_finder import build_tool_outside_world  # noqa: E402
