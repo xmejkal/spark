@@ -417,6 +417,13 @@ class ThePathsOfAnOperationTest(unittest.TestCase):
     def test_run_scenario_s_scenario_is_relative_to_the_project_and_no_path_P1534(self):
         self.assertEqual(operation_catalogue.CATALOGUE["run-scenario"].path_arguments(), [("project", None), ("micropython", None)])
 
+    def test_a_path_token_may_name_several_items_and_a_short_list_gives_no_value(self):
+        move = operation_catalogue.CATALOGUE["move-hold"]()
+        self.assertEqual(move.path_arguments(), [("move", 0), ("move", 1)])
+        self.assertEqual(move.paths_of({"move": ["/a", "/b", "n=i"]}), [("move", 0, "/a"), ("move", 1, "/b")])
+        self.assertEqual(move.paths_of({"move": ["/a"]}), [("move", 0, "/a")])
+        self.assertEqual(move.paths_of({"move": 7}), [])
+
 
 if __name__ == "__main__":
     unittest.main()

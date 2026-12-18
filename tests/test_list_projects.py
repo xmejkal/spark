@@ -71,6 +71,10 @@ class ListProjectsTest(ScratchProjects):
         self.assertEqual((code, answer["status"]), (0, "ok"))
         self.assertEqual(answer["data"]["projects"], [{"name": "alpha", "folder": str(self.root / "a")}, {"name": "zeta", "folder": str(self.root / "z")}])
         self.assertEqual(answer["data"]["missing"], [])
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(io.StringIO()):
+            flow.main(["projects"])
+        self.assertIn("  2 projects", said.getvalue())  # the count line, plural for two
 
     def test_a_folder_under_the_home_folder_is_masked_with_a_tilde(self):
         under = Path.home() / ("p1751-scratch-%d" % os.getpid())
