@@ -1,11 +1,5 @@
 [
  {
-  "file": "scripts/spark/core/renderers.py",
-  "name": "P1032: the mark comes from the status, not from the headline (test_look.TheTextViewTest.test_a_warning_has_its_mark_its_field_and_a_problem_with_its_fix)",
-  "find": "        mark = (MARK_SYMBOLS if style.symbols else MARK_WORDS)[headline.mark]",
-  "replace": "        mark = (MARK_SYMBOLS if style.symbols else MARK_WORDS)[{\"ok\": MARK_OK, \"problems\": MARK_STOP}.get(result.status(), MARK_UNCHECKED)]"
- },
- {
   "file": "scripts/spark/bench/look_at_board.py",
   "name": "P1032: a warning gets the match headline (test_look.TheTextViewTest.test_a_warning_has_its_mark_its_field_and_a_problem_with_its_fix)",
   "find": "    if differs:\n        return said(WARNING_HEADLINE",

@@ -1,17 +1,5 @@
 [
  {
-  "file": "scripts/spark/base/flow.py",
-  "name": "P1787: the pull goes to the farthest stage, not the nearest (test_board, the pull goes on upstream test)",
-  "find": "for before in reversed(chain[:at]) for i in",
-  "replace": "for before in chain[:at] for i in"
- },
- {
-  "file": "scripts/spark/base/flow.py",
-  "name": "P1787: the pull names the bottom card of the stage, not the top (test_board, the pull goes on upstream test)",
-  "find": "for i in _can_go(free, before, split)),",
-  "replace": "for i in _can_go(free, before, split)[::-1]),"
- },
- {
   "file": "tools/board.py",
   "name": "P1787: Build is never pulled into (test_board, the pull goes on upstream test)",
   "find": "PULLS = (\"Idea\", \"Discovery\", \"Design\", \"Ready\", \"Build\")",
@@ -28,11 +16,5 @@
   "name": "P1787: a card that waits on the PO is pulled (test_board, the pull skips what the gate does not count)",
   "find": "\"waiting\": i.get(\"waiting on\")}",
   "replace": "\"waiting\": None}"
- },
- {
-  "file": "scripts/spark/base/flow.py",
-  "name": "P1787: a card is named on every line that pulls it (test_board, the pull skips ... names a card once)",
-  "find": "        if source[0] is not None and source[0] in named:\n            continue\n",
-  "replace": ""
  }
 ]

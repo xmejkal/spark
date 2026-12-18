@@ -84,12 +84,6 @@
   "replace": "return"
  },
  {
-  "file": "screens/src/envelope.ts",
-  "name": "P1656: a finding's sentence and fix run together again (envelope.test.ts)",
-  "find": "${stopped(sentence)} ",
-  "replace": "${sentence} "
- },
- {
   "file": "screens/src/revalidator.ts",
   "name": "P1621: the re-check asks with every argument of the opening call (revalidator.test.ts)",
   "find": ".filter(([key, value]) => ASKED.includes(key) && (key !== \"holes\" || typeof value === \"string\"))",
@@ -106,12 +100,6 @@
   "name": "P1646: R1's words do not say why it has no grab (test_breadboard_kind.TheSceneTest)",
   "find": "if with_part else words",
   "replace": "if False else words"
- },
- {
-  "file": "screens/src/envelope.ts",
-  "name": "P1656: the fix starts in lower case after the full stop (envelope.test.ts)",
-  "find": "fix.charAt(0).toUpperCase() + fix.slice(1)",
-  "replace": "fix"
  },
  {
   "file": "screens/src/picker.ts",

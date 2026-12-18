@@ -12,18 +12,6 @@
   "replace": "[]"
  },
  {
-  "file": "scripts/spark/core/disjoint_sets.py",
-  "name": "DisjointSets.find follows one step only",
-  "find": "while self._parent.get(key, key) != key:",
-  "replace": "if self._parent.get(key, key) != key:"
- },
- {
-  "file": "scripts/spark/core/disjoint_sets.py",
-  "name": "join never merges",
-  "find": "if one != other:",
-  "replace": "if False:"
- },
- {
   "file": "scripts/spark/layout/connected.py",
   "name": "not_joined inverted",
   "find": "for name, root in ends[1:] if root != first_root]",

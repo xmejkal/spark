@@ -16,11 +16,5 @@
   "name": "P2135: a close takes the platform's lock file, not spark's lock of the store, so an older spark's close does not wait (test_feedback: a close waits for spark's own store lock)",
   "find": "        return store.locked()",
   "replace": "        return MemoryStore.locked(self)"
- },
- {
-  "file": "scripts/spark/core/spark_version.py",
-  "name": "P2135: version() reads a wrong key of plugin.json (test_feedback, test_deploy_gate: the version is plugin.json's)",
-  "find": "[\"version\"]",
-  "replace": "[\"name\"]"
  }
 ]

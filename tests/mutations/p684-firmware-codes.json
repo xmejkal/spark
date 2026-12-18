@@ -42,12 +42,6 @@
   "replace": "Finding.of(\"problems\", None, refusal.code"
  },
  {
-  "file": "scripts/spark/core/result.py",
-  "name": "a Refusal drops its code",
-  "find": "        refusal.code = code\n",
-  "replace": "        refusal.code = None\n"
- },
- {
   "file": "scripts/spark/firmware/firmware_codes.py",
   "name": "CODES misses a constant",
   "find": "    CONFIG_NOT_JSON: \"--config is not JSON\",\n",

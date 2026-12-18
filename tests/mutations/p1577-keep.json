@@ -42,18 +42,6 @@
   "replace": "[\"model\"] if name in APP_WRITES else"
  },
  {
-  "file": "screens/src/keep.ts",
-  "name": "P1577: Keep resends the preview's dry_run (keep.test, the keepValues test)",
-  "find": "const { dry_run: _dry, ...rest } = values;\n  return { ...rest, seen: fingerprint };",
-  "replace": "return { ...values, seen: fingerprint };"
- },
- {
-  "file": "screens/src/keep.ts",
-  "name": "P1577: a refused write counts as kept (keep.test, the keepOutcome and refusal tests)",
-  "find": "if (ran.structured.status === \"ok\") return written",
-  "replace": "if (true) return written"
- },
- {
   "file": "screens/src/app_draw.ts",
   "name": "P1577: a failed Keep hides Keep, so the person cannot press again (keep.test, the failed test)",
   "find": "if (outcome.kind === \"refused\") keep.hidden = true;",

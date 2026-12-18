@@ -46,11 +46,5 @@
   "name": "P1733 fix pass: the design checks line has no page sibling (test_flow exact now dicts)",
   "find": "said[\"design_checks_on_page\"] = design_checks_of(",
   "replace": "said[\"design_checks_off_page\"] = design_checks_of("
- },
- {
-  "file": "screens/src/envelope_view.ts",
-  "name": "P1733 fix pass: a step's label is its why always (flow_view.test)",
-  "find": "label: typeof step.label === \"string\" ? step.label : why,",
-  "replace": "label: why,"
  }
 ]

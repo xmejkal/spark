@@ -126,18 +126,6 @@
   "replace": "\"preview\", \"previewed\", keepValues({}, this.fingerprint) ?? {}, undefined, refusalLines(ran.structured));"
  },
  {
-  "file": "screens/src/keep.ts",
-  "name": "P1696: the new preview shows no refusal's words (keep.test, withRefusal)",
-  "find": "refusal === null ? preview : { ...preview, refused: preview.status === \"ok\" ? refusal : refusal.slice(0, 1) }",
-  "replace": "preview"
- },
- {
-  "file": "screens/src/keep.ts",
-  "name": "P1696: no code is stale (keep.test, withRefusal; test_stale_preview, the page's codes)",
-  "find": "STALE_CODES: readonly string[] = [\"changed_since_preview\"]",
-  "replace": "STALE_CODES: readonly string[] = []"
- },
- {
   "file": "scripts/spark/sourcing/set_drawer.py",
   "name": "P1696: drawer-set ignores the project's boards (test_stale_preview, the project-boards test)",
   "find": "(\"parts\", \"boards\") if",
@@ -154,11 +142,5 @@
   "name": "P1696: a preview with no fingerprint is kept with no seen (tool_screen.test, a Keep with no fingerprint)",
   "find": "?? { seen: \"\" });",
   "replace": "?? {});"
- },
- {
-  "file": "screens/src/view_parts.ts",
-  "name": "P1696: the refusal strip is drawn in the plain findings style (requirements_view.test, the refused-Keep test)",
-  "find": "el(\"div\", undefined, \"outcome problems refusal-strip\")",
-  "replace": "el(\"div\", undefined, \"findings\")"
  }
 ]

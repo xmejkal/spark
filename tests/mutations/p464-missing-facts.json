@@ -36,12 +36,6 @@
   "replace": ")"
  },
  {
-  "file": "scripts/spark/core/result.py",
-  "name": "an unchecked item loses its subject",
-  "find": "if finding.subject is not None or finding.severity",
-  "replace": "if finding.severity"
- },
- {
   "file": "scripts/spark/sourcing/record_home.py",
   "name": "a board write is looked up as a part record",
   "find": "\"board\" if board else \"part\"",

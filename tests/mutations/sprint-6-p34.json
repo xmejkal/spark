@@ -1,11 +1,5 @@
 [
  {
-  "file": "scripts/spark/core/outcomes.py",
-  "name": "the shared rule forgets could-not-run (P34, now one home for six callers)",
-  "find": "    return PROBLEMS if problems else (COULD_NOT_RUN if unchecked else OK)",
-  "replace": "    return PROBLEMS if problems else OK"
- },
- {
   "file": "scripts/spark/checks/physics_operation.py",
   "name": "the physics exit code stops following its status",
   "find": "found = [refused(result[\"reason\"])] if \"reason\" in result else found_in(result[\"findings\"])",

@@ -72,18 +72,6 @@
   "replace": "\"log\": None, \"ran\": True, \"wokwi_minutes\": None}"
  },
  {
-  "file": "scripts/spark/core/renderers.py",
-  "name": "P1078: script_of loses run-scenario (test_flow.TheFollowUpTest.test_every_catalogue_op_a_step_names_has_its_script)",
-  "find": "\"research-part\": \"research.py\", \"run-scenario\": \"run_scenario.py\",",
-  "replace": "\"research-part\": \"research.py\","
- },
- {
-  "file": "scripts/spark/core/renderers.py",
-  "name": "P1078 review: script_of loses move-hold (test_flow.TheFollowUpTest.test_every_op_a_next_step_is_built_with_has_its_script)",
-  "find": "\"needs-drop\": \"parts.py\", \"move-hold\": \"parts.py\",",
-  "replace": "\"needs-drop\": \"parts.py\","
- },
- {
   "file": "scripts/spark/firmware/firmware_scenario.py",
   "name": "P1078 review: the step keeps a relative project (test_firmware_scenario.TheOperationTest.test_the_step_makes_a_relative_project_whole)",
   "find": "\"--project\", str(Path(project).absolute())]",

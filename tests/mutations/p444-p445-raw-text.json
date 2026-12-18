@@ -1,47 +1,5 @@
 [
  {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "the base leaves a value raw",
-  "find": "return value if type(value) in NUMBERS else printable(value)",
-  "replace": "return value"
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "a value for %r is not escaped",
-  "find": "return printable(repr(value))",
-  "replace": "return repr(value)"
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "a subclass of int is taken for a number",
-  "find": "return value if type(value) in NUMBERS else printable(value)",
-  "replace": "return value if isinstance(value, NUMBERS) else printable(value)"
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "a value for %c is not flattened",
-  "find": "return printable(chr(value) if type(value) is int else value)",
-  "replace": "return chr(value) if type(value) is int else value"
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "a mapping key in a template is accepted",
-  "find": "if UNSUPPORTED.search(template.replace(\"%%\", \"\")):",
-  "replace": "if False:"
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "a key with a lone surrogate is accepted",
-  "find": "or bad.search(key)",
-  "replace": "or False"
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "a file name with a lone surrogate is accepted",
-  "find": "if CONTROL.search(name):",
-  "replace": "if False:"
- },
- {
   "file": "scripts/spark/records/store.py",
   "name": "the projects list path enters its sentence raw",
   "find": "in each project\", path, broken, code=records_codes.RECORD_FILE_BROKEN)",

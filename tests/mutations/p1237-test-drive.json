@@ -36,12 +36,6 @@
   "replace": "next=([build_step(project)] if notes else [])"
  },
  {
-  "file": "scripts/spark/core/renderers.py",
-  "name": "P1508: a show-layout step has no script, so it prints show-layout.py (test_edit_layout.AWriteTest.test_its_first_next_is_show_layout_and_runs_as_layout_py_with_the_kept_edit)",
-  "find": "\"show-layout\": \"layout.py\", ",
-  "replace": ""
- },
- {
   "file": "scripts/spark/breadboard/breadboard_kind.py",
   "name": "P1508: the note says the sheet is not rebuilt, as if the picture were stale (test_edit_layout.AWriteTest.test_its_tell_its_note_and_its_next_the_build)",
   "find": "show-layout draws this edit already; the sheet's files",

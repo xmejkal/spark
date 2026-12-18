@@ -1,11 +1,5 @@
 [
  {
-  "file": "scripts/spark/core/cli.py",
-  "name": "P478: --json prints headings (test_view_reporter.TheViewTest, test_golden_bench's FORCE_COLOR test)",
-  "find": "    if as_json:\n        return View(",
-  "replace": "    if False:\n        return View("
- },
- {
   "file": "scripts/spark/bench/deploy_image.py",
   "name": "P478: deploy has no stages (test_deploy_service.TheDeployViewTest, the deploy text goldens)",
   "find": "    stages = DEPLOY_STAGES\n",

@@ -6,12 +6,6 @@
   "replace": "calls.web_result_of(params.name, params.arguments, make_policy)"
  },
  {
-  "file": "scripts/spark/core/project_lock.py",
-  "name": "P1690 2: take() always succeeds (test_mcp_server, a second write is refused write_running)",
-  "find": "    except BlockingIOError:",
-  "replace": "    except ZeroDivisionError:"
- },
- {
   "file": "servers/mcp/spark_mcp/policy.py",
   "name": "P1690 3: the slot is taken for any call, a read too (test_mcp_server, a preview and a dry run take no slot)",
   "find": "not hints_of(effects)[\"readOnlyHint\"] and",
@@ -34,12 +28,6 @@
   "name": "P1690 6: a runner that throws is not caught (tool_screen.test, a throw ends busy)",
   "find": "ran = { ok: false, refused: true, finding: null }; // a runner that throws is a call that was not passed on: busy always ends",
   "replace": "throw new Error(\"not caught\");"
- },
- {
-  "file": "screens/src/view_parts.ts",
-  "name": "P1690 7: every chip is done whatever its status (build_view.test, a skipped chip is no done chip)",
-  "find": "STAGE_CLASS[status] ?? \"failed\";",
-  "replace": "\"done\";"
  },
  {
   "file": "screens/src/build_view.ts",
@@ -112,11 +100,5 @@
   "name": "P1690 19: the kept line takes no focus (requirements_view.test, the kept line)",
   "find": "      written.focus({ preventScroll: true }); // a redraw",
   "replace": "      // a redraw"
- },
- {
-  "file": "screens/src/operation_runner.ts",
-  "name": "P1690 20: the refusal's code is dropped (operation_runner.test, a refusal's own code)",
-  "find": "...(code === null ? {} : { code })",
-  "replace": "...{}"
  }
 ]

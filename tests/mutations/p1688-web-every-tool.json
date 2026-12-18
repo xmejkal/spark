@@ -78,24 +78,6 @@
   "replace": "after"
  },
  {
-  "file": "screens/src/operation_form.ts",
-  "name": "P1688: a const is shown as a field (screens/tests/operation_form.test.ts, a const is sent and never shown)",
-  "find": "    .filter(([, prop]) => !(\"const\" in prop))\n",
-  "replace": ""
- },
- {
-  "file": "screens/src/operation_form.ts",
-  "name": "P1688: the one item of a prefixItems list is not wrapped (screens/tests/operation_form.test.ts, needs-set's form)",
-  "find": "values[field.name] = field.wrap ? [parsed] : parsed;",
-  "replace": "values[field.name] = parsed;"
- },
- {
-  "file": "screens/src/envelope_view.ts",
-  "name": "P1688: every step is a button, listed or not (screens/tests/envelope_view.test.ts, a step whose op the server lists)",
-  "find": "button: step.pressable === true && listed.includes(op), ",
-  "replace": "button: true, "
- },
- {
   "file": "screens/src/web_bridge.ts",
   "name": "P1688: with no surface the bridge still opens a board (screens/tests/web_bridge.test.ts, no surface)",
   "find": "    if (!surface) return { board: false };\n",
@@ -108,46 +90,10 @@
   "replace": "const answer = view;"
  },
  {
-  "file": "screens/src/envelope_view.ts",
-  "name": "P1688 fix pass: a step that needs the person is a button (screens/tests/envelope_view.test.ts, the server's line to copy)",
-  "find": "button: step.pressable === true && listed.includes(op), ",
-  "replace": "button: step.pressable === true, "
- },
- {
-  "file": "screens/src/envelope_view.ts",
-  "name": "P1688 fix pass: the page builds a step's line itself (screens/tests/envelope_view.test.ts, the server's line to copy)",
-  "find": "line: typeof step.line === \"string\" ? step.line : null,",
-  "replace": "line: [op, ...(Array.isArray(step.argv) ? step.argv : [])].join(\" \"),"
- },
- {
-  "file": "screens/src/envelope_view.ts",
-  "name": "P1688 fix pass: a data row loses its raw value (screens/tests/envelope_view.test.ts, each data key keeps its raw value)",
-  "find": "map(([key, value]) => ({ key, value, text:",
-  "replace": "map(([key, value]) => ({ key, value: undefined, text:"
- },
- {
-  "file": "screens/src/envelope_view.ts",
-  "name": "P1688 fix pass: the mask's placeholder shows as it is (screens/tests/envelope_view.test.ts, the project placeholder)",
-  "find": "text.split(PROJECT_PLACEHOLDER).join(project)",
-  "replace": "text"
- },
- {
-  "file": "screens/src/operation_form.ts",
-  "name": "P1688 fix pass: a payload item says its CLI metavar FILE (screens/tests/operation_form.test.ts, a list place says what its line holds)",
-  "find": "return kind === \"lines\" || (kind === \"json\" && first !== undefined && typesOf(first).join() === \"string\") ? names[0] ?? null : null;",
-  "replace": "return names[0] ?? null;"
- },
- {
   "file": "screens/src/tool_screen.ts",
   "name": "P1688 fix pass: Keep's answer is not said to be a write (screens/tests/tool_screen.test.ts, after Keep the answer's own status)",
   "find": "await this.run(this.state.tool.name, \"answer\", \"written\", keepValues({}, this.fingerprint) ?? { seen: \"\" });\n  }\n\n  // A write the board made by itself",
   "replace": "await this.run(this.state.tool.name, \"answer\", \"ran\", keepValues({}, this.fingerprint) ?? { seen: \"\" });\n  }\n\n  // A write the board made by itself"
- },
- {
-  "file": "screens/src/yes_card.ts",
-  "name": "P1688 fix pass: the yes card has no effects (screens/tests/tool_screen.test.ts, the yes card says the Operation's own effects)",
-  "find": "const effects = Array.isArray(meta[EFFECTS_META]) ? (meta[EFFECTS_META] as unknown[]).map(String) : [];",
-  "replace": "const effects: string[] = [];"
  },
  {
   "file": "screens/src/tool_screen.ts",

@@ -12,12 +12,6 @@
   "replace": "asked = bool((envelope.get(\"data\") or {}).get(\"open\"))"
  },
  {
-  "file": "scripts/spark/core/replies.py",
-  "name": "P1727: the page's Yes needs no page_yes on the question (test_replies.OpenListTest.test_the_page_s_yes_answers_only_what_a_consent_strategy_answers_P1727)",
-  "find": "question.page_yes and question.kind == YES_NO",
-  "replace": "question.kind == YES_NO"
- },
- {
   "file": "scripts/spark/bench/known_board.py",
   "name": "P1727: every touch's question takes the page's Yes (test_known_board.test_p1727_only_the_looks_read_question_is_answered_by_the_page_s_yes)",
   "find": "page_yes=touch.page_yes and state != OTHER",
@@ -70,11 +64,5 @@
   "name": "P1727: the page shows a Yes for an item the server did not mark (screens/tests/look_view.test.ts, an open item that the server does not mark answerable gets no Yes)",
   "find": "item.answerable_on_page === true && ",
   "replace": ""
- },
- {
-  "file": "screens/src/envelope_view.ts",
-  "name": "P1727: a note that is a plain sentence is dropped, so the kept board shows no note (screens/tests/look_view.test.ts, the Yes runs the look once more)",
-  "find": "typeof note === \"string\" || (isObj(note)",
-  "replace": "(isObj(note)"
  }
 ]

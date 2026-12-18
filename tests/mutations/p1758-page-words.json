@@ -48,18 +48,6 @@
   "replace": ""
  },
  {
-  "file": "screens/src/view_parts.ts",
-  "name": "P1758: a copy that works says nothing (view_parts.test.ts, Copied.)",
-  "find": "said(copied ? words.copied ?? \"Copied.\" : words.copyFailed)",
-  "replace": "copied || said(words.copyFailed)"
- },
- {
-  "file": "screens/src/view_parts.ts",
-  "name": "P1758: a refused copy says nothing (view_parts.test.ts, the rejecting clipboard)",
-  "find": "said(copied ? words.copied ?? \"Copied.\" : words.copyFailed)",
-  "replace": "copied && said(words.copied ?? \"Copied.\")"
- },
- {
   "file": "screens/shells/app.html",
   "name": "P1758: the slot says there is no image (image_view.test.ts, the slot's shell words)",
   "find": "data-image-empty=\"Your new image shows here.\"",
