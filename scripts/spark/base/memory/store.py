@@ -86,7 +86,8 @@ class MemoryStore:
     def folder(self, *parts):
         """The folder `parts` of the store, made private with each folder above it in the store; refused inside a git work tree."""
         target = self.home.joinpath(*parts)
-        if any((folder / ".git").exists() for folder in (target, *target.parents)):
+        real = target.resolve()  # a link into a git work tree is inside it
+        if any((folder / ".git").exists() for folder in (real, *real.parents)):
             raise SparkError("%s would be inside a git work tree", target, code=STORE_IN_REPOSITORY)
         try:
             target.mkdir(parents=True, exist_ok=True)
