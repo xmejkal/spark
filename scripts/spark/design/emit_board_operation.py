@@ -28,7 +28,7 @@ class EmitBoard(Operation):
                "`--project` says otherwise: where the command is typed does not matter.")
     arguments = (Argument(("requirements",), "requirements", str, "the requirements file: the board and the modules", path_token=0, required=True),
                  Argument(("--project",), "project", str, "the project folder, its parts and its rules (default: found up from the requirements file)", path_token=0),
-                 Argument(("--board",), "board", str, "the board id, when the requirements file names none"),
+                 Argument(("--board",), "board", str, "the board's id, when the requirements name none"),
                  Argument(("--assume-missing-sizes",), "assume_missing_sizes", bool, "lay out around a guessed size for any part whose outline nobody "
                           "recorded, saying so in the generated file"),
                  COMMON_ARGUMENTS["json"])

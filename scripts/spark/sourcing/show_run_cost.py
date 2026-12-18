@@ -8,6 +8,7 @@ from pathlib import Path
 from spark.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation
 from spark.core.outcomes import COULD_NOT_RUN
 from spark.core.result import Finding, OperationResult
+from spark.core.text_guards import flat_line
 from spark.sourcing import sourcing_codes
 from spark.sourcing.run_cost import _moment, _read, count
 
@@ -37,14 +38,14 @@ class ShowRunCost(Operation):
 
     def run(self, transcript, *, outside):
         if not transcript.is_file():
-            return stopped("%s is not a file" % transcript)
+            return stopped(flat_line("%s is not a file", transcript))
         try:
             entries, unreadable = _read([transcript])
         except OSError as cannot:
-            return stopped(str(cannot))
+            return stopped(flat_line("%s", cannot))
         stamps = sorted(moment for moment in map(_moment, entries) if moment)
         if not stamps:
-            return stopped("%s holds no time cost.py can read, so what the run cost is not known" % transcript.name)
+            return stopped(flat_line("%s holds no time cost.py can read, so what the run cost is not known", transcript.name))
         counted = count(entries)
         counted["minutes"] = round((stamps[-1] - stamps[0]).total_seconds() / 60)
         counted.update({"unreadable_lines": unreadable} if unreadable else {})

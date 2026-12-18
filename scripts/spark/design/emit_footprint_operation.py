@@ -5,12 +5,12 @@ refuses to guess.
 """
 
 import json
-from pathlib import Path
 
 from spark.core.operation import READS, WRITES, Argument, Operation
 from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
 from spark.core.renderers import JsonDocument
 from spark.core.result import Finding, OperationResult
+from spark.records import store
 from spark.design.footprint_emitter import (board_to_draw, hole_diameter_mm, pads, render, why_header_disagrees,
                                             why_no_footprint)
 
@@ -50,7 +50,7 @@ class EmitFootprint(Operation):
         text = render(found, rules)
         if not out:
             return OperationResult(None, lines=text.removesuffix("\n").split("\n"))
-        Path(out).write_text(text)
+        store.replace_file(out, text)
         return self.said(as_document, OK, "wrote %s (%d pads, %.2f mm holes)" % (out, len(pads(found)), hole_diameter_mm(rules)))
 
     @staticmethod

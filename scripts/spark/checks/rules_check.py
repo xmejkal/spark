@@ -26,6 +26,7 @@ from spark.design.power_rails import GROUND_NETS
 from spark.checks import check_codes
 from spark.core.outcomes import OK, COULD_NOT_RUN, status_of
 from spark.core.result import Refusal
+from spark.core.text_guards import flat_line
 from spark.sourcing.part_rules import PULLUP_MAX_OHM, PULLUP_MIN_OHM
 
 
@@ -297,7 +298,7 @@ def run(circuit, rules, supply_nets=(), voltages=None):
 def read_inputs(circuit_path, rules_path):
     """Value: ((the circuit, the rules), None), or (None, the could-not-run answer that says which of the two cannot be read)."""
     if not circuit_path.is_file():
-        return None, could_not_run("no built design at %s" % circuit_path, check_codes.NO_CIRCUIT,
+        return None, could_not_run(flat_line("no built design at %s", circuit_path), check_codes.NO_CIRCUIT,
                                    fix=check_codes.NO_CIRCUIT.fix)
     if not rules_path.is_file():
         return None, could_not_run(
