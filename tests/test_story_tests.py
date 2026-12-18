@@ -68,7 +68,7 @@ class TheChangedFilesChooseTheTestsTest(unittest.TestCase):
     def test_every_area_of_the_tree_has_a_golden_net_that_exists(self):
         # P802: idea named test_golden_idea, which does not exist, and the story run dropped it without a word
         areas = sorted(folder.name for folder in (ROOT / "scripts" / "spark").iterdir()
-                       if (folder / "__init__.py").is_file() and folder.name != "core")
+                       if (folder / "__init__.py").is_file() and folder.name not in ("core", "base"))  # copies of the platform
         self.assertIn("idea", areas)
         nets = {area: story_tests.GOLDEN_NET % story_tests.GOLDEN_NET_ELSEWHERE.get(area, area) for area in areas}
         self.assertEqual({area: net for area, net in nets.items() if not (ROOT / "tests" / (net + ".py")).is_file()}, {})
