@@ -457,7 +457,6 @@ FORWARDED_CODES = {("catalogue_runner.py", "CatalogueRunner._checked", "code"), 
                    ("manage_tools.py", "ManageTools.stopped", "problem.code"),  # P2064: a ToolError's or the store's own code
                    ("check_design.py", "CheckDesign.run", "said['reason'].code"),  # P2120: check.every_check's Refusal, a folder's or read_built's
                    ("check_record.py", "stale_refusal", "code"),  # P1696: the guard's parameter: each Operation passes a Code of its own table
-                   ("rules_check.py", "read_inputs", "stale.code"),  # P2120: build_refusal's Refusal, read_built's code
                    ("checked_folder.py", "CheckedFolder.board_refusal", "broken.code"),  # P117: a board file's own error, the loader's or board_records' code
                    ("project_setup.py", "stale_unseeded", "stale.code"),  # P2133: build_refusal's Refusal, read_built's code
                    ("rules_check.py", "could_not_run", "code"),  # the helper's parameter: each call of it is scanned

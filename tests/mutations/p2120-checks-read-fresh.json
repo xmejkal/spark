@@ -44,7 +44,7 @@
  {
   "file": "scripts/spark/checks/compare_operation.py",
   "name": "compare_design reads a stale build",
-  "find": "result = could_not_run(str(stale), stale.code) if stale else",
+  "find": "result = {\"tool\": \"compare_design\", \"status\": COULD_NOT_RUN, \"reason\": stale} if stale else",
   "replace": "result = compare(circuit, rules or Path(circuit).parent.parent.parent / \".spark/rules.json\") if True else"
  },
  {

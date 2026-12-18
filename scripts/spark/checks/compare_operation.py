@@ -8,9 +8,9 @@ from pathlib import Path
 
 from spark.checks import check_codes
 from spark.checks.lone_check import refused
-from spark.checks.rules_check import compare, could_not_run, render
+from spark.checks.rules_check import compare, render
 from spark.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation
-from spark.core.outcomes import PROBLEMS
+from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
 from spark.core.renderers import JsonDocument
 from spark.core.result import Finding, OperationResult
 from spark.design import built_circuit
@@ -43,8 +43,8 @@ class CompareDesign(Operation):
 
     def run(self, circuit, rules=None, *, outside):
         stale = built_circuit.build_refusal(circuit)
-        result = could_not_run(str(stale), stale.code) if stale else compare(circuit, rules or Path(circuit).parent.parent.parent / ".spark/rules.json")
+        result = {"tool": "compare_design", "status": COULD_NOT_RUN, "reason": stale} if stale else compare(circuit, rules or Path(circuit).parent.parent.parent / ".spark/rules.json")
         found = [refused(result["reason"])] if "reason" in result else [
-            Finding.of(PROBLEMS, one["subject"], check_codes.CHECK_FOUND_PROBLEMS, "[%s] %s" % (one["rule"], one["detail"]), one["fix"]) for one in result["problems"]]
+            Finding.of(PROBLEMS, one["subject"], check_codes.CHECK_FOUND_PROBLEMS, "[%s] %s" % (one["rule"], one["detail"])) for one in result["problems"]]
         return OperationResult(result, found, lines=render(result).split("\n"))
 # --- end MVP ---
