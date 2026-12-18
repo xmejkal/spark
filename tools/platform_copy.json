@@ -1,5 +1,5 @@
 {
-  "commit": "76ef75b16324c4c8b2e2ce9a571e6e7e510f66bc",
+  "commit": "cf88fa4c632062dcc05176f3fbc8cfbd43318ecd",
   "renames": {
     "platform_base.core": "spark.core",
     "platform_base.server": "spark_mcp"
@@ -7,7 +7,8 @@
   "folders": {
     "scripts/spark/core": "platform_base/core",
     "servers/mcp/spark_mcp": "platform_base/server",
-    "screens/src": "screens/src"
+    "screens/src": "screens/src",
+    "scripts/spark/base": "platform_base"
   },
   "files": {
     "scripts/spark/core/__init__.py": "aade78ae7613f27de95c847beb7649ed567f66ecfc67a20ff39f4ad48d5b0558",
@@ -52,6 +53,8 @@
     "screens/src/keep.ts": "2b6209d736d7620008e18a33674e6d5bdba5a7daf97a22ede998835214aeda0c",
     "screens/src/view_parts.ts": "98637b33c10d08fba4a473c7983b0f9b00eab6e76379dfa07b7e842f4f396bad",
     "screens/src/context_sink.ts": "a5c4681906abb25f75fdc7e4d45ba7adbf73e8b0a3ea0bacb715494df33c247f",
-    "screens/src/envelope.ts": "f6a95efeacf239255b99f56b52a4684e64b5ea3f4215682c42797dc0044bfad8"
+    "screens/src/envelope.ts": "f6a95efeacf239255b99f56b52a4684e64b5ea3f4215682c42797dc0044bfad8",
+    "scripts/spark/base/__init__.py": "222efd92adcb021254848768a133636fc363907ffe00bd22ef0d8e9264f4fd2a",
+    "scripts/spark/base/flow.py": "f3f59b0c741448a75b1505914d10876b6aa33d9111360037bcf118127281f080"
   }
 }

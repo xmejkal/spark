@@ -48,6 +48,7 @@ import check_backlog  # noqa: E402
 from now import stamp_now  # noqa: E402
 import board_read  # noqa: E402
 from board_read import FAILURES, RATE, Unreadable, asked, cause, to_items, unread  # noqa: E402
+from spark.base import flow  # noqa: E402  (a copy from platform-base: the age, the seven-day mark and the pull)
 from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
 from spark.flow.flow_codes import PHASES  # noqa: E402  (the walk's phases: the product's one list)
 from spark.records import store  # noqa: E402
@@ -58,8 +59,6 @@ BOARDS = (("spark", 2, "spark"), ("bin", 1, "sisuo-brain-transplant"))
 SPARK_NUMBER = {name: number for name, number, _ in BOARDS}["spark"]  #: spark's project number, the board a saved read is told by (P2031)
 #: More days than this waiting on the PO is named (the weekly look, P102a's spec §3).
 WAIT_TOO_LONG = 3
-#: A Discovery or Design card more than this many days in its stage is named (R12.3, P1750).
-STAGE_TOO_LONG = 7
 UNDATED = check_backlog.UNDATED  #: an undated wait sorts after every dated one, as in the gate's waiting sentence
 READY_LOW = 2  #: at two Ready pulls its next card from the column before (the spec's cadences: "Ready is down to two")
 #: The stages a session pulls through, each from the nearest one before it that holds a card: kanban pull (the PO,
@@ -80,11 +79,6 @@ INFLOW = ("query($filed:String!,$closed:String!){" + RATE + " filed:search(type:
 #: A retro's heading in scrum/RETROSPECTIVES.md: "## R11 — 2026-11-22, on 33 days after R10".
 RETRO_HEADING = re.compile(r"^## (R(\d+)) — (\d{4}-\d{2}-\d{2})", re.MULTILINE)
 RETROS = Path(__file__).resolve().parent.parent / "scrum" / "RETROSPECTIVES.md"
-
-
-def age(iso, today):
-    """Whole days from an ISO date or timestamp to today."""
-    return (today - dt.date.fromisoformat(iso[:10])).days
 
 
 #: A P-number and the colon or dash after it (P1847): "P1610: three checks" is cut to "P1610"; a title with no P-number
@@ -120,14 +114,14 @@ def in_flight(items, today):
     expedite's holder shows; and a card that waits on the PO is listed and marked, though the gate counts it in its
     lane's waiting total and not in the flight (a bench session in no total).
     """
-    return ["%s %s %d d%s" % (i["status"], _short(i), age(i["status_changed"], today), _flight_marks(i)) for i in items
+    return ["%s %s %d d%s" % (i["status"], _short(i), flow.days(i["status_changed"], today), _flight_marks(i)) for i in items
             if i.get("status") in check_backlog.IN_FLIGHT and check_backlog.is_open(i) and check_backlog.counts(i)]
 
 
 def too_long_in_stage(items, today):
-    """in_flight()'s words for each card more than STAGE_TOO_LONG days in Discovery or Design since its Status changed (R12.3)."""
+    """in_flight()'s words for each card more than flow.STAGE_TOO_LONG days in Discovery or Design since its Status changed (R12.3)."""
     return in_flight([i for i in items if i.get("status") in ("Discovery", "Design")
-                      and age(i["status_changed"], today) > STAGE_TOO_LONG], today)
+                      and flow.days(i["status_changed"], today) > flow.STAGE_TOO_LONG], today)
 
 
 def _waits(items, today):
@@ -142,7 +136,7 @@ def _waits(items, today):
         on = "" if i["waiting on"] == check_backlog.THE_PO else " on %s" % i["waiting on"]
         since = i.get("waiting since")
         if since:
-            days = age(since, today)
+            days = flow.days(since, today)
             said.append((since, "%s%s since %s, %d d%s" % (_short(i), on, since, days, " !" if days > WAIT_TOO_LONG else "")))
         else:
             said.append((UNDATED, _short(i) + on))
@@ -169,33 +163,20 @@ def _pullable(items):
             and check_backlog.lane_of(i) is check_backlog.LANES[0]]
 
 
-def pull_from(items, stage):
-    """
-    The card `stage` pulls next, as (its stage, its words), or None: the top card, in the board's order, of the nearest
-    stage before it that holds one and waits on nobody, so an empty column's pull goes on upstream (P1787).
-    """
-    for before in reversed(PULLS[:PULLS.index(stage)]):
-        held = [i for i in _pullable(items) if i.get("status") == before and not i.get("waiting on")]
-        if held:
-            return before, _short(held[0])
-    return None
-
-
 def pulls(items):
     """
     One '!' line for each stage in PULLS that is empty in spark's lane, and for Ready at READY_LOW or fewer, naming its
-    pull (P1787). A card is named once, on the line of the stage nearest Build that pulls it.
+    pull from the top card, in the board's order, of the nearest stage before it that holds one and waits on nobody
+    (flow.pulls, P1787). A card is named once, on the line of the stage nearest Build that pulls it, and so is "nothing".
     """
-    said, named = [], set()
-    for stage in reversed(PULLS[1:]):
-        held = sum(1 for i in _pullable(items) if i.get("status") == stage)
-        if held and not (stage == "Ready" and held <= READY_LOW):
+    cards = _pullable(items)
+    said, nothing = [], False
+    for stage, at, before, held in reversed(flow.pulls({n: {"stage": i.get("status"), "waiting": i.get("waiting on")}
+                                                        for n, i in enumerate(cards)}, PULLS, {"Ready": READY_LOW})):
+        if at is None and nothing:
             continue
-        source = pull_from(items, stage)
-        if (source and source[1]) in named:
-            continue
-        named.add(source and source[1])
-        words = "pull the top of %s: %s" % source if source else "nothing to pull before it — file an Idea"
+        nothing = nothing or at is None
+        words = "pull the top of %s: %s" % (before, _short(cards[at])) if at is not None else "nothing to pull before it — file an Idea"
         said.append("  ! %s is %s — %s" % (stage, "down to %d" % held if held else "empty", words))
     return said[::-1]
 
@@ -267,7 +248,7 @@ def release_lines(items, today):
     free = sorted((i for i in left if not i.get("waiting on")),
                   key=lambda i: FINISH_FIRST.index(i["status"]) if i.get("status") in FINISH_FIRST else len(FINISH_FIRST))
     words = ["%s %s%s%s" % (i.get("status") or "no stage", _short(i),
-                            " %d d" % age(i["status_changed"], today) if i.get("status_changed") else "",
+                            " %d d" % flow.days(i["status_changed"], today) if i.get("status_changed") else "",
                             " (waits on %s)" % i["waiting on"] if i.get("waiting on") else "") for i in left]
     if free:
         first = free[0]
@@ -470,7 +451,7 @@ def status_lines(boards, prs, closes, worked, today, bin_why="no bin board was g
     old = _boards_join(boards, too_long_in_stage, today)
     if old:
         lines.append("  ! over %d days in Discovery or Design — finish, split or send back with its why (R12.3): %s"
-                     % (STAGE_TOO_LONG, ", ".join(old)))
+                     % (flow.STAGE_TOO_LONG, ", ".join(old)))
     lines.append("  waits on the PO: " + (", ".join(all_waiting(boards, today)) or "nothing"))
     lines.append("  Ready: " + (", ".join(ready(spark)) or "empty"))
     lines += pulls(spark)
