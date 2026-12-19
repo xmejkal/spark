@@ -228,8 +228,9 @@ def _write_kept(name, key, target, text):
     key: an unchanged one is not written but made private again, and a link, a folder or a FIFO in its place is refused."""
     kept = PLACES[name] if key is None else "%s/%s.json" % (PLACES[name], key)
     with _kept().locked():
-        if target.is_symlink():  # the platform's store follows no link: say so, not that the key is not plain
-            raise StoreError("%s is a link, which the store does not write through: put the file itself there", target,
+        linked = next((path for path in (target, *target.parents[:len(kept.split("/")) - 1]) if path.is_symlink()), None)
+        if linked:  # the platform's store follows no link: say which one, not that the key is not plain
+            raise StoreError("%s is a link, which the store does not write through: put the file or folder itself there", linked,
                              code=records_codes.FILE_REFUSED)
         if target.exists() and not target.is_file():  # a read of a FIFO would wait for a writer
             raise StoreError("%s cannot be read (not a regular file): fix it by hand", target, code=records_codes.FILE_REFUSED)

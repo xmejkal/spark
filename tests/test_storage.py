@@ -391,14 +391,14 @@ class FileStorageOnThePlatformTest(ScratchStoreCase):
     """The records swap, slice 1: FileStorage writes through the platform's MemoryStore (spark_store.PROJECT_LIST), by the
     store key of the namespace, so the platform's refusals hold, and an unchanged value is not written."""
 
-    def test_a_put_through_a_linked_folder_is_the_platform_s_refusal_and_writes_nothing(self):
+    def test_a_put_through_a_linked_folder_names_the_link_and_writes_nothing(self):
         elsewhere = self.home.parent / "elsewhere"
         elsewhere.mkdir()
         self.home.mkdir()
         (self.home / "boards").symlink_to(elsewhere)
         with self.assertRaises(store.StoreError) as refused:
             storage.FileStorage().put("boards", "a0-b1", {"mac": "a0:b1"})
-        self.assertEqual((refused.exception.code, list(elsewhere.iterdir())), ("key_not_plain", []))
+        self.assertEqual((refused.exception.code, "link" in str(refused.exception), list(elsewhere.iterdir())), ("file_refused", True, []))
 
     def test_file_storage_writes_with_write_json_whose_private_places_use_the_platform_s_write(self):
         """Records slice 2: FileStorage writes through `store.write_json` again, and a private place's write there is the
@@ -469,14 +469,15 @@ class WriteJsonOnThePlatformTest(ScratchStoreCase):
             store.write_json("drawer", "esp32", {"count": 1})
         self.assertEqual((refused.exception.code, elsewhere.read_text()), ("file_refused", "{}"))
 
-    def test_a_private_place_through_a_linked_folder_is_the_platform_s_refusal(self):
+    def test_a_private_place_through_a_linked_folder_names_the_link(self):
         elsewhere = self.home.parent / "elsewhere"
         elsewhere.mkdir()
         self.home.mkdir()
         (self.home / "grants").symlink_to(elsewhere)
         with self.assertRaises(store.StoreError) as refused:
             store.write_json("grants", "a0-b1", {})
-        self.assertEqual((refused.exception.code, list(elsewhere.iterdir())), ("key_not_plain", []))
+        self.assertEqual((refused.exception.code, str(self.home / "grants") in str(refused.exception), list(elsewhere.iterdir())),
+                         ("file_refused", True, []))
 
     def test_a_fifo_in_a_private_record_s_place_is_refused_and_never_read(self):
         path = store.find_file("known-boards", "p1")
