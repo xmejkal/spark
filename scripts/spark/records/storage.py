@@ -2,7 +2,7 @@
 One Storage under the Stores (P1036, #1519; storage stage 1 of P1033, #1515).
 
 A Store keeps one entity and its rules (`RegisteredProjectStore`, `DeployRecordStore`). A Storage holds JSON objects by
-namespace and key and knows no entity: `FileStorage` keeps them in the person's store, through `store.write_json` only,
+namespace and key and knows no entity: `FileStorage` keeps them in the person's store, through the platform's MemoryStore,
 and `MemoryStorage` in this process's memory. A namespace is one place of the store behind the seam, by its
 `store.PLACES` name; `NAMESPACES` lists them, and `OUTSIDE` names every other place, which every Storage refuses. The
 words `namespace`, `key`, `get` and `put` follow LangGraph's `BaseStore`; its label rule is not copied, so every key
@@ -102,9 +102,9 @@ class Storage:
 
 class FileStorage(Storage):
     """
-    Adapter: the person's store as a Storage. It reads the file `store.find_file` names and writes only through
-    `store.write_json`, so the git refusal, the 0700 folders, the 0600 files and the unchanged write stay store.py's. Its
-    lock is `store.locked()`. It keeps no root: each call asks `store.home()`.
+    Adapter: the person's store as a Storage. It reads the file `store.find_file` names and writes through the platform's
+    MemoryStore (`PROJECT_LIST`, the records swap), so the git refusal, the 0700 folders and the 0600 files are the
+    platform's; an unchanged value is not written. Its lock is `store.locked()`. It keeps no root: each call asks `store.home()`.
     """
 
     def _read_text(self, namespace, key):
@@ -121,7 +121,16 @@ class FileStorage(Storage):
             raise store.StoreError("%s is not UTF-8 text (%s): fix it by hand", path, broken, code=records_codes.RECORD_FILE_BROKEN)
 
     def _write(self, namespace, key, value):
-        return store.write_json(namespace, key, value)
+        from spark.records.spark_store import PROJECT_LIST  # spark_store imports store, which this module imports first
+        place = store.PLACES[namespace]
+        kept = place if key is None else "%s/%s.json" % (place, key)
+        data = (json.dumps(value, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+        with PROJECT_LIST.locked():
+            was = PROJECT_LIST.read(kept)
+            if was == data:
+                return False
+            PROJECT_LIST.write(kept, data, was=was)
+        return True
 
     def _keys(self, namespace):
         return sorted(found.stem for found in store.place(namespace).glob("*.json") if store.PLAIN.fullmatch(found.stem))

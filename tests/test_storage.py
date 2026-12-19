@@ -387,6 +387,40 @@ class FileStorageTest(ScratchStoreCase):
         self.assertEqual((runner.is_alive(), said), (False, [True]))
 
 
+class FileStorageOnThePlatformTest(ScratchStoreCase):
+    """The records swap, slice 1: FileStorage writes through the platform's MemoryStore (spark_store.PROJECT_LIST), by the
+    store key of the namespace, and an unchanged value is not written."""
+
+    def test_a_put_is_a_write_of_the_platform_s_store_by_its_key(self):
+        from spark.records.spark_store import PROJECT_LIST
+        with mock.patch.object(type(PROJECT_LIST), "write", autospec=True, side_effect=type(PROJECT_LIST).write) as written:
+            storage.FileStorage().put("boards", "a0-b1", {"mac": "a0:b1"})
+            storage.FileStorage().put("registered-projects", None, {})
+        self.assertEqual([call.args[1] for call in written.call_args_list], ["boards/a0-b1.json", "registered-projects.json"])
+        self.assertEqual(json.loads(store.find_file("boards", "a0-b1").read_text()), {"mac": "a0:b1"})
+
+    def test_an_unchanged_put_writes_nothing(self):
+        from spark.records.spark_store import PROJECT_LIST
+        storage.FileStorage().put("boards", "a0-b1", {"mac": "a0:b1"})
+        with mock.patch.object(type(PROJECT_LIST), "write", autospec=True) as written:
+            said = storage.FileStorage().put("boards", "a0-b1", {"mac": "a0:b1"})
+        self.assertEqual((said, written.call_count), (False, 0))
+
+    def test_a_record_that_changed_after_its_read_is_refused_and_kept(self):
+        from spark.records.spark_store import PROJECT_LIST
+        storage.FileStorage().put("boards", "a0-b1", {"n": 1})
+        real_read = type(PROJECT_LIST).read
+
+        def read_then_someone_writes(self_, key):
+            was = real_read(self_, key)
+            store.find_file("boards", "a0-b1").write_text('{"n": 3}\n')
+            return was
+        with mock.patch.object(type(PROJECT_LIST), "read", autospec=True, side_effect=read_then_someone_writes):
+            with self.assertRaises(store.StoreError) as refused:
+                storage.FileStorage().put("boards", "a0-b1", {"n": 2})
+        self.assertEqual((refused.exception.code, storage.FileStorage().get("boards", "a0-b1")), ("store_changed", {"n": 3}))
+
+
 class TheNamespacesTest(unittest.TestCase):
     """Every place of the store is classified: served by the seam or outside it (tests 21 and 22)."""
 
