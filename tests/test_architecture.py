@@ -66,6 +66,7 @@ class ArchitectureRules(unittest.TestCase):
     test_c1_a_file_name_is_unique_and_an_exception_name_ends_in_error = rule_test("C1")
     test_c3_an_exit_code_has_no_second_name = rule_test("C3")
     test_u4_a_library_module_imports_no_operation_module = rule_test("U4")
+    test_u5_the_server_imports_only_the_core_the_catalogue_and_the_store = rule_test("U5")
     test_c5_an_error_sits_on_coded_message_error = rule_test("C5")
     test_v1_a_value_message_error_is_made_with_a_constant_template = rule_test("V1")
 
@@ -211,6 +212,20 @@ class PlantedBreachesTest(unittest.TestCase):
         root = planted({"scripts/spark/core/copied.py": source, "scripts/spark/design/own.py": source,
                         "tools/platform_copy.json": '{"files": {"scripts/spark/core/copied.py": "sha"}}'})
         self.assertEqual({key.split(":")[1] for key in measure.breaches(root)}, {"scripts/spark/design/own.py"})
+
+    def test_u5_the_server_reaches_into_no_area_and_no_script(self):
+        root = planted({
+            "scripts/parts.py": "", "scripts/spark/records/store.py": "",
+            "servers/mcp/spark_mcp/thin.py": (
+                "import json\nfrom spark import operation_catalogue\nfrom spark.core import cli\nfrom spark.core.result import Finding\n"
+                "from spark.records import store\nfrom spark.records.spark_app import TABLE\nfrom spark_mcp import tools\n"),
+            "servers/mcp/spark_mcp/fat.py": (
+                "import parts\nimport spark.design.needs\nfrom spark import bench\nfrom spark.flow.page_words import label_of, other\n"
+                "from spark.records import store_room\n\n\ndef late():\n    from spark.records.brief import has_brief\n    return has_brief\n")})
+        said = {key.split(":")[2] for key in measure.breaches(root) if key.startswith("U5:servers/mcp/spark_mcp/fat.py:")}
+        self.assertEqual(said, {"imports-bench", "imports-design.needs", "imports-flow.page_words", "imports-parts", "imports-records.brief",
+                                "imports-records.store_room"})
+        self.assertEqual([key for key in measure.breaches(root) if "thin.py" in key], [])
 
     def test_t2_the_mock_patches_of_a_test_file_but_not_those_on_the_environment(self):
         root = planted({"tests/test_a.py": (

@@ -296,6 +296,8 @@ RULES = {
     "U4": "a library module of scripts/spark/ imports no module that defines an Operation: an *_operations.py table, an area's __init__, "
           "the catalogue and the CatalogueRunner are above the Operations; shared code goes in a library module that the Operation "
           "module imports (P1849 #2646)",
+    "U5": "a module of servers/mcp/spark_mcp/ is a thin frontend: of spark it imports only the core, the operation catalogue, the store and "
+          "spark's own script table, and no script; other work is an Operation that it runs through the catalogue (P1863 #2671)",
     "C5": "an exception class sits on CodedMessageError, the one error tree (P1849 #2646): start the class from CodedMessageError "
           "(or SparkError); a mixed base such as class X(CodedMessageError, FileExistsError) also passes",
     "V1": "a call of a ValueMessageError or a subclass gives a constant string as the template and the values as arguments (P444)",
@@ -644,6 +646,25 @@ def library_imports_operation(source, known):
     return [Breach("U4", source.file, "imports-" + name, 1) for name in sorted(imports_of(source.tree) & known.operation_modules)]
 
 
+#: U5: what the server package imports of spark.
+SERVER_IMPORTS = ("spark.core", "spark.operation_catalogue", "spark.records.store", "spark.records.spark_app")
+
+
+def server_imports(source, scripts):
+    """U5: the imports of a server module outside SERVER_IMPORTS, at the top or inside a function, and of a flat script
+    (`scripts`, by stem); one key `imports-<area>.<module>` per module. importlib is not seen (none today)."""
+    modules = set()
+    for node in ast.walk(source.tree):
+        if isinstance(node, ast.Import):
+            modules |= {alias.name for alias in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            modules |= {"%s.%s" % (node.module, alias.name) for alias in node.names}
+    outside = {module for module in modules if module.split(".")[0] == "spark"
+               and not any((module + ".").startswith(allowed + ".") for allowed in SERVER_IMPORTS)}
+    said = {".".join(module.split(".")[1:3]) or "spark" for module in outside} | {module.split(".")[0] for module in modules} & scripts
+    return [Breach("U5", source.file, "imports-" + name, 1) for name in sorted(said)]
+
+
 def error_off_coded(source, known):
     """
     C5: an exception class that is not on CodedMessageError (and is not ValueMessageError, its base). The count is per
@@ -780,6 +801,8 @@ def breaches(root=ROOT):
     found = [b for source in scripts for rule in SCRIPT_RULES for b in rule(source, known)]
     found += [b for source in sources_of(root, sorted((root / "tests").glob("test_*.py"))) for b in mock_patches(source)]
     found += [b for source in sources_of(root, sorted((root / "tests").glob("*.py"))) for b in environ_writes(source)]
+    flat = {path.stem for path in (root / "scripts").glob("*.py")}
+    found += [b for source in sources_of(root, sorted((root / "servers" / "mcp" / "spark_mcp").glob("*.py"))) for b in server_imports(source, flat)]
     names = collections.Counter(pathlib.PurePosixPath(s.file).name for s in scripts if not s.file.endswith("__init__.py"))
     found += [Breach("C1", s.file, "basename", 1) for s in scripts if names[pathlib.PurePosixPath(s.file).name] > 1]
     found += [Breach("U1", "scripts", "no-leaf-" + leaf, 1) for leaf in LEAVES if leaf not in stems]
