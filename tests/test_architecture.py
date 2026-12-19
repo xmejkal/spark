@@ -136,8 +136,9 @@ class PlantedBreachesTest(unittest.TestCase):
 
     def test_spark_s_limits_and_role_words_reach_the_platform_s_rules(self):
         """The data that spark gives the platform's R1, R3 and R6: a function 40 lines in scripts/spark/ and 60 elsewhere, a main 15,
-        a module 600, 5 parameters, and the role words of `measure.ROLES`. The rules themselves are tested in platform-base."""
-        words = "\n\n\n".join('class C%d:\n    """%s: x."""\n' % (number, word) for number, word in enumerate(measure.ROLES))
+        a module 600, 5 parameters, and the thirteen role words of docs/guide/patterns-and-names.md. The rules themselves are tested in platform-base."""
+        words = "\n\n\n".join('class C%d:\n    """%s: x."""\n' % (number, word) for number, word in enumerate(
+            ("Service", "Strategy", "Adapter", "Result", "Error", "Value", "Store", "Decorator", "Renderer", "Platform", "Fake", "Operation", "Facade")))
         root = planted({
             "scripts/spark/limit.py": function_of("exact", 40),
             "scripts/spark/over.py": function_of("over", 41),
