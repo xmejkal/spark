@@ -39,8 +39,8 @@ collects its gaps and research as work goes on. No release gives it its own work
 We really want to keep the ability to generate multiple interfaces based on the same kind of program description or meaning of things
 ```
 
-Spark takes these needs from the platform when the platform has each part. The [list of open
-swaps](https://github.com/xmejkal/platform-base/blob/main/docs/swaps.md) comes first. No release here plans them yet.
+Spark takes these needs from the platform when the platform has each part. The open swaps
+from Spark to the platform come first. Apart from the look, no release here plans these needs yet.
 
 - A view fits the role of the person and the device. The phone shows a short widget, and the computer shows the full screen on the same data.
 - Spark has its own look in one `DESIGN.md`. The code says what a message means, and the design says how it looks. The style guide of v0.14.0 ([P1960](https://github.com/xmejkal/spark/issues/2792)) is the place to decide that look.
