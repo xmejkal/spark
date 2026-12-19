@@ -64,7 +64,7 @@ spark keeps the person's drawer, catalog, tools list and projects list in their 
 ([how it works](../how-it-works.md#your-store) says where); `SPARK_HOME` overrides it. When you check someone else's
 project, use a scratch `SPARK_HOME`.
 
-Every `parts.py` operation that writes holds the store's lock from its plan to its last byte (`store.locked()`), so two writes at once take turns instead of each writing what the other never read. The lock is on the store's own folder and is no file, so `TMPDIR` does not change it ([P922](https://github.com/xmejkal/spark/issues/1305)).
+Every `parts.py` operation that writes holds the store's lock from its plan to its last byte (`store.locked()`), so two writes at once take turns instead of each writing what the other never read. The lock is the platform's: the file `.store.lock` in the store's folder, which stays there, so `TMPDIR` does not change it ([P922](https://github.com/xmejkal/spark/issues/1305), the store swap of 2026-12-19).
 The drawer, its imports, the shelf, the projects list, the history and the feedback notes are the places only the person should see (`PRIVATE` in `scripts/spark/records/store.py`, and the feedback notes through platform-base's store in `scripts/spark/base/memory/store.py`): spark writes them 0600 in folders 0700 and never inside a git work tree, and you never put them into a URL, a web search, a research agent's prompt or a commit.
 
 A scratch store hides three things, so tell the person:
