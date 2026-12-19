@@ -50,7 +50,10 @@ def home_of(app, variable=None, default=None):
     its `default` folder in place of the last two."""
     given = os.environ.get(variable or app.upper().replace("-", "_") + "_STORE")
     if given:
-        return Path(given).expanduser()
+        try:
+            return Path(given).expanduser()
+        except RuntimeError:  # a `~user` that does not exist is no home folder: the name as it is
+            return Path(given)
     if default is not None:
         return Path(default)
     return data_home_of(app)
