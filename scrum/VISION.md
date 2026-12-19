@@ -31,6 +31,24 @@ Spark is also the first system for a platform where a person and an AI work toge
 ([P2103](https://github.com/xmejkal/spark/issues/2969)). Architects keep it in mind when they design. The PO's assistant
 collects its gaps and research as work goes on. No release gives it its own work.
 
+### Many faces of one Spark
+
+**The PO, 2026-12-19, their words:**
+
+```text
+We really want to keep the ability to generate multiple interfaces based on the same kind of program description or meaning of things
+```
+
+Spark takes these needs from the platform when the platform has each part. The [list of open
+swaps](https://github.com/xmejkal/platform-base/blob/main/docs/swaps.md) comes first. No release here plans them yet.
+
+- A view fits the role of the person and the device. The phone shows a short widget, and the computer shows the full screen on the same data.
+- Spark has its own look in one `DESIGN.md`. The code says what a message means, and the design says how it looks. The style guide of v0.14.0 ([P1960](https://github.com/xmejkal/spark/issues/2792)) is the place to decide that look.
+- Each widget and page has a button for feedback. Spark keeps feedback notes in the person's store today.
+- A report of health and use leaves the machine only when the person agrees, and it holds no personal data.
+- Another agent can work with Spark over A2A, with a role of its own. It never gives the person's yes.
+- Each Operation names the need that it is for, so that a person can go from a screen back to the reason.
+
 ### Far in the future
 
 **The PO, 2026-12-13, their words:**
