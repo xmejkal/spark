@@ -4,7 +4,7 @@ of the paths of a run on a project (P1237, C4), which every Operation that names
 `privacy_for`. The bench gives it its account tokens and its pasted places (`bench.bench_privacy`).
 """
 
-from spark.base.memory.store import MemoryStore
+from spark.base.memory.store import PROJECTS_FILE, MemoryStore
 from spark.core import spark_version
 from spark.records import records_codes, store
 from spark.records.spark_app import ROOT
@@ -46,6 +46,13 @@ class SparkProjectList(SparkStore):
     StoreErrors, which their callers catch. The feedback notes keep SPARK_STORE's SparkErrors, which the runner answers."""
 
     error = StoreRefusalError
+
+    def projects(self):
+        """An empty list when no projects file is there to read, as spark's list has always been: a SPARK_HOME that names a
+        file, or a folder in the file's place, lists nothing, and a write there is refused with the way out."""
+        if not (self.home / PROJECTS_FILE).is_file():
+            return {}
+        return super().projects()
 
 
 PROJECT_LIST = SparkProjectList()
