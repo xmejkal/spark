@@ -346,12 +346,13 @@ class WebRunPolicy(OneProjectRunPolicy):
     page's words and step lines (`for_host`), the person's Yes on the page (`replies_of`), the field words and choices of the listing, and the
     start's write slot. One project per start, so a page holds no path."""
 
-    def __init__(self, project, *args, slot, served=(), **kwargs):
+    def __init__(self, project, *args, slot, shared=None, served=(), **kwargs):
         super().__init__(project, *args, **kwargs)
         self.served = tuple(served)  # the names of the Operations this start lists
         # the platform's page rules (swap 59) hold the checks that every app's page shares: no path, a default's too, outside the project,
         # and the start's one write slot. Spark fills its project places itself, so the platform fills none.
-        self.shared = platform_policy.WebRunPolicy(self.project, fills=(), privacy_for=self.privacy_for)
+        # `shared` is the start's own, made once: the platform refuses a folder that is gone, which a running start keeps serving
+        self.shared = shared or platform_policy.WebRunPolicy(self.project, fills=(), privacy_for=self.privacy_for)
         self.shared.slot = slot
 
     @property

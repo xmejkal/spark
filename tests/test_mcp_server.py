@@ -2019,6 +2019,15 @@ class ThePlatformsPageRulesTest(unittest.TestCase):
         self.assertIs(rules.slot, start.slot)  # the one slot that `web_result_of` gives back
         self.assertIs(rules.shared.slot, start.slot)
 
+    def test_a_page_whose_folder_is_gone_still_lists_its_tools(self):
+        """The refuter of swap 59: the platform's rules are made once per start, so a folder removed while the page runs does not
+        crash every list and call."""
+        folder = tempfile.mkdtemp()
+        start = calls.WebPolicy(folder)
+        calls.listed(start)
+        shutil.rmtree(folder)
+        self.assertTrue(calls.listed(start))
+
     def test_a_page_on_the_home_folder_is_refused_before_any_call(self):
         home = tempfile.mkdtemp()
         patch_environ(self, HOME=home)
