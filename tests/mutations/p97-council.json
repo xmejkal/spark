@@ -564,19 +564,19 @@
   "replace": "% ('\"%s\"' % label, x, y, pad, hole))"
  },
  {
-  "file": "scripts/spark/design/pin_assigner.py",
+  "file": "scripts/spark/design/pin_map_writer.py",
   "name": "concern 1: the pin map's first comment carries the source's line break again",
   "find": "one_line(source)),",
   "replace": "source),"
  },
  {
-  "file": "scripts/spark/design/pin_assigner.py",
+  "file": "scripts/spark/design/pin_map_writer.py",
   "name": "concern 1: the pin map's second comment carries the board name's line break again",
   "find": "% one_line(board[\"name\"]), \"\"]",
   "replace": "% board[\"name\"], \"\"]"
  },
  {
-  "file": "scripts/spark/design/pin_assigner.py",
+  "file": "scripts/spark/design/pin_map_writer.py",
   "name": "concern 1: a pin's comment in the pin map carries a note's or an alias's line break again",
   "find": "one_line(\"; \".join(said))))",
   "replace": "\"; \".join(said)))"

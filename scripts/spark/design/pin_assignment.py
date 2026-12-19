@@ -14,7 +14,8 @@ from spark.core.replies import TextFileWriter
 from spark.core.renderers import JsonDocument, JsonEnvelope
 from spark.core.result import Finding, OperationResult
 from spark.design import design_codes, loader
-from spark.design.pin_assigner import ImpossibleError, assign, pin_module_of_design, render
+from spark.design.pin_assigner import ImpossibleError, assign
+from spark.design.pin_map_writer import pin_module_of_design
 from spark.records import board_records
 from spark.records import spark_store
 from spark.sourcing import part_facts
@@ -28,6 +29,24 @@ UNVERIFIED_HEADING, UNVERIFIED_LINE, WHY_LINE = "\n  still unverified about thes
 EMIT_HELP = ("also write the map as a module the firmware imports (P36), with ONBOARD_LED, ONBOARD_BUTTON and ONBOARD_BATTERY_SENSE "
              "for a part on one pin, ONBOARD_<PART>_<LABEL> per label (ONBOARD_BUTTON_S1), ONBOARD_<PART>_<FACT> per fact "
              "(ONBOARD_DISPLAY_WIDTH) and the _ON levels, when the board record names them; each part signal's line says who drives it, from the part's side, when its record says")
+
+
+def render(board, assignments, leftover):
+    lines = ["%s — %d signal(s) placed\n" % (board["name"], len(assignments))]
+    width = max((len(a["signal"]) for a in assignments), default=0)
+    for entry in assignments:
+        note = ("  [%s]" % ", ".join(entry["roles"])) if entry["roles"] else ""
+        lines.append("  %s  %-5s GPIO%-3d %s%s"
+                     % (entry["signal"].ljust(width), entry["pin"], entry["gpio"],
+                        entry["why"], note))
+
+    lines.append("\n  still free:")
+    if not leftover:
+        lines.append("    nothing — every assignable pin is spent")
+    for label, pin in sorted(leftover.items(), key=lambda item: item[1]["gpio"]):
+        can = ", ".join(sorted(pin["can"])) or "plain"
+        lines.append("    %-5s GPIO%-3d %s" % (label, pin["gpio"], can))
+    return "\n".join(lines)
 
 
 class PinMapDocument(JsonDocument):

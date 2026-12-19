@@ -7,7 +7,7 @@ Which pin should each signal go on, and why?
 
 The run is the Operation `spark/design/pin_assignment.AssignPins` (op `assign-pins`, P1436), and this CLI hands the
 arguments to the core, which parses them and prints. The pins are `spark/design/pin_assigner.py`, which says why it spends
-the scarce pins last.
+the scarce pins last, and the map for the firmware is `spark/design/pin_map_writer.py`.
 """
 
 import sys
