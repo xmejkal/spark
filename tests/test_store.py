@@ -82,6 +82,24 @@ class TheHomeTest(unittest.TestCase):
             self.assertEqual(store.place("tools"), Path(second) / "tools.json")
 
 
+class TheHomeOnThePlatformTest(unittest.TestCase):
+    """The store swap (home folder): spark's home is the platform's `home_of` with SPARK_HOME, and its default the platform's
+    `data_home_of`. Two things are new: a `~` in SPARK_HOME is the home folder, and a relative XDG_DATA_HOME is ignored, as
+    the XDG rules say. HOME is a temp folder, never the person's."""
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder, True)
+
+    def test_a_tilde_in_spark_home_is_the_home_folder_and_the_rerun_line_names_it_whole(self):
+        with mock.patch.dict(os.environ, {"HOME": str(self.folder), "SPARK_HOME": "~/store"}):
+            self.assertEqual((store.home(), store.read_given_env()), (self.folder / "store", {"SPARK_HOME": str((self.folder / "store").resolve())}))
+
+    def test_a_relative_xdg_data_home_is_ignored(self):
+        with environ_without("SPARK_HOME", HOME=str(self.folder), XDG_DATA_HOME="relative"):
+            self.assertEqual((store.home(), store.default_store()), (self.folder / ".local" / "share" / "spark",) * 2)
+
+
 class TheDefaultStoreTest(unittest.TestCase):
     """P1286: `default_store()` is the store's folder when no SPARK_HOME is set, whatever SPARK_HOME says; `home()` reads it
     after SPARK_HOME. HOME and XDG_DATA_HOME are temp folders, never the person's."""
