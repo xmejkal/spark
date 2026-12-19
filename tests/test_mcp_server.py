@@ -1638,6 +1638,12 @@ class HttpRoundTripTest(unittest.TestCase):
             self.assertEqual(said.returncode, 2, flags)
             self.assertIn("not allowed with", said.stderr)
 
+    def test_online_with_no_tunnel_is_the_parser_s_refusal_through_the_platform_s_job(self):
+        """Swap "one call that serves an app": `--online` runs the platform's OnlineJob, and spark's refusal stays its parser's, exit 2."""
+        said = self.run_without_a_token("--online", "--project", str(self.project), token="t" * 43, extra={"SPARK_MCP_TUNNEL": "no-such"})
+        self.assertEqual(said.returncode, 2, said.stderr)
+        self.assertIn("SPARK_MCP_TUNNEL names no tunnel: use one of", said.stderr)
+
     def test_online_is_one_job_and_its_flags_are_for_online_only(self):
         for flags in (("--online", "--web"), ("--online", "--http"), ("--online", "--online-stop"), ("--online", "--make-token"), ("--online", "--make-path")):
             said = self.run_without_a_token(*flags)
@@ -1804,11 +1810,11 @@ server.serve_web(StartSettings(port=int(sys.argv[1])), "/x")
 
 #: A run of the venv's Python: `--online` up to the service, which prints how it would serve; argv[1] is a listed project.
 ONLINE_PROBE = """import sys
-from spark_mcp import __main__ as server
+from spark_mcp import __main__ as server, command
 def service(names, tunnel, tokens, serve, *rest, **more):
     print(serve.keywords["announce"], serve.keywords["graceful_seconds"])
     raise SystemExit(0)
-server.OnlineService = service
+command.OnlineService = service  # the platform's OnlineJob starts it (swap "one call that serves an app")
 sys.argv = ["spark_mcp", "--online", "--project", sys.argv[1]]
 server.main()
 """

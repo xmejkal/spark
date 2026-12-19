@@ -21,8 +21,9 @@ flowchart LR
 
 Every job serves the one `make_server()`, so a tool cannot exist on one and not on the other. `--web` serves the same ones, with its own rules (`WebRunPolicy`).
 
-`authenticator.py`, `token_store.py`, `token_commands.py`, `http_settings.py` and `online.py` in `spark_mcp/` are copies from
-platform-base, written by `tools/platform_copy.py`, and `names.py` gives them spark's names. Change them there, never here
+`authenticator.py`, `token_store.py`, `token_commands.py`, `http_settings.py`, `online.py`, `policy.py` and `command.py` in `spark_mcp/` are copies from
+platform-base, written by `tools/platform_copy.py`, and `names.py` gives them spark's names. `__main__.py` runs the Keychain jobs and `--online`
+through `command.py`'s `keychain_job` and `OnlineJob`, with spark's own servers and flag words. Change them there, never here
 ([how](../../docs/guide/platform-copy.md)). `start_rules.py` holds spark's own rules of a start over them: the one project,
 the address of `--web` and where `--online` keeps its state.
 
