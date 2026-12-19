@@ -80,7 +80,7 @@ def screen_only(op, dest):
 def views_of():
     """The tools that screens/src/app.ts gives a view of their own: `views["x"] =` and `views.x =`, with HOME_TOOL resolved."""
     text = (ROOT / "screens" / "src" / "app.ts").read_text()
-    home = re.search(r'HOME_TOOL = "([a-z-]+)"', (ROOT / "screens" / "src" / "tool_screen.ts").read_text()).group(1)
+    home = re.search(r'HOME_TOOL = "([a-z-]+)"', (ROOT / "screens" / "src" / "maker_mode.ts").read_text()).group(1)
     names = [quoted or bare or tool for quoted, bare, tool in re.findall(r'views(?:\["([a-z-]+)"\]|\.(\w+)|\[(HOME_TOOL)\]) =', text)]
     return {home if name == "HOME_TOOL" else name for name in names}
 
