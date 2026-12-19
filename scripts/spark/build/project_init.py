@@ -178,7 +178,7 @@ class InitProject(Operation):
                 "dry_run": False, "open": [NAME_QUESTION.to_dict()]}
         findings = needs_reply_findings([NAME_QUESTION], path, line)
         return OperationResult(data, findings,
-                               [NextStep(self.name, argv, "init again with the name", (READS, RUNS, WRITES), True)],
+                               [NextStep(INIT_PROJECT, argv, "init again with the name", (READS, RUNS, WRITES), True)],
                                lines=[text for each in findings for text in (each.sentence, "  " + each.fix)])
 
     def _files(self, project, given, answers):
@@ -255,6 +255,6 @@ class InitProject(Operation):
             findings.append(Finding.of(PROBLEMS, None, build_codes.NOTHING_TO_DO, NOTHING_TO_DO.strip()))
         if dry_run and not nothing:
             lines.append(DRY_LAST_LINE)
-            steps = [NextStep(self.name, yes_argv(project, given), DRY_WHY, (READS, RUNS, WRITES), True)]
+            steps = [NextStep(INIT_PROJECT, yes_argv(project, given), DRY_WHY, (READS, RUNS, WRITES), True)]
         return OperationResult(data, findings, steps, lines=lines, notes=list(notes))
 # --- end MVP ---

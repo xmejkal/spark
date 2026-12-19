@@ -442,7 +442,7 @@ class TheStaleSheetNoteTest(unittest.TestCase):
     def test_a_requirements_file_that_is_no_json_leaves_the_sheet_stale_with_the_sentence(self):
         project = self.project([])
         (project / "requirements.json").write_text("{")
-        self.assertEqual(sheet_reading.why_sheet_stale(project), (None, sheet_reading.SHEET_STALE_MESSAGE))
+        self.assertEqual(sheet_reading.why_sheet_stale(project), (None, "breadboard.md is from other requirements than requirements.json"))
 
 
 class TheNotesStayInsideThePictureTest(unittest.TestCase):
