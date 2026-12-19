@@ -1,5 +1,5 @@
 {
-  "commit": "d3b836f824739e7d866f521e01b9b8889296505f",
+  "commit": "e513df35e4bb1d4efa6458379de248d8c9674706",
   "renames": {
     "platform_base.core": "spark.core",
     "platform_base.server": "spark_mcp",
@@ -64,7 +64,7 @@
     "scripts/spark/base/memory/__init__.py": "e87a51f6db283663b394364ae14962a43201201c6f2c245af20c6b471a0841b2",
     "scripts/spark/base/memory/feedback.py": "9a03b6f3422e4af73cb28aaa563815b72effda3fb711261368638a2c85580f77",
     "scripts/spark/base/memory/projects.py": "96e2284d333317de20400e27dd348b1224b0f734981be91a02136ce28cd344ba",
-    "scripts/spark/base/memory/store.py": "85e612751b7bb2470a9a0d25097e6152ac76f6989d4faf4600b7e382732c5059",
+    "scripts/spark/base/memory/store.py": "97bfc06b79d6171618a6f6deac61f47b34c04f13f51e8a9b41ebc30f2a17f93a",
     "servers/mcp/spark_mcp/hints.py": "16d0209350be2fab1185232c0cffc8919b6cf439efdc5cf9dc95c8c2ab9e4f36",
     "scripts/spark/base/checks/__init__.py": "09a4560cb997700831a365ac905a51f27623492ba073e5e1d48b6550cd0c634a",
     "scripts/spark/base/checks/architecture.py": "9eef920ae9f58ce7420a93336b617dc23ee58e44d1a4b9d329b6ba9d37aee71e",
