@@ -414,10 +414,10 @@ def copy_folder(name, source, key):
 
 
 def _kept():
-    """SPARK_STORE, the platform's MemoryStore over this module's home() (the store swap): spark_store reads this module, so it is
+    """PROJECT_LIST, the platform's MemoryStore over this module's home() (the store swap): spark_store reads this module, so it is
     imported here, after both."""
-    from spark.records.spark_store import SPARK_STORE
-    return SPARK_STORE
+    from spark.records.spark_store import PROJECT_LIST
+    return PROJECT_LIST
 
 
 def projects():
