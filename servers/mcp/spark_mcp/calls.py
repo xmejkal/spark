@@ -19,7 +19,7 @@ from spark.core.stage_progress import StageProgressReporter, progress_answer
 from spark.records import spark_store
 
 from spark_mcp import CHECKOUT
-from spark_mcp.policy import DRY_ONLY_SAYS, DRY_RUN_PRESET, DryOnly, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy, OneProjectRunPolicy, WebRunPolicy
+from spark_mcp.policy import DRY_ONLY_SAYS, DRY_RUN_PRESET, YES_TO_KEY, DryOnly, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy, OneProjectRunPolicy, WebRunPolicy
 from spark_mcp.hints import hints_of
 from spark_mcp.tools import visibility_of
 
@@ -313,6 +313,10 @@ def result_of(name, given, make_policy=McpRunPolicy, reporter=None):
     host's (P1687): a `--web` start passes its `WebPolicy`, and `reporter` (P1700) takes the call's events in place of stderr."""
     served, op = _served(name, make_policy, reporter)
     given_values = {} if given is None else given
+    if isinstance(make_policy, WebPolicy) and isinstance(given_values, dict) and given_values.get(YES_TO_KEY) == name:
+        # the page's press of this tool (the platform's tool screen sends it with Keep and Yes, swap 58): the press itself, never a
+        # question's key, which always has a dot; the run is the one with no `yes_to`
+        given_values = {key: value for key, value in given_values.items() if key != YES_TO_KEY}
     with served.policy.store_view():
         answer = served.run(op, served.policy.values_for(served.registry.get(op), given_values), replies=served.policy.replies_of(given_values))
     for line in answer.diagnostics:
