@@ -23,8 +23,7 @@ class StoreRefusalError(store.StoreError):
 
 class SparkStore(MemoryStore):
     """Store: spark's store as the copied memory module reaches it. Its folder is read on every use, as spark's store reads
-    SPARK_HOME, as written and not resolved, so the mask finds the store in both forms. A close holds spark's own lock,
-    which every spark writer of the store holds."""
+    SPARK_HOME, as written and not resolved, so the mask finds the store in both forms. Its lock is the platform's `.store.lock`, which `store.locked()` holds too."""
 
     app = "spark"
     how_to_list = "init_project.py --project FOLDER"  # the line of an empty list and the fix of a broken one name it
@@ -33,9 +32,6 @@ class SparkStore(MemoryStore):
 
     def __init__(self):
         pass  # the folder and the version are read on each use
-
-    def locked(self):
-        return store.locked()
 
 
 SPARK_STORE = SparkStore()

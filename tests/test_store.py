@@ -551,19 +551,20 @@ class OneWriterAtATimeTest(unittest.TestCase):
         kept = json.loads((self.home / "boards" / "aa-bb-cc-dd-ee-10.json").read_text())["deploys"]
         self.assertEqual(sorted(each["project"] for each in kept), ["one"] * 40 + ["two"] * 40)
 
-    def test_a_lock_on_a_store_that_does_not_exist_leaves_no_folder_and_no_file(self):
-        """P922: the lock makes the folder it holds, and a dry run or a refused write leaves the place as it was."""
+    def test_a_lock_on_a_store_that_does_not_exist_leaves_its_folder_with_only_the_lock_file(self):
+        """The store swap, slice 3 (Petr, 2026-12-19): the lock is the platform's `.store.lock` in the store's folder. It makes
+        the folder, the file stays there, and nothing else is left: no other file, and no lock file in the temp folder."""
         root = Path(tempfile.mkdtemp())
         lock_files = set(Path(tempfile.gettempdir()).glob("spark-*.lock"))
         with mock.patch.dict(os.environ, {"SPARK_HOME": str(root / "deep" / "store")}):
             with store.locked():
                 self.assertTrue((root / "deep" / "store").is_dir())
-        self.assertEqual((list(root.iterdir()), set(Path(tempfile.gettempdir()).glob("spark-*.lock"))), ([], lock_files))
+        self.assertEqual(([each.relative_to(root) for each in sorted(root.rglob("*"))], set(Path(tempfile.gettempdir()).glob("spark-*.lock"))),
+                         ([Path("deep"), Path("deep/store"), Path("deep/store/.store.lock")], lock_files))
 
-    def test_six_processes_on_a_store_that_does_not_exist_take_turns_and_leave_nothing(self):
-        """P922, from its review: each process removes the empty folder it made while the others make and open it. None
-        is refused, no two are inside at once (the marker is made new each time), and the store's folder does not stay.
-        An empty folder above it can stay: the one that made it finds another process's folder in it and leaves it."""
+    def test_six_processes_on_a_store_that_does_not_exist_take_turns_and_leave_only_the_lock_file(self):
+        """P922, from its review, on the platform's lock (the store swap, slice 3): six processes make the store at one moment.
+        None is refused, no two are inside at once (the marker is made new each time), and only the lock file stays."""
         root, marker = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp()) / "inside"
         rounds = ("import os, sys, time\nfrom spark.records import store\n"
                   "time.sleep(max(0, float(sys.argv[2]) - time.time()))\n"
@@ -577,15 +578,7 @@ class OneWriterAtATimeTest(unittest.TestCase):
                    for _ in range(6)]
         ended = [(runner.wait(timeout=120), runner.communicate()[1][-600:]) for runner in runners]
         self.assertEqual(ended, [(0, "")] * 6)
-        self.assertEqual([each for each in root.rglob("*") if each.name != "deep"], [])
-
-    def test_a_take_that_never_holds_is_refused_and_leaves_the_store_s_folder_to_its_holder(self):
-        """P922, from its review: with no lock, the folder at the store's path may be one that another process holds."""
-        root = Path(tempfile.mkdtemp())
-        with mock.patch.dict(os.environ, {"SPARK_HOME": str(root / "store")}), self.assertRaises(store.StoreError) as refused:
-            store._hold_home(tries=2, take=lambda folder: None)
-        self.assertEqual(refused.exception.code, "store_not_writable")
-        self.assertTrue((root / "store").is_dir())
+        self.assertEqual(sorted(each.relative_to(root) for each in root.rglob("*")), [Path("deep"), Path("deep/store"), Path("deep/store/.store.lock")])
 
     def test_a_lock_keeps_the_folder_that_a_write_filled_and_one_that_was_there(self):
         root = Path(tempfile.mkdtemp())
@@ -606,23 +599,25 @@ class OneWriterAtATimeTest(unittest.TestCase):
         self.assertEqual(refused.exception.code, "store_not_writable")
         self.assertIn(str(given), str(refused.exception))
 
-    def test_a_waiter_holds_the_store_s_folder_and_not_one_that_the_holder_removed(self):
-        """The holder made the folder and removes it, empty, when it lets go: the waiter then holds a new one at the path."""
+    def test_a_waiter_in_another_thread_gets_the_store_only_once_the_holder_lets_go(self):
+        """The platform's lock (the store swap, slice 3) is one holder at a time across threads too: the waiter is inside only
+        after the holder's block ended, and the store's folder keeps its lock file."""
         home = Path(tempfile.mkdtemp()) / "store"
-        seen = []
+        seen, let_go = [], []
 
         def wait_for_the_store():
             with store.locked():
-                seen.append(home.is_dir())
+                seen.append(bool(let_go))
 
         with mock.patch.dict(os.environ, {"SPARK_HOME": str(home)}):
             waiter = threading.Thread(target=wait_for_the_store, daemon=True)
             with store.locked():
                 waiter.start()
                 time.sleep(0.5)
+                let_go.append(True)
             waiter.join(timeout=20)
         self.assertEqual(seen, [True])
-        self.assertFalse(home.exists())
+        self.assertEqual(sorted(each.name for each in home.iterdir()), [".store.lock"])
 
     def test_a_writer_on_another_store_does_not_wait(self):
         elsewhere = Path(tempfile.mkdtemp())
