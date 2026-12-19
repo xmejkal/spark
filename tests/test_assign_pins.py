@@ -30,6 +30,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import assign_pins  # noqa: E402
 from spark.design import pin_assigner  # noqa: E402
+from spark.design import pin_assignment  # noqa: E402
+from spark.design import pin_map_writer  # noqa: E402
 
 
 def board(**overrides):
@@ -863,7 +865,7 @@ class ThePinMapIsAFileTheFirmwareImportsTest(unittest.TestCase):
 
     def _module(self):
         assignments, _ = pin_assigner.assign(board(), self.SIGNALS)
-        return assignments, pin_assigner.pin_module(board(), assignments, "garden.requirements.json")
+        return assignments, pin_map_writer.pin_module(board(), assignments, "garden.requirements.json")
 
     def test_every_signal_appears_exactly_once_as_its_gpio(self):
         assignments, text = self._module()
@@ -885,7 +887,7 @@ class ThePinMapIsAFileTheFirmwareImportsTest(unittest.TestCase):
     def test_a_line_says_who_drives_its_signal_right_after_the_pad(self):
         # P377 (the card's Done-when): the joystick's own value, `out`, is "the part drives it".
         assignments, _ = pin_assigner.assign(board(), [{"name": "JOY_X", "needs": ["adc"]}])
-        line = next(text_line for text_line in pin_assigner.pin_module(
+        line = next(text_line for text_line in pin_map_writer.pin_module(
             board(), assignments, "r.json", directions={"JOY_X": "out"}).splitlines() if text_line.startswith("JOY_X = "))
         self.assertRegex(line, r"# pad \S+; the part drives it; ")
 
@@ -894,39 +896,39 @@ class ThePinMapIsAFileTheFirmwareImportsTest(unittest.TestCase):
         for direction, words in (("in", "the board drives it"), ("out", "the part drives it"),
                                  ("bidirectional", "the part and the board both drive it")):
             with self.subTest(direction=direction):
-                self.assertIn("; %s;" % words, pin_assigner.pin_module(
+                self.assertIn("; %s;" % words, pin_map_writer.pin_module(
                     board(), assignments, "r.json", directions={"STATUS_LED": direction}))
 
     def test_a_signal_with_no_direction_is_written_as_before(self):
         assignments, _ = pin_assigner.assign(board(), [{"name": "SPARE", "needs": []}])
-        self.assertNotIn("drives", pin_assigner.pin_module(board(), assignments, "r.json", directions={"OTHER": "in"}))
-        self.assertEqual(pin_assigner.pin_module(board(), assignments, "r.json", directions={"OTHER": "in"}),
-                         pin_assigner.pin_module(board(), assignments, "r.json"))
+        self.assertNotIn("drives", pin_map_writer.pin_module(board(), assignments, "r.json", directions={"OTHER": "in"}))
+        self.assertEqual(pin_map_writer.pin_module(board(), assignments, "r.json", directions={"OTHER": "in"}),
+                         pin_map_writer.pin_module(board(), assignments, "r.json"))
 
     def test_the_pad_named_is_the_one_silkscreened_on_the_board(self):
         # The FireBeetle's key is MOSI and its silkscreen reads MO (physical.pad_aliases): a
         # firmware author holding the board looks for MO.
         assignments, _ = pin_assigner.assign(board(), [{"name": "LED", "needs": []}])
         aliased = board(physical={"pad_aliases": {assignments[0]["pin"]: "SILK"}})
-        self.assertIn("# pad SILK;", pin_assigner.pin_module(aliased, assignments, "r.json"))
+        self.assertIn("# pad SILK;", pin_map_writer.pin_module(aliased, assignments, "r.json"))
 
     def test_the_board_s_own_led_is_named_even_with_no_parts(self):
         # P236: a board-only project blinks the LED the board record names; the number is the record's, not a guess.
         lit = board(pin_roles={"onboard_led": {"gpio": [15], "note": "the on-board user LED (not on the header)"}})
         names = {}
-        exec(pin_assigner.pin_module(lit, [], "r.json"), names)
+        exec(pin_map_writer.pin_module(lit, [], "r.json"), names)
         self.assertEqual(names["ONBOARD_LED"], 15)
 
     def test_a_signal_named_like_the_board_s_led_is_refused_not_shadowed(self):
         lit = board(pin_roles={"onboard_led": {"gpio": [15], "note": "the LED"}})
         assignments, _ = pin_assigner.assign(lit, [{"name": "ONBOARD_LED", "needs": []}])
         with self.assertRaises(pin_assigner.ImpossibleError):
-            pin_assigner.pin_module(lit, assignments, "r.json")
+            pin_map_writer.pin_module(lit, assignments, "r.json")
 
     def test_the_level_that_lights_the_board_s_led_is_named_with_its_source(self):
         # P353: walk 1's firmware guessed the XIAO's LED level. The record holds it now, and the line says where from.
         lit = board(pin_roles={"onboard_led": {"gpio": [15], "note": "lit by a 0 (the bench)", "active_level": 0}})
-        text = pin_assigner.pin_module(lit, [], "r.json")
+        text = pin_map_writer.pin_module(lit, [], "r.json")
         names = {}
         exec(text, names)
         self.assertEqual(names["ONBOARD_LED_ON"], 0)
@@ -935,7 +937,7 @@ class ThePinMapIsAFileTheFirmwareImportsTest(unittest.TestCase):
 
     def test_a_led_with_no_level_in_the_record_keeps_today_s_note(self):
         lit = board(pin_roles={"onboard_led": {"gpio": [15], "note": "the LED"}})
-        text = pin_assigner.pin_module(lit, [], "r.json")
+        text = pin_map_writer.pin_module(lit, [], "r.json")
         self.assertIn("Its active level is missing", text)
         self.assertNotIn("ONBOARD_LED_ON", text)
 
@@ -943,7 +945,7 @@ class ThePinMapIsAFileTheFirmwareImportsTest(unittest.TestCase):
         # P464: a level written by --fact-set is {value, verified, source}; the line says where it came from
         bench = {"value": 0, "verified": True, "source": "the PO's bench, 2026-11-01"}
         guess = {"value": 1, "verified": False, "source": "the seller's page", "why_it_matters": "the LED may stay dark"}
-        text = pin_assigner.pin_module(board(pin_roles={
+        text = pin_map_writer.pin_module(board(pin_roles={
             "onboard_led": {"gpio": [15], "note": "the LED", "active_level": bench},
             "onboard_button": {"gpio": [9], "note": "the button", "active_level": guess}}), [], "r.json")
         names = {}
@@ -955,11 +957,11 @@ class ThePinMapIsAFileTheFirmwareImportsTest(unittest.TestCase):
 
     def test_a_button_with_no_level_says_so_in_its_comment(self):
         pressed = board(pin_roles={"onboard_button": {"gpio": [9], "note": "the BOOT button"}})
-        self.assertIn("Its active level is missing", pin_assigner.pin_module(pressed, [], "r.json"))
+        self.assertIn("Its active level is missing", pin_map_writer.pin_module(pressed, [], "r.json"))
 
     def test_the_board_s_own_button_is_named_with_its_source(self):
         pressed = board(pin_roles={"onboard_button": {"gpio": [9], "note": "the BOOT button (wiki)"}})
-        text = pin_assigner.pin_module(pressed, [], "r.json")
+        text = pin_map_writer.pin_module(pressed, [], "r.json")
         names = {}
         exec(text, names)
         self.assertEqual(names["ONBOARD_BUTTON"], 9)
@@ -969,43 +971,43 @@ class ThePinMapIsAFileTheFirmwareImportsTest(unittest.TestCase):
         pressed = board(pin_roles={"onboard_button": {"gpio": [9], "note": "the button"}})
         assignments, _ = pin_assigner.assign(pressed, [{"name": "ONBOARD_BUTTON", "needs": []}])
         with self.assertRaises(pin_assigner.ImpossibleError):
-            pin_assigner.pin_module(pressed, assignments, "r.json")
+            pin_map_writer.pin_module(pressed, assignments, "r.json")
 
     def test_a_button_line_without_a_level_is_its_number_and_its_note(self):
         pressed = board(pin_roles={"onboard_button": {"gpio": [9], "note": "the BOOT button"}})
-        lines = pin_assigner.pin_module(pressed, [], "r.json").splitlines()
+        lines = pin_map_writer.pin_module(pressed, [], "r.json").splitlines()
         self.assertIn("ONBOARD_BUTTON = 9  # onboard_button: the BOOT button. Its active level is missing", lines)
         self.assertFalse(any(text_line.startswith("ONBOARD_BUTTON_ON") for text_line in lines))
 
     def test_a_role_on_two_gpios_names_no_single_pin(self):
         two = board(pin_roles={"onboard_led": {"gpio": [2, 3], "note": "two LEDs", "active_level": 0},
                                "onboard_button": {"gpio": [4, 5], "note": "two buttons"}})
-        self.assertNotIn("ONBOARD_", pin_assigner.pin_module(two, [], "r.json"))
+        self.assertNotIn("ONBOARD_", pin_map_writer.pin_module(two, [], "r.json"))
 
     def test_a_signal_named_like_the_led_s_level_is_refused_not_shadowed(self):
         # The refuter's repro: a signal ONBOARD_LED_ON on GPIO17, then the level line, and the firmware read 0.
         lit = board(pin_roles={"onboard_led": {"gpio": [15], "note": "the LED", "active_level": 0}})
         assignments, _ = pin_assigner.assign(lit, [{"name": "ONBOARD_LED_ON", "needs": []}])
         with self.assertRaises(pin_assigner.ImpossibleError):
-            pin_assigner.pin_module(lit, assignments, "r.json")
+            pin_map_writer.pin_module(lit, assignments, "r.json")
 
     def test_the_board_s_whole_note_reaches_its_own_line(self):
         # The XIAO's BOOT warning is the second sentence of its note, and the firmware writer needs it.
         pressed = board(pin_roles={"onboard_button": {"gpio": [9], "note": "the BOOT button. Held at reset it boots."}})
-        self.assertIn("Held at reset it boots", pin_assigner.pin_module(pressed, [], "r.json"))
+        self.assertIn("Held at reset it boots", pin_map_writer.pin_module(pressed, [], "r.json"))
 
     def test_the_xiao_s_pins_file_names_the_level_a_pressed_button_reads(self):
         # P388: walk 2 predicted the firmware must guess it. The record holds it, from the Seeed schematic.
         import json
         xiao = json.loads((ROOT / "boards" / "xiao-esp32-c6.json").read_text())
         names = {}
-        exec(pin_assigner.pin_module(xiao, [], "r.json"), names)
+        exec(pin_map_writer.pin_module(xiao, [], "r.json"), names)
         self.assertEqual((names["ONBOARD_BUTTON"], names["ONBOARD_BUTTON_ON"]), (9, 0))
         self.assertEqual((names["ONBOARD_LED"], names["ONBOARD_LED_ON"]), (15, 0))
 
     def test_a_board_with_no_led_of_its_own_names_none(self):
         names = {}
-        exec(pin_assigner.pin_module(board(), [], "r.json"), names)
+        exec(pin_map_writer.pin_module(board(), [], "r.json"), names)
         self.assertNotIn("ONBOARD_LED", names)
 
     def test_a_pin_with_a_role_carries_the_board_records_own_words(self):
@@ -1039,7 +1041,7 @@ class ThePinMapIsAFileTheFirmwareImportsTest(unittest.TestCase):
                   "the source's name": (board(), "r" + probe + ".json")}
         for where, (crafted, source) in places.items():
             with self.subTest(where=where):
-                text, out = pin_assigner.pin_module(crafted, assignments, source), io.StringIO()
+                text, out = pin_map_writer.pin_module(crafted, assignments, source), io.StringIO()
                 with contextlib.redirect_stdout(out):
                     exec(text, {})
                 self.assertEqual(out.getvalue(), "", "a comment's words were run")
@@ -1048,7 +1050,7 @@ class ThePinMapIsAFileTheFirmwareImportsTest(unittest.TestCase):
     def test_a_signal_name_python_cannot_spell_is_refused_not_mangled(self):
         assignments, _ = pin_assigner.assign(board(), [{"name": "2ND-LED", "needs": []}])
         with self.assertRaises(pin_assigner.ImpossibleError):
-            pin_assigner.pin_module(board(), assignments, "r.json")
+            pin_map_writer.pin_module(board(), assignments, "r.json")
 
     def test_the_command_writes_the_file(self):
         import json
@@ -1076,7 +1078,7 @@ class TheBoardsOwnDisplayAndLabelledButtonsTest(unittest.TestCase):
         return json.loads(self.FIXTURE.read_text())
 
     def lines(self, record, assignments=()):
-        return pin_assigner.pin_module(record, list(assignments), "r.json").splitlines()
+        return pin_map_writer.pin_module(record, list(assignments), "r.json").splitlines()
 
     def named(self, record):
         """Each ONBOARD_ line cut before its comment."""
@@ -1161,7 +1163,7 @@ class TheBoardsOwnDisplayAndLabelledButtonsTest(unittest.TestCase):
         entry = record["pin_roles"]["onboard_display"]
         entry["note"] = "the screen\x00\x0b\x0c\ud800 on SPI"
         entry["facts"]["driver"]["source"] = "page\x00 4\ud800\x1b"
-        text = pin_assigner.pin_module(record, [], "r\x00.json")
+        text = pin_map_writer.pin_module(record, [], "r\x00.json")
         compile(text, "pins.py", "exec")
         text.encode("utf-8")
         self.assertIn("ONBOARD_DISPLAY_DRIVER = 'ST7789'  # onboard_display: driver, source: page  4  ", text)
@@ -1189,7 +1191,7 @@ class TheBoardsOwnDisplayAndLabelledButtonsTest(unittest.TestCase):
             with self.subTest(taken=taken):
                 assignments, _ = pin_assigner.assign(board(), [{"name": taken, "needs": []}])
                 with self.assertRaises(pin_assigner.ImpossibleError) as caught:
-                    pin_assigner.pin_module(self.record(), assignments, "r.json")
+                    pin_map_writer.pin_module(self.record(), assignments, "r.json")
                 self.assertEqual(str(caught.exception), "%s is a name pins.py gives a signal and the board's own %s: rename the signal, or the part whose name gives it"
                                  % (taken, "display" if "DISPLAY" in taken else "button"))
 
@@ -1199,9 +1201,9 @@ class TheBoardsOwnDisplayAndLabelledButtonsTest(unittest.TestCase):
         record["pin_roles"]["onboard_display"]["facts"]["pull"] = {"value": "down", "verified": True, "source": "s"}
         assignments = [{"signal": "ONBOARD_DISPLAY", "gpio": 25, "pin": "IO25", "why": "w", "roles": []}]
         with self.assertRaises(pin_assigner.ImpossibleError) as caught:
-            pin_assigner.pin_module(record, assignments, "r.json", pulled_up=("ONBOARD_DISPLAY",))
+            pin_map_writer.pin_module(record, assignments, "r.json", pulled_up=("ONBOARD_DISPLAY",))
         self.assertIn("ONBOARD_DISPLAY_PULL is a name pins.py gives a signal", str(caught.exception))
-        self.assertIn("ONBOARD_DISPLAY_PULL = 'down'", "\n".join(pin_assigner.pin_module(record, assignments, "r.json").splitlines()),
+        self.assertIn("ONBOARD_DISPLAY_PULL = 'down'", "\n".join(pin_map_writer.pin_module(record, assignments, "r.json").splitlines()),
                       "with no pull-up on the signal the name is free")
 
     def test_a_signal_with_a_name_the_record_does_not_make_is_kept(self):
@@ -1220,7 +1222,7 @@ class TheBoardsOwnDisplayAndLabelledButtonsTest(unittest.TestCase):
         (root / "boards" / "lilygo-t-display.json").write_text(json.dumps(record))
         (root / "requirements.json").write_text(json.dumps({"board": "lilygo-t-display", "parts": []}))
         with self.assertRaises(loader.DesignError) as caught:
-            pin_assigner.pin_module_for(root / "requirements.json")
+            pin_map_writer.pin_module_for(root / "requirements.json")
         self.assertIn("has the label 'mosi'", str(caught.exception))
 # --- end MVP ---
 
@@ -1258,10 +1260,10 @@ class EachImpossibleCarriesItsCodeTest(unittest.TestCase):
 
     def test_a_signal_name_the_pin_map_cannot_write(self):
         with self.assertRaises(pin_assigner.ImpossibleError) as caught:
-            pin_assigner.pin_module(board(), [{"signal": "1X", "pin": "P0", "gpio": 0, "why": "", "roles": []}], "r.json")
+            pin_map_writer.pin_module(board(), [{"signal": "1X", "pin": "P0", "gpio": 0, "why": "", "roles": []}], "r.json")
         self.assertEqual(caught.exception.code, "signal_name_unusable")
         with self.assertRaises(pin_assigner.ImpossibleError) as caught:
-            pin_assigner.onboard_lines({"ONBOARD_LED"}, "onboard_led", "ONBOARD_LED", {"gpio": [5], "note": "x"})
+            pin_map_writer.onboard_lines({"ONBOARD_LED"}, "onboard_led", "ONBOARD_LED", {"gpio": [5], "note": "x"})
         self.assertEqual(caught.exception.code, "signal_name_unusable")
 
     def test_a_real_requirements_file_that_cannot_be_placed_gives_its_code(self):
@@ -1271,13 +1273,23 @@ class EachImpossibleCarriesItsCodeTest(unittest.TestCase):
         path.write_text(json.dumps({"board": "firebeetle2-esp32s3", "parts": [],
                                     "signals": [{"name": "BTN_BOOT", "pin": "D9", "needs": []}]}))
         with self.assertRaises(pin_assigner.ImpossibleError) as caught:
-            pin_assigner.pin_module_for(path)
+            pin_map_writer.pin_module_for(path)
         self.assertEqual(caught.exception.code, "named_pin_unsuitable")
         self.assertIn("BTN_BOOT", str(caught.exception))
 # --- end MVP ---
 
 
 # --- MVP --- (P1436 #2057)
+class TheTextOfAnAssignmentTest(unittest.TestCase):
+    """P2132: the text `assign_pins.py` prints (`pin_assignment.render`). tests/golden-design/assign-pins-ok.txt holds it for a real
+    board; this holds the two lines that board has none of: a free pin with no capability, and no free pin at all."""
+
+    def test_a_plain_free_pin_and_a_board_with_none_left(self):
+        self.assertTrue(pin_assignment.render(board(), [], {"P1": {"gpio": 1, "can": set()}}).endswith("\n    P1    GPIO1   plain"))
+        self.assertEqual(pin_assignment.render(board(), [], {}),
+                         "Test Board — 0 signal(s) placed\n\n\n  still free:\n    nothing — every assignable pin is spent")
+
+
 class TheAssignPinsOperationTest(unittest.TestCase):
     """P1436: assign-pins is an Operation in the design table; assign_pins.py is one run_cli call over it."""
 

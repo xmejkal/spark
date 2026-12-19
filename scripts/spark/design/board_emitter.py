@@ -25,6 +25,7 @@ which is the difference between a draft you can iterate and a blank file.
 from dataclasses import dataclass
 
 from spark.design import pin_assigner
+from spark.design import pin_map_writer
 from spark.design import loader
 from spark.design import design_codes
 from spark.design import footprint_emitter
@@ -82,7 +83,7 @@ def read_inputs(path, project, board_id=None):
         # The signals are the loader's — derived once, named per instance — so `assign_pins.py`
         # and this file cannot disagree about which signals a design has.
         assignments, _ = pin_assigner.assign(board, design.signals)
-        pin_assigner.pin_module_of_design(design, assignments, design.path.name)  # a name the pin map refuses stops the build (P2129)
+        pin_map_writer.pin_module_of_design(design, assignments, design.path.name)  # a name the pin map refuses stops the build (P2129)
     except (loader.DesignError, pin_assigner.ImpossibleError) as broken:
         # Everything wrong with the INPUT is could-not-run: the file was never a design. Reading
         # it used to happen above this `try`, and a malformed file was a traceback with exit 1 —

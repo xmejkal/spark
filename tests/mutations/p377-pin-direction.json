@@ -1,12 +1,12 @@
 [
  {
-  "file": "scripts/spark/design/pin_assigner.py",
+  "file": "scripts/spark/design/pin_map_writer.py",
   "name": "pins.py says nothing of who drives a signal",
   "find": "            said.insert(1, DIRECTION_WORDS[directions[entry[\"signal\"]]])",
   "replace": "            pass"
  },
  {
-  "file": "scripts/spark/design/pin_assigner.py",
+  "file": "scripts/spark/design/pin_map_writer.py",
   "name": "a board-driven signal reads as part-driven",
   "find": "\"in\": \"the board drives it\"",
   "replace": "\"in\": \"the part drives it\""
@@ -18,7 +18,7 @@
   "replace": "need[\"signal\"]: need[\"direction\"]"
  },
  {
-  "file": "scripts/spark/design/pin_assigner.py",
+  "file": "scripts/spark/design/pin_map_writer.py",
   "name": "pins.py writes no direction (--emit-pins, a kept pins.py and the build share pin_module_of_design)",
   "find": "loader.pulled_up(design.parts), loader.directions(design.parts))",
   "replace": "loader.pulled_up(design.parts))"
@@ -42,7 +42,7 @@
   "replace": "if not pin:"
  },
  {
-  "file": "scripts/spark/design/pin_assigner.py",
+  "file": "scripts/spark/design/pin_map_writer.py",
   "name": "both drive it reads as part-driven",
   "find": "\"bidirectional\": \"the part and the board both drive it\"",
   "replace": "\"bidirectional\": \"the part drives it\""

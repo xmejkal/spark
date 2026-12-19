@@ -15,7 +15,7 @@ from spark.build.build_service import verdict
 from spark.build.kept_traces import compare_traces
 from spark.build.stages import BUILD, REQUIREMENTS, SIMULATION, skipped_the_build
 from spark.breadboard import drawing, sheet, svg_diagram, tabbed_page
-from spark.design import loader, pin_assigner
+from spark.design import loader, pin_assigner, pin_map_writer
 from spark.flow import wired_board
 from spark.firmware import sim_project
 from spark.records import board_records, store
@@ -404,13 +404,13 @@ def keep_pins(requirements, destination, finished):
     With no `requirements` (the reference design) spark's stays, named as an earlier build's, and any other gives None (P1121).
     """
     target = Path(destination) / PIN_MODULE
-    ours = target.is_file() and target.read_bytes().startswith(pin_assigner.PIN_MODULE_HEADER.encode())
+    ours = target.is_file() and target.read_bytes().startswith(pin_map_writer.PIN_MODULE_HEADER.encode())
     if requirements is None:  # P1121: the reference design has no pin map; spark's earlier one stays for main.py, named (D6)
         return _left_from_earlier(target, "pin map", "spark's reference design has no pin map", False) if ours else None
     if target.exists() and not ours:
         return _left_alone(target, "spark did not write it; delete it to have it written")
     try:
-        module = pin_assigner.pin_module_for(str(requirements))
+        module = pin_map_writer.pin_module_for(str(requirements))
     except PIN_MAP_REFUSALS as stopped:
         if ours:  # P1109: the firmware imports it; it stays whenever no build finished, even beside a problem build's dist/, as the sheet does (P1093)
             return _left_from_earlier(target, "pin map", "%s; the pin map is from the earlier requirements" % stopped, finished)

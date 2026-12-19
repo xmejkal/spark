@@ -1,6 +1,6 @@
 """
 The reasons a design cannot be loaded, placed or emitted, each a Code with its meaning and its fix (P700, W6-D2, P935): loader.load,
-pin_assigner, board_emitter and footprint_emitter, `built_circuit.read_built`, and the design's own Operations.
+pin_assigner, pin_map_writer, board_emitter and footprint_emitter, `built_circuit.read_built`, and the design's own Operations.
 
 A leaf: it imports nothing of spark but `spark.core.codes`. Each refusal names its code, so an agent decides on the code and never
 on the English sentence (no magic strings, P260). A refusal that raises gives its error a `code` (DesignError, ImpossibleError,

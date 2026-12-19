@@ -45,7 +45,6 @@
 "R2:scripts/spark/design/board_sections.py:host_part_lines": 4,
 "R2:scripts/spark/design/loader.py:rails_requested": 4,
 "R2:scripts/spark/design/netlist.py:Netlist.__init__": 4,
-"R2:scripts/spark/design/pin_assigner.py:onboard_lines": 4,
 "R2:scripts/spark/records/setup_report.py:status": 5,
 "R2:scripts/spark/records/tool_finder.py:plan": 4,
 "R2:scripts/spark/sourcing/datasheets.py:find_kept": 4,

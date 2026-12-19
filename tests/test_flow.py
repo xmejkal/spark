@@ -45,7 +45,7 @@ from spark.flow import flow_codes, page_script_words  # noqa: E402
 from spark.flow import flow_page, run_request  # noqa: E402
 from spark.flow import checks_reading, deploy_reading, page_words, wired_board  # noqa: E402
 from spark.breadboard import bench_changes, sheet as sheet_module  # noqa: E402
-from spark.design import pin_assigner  # noqa: E402
+from spark.design import pin_map_writer  # noqa: E402
 import golden_breadboard  # noqa: E402
 from spark.bench import board_log  # noqa: E402
 from spark.flow.deploy_reading import DeployState  # noqa: E402
@@ -4580,7 +4580,7 @@ class TheRewireTest(FlowTest):
         changes and its pins.py gained LED. The record is older than the sheet or in its second, and the build is current."""
         project = a_firmware(a_built_project())
         golden_breadboard.rebuild_as(project, "button-only-xiao")
-        (project / "firmware" / "pins.py").write_text(pin_assigner.pin_module_for(str(project / "requirements.json")).module)
+        (project / "firmware" / "pins.py").write_text(pin_map_writer.pin_module_for(str(project / "requirements.json")).module)
         sheet_module.write(project / "requirements.json", project / "breadboard.md")
         with contextlib.redirect_stdout(io.StringIO()):
             check_firmware.main(["--project", str(project)])
@@ -4590,7 +4590,7 @@ class TheRewireTest(FlowTest):
         """`project` rebuilt as `fixture`: the sheet written again, pins.py and the build record too, as a `--keep` build does."""
         golden_breadboard.rebuild_as(project, fixture)
         sheet_module.write(project / "requirements.json", project / "breadboard.md", None, wired_board.acted_at(project))
-        (project / "firmware" / "pins.py").write_text(pin_assigner.pin_module_for(str(project / "requirements.json")).module)
+        (project / "firmware" / "pins.py").write_text(pin_map_writer.pin_module_for(str(project / "requirements.json")).module)
         record = BuildRecordStore(project).read()  # the helper writes the record again after the last rebuild: else the sheet reads stale
         BuildRecordStore(project, clock=FakeClock()).write({key: value for key, value in dict(
             record, requirements_sha256=sha256_of(project / "requirements.json")).items() if key not in ("schema", "at")})
@@ -4600,7 +4600,7 @@ class TheRewireTest(FlowTest):
     def built_again(project):
         """The same design built once more, as a `--keep` build does: the sheet and pins.py written again from the requirements."""
         sheet_module.write(project / "requirements.json", project / "breadboard.md")
-        (project / "firmware" / "pins.py").write_text(pin_assigner.pin_module_for(str(project / "requirements.json")).module)
+        (project / "firmware" / "pins.py").write_text(pin_map_writer.pin_module_for(str(project / "requirements.json")).module)
 
     @staticmethod
     def listed_at(project, moment):
