@@ -300,7 +300,7 @@ class TrackJumperRouter(JumperRouter):
         return routing
 
     def _routing(self, layout, obstacles, first, alone, wide=frozenset()):
-        return TrackRouting.under(layout, obstacles, RoutingOptions(self.weights, self.rail_crossing, self.buses, frozenset(first), alone, wide))
+        return TrackRouting(layout, obstacles, RoutingOptions(self.weights, self.rail_crossing, self.buses, frozenset(first), alone, wide))
 
     def undrawn_alone(self, layout, obstacles, steps):
         """The steps of `steps` that find no way when only they are routed (the precheck of the retry, P1958)."""
@@ -336,17 +336,7 @@ class TrackRouting:
     that there is no way.
     """
 
-    def __init__(self, layout, obstacles, weights=None, rail_crossing=False, buses=None):
-        self._route(layout, obstacles, RoutingOptions(weights, rail_crossing, buses))
-
-    @classmethod
-    def under(cls, layout, obstacles, options):
-        """The routing of one drawing under all of its RoutingOptions, a retry's too."""
-        routing = cls.__new__(cls)
-        routing._route(layout, obstacles, options)
-        return routing
-
-    def _route(self, layout, obstacles, options):
+    def __init__(self, layout, obstacles, options=RoutingOptions()):
         self.weights, self.rail_crossing = options.weights or TrackWeights(), options.rail_crossing
         self.bus_of, self.bus_cells, self.boxes = (options.buses or BusFinder()).buses_of(layout), {}, {}
         self.grid = TrackGrid(layout.geometry.surface, obstacles)

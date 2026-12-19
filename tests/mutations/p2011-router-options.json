@@ -13,12 +13,6 @@
  },
  {
   "file": "scripts/spark/breadboard/wire_routing.py",
-  "name": "P2011: TrackRouting reads its rail_crossing and its finder in each other's place (test_wire_routing.TheBusCostsTest.setUpClass)",
-  "find": "RoutingOptions(weights, rail_crossing, buses))",
-  "replace": "RoutingOptions(weights, buses, rail_crossing))"
- },
- {
-  "file": "scripts/spark/breadboard/wire_routing.py",
   "name": "P2011: the second routing past the edge takes the steps that go first (test_wire_routing.TheFallbackTest.test_a_wire_with_no_way_inside_goes_past_the_edge_and_the_scene_counts_it)",
   "find": "one.step in options.wide and one.step not in self.paths",
   "replace": "one.step in options.first and one.step not in self.paths"
