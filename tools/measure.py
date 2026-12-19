@@ -32,7 +32,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 from spark.base.checks import architecture as arch  # noqa: E402  (the platform's checker: R1, R3, R6, C1, C5, compare, explain and the baseline file)
 from spark.base.checks.architecture import (  # noqa: E402,F401  (the readers and values that spark's tests reach through measure)
-    FAILING, FELL, GONE, NEW, ROSE, Breach, Drift, SourceFile, compare, counted, dotted, functions_of, role_word_of, sources_of,
+    FAILING, NEW, ROSE, Breach, Drift, compare, counted, dotted, functions_of, role_word_of, sources_of,
     span, subclasses_of)
 BASELINE = "tests/architecture_baseline.json"
 #: The role words of `docs/guide/patterns-and-names.md`.

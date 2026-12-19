@@ -12,21 +12,20 @@ from pathlib import Path
 from spark.build import project_setup
 from spark.build.build_record import BUILD_RECORD_FILE, BuildRecordStore, earlier_dist, sha256_of
 from spark.build.stages import BUILD, SIMULATION
-from spark.breadboard import sheet
+from spark.breadboard import sheet, sheet_reading
 from spark.design import built_circuit, design_codes, entry_origin, need_requirements, needs, needs_basis
 from spark.firmware import firmware_codes
 from spark.firmware.project_image import DeployError, ProjectImage
-from spark.flow import checks_reading, deploy_reading, flow_codes, offer_steps, sheet_reading
+from spark.flow import checks_reading, deploy_reading, flow_codes, offer_steps
 from spark.flow.no_model import skipped_simulation_line, stops_only_for_no_model
 from spark.records import record_kind, records_codes, store
 from spark.records.brief import Brief
+from spark.records.next_steps import REQUIREMENTS_FILE, build_step
 from spark.core.errors import CodedMessageError
 from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS, SKIPPED
 from spark.core.zone_time import stamp
 
 # --- MVP ---
-#: The project's requirements file, as every stage names it.
-REQUIREMENTS_FILE = offer_steps.REQUIREMENTS_FILE
 #: The firmware Claude writes, as `/spark:build`'s next step names it.
 MAIN_FILE = Path("firmware") / "main.py"
 #: How each status reads: (the word in a person's line, the glyph a page shows). The mark alone says ok, and None is a
@@ -344,7 +343,7 @@ class BuildReader(PhaseReader):
     def read_record(self, project, record):
         """The build's phase from its `record` (None: no build yet), before the Design checks' line."""
         offers = ([Offer(flow_codes.BUILD_BOARD, flow_codes.BUILD_LABEL, build_effect(project), makes_stale(project, flow_codes.BUILD_BOARD),
-                         offer_steps.build_step(project))]
+                         build_step(project))]
                   if (project / REQUIREMENTS_FILE).is_file() else [])
         if record is None:
             return self.phase(flow_codes.NOT_STARTED, [flow_codes.NO_BUILD_MESSAGE], offers)
@@ -388,7 +387,7 @@ class BreadboardReader(PhaseReader):
         if not kept:
             return self.phase(flow_codes.NOT_STARTED, [flow_codes.NO_SHEET_MESSAGE])
         if stale:
-            return self.phase(flow_codes.STALE, [flow_codes.SHEET_STALE_MESSAGE])
+            return self.phase(flow_codes.STALE, [sheet_reading.SHEET_STALE_MESSAGE])
         read_requirements(project)  # a file that is no JSON raises here
         if why := sheet_reading.why_sheet_stale(project):  # P1413: also a layout edit after the build; P2111: a record that differs
             code, sentence = why  # a build that kept no record hashes cannot be checked: could-not-run, never a pass

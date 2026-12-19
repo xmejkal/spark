@@ -15,7 +15,7 @@ from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Oper
 from spark.core.outcomes import OK, PROBLEMS
 from spark.core.result import Headline, NextStep, OperationResult
 from spark.core.text_guards import printable
-from spark.flow.offer_steps import layout_step, whole
+from spark.records.next_steps import layout_step, whole
 from spark.layout import kind_for as kind_for_module
 from spark.layout import layout_codes as words
 from spark.layout.edit_layout import save

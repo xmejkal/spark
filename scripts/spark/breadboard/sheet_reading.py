@@ -1,5 +1,5 @@
 """
-The flow's half of the breadboard sheet's layout edits (P1413, #2028): whether the edits that the sheet drew (what the
+The readers of the kept breadboard sheet (P1413, #2028; moved from the flow, P2010): whether the edits that the sheet drew (what the
 build kept in `dist/board/built-from.json`) are the breadboard's edits in the layout record now. It reads and never
 writes.
 """
@@ -9,9 +9,9 @@ from pathlib import Path
 
 from spark.breadboard import planned_layout, sheet
 from spark.design import built_circuit, design_codes, loader
-from spark.flow import flow_codes
 
 # --- MVP ---
+SHEET_STALE_MESSAGE = "breadboard.md is from other requirements than requirements.json"
 EDITS_NOT_DRAWN_MESSAGE = "breadboard.md is from other layout edits than .spark/layout-edits.json"
 EDITS_NOT_RECORDED_MESSAGE = ("breadboard.md is from a build that kept no record of its layout edits, and "
                               ".spark/layout-edits.json holds some")
@@ -62,7 +62,7 @@ def why_sheet_stale(project):
     except (OSError, ValueError):
         requirements = None
     if (built_from(project) or {}).get("requirements") != requirements:
-        return None, flow_codes.SHEET_STALE_MESSAGE
+        return None, SHEET_STALE_MESSAGE
     if why := why_records_differ(project):
         return why
     edits = why_edits_not_drawn(project)

@@ -17,8 +17,9 @@ from spark.firmware.free_path import FREE_DESIGN_WHY, design_step, look_first_st
 from spark.firmware.firmware_scenario import paid_run_step, scenario_names
 from spark.flow import checks_reading, flow_codes
 from spark.flow.guide import gives_free_steps, image_fact
-from spark.flow.offer_steps import FREE_CHECK_WHY, build_step, picks_step, whole
+from spark.flow.offer_steps import FREE_CHECK_WHY, picks_step
 from spark.records import store
+from spark.records.next_steps import build_step, whole
 
 # --- MVP ---
 #: Why the free checks are the step after a rewire or after the pin names changed (P1270).

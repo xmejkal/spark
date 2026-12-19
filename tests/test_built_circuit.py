@@ -197,7 +197,7 @@ class TheRecordsTest(unittest.TestCase):
         self.assertNotIn("built before", str(refused))
 
     def test_a_record_that_the_sheet_reader_cannot_read_is_could_not_check_never_none(self):
-        from spark.flow import sheet_reading
+        from spark.breadboard import sheet_reading
         project = self.built()
         board = project / "boards" / "xiao-esp32-c6-fresh.json"
         board.chmod(0)  # a record file that cannot be read

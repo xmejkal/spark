@@ -36,7 +36,7 @@
   "replace": "    except LayoutRecordError:\n        held = None"
  },
  {
-  "file": "scripts/spark/flow/offer_steps.py",
+  "file": "scripts/spark/records/next_steps.py",
   "name": "P1770: layout_step drops --surface (test_flow.TheGuideTest, test_mcp_server.TheFirmwareOnTheWebTest: values surface perfboard)",
   "find": "([\"--surface\", surface] if surface else [])",
   "replace": "[]"

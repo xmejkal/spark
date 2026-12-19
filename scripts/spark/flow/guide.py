@@ -19,10 +19,11 @@ from spark.firmware.firmware_scenario import scenario_names
 from spark.firmware.project_image import DeployError, ProjectImage
 from spark.flow import checks_reading, deploy_reading, flow_codes, page_words, wired_board
 from spark.flow.no_model import stops_only_for_no_model
-from spark.flow.offer_steps import FREE_CHECK_WHY, add_surface_step, layout_step, needs_step
+from spark.flow.offer_steps import FREE_CHECK_WHY, add_surface_step, needs_step
+from spark.records.next_steps import REQUIREMENTS_FILE, layout_step
 from spark.layout.layout_edits import LayoutRecordError, read_layout_edits
 from spark.records.brief import NAME_KEY, Brief
-from spark.flow.phase_readers import MARKS, REQUIREMENTS_FILE, counted, is_built, read_requirements, set_aside
+from spark.flow.phase_readers import MARKS, counted, is_built, read_requirements, set_aside
 from spark.core.errors import CodedMessageError
 from spark.core.replies import REPLIES_FILE, RepliesStore
 from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
@@ -414,7 +415,7 @@ def with_steps(stations, wiring, parts_step=None, firmware_step=None):
 
 
 def layout_step_dict(project, surface=None):
-    """The step dict of show-layout on `surface` of `project` (`offer_steps.layout_step`, as `next` holds a step)."""
+    """The step dict of show-layout on `surface` of `project` (`next_steps.layout_step`, as `next` holds a step)."""
     return step_dicts([layout_step(project, surface)])[0]
 
 

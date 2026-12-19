@@ -18,8 +18,8 @@ from spark.design import design_codes
 from spark.core.errors import SparkError
 from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
 from spark.core.result import Finding
-from spark.flow import sheet_reading
-from spark.flow.offer_steps import build_step
+from spark.breadboard import sheet_reading
+from spark.records.next_steps import build_step
 from spark.layout.layout_codes import join_subject
 from spark.layout.label_placer import LightBox
 from spark.layout.surface_kind import Rebuild, Setting, SurfaceKind
