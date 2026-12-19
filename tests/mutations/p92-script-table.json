@@ -49,7 +49,7 @@
  },
  {
   "file": "scripts/spark/flow/now_follow_up.py",
-  "name": "P92: the flow's follow-up sets no table, so its step line raises NoScriptTable (test_flow: the pick's line)",
+  "name": "P92: the flow's follow-up sets no table, so its step line raises NoScriptTableError (test_flow: the pick's line)",
   "find": "    refreshes = FlowHtmlPage.FILE_NAME\n    table = TABLE\n\n    def __init__(self, renderer=None, store=None, says_now=False):",
   "replace": "    refreshes = FlowHtmlPage.FILE_NAME\n\n    def __init__(self, renderer=None, store=None, says_now=False):"
  },

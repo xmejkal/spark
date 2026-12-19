@@ -18,7 +18,7 @@ STEP_LINE = "  next: %s — %s"
 
 def step_line(step, table, after=""):
     """The line a person reads for `step`, the follow-up's and the build's alike (P1256): its command in the app's `table`
-    (`step_command`, NoScriptTable when `table` is None), then `after`, then its why through `printable`, as a PastedLine."""
+    (`step_command`, NoScriptTableError when `table` is None), then `after`, then its why through `printable`, as a PastedLine."""
     return PastedLine(STEP_LINE % (step_command(step, table) + after, printable(step.why)))
 
 
@@ -33,7 +33,7 @@ class FollowUp:
 
     #: The file `refresh` writes again, named in its note and in the line of a refresh that failed: None in the base.
     refreshes = None
-    #: The app's ScriptTable, which its follow-up sets: None in the base, so `line` raises NoScriptTable (#92).
+    #: The app's ScriptTable, which its follow-up sets: None in the base, so `line` raises NoScriptTableError (#92).
     table = None
 
     def steps(self, project):

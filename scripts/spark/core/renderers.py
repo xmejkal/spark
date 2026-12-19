@@ -14,7 +14,8 @@ import shlex
 import types
 from collections import namedtuple
 
-from spark.core import outcomes, shell_line
+from spark.core import codes, outcomes, shell_line
+from spark.core.errors import CodedMessageError
 from spark.core.privacy import forms_of
 from spark.core.result import MARK_OK, MARK_STOP, MARK_UNCHECKED, MARK_WARNING, step_dicts
 from spark.core.text_guards import guard_lines, printable
@@ -134,12 +135,12 @@ class ScriptTable(namedtuple("ScriptTable", "folder scripts verbs")):
         return [self.verbs[op]] if op in self.verbs else []
 
 
-class NoScriptTable(TypeError):
-    """A step's line was asked for with no ScriptTable: the app did not hand its table in, and a guess would name a script
-    that does not exist (#92)."""
+class NoScriptTableError(CodedMessageError, TypeError):
+    """Error: a step's line was asked for with no ScriptTable: the app did not hand its table in, and a guess would name a
+    script that does not exist (#92). A TypeError too, so a caller that catches one around a line still does."""
 
 
-#: The sentence of NoScriptTable: the step's op, and where the app hands its table in.
+#: The sentence of NoScriptTableError: the step's op, and where the app hands its table in.
 NO_TABLE_MESSAGE = "%s: no ScriptTable names its script: the app hands its table in (HelpText.table, FollowUp.table)"
 #: The symbol of each mark on the status line, when the stream can encode it.
 MARK_SYMBOLS = {MARK_OK: "✓", MARK_STOP: "✗", MARK_WARNING: "!", MARK_UNCHECKED: "?"}
@@ -161,9 +162,9 @@ PERSON_FIRST_MESSAGE = " you first, as its why says."
 
 
 def script_path(step, table):
-    """The script in `table`'s folder that runs `step`. NoScriptTable when `table` is None."""
+    """The script in `table`'s folder that runs `step`. NoScriptTableError when `table` is None."""
     if table is None:
-        raise NoScriptTable(NO_TABLE_MESSAGE % step.op)
+        raise NoScriptTableError(NO_TABLE_MESSAGE, step.op, code=codes.CRASH)
     return table.folder / table.script_of(step.op)
 
 
@@ -265,7 +266,7 @@ class TextReport:
     def render(cls, result, style=PLAIN, tool=None, painter=None, table=None):
         """The text of `result` in `style`. `tool` is the op's name on the status line, and `painter` paints it (None:
         `painter_for(style, import_rich)`; the CLI gives the one its View chose, P478). `table` is the app's ScriptTable,
-        which the CLI takes from `HelpText.table`: a result with a step and no table raises NoScriptTable. A paint that
+        which the CLI takes from `HelpText.table`: a result with a step and no table raises NoScriptTableError. A paint that
         raises gives the plain text."""
         if result.headline is None:
             return "\n".join(result.lines)
@@ -320,7 +321,7 @@ class TextReport:
         Problems), and nothing when there is no finding either."""
         block = []
         for step in result.next:
-            command = step_command(step, table)  # first, so a missing table raises NoScriptTable before the yes line reads it
+            command = step_command(step, table)  # first, so a missing table raises NoScriptTableError before the yes line reads it
             said = (YOU_MESSAGE if step.needs_yes else PERSON_FIRST_MESSAGE if step.needs_person else "") + (YES_MESSAGE % table.script_of(step.op) if step.needs_yes else "")
             block += [[("  Next:", "heading"), (said, "fact")], [("    why: " + printable(step.why), "fact")],
                       [("    " + command, "command")]]

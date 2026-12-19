@@ -22,7 +22,6 @@ Definitions of the P322 figures, one threshold each:
 """
 import argparse
 import ast
-import builtins
 import collections
 import json
 import pathlib
@@ -30,6 +29,11 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+from spark.base.checks import architecture as arch  # noqa: E402  (the platform's checker: R1, R3, R6, C1, C5, compare, explain and the baseline file)
+from spark.base.checks.architecture import (  # noqa: E402,F401  (the readers and values that spark's tests reach through measure)
+    FAILING, FELL, GONE, NEW, ROSE, Breach, Drift, SourceFile, compare, counted, dotted, functions_of, role_word_of, sources_of,
+    span, subclasses_of)
 BASELINE = "tests/architecture_baseline.json"
 #: The role words of `docs/guide/patterns-and-names.md`.
 ROLES = ("Service", "Strategy", "Adapter", "Result", "Error", "Value", "Store",
@@ -220,18 +224,6 @@ def print_figures(root):
 # The rules (P440): each breach is `rule:file:name:value`, held against tests/architecture_baseline.json
 
 
-def span(node):
-    """Lines of a def or class, from its first decorator to its last line."""
-    first = min([node.lineno] + [d.lineno for d in node.decorator_list])
-    return node.end_lineno - first + 1
-
-
-def role_word_of(cls):
-    """The first word of a class's docstring without its ':' or '.', or '' when it has none."""
-    first = (ast.get_docstring(cls) or "").split(maxsplit=1)
-    return first[0].rstrip(":.") if first else ""
-
-
 def script_paths(root):
     """Every `.py` under `root/scripts`, in folders too, but not the MicroPython stand-in."""
     scripts = pathlib.Path(root) / "scripts"
@@ -266,7 +258,6 @@ OUTPUT_NAMES = {"print", "input", "exit", "quit", "builtins.print", "builtins.in
                 "sys.stdin", "sys.stdout", "sys.stderr", "sys.__stdout__", "sys.__stderr__", "sys.exit", "os.write", "os._exit"}
 #: X2: the modules whose names a `from M import name` brings in under another name.
 OUTPUT_MODULES = ("builtins", "os", "sys")
-EXCEPTION_NAMES = {name for name, value in vars(builtins).items() if isinstance(value, type) and issubclass(value, BaseException)}
 #: T1: the calls of `time` that read the clock or sleep.
 CLOCK_CALLS = {"time", "time_ns", "monotonic", "monotonic_ns", "perf_counter", "perf_counter_ns", "process_time", "sleep",
                "localtime", "gmtime"}
@@ -297,7 +288,7 @@ RULES = {
           "the catalogue and the CatalogueRunner are above the Operations; shared code goes in a library module that the Operation "
           "module imports (P1849 #2646)",
     "U5": "a module of servers/mcp/spark_mcp/ is a thin frontend: of spark it imports only the core, the operation catalogue, the store and "
-          "spark's own script table, and no script; other work is an Operation that it runs through the catalogue (P1863 #2671)",
+          "spark's own script table, and no flat script of scripts/; other work is an Operation that it runs through the catalogue (P1863 #2671)",
     "C5": "an exception class sits on CodedMessageError, the one error tree (P1849 #2646): start the class from CodedMessageError "
           "(or SparkError); a mixed base such as class X(CodedMessageError, FileExistsError) also passes",
     "V1": "a call of a ValueMessageError or a subclass gives a constant string as the template and the values as arguments (P444)",
@@ -305,45 +296,20 @@ RULES = {
 
 #: V1: the class whose raises give a template and its values.
 VALUE_MESSAGE = "ValueMessageError"
-#: U4 and C5: the base of every Operation, and the base of the one error tree.
-OPERATION, CODED = "Operation", "CodedMessageError"
+#: U4: the base of every Operation.
+OPERATION = "Operation"
 #: U4: the modules above the Operations besides the tables: the catalogue, and the runner that every frontend calls.
 ABOVE_OPERATIONS = ("scripts/spark/operation_catalogue.py", "scripts/spark/core/catalogue_runner.py")
-Breach = collections.namedtuple("Breach", "rule file name value")
-#: One source file: its path under the root (with `/`), its tree and its text.
-SourceFile = collections.namedtuple("SourceFile", "file tree text")
 #: What a rule needs to know of the other scripts: their stems, the names of the exceptions they define, the ones on ValueMessageError (V1) and on CodedMessageError (C5), and the stems of the modules that define an Operation (U4).
 ScriptNames = collections.namedtuple("ScriptNames", "stems exceptions value_messages coded operation_modules",
                               defaults=(frozenset(),) * 3)
-#: One difference between the breaches and the baseline. `kind` is one of NEW, ROSE, FELL and GONE.
-Drift = collections.namedtuple("Drift", "key kind found allowed")
-NEW, ROSE, FELL, GONE = "new-breach", "value-rose", "value-fell", "entry-gone"
-#: The kinds that fail the test. A value that fell passes: `--rules --accept` writes it back.
-FAILING = (NEW, ROSE, GONE)
-
-
-def functions_of(tree, prefix=""):
-    """Every def under `tree` as (qualified name, node): a method is `Class.method`, a nested def `outer.inner`."""
-    for node in ast.iter_child_nodes(tree):
-        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            yield prefix + node.name, node
-            yield from functions_of(node, prefix + node.name + ".")
-        elif isinstance(node, ast.ClassDef):
-            yield from functions_of(node, prefix + node.name + ".")
-        else:
-            yield from functions_of(node, prefix)
-
-
-def classes_of(tree, prefix=""):
-    """Every class under `tree` as (qualified name, node): a nested class is `Outer.Inner`."""
-    for node in ast.iter_child_nodes(tree):
-        if isinstance(node, ast.ClassDef):
-            yield prefix + node.name, node
-            yield from classes_of(node, prefix + node.name + ".")
-        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            yield from classes_of(node, prefix + node.name + ".")
-        else:
-            yield from classes_of(node, prefix)
+#: Spark's settings of the platform's five rules (R1, R3, R6, C1, C5), which `arch.checks` binds. `sentences` is the whole table, so `explain` tells
+#: spark's own rules too.
+SPARK = arch.Rules(
+    roles=ROLES, function_lines=(("scripts/spark/", FUNCTION_LINES["spark"]), ("", FUNCTION_LINES["old"])), module_lines=MODULE_LINES,
+    main_lines=MAIN_LINES, parameters=PARAMETERS, sentences=RULES,
+    how_to_list="`python3 tools/measure.py --rules` lists every breach",
+    how_to_accept="`python3 tools/measure.py --rules --accept`")
 
 
 def imports_of(tree, unless=lambda node: False):
@@ -431,15 +397,6 @@ def _terminal_functions(source):
     return {id(node) for node in source.tree.body if isinstance(node, ast.FunctionDef) and (source.file, node.name) in TERMINAL_FUNCTIONS}
 
 
-def _dotted(node):
-    """`a.b.c` for a Name or an Attribute chain, else ''."""
-    if isinstance(node, ast.Name):
-        return node.id
-    if isinstance(node, ast.Attribute) and _dotted(node.value):
-        return _dotted(node.value) + "." + node.attr
-    return ""
-
-
 def aliases_of(tree):
     """{name: what it stands for} for `import subprocess as sp` and `from datetime import datetime as dt`, of the modules in TRACKED."""
     found = {}
@@ -463,8 +420,8 @@ def output_aliases(tree):
 
 
 def _resolved(node, aliases):
-    """`_dotted(node)` with its first name replaced by what an alias stands for."""
-    first, _, rest = _dotted(node).partition(".")
+    """`dotted(node)` with its first name replaced by what an alias stands for."""
+    first, _, rest = dotted(node).partition(".")
     return (aliases.get(first, first) + ("." + rest if rest else "")) if first else ""
 
 
@@ -509,44 +466,9 @@ def _effect(node, aliases):
     return ""
 
 
-def _count(rule, source, seen):
-    """One Breach per name in the Counter `seen` that was counted at least once."""
-    return [Breach(rule, source.file, name, count) for name, count in sorted(seen.items()) if count]
-
-
-def long_code(source, known):
-    """R1 (see RULES): a function, a module or a main over its limit; a `main` is one entry."""
-    limit = FUNCTION_LINES["spark" if source.file.startswith("scripts/spark/") else "old"]
-    found = []
-    for name, node in functions_of(source.tree):
-        if span(node) > (MAIN_LINES if name == "main" else limit):
-            found.append(Breach("R1", source.file, name, span(node)))
-    lines = len(source.text.splitlines())
-    if lines > MODULE_LINES:
-        found.append(Breach("R1", source.file, "<module>", lines))
-    return found
-
-
 def deep_nesting(source, known):
     """R2 (see RULES): a function that nests too deep."""
     return [Breach("R2", source.file, name, depth_of(node)) for name, node in functions_of(source.tree) if depth_of(node) > NESTING]
-
-
-def many_parameters(source, known):
-    """R3 (see RULES): a function with too many parameters, not counting self or cls."""
-    found = []
-    for name, node in functions_of(source.tree):
-        args = node.args
-        names = [a.arg for a in args.posonlyargs + args.args + args.kwonlyargs] + [a.arg for a in (args.vararg, args.kwarg) if a]
-        count = len(names) - (1 if names and names[0] in ("self", "cls") else 0)
-        if count > PARAMETERS:
-            found.append(Breach("R3", source.file, name, count))
-    return found
-
-
-def class_without_role(source, known):
-    """R6: a class whose docstring does not start with a role word. The count is per qualified name."""
-    return _count("R6", source, collections.Counter(name for name, node in classes_of(source.tree) if role_word_of(node) not in ROLES))
 
 
 def effect_outside_adapter(source, known):
@@ -554,7 +476,7 @@ def effect_outside_adapter(source, known):
     aliases = aliases_of(source.tree)
     seen = collections.Counter(_effect(node, aliases) for node in walk_outside(source.tree, _is_adapter))
     del seen[""]  # a node that reaches nothing outside
-    return _count("T1", source, seen)
+    return counted("T1", source, seen)
 
 
 def branch_on_imports(source, known):
@@ -562,8 +484,8 @@ def branch_on_imports(source, known):
     reads = set()
     for node in ast.walk(source.tree):
         if isinstance(node, (ast.If, ast.IfExp, ast.While)):
-            reads |= {id(n) for n in ast.walk(node.test) if _dotted(n) == "sys.modules"}
-    return _count("T4", source, collections.Counter({"sys.modules": len(reads)}))
+            reads |= {id(n) for n in ast.walk(node.test) if dotted(n) == "sys.modules"}
+    return counted("T4", source, collections.Counter({"sys.modules": len(reads)}))
 
 
 def output_in_spark(source, known):
@@ -579,9 +501,9 @@ def output_in_spark(source, known):
             seen[_resolved(node, aliases)] += 1
         elif isinstance(node, ast.Attribute) and node.attr == "readline":
             seen["readline"] += 1
-        elif isinstance(node, ast.Raise) and _dotted(node.exc.func if isinstance(node.exc, ast.Call) else node.exc) == "SystemExit":
+        elif isinstance(node, ast.Raise) and dotted(node.exc.func if isinstance(node.exc, ast.Call) else node.exc) == "SystemExit":
             seen["SystemExit"] += 1
-    return _count("X2", source, seen)
+    return counted("X2", source, seen)
 
 
 def old_reads(tree):
@@ -622,12 +544,6 @@ def leaf_imports(source, known):
     return found + [Breach("U1", source.file, "reads-" + name, 1) for name in sorted(old_reads(source.tree))]
 
 
-def unnamed_error(source, known):
-    """C1: an exception class whose name does not end in Error. The count is per qualified name."""
-    return _count("C1", source, collections.Counter(name for name, node in classes_of(source.tree)
-                                                   if node.name in known.exceptions and not node.name.endswith("Error")))
-
-
 def _above_operations(file):
     """U4: True for a module that may import an Operation module: a table, an area's __init__, the catalogue and the runner."""
     return file in ABOVE_OPERATIONS or file.endswith(("/__init__.py", "_operations.py"))
@@ -650,6 +566,12 @@ def library_imports_operation(source, known):
 SERVER_IMPORTS = ("spark.core", "spark.operation_catalogue", "spark.records.store", "spark.records.spark_app")
 
 
+def server_files(root):
+    """U5: every `.py` of the server package, in its subfolders too, but not a virtual environment or a `__pycache__`."""
+    folder = root / "servers" / "mcp" / "spark_mcp"
+    return sorted(path for path in folder.rglob("*.py") if not {".venv", "venv", "__pycache__"} & set(path.relative_to(folder).parts))
+
+
 def server_imports(source, scripts):
     """U5: the imports of a server module outside SERVER_IMPORTS, at the top or inside a function, and of a flat script
     (`scripts`, by stem); one key `imports-<area>.<module>` per module. importlib is not seen (none today)."""
@@ -661,20 +583,8 @@ def server_imports(source, scripts):
             modules |= {"%s.%s" % (node.module, alias.name) for alias in node.names}
     outside = {module for module in modules if module.split(".")[0] == "spark"
                and not any((module + ".").startswith(allowed + ".") for allowed in SERVER_IMPORTS)}
-    said = {".".join(module.split(".")[1:3]) or "spark" for module in outside} | {module.split(".")[0] for module in modules} & scripts
+    said = {".".join(module.split(".")[1:3]) or "spark" for module in outside} | ({module.split(".")[0] for module in modules} & scripts)
     return [Breach("U5", source.file, "imports-" + name, 1) for name in sorted(said)]
-
-
-def error_off_coded(source, known):
-    """
-    C5: an exception class that is not on CodedMessageError (and is not ValueMessageError, its base). The count is per
-    qualified name. Known limits: a class on an exception that scripts/ and the builtins do not define (one from a
-    library) is not seen; it judges a class by its name alone, so a `TwinError(Exception)` beside a `TwinError(CodedMessageError)` passes; it counts a Warning or a BaseException subclass too (none today); and `class Mixed(CodedMessageError, FileExistsError)` passes: that is the way in for an error
-    that must also be an OSError or a ValueError.
-    """
-    return _count("C5", source, collections.Counter(name for name, node in classes_of(source.tree)
-                                                   if node.name in known.exceptions and node.name not in known.coded
-                                                   and node.name != VALUE_MESSAGE))
 
 
 def raw_value_message(source, known):
@@ -690,7 +600,7 @@ def raw_value_message(source, known):
     seen = collections.Counter()
     handing_on = source.file.endswith("spark/core/text_guards.py")
     for node in ast.walk(source.tree):
-        name = _dotted(node.func).split(".")[-1] if isinstance(node, ast.Call) and isinstance(node.func, (ast.Name, ast.Attribute)) else ""
+        name = dotted(node.func).split(".")[-1] if isinstance(node, ast.Call) and isinstance(node.func, (ast.Name, ast.Attribute)) else ""
         if name not in known.value_messages:
             continue
         first = node.args[0] if node.args else next((each.value for each in node.keywords if each.arg == "template"), None)
@@ -698,7 +608,7 @@ def raw_value_message(source, known):
         passed_on = handing_on and isinstance(first, ast.Name) and first.id == "template"
         if (first is not None and not constant and not passed_on) or (not handing_on and any(each.arg is None for each in node.keywords)):
             seen[name] += 1
-    return _count("V1", source, seen)
+    return counted("V1", source, seen)
 
 
 def exit_alias(source, known):
@@ -709,27 +619,27 @@ def exit_alias(source, known):
             for alias in node.names:
                 if alias.asname and alias.asname.startswith("EXIT_") and alias.asname != alias.name:
                     seen[alias.asname] += 1
-        elif isinstance(node, ast.Assign) and _dotted(node.value).split(".")[-1].startswith("EXIT_"):
+        elif isinstance(node, ast.Assign) and dotted(node.value).split(".")[-1].startswith("EXIT_"):
             for target in node.targets:
                 if isinstance(target, ast.Name) and target.id.startswith("EXIT_"):
                     seen[target.id] += 1
-    return _count("C3", source, seen)
+    return counted("C3", source, seen)
 
 
 #: The rules that read one script. T2 and T6 read the tests and the two clauses on the whole tree (C1 file names, U1 leaves) are in `breaches`.
 #: T1, T2, T4, T6, X2 and C3 count the breaches of a file under one key: they say how many, not where.
-SCRIPT_RULES = (long_code, deep_nesting, many_parameters, class_without_role, effect_outside_adapter, branch_on_imports,
-                output_in_spark, leaf_imports, unnamed_error, exit_alias, raw_value_message, error_off_coded,
-                library_imports_operation)
+#: R1, R3, R6, C1 (without its file-name half) and C5 are the platform's, bound to SPARK.
+SCRIPT_RULES = arch.checks(SPARK) + (deep_nesting, effect_outside_adapter, branch_on_imports, output_in_spark, leaf_imports, exit_alias,
+                                     raw_value_message, library_imports_operation)
 
 
 def mock_patches(source):
     """T2: the `mock.patch` calls of a test file, without `mock.patch.dict(os.environ, ...)`."""
     count = 0
     for node in ast.walk(source.tree):
-        name = _dotted(node.func) if isinstance(node, ast.Call) else ""
+        name = dotted(node.func) if isinstance(node, ast.Call) else ""
         if name == "patch" or name.startswith(("mock.patch", "unittest.mock.patch", "patch.")):
-            on_environ = name.endswith(".dict") and node.args and _dotted(node.args[0]) == "os.environ"
+            on_environ = name.endswith(".dict") and node.args and dotted(node.args[0]) == "os.environ"
             count += 0 if on_environ else 1
     return [Breach("T2", source.file, "mock.patch", count)] if count else []
 
@@ -746,31 +656,10 @@ def environ_writes(source):
             targets = node.targets
         else:
             targets = [node.target] if isinstance(node, ast.AugAssign) else []
-        count += sum(isinstance(t, ast.Subscript) and _dotted(t.value) == "os.environ" for t in targets)
-        name = _dotted(node) if isinstance(node, ast.Attribute) else ""
+        count += sum(isinstance(t, ast.Subscript) and dotted(t.value) == "os.environ" for t in targets)
+        name = dotted(node) if isinstance(node, ast.Attribute) else ""
         count += name.rpartition(".")[0] == "os.environ" and name.rpartition(".")[2] in ENVIRON_WRITING_METHODS
     return [Breach("T6", source.file, "os.environ", count)] if count else []
-
-
-def sources_of(root, paths):
-    """The SourceFile of each path under `root`."""
-    found = []
-    for path in paths:
-        text = path.read_text()
-        found.append(SourceFile(path.relative_to(root).as_posix(), ast.parse(text), text))
-    return found
-
-
-def subclasses_of(scripts, roots):
-    """The names of the classes the scripts define that have one of `roots` for a base, found until no more turn up, `roots` included."""
-    classes = [(node.name, {_dotted(b).split(".")[-1] for b in node.bases})
-               for source in scripts for node in ast.walk(source.tree) if isinstance(node, ast.ClassDef)]
-    known = set(roots)
-    while True:
-        more = {name for name, bases in classes if bases & known} - known
-        if not more:
-            return known
-        known |= more
 
 
 def operation_modules(scripts):
@@ -778,11 +667,6 @@ def operation_modules(scripts):
     names = subclasses_of(scripts, {OPERATION}) - {OPERATION}
     return {pathlib.PurePosixPath(s.file).stem for s in scripts
             if any(isinstance(n, ast.ClassDef) and n.name in names for n in ast.walk(s.tree))}
-
-
-def exceptions_of(scripts):
-    """The names of the exception classes the scripts define: a class with an exception for a base, found until no more turn up."""
-    return subclasses_of(scripts, EXCEPTION_NAMES) - EXCEPTION_NAMES
 
 
 def copied_files(root):
@@ -796,65 +680,32 @@ def breaches(root=ROOT):
     root = pathlib.Path(root)
     scripts = sources_of(root, script_paths(root))
     stems = {pathlib.PurePosixPath(s.file).stem for s in scripts}
-    known = ScriptNames(stems, exceptions_of(scripts), subclasses_of(scripts, {VALUE_MESSAGE}),
-                        subclasses_of(scripts, {CODED}), operation_modules(scripts))
+    base = arch.known_of(scripts)
+    known = ScriptNames(stems, base.exceptions, subclasses_of(scripts, {VALUE_MESSAGE}), base.coded, operation_modules(scripts))
     found = [b for source in scripts for rule in SCRIPT_RULES for b in rule(source, known)]
     found += [b for source in sources_of(root, sorted((root / "tests").glob("test_*.py"))) for b in mock_patches(source)]
     found += [b for source in sources_of(root, sorted((root / "tests").glob("*.py"))) for b in environ_writes(source)]
     flat = {path.stem for path in (root / "scripts").glob("*.py")}
-    found += [b for source in sources_of(root, sorted((root / "servers" / "mcp" / "spark_mcp").glob("*.py"))) for b in server_imports(source, flat)]
+    found += [b for source in sources_of(root, server_files(root)) for b in server_imports(source, flat)]
     names = collections.Counter(pathlib.PurePosixPath(s.file).name for s in scripts if not s.file.endswith("__init__.py"))
     found += [Breach("C1", s.file, "basename", 1) for s in scripts if names[pathlib.PurePosixPath(s.file).name] > 1]
     found += [Breach("U1", "scripts", "no-leaf-" + leaf, 1) for leaf in LEAVES if leaf not in stems]
-    kept, copied = {}, copied_files(root)
-    for b in (b for b in found if b.file not in copied):
-        key = "%s:%s:%s" % (b.rule, b.file, b.name)
-        kept[key] = max(b.value, kept.get(key, 0))
-    return dict(sorted(kept.items()))
-
-
-def compare(found, baseline, rule=None):
-    """Where the breaches `found` differ from the `baseline` (both {key: value}), for one rule or all: a list of Drift."""
-    said = []
-    for key in sorted(set(found) | set(baseline)):
-        if rule and key.split(":")[0] != rule:
-            continue
-        if key not in baseline:
-            said.append(Drift(key, NEW, found[key], None))
-        elif key not in found:
-            said.append(Drift(key, GONE, None, baseline[key]))
-        elif found[key] != baseline[key]:
-            said.append(Drift(key, ROSE if found[key] > baseline[key] else FELL, found[key], baseline[key]))
-    return said
+    return arch.keyed(found, copied_files(root))
 
 
 def explain(drift):
-    """One sentence for a Drift: the rule and its limit, the file, the name and the values, and what to do."""
-    rule, file, name = drift.key.split(":", 2)
-    where = "%s: %s" % (rule, RULES[rule])
-    lists = "`python3 tools/measure.py --rules` lists every breach"
-    return {
-        NEW: "%s -- %s in %s is %s and the baseline does not list it. Fix it; %s" % (where, name, file, drift.found, lists),
-        ROSE: "%s -- %s in %s rose from %s to %s. Fix it; %s" % (where, name, file, drift.allowed, drift.found, lists),
-        GONE: "%s -- the baseline lists %s in %s at %s and the code no longer has it. Remove the entry with `python3 tools/measure.py --rules --accept`"
-              % (where, name, file, drift.allowed),
-        FELL: "%s -- %s in %s fell from %s to %s. Write it back with `python3 tools/measure.py --rules --accept`"
-              % (where, name, file, drift.allowed, drift.found),
-    }[drift.kind]
+    """One sentence for a Drift (the platform's `explain`, with spark's sentences and commands)."""
+    return arch.explain(drift, SPARK)
 
 
 def read_baseline(root=ROOT):
     """The baseline under `root` as {key: value}; {} when there is no file."""
-    path = pathlib.Path(root) / BASELINE
-    return json.loads(path.read_text()) if path.is_file() else {}
+    return arch.read_baseline(pathlib.Path(root) / BASELINE)
 
 
 def write_baseline(found, root=ROOT):
-    """Write the baseline: valid JSON, one sorted line per entry, so that two branches merge line by line."""
-    path = pathlib.Path(root) / BASELINE
-    path.parent.mkdir(parents=True, exist_ok=True)
-    entries = ["%s: %d" % (json.dumps(key), found[key]) for key in sorted(found)]
-    path.write_text("{\n" + ",\n".join(entries) + ("\n" if entries else "") + "}\n")
+    """Write the baseline under `root` (the platform's writer)."""
+    arch.write_baseline(found, pathlib.Path(root) / BASELINE)
 
 
 def main(argv=None, root=ROOT):

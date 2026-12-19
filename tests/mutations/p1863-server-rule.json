@@ -1,6 +1,6 @@
 [
  {"file": "tools/measure.py", "name": "P1863: U5 lets the server import any module of the records area (test_architecture: the fat server module)", "find": "\"spark.records.store\", \"spark.records.spark_app\")", "replace": "\"spark.records\")"},
  {"file": "tools/measure.py", "name": "P1863: U5 takes a module whose name only starts like an allowed one (test_architecture: records.store_room)", "find": "(module + \".\").startswith(allowed + \".\")", "replace": "module.startswith(allowed)"},
- {"file": "tools/measure.py", "name": "P1863: U5 does not see a flat script (test_architecture: imports-parts)", "find": " | {module.split(\".\")[0] for module in modules} & scripts\n", "replace": "\n"},
+ {"file": "tools/measure.py", "name": "P1863: U5 does not see a flat script (test_architecture: imports-parts)", "find": " | ({module.split(\".\")[0] for module in modules} & scripts)\n", "replace": "\n"},
  {"file": "tools/measure.py", "name": "P1863: U5 reads no server file (test_architecture: the eight entries of the baseline)", "find": "for b in server_imports(source, flat)]", "replace": "for b in server_imports(source, flat) if 0]"}
 ]
