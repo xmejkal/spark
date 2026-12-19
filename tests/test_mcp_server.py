@@ -40,7 +40,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 sys.path.insert(0, str(ROOT / "servers" / "mcp" / "spark_mcp"))  # `calls` by its stem, as tools/mutate.py imports it
 
-import calls  # noqa: E402
+import spark_calls as calls  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
 from spark_mcp.venv import venv_python  # noqa: E402  (the one owner of the venv path, which the gate imports too)
 from spark.breadboard import drawing, planned_layout  # noqa: E402
@@ -59,8 +59,8 @@ from spark.records import store  # noqa: E402
 from spark.core.operation import ASKS, DELETES, FETCHES, READS, RUNS, WRITES  # noqa: E402
 from spark_mcp.http_settings import LOOPBACK  # noqa: E402
 from spark_mcp.start_rules import StartSettings  # noqa: E402
-from spark_mcp import CHECKOUT, policy  # noqa: E402
-from spark_mcp.policy import KNOWN_NAMES_FIX, NO_PROJECT_FIX, NO_PROJECT_SENTENCE, OTHER_PROJECT_SENTENCE  # noqa: E402
+from spark_mcp import CHECKOUT, spark_policy as policy  # noqa: E402
+from spark_mcp.spark_policy import KNOWN_NAMES_FIX, NO_PROJECT_FIX, NO_PROJECT_SENTENCE, OTHER_PROJECT_SENTENCE  # noqa: E402
 from spark_mcp.hints import hints_of  # noqa: E402
 from spark_mcp.tools import visibility_of  # noqa: E402
 from spark.layout.add_surface import AddSurface  # noqa: E402
@@ -409,16 +409,16 @@ class SparkSideTest(ScratchStore):
 
     def test_the_build_is_listed_on_the_web_with_its_stages_not_tried_and_stdio_has_none(self):
         """P1700 PR 2 step 6: `spark/stages`, the rows of a build that has not begun, is the page's first frame."""
-        web = {one["name"]: one for one in calls.listed(calls.WebPolicy("/x"))}["build-board"]
+        web = {one["name"]: one for one in calls.listed(calls.WebPolicy(tempfile.mkdtemp()))}["build-board"]
         self.assertEqual([(one["name"], one["status"]) for one in web["_meta"]["spark/stages"]],
                          [(n, "not tried") for n in ("requirements", "board", "parts", "schematic", "footprint", "build", "simulation")])
         self.assertNotIn("spark/stages", {one["name"]: one for one in calls.listed()}["build-board"].get("_meta", {}))
-        self.assertNotIn("spark/stages", {one["name"]: one for one in calls.listed(calls.WebPolicy("/x"))}["show-flow"]["_meta"])
+        self.assertNotIn("spark/stages", {one["name"]: one for one in calls.listed(calls.WebPolicy(tempfile.mkdtemp()))}["show-flow"]["_meta"])
 
     def test_the_look_s_port_says_on_the_page_when_to_fill_it_and_nowhere_else_P1758(self):
         """P1758 PR 2: `Argument.help_on_page` is the web listing's words for a field, set on the look's port alone."""
         port = lambda tools, op: {one["name"]: one for one in tools}[op]["inputSchema"]["properties"]["port"]["description"]  # noqa: E731
-        web, stdio = calls.listed(calls.WebPolicy("/x")), calls.listed()
+        web, stdio = calls.listed(calls.WebPolicy(tempfile.mkdtemp())), calls.listed()
         said = port(web, "look")
         self.assertTrue(said.startswith("Leave it empty"))
         for word in ("--", ".py", "/dev/"):
@@ -827,7 +827,7 @@ class SparkSideTest(ScratchStore):
             calls.web_html(Path(self.store.name) / "none.html")
 
     def test_diagnostics_never_go_to_stdout(self):
-        said = subprocess.run([sys.executable, "-c", "import sys; sys.path[:0] = %r; from spark_mcp import calls; calls.result_of('show-layout', "
+        said = subprocess.run([sys.executable, "-c", "import sys; sys.path[:0] = %r; from spark_mcp import spark_calls as calls; calls.result_of('show-layout', "
                                "{'project': %r})" % ([str(ROOT / "servers" / "mcp")], str(GOLDEN))],
                               capture_output=True, text=True, timeout=120, env=dict(os.environ))
         self.assertEqual((said.returncode, said.stdout), (0, ""), said.stderr[-500:])
@@ -2007,13 +2007,41 @@ class WriteSlotTest(ScratchStore):
         self.assertEqual(self.refusal("build-board").code, "write_running")
 
 
+class ThePlatformsPageRulesTest(unittest.TestCase):
+    """Swap 59: the checks that every app's page shares are the platform's `WebRunPolicy` (spark_mcp/policy.py, a copy): no path
+    outside the project and the start's one write slot. Spark's own rules stay in spark_policy.py."""
+
+    def test_the_page_s_shared_checks_and_its_write_slot_are_the_platform_s(self):
+        from spark_mcp.policy import WebRunPolicy as PlatformRules
+        start = calls.WebPolicy(tempfile.mkdtemp())
+        rules = start()
+        self.assertIsInstance(rules.shared, PlatformRules)
+        self.assertIs(rules.slot, start.slot)  # the one slot that `web_result_of` gives back
+        self.assertIs(rules.shared.slot, start.slot)
+
+    def test_a_page_whose_folder_is_gone_still_lists_its_tools(self):
+        """The refuter of swap 59: the platform's rules are made once per start, so a folder removed while the page runs does not
+        crash every list and call."""
+        folder = tempfile.mkdtemp()
+        start = calls.WebPolicy(folder)
+        calls.listed(start)
+        shutil.rmtree(folder)
+        self.assertTrue(calls.listed(start))
+
+    def test_a_page_on_the_home_folder_is_refused_before_any_call(self):
+        home = tempfile.mkdtemp()
+        patch_environ(self, HOME=home)
+        with self.assertRaises(ValueError):
+            calls.WebPolicy(home)()
+
+
 class LiveProgressTest(ScratchStore):
     """P1700 PR 2 step 4: `web_result_of` makes the call's StageProgressReporter for the build, hands it to the runner, holds it from its
     first BEGIN and ends it with the answer, a crash too; a call that is refused before any event never replaces a running build."""
 
     def setUp(self):
         super().setUp()
-        self.web = calls.WebPolicy("/x")
+        self.web = calls.WebPolicy(tempfile.mkdtemp())
         self.real = calls.result_of
         self.addCleanup(setattr, calls, "result_of", self.real)
 
@@ -3235,7 +3263,7 @@ class WebOnABriefOnlyProjectTest(ScratchStore):
                 self.assertEqual(self.snapshot(self.store.name), store_before)  # a call with {} writes no store file: the exact set of names is none
 
     def test_the_inside_project_writes_still_need_requirements_json(self):
-        from spark_mcp.policy import NOT_A_PROJECT_SENTENCE
+        from spark_mcp.spark_policy import NOT_A_PROJECT_SENTENCE
         (self.project / "firmware").mkdir()
         (self.project / "firmware" / "main.py").write_text("print('hi')\n")
         before = self.snapshot(self.project)

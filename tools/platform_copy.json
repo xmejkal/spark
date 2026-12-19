@@ -72,6 +72,7 @@
     "screens/src/host_bridge.ts": "53ca0f76e8c4b37779b654cd2223f0f9b492b3d583f13038887b9b75f740d075",
     "screens/src/tool_screen.ts": "fbf608463c51283722676a007bb75053d88d0a28b7e9d0894a20710f23bfc244",
     "screens/src/web_bridge.ts": "e0934519700f0660b45d9f6b07ccb63b70a709397722181ba02a0c473c8bb1b9",
-    "screens/src/board_view.ts": "bcddb49cd1134fefeb2a1a3b3ad0e0a225d4083d229df57183702f6aeffa889c"
+    "screens/src/board_view.ts": "bcddb49cd1134fefeb2a1a3b3ad0e0a225d4083d229df57183702f6aeffa889c",
+    "servers/mcp/spark_mcp/policy.py": "8e62f1136b162a1964d0ed0549ad8c25d663640f293c460a477f03a088f61cf6"
   }
 }

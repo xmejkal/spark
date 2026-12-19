@@ -6,19 +6,19 @@
   "replace": "calls.web_result_of(params.name, params.arguments, make_policy)"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1690 3: the slot is taken for any call, a read too (test_mcp_server, a preview and a dry run take no slot)",
   "find": "not hints_of(effects)[\"readOnlyHint\"] and",
   "replace": "True and"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1690 4: the check reads the class's static effects, not the call's (test_mcp_server, a dry run takes no slot)",
   "find": "not hints_of(effects)[\"readOnlyHint\"]",
   "replace": "not hints_of(operation.effects)[\"readOnlyHint\"]"
  },
  {
-  "file": "servers/mcp/spark_mcp/calls.py",
+  "file": "servers/mcp/spark_mcp/spark_calls.py",
   "name": "P1690 5: web_result_of does not give the slot back (test_mcp_server, the slot is given back after a crash)",
   "find": "        make_policy.slot.release()",
   "replace": "        pass"

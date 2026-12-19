@@ -46,7 +46,7 @@ let sized = false;
 const sink = new HostContextSink(bridge);
 let journey: ToolScreen | null = null; // the journey's screen, set by openJourney; a page with no journey has none
 
-// What the App may run: the two reads, the kept model of a part (P2037 PR 2b-2: only the `--web` page serves it; Claude Desktop's host has no such tool and refuses it, so the part lies flat) and the writes the server lists for an App (`APP_WRITES` in servers/mcp/spark_mcp/calls.py; a test keeps both in step). Each of
+// What the App may run: the two reads, the kept model of a part (P2037 PR 2b-2: only the `--web` page serves it; Claude Desktop's host has no such tool and refuses it, so the part lies flat) and the writes the server lists for an App (`APP_WRITES` in servers/mcp/spark_mcp/spark_calls.py; a test keeps both in step). Each of
 // them is run only by a press that is the person's yes (Keep, P1577; Undo and Redo, P1629).
 const APP_RUNS = ["edit-layout-preview", "show-layout", "edit-layout", "undo-layout-edit", "redo-layout-edit", "show-model-base64"];
 const runner = new McpHostRunner(bridge, APP_RUNS); // reads the bridge's capabilities when asked: false until connect has the host's answer

@@ -19,7 +19,7 @@ from spark.core.stage_progress import StageProgressReporter, progress_answer
 from spark.records import spark_store
 
 from spark_mcp import CHECKOUT
-from spark_mcp.policy import DRY_ONLY_SAYS, DRY_RUN_PRESET, YES_TO_KEY, DryOnly, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy, OneProjectRunPolicy, WebRunPolicy
+from spark_mcp.spark_policy import DRY_ONLY_SAYS, DRY_RUN_PRESET, YES_TO_KEY, DryOnly, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy, OneProjectRunPolicy, WebRunPolicy
 from spark_mcp.hints import hints_of
 from spark_mcp.tools import visibility_of
 
@@ -134,6 +134,7 @@ class WebPolicy:
 
     def __init__(self, project):
         self.project, self.slot = project, ProjectWriteLock(project)
+        self.shared = None  # the platform's page rules (swap 59), made at the first list or call and kept, so a folder removed later is no crash
         self.progress = None  # P1700: the build the page shows, rebound by the call threads (several can: a dry run takes no slot) and read by /progress; the worst case is one stale `running` frame, which the build's `finally` corrects
 
     def progress_for(self, name):
@@ -151,7 +152,9 @@ class WebPolicy:
 
     def __call__(self, *args, **kwargs):  # the dry-only map of HttpPolicy too: every HTTP start has one
         served = {op: tuple(dest for dest in dests if dest not in WEB_SERVES) for op, dests in kwargs.get("not_served", {}).items()}
-        return WebRunPolicy(self.project, *args, slot=self.slot, served=ALLOW, **dict(kwargs, dry_only=HTTP_DRY_ONLY, not_served=served))
+        rules = WebRunPolicy(self.project, *args, shared=self.shared, slot=self.slot, served=ALLOW, **dict(kwargs, dry_only=HTTP_DRY_ONLY, not_served=served))
+        self.shared = rules.shared
+        return rules
 
 
 class HttpPolicy:

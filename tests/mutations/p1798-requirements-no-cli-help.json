@@ -1,12 +1,12 @@
 [
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "the page's sentence is not sent (P1798)",
   "find": "meta[SUMMARY_ON_PAGE_META] = operation.summary_on_page",
   "replace": "pass"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "the page's heading is not sent (P1798)",
   "find": "meta[LABEL_META] = label\n",
   "replace": "pass\n"

@@ -93,7 +93,7 @@ class TheChangedFilesChooseTheTestsTest(unittest.TestCase):
     def test_the_mcp_server_s_files_run_the_server_s_test(self):
         # P1302: the server's spark side and its round trip are one test module, beside the viewer's
         tests = dict(TESTS, test_mcp_server="")
-        self.assert_runs(chosen("servers/mcp/spark_mcp/calls.py", tests=tests), "test_mcp_server")
+        self.assert_runs(chosen("servers/mcp/spark_mcp/spark_calls.py", tests=tests), "test_mcp_server")
         self.assert_runs(chosen("servers/mcp/requirements.txt", tests=tests), "test_mcp_server")
 
     def test_the_files_the_server_runs_through_run_the_server_s_test(self):

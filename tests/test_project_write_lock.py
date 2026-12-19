@@ -102,7 +102,7 @@ class TwoProcessesTest(Held):
         self.assertEqual(tree_of(self.project), before)
 
     def test_the_web_slot_is_refused_across_processes(self):
-        from spark_mcp import calls
+        from spark_mcp import spark_calls as calls
         self.child()
         self.assertFalse(calls.WebPolicy(str(self.project)).slot.take())
 

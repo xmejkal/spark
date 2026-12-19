@@ -18,7 +18,7 @@
   "replace": "if values.get(\"svg\") else None"
  },
  {
-  "file": "servers/mcp/spark_mcp/calls.py",
+  "file": "servers/mcp/spark_mcp/spark_calls.py",
   "name": "P1968: test_mcp_server: the preview of add-surface is not asked for its picture",
   "find": " or op in PICTURED_PREVIEWS) if preview",
   "replace": ") if preview"

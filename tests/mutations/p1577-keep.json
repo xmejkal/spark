@@ -30,13 +30,13 @@
   "replace": "return fingerprint or None"
  },
  {
-  "file": "servers/mcp/spark_mcp/calls.py",
+  "file": "servers/mcp/spark_mcp/spark_calls.py",
   "name": "P1577: no write is listed for the App (test_mcp_server, the visibility test)",
   "find": "[\"model\", \"app\"] if name in APP_WRITES else",
   "replace": "[\"model\", \"app\"] if False else"
  },
  {
-  "file": "servers/mcp/spark_mcp/calls.py",
+  "file": "servers/mcp/spark_mcp/spark_calls.py",
   "name": "P1577: an App-writable tool is listed for the model only (test_mcp_server, the visibility test)",
   "find": "[\"model\", \"app\"] if name in APP_WRITES else",
   "replace": "[\"model\"] if name in APP_WRITES else"

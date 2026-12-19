@@ -23,7 +23,7 @@ from starlette.routing import Route
 
 from spark.core.text_style import is_terminal
 from spark.records import store
-from spark_mcp import calls
+from spark_mcp import spark_calls as calls
 from spark_mcp.authenticator import AuthMiddleware, BearerToken
 from spark_mcp.http_settings import LOOPBACK_HOSTS, LOOPBACK_ORIGINS
 from spark_mcp.names import NAMES

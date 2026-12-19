@@ -1,12 +1,12 @@
 [
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1727: the person's step is pressable beside an open question, which asks again (test_mcp_server.TheFirmwareOnTheWebTest.test_the_person_s_step_beside_an_open_question_is_no_button_P1727)",
   "find": "asked = bool(self._answerable(envelope))",
   "replace": "asked = False"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1727: an open question of the agent's makes every step un-pressable (test_mcp_server.TheFirmwareOnTheWebTest.test_the_person_s_step_beside_an_open_question_is_no_button_P1727)",
   "find": "asked = bool(self._answerable(envelope))",
   "replace": "asked = bool((envelope.get(\"data\") or {}).get(\"open\"))"
@@ -30,19 +30,19 @@
   "replace": "codes.NEEDS_REPLY_PERSON.fix % touch.answer_fix))"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1727: a yes_to that is no string is taken as the question's key (test_mcp_server.WebRunPolicyTest.test_no_yes_to_or_one_that_is_no_string_gives_no_replies_and_the_policy_keeps_no_state_P1727)",
   "find": "        if not isinstance(key, str):\n            return None\n",
   "replace": "        if key is None:\n            return None\n"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1727: values_for keeps the page's yes_to, so the run refuses it as an unknown key (test_mcp_server.WebRunPolicyTest.test_values_for_drops_a_string_yes_to_and_keeps_any_other_for_the_run_to_refuse_P1727)",
   "find": "                del given[YES_TO_KEY]",
   "replace": "                pass"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1727: every open item counts as answerable on the page, not only the one with the page's words (test_mcp_server.TheFirmwareOnTheWebTest.test_the_person_s_step_beside_an_open_question_is_no_button_P1727)",
   "find": " and item.get(\"key\") in said}",
   "replace": "}"

@@ -3,7 +3,7 @@
   "bundle": "82b5dfc86c4b1f5ceccdee9b51e24378f309dce53a2b0a65d772f77f1417ec35",
   "sources": {
     "src/add_surface_view.ts": "3793528b4c9a591e751f52efe6f16c9dd85bc88fb42ffa2b7301770774975f03",
-    "src/app.ts": "a531c670abaeb345873707c82768ebf8f7b8213143a1ecaacaca153e71d06d0e",
+    "src/app.ts": "45dc44046f8afa93d0e946b1642f9f0d2e058166189a2694e47b4c4ab45d7e51",
     "src/app_draw.ts": "e7539a5c7d5632156321f845eeeecf6e0a8e5f0454d0ea2caabb9f5b50036418",
     "src/board_3d.ts": "bbd12bf899996655edc7e100852a032219f60ee772eb7bb0a48bea15db21f877",
     "src/board_view.ts": "bcddb49cd1134fefeb2a1a3b3ad0e0a225d4083d229df57183702f6aeffa889c",
