@@ -12,6 +12,6 @@ in every story run. Change it in platform-base, then run `python3 tools/platform
 means a rebuild of the viewer ([screens](../../screens/README.md#the-apps-bundle)). A copy is tested in platform-base. Spark's tests hold only what spark
 adds through it, such as `tests/test_feedback.py` for the feedback verbs.
 
-The page's rules are in two files. `servers/mcp/spark_mcp/policy.py` is the platform's copy, with the checks that every app's page shares: no
-path outside the project, a default's too, and the start's one write slot. `spark_policy.py` holds spark's own rules, and its `WebRunPolicy` asks
+The page's rules are in two modules. `spark_mcp.policy` is the platform's copy, with the checks that every app's page shares: no
+path outside the project, a default's too, and the start's one write slot. `spark_mcp.spark_policy` holds spark's own rules, and its `WebRunPolicy` asks
 the platform's after them (swap 59). On `--web` a press is the person's yes (P1686), so spark hands the platform's check a yes.
