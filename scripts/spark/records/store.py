@@ -17,7 +17,6 @@ import os
 import re
 import shlex
 import shutil
-import stat
 import sys
 import tempfile
 import threading
@@ -25,7 +24,8 @@ import urllib.parse
 from pathlib import Path
 
 from spark.records import records_codes
-from spark.core.part_name import PART_SUFFIX, clear_dead_parts, part_of
+from spark.core.part_name import PART_SUFFIX, PartTakenError, clear_dead_parts, part_of
+from spark.core.part_name import clear_part as _clear_part, new_part as _new_part  # the store swap: the platform's, by the names its callers patch
 from spark.core import outcomes
 from spark.core.errors import CodedMessageError
 from spark.core.text_guards import FILE_NAME_MAX_BYTES, file_name_problem  # noqa: F401  (moved there; kept here as `store.file_name_problem`)
@@ -162,33 +162,6 @@ WEB_SCHEMES = ("http", "https")
 
 class StoreError(CodedMessageError):
     """Error: a store spark cannot read, or a write it will not make. The message is the whole sentence; its values are flattened (P444), and its `code` is records_codes'."""
-
-
-#: What a write says when its `.part` is taken by a link, a folder or a FIFO, or made again by another run (P1054). The second still happens to `keep`, whose `.part` has the fixed name.
-PART_IN_THE_WAY = "%s is in the way: spark makes a new file there before the file takes its name, and never writes through a link, a folder or a FIFO — delete it if it is not yours"
-PART_BEING_WRITTEN = "%s is being written by another run: run it again once that one is done"
-
-
-class PartTakenError(FileExistsError):
-    """Error: a `.part` taken by a link, a folder, a FIFO or another run (P1054). An OSError, so each caller of a write answers it."""
-
-
-def _clear_part(part):
-    """Remove the regular `.part` a killed write left, and refuse anything else there. One gone was renamed by another run."""
-    with contextlib.suppress(FileNotFoundError):
-        if not stat.S_ISREG(os.lstat(part).st_mode):
-            raise PartTakenError(PART_IN_THE_WAY % part) from None
-        os.unlink(part)
-
-
-def _new_part(part, mode):
-    """The descriptor of `part`, made new at `mode` (P1054): O_EXCL never follows a link, so nothing outside is written."""
-    for _ in range(2):
-        try:
-            return os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)  # O_EXCL also refuses a link at the name
-        except FileExistsError:
-            _clear_part(part)
-    raise PartTakenError(PART_BEING_WRITTEN % part)
 
 
 def slug(text):

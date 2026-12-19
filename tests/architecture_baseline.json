@@ -31,7 +31,6 @@
 "C5:scripts/spark/firmware/scenario_run.py:FirmwareLineError": 1,
 "C5:scripts/spark/flow/now_follow_up.py:PageNotRegularError": 1,
 "C5:scripts/spark/layout/layout_codes.py:LayoutError": 1,
-"C5:scripts/spark/records/store.py:PartTakenError": 1,
 "R1:scripts/boards.py:main": 52,
 "R1:scripts/spark/build/project_setup.py:rules_for": 70,
 "R1:scripts/spark/checks/build_check.py:check_cross_pluggable_connectors": 70,
