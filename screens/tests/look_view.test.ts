@@ -222,11 +222,11 @@ test("the Yes runs the look once more with the port that was sent and the questi
   await look(p);
   await pressYes(p);
   const key = asked().data.open[0].key;
-  expect(p.runner.calls.map((c) => c.values)).toEqual([{ port: "/dev/cu.usbmodem101" }, { port: "/dev/cu.usbmodem101", yes_to: key }]);
+  expect(p.runner.calls.map((c) => c.values)).toEqual([{ port: "/dev/cu.usbmodem101", yes_to: "look" }, { port: "/dev/cu.usbmodem101", yes_to: key }]);
   expect(yes(p).length).toBe(0); // the answer is ok: no question is open
   expect(p.root.find("notes")[0].children.map((li) => li.textContent).join("")).toContain("kept: spark remembers the board"); // "kept" only with the note
   await look(p);
-  expect(p.runner.calls[2].values).toEqual({ port: "/dev/cu.usbmodem101" });
+  expect(p.runner.calls[2].values).toEqual({ port: "/dev/cu.usbmodem101", yes_to: "look" });
 });
 
 test("a press that is refused or asks again shows it and puts the Yes back with the new key", async () => {
@@ -239,7 +239,7 @@ test("a press that is refused or asks again shows it and puts the Yes back with 
   expect(yes(p).length).toBe(1);
   expect(p.root.find("findings")[0].textContent).toContain("Read the board");
   await pressYes(p);
-  expect(p.runner.calls.map((c) => c.values.yes_to)).toEqual([undefined, asked().data.open[0].key, "look.read_board.b111"]);
+  expect(p.runner.calls.map((c) => c.values.yes_to)).toEqual(["look", asked().data.open[0].key, "look.read_board.b111"]);
   expect(p.root.all().some((e) => e.textContent.startsWith("kept"))).toBe(false); // no note, no "kept"
 });
 

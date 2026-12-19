@@ -1,5 +1,5 @@
 {
-  "commit": "84ddaeed639e773c13067fa5c99cb874000224d7",
+  "commit": "63ab86ca37c8887ed0985cfd55837125b1950d2f",
   "renames": {
     "platform_base.core": "spark.core",
     "platform_base.server": "spark_mcp",
@@ -12,7 +12,8 @@
     "screens/src": "screens/src",
     "scripts/spark/base": "platform_base",
     "scripts/spark/base/memory": "platform_base/memory",
-    "scripts/spark/base/checks": "platform_base/checks"
+    "scripts/spark/base/checks": "platform_base/checks",
+    "screens": "screens"
   },
   "files": {
     "scripts/spark/core/__init__.py": "aade78ae7613f27de95c847beb7649ed567f66ecfc67a20ff39f4ad48d5b0558",
@@ -66,6 +67,11 @@
     "scripts/spark/base/memory/store.py": "51e241104da93a6c9ef2c652ef4336e9774b30c2acb11c743cf6f92ea3e85e0e",
     "servers/mcp/spark_mcp/hints.py": "16d0209350be2fab1185232c0cffc8919b6cf439efdc5cf9dc95c8c2ab9e4f36",
     "scripts/spark/base/checks/__init__.py": "09a4560cb997700831a365ac905a51f27623492ba073e5e1d48b6550cd0c634a",
-    "scripts/spark/base/checks/architecture.py": "9eef920ae9f58ce7420a93336b617dc23ee58e44d1a4b9d329b6ba9d37aee71e"
+    "scripts/spark/base/checks/architecture.py": "9eef920ae9f58ce7420a93336b617dc23ee58e44d1a4b9d329b6ba9d37aee71e",
+    "screens/build_app.ts": "a31795b5a338b19b87e61dcb0a1fad3aba52c657cd2901b60ebb0e3cd3630034",
+    "screens/src/host_bridge.ts": "53ca0f76e8c4b37779b654cd2223f0f9b492b3d583f13038887b9b75f740d075",
+    "screens/src/tool_screen.ts": "fbf608463c51283722676a007bb75053d88d0a28b7e9d0894a20710f23bfc244",
+    "screens/src/web_bridge.ts": "e0934519700f0660b45d9f6b07ccb63b70a709397722181ba02a0c473c8bb1b9",
+    "screens/src/board_view.ts": "bcddb49cd1134fefeb2a1a3b3ad0e0a225d4083d229df57183702f6aeffa889c"
   }
 }

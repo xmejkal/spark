@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { viewOf } from "../src/envelope_view";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
 import { previewOf, RequirementsView } from "../src/requirements_view";
-import { MAKER_MODE, ToolScreen, type ListedTool, type Mode, type ToolView } from "../src/tool_screen";
+import { ToolScreen, type ListedTool, type Mode, type ToolView } from "../src/tool_screen";
+import { MAKER_MODE } from "../src/maker_mode";
 
 const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
 // The real answer of `requirements-preview` on p934-epaper (`python -m spark_mcp --web`), the path masked by the server.
@@ -173,7 +174,7 @@ for (const [name, mode] of [["developer", undefined], ["maker", MAKER_MODE]] as 
     await settle();
     p.root.find("keep")[0].click();
     await settle();
-    expect(p.runner.of("requirements").map((c) => c.values)).toEqual([{ seen: "a".repeat(64) }]);
+    expect(p.runner.of("requirements").map((c) => c.values)).toEqual([{ seen: "a".repeat(64), yes_to: "requirements" }]);
     expect(p.runner.of("requirements-preview").length).toBe(2);
     const strips = p.root.find("refusal-strip");
     expect(strips.length).toBe(1); // one strip: no second refusal line
@@ -326,7 +327,7 @@ test("P1821: Keep after an answer sends the reply and the second preview's seen"
   const p = await shown(page(answering()));
   await press(p, "Remove");
   await press(p, "Keep requirements.json");
-  expect(p.runner.of("requirements").map((c) => c.values)).toEqual([{ reply: KEY + "=true", seen: "b".repeat(64) }]);
+  expect(p.runner.of("requirements").map((c) => c.values)).toEqual([{ reply: KEY + "=true", seen: "b".repeat(64), yes_to: "requirements" }]);
 });
 
 test("P1821: a stale Keep shows the new preview with the same reply, and Preview drops it", async () => {

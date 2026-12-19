@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { BuildView, type Timers } from "../src/build_view";
 import { stageClass } from "../src/view_parts";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
-import { MAKER_MODE, ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
+import { ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
+import { MAKER_MODE } from "../src/maker_mode";
 
 const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
 

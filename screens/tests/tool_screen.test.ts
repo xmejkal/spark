@@ -2,7 +2,9 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { FakeOperationRunner, type RunResult } from "../src/operation_runner";
-import { GENERIC, HOME_TOOL, MAKER_MODE, menuOf, outcomeLine, paintScreen, pressOf, setView, ToolScreen, type ListedTool, type ScreenState, type ToolView } from "../src/tool_screen";
+import { GENERIC, menuOf, outcomeLine, paintScreen, pressOf, ToolScreen, type ListedTool, type ScreenState, type ToolView } from "../src/tool_screen";
+import { HOME_TOOL, MAKER_MODE, setView } from "../src/maker_mode";
+import { isRefusedMove } from "../src/move_envelope";
 import { yesCardOf, yesWords } from "../src/yes_card";
 import { doc, El } from "./fake_dom";
 
@@ -15,7 +17,7 @@ function screenOf(answers: Record<string, RunResult>) {
   const states: ScreenState[] = [];
   const drawn: unknown[] = [];
   const drawnWith: Record<string, unknown>[] = [];
-  const screen = new ToolScreen({ runner, tools, render: (state) => states.push(state), draw: (result, values) => { drawn.push(result); drawnWith.push(values); }, refused: "Not passed on." });
+  const screen = new ToolScreen({ runner, tools, render: (state) => states.push(state), draw: (result, values) => { drawn.push(result); drawnWith.push(values); }, refused: "Not passed on.", home: HOME_TOOL, isRefused: isRefusedMove });
   return { runner, states, drawn, drawnWith, screen, last: () => states[states.length - 1] };
 }
 
@@ -49,7 +51,7 @@ test("a previewed write runs its preview, and Keep runs the write with the same 
   expect(s.runner.calls).toEqual([{ op: "needs-set-preview", values: { project_and_items: [items] } }]);
   expect(s.last().stage).toBe("preview");
   await s.screen.keep();
-  expect(s.runner.calls[1]).toEqual({ op: "needs-set", values: { project_and_items: [items], seen: "" } }); // P1696: a preview with no fingerprint sends an empty seen, which Python refuses
+  expect(s.runner.calls[1]).toEqual({ op: "needs-set", values: { project_and_items: [items], seen: "", yes_to: "needs-set" } }); // P1696: a preview with no fingerprint sends an empty seen, which Python refuses
   expect(s.last().stage).toBe("answer");
 });
 
@@ -74,7 +76,7 @@ test("a write with no preview shows its yes card first, runs only on Yes, and Ca
   s.screen.open("check-firmware");
   await Promise.resolve();
   await s.screen.yes();
-  expect(s.runner.calls).toEqual([{ op: "check-firmware", values: {} }]);
+  expect(s.runner.calls).toEqual([{ op: "check-firmware", values: { yes_to: "check-firmware" } }]);
 });
 
 test("P1761: the board gets the values the screen ran with, so its re-read asks the same surface", async () => {
@@ -270,7 +272,7 @@ test("P1689: after another tool opens, the load's isCurrent is false and its red
 test("a runner that throws ends busy like a refusal, on the generic view too (P1690)", async () => {
   const runner = { available: () => true, onChanged: () => {}, run: async () => { throw new Error("boom"); } };
   const states: ScreenState[] = [];
-  const screen = new ToolScreen({ runner, tools, render: (state) => states.push(state), draw: () => {}, refused: "Not passed on." });
+  const screen = new ToolScreen({ runner, tools, render: (state) => states.push(state), draw: () => {}, refused: "Not passed on.", home: HOME_TOOL, isRefused: isRefusedMove });
   screen.open(HOME_TOOL);
   await Promise.resolve();
   await Promise.resolve();
@@ -340,10 +342,10 @@ test("a step's values open the screen: they go with the press under what the for
   await s.screen.submit({ port: "/dev/cu.x" }); // a form press after it: the given values stay, the form's lay over them
   expect(s.screen.state?.stage).toBe("yes");
   await s.screen.yes();
-  expect(s.runner.calls).toEqual([{ op: "deploy", values: { no_simulation: true, dry_run: true } }, { op: "deploy", values: { no_simulation: true, dry_run: true, port: "/dev/cu.x" } }]);
+  expect(s.runner.calls).toEqual([{ op: "deploy", values: { no_simulation: true, dry_run: true, yes_to: "deploy" } }, { op: "deploy", values: { no_simulation: true, dry_run: true, port: "/dev/cu.x", yes_to: "deploy" } }]);
   s.screen.open("deploy", true); // a screen opened with no values forgets the last step's
   await s.screen.yes();
-  expect(s.runner.calls[2].values).toEqual({ dry_run: true });
+  expect(s.runner.calls[2].values).toEqual({ dry_run: true, yes_to: "deploy" });
 });
 
 // P1696: Keep sends the preview's fingerprint as `seen`, and a write refused as changed since the preview shows the new preview under the refusal's words.
@@ -355,7 +357,7 @@ function scripted(answer: (op: string, values: Record<string, unknown>, n: numbe
   const calls: Array<{ op: string; values: Record<string, unknown> }> = [];
   const runner = { available: () => true, onChanged: () => {}, calls, async run(op: string, values: Record<string, unknown>) { calls.push({ op, values }); return answer(op, values, calls.filter((c) => c.op === op).length); } };
   const states: ScreenState[] = [];
-  const screen = new ToolScreen({ runner, tools, render: (state) => states.push(state), draw: () => {}, refused: "Not passed on." });
+  const screen = new ToolScreen({ runner, tools, render: (state) => states.push(state), draw: () => {}, refused: "Not passed on.", home: HOME_TOOL, isRefused: isRefusedMove });
   return { runner, screen, last: () => states[states.length - 1] };
 }
 const ITEMS = [{ id: "light", does: "indicate", what: "light" }];
@@ -365,7 +367,7 @@ test("P1696: Keep sends the preview's fingerprint as seen, and the preview's own
   s.screen.open("needs-set");
   await s.screen.submit({ project_and_items: JSON.stringify(ITEMS) });
   await s.screen.keep();
-  expect(s.runner.calls).toEqual([{ op: "needs-set-preview", values: { project_and_items: [ITEMS] } }, { op: "needs-set", values: { project_and_items: [ITEMS], seen: FP1 } }]);
+  expect(s.runner.calls).toEqual([{ op: "needs-set-preview", values: { project_and_items: [ITEMS] } }, { op: "needs-set", values: { project_and_items: [ITEMS], seen: FP1, yes_to: "needs-set" } }]);
 });
 
 test("P1696: a Keep refused as changed since the preview runs the preview again, shows the refusal's words above the new preview, and the next Keep sends the new fingerprint", async () => {
@@ -380,7 +382,7 @@ test("P1696: a Keep refused as changed since the preview runs the preview again,
   expect(s.last().answer?.refused).toEqual(["Not kept. The needs changed since this preview, so nothing was written.", "The new preview is below. Press Keep to write it."]); // P1809: two lines, not one joined string
   expect(s.last().answer?.findings).toBeNull();
   await s.screen.keep();
-  expect(s.runner.calls[3]).toEqual({ op: "needs-set", values: { project_and_items: [ITEMS], seen: FP2 } });
+  expect(s.runner.calls[3]).toEqual({ op: "needs-set", values: { project_and_items: [ITEMS], seen: FP2, yes_to: "needs-set" } });
 });
 
 test("P1809: a stale refusal whose new preview has problems keeps both: the strip's lines and the problems, with no Keep", async () => {
@@ -421,7 +423,7 @@ test("P1696: a refusal of another code, or a Keep with no fingerprint (an empty 
   bare.screen.open("needs-set");
   await bare.screen.submit({ project_and_items: "[]" });
   await bare.screen.keep();
-  expect(bare.runner.calls[1].values).toEqual({ project_and_items: [[]], seen: "" }); // nothing proves the preview: an empty seen, which Python refuses
+  expect(bare.runner.calls[1].values).toEqual({ project_and_items: [[]], seen: "", yes_to: "needs-set" }); // nothing proves the preview: an empty seen, which Python refuses
 });
 
 test("P1807 re-look: a field whose label is empty shows its help with no leading dash; a label keeps the dash", async () => {

@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
 import { ShoppingView } from "../src/shopping_view";
-import { MAKER_MODE, ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
+import { ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
+import { MAKER_MODE } from "../src/maker_mode";
 import { doc, El } from "./fake_dom";
 
 // P1901: the shopping list page, drawn from `shopping-list`'s answer; every sentence is Python's, the labels are the shell's.
