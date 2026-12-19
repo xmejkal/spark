@@ -30,9 +30,9 @@
   "replace": "notes.append(ambiguous)"
  },
  {
-  "file": "scripts/spark/build/project_init.py",
+  "file": "scripts/spark/build/project_setup.py",
   "name": "P1419: the brief step names an op no catalogue holds (test_flow.TheNextOnlyStepTest.test_the_idea_names_its_brief_step_only_when_it_is_stale)",
-  "find": "NextStep(InitProject.name, [\"--project\"",
+  "find": "NextStep(INIT_PROJECT, [\"--project\"",
   "replace": "NextStep(\"init_project\", [\"--project\""
  },
  {

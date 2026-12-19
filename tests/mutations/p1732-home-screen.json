@@ -12,7 +12,7 @@
   "replace": "name=station[\"phase\"],"
  },
  {
-  "file": "scripts/spark/flow/show_flow.py",
+  "file": "scripts/spark/flow/flow_reading.py",
   "name": "P1732: the now's button sentence is always null (test_flow.TheStationWordsTest)",
   "find": "button_says=flow_codes.NOW_BUTTON.get(now[\"says\"])",
   "replace": "button_says=None"
@@ -72,7 +72,7 @@
   "replace": "said=\"\"))"
  },
  {
-  "file": "scripts/spark/flow/show_flow.py",
+  "file": "scripts/spark/flow/flow_reading.py",
   "name": "P1732: the now has no heading (test_flow.TheGuideTest)",
   "find": "heading=flow_codes.NOW_BY % (now[\"phase\"], flow_codes.NOW_BY_JOIN.join(now[\"by\"]))",
   "replace": "heading=\"\""

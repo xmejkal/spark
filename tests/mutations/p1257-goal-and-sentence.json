@@ -1,12 +1,12 @@
 [
  {
-  "file": "scripts/spark/flow/show_flow.py",
+  "file": "scripts/spark/flow/flow_reading.py",
   "name": "P1257: the goal never reaches the data (test_flow.TheIdeaGoalTest)",
   "find": "return brief.goal if brief.has_goal else None",
   "replace": "return None"
  },
  {
-  "file": "scripts/spark/flow/show_flow.py",
+  "file": "scripts/spark/flow/flow_reading.py",
   "name": "P1257: a blank goal is shown (test_flow.TheIdeaGoalTest)",
   "find": "return brief.goal if brief.has_goal else None",
   "replace": "return brief.goal"

@@ -150,7 +150,7 @@
   "replace": "\"no_simulation\": None,"
  },
  {
-  "file": "scripts/spark/flow/write_flow_page.py",
+  "file": "scripts/spark/flow/page_file.py",
   "name": "the page answers an empty guide (P977)",
   "find": "page.fingerprint, page.guide)",
   "replace": "page.fingerprint, {})"
