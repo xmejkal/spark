@@ -19,8 +19,8 @@
  },
  {
   "file": "scripts/spark/design/pin_assignment.py",
-  "name": "P2132: the first line of the assignment's text drops the count (test_assign_pins.TheTextOfAnAssignmentTest)",
-  "find": "\"%s — %d signal(s) placed\\n\" % (board[\"name\"], len(assignments))",
-  "replace": "\"%s — %d signal(s) placed\\n\" % (board[\"name\"], 0)"
+  "name": "P2132: a board with no free pin says nothing of it (test_assign_pins.TheTextOfAnAssignmentTest)",
+  "find": "    if not leftover:",
+  "replace": "    if leftover is None:"
  }
 ]

@@ -253,7 +253,7 @@ BUS_LINE_SHARED_WHY = "on the same pin as %s, shared with everything else on the
 BUS_LINE_SPLIT_WHY = "the %s bus is split: the pin of %s lacks what this line needs, so it has a pin of its own; "
 #: Value: the pin map `assign` works out. `assignments` holds one dict per placed signal (signal, pin, gpio, why, roles), and
 #: `leftover` the free pins by label. It unpacks as `assignments, leftover`. The pin map as a module the firmware imports is
-#: another thing: `pin_module`'s text, in a PinModuleResult. The board is not the map's, so `render` and `pin_module` take it.
+#: another thing: the text of `pin_map_writer.pin_module`. The board is not the map's, so `pin_module` and `pin_assignment.render` take it.
 PinMap = namedtuple("PinMap", "assignments leftover")
 
 

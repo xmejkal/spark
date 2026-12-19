@@ -1281,15 +1281,13 @@ class EachImpossibleCarriesItsCodeTest(unittest.TestCase):
 
 # --- MVP --- (P1436 #2057)
 class TheTextOfAnAssignmentTest(unittest.TestCase):
-    """P2132: `pin_assignment.render` is the text `assign_pins.py` prints, and no test pinned its words before the move."""
+    """P2132: the text `assign_pins.py` prints (`pin_assignment.render`). tests/golden-design/assign-pins-ok.txt holds it for a real
+    board; this holds the two lines that board has none of: a free pin with no capability, and no free pin at all."""
 
-    def test_the_placed_signals_then_the_free_pins_by_gpio_and_a_full_board(self):
-        placed_pin = [{"signal": "LED", "pin": "P0", "gpio": 0, "why": "because", "roles": ["x", "y"]}]
-        free = {"W0": {"gpio": 2, "can": {"wake", "adc"}}, "P1": {"gpio": 1, "can": set()}}
-        self.assertEqual(pin_assignment.render(board(), placed_pin, free),
-                         "Test Board — 1 signal(s) placed\n\n  LED  P0    GPIO0   because  [x, y]\n\n  still free:\n"
-                         "    P1    GPIO1   plain\n    W0    GPIO2   adc, wake")
-        self.assertTrue(pin_assignment.render(board(), [], {}).endswith("\n  still free:\n    nothing — every assignable pin is spent"))
+    def test_a_plain_free_pin_and_a_board_with_none_left(self):
+        self.assertTrue(pin_assignment.render(board(), [], {"P1": {"gpio": 1, "can": set()}}).endswith("\n    P1    GPIO1   plain"))
+        self.assertEqual(pin_assignment.render(board(), [], {}),
+                         "Test Board — 0 signal(s) placed\n\n\n  still free:\n    nothing — every assignable pin is spent")
 
 
 class TheAssignPinsOperationTest(unittest.TestCase):
