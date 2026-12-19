@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { AddSurfaceView } from "../src/add_surface_view";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
-import { DEVELOPER, MAKER_MODE, ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
+import { DEVELOPER, ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
+import { MAKER_MODE } from "../src/maker_mode";
 
 // P1791: the add screen of a perfboard. Python's answer is the dry run of add-surface (`add-surface-preview`), and its Keep runs the write.
 const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;

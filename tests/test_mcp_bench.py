@@ -366,6 +366,18 @@ class TheBoardOverMcpTest(ScratchHome):
         _, refused, _ = calls.result_of("deploy", {"dry_run": True, "yes_to": key}, make_policy=calls.WebPolicy(str(self.project)))
         self.assertEqual((refused["status"], self.code_of(refused), self.reads()), ("could-not-run", "bad_argument", []))
 
+    def test_the_page_s_press_of_a_tool_is_its_own_yes_and_changes_no_run_swap_58(self):
+        """The platform's tool screen sends `yes_to: <tool>` with Keep and Yes. That is the press itself, never a question's key: the
+        run is the same as with none (the deploy's dry run is still its own refusal, the look still asks), and nothing is read."""
+        web = calls.WebPolicy(str(self.project))
+        for name, given in (("deploy", {"dry_run": True}), ("look", {"port": "/dev/cu.usbmodem101"})):
+            with self.subTest(name):
+                _, plain, _ = calls.result_of(name, dict(given), make_policy=web)
+                _, pressed, _ = calls.result_of(name, dict(given, yes_to=name), make_policy=web)
+                self.assertEqual((pressed["status"], self.code_of(pressed)), (plain["status"], self.code_of(plain)))
+                self.assertNotEqual(self.code_of(pressed), "bad_argument")
+        self.assertEqual(self.reads(), [])
+
     def test_a_yes_to_another_key_leaves_the_question_open_and_reads_nothing_P1727(self):
         refused = self.page_look(yes_to="look.read_board.elsewhere")
         self.assertEqual((refused["status"], self.code_of(refused), self.reads()), ("could-not-run", "needs_reply", []))

@@ -7,7 +7,7 @@
 import { HostContextSink } from "./context_sink";
 import { AppDrawer, connectApp } from "./app_draw";
 import type { HistoryLine } from "./app_draw";
-import { applyPageWords, chooseBridge } from "./host_bridge";
+import { applyPageWords } from "./host_bridge";
 import { McpHostRunner } from "./operation_runner";
 import { SceneRevalidator } from "./revalidator";
 import { open, refuse } from "./screen";
@@ -24,7 +24,10 @@ import { ShoppingView } from "./shopping_view";
 import { AddSurfaceView } from "./add_surface_view";
 import { RequirementsView } from "./requirements_view";
 import { FlowView } from "./flow_view";
-import { HOME_TOOL, isDeveloper, MAKER_MODE, setView, ToolScreen, type ScreenState, type ToolView } from "./tool_screen";
+import { isDeveloper, ToolScreen, type ScreenState, type ToolView } from "./tool_screen";
+import { HOME_TOOL, MAKER_MODE, setView } from "./maker_mode";
+import { chooseSparkBridge } from "./spark_web_bridge";
+import { isRefusedMove } from "./move_envelope";
 
 // The envelope's findings, in its own order, are what an error shows (AppDrawer, app_draw.ts). The sentences there and below are fallbacks
 // only, for a frame that would otherwise be blank: an error result with no finding in it, and a host that never connected.
@@ -36,7 +39,7 @@ function historyLine(doc: Document): HistoryLine | null {
 }
 
 // The host (P1687): Claude Desktop's frame, or a browser's page of `python -m spark_mcp --web`. Only a host with Claude has `sendMessage`, so Tell Claude shows only there.
-const bridge = chooseBridge(window);
+const bridge = chooseSparkBridge(window);
 applyPageWords(document); // P1730: the page's words on the `--web` page, the App's words elsewhere
 bridge.onError = (e) => console.warn("spark-viewer:", e.message);
 let sized = false;
@@ -101,6 +104,8 @@ async function openJourney(said: unknown): Promise<void> {
         drawer.draw(result);
       },
       refused: root.dataset.refused ?? "",
+      home: HOME_TOOL,
+      isRefused: isRefusedMove,
     });
   if (!developer) views[HOME_TOOL] = new FlowView();
   views.needs = new NeedsView(screenFor);
