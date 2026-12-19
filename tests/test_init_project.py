@@ -1221,7 +1221,8 @@ class TheDryRunTest(unittest.TestCase):
         code, out, err = self._cli(self.home, *self.argv, "--dry-run", "--json")
         envelope = json.loads(out)
         self.assertEqual((code, envelope["status"], err), (init_project.EXIT_OK, "ok", ""))
-        self.assertEqual((self.tree(self.root), self.tree(self.home)), (before, store_before))
+        store_after = {name: data for name, data in self.tree(self.home).items() if name != ".store.lock"}  # the lock's file stays (store swap, slice 3)
+        self.assertEqual((self.tree(self.root), store_after), (before, store_before))
         self.assertEqual(git(self.root, "rev-list", "--all", "--count"), "0")
         self.assertEqual((envelope["data"]["written"], sorted(envelope["data"]["would_write"]), envelope["data"]["dry_run"]),
                          ([], self.WOULD, True))
