@@ -40,7 +40,7 @@ from spark.core.outcomes import COULD_NOT_RUN, OK, SKIPPED  # noqa: E402
 from spark.breadboard import before_power, sheet, wiring_steps  # noqa: E402
 from spark.flow.flow_page import FlowHtmlPage, FlowPage, PageWiring, Picture, page_words  # noqa: E402
 from spark.flow.page_sections import TICK, shown_phase, word_of  # noqa: E402
-from spark.flow.offer_steps import build_step  # noqa: E402
+from spark.records.next_steps import build_step  # noqa: E402
 from spark.flow.phase_readers import MARKS, Offer, PartsNeed, Phase  # noqa: E402
 from spark.flow.guide import unbuilt_steps, with_words  # noqa: E402
 from spark.flow.show_flow import need_lines, privacy_for, read_flow, reading_of  # noqa: E402

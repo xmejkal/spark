@@ -21,7 +21,7 @@ from spark.core.outcomes import OK, PROBLEMS
 from spark.core.project_lock import locked_file
 from spark.core.result import Finding, Headline, NextStep, OperationResult
 from spark.core.text_guards import printable
-from spark.flow.offer_steps import build_step, whole
+from spark.records.next_steps import build_step, whole
 from spark.layout import kind_for as kind_for_module
 from spark.layout import layout_codes as words
 from spark.layout.footprint import TURNS

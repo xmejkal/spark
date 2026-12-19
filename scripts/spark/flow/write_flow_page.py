@@ -14,7 +14,7 @@ from spark.breadboard.svg_diagram import SvgBreadboardDiagram
 from spark.flow import deploy_reading, flow_codes
 from spark.flow.flow_page import FlowHtmlPage, FlowPage, PageWiring, Picture
 from spark.flow.page_sections import PageStep
-from spark.flow.phase_readers import REQUIREMENTS_FILE
+from spark.records.next_steps import REQUIREMENTS_FILE
 from spark.flow.published_page import ARTIFACT_PATTERN, PublishedPageStore
 from spark.flow.show_flow import privacy_for, reading_of
 from spark.firmware.project_secrets import ProjectSecrets

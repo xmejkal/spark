@@ -507,7 +507,7 @@ class TheBreadboardAreaTest(unittest.TestCase):
     #: `pixels` and `wokwi_diagram` in P1357, `planned_layout`, `breadboard_kind` and `breadboard_json_scene` in P1237, `svg_part` in P1359 S2, `part_footprint`
     #: and `place_rules` in P1237 L2, `kept_edits` in L3, `family_drawings` in P1467 F1, `part_bodies` in P2037.
     MODULES = ["before_power", "bench_changes", "board_marks", "breadboard_codes", "breadboard_json_scene", "breadboard_kind", "breadboard_operations", "breadboard_scene", "drawing", "drawing_catalog", "drawing_match", "family_drawings", "feature_check",
-               "feature_measure", "features_picture", "kept_edits", "kept_moves", "label_measure", "part_bodies", "part_captions", "part_footprint", "part_pictures", "part_shape", "picture_check", "picture_makers", "picture_transform", "pixels", "place_rules", "planned_layout", "rails", "sheet", "sheet_operation", "spacing",
+               "feature_measure", "features_picture", "kept_edits", "kept_moves", "label_measure", "part_bodies", "part_captions", "part_footprint", "part_pictures", "part_shape", "picture_check", "picture_makers", "picture_transform", "pixels", "place_rules", "planned_layout", "rails", "sheet", "sheet_operation", "sheet_reading", "spacing",
                "svg_diagram", "svg_part", "tabbed_page", "wire_pills", "wire_routing", "wiring_steps", "wokwi_diagram"]
 
     def test_scripts_holds_the_cli_and_no_breadboard_library_module(self):
@@ -679,7 +679,7 @@ class TheRecordsAreaTest(unittest.TestCase):
     RECORDS = ROOT / "scripts" / "spark" / "records"
     #: The modules of the area so far, by the names of its page (`areas/records.md`).
     MODULES = ["answer_operation", "board_pads", "board_records", "board_rules", "brief", "check_record", "chip_table", "deploy_record_store", "fact_needs", "folder_walk", "kept_document", "launcher",
-               "manage_tools", "missing_facts", "onboard_parts", "project_commit", "project_view", "provenance", "record_kind", "records_codes", "records_operations", "registered_project_store",
+               "manage_tools", "missing_facts", "next_steps", "onboard_parts", "project_commit", "project_view", "provenance", "record_kind", "records_codes", "records_operations", "registered_project_store",
                "setup_report", "spark_app", "spark_store", "storage", "store", "tool_choices",
                "tool_finder", "tool_python", "versions"]
     #: Each CLI's own top-level functions: `main` and what only it uses to print (`_validate_all`).
@@ -853,8 +853,8 @@ class TheLayoutAreaTest(unittest.TestCase):
     MODULES = sorted(LIBRARY + TOP)
     #: What each top module may import, by package under spark. A kind joins kind_for's before kind_for imports it.
     TOP_IMPORTS = {"kind_for": {"core", "layout", "breadboard", "perfboard"}, "show_layout": {"core", "layout", "records"},
-                   "layout_operations": {"layout"}, "scene_fingerprint": {"layout", "records"}, "edit_layout": {"core", "layout", "records", "flow"},
-                   "add_surface": {"core", "layout", "records", "sourcing", "flow"}, "undo_redo": {"core", "layout", "records", "flow"}}
+                   "layout_operations": {"layout"}, "scene_fingerprint": {"layout", "records"}, "edit_layout": {"core", "layout", "records"},
+                   "add_surface": {"core", "layout", "records", "sourcing"}, "undo_redo": {"core", "layout", "records"}}
 
     def test_the_area_holds_its_modules_and_scripts_holds_no_copy(self):
         modules = sorted(path.stem for path in self.LAYOUT.glob("*.py") if path.name != "__init__.py")
@@ -997,7 +997,7 @@ class TheFlowAreaTest(unittest.TestCase):
     FLOW = ROOT / "scripts" / "spark" / "flow"
     #: The modules of the area, as the map lists them (`docs/guide/map/flow.md`).
     MODULES = ["checks_reading", "deploy_reading", "fingerprint", "flow_codes", "flow_operations", "flow_page", "flow_reading", "guide", "list_projects", "next_words", "no_model", "now_follow_up", "offer_steps", "page_script_words", "page_sections", "page_words", "parts_reader", "phase_readers", "phase_steps",
-               "pick_notes", "published_page", "request_codes", "run_request", "sheet_reading", "show_flow", "wired_board", "write_flow_page"]
+               "pick_notes", "published_page", "request_codes", "run_request", "show_flow", "wired_board", "write_flow_page"]
 
     def test_the_area_holds_its_modules_and_scripts_holds_no_copy(self):
         self.assertEqual(sorted(path.stem for path in self.FLOW.glob("*.py") if path.name != "__init__.py"), self.MODULES)
@@ -1015,6 +1015,30 @@ class TheFlowAreaTest(unittest.TestCase):
                 "print(sorted(f.OPERATIONS)); print([op for op, cls in f.OPERATIONS.items() if cls.name != op or not issubclass(cls, Operation)])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
         self.assertEqual(run.stdout.split("\n")[:2], ["['list-projects', 'run-request', 'show-flow', 'write-flow-page']", "[]"], run.stderr)
+
+
+#: P2010 (#2856): the areas below the flow, which the flow imports and which import nothing of it.
+BELOW_THE_FLOW = ("layout", "perfboard", "breadboard")
+
+
+def files_importing_flow(spark):
+    """P2010: each file of the areas in BELOW_THE_FLOW under `spark` that imports `spark.flow`, at the top or inside a function."""
+    return ["%s/%s" % (area, found.name) for area in BELOW_THE_FLOW for found in sorted((spark / area).glob("*.py"))
+            if "flow" in spark_areas_imported(ast.parse(found.read_text()))]
+
+
+class TheAreasBelowTheFlowTest(unittest.TestCase):
+    """P2010 (#2856): `layout`, `perfboard` and `breadboard` import nothing of `flow`, so the two never import each other."""
+
+    def test_no_file_of_the_layout_the_perfboard_or_the_breadboard_imports_the_flow(self):
+        self.assertEqual(files_importing_flow(ROOT / "scripts" / "spark"), [])
+
+    def test_the_scan_names_a_file_that_imports_the_flow_at_the_top_or_inside_a_function(self):
+        root = planted({"scripts/spark/layout/a.py": "from spark.flow import offer_steps\n",
+                        "scripts/spark/perfboard/b.py": "def late():\n    import spark.flow.guide\n",
+                        "scripts/spark/breadboard/c.py": "def late():\n    from spark.flow.offer_steps import whole\n",
+                        "scripts/spark/breadboard/d.py": "from spark.records.next_steps import whole\n"})
+        self.assertEqual(files_importing_flow(root / "scripts" / "spark"), ["layout/a.py", "perfboard/b.py", "breadboard/c.py"])
 # --- end MVP ---
 
 

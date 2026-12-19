@@ -25,7 +25,7 @@ from spark.core.result import NextStep, OperationResult
 from spark.core.text_guards import guard_lines
 from spark.design import design_codes, loader
 from spark.records import store
-from spark.flow.offer_steps import kept_requirements
+from spark.records.next_steps import kept_requirements
 from spark.flow.page_words import STOPPED_FIX_ON_PAGE
 from spark.flow.write_flow_page import write_kept_page
 
@@ -218,7 +218,7 @@ class BuildBoard(Operation):
     effects = (READS, RUNS, WRITES)
     json_renderer = FlatJsonLine
     unset_in_step = ("sim_dir",)
-    #: The flow's build step writes the project's own requirements.json into the project (`offer_steps.build_step`).
+    #: The flow's build step writes the project's own requirements.json into the project (`next_steps.build_step`).
     project_places = ("requirements", "keep")
 
     @classmethod
@@ -234,7 +234,7 @@ class BuildBoard(Operation):
         self.service = service or RequirementsBuildService()
 
     def step_refusal(self, values):
-        """The flow's build step is `requirements` the file of `keep` and no `sim_dir` (`offer_steps.build_step`, P1534); a call that is
+        """The flow's build step is `requirements` the file of `keep` and no `sim_dir` (`next_steps.build_step`, P1534); a call that is
         not it gets `(sentence, fix)`. A call with no `keep` or no `requirements` is another frontend's to refuse."""
         keep, requirements = values.get("keep"), values.get("requirements")
         if values.get("sim_dir") is not None:

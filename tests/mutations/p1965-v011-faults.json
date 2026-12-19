@@ -30,7 +30,7 @@
   "replace": "notes=[CURRENT_NOTE],"
  },
  {
-  "file": "scripts/spark/flow/sheet_reading.py",
+  "file": "scripts/spark/breadboard/sheet_reading.py",
   "name": "a sheet from other requirements reads as current",
   "find": "if (built_from(project) or {}).get(\"requirements\") != requirements:",
   "replace": "if (built_from(project) or {}).get(\"requirements\") == requirements:"

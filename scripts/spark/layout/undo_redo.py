@@ -18,7 +18,7 @@ from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Oper
 from spark.core.outcomes import OK, PROBLEMS
 from spark.core.result import Finding, Headline, NextStep, OperationResult
 from spark.core.text_guards import printable
-from spark.flow.offer_steps import whole
+from spark.records.next_steps import whole
 from spark.layout import kind_for as kind_for_module
 from spark.layout import layout_codes as words
 from spark.layout.edit_layout import changed_between, refused_result, save, still_holds, why_not_standing, written_result

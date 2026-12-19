@@ -187,7 +187,7 @@ class Operation:
         return envelope
 
     def step_refusal(self, values):
-        """`(sentence, fix)` for a call whose `values` are not the flow's own step of this Operation (`offer_steps`), or None. The
+        """`(sentence, fix)` for a call whose `values` are not the flow's own step of this Operation (`offer_steps`, `next_steps`), or None. The
         frontend that serves one project asks it. The base refuses a value for any dest of `unset_in_step`, which that frontend never takes."""
         for dest in self.unset_in_step:
             if values.get(dest) not in (None, [], ()):

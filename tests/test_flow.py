@@ -1370,7 +1370,7 @@ class TheGuideTest(FlowTest):
 
     def test_the_step_of_show_layout_is_pinned_against_its_operation(self):
         from spark.core.cli import values_of
-        from spark.flow.offer_steps import layout_step
+        from spark.records.next_steps import layout_step
         from spark.layout.show_layout import ShowLayout
         project = Path(tempfile.mkdtemp()) / "xiao"
         for surface in (None, "perfboard"):
@@ -3592,16 +3592,17 @@ class TheFollowUpTest(FlowTest):
 
     @staticmethod
     def flow_step_ops():
-        """The op of every step that a step function of offer_steps or phase_steps builds."""
+        """The op of every step that a step function of offer_steps, next_steps or phase_steps builds."""
         import inspect
         import types
         from spark.flow import offer_steps, phase_steps
+        from spark.records import next_steps
         project = a_firmware(a_built_project())
         given = {"project": project, "need": "soil", "pick_id": "x-many", "name": "A soil probe", "no_simulation": False,
                  "phase": types.SimpleNamespace(status=NS), "surface": "perfboard", "env": None, "pairs": ["soil=x-many"], "why": "the why",
                  "guide": {"now": {"needs": ["soil"]}, "no_simulation": False}, "fact": "image-untested"}
         ops = set()
-        for module in (offer_steps, phase_steps):
+        for module in (offer_steps, next_steps, phase_steps):
             for name, builder in inspect.getmembers(module, inspect.isfunction):
                 if builder.__module__ == module.__name__ and name.endswith(("_step", "_steps")):
                     made = builder(*[given[parameter] for parameter in inspect.signature(builder).parameters])

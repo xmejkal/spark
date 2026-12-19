@@ -33,7 +33,7 @@ from spark.layout import layout_operations, surface_kind  # noqa: E402
 from spark.breadboard import before_power, breadboard_kind, planned_layout, sheet, wire_routing  # noqa: E402
 from spark.core.codes import BAD_ARGUMENT  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
-from spark.flow import sheet_reading  # noqa: E402
+from spark.breadboard import sheet_reading  # noqa: E402
 from spark.layout.kind_for import SURFACE_KINDS, kind_for, kind_with, surface_of  # noqa: E402
 from spark.perfboard.perfboard_kind import PerfboardSurfaceKind  # noqa: E402
 from spark.layout.layout_edits import LayoutEdits, SurfaceEdits  # noqa: E402

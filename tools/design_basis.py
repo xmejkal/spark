@@ -67,21 +67,22 @@ def slug(name):
     return "none" if name is None else str(name).replace(" ", "-")
 
 
-def steps_by_kind(flow_codes, offer_steps):
+def steps_by_kind(flow_codes, offer_steps, next_steps):
     """{offer kind: a function that gives its NextStep with placeholder values}, for each kind with a step. The step's op
     is the only thing read from it. The kinds, their phases, labels and tells are `flow_codes.OFFER_KINDS` (P1115)."""
     return {flow_codes.PICK: lambda: offer_steps.pick_step("/project", "need", "id", "name"),
             flow_codes.WRITE_REQUIREMENTS: lambda: offer_steps.requirements_step("/project"),
-            flow_codes.BUILD_BOARD: lambda: offer_steps.build_step("/project"),
+            flow_codes.BUILD_BOARD: lambda: next_steps.build_step("/project"),
             flow_codes.NEEDS_DROP: lambda: offer_steps.drop_step("/project", "need")}
 
 
 # Puts scripts/ on sys.path, so that the import below finds spark.
 spark_modules()
 from spark.flow import flow_codes as _codes, offer_steps as _steps  # noqa: E402
+from spark.records import next_steps as _next  # noqa: E402
 
 #: The step of each offer kind that has one. A kind with none is a job Claude does in the chat, so its op is None.
-STEPS = steps_by_kind(_codes, _steps)
+STEPS = steps_by_kind(_codes, _steps, _next)
 
 
 class DesignBasis:

@@ -36,6 +36,7 @@ from spark.design.write_requirements import WriteRequirements  # noqa: E402
 from spark.flow.fingerprint import fingerprint_of  # noqa: E402
 from spark.core.result import NextStep  # noqa: E402
 from spark.flow import offer_steps  # noqa: E402
+from spark.records import next_steps  # noqa: E402
 from spark.flow.phase_readers import Offer, Phase  # noqa: E402
 from spark.flow.run_request import PageRequest, RunRequest, read_request  # noqa: E402
 from spark.flow.show_flow import read_flow  # noqa: E402
@@ -74,7 +75,7 @@ def step_of(project, key):
     if kind == "pick" and rest.count(":") == 1:
         need, pick = rest.split(":")
         return offer_steps.pick_step(project, need, pick, pick)
-    steps = {"requirements": lambda: offer_steps.requirements_step(project), "build": lambda: offer_steps.build_step(project),
+    steps = {"requirements": lambda: offer_steps.requirements_step(project), "build": lambda: next_steps.build_step(project),
              "needs-drop": lambda: offer_steps.drop_step(project, rest)}
     return steps[kind]() if kind in steps else NextStep(kind, [], "a step no Operation of the page answers")
 
@@ -93,7 +94,7 @@ class BuildStepReader(FakeReader):
     """Fake PhaseReader: one phase that offers `keys`, each with the build's step, whose op the page runs."""
 
     def answer(self, project):
-        return Phase("parts", None, "·", "you", [], [Offer(key, "label of " + key, "effect of " + key, (), offer_steps.build_step(project)) for key in self.keys])
+        return Phase("parts", None, "·", "you", [], [Offer(key, "label of " + key, "effect of " + key, (), next_steps.build_step(project)) for key in self.keys])
 
 
 class RunRequestTest(unittest.TestCase):
@@ -513,12 +514,12 @@ class OnlyAStepThePageRunsRunsTest(RunRequestTest):
                 self.refused("build", "request_not_offered")
 
     def test_a_step_whose_argv_does_not_parse_is_refused_and_nothing_runs(self):
-        self.offer_with(offer_steps.build_step(self.project)._replace(argv=["--no-such-flag"]))
+        self.offer_with(next_steps.build_step(self.project)._replace(argv=["--no-such-flag"]))
         envelope = self.refused("build", "request_not_offered")
         self.assertEqual(envelope["data"]["key"], "build")
 
     def test_the_step_runs_by_its_op_with_its_own_argv(self):
-        self.offer_with(offer_steps.build_step(self.project)._replace(argv=[str(self.project / "requirements.json")]))
+        self.offer_with(next_steps.build_step(self.project)._replace(argv=[str(self.project / "requirements.json")]))
         self.ask("build")
         envelope, code = self.run_request()
         self.assertEqual((code, self.ran()), (0, {"build-board": [{"requirements": str(self.project / "requirements.json"), "keep": None,

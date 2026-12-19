@@ -83,7 +83,7 @@ the text and as a note under --json. The log's verdict stays `passed`. A refused
 
 
 def paid_run_step(project, scenario, why, extra=()):
-    """The step that runs `scenario` in Wokwi: op run-scenario, the project made absolute (`offer_steps.whole`'s rule), then
+    """The step that runs `scenario` in Wokwi: op run-scenario, the project made absolute (`next_steps.whole`'s rule), then
     `extra`, the run's own flags. It spends Wokwi CI minutes, so the person runs it in their own terminal: it needs the
     person, and carries the store (`store.read_given_env`)."""
     return NextStep(RunScenario.name, [str(scenario), "--project", str(Path(project).absolute())] + list(extra), why,
