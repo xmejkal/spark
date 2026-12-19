@@ -20,7 +20,6 @@ from spark import operation_catalogue
 from spark.core import cli, codes, outcomes
 from spark.core.catalogue_runner import RunPolicy
 from spark.core.operation import PROJECT_DEST, resolves_inside, takes_many
-from spark.core.project_lock import write_running
 from spark.core.stage_progress import progress_rows
 from spark.core.host_words import on_page
 from spark.flow.list_projects import existing_projects, named_values
@@ -31,10 +30,11 @@ from spark.core.result import Finding, NextStep
 from spark.records import board_records, project_view, store
 from spark.records.spark_app import TABLE
 
-from spark_mcp.hints import hints_of
+from spark_mcp import policy as platform_policy
 
-#: The `--web` page's call key (P1727): the key of the question that the person pressed Yes to.
-YES_TO_KEY = "yes_to"
+#: The `--web` page's call key, the platform's (swap 59): the key of the question that the person pressed Yes to (P1727), or the
+#: pressed tool's own name, which `spark_calls.result_of` takes as the press itself (swap 58).
+YES_TO_KEY = platform_policy.YES_TO_KEY
 #: The program that the page's relayed yes names.
 PAGE_PROGRAM = "the spark page"
 #: The argument the server sets itself on the Operations that an App draws: the picture, which only the App reads. It is
@@ -346,9 +346,17 @@ class WebRunPolicy(OneProjectRunPolicy):
     page's words and step lines (`for_host`), the person's Yes on the page (`replies_of`), the field words and choices of the listing, and the
     start's write slot. One project per start, so a page holds no path."""
 
-    def __init__(self, project, *args, slot=None, served=(), **kwargs):
+    def __init__(self, project, *args, slot, served=(), **kwargs):
         super().__init__(project, *args, **kwargs)
-        self.slot, self.served = slot, tuple(served)  # `served`: the names of the Operations this start lists
+        self.served = tuple(served)  # the names of the Operations this start lists
+        # the platform's page rules (swap 59) hold the checks that every app's page shares: no path, a default's too, outside the project,
+        # and the start's one write slot. Spark fills its project places itself, so the platform fills none.
+        self.shared = platform_policy.WebRunPolicy(self.project, fills=(), privacy_for=self.privacy_for)
+        self.shared.slot = slot
+
+    @property
+    def slot(self):
+        return self.shared.slot
 
     def tool_meta(self, operation, effects):
         """The effects, the project's name and, when the Operation fills a path beyond its project places (flash-image's `files` and `output`), each
@@ -523,6 +531,5 @@ class WebRunPolicy(OneProjectRunPolicy):
         refusal = super().why_not(operation, given, effects, yes)
         if refusal is not None:
             return refusal
-        if self.slot is not None and not hints_of(effects)["readOnlyHint"] and not self.slot.take():  # a read, a preview and a dry run need no slot
-            return Finding.of(outcomes.COULD_NOT_RUN, None, codes.WRITE_RUNNING, str(write_running(operation.name)))
-        return None
+        # a read, a preview and a dry run need no slot. On `--web` the press is the person's yes (P1686), so the platform asks for none.
+        return self.shared.why_not(operation, given, effects, yes=True)
