@@ -6,44 +6,22 @@ its CLI. `reading_of` reads the flow once as a FlowReading, which `show` prints 
 requests (P829) read the same phases.
 """
 
-import datetime
-from pathlib import Path
-
-from spark.flow import deploy_reading, flow_codes, page_words, phase_steps
-from spark.flow.fingerprint import FILES, fingerprint_of
-from spark.flow.flow_reading import FlowReading
-from spark.flow.guide import guide_of
-from spark.flow.offer_steps import needs_instead
-from spark.flow.published_page import PublishedPageStore
-from spark.flow.wired_board import read_wired, with_wired
+from spark.flow import flow_codes, page_words
 from spark.flow.flow_codes import picked_sentence
-from spark.flow.page_words import page_says
-from spark.flow.parts_reader import PartsReader, pick_need
-from spark.flow.phase_readers import (MARKS, BreadboardReader, BuildReader, DeployReader, FirmwareReader, IdeaReader, NeedsReader,
-                                       RequirementsReader, SimulateReader)
+from spark.flow.flow_reading import (GUIDE_LINE, READERS, guide_now_line, joins_now_line, now_tag, privacy_for,
+                                     reading_of)
+from spark.flow.offer_steps import needs_instead
+from spark.flow.parts_reader import pick_need
+from spark.flow.phase_readers import MARKS
 from spark.firmware.project_secrets import ProjectSecrets
-from spark.records import store
-from spark.records.brief import Brief
-from spark.records import spark_store
 from spark.records.spark_app import TABLE
 from spark.core.operation import COMMON_ARGUMENTS, READS, Operation
 from spark.core.privacy import is_open_placeholder
 from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
-from spark.core.renderers import copy_line
-from spark.core.result import Finding, NextStep, OperationResult
+from spark.core.result import Finding, OperationResult
 from spark.core.text_guards import printable
-from spark.core.zone_time import stamp
 
 # --- MVP ---
-#: The readers of the nine phases, in the order of `flow_codes.PHASES`.
-READERS = (IdeaReader(), NeedsReader(), PartsReader(), RequirementsReader(), BuildReader(), BreadboardReader(),
-           FirmwareReader(), SimulateReader(), DeployReader())
-#: One line of the guide, after the phases (P1030): its label, as the page writes it, and its items, comma apart.
-GUIDE_LINE = "  %s: %s"
-#: The NOW line's end: the key of the now offer, whose step `next` holds.
-NOW_KEY = " [%s]"
-#: The NOW line's end for a next-only step (P1034): its op, and NEEDS_YOU for a step that needs the person or their yes.
-NOW_STEP, NEEDS_YOU = " [next: %s%s]", ", needs you"
 #: How many offer keys a person's line shows; the rest are counted. The JSON holds them all.
 OFFERS_SHOWN = 5
 #: One need of the parts phase (P1135): its id, then its pick with the tick, its lines and its pick keys (NEED_OFFERS), each
@@ -57,14 +35,6 @@ PHASE_FIX = "read what the phase says in data.phases"
 #: The note of `show` on a secrets file that cannot be read or parsed (P1060 D5): `show` runs, and the mask is off for that
 #: file's values. It names the file, never its text: a parse error's text holds the line, and the line the secret.
 MASK_OFF = "the mask is off for %s: it cannot be read or parsed, so spark cannot mask its values. Repair or remove it"
-
-
-def privacy_for(project, secrets=None):
-    """The Privacy of a run on `project`: its path, the store's and the home folder's masked (P677), and the values of its
-    secrets files as `***` (P1060): `secrets`, else `ProjectSecrets.read`'s. With `secrets=()` it masks the paths only."""
-    if secrets is None:
-        secrets = ProjectSecrets.read(project).values
-    return spark_store.privacy_for(project, secrets)
 
 
 def said_of(items):
@@ -99,36 +69,6 @@ def phase_line(phase):
     return [printable(line) for line in lines]
 
 
-def needs_you(step):
-    """Whether a person reads `step` with NEEDS_YOU: it needs the person's hands or their yes (P1035 review, one rule)."""
-    return bool(step.needs_person or step.needs_yes)
-
-
-def now_tag(now, steps):
-    """The end of the NOW line: the key of its offer, else the op of its first step (P1034), else nothing."""
-    if now["offer"]:
-        return NOW_KEY % now["offer"]
-    return NOW_STEP % (steps[0].op, NEEDS_YOU if needs_you(steps[0]) else "") if steps else ""
-
-
-def joins_now_line(tag):
-    """Whether NOW's design checks text (P1341, `now.design_checks`) joins the NOW line: only with no tag (`now_tag`), so a
-    tag stays last and never reads as the design checks' step. With a tag, `guide_lines` prints the text as its own line."""
-    return not tag
-
-
-def guide_now_line(guide, steps=()):
-    """The NOW line of `guide`, with the key of its offer or the op of its next-only step (`now_tag`), or None when it has
-    no now: `guide_lines`' first line, and the line a kept build ends with when show names no step (P1292). With no tag,
-    the design checks text (P1341, read with `.get`) ends it (`joins_now_line`)."""
-    now = guide["now"]
-    if not now:
-        return None
-    tag = now_tag(now, steps)
-    joined = [now["design_checks"]] if now.get("design_checks") and joins_now_line(tag) else []  # P1341
-    return printable(GUIDE_LINE % (flow_codes.GUIDE_NOW % now["phase"], " ".join([now["says"] + tag] + joined)))
-
-
 def guide_lines(guide, steps=()):
     """The guide as a person reads it in a terminal (P1030): NOW with the key of its offer or the op of its next-only step
     (`now_tag`), the deploy's line to type or why there is none (P1286, `with_command`), the design checks text on a
@@ -155,102 +95,6 @@ def guide_lines(guide, steps=()):
     lines += ["  " + simulation["line"]] if simulation.get("line") else []
     lines += [GUIDE_LINE % (flow_codes.GUIDE_SET_ASIDE, ", ".join(guide["set_aside"]))] if guide["set_aside"] else []
     return [printable(line) for line in lines]
-
-
-def now_steps(project, phases, guide):
-    """The `next` of `show`: the step of the offer the guide's now names (P1030), else the next-only step of the now
-    phase (`phase_steps.steps_of`, P1034). An empty `next` means: read data.guide.now."""
-    key = guide["now"]["offer"] if guide["now"] else None
-    if key:
-        return [offer.step for phase in phases for offer in phase.offers if offer.key == key]
-    return phase_steps.steps_of(project, phases, guide)
-
-
-def without_default_store(step):
-    """`step` with no SPARK_HOME in its env when that names the default store (`store.default_store()`, both sides
-    resolved), and no env at all when nothing else is left (P1286). Only the page's line reads it: `next` keeps P473's env."""
-    env = dict(step.env or {})
-    if "SPARK_HOME" not in env or Path(env["SPARK_HOME"]).resolve() != store.default_store().resolve():
-        return step
-    del env["SPARK_HOME"]
-    return step._replace(env=env or None)
-
-
-def phases_of(project, readers=None, deploy=None, board=None):
-    """The Phases of `project`, one per reader in the readers' order: the one source of the phases, for `show`, the page
-    (P827) and a request (P829), which needs no guide. `readers` are the PhaseReaders a test swaps (None: `READERS`).
-    The deploy phase is read from `deploy`, the run's DeployState (P1043; None: read here, once), and the phases are said
-    as the WiredBoard `board` says them (P1044, `wired_board.with_wired`; None: read here from the sheet and the deploy)."""
-    readers = readers or READERS
-    deploy = deploy if deploy is not None else deploy_reading.read_deploy(project)
-    readers = [DeployReader(deploy) if isinstance(reader, DeployReader) else reader for reader in readers]
-    board = board if board is not None else read_wired(project, deploy)
-    phases = [reader.answer(project) for reader in readers]
-    return with_wired(project, phases, board)
-
-
-def flow_and_guide(project, readers=None, deploy=None):
-    """(the Phases of `project`, its guide, `guide.guide_of`): `show` and the page compute the guide once (P1030). The
-    deploy's state is read once too (`deploy`, else here), and the deploy phase and the guide both take it (P1043), and so
-    is the WiredBoard (P1044)."""
-    deploy = deploy if deploy is not None else deploy_reading.read_deploy(project)
-    board = read_wired(project, deploy)  # once: the phases and data.guide.wired agree (P1044)
-    phases = phases_of(project, readers, deploy, board)
-    return phases, guide_of(project, phases, deploy=deploy, board=board)
-
-
-def stamp_of(project):
-    """`{"newest": time}`: the newest change time of the fingerprint's files in `project`, in the machine's zone
-    (`zone_time.stamp`), or None when none is there. Python writes it, so the page stays the same bytes for the same flow
-    (P829); the page carries it as data-written."""
-    times = [path.stat().st_mtime for path in (Path(project) / name for name in FILES) if path.is_file()]
-    return {"newest": stamp(datetime.datetime.fromtimestamp(max(times))) if times else None}
-
-
-def goal_of(project):
-    """The brief's goal as `Brief.read` reads it (the reader of the idea phase), or None for none, a blank one or an unreadable brief (P1257)."""
-    brief, _ = Brief.read(project)  # a second read, kept: the idea phase's reading holds the goal only inside its sentence, so reading_of has no goal to take
-    return brief.goal if brief.has_goal else None
-
-
-def with_perfboard_command(guide, project, table=TABLE):
-    """`guide` with `command` on its Perfboard station when it holds a step (P1770): the line a person types for it, as `with_command`'s."""
-    board = guide.get("perfboard")
-    step = board.get("step") if board else None
-    if not step:
-        return guide
-    given = NextStep(step["op"], step["argv"], step["why"], tuple(step["effects"]), step["needs_yes"], step.get("needs_person"), step.get("env"))
-    return dict(guide, perfboard=dict(board, command=copy_line(without_default_store(given), Path.home(), privacy_for(project), table)))
-
-
-def with_command(guide, steps, project, table=TABLE):
-    """`guide` with `command` and `no_command` on its now (P1286): for the deploy, `command` is the line a person types for
-    its step (`renderers.copy_line` of `steps[0]` without the default store's env, in the page's privacy), and when there
-    is none `no_command` is NO_LINE_TO_TYPE_SAYS; every other now gets both null. Every now also gets `heading` (the NOW box's head, as the page writes it), `heading_on_page` (the same with no actor) and `says_on_page` (the sentence in the words of the `--web` page, `page_words.page_says`; none for a sentence with no row; P1733), and `button_says`: its sentence for a screen that draws the step's button
-    (`flow_codes.NOW_BUTTON`), or None for a sentence that has none (P1732). `table` is the ScriptTable a test swaps (`TABLE._replace(folder=...)`)."""
-    guide = with_perfboard_command(guide, project, table)
-    now = guide["now"]
-    if not now:
-        return guide
-    deploy = now["phase"] == flow_codes.DEPLOY
-    command = copy_line(without_default_store(steps[0]), Path.home(), privacy_for(project), table) if deploy and steps else None
-    no_command = flow_codes.NO_LINE_TO_TYPE_SAYS if deploy and command is None else None
-    page_sentence = page_words.next_free_step_says(now["says"], steps, project) or page_says(now["says"])
-    page = {"says_on_page": page_sentence} if page_sentence else {}  # no row: the page keeps `says`
-    return dict(guide, now=dict(now, command=command, no_command=no_command, button_says=flow_codes.NOW_BUTTON.get(now["says"]), heading=flow_codes.NOW_BY % (now["phase"], flow_codes.NOW_BY_JOIN.join(now["by"])),
-                                heading_on_page=flow_codes.GUIDE_NOW % now["phase"], **page))
-
-
-def reading_of(project, readers=None, table=TABLE):
-    """The FlowReading of `project`, the flow read once (P1060): its folder's name, the phases and the guide
-    (`flow_and_guide`) with the deploy's line to type (`with_command`, P1286), the fingerprint, the deploy, the stamp, the
-    Artifact the page is published as and the now's steps (`now_steps`). `show` prints it and the page draws it. `readers`
-    are the PhaseReaders a test swaps (None: `READERS`), `table` the ScriptTable."""
-    deploy = deploy_reading.read_deploy(project)  # once: the phase, the guide and data.deploy agree (the review of #1579)
-    phases, guide = flow_and_guide(project, readers, deploy)
-    steps = now_steps(project, phases, guide)
-    return FlowReading(Path(project).resolve().name, phases, with_command(guide, steps, project, table), fingerprint_of(project, phases),
-                       deploy_reading.deploy_data(deploy), stamp_of(project), PublishedPageStore(project).read(), steps, goal_of(project))
 
 
 def read_flow(project, readers=None):

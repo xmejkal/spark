@@ -1,8 +1,8 @@
 """
 The step of each flow offer (P1030, #1510): the core's NextStep that runs it, so the CLI's `next`, the page's request and
 later an MCP tool name the same step. A NextStep holds plain values only, so an event can carry it later (P793). Each op
-is written here as text: importing build_board makes a cycle (build_board imports write_flow_page, which imports
-show_flow, which imports phase_readers). tests/test_flow.py pins each op, argv and effects against its Operation.
+is written here as text: importing build_board makes a cycle (build_board imports page_file, which imports
+flow_reading, which imports phase_readers). tests/test_flow.py pins each op, argv and effects against its Operation.
 """
 
 from spark.core.operation import READS, WRITES

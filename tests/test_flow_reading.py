@@ -1,6 +1,6 @@
 """
-One reading feeds `flow.py show` and the page (P1060, #1558, D22 of the P1038 design): `show_flow.reading_of` reads the
-flow once as a `FlowReading`, `flow.py show --json` prints it, and `write_flow_page.compose_page` draws the page from it
+One reading feeds `flow.py show` and the page (P1060, #1558, D22 of the P1038 design): `flow_reading.reading_of` reads the
+flow once as a `FlowReading`, `flow.py show --json` prints it, and `page_file.compose_page` draws the page from it
 and reads no file. The first tests run both verbs on three projects and find every sentence and time of `show` on the
 page; the PO reads their `-v` output. The others pin the route by construction and `data.artifact`.
 
@@ -32,11 +32,12 @@ from test_flow import FlowTest, show, with_needs  # noqa: E402
 from test_flow_page import without_script  # noqa: E402
 from spark.breadboard.tabbed_page import page_title  # noqa: E402
 from spark.core.operation import READS  # noqa: E402
-from spark.flow.show_flow import ShowFlow, reading_of  # noqa: E402
+from spark.flow.show_flow import ShowFlow  # noqa: E402
+from spark.flow.flow_reading import reading_of  # noqa: E402
 
 #: A board log in the real layout (P1043), for the deploy of the button-light fixture (A16).
 BOARD_LOG = ROOT / "tests" / "data" / "board_log" / "2026-11-23T14-09-49.log"
-WRITE_FLOW_PAGE = ROOT / "scripts" / "spark" / "flow" / "write_flow_page.py"
+PAGE_FILE = ROOT / "scripts" / "spark" / "flow" / "page_file.py"
 #: The keys whose leaves the page does not show (the design's exemptions): the fingerprint is the page's data-fingerprint,
 #: its first 12 hex digits only, the Artifact's id is no fact of the project, and the NOW sentence for a screen that draws the step's button
 #: (P1732) is the page's own script's: it says `flow_codes.NOW_BUTTON`, the table that `button_says` reads. The NOW sentence in the words of
@@ -139,12 +140,12 @@ class FromShowToThePageTest(FlowTest):
 
 
 class ByConstructionTest(unittest.TestCase):
-    """D22 by construction: `compose_page` takes the reading and the parts only and reads no file, `write_flow_page`
+    """D22 by construction: `compose_page` takes the reading and the parts only and reads no file, `page_file`
     imports none of the flow's readers, and the reading holds no Path object. Its `steps` (P1286) hold whole paths as
     strings in their argv, for show's `next`: `compose_page` never reads them, so no path reaches the page from them."""
 
     def tree(self):
-        return ast.parse(WRITE_FLOW_PAGE.read_text(encoding="utf-8"))
+        return ast.parse(PAGE_FILE.read_text(encoding="utf-8"))
 
     def test_compose_page_takes_the_reading_and_the_parts_and_calls_no_file(self):
         compose = next(node for node in ast.walk(self.tree()) if isinstance(node, ast.FunctionDef) and node.name == "compose_page")
@@ -153,9 +154,12 @@ class ByConstructionTest(unittest.TestCase):
                   for call in ast.walk(compose) if isinstance(call, ast.Call)}
         self.assertEqual(called & FILE_CALLS, set())
 
-    def test_write_flow_page_imports_none_of_the_flow_s_readers(self):
-        imported = {alias.name for node in ast.walk(self.tree()) if isinstance(node, ast.ImportFrom) for alias in node.names}
-        self.assertEqual(imported & {"flow_and_guide", "phases_of", "fingerprint_of"}, set())
+    def test_page_file_and_write_flow_page_import_none_of_the_flow_s_readers(self):
+        for source in (PAGE_FILE, PAGE_FILE.with_name("write_flow_page.py")):
+            with self.subTest(source=source.name):
+                imported = {alias.name for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))) if isinstance(node, ast.ImportFrom)
+                            for alias in node.names}
+                self.assertEqual(imported & {"flow_and_guide", "phases_of", "fingerprint_of"}, set())
 
     def test_compose_page_never_reads_the_reading_s_steps(self):
         # the review (lens L1): the guard below runs on a project with no steps, so this one pins that the page never reads them

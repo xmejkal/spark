@@ -1,7 +1,8 @@
 """
 One run of one scenario in a project's sim/ (moved from run_scenario.py, P685): the checks that cost nothing, the image,
 wokwi-cli and the log. `firmware_scenario.RunScenario` is its Operation and run_scenario.py its CLI (P1078). The log's words and
-their reader are in scenario_steps.py.
+their reader are in scenario_steps.py. It also holds what names a run before it starts: the project's scenarios (`scenario_names`) and the
+step of the paid run (`paid_run_step`, op `run-scenario`), so the flow reads them with no import of the Operation (#2670).
 """
 
 import datetime
@@ -17,12 +18,14 @@ from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
 from spark.core.result import Refusal
 from spark.core.text_guards import ValueMessageError, flat_line
 from spark.firmware import image_builder, sim_project
+from spark.core.operation import READS, RUNS, WRITES
+from spark.core.result import NextStep
 from spark.firmware.firmware_codes import (BOARD_NOT_STARTED, BOARD_SILENT, FIRMWARE_LINE_BAD, NEVER_READY, NO_MAIN_PY,
                                            NO_SIM_PROJECT, NO_TOKEN, RUN_INPUT_UNUSABLE, SIMULATOR_CANNOT_START,
                                            SIMULATOR_HUNG, SIMULATOR_LOST, STEP_FAILED, STEP_TIMEOUT, TOOL_MISSING,
                                            UNKNOWN_COMPONENT_ID)
 from spark.firmware.scenario_steps import FILE_LINE, IMAGE_LINE, NO_MAIN, PASSED, READY, READY_STEP, ScenarioSteps, printed_text
-from spark.records import tool_finder
+from spark.records import store, tool_finder
 
 
 #: wokwi-cli's line when a wait-serial step matched (0.27.1): the proof that the ready text arrived.
@@ -41,6 +44,26 @@ NOT_CHECKED_DIAGRAM = "not checked: the scenario's component ids, because %s"
 DRY_RUN_DONE = "dry run: no run started and nothing written. wokwi-cli and its token were not looked at."
 #: How long wokwi-cli may take beyond the simulated time: connecting, sending the image.
 STARTUP_ALLOWANCE_S = 120
+
+
+#: The op of a run, by name: `RunScenario.name` is this.
+RUN_SCENARIO = "run-scenario"
+#: Where the conversation writes a project's scenarios (P1034).
+SCENARIOS, SCENARIO_GLOB = Path("sim") / "scenarios", "*.scenario.yaml"
+
+
+def scenario_names(project):
+    """The scenarios of `project`, each as its path in the project, sorted."""
+    folder = Path(project)
+    return sorted(path.relative_to(folder).as_posix() for path in (folder / SCENARIOS).glob(SCENARIO_GLOB))
+
+
+def paid_run_step(project, scenario, why, extra=()):
+    """The step that runs `scenario` in Wokwi: op run-scenario, the project made absolute (`next_steps.whole`'s rule), then
+    `extra`, the run's own flags. It spends Wokwi CI minutes, so the person runs it in their own terminal: it needs the
+    person, and carries the store (`store.read_given_env`)."""
+    return NextStep(RUN_SCENARIO, [str(scenario), "--project", str(Path(project).absolute())] + list(extra), why,
+                    (READS, RUNS, WRITES), False, True, store.read_given_env())
 
 
 def with_ready_wait(scenario):

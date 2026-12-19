@@ -1,7 +1,7 @@
 """
 The NOW sentence in the words of the `--web` page (P1733, #2467). The guide's sentences name a chat and a terminal, and the page has
 buttons and neither. `NOW_ON_PAGE` holds the page's sentence for each, keyed by the chat sentence's own template (its `%s` and `%d`
-stay, in the same order), and `page_says` finds the row of a sentence that was filled in. `show_flow.with_command` puts the result in the
+stay, in the same order), and `page_says` finds the row of a sentence that was filled in. `flow_reading.with_command` puts the result in the
 now as `says_on_page`; a host that is a page puts it in the place of `says` (`core/host_words`). The page holds no sentence of its own.
 The flow area keeps three tables of the NOW sentence's words, by who reads them: `flow_codes.NOW_BUTTON` (the published page's button),
 `next_words.NOW_WITH_TELL` (NEXT over a tell, in Claude Code) and `NOW_ON_PAGE` (the `--web` page). `STEP_LABEL` is the label of a step's button there.

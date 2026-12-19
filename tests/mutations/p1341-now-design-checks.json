@@ -26,8 +26,8 @@
  {
   "file": "scripts/spark/flow/checks_reading.py",
   "name": "P1341: NOW's text reads check-firmware's record (test_checks_reading.TheDesignNowLineTest.test_a_current_record_is_no_text_unless_it_found_problems_or_could_not_look)",
-  "find": "    check = read_check(project, CheckDesign.name)\n    if built and check.state",
-  "replace": "    check = read_check(project, CheckFirmware.name)\n    if built and check.state"
+  "find": "    check = read_check(project, DESIGN_CHECK)\n    if built and check.state",
+  "replace": "    check = read_check(project, FIRMWARE_CHECK)\n    if built and check.state"
  },
  {
   "file": "scripts/spark/flow/guide.py",
@@ -54,7 +54,7 @@
   "replace": "NOWS_WITH_DESIGN_CHECKS = (flow_codes.FIRMWARE,)"
  },
  {
-  "file": "scripts/spark/flow/show_flow.py",
+  "file": "scripts/spark/flow/flow_reading.py",
   "name": "P1341: the NOW line drops the text (test_flow.TheNowSaysTheDesignChecksTest.test_on_a_firmware_now_with_no_tag_the_now_line_ends_with_the_text_and_no_line_repeats_it)",
   "find": "\" \".join([now[\"says\"] + tag] + joined)",
   "replace": "now[\"says\"] + tag"
@@ -66,7 +66,7 @@
   "replace": ""
  },
  {
-  "file": "scripts/spark/flow/show_flow.py",
+  "file": "scripts/spark/flow/flow_reading.py",
   "name": "P1341: the text joins a tagged NOW line (test_flow.TheNowSaysTheDesignChecksTest.test_on_a_tagged_now_the_tag_stays_last_and_the_text_is_its_own_line_under_now)",
   "find": "    return not tag\n",
   "replace": "    return True\n"

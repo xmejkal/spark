@@ -1082,7 +1082,7 @@ class ThePicksTest(unittest.TestCase):
     def next_line(self):
         """The next: line a pick that wrote ends with (P1141): the flow's parts step for the needs it leaves open."""
         from spark.flow.now_follow_up import FlowFollowUp
-        from spark.flow.show_flow import flow_and_guide, now_steps
+        from spark.flow.flow_reading import flow_and_guide, now_steps
         step = now_steps(self.project, *flow_and_guide(self.project))[0]
         self.assertTrue(step.op == "pick" and all(pair.endswith("=<part>") for pair in step.argv[2:]), step)
         return FlowFollowUp().line(step)

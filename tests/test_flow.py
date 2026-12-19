@@ -51,7 +51,8 @@ from spark.bench import board_log  # noqa: E402
 from spark.flow.deploy_reading import DeployState  # noqa: E402
 from spark.flow.guide import NO_IMAGE_FACT, ImageFact, chat_offer_of, guide_of, job_offer, names_at, requirements_now  # noqa: E402
 from spark.flow.guide import stations_of, who_and_sentence, with_after_stale, with_start_not_seen, with_steps, with_words  # noqa: E402
-from spark.flow.show_flow import ShowFlow, flow_and_guide, need_lines, read_flow, with_command  # noqa: E402
+from spark.flow.show_flow import ShowFlow, need_lines, read_flow  # noqa: E402
+from spark.flow.flow_reading import flow_and_guide, with_command  # noqa: E402
 from spark.flow.fingerprint import fingerprint_of  # noqa: E402
 from spark.flow.pick_notes import own_part_of, pick_notes  # noqa: E402
 from spark.core.cli import run_operation  # noqa: E402
@@ -63,7 +64,7 @@ from spark.design.write_requirements import WriteRequirements  # noqa: E402
 from spark.firmware.free_path import LOOK_WHY  # noqa: E402
 from spark.flow.flow_codes import SCENARIO_FIRST_WHY, SCENARIO_WHY, SIM_FILES_NOW, STALE  # noqa: E402
 from spark.flow.flow_codes import LINE_TO_TYPE_LABEL, NO_LINE_TO_TYPE_SAYS  # noqa: E402
-from spark.flow.write_flow_page import write_page  # noqa: E402
+from spark.flow.page_file import write_page  # noqa: E402
 from spark.records.check_record import CheckRecordStore  # noqa: E402
 from spark.flow.flow_codes import WIRED_BUILD_MESSAGE, WIRED_SHEET_MESSAGE, WIRED_STEP_MESSAGE  # noqa: E402
 from spark.flow.wired_board import day_of  # noqa: E402
@@ -387,6 +388,14 @@ class ThePhasesTest(FlowTest):
         said, _ = show(a_built_project_with_a_sheet_from({"board": "x", "parts": []}))
         self.assertEqual((statuses(said)["build"], statuses(said)["breadboard"]), ("ok", "stale"))
 
+    def test_a_stale_sheet_says_its_sentence_as_the_literal(self):
+        sentence = "breadboard.md is from other requirements than requirements.json"
+        changed = a_built_project()
+        (changed / "requirements.json").write_text(json.dumps({"board": "xiao-esp32-c6-fresh", "parts": ["tactile-button"]}))
+        for project in (changed, a_built_project_with_a_sheet_from({"board": "x", "parts": []})):  # the stale build's way, and the stale sheet's
+            with self.subTest(project=project):
+                self.assertEqual(says(show(project)[0], "breadboard"), [sentence])
+
     def test_the_same_requirements_written_again_in_other_bytes_make_the_build_and_its_sheet_stale(self):
         project = a_built_project()
         written = json.loads((project / "requirements.json").read_text())
@@ -547,7 +556,7 @@ class ThePhasesTest(FlowTest):
 
     def test_an_image_that_is_not_there_says_two_sentences_and_the_page_holds_no_placeholder(self):
         # P979: str(missing) was the library's sentence, with <store>, <project> and a script path
-        from spark.flow.write_flow_page import FlowPageStore, write_page
+        from spark.flow.page_file import FlowPageStore, write_page
         project = a_built_project()
         (project / "sim").mkdir()
         (project / "sim" / "wokwi.toml").write_text('[wokwi]\nversion = 1\nfirmware = "image.bin"\n')
@@ -1358,7 +1367,7 @@ class TheGuideTest(FlowTest):
         self.assertIn("--surface perfboard", held[0])
 
     def test_the_perfboard_station_s_step_gives_the_line_to_type_when_it_has_no_env(self):
-        from spark.flow.show_flow import with_perfboard_command
+        from spark.flow.flow_reading import with_perfboard_command
         scripts = self.user_home / "scripts"
         scripts.mkdir()
         (scripts / "layout.py").write_text("")
@@ -2860,7 +2869,7 @@ class TheOfferStepTest(FlowTest):
         self.assertEqual((offers(said, "parts"), said["data"]["guide"]["now"]["offer"]), (["pick:soil:x-many"], "pick:soil:x-many"))
 
     def test_a_breadboard_now_names_no_offer_and_its_page_line_carries_no_key(self):
-        from spark.flow.write_flow_page import FlowPageStore, write_page
+        from spark.flow.page_file import FlowPageStore, write_page
         project = a_built_project()
         (project / "breadboard.md").unlink()
         said = show(project)[0]
@@ -2910,7 +2919,7 @@ class TheOfferStepTest(FlowTest):
         """P1209 (D5): show's text line is "  " + data.guide.simulation.line, and the page's guide section holds the same text."""
         from spark.firmware.firmware_check import INPUTS
         from spark.firmware.project_secrets import is_secret_path
-        from spark.flow.write_flow_page import FlowPageStore, write_page
+        from spark.flow.page_file import FlowPageStore, write_page
         from spark.records.check_record import CheckRecordStore
         project = a_firmware(a_project_built_with_no_simulation())
         CheckRecordStore(project, "check-firmware", leave_out=is_secret_path).save(
@@ -3349,7 +3358,7 @@ class TheNextOnlyStepTest(FlowTest):
 
     def test_no_next_only_op_is_one_the_page_runs(self):
         from spark.flow.run_request import STEP_OPERATIONS
-        from spark.flow.write_flow_page import FlowPageStore, write_page
+        from spark.flow.page_file import FlowPageStore, write_page
         simulate, deploy = a_simulate_now(a_built_project(), "a.scenario.yaml"), a_run(an_image(a_firmware(a_built_project())), "passed")
         ops = {step["op"] for project in (simulate, deploy) for step in show(project)[0]["next"]}
         self.assertEqual(ops, {"check-design", "check-firmware", "run-scenario", "look"})
@@ -3417,7 +3426,7 @@ class TheFollowUpTest(FlowTest):
     def test_a_pick_ends_with_the_flow_s_next_pick_in_its_json_and_its_text(self):
         import parts
         from spark.flow.now_follow_up import FlowFollowUp
-        from spark.flow.show_flow import NEEDS_YOU, flow_and_guide, now_steps
+        from spark.flow.flow_reading import NEEDS_YOU, flow_and_guide, now_steps
         project = self.open_needs("soil", "wet")
         lines, code = run_main(parts.main, ["--pick", str(project), "soil=x-many", "--json"])
         said = json.loads(lines[0])
@@ -3435,7 +3444,7 @@ class TheFollowUpTest(FlowTest):
         # P1141, the PO's P829 walk: the first pick (board) left two needs open and printed no next: line
         import parts
         from spark.flow.now_follow_up import FlowFollowUp
-        from spark.flow.show_flow import NEEDS_YOU, flow_and_guide, now_steps
+        from spark.flow.flow_reading import NEEDS_YOU, flow_and_guide, now_steps
         project = self.open_needs("board", "button", "light")
         lines, code = run_main(parts.main, ["--pick", str(project), "board=x-many", "--json"])
         said = json.loads(lines[0])
@@ -3453,7 +3462,7 @@ class TheFollowUpTest(FlowTest):
         import parts
         from spark.core.renderers import step_command
         from spark.core.shell_line import copyable
-        from spark.flow.show_flow import flow_and_guide, now_steps
+        from spark.flow.flow_reading import flow_and_guide, now_steps
         project = self.open_needs("board", "button", "light")
         lines, code = run_main(parts.main, ["--pick", str(project), "board=x-many"])
         steps = now_steps(project, *flow_and_guide(project))
@@ -3582,7 +3591,7 @@ class TheFollowUpTest(FlowTest):
         # round 2, amendment D: the brief step has needs_yes and no needs_person, and its op is its script's name
         from spark.flow.now_follow_up import FlowFollowUp
         from spark.flow.phase_steps import ANSWERS_PLACEHOLDER, brief_step
-        from spark.flow.show_flow import NEEDS_YOU
+        from spark.flow.flow_reading import NEEDS_YOU
         project = Path(tempfile.mkdtemp()) / "plant-alarm"
         step = brief_step(project)
         self.assertEqual((step.needs_yes, step.needs_person), (True, None))
@@ -3671,7 +3680,7 @@ class TheClosingLineTest(FlowTest):
 
     def test_guide_now_line_is_the_first_line_show_prints(self):
         # the review (lens 3): a second source, the CLI's printed line, not guide_lines, which calls guide_now_line
-        from spark.flow.show_flow import guide_now_line, now_steps
+        from spark.flow.flow_reading import guide_now_line, now_steps
         for project in (a_built_project(), an_image(a_firmware(a_built_project()))):
             with self.subTest(project=project.parent.name):
                 phases, guide = flow_and_guide(project)
@@ -3822,7 +3831,7 @@ class ThePageRefreshTest(FlowTest):
     def test_a_pick_writes_the_page_again_and_says_so_in_its_text_and_its_note(self):
         import parts
         from spark.flow.now_follow_up import REFRESHED
-        from spark.flow.write_flow_page import FlowPageStore, write_page
+        from spark.flow.page_file import FlowPageStore, write_page
         project = self.with_page()
         lines, code = run_main(parts.main, ["--pick", str(project), "soil=x-many", "--json"])
         said = json.loads(lines[0])
@@ -3853,7 +3862,7 @@ class ThePageRefreshTest(FlowTest):
         # project stands, with its note; the dry run writes nothing
         import parts
         from spark.flow.now_follow_up import REFRESHED
-        from spark.flow.write_flow_page import FlowPageStore, write_page
+        from spark.flow.page_file import FlowPageStore, write_page
         project = self.with_page()
         lines, code = run_main(parts.main, ["--pick", str(project), "soil=x-many", "--dry-run", "--json"])
         self.assertEqual((project / "page.html").read_text(encoding="utf-8"), "an old page")
@@ -3873,7 +3882,7 @@ class ThePageRefreshTest(FlowTest):
         # stands. The build's --json is a flat line with no notes, so its text run holds the refresh's line
         import check_spine
         from spark.flow.now_follow_up import REFRESHED
-        from spark.flow.write_flow_page import FlowPageStore, write_page
+        from spark.flow.page_file import FlowPageStore, write_page
         for as_json in (["--json"], []):
             with self.subTest(as_json=as_json):
                 project = a_firmware(a_built_project())
@@ -4009,7 +4018,7 @@ class ThePageRefreshTest(FlowTest):
 
     def test_the_page_store_writes_a_whole_page_or_none(self):
         # round 2, amendment B: a write that fails halfway leaves the old page whole, as store.write_file does
-        from spark.flow.write_flow_page import FlowPageStore
+        from spark.flow.page_file import FlowPageStore
         project = self.with_page()
         with self.assertRaises(UnicodeEncodeError):
             FlowPageStore().write(project, "page.html", "a page \ud800")
@@ -4245,7 +4254,7 @@ class TheDeployReaderTest(FlowTest):
     def test_a_log_that_lands_between_the_reads_of_one_run_changes_nothing_of_it(self):
         # the review of #1579: the phase, the guide and data.deploy take one DeployState, read once per run
         from spark.flow.phase_readers import IdeaReader
-        from spark.flow.show_flow import READERS
+        from spark.flow.flow_reading import READERS
 
         class Lander(IdeaReader):
             PHASE = "lander"
@@ -5004,7 +5013,7 @@ class TheNextWordsOnThePageTest(FlowTest):
     """P1290: over a tell the page's NEXT says the situation, and `show` and its JSON keep the guide's whole sentence."""
 
     def test_the_two_jobs_keep_their_whole_sentence_in_show_and_say_the_short_one_on_the_page(self):
-        from spark.flow.write_flow_page import FlowPageStore, write_page
+        from spark.flow.page_file import FlowPageStore, write_page
         project = a_project_built_with_no_simulation()
         said = show(project)[0]
         self.assertTrue(said["data"]["guide"]["now"]["says"].startswith("Two jobs, in any order: wire the breadboard (9 steps, power off), and ask Claude to write the firmware."))
@@ -5016,7 +5025,7 @@ class TheNextWordsOnThePageTest(FlowTest):
         self.assertNotIn("and ask Claude to write the firmware", page)
 
     def test_the_simulation_keeps_its_sentence_in_show_and_says_the_short_one_on_the_page(self):
-        from spark.flow.write_flow_page import FlowPageStore, write_page
+        from spark.flow.page_file import FlowPageStore, write_page
         project = a_simulate_now(a_built_project(), "a.scenario.yaml")
         said = show(project)[0]
         self.assertEqual(said["data"]["guide"]["now"]["says"], FREE_PATH_SAYS)
@@ -5296,7 +5305,7 @@ class TheDefaultStoreEnvTest(unittest.TestCase):
         return NextStep("look", ["--project", "/x"], "why", ["effect"], False, True, env)
 
     def without(self, step):
-        from spark.flow.show_flow import without_default_store
+        from spark.flow.flow_reading import without_default_store
         return without_default_store(step)
 
     def test_an_env_that_names_the_default_store_is_dropped(self):

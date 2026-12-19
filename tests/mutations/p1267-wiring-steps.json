@@ -36,7 +36,7 @@
   "replace": ""
  },
  {
-  "file": "scripts/spark/flow/write_flow_page.py",
+  "file": "scripts/spark/flow/page_file.py",
   "name": "P1267: the page's steps take no holes (test_wiring_holes.ThePageTest.test_right_after_a_build_the_page_says_the_holes_of_the_sheet)",
   "find": "holes.get(step.number) if holes else None",
   "replace": "None"
@@ -54,13 +54,13 @@
   "replace": "for row in rows if row.qty]"
  },
  {
-  "file": "scripts/spark/flow/write_flow_page.py",
+  "file": "scripts/spark/flow/page_file.py",
   "name": "P1267: the page never says that its picture is old (test_wiring_holes.ThePageTest.test_a_picture_older_than_a_kept_move_says_so_and_a_fresh_one_does_not)",
   "find": "return flow_codes.PICTURE_IS_OLD if moved and max(moved) - drawn > PICTURE_GRACE_SECONDS else None",
   "replace": "return None"
  },
  {
-  "file": "scripts/spark/flow/write_flow_page.py",
+  "file": "scripts/spark/flow/page_file.py",
   "name": "P1267: a picture from a build of this moment is called old (test_wiring_holes.ThePageTest.test_a_picture_older_than_a_kept_move_says_so_and_a_fresh_one_does_not)",
   "find": "max(moved) - drawn > PICTURE_GRACE_SECONDS",
   "replace": "max(moved) - drawn > -PICTURE_GRACE_SECONDS"

@@ -23,7 +23,7 @@ from spark.flow.fingerprint import SHORT, fingerprint_of
 from spark.flow.no_model import NO_MODEL_CODES, stops_only_for_no_model
 from spark.flow.parts_reader import pick_need
 from spark.flow.phase_readers import MARKS
-from spark.flow.show_flow import phases_of, privacy_for
+from spark.flow.flow_reading import phases_of, privacy_for
 from spark.firmware.project_secrets import ProjectSecrets
 
 # --- MVP ---

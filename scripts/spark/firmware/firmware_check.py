@@ -11,11 +11,11 @@ from pathlib import Path
 
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, RUNS, WRITES, Operation
 from spark.core.outcomes import COULD_NOT_RUN, NONE_RECORDED, NOT_CHECKED, OK, PROBLEMS, RECORDED
-from spark.core.result import Finding, NextStep, OperationResult
+from spark.core.result import Finding, OperationResult
 from spark.core.text_guards import printable
 from spark.core.zone_time import stamp
 from spark.firmware import firmware_codes
-from spark.firmware.free_path import step_after_check
+from spark.firmware.free_path import FIRMWARE_CHECK, step_after_check
 from spark.firmware.import_probe import IMPORT_TIMEOUT_S, IMPORTED, look
 from spark.firmware.own_tests import OWN_TESTS_TIMEOUT_S, TESTS_FOLDER, UnittestReader
 from spark.firmware.pin_map_uses import PIN_MAP_PATH, PinMapUses, no_map_sentence
@@ -82,12 +82,6 @@ tests/ folder is `data.tests.state` `none-recorded`, said once (no note). A test
 and never the wiring.""" % (IMPORT_TIMEOUT_S, OWN_TESTS_TIMEOUT_S)
 
 
-def check_step(project, why):
-    """The step that runs the free checks on the whole project (P1270): op check-firmware, the project made absolute, reads,
-    runs and writes the check record. Claude runs it, so it needs no person and no yes. `why` is the flow's reason."""
-    return NextStep(CheckFirmware.name, ["--project", str(Path(project).absolute())], why, (READS, RUNS, WRITES), False, False)
-
-
 class CheckFirmware(Operation):
     """
     Operation: the free checks of a project's firmware, the import check, the project's own tests and the pin names, in one
@@ -101,7 +95,7 @@ class CheckFirmware(Operation):
     whether this run wrote it, and a write that failed is a note and a line, never a finding.
     """
 
-    name = "check-firmware"
+    name = FIRMWARE_CHECK
     summary = "Check the firmware for free: its imports, the project's own tests and the pin names against firmware/pins.py, with no sim/ and no board."
     details = DETAILS
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder with firmware/ and tests/ (default: here)"),

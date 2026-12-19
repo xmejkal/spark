@@ -25,10 +25,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import sheet, wiring_steps  # noqa: E402
 from spark.breadboard.breadboard_json_scene import BreadboardJsonScene  # noqa: E402
-from spark.flow import page_sections, write_flow_page  # noqa: E402
+from spark.flow import page_file, page_sections  # noqa: E402
 from spark.core import privacy  # noqa: E402
 from spark.flow.flow_page import FlowPage  # noqa: E402
-from spark.flow.write_flow_page import kept_pictures, kept_wiring, write_kept_page, write_page  # noqa: E402
+from spark.flow.page_file import kept_pictures, kept_wiring, write_kept_page, write_page  # noqa: E402
 import test_breadboard_keep as keep  # noqa: E402
 
 DATA = ROOT / "tests" / "data" / "breadboard"
@@ -133,7 +133,7 @@ class ThePageTest(unittest.TestCase):
         wiring = kept_wiring(self.moved_project())
         page = FlowPage("t", [], None, [], (), wiring)
         mask = privacy.Privacy.of(Path("/nowhere/project"), Path("/nowhere/store"), Path("/nowhere/home"), ("a-secret",))
-        masked = write_flow_page.masked_page(page, mask, mask)
+        masked = page_file.masked_page(page, mask, mask)
         self.assertEqual(masked.wiring.steps, wiring.steps)  # a plain tuple equals the PageStep
         self.assertIn('<dl class="from-to">', page_sections.WiringHtmlSection().text(masked.wiring, False))
 

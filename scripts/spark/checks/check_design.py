@@ -9,6 +9,7 @@ import re
 from pathlib import Path
 
 from spark.checks import check
+from spark.checks.check import WHAT_ON_PAGE
 from spark.checks import check_codes
 from spark.checks.checked_folder import CheckedFolder
 from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation
@@ -17,7 +18,7 @@ from spark.core.renderers import JsonDocument
 from spark.core.result import Finding, OperationResult
 from spark.core.text_guards import plural
 from spark.core.zone_time import stamp
-from spark.firmware.firmware_check import check_step
+from spark.firmware.free_path import DESIGN_CHECK, check_step
 from spark.design import built_circuit, design_codes, loader
 from spark.records.board_records import PROJECT_BOARDS_DIR, REQUIREMENTS_GLOB, REQUIREMENTS_NAME
 from spark.records.check_record import (NOT_KEPT_SENTENCE, CheckRecordStore, answer_not_saved, answer_saved, input_name,
@@ -40,14 +41,6 @@ RULE_ID = re.compile(r"^\[[^\]]*\] ")
 # 2026-12-09. `with_page_words` gives a copy of the answer with each sentence of the screen as an `_on_page` sibling (`core/host_words`):
 # `what_on_page` and `says_on_page` per check, `verdict_on_page` and `counts_on_page` for the run, and the lists that the page draws under a row
 # (`fixes_on_page`, `unmeasured_on_page`). The page holds no sentence, no count and no verdict: it draws these.
-#: The name of each check on the page, by its `check` name, in the order of `check.CHECKS`.
-WHAT_ON_PAGE = {
-    "vendor-truth": "The board definition matches the vendor's own pin header",
-    "buildability": "Holes take their pins, packages hold their values",
-    "the-order": "The fab package orders the parts the schematic specifies",
-    "physics": "The board obeys physics",
-    "rules-vs-netlist": "Your written rules hold in the design that was built",
-}
 #: Why a check did not run, by the input it was not given. A check that lacks several says the first, in the order of its `needs`:
 #: the person fixes that one and runs the checks again.
 SKIPPED_ON_PAGE = {
@@ -320,7 +313,7 @@ class CheckDesign(Operation):
     check record of its project (P1255).
     """
 
-    name = "check-design"
+    name = DESIGN_CHECK
     summary = "Run every deterministic check and answer once."
     details = DETAILS
     arguments = (Argument(("--project",), "project", str,

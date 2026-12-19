@@ -44,8 +44,9 @@ from spark.flow.flow_codes import (BOARD_ONLY_BUILD_EFFECT, WIRED_BUILD_MESSAGE,
                                    WIRED_SHEET_MESSAGE, WIRED_STEP_MESSAGE)
 from spark.flow.flow_page import page_words  # noqa: E402
 from spark.flow.run_request import RunRequest  # noqa: E402
-from spark.flow.show_flow import phases_of, read_flow  # noqa: E402
-from spark.flow.write_flow_page import write_page  # noqa: E402
+from spark.flow.show_flow import read_flow  # noqa: E402
+from spark.flow.flow_reading import phases_of  # noqa: E402
+from spark.flow.page_file import write_page  # noqa: E402
 
 #: The sheet's moment: noon UTC on 22 Nov 2026, 13:00 in Prague.
 SHEET_AT = datetime.datetime(2026, 11, 22, 12, 0, tzinfo=datetime.timezone.utc).timestamp()

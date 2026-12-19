@@ -34,7 +34,8 @@ from spark.core.zone_time import stamp  # noqa: E402
 from spark.firmware import own_tests  # noqa: E402
 from spark.core.renderers import script_path, step_command  # noqa: E402
 from spark.records.spark_app import TABLE  # noqa: E402
-from spark.firmware.firmware_check import CheckFirmware, check_step  # noqa: E402
+from spark.firmware.firmware_check import CheckFirmware  # noqa: E402
+from spark.firmware.free_path import check_step  # noqa: E402
 from spark.records.check_record import CheckRecordStore  # noqa: E402
 from spark.firmware.project_secrets import is_secret_path  # noqa: E402
 from spark.checks.check_design import CheckDesign  # noqa: E402

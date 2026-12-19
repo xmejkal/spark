@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 
 from spark import operation_catalogue  # noqa: E402
-from spark.firmware.firmware_scenario import scenario_names  # noqa: E402
+from spark.firmware.scenario_run import scenario_names  # noqa: E402
 from spark_mcp import calls  # noqa: E402
 
 CATALOGUE = operation_catalogue.CATALOGUE

@@ -1,6 +1,6 @@
 [
  {
-  "file": "scripts/spark/flow/show_flow.py",
+  "file": "scripts/spark/flow/flow_reading.py",
   "name": "P1758: the free path's NOW names no next step (test_flow.ThePageWordsTest.test_the_free_path_names_the_next_step_after_each_passed_one_P1758)",
   "find": "page_words.next_free_step_says(now[\"says\"], steps, project) or ",
   "replace": ""

@@ -6,15 +6,14 @@ after a need was dropped (P1027, slice 2), and a pick for each open need of a pa
 the free checks only while it is out of date (P1270), and the breadboard while a rewire is open (and the build while its sheet is stale, P1413): Claude writes
 firmware/main.py in the chat. A simulate that no run tested names the free step first (`free_steps`, P1738: the checks, the image or the look with --no-simulation) and the paid scenario runs after it. Each step is next-only for `flow.py`: it shows no button for it, and
 `flow.py run-request` never runs a scenario run or a look (the build is the build phase's own offer step). The scenario
-run's step is the firmware's own (`firmware_scenario.paid_run_step`, op `run-scenario`, P1078). The image fact is
+run's step is the firmware's own (`scenario_run.paid_run_step`, op `run-scenario`, P1078). The image fact is
 read once more here (`guide.image_fact`): `guide_of` keeps its own inside, and exposing it costs more than its value. A
 NextStep holds plain values only, so an event can carry it later.
 """
 
-from spark.build.project_init import init_step
-from spark.firmware.firmware_check import check_step
-from spark.firmware.free_path import FREE_DESIGN_WHY, design_step, look_first_step, steps_after_checks
-from spark.firmware.firmware_scenario import paid_run_step, scenario_names
+from spark.build.project_setup import init_step
+from spark.firmware.free_path import FREE_DESIGN_WHY, check_step, design_step, look_first_step, steps_after_checks
+from spark.firmware.scenario_run import paid_run_step, scenario_names
 from spark.flow import checks_reading, flow_codes
 from spark.flow.guide import gives_free_steps, image_fact
 from spark.flow.offer_steps import FREE_CHECK_WHY, picks_step
@@ -28,7 +27,7 @@ REWIRE_WHY = ("breadboard.md lists changes under Changes since. Make them on the
 PIN_NAMES_WHY = ("The pin names changed. Claude runs the free checks: the imports, the own tests and the pin names against "
                  "firmware/pins.py.")
 #: Why each free step is the simulate's first step (P1738): the free path to the look, with no simulation. None of them spends a minute or touches a board.
-#: The scenario a step names while there is none (`firmware_scenario.scenario_names` finds the scenarios).
+#: The scenario a step names while there is none (`scenario_run.scenario_names` finds the scenarios).
 SCENARIO_PLACEHOLDER = "sim/scenarios/<name>.scenario.yaml"
 #: The answers file the brief step names: Claude writes the must lines the person agreed to there, outside any repository.
 ANSWERS_PLACEHOLDER = "<answers.json>"
@@ -37,7 +36,7 @@ PART_PLACEHOLDER = "<part>"
 
 
 def brief_step(project):
-    """The brief step, `init_project.py --answers` (op `init-project`, `project_init.init_step`, P1419): it writes the must
+    """The brief step, `init_project.py --answers` (op `init-project`, `project_setup.init_step`, P1419): it writes the must
     lines the person agreed to into the brief, as one commit when git holds it. The person's yes comes first, and then
     Claude runs it, so it needs no person."""
     return init_step(whole(project), ANSWERS_PLACEHOLDER, flow_codes.BRIEF_WHY, store.read_given_env())
