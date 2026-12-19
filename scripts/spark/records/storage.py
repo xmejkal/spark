@@ -124,12 +124,21 @@ class FileStorage(Storage):
         from spark.records.spark_store import PROJECT_LIST  # spark_store imports store, which this module imports first
         place = store.PLACES[namespace]
         kept = place if key is None else "%s/%s.json" % (place, key)
-        data = (json.dumps(value, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+        text = json.dumps(value, indent=2, ensure_ascii=False) + "\n"
+        path = store.find_file(namespace, key)
         with PROJECT_LIST.locked():
-            was = PROJECT_LIST.read(kept)
-            if was == data:
+            if path.is_symlink():  # the platform's store follows no link: say so, not that the key is not plain
+                raise store.StoreError("%s is a link, which the store does not write through: put the file itself there",
+                                       path, code=records_codes.FILE_REFUSED)
+            if self._read_text(namespace, key) == text:  # a folder or a FIFO in its place is refused here, never read
+                PROJECT_LIST.folder(*kept.split("/")[:-1])  # the 0700 folders and the git refusal, as a write
+                try:
+                    path.chmod(0o600)
+                except OSError as cannot:
+                    raise store.StoreError("%s cannot be made private (%s): fix it by hand", path, cannot,
+                                           code=records_codes.FILE_REFUSED)
                 return False
-            PROJECT_LIST.write(kept, data)
+            PROJECT_LIST.write(kept, text.encode("utf-8"))
         return True
 
     def _keys(self, namespace):

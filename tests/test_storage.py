@@ -404,7 +404,44 @@ class FileStorageOnThePlatformTest(ScratchStoreCase):
         source = Path(storage.__file__).read_text(encoding="utf-8")
         tree = next(node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.ClassDef) and node.name == "FileStorage")
         called = {ast.get_source_segment(source, node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)}
-        self.assertEqual(({"PROJECT_LIST.write", "PROJECT_LIST.read"} <= called, "store.write_json" in called), (True, False))
+        self.assertEqual(("PROJECT_LIST.write" in called, "store.write_json" in called), (True, False))
+
+    def test_a_fifo_in_a_record_s_place_is_refused_on_put_and_never_read(self):
+        path = store.find_file("boards", "a0-b1")
+        path.parent.mkdir(parents=True)
+        os.mkfifo(path)
+        said = []
+
+        def put():
+            try:
+                storage.FileStorage().put("boards", "a0-b1", {})
+            except store.StoreError as refused:
+                said.append(refused.code)
+        runner = threading.Thread(target=put, daemon=True)
+        runner.start()
+        runner.join(5)
+        if runner.is_alive():  # let a waiting read go, so the thread ends
+            os.close(os.open(path, os.O_WRONLY | os.O_NONBLOCK))
+            runner.join(5)
+        self.assertEqual(said, ["file_refused"])
+
+    def test_an_unchanged_put_makes_a_loose_file_and_folder_private_again(self):
+        storage.FileStorage().put("boards", "a0-b1", {})
+        path = store.find_file("boards", "a0-b1")
+        path.chmod(0o644)
+        path.parent.chmod(0o755)
+        said = storage.FileStorage().put("boards", "a0-b1", {})
+        self.assertEqual((said, path.stat().st_mode & 0o777, path.parent.stat().st_mode & 0o777), (False, 0o600, 0o700))
+
+    def test_a_put_to_a_record_that_is_a_link_says_it_is_a_link(self):
+        elsewhere = self.home.parent / "elsewhere.json"
+        elsewhere.write_text("{}")
+        path = store.find_file("boards", "c3")
+        path.parent.mkdir(parents=True)
+        path.symlink_to(elsewhere)
+        with self.assertRaises(store.StoreError) as refused:
+            storage.FileStorage().put("boards", "c3", {"mac": "c3"})
+        self.assertEqual((refused.exception.code, "link" in str(refused.exception), elsewhere.read_text()), ("file_refused", True, "{}"))
 
     def test_an_unchanged_put_leaves_the_file_as_it_is(self):
         storage.FileStorage().put("boards", "a0-b1", {"mac": "a0:b1"})
