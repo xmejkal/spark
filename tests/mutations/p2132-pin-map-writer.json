@@ -1,0 +1,26 @@
+[
+ {
+  "file": "scripts/spark/design/pin_map_writer.py",
+  "name": "P2132: a label whose GPIO is no number is written anyway (test_assign_pins.TheBoardsOwnDisplayAndLabelledButtonsTest)",
+  "find": "for label, number in labels.items() if board_records.is_gpio(number)]",
+  "replace": "for label, number in labels.items()]"
+ },
+ {
+  "file": "scripts/spark/design/pin_map_writer.py",
+  "name": "P2132: every label line carries the whole note, not only the first (test_assign_pins.TheBoardsOwnDisplayAndLabelledButtonsTest.test_the_labels_come_in_the_records_order_and_the_note_is_on_the_first)",
+  "find": "note if first == 0 else",
+  "replace": "note if True else"
+ },
+ {
+  "file": "scripts/spark/design/pin_map_writer.py",
+  "name": "P2132: the pin map the build checks reads no directions (test_assign_pins.TheAssignPinsOperationTest.test_emit_pins_says_who_drives_a_part_signal)",
+  "find": "loader.pulled_up(design.parts), loader.directions(design.parts))",
+  "replace": "loader.pulled_up(design.parts), None)"
+ },
+ {
+  "file": "scripts/spark/design/pin_assignment.py",
+  "name": "P2132: the first line of the assignment's text drops the count (test_assign_pins.TheTextOfAnAssignmentTest)",
+  "find": "\"%s — %d signal(s) placed\\n\" % (board[\"name\"], len(assignments))",
+  "replace": "\"%s — %d signal(s) placed\\n\" % (board[\"name\"], 0)"
+ }
+]

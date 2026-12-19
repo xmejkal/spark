@@ -30,6 +30,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import assign_pins  # noqa: E402
 from spark.design import pin_assigner  # noqa: E402
+from spark.design import pin_assignment  # noqa: E402
 from spark.design import pin_map_writer  # noqa: E402
 
 
@@ -1279,6 +1280,18 @@ class EachImpossibleCarriesItsCodeTest(unittest.TestCase):
 
 
 # --- MVP --- (P1436 #2057)
+class TheTextOfAnAssignmentTest(unittest.TestCase):
+    """P2132: `pin_assignment.render` is the text `assign_pins.py` prints, and no test pinned its words before the move."""
+
+    def test_the_placed_signals_then_the_free_pins_by_gpio_and_a_full_board(self):
+        placed_pin = [{"signal": "LED", "pin": "P0", "gpio": 0, "why": "because", "roles": ["x", "y"]}]
+        free = {"W0": {"gpio": 2, "can": {"wake", "adc"}}, "P1": {"gpio": 1, "can": set()}}
+        self.assertEqual(pin_assignment.render(board(), placed_pin, free),
+                         "Test Board — 1 signal(s) placed\n\n  LED  P0    GPIO0   because  [x, y]\n\n  still free:\n"
+                         "    P1    GPIO1   plain\n    W0    GPIO2   adc, wake")
+        self.assertTrue(pin_assignment.render(board(), [], {}).endswith("\n  still free:\n    nothing — every assignable pin is spent"))
+
+
 class TheAssignPinsOperationTest(unittest.TestCase):
     """P1436: assign-pins is an Operation in the design table; assign_pins.py is one run_cli call over it."""
 
