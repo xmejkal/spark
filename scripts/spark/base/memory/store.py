@@ -188,12 +188,21 @@ class MemoryStore:
     @contextlib.contextmanager
     def locked(self):
         """Hold the store for this thread (the contract above): here the file `.store.lock` in the store's folder, which is made, and
-        never the folder itself, which a run's ProjectWriteLock holds. One holder at a time on this machine."""
-        holder = (threading.get_ident(), self.home)
+        never the folder itself, which a run's ProjectWriteLock holds. One holder at a time on this machine. The lock is no record, so a
+        store inside a git work tree is held too (its private writes are refused there, as `folder` says), and the store is known by
+        where it really is: two spellings of one folder are one holder."""
+        try:
+            holder = (threading.get_ident(), self.home.resolve())
+        except (OSError, RuntimeError) as cannot:  # a link that loops: RuntimeError before Python 3.13
+            raise self.error("cannot make %s for the store (%s)", self.home, cannot, code=STORE_NOT_WRITABLE) from None
         if holder in self._held:
             yield
             return
-        held = locked_file(self.folder() / ".store.lock")
+        try:
+            self.home.mkdir(mode=0o700, parents=True, exist_ok=True)
+            held = locked_file(self.home / ".store.lock")
+        except OSError as cannot:  # a file in the store's place or in the lock's, or a folder the app may not write
+            raise self.error("cannot make %s for the store (%s)", self.home / ".store.lock", cannot, code=STORE_NOT_WRITABLE) from None
         self._held.add(holder)
         try:
             yield
