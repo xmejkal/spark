@@ -11,7 +11,7 @@ from spark.core.result import NextStep
 from spark.records import store
 
 # --- MVP ---
-#: The project's requirements file, as every stage names it. phase_readers takes it from here.
+#: The project's requirements file, as every stage names it.
 REQUIREMENTS_FILE = "requirements.json"
 
 
