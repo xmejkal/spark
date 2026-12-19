@@ -44,13 +44,13 @@
  {
   "file": "scripts/spark/design/pin_assigner.py",
   "name": "an any-pin bus line is not remembered as a holder",
-  "find": "            bus_holders[pin[\"gpio\"]] = (signal[\"bus\"], signal[\"line\"])",
+  "find": "            self.bus_holders[pin[\"gpio\"]] = (signal[\"bus\"], signal[\"line\"])",
   "replace": "            pass"
  },
  {
   "file": "scripts/spark/design/pin_assigner.py",
   "name": "a shared pin is reused without its needs",
-  "find": "needs <= capability_of(board, first[\"gpio\"])",
+  "find": "needs <= capability_of(self.board, first[\"gpio\"])",
   "replace": "True"
  },
  {

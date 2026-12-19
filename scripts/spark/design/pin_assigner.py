@@ -263,13 +263,26 @@ def assign(board, signals):
 
     Returns a PinMap (assignments, leftover). Raises `ImpossibleError` rather than returning a partial map.
     """
-    available, joined = candidates(board), JoinedPins.from_record(board)
+    placement = PinPlacementService(board)
+    _refuse_unknown_needs(signals)
+    named, rest = _split_named(board, signals)
+    for signal in named:
+        placement.place_named(signal)
+    placement.place_rest(rest)
+    return PinMap(placement.assignments, placement.leftover())
+
+
+def _refuse_unknown_needs(signals):
+    """ImpossibleError for the first signal that asks a pin for something no pin can do."""
     for signal in signals:
         unknown = set(signal.get("needs", [])) - set(CAPABILITIES)
         if unknown:
             raise ImpossibleError("%s asks for %s, which is not something a pin can be asked for. Known: %s"
                              % (signal["name"], ", ".join(sorted(unknown)), ", ".join(CAPABILITIES)), design_codes.UNKNOWN_NEED)
 
+
+def _split_named(board, signals):
+    """(the signals that name their pin, the signals left to place), each in the order given."""
     # A signal on a named bus is dedicated hardware: the board's pin for that line of that bus,
     # shared with every other device on the bus, and no optimisation applies. Without this the
     # assigner put I2C on two arbitrary GPIOs and then gave the pin actually labelled SDA to an
@@ -292,85 +305,107 @@ def assign(board, signals):
             raise ImpossibleError("%s needs the %s bus's %s line and this board labels no %s pin — "
                              "add it to the board file's pins, or use another board"
                              % (signal["name"], signal["bus"].upper(), line, line), design_codes.BUS_LINE_NOT_ON_BOARD)
+    return placed_by_name, to_place
 
-    # A signal that names its own pin is honoured first and without argument.
-    assignments, taken_gpio, bus_holders = [], set(), {}
-    for signal in placed_by_name:
+
+class PinPlacementService:
+    """
+    Service: the pins taken so far while `assign` places its signals. `place_named` takes each signal that names its pin,
+    then `place_rest` the others, hardest first. `assignments` holds one dict per placed signal, `taken_gpio` the GPIOs
+    spent (a joined pad's too), `bus_holders` {gpio: (bus, line)} for each shared line's pin, and `deferred` the selects
+    that a named signal passes on to `place_rest`.
+    """
+
+    def __init__(self, board):
+        self.board = board
+        self.available, self.joined = candidates(board), JoinedPins.from_record(board)
+        self.assignments, self.taken_gpio, self.bus_holders, self.deferred = [], set(), {}, []
+
+    def leftover(self):
+        """The free pins by label."""
+        return {label: pin for label, pin in self.available.items() if pin["gpio"] not in self.taken_gpio}
+
+    def place_named(self, signal):
+        """A signal that names its own pin is honoured first and without argument."""
         label = signal["pin"]
-        if label not in board["pins"]:
+        if label not in self.board["pins"]:
             raise ImpossibleError("%s asks for pin %r, which this board does not bring out"
                              % (signal["name"], label), design_codes.NO_SUCH_PIN)
-        gpio = board["pins"][label]
-        # Named is not exempt. A signal that names its pin was honoured without a look at what it
-        # asked for or what the pin is: a wake button on GPIO47 (not wake-capable), an ADC sense on
-        # GPIO38, a button on the BOOT strap — all "dedicated hardware, not a choice", exit 0,
-        # while the same signals without `pin` landed right (close audit C4).
-        needs = set(signal.get("needs", []))
-        roles = roles_of(board, gpio)
-        blocked = [role for role in roles if role in UNAVAILABLE_ROLES]
-        if blocked:
-            raise ImpossibleError(NAMED_STRAP_REFUSAL % (signal["name"], label, gpio, ", ".join(blocked)),
-                             design_codes.NAMED_PIN_UNSUITABLE)
-        cannot = needs - capability_of(board, gpio)
-        if cannot:
-            raise ImpossibleError("%s asks for %s by name and needs %s, which GPIO%d cannot do%s" % (signal["name"], label, ", ".join(
-                sorted(cannot)), gpio, _why_not_adc(cannot, roles, board, gpio)), design_codes.NAMED_PIN_UNSUITABLE)
+        gpio = self.board["pins"][label]
+        roles = roles_of(self.board, gpio)
+        self._refuse_unsuitable(signal, label, gpio, roles)
         line = signal.get("line") if signal.get("bus") else None
-        if gpio in taken_gpio:
-            if line in SHARED_LINES and bus_holders.get(gpio) == (signal["bus"], line):
-                assignments.append({
-                    "signal": signal["name"], "pin": label, "gpio": gpio,
-                    "why": "on the board's own %s pin, shared with everything else on the %s bus"
-                           % (line, signal["bus"].upper()),
-                    "roles": roles_of(board, gpio)})
-                continue
-            if line == "SS":
-                # Every SPI device has its own select; the first took SS, this one goes anywhere.
-                to_place.append(dict(signal, pin=None))
-                continue
-            raise ImpossibleError("%s asks for %s (GPIO%d), which is already taken"
-                             % (signal["name"], label, gpio) + joined.said(label, assignments), design_codes.PIN_TAKEN)
-        taken_gpio |= joined.holds(label)
+        if gpio in self.taken_gpio:
+            self._share_or_defer(signal, label, gpio, line, roles)
+            return
+        self.taken_gpio |= self.joined.holds(label)
         if line in SHARED_LINES:
-            bus_holders[gpio] = (signal["bus"], line)
-        assignments.append({
+            self.bus_holders[gpio] = (signal["bus"], line)
+        self.assignments.append({
             "signal": signal["name"], "pin": label, "gpio": gpio,
             "why": ("on the board's own %s pin — dedicated hardware, not a choice"
                     % signal["bus"].upper()) if signal.get("bus")
                    else "asked for by name — dedicated hardware, not a choice",
-            "roles": roles_of(board, gpio)})
+            "roles": roles})
 
-    # Then the rest: hardest to place first, so a scarce pin is never spent on a signal that
-    # could have used any pin at all.
-    for signal in sorted([s for s in to_place if not s.get("pin")], key=lambda s: -len(set(s.get("needs", [])))):
+    def _refuse_unsuitable(self, signal, label, gpio, roles):
+        # Named is not exempt. A signal that names its pin was honoured without a look at what it
+        # asked for or what the pin is: a wake button on GPIO47 (not wake-capable), an ADC sense on
+        # GPIO38, a button on the BOOT strap — all "dedicated hardware, not a choice", exit 0,
+        # while the same signals without `pin` landed right (close audit C4).
+        blocked = [role for role in roles if role in UNAVAILABLE_ROLES]
+        if blocked:
+            raise ImpossibleError(NAMED_STRAP_REFUSAL % (signal["name"], label, gpio, ", ".join(blocked)),
+                             design_codes.NAMED_PIN_UNSUITABLE)
+        cannot = set(signal.get("needs", [])) - capability_of(self.board, gpio)
+        if cannot:
+            raise ImpossibleError("%s asks for %s by name and needs %s, which GPIO%d cannot do%s" % (signal["name"], label, ", ".join(
+                sorted(cannot)), gpio, _why_not_adc(cannot, roles, self.board, gpio)), design_codes.NAMED_PIN_UNSUITABLE)
+
+    def _share_or_defer(self, signal, label, gpio, line, roles):
+        """A named signal whose GPIO is taken: a shared line of the same bus shares it, a select goes anywhere, else refused."""
+        if line in SHARED_LINES and self.bus_holders.get(gpio) == (signal["bus"], line):
+            self.assignments.append({
+                "signal": signal["name"], "pin": label, "gpio": gpio,
+                "why": "on the board's own %s pin, shared with everything else on the %s bus"
+                       % (line, signal["bus"].upper()),
+                "roles": roles})
+        elif line == "SS":
+            # Every SPI device has its own select; the first took SS, this one goes anywhere.
+            self.deferred.append(dict(signal, pin=None))
+        else:
+            raise ImpossibleError("%s asks for %s (GPIO%d), which is already taken"
+                             % (signal["name"], label, gpio) + self.joined.said(label, self.assignments), design_codes.PIN_TAKEN)
+
+    def place_rest(self, to_place):
+        """The rest: hardest to place first, so a scarce pin is never spent on a signal that could have used any pin at all."""
+        for signal in sorted([s for s in to_place + self.deferred if not s.get("pin")], key=lambda s: -len(set(s.get("needs", [])))):
+            self._place_free(signal)
+
+    def _place_free(self, signal):
         needs = set(signal.get("needs", []))
         # A shared line (SDA, SCL, SCK, MOSI, MISO) on a bus this board does not label reuses the pin of the bus's first device (P1610)
-        first = next((a for a in assignments if bus_holders.get(a["gpio"]) == (signal.get("bus"), signal.get("line"))), None)
-        if first and needs <= capability_of(board, first["gpio"]):
-            assignments.append(dict(first, signal=signal["name"], why=BUS_LINE_SHARED_WHY % (first["signal"], signal["bus"].upper())))
-            continue
-        usable = {label: pin for label, pin in available.items()
-                  if pin["gpio"] not in taken_gpio and needs <= pin["can"]}
+        first = next((a for a in self.assignments if self.bus_holders.get(a["gpio"]) == (signal.get("bus"), signal.get("line"))), None)
+        if first and needs <= capability_of(self.board, first["gpio"]):
+            self.assignments.append(dict(first, signal=signal["name"], why=BUS_LINE_SHARED_WHY % (first["signal"], signal["bus"].upper())))
+            return
+        usable = {label: pin for label, pin in self.available.items()
+                  if pin["gpio"] not in self.taken_gpio and needs <= pin["can"]}
         if not usable:
-            raise ImpossibleError(_why_not(board, signal, needs, available, taken_gpio), design_codes.NO_PIN_LEFT)
+            raise ImpossibleError(_why_not(self.board, signal, needs, self.available, self.taken_gpio), design_codes.NO_PIN_LEFT)
 
         # The least capable, least encumbered pin that still does the job, a bus pad after the plain ones (PAD_ORDER,
         # P1010) — so abilities stay available for the signals that need them, and pins with another job stay free for
         # as long as possible. Ties break on GPIO number, for a stable answer. The free pads ride along for the why.
         label = min(usable, key=lambda name: PAD_ORDER.rank(usable[name], needs))
         pin = dict(usable[label], free=usable)
-        taken_gpio |= joined.holds(label)
-        why = _why(needs, pin)
-        why = _any_pin_why(board, signal, why, first)
+        self.taken_gpio |= self.joined.holds(label)
+        why = _any_pin_why(self.board, signal, _why(needs, pin), first)
         if signal.get("line") in SHARED_LINES:
-            bus_holders[pin["gpio"]] = (signal["bus"], signal["line"])
-        assignments.append({
+            self.bus_holders[pin["gpio"]] = (signal["bus"], signal["line"])
+        self.assignments.append({
             "signal": signal["name"], "pin": label, "gpio": pin["gpio"],
             "why": why, "roles": pin["roles"]})
-
-    leftover = {label: pin for label, pin in available.items()
-                if pin["gpio"] not in taken_gpio}
-    return PinMap(assignments, leftover)
 
 
 def _any_pin_why(board, signal, why, first):
