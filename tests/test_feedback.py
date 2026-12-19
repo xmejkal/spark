@@ -26,7 +26,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import feedback  # noqa: E402
 from fakes import FakeClock, FakeOutsideWorld  # noqa: E402
-from spark.core import renderers, spark_version  # noqa: E402
+from spark.core import spark_version  # noqa: E402
+from spark.records.spark_app import TABLE  # noqa: E402
 from spark.core import zone_time  # noqa: E402
 from spark.records import store  # noqa: E402
 
@@ -45,7 +46,7 @@ def git_answers(returncode=0, stdout=""):
 class TheSparkVersionTest(unittest.TestCase):
     def test_the_version_is_plugin_json_s(self):
         import json
-        self.assertEqual(spark_version.version(), json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["version"])
+        self.assertEqual(spark_version.version(ROOT), json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["version"])
 
 
 class ScratchStore(unittest.TestCase):
@@ -79,6 +80,12 @@ class ScratchStore(unittest.TestCase):
 
 
 class AddFeedbackTest(ScratchStore):
+    def test_the_commit_of_a_note_is_asked_of_spark_s_own_folder(self):
+        asked, answer = [], self.git
+        self.git = lambda command, **options: (asked.append(command), answer(command, **options))[1]
+        self.add("words")
+        self.assertEqual([command[:3] for command in asked], [["git", "-C", str(ROOT)]])
+
     def test_a_note_is_kept_private_with_its_zone_and_a_plain_id(self):
         code, answer = self.add("the LED label sits on the jumper", "--project", str(self.root))
         self.assertEqual((code, answer["status"], sorted(answer["data"])), (0, "ok", ["id", "made", "picture", "where"]))
@@ -109,7 +116,7 @@ class AddFeedbackTest(ScratchStore):
         code, answer = self.add("x")
         self.assertEqual((code, answer["op"], answer["tool"]), (0, "add-feedback", "feedback"))
         self.assertEqual(answer["next"][0]["op"], "list-feedback")
-        self.assertEqual(renderers.script_of("list-feedback"), "feedback.py")  # the step runs feedback.py, which lists with no verb
+        self.assertEqual(TABLE.script_of("list-feedback"), "feedback.py")  # the step runs feedback.py, which lists with no verb
 
 
 class ListAndCloseTest(ScratchStore):

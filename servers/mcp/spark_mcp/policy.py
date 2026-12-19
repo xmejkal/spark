@@ -26,9 +26,10 @@ from spark.core.host_words import on_page
 from spark.flow.list_projects import existing_projects, named_values
 from spark.flow.page_words import label_of
 from spark.core.privacy import PROJECT_PLACEHOLDER, STORE_PLACEHOLDER, forms_of, is_open_placeholder
-from spark.core.renderers import SCRIPTS, copy_line, script_of, shell_word
+from spark.core.renderers import copy_line, shell_word
 from spark.core.result import Finding, NextStep
 from spark.records import board_records, project_view, store
+from spark.records.spark_app import TABLE
 
 from spark_mcp.hints import hints_of
 
@@ -156,7 +157,7 @@ class McpRunPolicy(RunPolicy):
 
     def _unlisted_refusal(self, operation, folder):
         """The could-not-run Finding of an Operation that runs a project's code or lists its folder (P1675), on a folder that is not on the list."""
-        line = shlex.join([str(Path(self.checkout or "") / "scripts" / script_of("init-project")), "--project", str(folder)])
+        line = shlex.join([str(Path(self.checkout or "") / "scripts" / TABLE.script_of("init-project")), "--project", str(folder)])
         return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, UNLISTED_SENTENCE % (operation.name, folder), UNLISTED_FIX % line)
 
     def why_not(self, operation, given, effects, yes) -> Optional[Finding]:
@@ -365,10 +366,10 @@ class WebRunPolicy(OneProjectRunPolicy):
         extra = {dest: Path(fill).relative_to(self.project).as_posix() for dest, fill in self._fills(operation).items() if dest not in operation.project_places}
         return dict(meta, **{FILLS_META: extra}) if extra else meta
 
-    def for_host(self, envelope, home=None, scripts=SCRIPTS):
+    def for_host(self, envelope, home=None, table=TABLE):
         """`envelope` as the page gets it: the core's `<key>_on_page` words in the place of each key (`host_words.on_page`, P1733), over the whole
         answer, and the steps with their lines (`_with_step_lines`). The page chooses no words."""
-        return on_page(self._flagged(self._with_step_lines(self._for_page(envelope), home, scripts)))
+        return on_page(self._flagged(self._with_step_lines(self._for_page(envelope), home, table)))
 
     @staticmethod
     def _answerable(envelope):
@@ -388,26 +389,26 @@ class WebRunPolicy(OneProjectRunPolicy):
         data = envelope["data"]
         return dict(envelope, data=dict(data, open=[dict(item, answerable_on_page=True) if isinstance(item, dict) and item.get("key") in keys else item for item in data["open"]]))
 
-    def _with_step_lines(self, envelope, home, scripts):
+    def _with_step_lines(self, envelope, home, table):
         """`envelope` with each next step's `line` and its button `label` (`page_words.STEP_LABEL`; none for an op with no row): `renderers.copy_line`'s text, the one line a person pastes (the script's path, the
         quoting, the home folder as "$HOME", the mask), or None where there is none. The page shows it and builds none. Beside a question that the page's Yes answers (P1758), a step with no line is dropped, and when none is left each such finding's `fix_on_page` becomes `PAGE_YES_ONLY_FIX`: the words must not send the person to a line that is not there."""
         home = Path.home() if home is None else Path(home)
         envelope = self._quoted_commands(envelope, home)
         privacy = None if self.privacy_for is None else self.privacy_for(str(self.project))
-        envelope = self._pressed_guide(envelope, home, scripts, privacy)  # before the return below: a guide needs no `next`
+        envelope = self._pressed_guide(envelope, home, table, privacy)  # before the return below: a guide needs no `next`
         if not isinstance(envelope.get("next"), list):
             return envelope
         # a step with the agent's replies-file placeholder is the agent's, never the person's: the page shows only the steps that it can act on
         steps = [step for step in envelope["next"] if not (isinstance(step, dict) and REPLIES_PLACEHOLDER in (step.get("argv") or []))]
         asked = bool(self._answerable(envelope))  # a question the page's Yes answers is open: a button for the look's own step would ask it again (P1727)
-        pressed = [self._with_press(step, self._line_of(step, home, scripts, privacy), asked) if isinstance(step, dict) else step for step in steps]
+        pressed = [self._with_press(step, self._line_of(step, home, table, privacy), asked) if isinstance(step, dict) else step for step in steps]
         if asked:  # P1758: beside the question a step with no line to paste is no help, and the words must not send the person to a line that is not there
             pressed = [step for step in pressed if not isinstance(step, dict) or step.get("line")]
             if not pressed:
                 envelope = dict(envelope, unchecked=[dict(found, fix_on_page=PAGE_YES_ONLY_FIX) if isinstance(found, dict) and "fix_on_page" in found else found for found in envelope["unchecked"]])
         return dict(envelope, next=pressed)
 
-    def _pressed_guide(self, envelope, home, scripts, privacy):
+    def _pressed_guide(self, envelope, home, table, privacy):
         """`envelope` with the step of each station of `data.guide.stations` and of `data.guide.perfboard` pressed the way `next`'s are (P1770): a copy,
         the nested dicts too, and the envelope it was given stays as it was. A holder with no step dict is left as it is."""
         data = envelope.get("data")
@@ -417,7 +418,7 @@ class WebRunPolicy(OneProjectRunPolicy):
 
         def pressed(holder):
             step = holder.get("step") if isinstance(holder, dict) else None
-            return dict(holder, step=self._with_press(step, self._line_of(step, home, scripts, privacy))) if isinstance(step, dict) else holder
+            return dict(holder, step=self._with_press(step, self._line_of(step, home, table, privacy))) if isinstance(step, dict) else holder
 
         changed = {"stations": [pressed(station) for station in guide["stations"]]} if isinstance(guide.get("stations"), list) else {}
         if "perfboard" in guide:
@@ -479,7 +480,7 @@ class WebRunPolicy(OneProjectRunPolicy):
         return any(mark in word for word in words for mark in (PROJECT_PLACEHOLDER, STORE_PLACEHOLDER))
 
     @staticmethod
-    def _line_of(step, home, scripts, privacy):
+    def _line_of(step, home, table, privacy):
         """The copy line of one step's dict, or None: a masked argv (a placeholder) is no line to paste, and the mask's `~` is expanded."""
         words = [str(word) for word in step.get("argv") or []]
         if privacy is None or WebRunPolicy._is_masked(words):
@@ -487,7 +488,7 @@ class WebRunPolicy(OneProjectRunPolicy):
         words = [os.path.expanduser(word) for word in words]
         try:
             return copy_line(NextStep(step.get("op"), words, step.get("why"), tuple(step.get("effects") or ()), bool(step.get("needs_yes")),
-                                      step.get("needs_person"), step.get("env")), home, privacy, scripts)
+                                      step.get("needs_person"), step.get("env")), home, privacy, table)
         except (KeyError, TypeError, ValueError):  # an op with no script of its own has no line
             return None
 

@@ -764,8 +764,14 @@ def exceptions_of(scripts):
     return subclasses_of(scripts, EXCEPTION_NAMES) - EXCEPTION_NAMES
 
 
+def copied_files(root):
+    """The files that `tools/platform_copy.py` writes. Spark never edits one, so no rule judges it here: the platform judges its own code (P2209 #3134)."""
+    table = root / "tools" / "platform_copy.json"
+    return set(json.loads(table.read_text())["files"]) if table.is_file() else set()
+
+
 def breaches(root=ROOT):
-    """Every breach under `root`, as {'rule:file:name': value}; a name met twice in a file keeps the larger value."""
+    """Every breach under `root` outside the copied files, as {'rule:file:name': value}; a name met twice in a file keeps the larger value."""
     root = pathlib.Path(root)
     scripts = sources_of(root, script_paths(root))
     stems = {pathlib.PurePosixPath(s.file).stem for s in scripts}
@@ -777,8 +783,8 @@ def breaches(root=ROOT):
     names = collections.Counter(pathlib.PurePosixPath(s.file).name for s in scripts if not s.file.endswith("__init__.py"))
     found += [Breach("C1", s.file, "basename", 1) for s in scripts if names[pathlib.PurePosixPath(s.file).name] > 1]
     found += [Breach("U1", "scripts", "no-leaf-" + leaf, 1) for leaf in LEAVES if leaf not in stems]
-    kept = {}
-    for b in found:
+    kept, copied = {}, copied_files(root)
+    for b in (b for b in found if b.file not in copied):
         key = "%s:%s:%s" % (b.rule, b.file, b.name)
         kept[key] = max(b.value, kept.get(key, 0))
     return dict(sorted(kept.items()))

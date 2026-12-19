@@ -73,10 +73,10 @@ and stops_why (the sentence that names the missing fields, or null)."""
 def main(argv=None, outside=None) -> int:
     """The exit code. `outside` is the OutsideWorld a test gives `--list` (a run builds the bare one)."""
     import argparse
-
     argv = sys.argv[1:] if argv is None else list(argv)
     if any(len(item) > len("--") and LIST_FLAG.startswith(item) for item in argv):
-        from spark.core.cli import HelpText, run_cli
+        from spark.core.cli import run_cli
+        from spark.records.spark_app import HelpText
         from spark.core.outside import build_bare_outside_world
         from spark.design.list_boards import ListBoards
         return run_cli(HelpText("boards.py", epilog=LIST_EPILOG, tool="boards"), ListBoards(), argv,

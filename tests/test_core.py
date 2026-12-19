@@ -15,9 +15,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.records import deploy_record_store, tool_finder  # noqa: E402
 from fakes import FakeDeployRecordStore, FakeOutsideWorld, FakeReporter, FakeToolFinder  # noqa: E402
-from spark.core import outcomes, renderers  # noqa: E402
+from spark.core import outcomes  # noqa: E402
 from spark.core.cli import HelpText, run_cli  # noqa: E402
 from spark.core.renderers import copy_line, step_command  # noqa: E402
+from spark.records.spark_app import TABLE  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
 from spark.core.events import Event  # noqa: E402
 from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation  # noqa: E402
@@ -158,7 +159,7 @@ class Writing(Operation):
 
 
 class TheCopyLineTest(unittest.TestCase):
-    """P1286 step 2: one builder, two forms. `step_command(step)` keeps its bytes; with `homes` a word equal to or under the
+    """P1286 step 2: one builder, two forms. `step_command(step, table)` keeps its bytes; with `homes` a word equal to or under the
     person's home folder starts with `"$HOME"`; `copy_line` is the line a page offers, or None. The home folder is a resolved
     temp folder with a space in its name, never the person's, and the scripts a folder of stubs under it."""
 
@@ -179,18 +180,14 @@ class TheCopyLineTest(unittest.TestCase):
         return Privacy.of(project or self.project, self.tmp / "store", self.home, secrets)
 
     def line(self, step, home=None, privacy=None):
-        return copy_line(step, home or self.home, privacy or self.privacy(), self.scripts)
+        return copy_line(step, home or self.home, privacy or self.privacy(), TABLE._replace(folder=self.scripts))
 
     def test_a_step_of_an_op_with_a_verb_writes_the_verb_after_its_script(self):
-        # P1237 L3: edit-layout is `layout.py edit`; the verb is the CLI's fact, beside OP_SCRIPTS, never in argv
+        # P1237 L3: edit-layout is `layout.py edit`; the verb is the CLI's fact, beside the table's scripts, never in argv
         step = NextStep("edit-layout", ["--project", "/opt/someone/p", "--part", "TactileButton"], "keep it")
-        self.assertTrue(step_command(step).endswith("/layout.py edit --project /opt/someone/p --part TactileButton"),
-                        step_command(step))
-        self.assertEqual(renderers.verb_of("show-layout"), [])
-
-    def test_each_op_with_a_verb_has_its_script(self):
-        self.assertEqual(sorted(set(renderers.OP_VERBS) - set(renderers.OP_SCRIPTS)), [])
-        self.assertEqual(renderers.OP_SCRIPTS["edit-layout"], "layout.py")
+        self.assertTrue(step_command(step, TABLE).endswith("/layout.py edit --project /opt/someone/p --part TactileButton"),
+                        step_command(step, TABLE))
+        self.assertEqual(TABLE.verb_of("show-layout"), [])
 
 
 if __name__ == "__main__":

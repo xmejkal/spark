@@ -95,10 +95,10 @@ class RunReport(TextReport):
     sentence and a note for --json, so the text says it once (P1078)."""
 
     @classmethod
-    def layout(cls, result, style, tool):
+    def layout(cls, result, style, tool, table):
         said = result.headline.sentence
         kept = [note for note in result.notes or () if not (isinstance(note, str) and note in said)]
-        return super().layout(result._replace(notes=kept or None), style, tool)
+        return super().layout(result._replace(notes=kept or None), style, tool, table)
 
 
 class RunScenario(Operation):

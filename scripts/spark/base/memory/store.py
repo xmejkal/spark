@@ -86,7 +86,10 @@ class MemoryStore:
     def folder(self, *parts):
         """The folder `parts` of the store, made private with each folder above it in the store; refused inside a git work tree."""
         target = self.home.joinpath(*parts)
-        real = target.resolve()  # a link into a git work tree is inside it
+        try:
+            real = target.resolve()  # a link into a git work tree is inside it
+        except (OSError, RuntimeError) as cannot:  # a link that loops: RuntimeError before Python 3.13
+            raise SparkError("cannot make %s for the store (%s)", target, cannot, code=STORE_NOT_WRITABLE) from None
         if any((folder / ".git").exists() for folder in (real, *real.parents)):
             raise SparkError("%s would be inside a git work tree", target, code=STORE_IN_REPOSITORY)
         try:

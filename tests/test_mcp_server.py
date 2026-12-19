@@ -49,7 +49,7 @@ from spark.core import outcomes, outside  # noqa: E402
 from spark.core.events import Event  # noqa: E402
 from fakes import FakeReporter  # noqa: E402
 from spark.core.describe_operations import summary_of  # noqa: E402
-from spark.core.renderers import script_of  # noqa: E402
+from spark.records.spark_app import TABLE  # noqa: E402
 from spark.core.privacy import PROJECT_PLACEHOLDER  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
 from spark.core.replies import AGENT, PERSON, YES_NO, Question, Reply  # noqa: E402
@@ -2546,17 +2546,17 @@ class WebRunPolicyTest(ScratchStore):
         home = Path(self.store.name) / "home"
         scripts = home / "scripts"
         scripts.mkdir(parents=True)
-        (scripts / script_of("build-board")).write_text("")
+        (scripts / TABLE.script_of("build-board")).write_text("")
         project = home / "p"
         shutil.copytree(GOLDEN, project)
         rules = calls.policy(make_policy=calls.WebPolicy(str(project)))
         step = {"op": "build-board", "argv": [str(project / "requirements.json"), "--keep", str(project)], "why": "Build the board",
                 "effects": ["reads", "runs", "writes"], "needs_yes": False, "env": None}
         masked = dict(step, argv=["<project>/requirements.json", "--keep", "<project>"])
-        envelope = rules.for_host({"next": [step, masked, dict(step, env={"X": "1"})]}, home, scripts)
+        envelope = rules.for_host({"next": [step, masked, dict(step, env={"X": "1"})]}, home, TABLE._replace(folder=scripts))
         lines = [one["line"] for one in envelope["next"]]
         self.assertEqual(lines[1:], [None, None])  # a masked argv or an env is no line to paste
-        self.assertEqual(lines[0], '"$HOME"/scripts/%s "$HOME"/p/requirements.json --keep "$HOME"/p' % script_of("build-board"))
+        self.assertEqual(lines[0], '"$HOME"/scripts/%s "$HOME"/p/requirements.json --keep "$HOME"/p' % TABLE.script_of("build-board"))
 
     def test_a_written_pick_says_kept_with_the_part_s_name_on_the_page_and_a_preview_says_nothing_P1731(self):
         """P1731: `--web` puts a written pick's `says_on_page` ("Kept: <name>") in place of `says`; a preview has none."""
@@ -2691,7 +2691,7 @@ class WebRunPolicyTest(ScratchStore):
         rules = calls.policy(make_policy=calls.WebPolicy(str(project)))
         python = str(home / ".pyenv" / "bin" / "python3")
         agent = {"op": "requirements", "argv": ["--requirements", str(project), "--replies", "<your replies file>"], "why": "for the agent", "effects": [], "needs_yes": False}
-        envelope = rules.for_host({"data": {"commands": [[python, "-m", "esptool", "write-flash", "<project>/sim/x.bin", str(home)]]}, "next": [agent]}, home, scripts)
+        envelope = rules.for_host({"data": {"commands": [[python, "-m", "esptool", "write-flash", "<project>/sim/x.bin", str(home)]]}, "next": [agent]}, home, TABLE._replace(folder=scripts))
         self.assertEqual(envelope["data"]["commands"], [['"$HOME"/.pyenv/bin/python3', "-m", "esptool", "write-flash", "'<project>/sim/x.bin'", '"$HOME"']])  # P1819: shell_word quotes the `<`
         self.assertEqual(envelope["next"], [])
         self.assertNotIn(str(home), json.dumps(envelope))
@@ -2703,7 +2703,7 @@ class WebRunPolicyTest(ScratchStore):
         shutil.copytree(GOLDEN, project)
         rules = calls.policy(make_policy=calls.WebPolicy(str(project)))
         words = [str(home / "My $(touch x) 'Board'" / "sim" / "x.bin"), "=x", str(Path(self.store.name) / "out side" / "y.bin")]
-        shown = rules.for_host({"data": {"commands": [words]}, "next": []}, home, home / "scripts")["data"]["commands"][0]
+        shown = rules.for_host({"data": {"commands": [words]}, "next": []}, home, TABLE._replace(folder=home / "scripts"))["data"]["commands"][0]
         line = " ".join(shown)
         self.assertEqual(shlex.split(line), [words[0].replace(str(home), "$HOME", 1), "=x", words[2]])  # shlex does not expand $HOME
         self.assertNotIn(str(home), line)
@@ -2713,16 +2713,16 @@ class WebRunPolicyTest(ScratchStore):
         home = Path(self.store.name) / "home"
         scripts = home / "scripts"
         scripts.mkdir(parents=True)
-        (scripts / script_of("run-scenario")).write_text("")
+        (scripts / TABLE.script_of("run-scenario")).write_text("")
         project = home / "p"
         shutil.copytree(GOLDEN, project)
         rules = calls.policy(make_policy=calls.WebPolicy(str(project)))
         step = {"op": "run-scenario", "argv": ["sim/scenarios/a.scenario.yaml", "--project", str(project)], "why": "the free checks passed", "effects": ["reads", "runs", "writes"],
                 "needs_yes": False, "needs_person": True, "env": None}
-        line = rules.for_host({"next": [step]}, home, scripts)["next"][0]["line"]
-        self.assertEqual(line, '"$HOME"/scripts/%s sim/scenarios/a.scenario.yaml --project "$HOME"/p' % script_of("run-scenario"))
+        line = rules.for_host({"next": [step]}, home, TABLE._replace(folder=scripts))["next"][0]["line"]
+        self.assertEqual(line, '"$HOME"/scripts/%s sim/scenarios/a.scenario.yaml --project "$HOME"/p' % TABLE.script_of("run-scenario"))
         outside = Path(self.store.name) / "elsewhere"
-        self.assertIsNone(rules.for_host({"next": [step]}, home, outside)["next"][0]["line"])  # a script outside the home folder: no line, by design
+        self.assertIsNone(rules.for_host({"next": [step]}, home, TABLE._replace(folder=outside))["next"][0]["line"])  # a script outside the home folder: no line, by design
 
     def test_a_subfolder_in_any_project_place_is_refused(self):
         """Decision 5: every project token and `keep` equal the project after resolve, and `requirements` its requirements.json."""
@@ -2948,7 +2948,7 @@ class TheFirmwareOnTheWebTest(ScratchStore):
         home = Path(self.store.name) / "home"  # P1758: a project and a checkout under the home folder, so the step keeps its line
         scripts = home / "scripts"
         scripts.mkdir(parents=True)
-        (scripts / script_of("look")).write_text("")
+        (scripts / TABLE.script_of("look")).write_text("")
         project = home / "p"
         shutil.copytree(GOLDEN, project)
         rules, where = calls.policy(make_policy=calls.WebPolicy(str(project))), ["--project", str(project)]
@@ -2960,7 +2960,7 @@ class TheFirmwareOnTheWebTest(ScratchStore):
         for (item, found), pressable in ((asking, False), (agents, True), ((None, None), True)):
             held = [item] if item else []
             with self.subTest(open=held):
-                made = rules.for_host({"data": {"open": held}, "unchecked": [found] if found else [], "next": [dict(step)]}, home, scripts)["next"][0]
+                made = rules.for_host({"data": {"open": held}, "unchecked": [found] if found else [], "next": [dict(step)]}, home, TABLE._replace(folder=scripts))["next"][0]
                 self.assertEqual((made["pressable"], made["needs_person"], bool(made["line"])), (pressable, True, True))
 
     def test_only_the_dry_run_with_no_simulation_is_labelled_so_and_any_other_deploy_step_has_no_label(self):

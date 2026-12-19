@@ -16,7 +16,8 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from spark.checks.vendor_pins_operation import CheckVendorPins  # noqa: E402
-from spark.core.cli import HelpText, run_cli  # noqa: E402
+from spark.core.cli import run_cli  # noqa: E402
+from spark.records.spark_app import HelpText  # noqa: E402
 from spark.core.outcomes import EXIT_OK as EXIT_OK, EXIT_COULD_NOT_RUN as EXIT_COULD_NOT_RUN, EXIT_PROBLEMS as EXIT_MISMATCH  # noqa: E402, F401
 from spark.core.outside import build_bare_outside_world  # noqa: E402
 

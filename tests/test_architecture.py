@@ -206,6 +206,12 @@ class PlantedBreachesTest(unittest.TestCase):
             "T1:scripts/touch.py:os.getenv": 1, "T1:scripts/touch.py:subprocess": 2, "T1:scripts/touch.py:time": 3,
             "T1:scripts/touch.py:urllib": 1})
 
+    def test_a_copied_file_is_not_judged_and_the_same_breach_in_a_file_of_spark_is(self):
+        source = "class Gone(Exception):\n    \"\"\"Error: x.\"\"\"\n"
+        root = planted({"scripts/spark/core/copied.py": source, "scripts/spark/design/own.py": source,
+                        "tools/platform_copy.json": '{"files": {"scripts/spark/core/copied.py": "sha"}}'})
+        self.assertEqual({key.split(":")[1] for key in measure.breaches(root)}, {"scripts/spark/design/own.py"})
+
     def test_t2_the_mock_patches_of_a_test_file_but_not_those_on_the_environment(self):
         root = planted({"tests/test_a.py": (
             "import os\nimport sys\nfrom unittest import mock\n\n\n@mock.patch(\"a.b\")\ndef test_x(b):\n"
@@ -424,6 +430,39 @@ class EveryScriptRunsThroughTheCoreTest(unittest.TestCase):
         (scripts / "thin.py").write_text("def main():\n    return run_cli(None, None)\n")
         (scripts / "fat.py").write_text("import argparse\n\n\ndef main():\n    return argparse.ArgumentParser().parse_args()\n\n\ndef unused():\n    return run_cli(None, None)\n")
         self.assertEqual(self.without_run_cli(scripts), ["fat.py"])
+
+
+class EveryScriptHandsItsTableToTheCoreTest(unittest.TestCase):
+    """#92: a CLI's text view writes each step's command from the app's script table, so each script in `scripts/*.py` builds its
+    `HelpText` from `spark.records.spark_app`, which carries the table, and a script that does not fails the test by its name. Without
+    a table, `run_cli` ends a text view that has a step in a crash line."""
+
+    @staticmethod
+    def without_table(scripts):
+        """The names of the scripts in `scripts` that call a `HelpText` that is not spark_app's with no `table=`, or call none."""
+        named = []
+        for path in sorted(scripts.glob("*.py")):
+            tree = ast.parse(path.read_text())
+            ours = {each.asname or each.name for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module == "spark.records.spark_app"
+                    for each in node.names}
+            calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+                     and (getattr(node.func, "id", None) == "HelpText" or getattr(node.func, "attr", None) == "HelpText")]
+            handed = [call for call in calls if getattr(call.func, "id", None) in ours or any(word.arg == "table" for word in call.keywords)]
+            if not handed or len(handed) != len(calls):
+                named.append(path.name)
+        return named
+
+    def test_each_script_builds_its_help_text_with_the_table(self):
+        self.assertEqual(self.without_table(ROOT / "scripts"), [])
+
+    def test_a_planted_script_with_the_core_s_help_text_or_none_is_named(self):
+        import tempfile
+        scripts = Path(tempfile.mkdtemp())
+        (scripts / "good.py").write_text("from spark.records.spark_app import HelpText\n\n\ndef main():\n    return HelpText('good.py')\n")
+        (scripts / "keyword.py").write_text("from spark.core.cli import HelpText\n\n\ndef main():\n    return HelpText('k.py', table=1)\n")
+        (scripts / "core.py").write_text("from spark.core.cli import HelpText\n\n\ndef main():\n    return HelpText('core.py')\n")
+        (scripts / "none.py").write_text("def main():\n    return 0\n")
+        self.assertEqual(self.without_table(scripts), ["core.py", "none.py"])
 
 
 class TheBenchAreaTest(unittest.TestCase):
@@ -678,7 +717,7 @@ class TheRecordsAreaTest(unittest.TestCase):
     #: The modules of the area so far, by the names of its page (`areas/records.md`).
     MODULES = ["answer_operation", "board_pads", "board_records", "board_rules", "brief", "check_record", "chip_table", "deploy_record_store", "fact_needs", "folder_walk", "kept_document", "launcher",
                "manage_tools", "missing_facts", "onboard_parts", "project_commit", "project_view", "provenance", "record_kind", "records_codes", "records_operations", "registered_project_store",
-               "setup_report", "spark_store", "storage", "store", "tool_choices",
+               "setup_report", "spark_app", "spark_store", "storage", "store", "tool_choices",
                "tool_finder", "tool_python", "versions"]
     #: Each CLI's own top-level functions: `main` and what only it uses to print (`_validate_all`).
     #: `boards.py --list` runs design's `ListBoards`, imported inside `main` (P707). A library function back in a CLI,

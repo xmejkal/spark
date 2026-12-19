@@ -20,7 +20,7 @@ from spark.core.events import Reporter, TerminalReporter
 from spark.core.operation import JSON_DEST, JSON_FLAG, TERMINAL_DEST, WRITES, own_argument, takes_many
 from spark.core.privacy import MaskingReporter, Privacy
 from spark.core.project_lock import ProjectWriteLock
-from spark.core.renderers import PlainPainter, TextReport, import_rich, painter_for  # noqa: F401  (test_core reads TextReport here)
+from spark.core.renderers import NoScriptTable, PlainPainter, TextReport, import_rich, painter_for  # noqa: F401  (test_core reads TextReport here)
 from spark.core.replies import Terminal
 from spark.core.result import Finding, OperationResult
 from spark.core.spinner import NO_SPINNER, TerminalSpinner, ThreadTicker
@@ -35,14 +35,18 @@ from spark.core.view_reporter import TextViewReporter
 #: (`parts`), and None means the Operation's name, as the one-Operation CLIs print it. `bad_argument_fix` is the fix
 #: sentence of a bad argument when the CLI has a better one than `codes.BAD_ARGUMENT`'s (parts.py's describe route, P726
 #: PR 3); None takes the default, filled with `prog`. `follow_up` is the `follow_up.FollowUp` the CLI hands to each run
-#: (P1035), or None.
-HelpText = namedtuple("HelpText", "prog description epilog tool bad_argument_fix follow_up", defaults=(None, None, None, None, None))
+#: (P1035), or None. `table` is the app's `renderers.ScriptTable`, which the text view writes each step's command from
+#: (#92): None for a CLI whose answers name no step. A text view with a step and no table ends in NO_TABLE_CRASH.
+HelpText = namedtuple("HelpText", "prog description epilog tool bad_argument_fix follow_up table", defaults=(None,) * 6)
 #: The sentence of a crash's Finding holds the class only, because the message can carry a home path.
 CRASH_MESSAGE = "%s: the traceback is on stderr"
 #: The first diagnostics line of a crash: the op and the class, then the fix, then the traceback under Python's heading.
 CRASHED_MESSAGE = "%s: crashed, %s"
 #: How Python starts a frame's chunk of a traceback; the other chunks are one sentence each.
 FRAME_START = '  File "'
+#: The stderr line of a text view that has a step to print and no ScriptTable (#92): the run is over, and what it wrote
+#: stands, so the CLI says it in one line, never a traceback.
+NO_TABLE_CRASH = CRASHED_MESSAGE % ("%s", "the app handed its CLI no ScriptTable (HelpText.table), so the text view names no script")
 #: The diagnostics line of a trace that raised: the class only, as a crash's sentence.
 TRACE_FAILED_MESSAGE = "trace: %s raised, the result stands"
 #: The diagnostics line of a follow-up that raised (P1035): the class only, as a crash's sentence.
@@ -74,7 +78,8 @@ def run_operation(operation, values, outside=None, build_outside=None, options=D
     Then `options.trace`, when given, sees the run once: the name, the masked values, the masked result and the seconds
     of `options.clock`, the run's with its follow-up. A trace that raises adds one diagnostics line, and the result stands. A
     `privacy_for` that raises fails closed: the crash's result (`_crash_result`) at once, with no run and no trace, masked
-    by `options.privacy`; its traceback lines keep their raw paths, as stderr shows them. A run that writes the project it names holds
+    by `options.privacy`; its traceback lines keep their raw paths, as stderr shows them. An `effects_of` that raises fails
+    closed too: the crash's result, or a SparkError's refusal with its `refusal_line`, before any lock, world or run. A run that writes the project it names holds
     its `ProjectWriteLock` while it runs, and a second writer is refused `write_running` before any world is built (P1724). The follow-up runs under the lock, so a refused run gets none (P1909)."""
     try:
         privacy, reporter = _privacy_and_reporter(operation, values, options)
@@ -82,14 +87,15 @@ def run_operation(operation, values, outside=None, build_outside=None, options=D
         return options.privacy.mask_result(_crash_result(operation, crashed))
     options = options._replace(privacy=privacy, reporter=reporter)
     started = options.clock.monotonic()
-    written = _writing(operation, values)
     try:
+        effects = operation.effects_of(values)  # asked once per run, and fail closed: what it raises is the answer before any lock or run
+        written = _written_project(operation, values) if WRITES in effects else (None, None)
         with ProjectWriteLock(written[0]).held(operation.name) if written[0] else contextlib.nullcontext():  # P1724: one writer at a time
-            result = _guarded_result(operation, values, outside, build_outside, options.reporter)
+            result = _guarded_result(operation, values, effects, outside, build_outside, options.reporter)
             result = _followed(operation, values, result, options.follow_up, written)  # P1909: inside the lock, a refused run never gets here
-    except SparkError as refused:  # the lock's refusal: the build's views print no finding, so stderr says it (P1724)
+    except SparkError as refused:  # the lock's refusal or effects_of's: the build's views print no finding, so stderr says it (P1724)
         result = _refused_result(refused)._replace(diagnostics=[refusal_line(refused)])
-    except Exception as crashed:  # noqa: BLE001  taking the lock failed (EPERM, a PermissionError with no path): a crash in the envelope, never a traceback alone (P1829)
+    except Exception as crashed:  # noqa: BLE001  effects_of or taking the lock failed (EPERM, a PermissionError with no path): a crash in the envelope, never a traceback alone (P1829)
         result = _crash_result(operation, crashed)
     seconds = options.clock.monotonic() - started
     masked = options.privacy.mask_result(result)
@@ -139,15 +145,6 @@ def _written_project(operation, values):
         return operation.written_project(values), None
     except Exception as failed:  # noqa: BLE001  a follow-up never changes the answer
         return None, printable(type(failed).__name__)
-
-
-def _writing(operation, values):
-    """`_written_project`'s answer for a run that writes, else (None, None): asked once per run, for the write lock and the follow-up. An
-    `effects_of` that raises answers (None, None) here, and the run's own call of it crashes as before."""
-    try:
-        return _written_project(operation, values) if WRITES in operation.effects_of(values) else (None, None)
-    except Exception:  # noqa: BLE001  the run's own `effects_of` says it
-        return None, None
 
 
 def _added_steps(operation, values, follow_up, project):
@@ -204,12 +201,14 @@ def _closing_line(follow_up, project):
 def _followed(operation, values, result, follow_up, written):
     """`result` with the follow-up's steps after its own, then one line per step (P1035), after an ok run that writes to a
     project, then its closing line unless the steps raised (P1292), then its refresh when `refreshes(result)`: a run that
-    writes, at any status but a crash or a refusal by the write lock (PR 2, P1069, P1909). The written project is asked once. The steps are added first, so a
-    line that fails never drops a step. Each failure adds one diagnostics line, and the result stands."""
+    writes, at any status but a crash or a refusal by the write lock (PR 2, P1069, P1909). `written` is
+    `_written_project`'s answer for a run that writes, else (None, None): `run_operation` asks it once, the one guard for
+    the lock and the follow-up. The steps are added
+    first, so a line that fails never drops a step. Each failure adds one diagnostics line, and the result stands."""
     steps_due, refresh_due = result.status() == outcomes.OK, refreshes(result)
-    if follow_up is None or not (steps_due or refresh_due) or WRITES not in operation.effects_of(values):
-        return result
     project, failed = written
+    if follow_up is None or not (steps_due or refresh_due) or (project is None and failed is None):
+        return result
     added, raised = _added_steps(operation, values, follow_up, project) if steps_due else ([], None)
     lines, broken = _step_lines(follow_up, added)
     closing_due = steps_due and project is not None and raised is None
@@ -221,9 +220,9 @@ def _followed(operation, values, result, follow_up, written):
     return _refreshed(follow_up, project, followed) if refresh_due and project is not None else followed
 
 
-def _guarded_result(operation, values, outside, build_outside, reporter):
+def _guarded_result(operation, values, effects, outside, build_outside, reporter):
     """The OperationResult of `operation.run(**values, outside=outside)`, `outside` built by
-    `build_outside(operation.effects_of(values), reporter)` when None. A
+    `build_outside(effects, reporter)` when None, `effects` the run's one answer of `effects_of`. A
     SparkError is one Finding of its status. Any other exception, the builder's too, is a crash: one unchecked Finding with
     code `crash` and the class in its sentence, and in `diagnostics` the op and the class, the fix, and the traceback,
     never in the envelope (an exception's message can carry a home path, so it goes to stderr, on one line). A SparkError
@@ -233,7 +232,7 @@ def _guarded_result(operation, values, outside, build_outside, reporter):
     added = []
     try:
         try:
-            world = outside or build_outside(operation.effects_of(values), reporter)
+            world = outside or build_outside(effects, reporter)
         except SparkError as refused:  # P913: the build's views print no finding for it, so stderr says it, as for the lock
             return _refused_result(refused)._replace(diagnostics=[refusal_line(refused)])
         result = operation.run(**values, outside=world if world is None else world._replace(add_diagnostics=added.extend))
@@ -442,13 +441,13 @@ def _slot(argument, values):
 View = namedtuple("View", "style painter reporter render")
 
 
-def view_for(operation, as_json, streams, environ=None, importer=import_rich):
+def view_for(operation, as_json, streams, environ=None, importer=import_rich, table=None):
     """The View of one run of `operation` (P478): the one place that decides --json, a pipe or a terminal, from what it is
     given. `streams` is (stdout, stderr), `environ` the environment (None: the process's, which `Terminal` reads) and
     `importer` gives rich. With --json: PLAIN, the events on stderr through TerminalReporter, which prints no heading, and
     the Operation's `json_renderer`, so both streams keep their bytes. Without: the style of stdout, its painter chosen
     once, a TextViewReporter over the Operation's `stages` with a TerminalSpinner when the style has motion, else
-    NO_SPINNER (slice 2), and its `text_renderer` with the same painter."""
+    NO_SPINNER (slice 2), and its `text_renderer` with the same painter and the app's `table` (`HelpText.table`, #92)."""
     stdout, stderr = streams
     if as_json:
         return View(PLAIN, PlainPainter, TerminalReporter(stderr), lambda result, tool: operation.json_renderer.render(result, tool, operation.name))
@@ -456,7 +455,7 @@ def view_for(operation, as_json, streams, environ=None, importer=import_rich):
     painter = painter_for(style, importer)
     spinner = TerminalSpinner(stdout, painter, style, SystemClock(), ThreadTicker()) if style.motion else NO_SPINNER
     return View(style, painter, TextViewReporter(stdout, painter, operation.stages, spinner),
-                lambda result, tool: operation.text_renderer.render(result, style, tool, painter))
+                lambda result, tool: operation.text_renderer.render(result, style, tool, painter, table))
 
 
 def _unreadable_payload(prog, unreadable):
@@ -487,7 +486,9 @@ def run_cli(text, operation, argv=None, *, outside_builder, outside=None):
     View's Reporter, which `run_operation` masks with the Operation's `privacy_for(project)` (P677, P1263), and the
     parsed values plus `json` (P737).
     It runs, finishes the Reporter, prints the View's rendering on stdout, flushed, then the diagnostics on stderr
-    through `guard_lines`, and returns the exit code of the result's status. The one place in the core that prints (X2).
+    through `guard_lines`, and returns the exit code of the result's status. A text view with a step and no
+    `text.table` prints nothing on stdout, adds NO_TABLE_CRASH after the diagnostics and exits could-not-run: the run
+    already wrote, so the CLI says it in one line and never in a traceback (#92). The one place in the core that prints (X2).
     """
     parser, renderer, tool = parser_for(text, operation), operation.json_renderer, text.tool or operation.name
     argv = sys.argv[1:] if argv is None else list(argv)
@@ -503,13 +504,18 @@ def run_cli(text, operation, argv=None, *, outside_builder, outside=None):
             parser.exit_with_usage(guard_lines(str(bad) + (" — " + text.bad_argument_fix if text.bad_argument_fix else "")))
         print(line)
         return outcomes.EXIT_COULD_NOT_RUN
-    view = view_for(operation, as_json, (sys.stdout, sys.stderr))
+    view = view_for(operation, as_json, (sys.stdout, sys.stderr), table=text.table)
     result = _answered(lambda: run_operation(operation, load_payloads(operation, values, sys.stdin), outside, bound_builder(outside_builder, values, as_json, terminal=True),
                                              DEFAULT_RUN._replace(reporter=view.reporter, follow_up=text.follow_up)), text.prog, view.reporter)
-    said = view.render(result, tool)
+    code = outcomes.EXIT_FOR[result.status()]
+    try:
+        said = view.render(result, tool)
+    except NoScriptTable:  # after the run: its write stands, and the person reads one line
+        said, code = "", outcomes.EXIT_COULD_NOT_RUN
+        result = result._replace(diagnostics=list(result.diagnostics) + [NO_TABLE_CRASH % operation.name])
     if said:
         print(said, flush=True)  # P478: before the diagnostics, so a stop's lines come after the status line
     if result.diagnostics:
         print(guard_lines("\n".join(result.diagnostics)), file=sys.stderr)
-    return outcomes.EXIT_FOR[result.status()]
+    return code
 # --- end MVP ---

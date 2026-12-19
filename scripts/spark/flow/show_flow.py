@@ -25,10 +25,11 @@ from spark.firmware.project_secrets import ProjectSecrets
 from spark.records import store
 from spark.records.brief import Brief
 from spark.records import spark_store
+from spark.records.spark_app import TABLE
 from spark.core.operation import COMMON_ARGUMENTS, READS, Operation
 from spark.core.privacy import is_open_placeholder
 from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
-from spark.core.renderers import SCRIPTS, copy_line
+from spark.core.renderers import copy_line
 from spark.core.result import Finding, NextStep, OperationResult
 from spark.core.text_guards import printable
 from spark.core.zone_time import stamp
@@ -212,28 +213,27 @@ def goal_of(project):
     return brief.goal if brief.has_goal else None
 
 
-def with_perfboard_command(guide, project, scripts=SCRIPTS):
+def with_perfboard_command(guide, project, table=TABLE):
     """`guide` with `command` on its Perfboard station when it holds a step (P1770): the line a person types for it, as `with_command`'s."""
     board = guide.get("perfboard")
     step = board.get("step") if board else None
     if not step:
         return guide
     given = NextStep(step["op"], step["argv"], step["why"], tuple(step["effects"]), step["needs_yes"], step.get("needs_person"), step.get("env"))
-    return dict(guide, perfboard=dict(board, command=copy_line(without_default_store(given), Path.home(), privacy_for(project), scripts)))
+    return dict(guide, perfboard=dict(board, command=copy_line(without_default_store(given), Path.home(), privacy_for(project), table)))
 
 
-def with_command(guide, steps, project, scripts=SCRIPTS):
+def with_command(guide, steps, project, table=TABLE):
     """`guide` with `command` and `no_command` on its now (P1286): for the deploy, `command` is the line a person types for
     its step (`renderers.copy_line` of `steps[0]` without the default store's env, in the page's privacy), and when there
     is none `no_command` is NO_LINE_TO_TYPE_SAYS; every other now gets both null. Every now also gets `heading` (the NOW box's head, as the page writes it), `heading_on_page` (the same with no actor) and `says_on_page` (the sentence in the words of the `--web` page, `page_words.page_says`; none for a sentence with no row; P1733), and `button_says`: its sentence for a screen that draws the step's button
-    (`flow_codes.NOW_BUTTON`), or None for a sentence that has none (P1732). `scripts` is the scripts folder a test
-    swaps."""
-    guide = with_perfboard_command(guide, project, scripts)
+    (`flow_codes.NOW_BUTTON`), or None for a sentence that has none (P1732). `table` is the ScriptTable a test swaps (`TABLE._replace(folder=...)`)."""
+    guide = with_perfboard_command(guide, project, table)
     now = guide["now"]
     if not now:
         return guide
     deploy = now["phase"] == flow_codes.DEPLOY
-    command = copy_line(without_default_store(steps[0]), Path.home(), privacy_for(project), scripts) if deploy and steps else None
+    command = copy_line(without_default_store(steps[0]), Path.home(), privacy_for(project), table) if deploy and steps else None
     no_command = flow_codes.NO_LINE_TO_TYPE_SAYS if deploy and command is None else None
     page_sentence = page_words.next_free_step_says(now["says"], steps, project) or page_says(now["says"])
     page = {"says_on_page": page_sentence} if page_sentence else {}  # no row: the page keeps `says`
@@ -241,15 +241,15 @@ def with_command(guide, steps, project, scripts=SCRIPTS):
                                 heading_on_page=flow_codes.GUIDE_NOW % now["phase"], **page))
 
 
-def reading_of(project, readers=None, scripts=SCRIPTS):
+def reading_of(project, readers=None, table=TABLE):
     """The FlowReading of `project`, the flow read once (P1060): its folder's name, the phases and the guide
     (`flow_and_guide`) with the deploy's line to type (`with_command`, P1286), the fingerprint, the deploy, the stamp, the
     Artifact the page is published as and the now's steps (`now_steps`). `show` prints it and the page draws it. `readers`
-    are the PhaseReaders a test swaps (None: `READERS`), `scripts` the scripts folder."""
+    are the PhaseReaders a test swaps (None: `READERS`), `table` the ScriptTable."""
     deploy = deploy_reading.read_deploy(project)  # once: the phase, the guide and data.deploy agree (the review of #1579)
     phases, guide = flow_and_guide(project, readers, deploy)
     steps = now_steps(project, phases, guide)
-    return FlowReading(Path(project).resolve().name, phases, with_command(guide, steps, project, scripts), fingerprint_of(project, phases),
+    return FlowReading(Path(project).resolve().name, phases, with_command(guide, steps, project, table), fingerprint_of(project, phases),
                        deploy_reading.deploy_data(deploy), stamp_of(project), PublishedPageStore(project).read(), steps, goal_of(project))
 
 
@@ -267,7 +267,7 @@ class ShowFlow(Operation):
     `data.name`, `data.title` (the page's), `data.stamp`, `data.artifact` and `data.goal`, the brief's goal or None (P1257). Its lines start with the guide's, and `next`
     holds the now offer's step (P1030), else the now phase's next-only step (P1034). A phase
     that holds problems or could not run adds one Finding of that status, so the exit says so; every phase still answers.
-    `readers` are the PhaseReaders a test swaps (None: `READERS`), `scripts` the scripts folder (None: `SCRIPTS`).
+    `readers` are the PhaseReaders a test swaps (None: `READERS`), `table` the ScriptTable (None: `TABLE`).
     """
 
     name = "show-flow"
@@ -316,12 +316,12 @@ keys beside the chat's words, and so do data.guide.now.design_checks_on_page and
                                     and any(is_open_placeholder(str(word)) for word in step.get("argv") or []) else step
                                     for step in envelope["next"]])
 
-    def __init__(self, readers=None, scripts=None):
+    def __init__(self, readers=None, table=None):
         self.readers = readers or READERS
-        self.scripts = scripts or SCRIPTS
+        self.table = table or TABLE
 
     def run(self, project, *, outside):
-        reading = reading_of(project, self.readers, self.scripts)
+        reading = reading_of(project, self.readers, self.table)
         phases, guide = reading.phases, reading.guide
         findings = [Finding(phase.status, phase.phase, flow_codes.PHASE_PROBLEMS if phase.status == PROBLEMS else flow_codes.PHASE_COULD_NOT_RUN,
                             PHASE_SENTENCE % (phase.phase, phase.says[0]), PHASE_FIX)

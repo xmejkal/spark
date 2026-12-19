@@ -38,8 +38,8 @@
  {
   "file": "servers/mcp/spark_mcp/policy.py",
   "name": "P1758 C2: the step beside an answerable question is pressable again (test_mcp_server test_the_person_s_step_beside_an_open_question_is_no_button_P1727)",
-  "find": "self._line_of(step, home, scripts, privacy), asked) if",
-  "replace": "self._line_of(step, home, scripts, privacy), False) if"
+  "find": "self._line_of(step, home, table, privacy), asked) if",
+  "replace": "self._line_of(step, home, table, privacy), False) if"
  },
  {
   "file": "scripts/spark/bench/known_board.py",

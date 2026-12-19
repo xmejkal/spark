@@ -503,10 +503,11 @@ class TheBuiltBoardLandsWhereTheChecksLookTest(unittest.TestCase):
         from spark.core.follow_up import STEP_LINE
         from spark.core.privacy import PastedLine
         from spark.core.renderers import step_command
+        from spark.records.spark_app import TABLE
         result = self.kept_epaper_result()
         said = [line for line in result.lines if line.startswith("  next: ")]
         self.assertEqual([step.op for step in result.next], ["research"])
-        self.assertEqual(said, [STEP_LINE % (step_command(step), step.why) for step in result.next])
+        self.assertEqual(said, [STEP_LINE % (step_command(step, TABLE), step.why) for step in result.next])
         self.assertEqual([type(line) for line in said], [PastedLine])
         self.assertEqual(list(result.lines[-1:]), said)
         self.assertTrue(result.lines[-2].startswith("  the chain runs end to end"), result.lines[-2])  # no blank line between
@@ -559,6 +560,7 @@ class TheBuiltBoardLandsWhereTheChecksLookTest(unittest.TestCase):
     def test_every_command_the_build_prints_passes_the_copyable_rule(self):
         # P1256: a home folder with a space, so the rule has a space to find; the line quotes the whole path
         from spark.core.renderers import step_command
+        from spark.records.spark_app import TABLE
         from spark.core.shell_line import copyable
         home = Path(tempfile.mkdtemp()).resolve() / "a b"
         home.mkdir()
@@ -566,7 +568,7 @@ class TheBuiltBoardLandsWhereTheChecksLookTest(unittest.TestCase):
         self.assertEqual([step.op for step in result.next], ["research"])
         for step in result.next:
             with self.subTest(op=step.op):
-                command = step_command(step)
+                command = step_command(step, TABLE)
                 self.assertIn(command, "\n".join(result.lines))
                 self.assertIn(" '%s/epaper'" % home, command)
                 self.assertTrue(copyable(command, home), command)

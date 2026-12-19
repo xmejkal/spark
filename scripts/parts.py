@@ -39,12 +39,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from spark.core.outcomes import EXIT_OK as EXIT_OK, EXIT_PROBLEMS as EXIT_INVALID, EXIT_COULD_NOT_RUN as EXIT_COULD_NOT_RUN, EXIT_FOR  # noqa: E402, F401
-from spark.core.cli import HelpText, ambiguous_flags, run_cli, run_operation  # noqa: E402
+from spark.core.cli import ambiguous_flags, run_cli, run_operation  # noqa: E402
 from spark.core.describe_operations import OPERATION_LINE, DescribeOperations  # noqa: E402
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument  # noqa: E402
 from spark.core.outside import build_bare_outside_world  # noqa: E402
 from spark.records.answer_operation import ANSWER_ARGUMENTS, BAD_ARGUMENT_FIX, AnswerOperation  # noqa: E402
 from spark.records.record_kind import Answer  # noqa: E402
+from spark.records.spark_app import PARTS_OPS, HelpText  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
 from spark.idea.drop_need import DropNeed  # noqa: E402
 from spark.flow.now_follow_up import FlowFollowUp  # noqa: E402
@@ -78,9 +79,7 @@ class DropNeedFlag(AnswerOperation):
 
 
 #: The order `--describe` lists the operations in: the order of the old table, so the page and the golden read as before.
-ORDER = ("list", "show", "validate", "signals", "unverified", "need", "skeleton", "sources", "fetch", "find-documents", "keep", "keep-picture", "picture-frame", "make-picture", "show-model", "read", "kept", "index-passages", "find-passages", "promote",
-         "catalog", "drawer", "drawer-set", "drawer-import", "function-set", "fact-set", "features-set", "audit", "needs", "needs-set", "match", "offer",
-         "pick", "needs-drop", "move-hold", "requirements", "step", "tally", "shopping-list", "describe")
+ORDER = PARTS_OPS + ("describe",)
 #: Every Operation parts.py offers, by the `op` it prints, in `ORDER`: the ONE registry the route and `--describe` read, so
 #: what an agent reads about an operation cannot drift from what runs (§6.4.3). `list-boards` is boards.py's and `assign-pins` is assign_pins.py's: both stay out.
 OPERATIONS = {name: {**operation_catalogue.CATALOGUE, DropNeedFlag.name: DropNeedFlag,

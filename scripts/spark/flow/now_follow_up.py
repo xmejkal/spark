@@ -16,6 +16,7 @@ from spark.core.follow_up import FollowUp
 from spark.flow.flow_page import FlowHtmlPage
 from spark.flow.show_flow import NEEDS_YOU, flow_and_guide, guide_now_line, needs_you, now_steps, privacy_for
 from spark.flow.write_flow_page import write_page
+from spark.records.spark_app import TABLE
 
 # --- MVP ---
 #: The sentence of the page written again (P1035 PR 2): a line of the text, and a note under --json.
@@ -42,6 +43,7 @@ class FlowFollowUp(FollowUp):
     once. `renderer` and `store` are what a test swaps (None: the real ones)."""
 
     refreshes = FlowHtmlPage.FILE_NAME
+    table = TABLE
 
     def __init__(self, renderer=None, store=None, says_now=False):
         self.renderer, self.store, self.says_now, self.reading = renderer, store, says_now, None
@@ -87,6 +89,7 @@ class PageFollowUp(FollowUp):
     writes page.html again, and its steps are the base's, none. `renderer` and `store` are what a test swaps."""
 
     refreshes = FlowHtmlPage.FILE_NAME
+    table = TABLE
 
     def __init__(self, renderer=None, store=None):
         self.flow = FlowFollowUp(renderer, store)
