@@ -75,8 +75,11 @@ class MemoryStore:
     #: (thread, home) of each store this process holds: what lets `locked()` pass through for the thread that holds it.
     _held = set()
 
-    def __init__(self, app, home, version=None):
+    def __init__(self, app, home, version=None, how_to_list=None):
+        """`how_to_list` is the app's words for putting a folder on the list, such as `init_project.py --project FOLDER`:
+        the line of an empty list and the fix of a broken one name it. None names nothing."""
         self.app, self.home, self.version = app, Path(home).expanduser().resolve(), version
+        self.how_to_list = how_to_list
 
     def privacy_for(self, project, secrets=(), pasted=Pasted()):
         """The mask of a run's paths: the project's, the store's and the home folder's, each value of `secrets` as `***`,
@@ -206,10 +209,16 @@ class MemoryStore:
         except OSError as cannot:
             raise SparkError("%s cannot be read (%s)", path, cannot, code=FILE_REFUSED) from None
         except ValueError as broken:
-            raise SparkError("%s is not JSON (%s)", path, broken, code=RECORD_FILE_BROKEN) from None
+            raise SparkError("%s is not JSON (%s)", path, broken, code=RECORD_FILE_BROKEN, fix=self.relist_fix(path)) from None
         if not isinstance(listed, dict) or not all(isinstance(folder, str) for folder in listed.values()):
-            raise SparkError("%s is not an object of project folders", path, code=RECORD_FILE_BROKEN)
+            raise SparkError("%s is not an object of project folders", path, code=RECORD_FILE_BROKEN, fix=self.relist_fix(path))
         return {name: Path(folder) for name, folder in listed.items()}
+
+    def relist_fix(self, path):
+        """The fix of a broken list: mend it by hand, or, when the app says how, delete it and list each project again."""
+        if self.how_to_list is None:
+            return None
+        return "fix %s by hand, or delete it and list each project again: %s" % (path, self.how_to_list)
 
     def find_listed_name(self, folder):
         """The name `folder` has on the person's list, however its path is spelled, or None when it is not on it."""

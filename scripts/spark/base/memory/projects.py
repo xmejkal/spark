@@ -9,6 +9,11 @@ NO_PROJECTS_LINE = "no projects listed yet"
 MISSING_LINE = "on the list, folder gone: %s"
 
 
+def existing_projects(listed):
+    """{name: folder} of `listed` whose folder is absolute and exists, in name order."""
+    return {name: listed[name] for name in sorted(listed) if _is_there(listed[name])}
+
+
 def _is_there(folder):
     """True for an absolute folder that exists; one the app may not look at is not there."""
     try:
@@ -31,12 +36,18 @@ class ListProjects(Operation):
     def privacy_for(self, project):
         return self.store.privacy_for(project)
 
+    def listed(self):
+        """{name: folder} of the projects to show: the store's list. An app that shows a narrower view overrides it."""
+        return self.store.projects()
+
     def run(self, *, outside):
-        listed = self.store.projects()
-        found = {name: listed[name] for name in sorted(listed) if _is_there(listed[name])}
+        listed = self.listed()
+        found = existing_projects(listed)
         missing = sorted(set(listed) - set(found))
         lines = ["  %-24s %s" % (printable(name), printable(folder)) for name, folder in found.items()]
-        lines.append("  %d project%s" % (len(found), "" if len(found) == 1 else "s") if found else NO_PROJECTS_LINE)
+        how = getattr(self.store, "how_to_list", None)  # any member of the store's four methods may have none
+        empty = NO_PROJECTS_LINE + (": %s lists one" % how if how else "")
+        lines.append("  %d project%s" % (len(found), "" if len(found) == 1 else "s") if found else empty)
         if missing:
             lines.append(MISSING_LINE % ", ".join(map(printable, missing)))
         return OperationResult({"projects": [{"name": name, "folder": str(folder)} for name, folder in found.items()],

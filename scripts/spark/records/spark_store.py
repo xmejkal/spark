@@ -17,6 +17,7 @@ class SparkStore(MemoryStore):
     which every spark writer of the store holds."""
 
     app = "spark"
+    how_to_list = "init_project.py --project FOLDER"  # the line of an empty list and the fix of a broken one name it
     home = property(lambda self: store.home().absolute())
     version = property(lambda self: spark_version.version(ROOT))
 
