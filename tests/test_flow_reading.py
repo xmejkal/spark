@@ -154,9 +154,12 @@ class ByConstructionTest(unittest.TestCase):
                   for call in ast.walk(compose) if isinstance(call, ast.Call)}
         self.assertEqual(called & FILE_CALLS, set())
 
-    def test_page_file_imports_none_of_the_flow_s_readers(self):
-        imported = {alias.name for node in ast.walk(self.tree()) if isinstance(node, ast.ImportFrom) for alias in node.names}
-        self.assertEqual(imported & {"flow_and_guide", "phases_of", "fingerprint_of"}, set())
+    def test_page_file_and_write_flow_page_import_none_of_the_flow_s_readers(self):
+        for source in (PAGE_FILE, PAGE_FILE.with_name("write_flow_page.py")):
+            with self.subTest(source=source.name):
+                imported = {alias.name for node in ast.walk(ast.parse(source.read_text(encoding="utf-8"))) if isinstance(node, ast.ImportFrom)
+                            for alias in node.names}
+                self.assertEqual(imported & {"flow_and_guide", "phases_of", "fingerprint_of"}, set())
 
     def test_compose_page_never_reads_the_reading_s_steps(self):
         # the review (lens L1): the guard below runs on a project with no steps, so this one pins that the page never reads them
