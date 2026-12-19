@@ -170,5 +170,13 @@
 "U4:scripts/spark/flow/now_follow_up.py:imports-write_flow_page": 1,
 "U4:scripts/spark/flow/phase_steps.py:imports-firmware_check": 1,
 "U4:scripts/spark/flow/phase_steps.py:imports-firmware_scenario": 1,
-"U4:scripts/spark/flow/phase_steps.py:imports-project_init": 1
+"U4:scripts/spark/flow/phase_steps.py:imports-project_init": 1,
+"U5:servers/mcp/spark_mcp/calls.py:imports-bench.bench_privacy": 1,
+"U5:servers/mcp/spark_mcp/calls.py:imports-records.spark_store": 1,
+"U5:servers/mcp/spark_mcp/policy.py:imports-bench.deploy_gate": 1,
+"U5:servers/mcp/spark_mcp/policy.py:imports-flow.list_projects": 1,
+"U5:servers/mcp/spark_mcp/policy.py:imports-flow.page_words": 1,
+"U5:servers/mcp/spark_mcp/policy.py:imports-records.board_records": 1,
+"U5:servers/mcp/spark_mcp/policy.py:imports-records.project_view": 1,
+"U5:servers/mcp/spark_mcp/start_rules.py:imports-records.brief": 1
 }
