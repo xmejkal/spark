@@ -387,6 +387,14 @@ class ThePhasesTest(FlowTest):
         said, _ = show(a_built_project_with_a_sheet_from({"board": "x", "parts": []}))
         self.assertEqual((statuses(said)["build"], statuses(said)["breadboard"]), ("ok", "stale"))
 
+    def test_a_stale_sheet_says_its_sentence_as_the_literal(self):
+        sentence = "breadboard.md is from other requirements than requirements.json"
+        changed = a_built_project()
+        (changed / "requirements.json").write_text(json.dumps({"board": "xiao-esp32-c6-fresh", "parts": ["tactile-button"]}))
+        for project in (changed, a_built_project_with_a_sheet_from({"board": "x", "parts": []})):  # the stale build's way, and the stale sheet's
+            with self.subTest(project=project):
+                self.assertEqual(says(show(project)[0], "breadboard"), [sentence])
+
     def test_the_same_requirements_written_again_in_other_bytes_make_the_build_and_its_sheet_stale(self):
         project = a_built_project()
         written = json.loads((project / "requirements.json").read_text())

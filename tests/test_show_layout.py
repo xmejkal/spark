@@ -439,6 +439,11 @@ class TheStaleSheetNoteTest(unittest.TestCase):
         (project / "dist" / "board" / "built-from.json").unlink()
         self.assertIsNotNone(sheet_reading.why_sheet_stale(project))
 
+    def test_a_requirements_file_that_is_no_json_leaves_the_sheet_stale_with_the_sentence(self):
+        project = self.project([])
+        (project / "requirements.json").write_text("{")
+        self.assertEqual(sheet_reading.why_sheet_stale(project), (None, sheet_reading.SHEET_STALE_MESSAGE))
+
 
 class TheNotesStayInsideThePictureTest(unittest.TestCase):
     """P1574 #2236: every note and caption line ends inside the picture's right edge, before and after a part moves (pad labels are P2149)."""
