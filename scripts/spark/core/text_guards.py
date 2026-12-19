@@ -70,12 +70,12 @@ class ValueMessageError(Exception):
     text with its control characters escaped; a value for `%c` and any other value goes through `printable`. The template keeps
     its own line breaks. A template with no values is the message as it stands, so `%%` is not turned into `%` there. A template
     with `%(name)s` or a `*` width raises TypeError when the error is made; no raise in spark uses either. The values as they
-    were stay in `values`, and the template in `template`. The error classes that put a path, a name or a record's field into a sentence inherit from it, and a
+    were stay in `values`. The error classes that put a path, a name or a record's field into a sentence inherit from it, and a
     raise passes the values as arguments.
     """
 
     def __init__(self, template, *values):
-        self.template, self.values = template, values
+        self.values = values
         if UNSUPPORTED.search(template.replace("%%", "")):
             raise TypeError("a template of a ValueMessageError takes no mapping key and no * width: " + repr(template))
         kinds = [kind for _, kind in CONVERSION.findall(template) if kind]

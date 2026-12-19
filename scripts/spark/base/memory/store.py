@@ -72,6 +72,8 @@ class MemoryStore:
       `write` and `delete` take it again without waiting, and only the outermost lets go. A read never waits.
     - A store that cannot be made or written where the app points it is a SparkError `store_not_writable`."""
 
+    #: The error each refusal of the store is: a SparkError, or an app's own subclass that its callers catch (spark's StoreError).
+    error = SparkError
     #: (thread, home) of each store this process holds: what lets `locked()` pass through for the thread that holds it.
     _held = set()
 
@@ -92,31 +94,31 @@ class MemoryStore:
         try:
             real = target.resolve()  # a link into a git work tree is inside it
         except (OSError, RuntimeError) as cannot:  # a link that loops: RuntimeError before Python 3.13
-            raise SparkError("cannot make %s for the store (%s)", target, cannot, code=STORE_NOT_WRITABLE) from None
+            raise self.error("cannot make %s for the store (%s)", target, cannot, code=STORE_NOT_WRITABLE) from None
         if any((folder / ".git").exists() for folder in (real, *real.parents)):
-            raise SparkError("%s would be inside a git work tree", target, code=STORE_IN_REPOSITORY)
+            raise self.error("%s would be inside a git work tree", target, code=STORE_IN_REPOSITORY)
         try:
             target.mkdir(parents=True, exist_ok=True)
             for depth in range(len(parts) + 1):
                 os.chmod(self.home.joinpath(*parts[:depth]), 0o700)
         except OSError as cannot:
-            raise SparkError("cannot make %s for the store (%s)", target, cannot, code=RECORD_FILE_BROKEN if parts and self.home.is_dir() else STORE_NOT_WRITABLE) from None
+            raise self.error("cannot make %s for the store (%s)", target, cannot, code=RECORD_FILE_BROKEN if parts and self.home.is_dir() else STORE_NOT_WRITABLE) from None
         return target
 
     def path(self, key):
         """The file of the app's key `key`, such as to name it to the person; refused for what is no key, and for a key that
         goes through a link. It is this folder store's own, no part of the contract: read and write by key."""
         if not _is_key(key):
-            raise SparkError("%r is not a key of the store", str(key), code=KEY_NOT_PLAIN)
+            raise self.error("%r is not a key of the store", str(key), code=KEY_NOT_PLAIN)
         path = self.home
         for part in key.split("/"):
             path = path / part
             try:
                 linked = path.is_symlink()
             except OSError as cannot:
-                raise SparkError("%s cannot be read (%s)", path, cannot, code=FILE_REFUSED) from None
+                raise self.error("%s cannot be read (%s)", path, cannot, code=FILE_REFUSED) from None
             if linked:
-                raise SparkError("%r goes through a link, which the store does not follow", key, code=KEY_NOT_PLAIN)
+                raise self.error("%r goes through a link, which the store does not follow", key, code=KEY_NOT_PLAIN)
         return path
 
     def read(self, key):
@@ -127,7 +129,7 @@ class MemoryStore:
         except FileNotFoundError:
             return None
         except OSError as cannot:
-            raise SparkError("%s cannot be read (%s)", path, cannot, code=FILE_REFUSED) from None
+            raise self.error("%s cannot be read (%s)", path, cannot, code=FILE_REFUSED) from None
 
     def keys(self, prefix=""):
         """The keys that start with `prefix`, sorted; `prefix` is text, not a folder (`facts` finds `facts-old.md` too), and only the
@@ -152,7 +154,7 @@ class MemoryStore:
                     if key.startswith(prefix) and _is_key(key) and not path.is_symlink():
                         found.append(key)
         except OSError as cannot:
-            raise SparkError("%s cannot be listed (%s)", top, cannot, code=FILE_REFUSED) from None
+            raise self.error("%s cannot be listed (%s)", top, cannot, code=FILE_REFUSED) from None
         return sorted(found)
 
     def delete(self, key):
@@ -162,7 +164,7 @@ class MemoryStore:
             try:
                 path.unlink(missing_ok=True)
             except OSError as cannot:
-                raise SparkError("%s cannot be removed (%s)", path, cannot, code=FILE_REFUSED) from None
+                raise self.error("%s cannot be removed (%s)", path, cannot, code=FILE_REFUSED) from None
 
     def write(self, key, data, was=ANY):
         """`data` (bytes) as the whole value of `key`, new or replaced: a write that fails halfway leaves the old value.
@@ -172,7 +174,7 @@ class MemoryStore:
         path = self.path(key)
         with self.locked():
             if was is not ANY and self.read(key) != was:
-                raise SparkError("%s is not what was read", key, code=STORE_CHANGED)
+                raise self.error("%s is not what was read", key, code=STORE_CHANGED)
             self.folder(*key.split("/")[:-1])
             self.write_own(path, data)
 
@@ -181,7 +183,7 @@ class MemoryStore:
         try:
             write_file(path, data, private=True)
         except OSError as cannot:
-            raise SparkError("%s cannot be written (%s)", path, cannot, code=FILE_REFUSED) from None
+            raise self.error("%s cannot be written (%s)", path, cannot, code=FILE_REFUSED) from None
 
     @contextlib.contextmanager
     def locked(self):
@@ -207,11 +209,11 @@ class MemoryStore:
         except FileNotFoundError:
             return {}
         except OSError as cannot:
-            raise SparkError("%s cannot be read (%s)", path, cannot, code=FILE_REFUSED) from None
+            raise self.error("%s cannot be read (%s)", path, cannot, code=FILE_REFUSED) from None
         except ValueError as broken:
-            raise SparkError("%s is not JSON (%s)", path, broken, code=RECORD_FILE_BROKEN, fix=self.relist_fix(path)) from None
+            raise self.error("%s is not JSON (%s)", path, broken, code=RECORD_FILE_BROKEN, fix=self.relist_fix(path)) from None
         if not isinstance(listed, dict) or not all(isinstance(folder, str) for folder in listed.values()):
-            raise SparkError("%s is not an object of project folders", path, code=RECORD_FILE_BROKEN, fix=self.relist_fix(path))
+            raise self.error("%s is not an object of project folders", path, code=RECORD_FILE_BROKEN, fix=self.relist_fix(path))
         return {name: Path(folder) for name, folder in listed.items()}
 
     def relist_fix(self, path):

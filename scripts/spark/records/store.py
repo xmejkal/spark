@@ -27,7 +27,7 @@ from pathlib import Path
 from spark.records import records_codes
 from spark.core.part_name import PART_SUFFIX, clear_dead_parts, part_of
 from spark.core import outcomes
-from spark.core.errors import CodedMessageError, SparkError
+from spark.core.errors import CodedMessageError
 from spark.core.text_guards import FILE_NAME_MAX_BYTES, file_name_problem  # noqa: F401  (moved there; kept here as `store.file_name_problem`)
 
 try:
@@ -413,39 +413,33 @@ def copy_folder(name, source, key):
             os.chmod(found, 0o700 if found.is_dir() else 0o600)
 
 
-def _listed(call):
-    """`call(SPARK_STORE)`, the platform's project list (store swap, slice 1), with its error said again as this module's StoreError:
-    the same values and code, and the fix after a dash, as every StoreError says its way out."""
-    from spark.records.spark_store import SPARK_STORE  # spark_store reads this module's home(): imported here, after both
-    try:
-        return call(SPARK_STORE)
-    except SparkError as refused:
-        code = getattr(records_codes, str(refused.code).upper())
-        # the platform's own fix of this case (a broken list names init_project.py) wins; its code's general one becomes spark's
-        fix = refused.fix if refused.fix != getattr(refused.code, "fix", None) else code.fix
-        raise StoreError(refused.template + " — %s", *refused.values, fix, code=code) from None
+def _kept():
+    """SPARK_STORE, the platform's MemoryStore over this module's home() (the store swap): spark_store reads this module, so it is
+    imported here, after both."""
+    from spark.records.spark_store import SPARK_STORE
+    return SPARK_STORE
 
 
 def projects():
     """{name: folder} of the person's projects (§5.5), as /spark:init listed them."""
-    return _listed(lambda kept: kept.projects())
+    return _kept().projects()
 
 
 # --- MVP --- P431 (OC6): a project's name is two things, the one on the list and the one it will have
 def find_listed_name(folder):
     """The name a project's folder has on the person's list (§5.5), or None when it is not on it. It reads the list only."""
-    return _listed(lambda kept: kept.find_listed_name(folder))
+    return _kept().find_listed_name(folder)
 
 
 def plan_listed_name(folder):
     """The name the project's folder holds on the list, or will hold once `add_project` lists it: `name-2` when another folder that
     still exists has the folder's name. It writes nothing."""
-    return _listed(lambda kept: kept.plan_listed_name(folder))
+    return _kept().plan_listed_name(folder)
 
 
 def add_project(folder):
     """Put a project on the list under the name `plan_listed_name` gives, and return that name, under the store's lock."""
-    return _listed(lambda kept: kept.add_project(folder))
+    return _kept().add_project(folder)
 # --- end MVP ---
 
 
