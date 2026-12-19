@@ -53,6 +53,12 @@ def home_of(app, variable=None, default=None):
         return Path(given).expanduser()
     if default is not None:
         return Path(default)
+    return data_home_of(app)
+
+
+def data_home_of(app):
+    """The folder of `app` that no variable names: `$XDG_DATA_HOME/<app>`, else `~/.local/share/<app>`. An app that offers to
+    put a store back where none is named (spark's `default_store`) reads it here, whatever `<APP>_STORE` says now."""
     base = Path(os.environ.get("XDG_DATA_HOME") or "")
     return (base if base.is_absolute() else Path.home() / ".local" / "share") / app  # XDG: a relative value is ignored
 

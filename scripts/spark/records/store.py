@@ -27,6 +27,7 @@ from spark.core.part_name import PART_SUFFIX, PartTakenError, clear_dead_parts, 
 from spark.core.part_name import clear_part as _clear_part, new_part as _new_part  # the store swap: the platform's, by the names its callers patch
 from spark.core import outcomes
 from spark.core.errors import CodedMessageError
+from spark.base.memory.store import data_home_of, home_of
 from spark.core.text_guards import FILE_NAME_MAX_BYTES, file_name_problem  # noqa: F401  (moved there; kept here as `store.file_name_problem`)
 
 
@@ -50,22 +51,22 @@ def _spark_home():
 
 
 def home():
-    """The store's folder, read from the environment on every call (§6.1): SPARK_HOME, else `default_store()`."""
-    return Path(_spark_home()) if _spark_home() else default_store()
+    """The store's folder, read from the environment on every call (§6.1): SPARK_HOME, else `default_store()`. It is the
+    platform's `home_of` with spark's own variable (the store swap)."""
+    return home_of("spark", variable="SPARK_HOME")
 
 
 def default_store():
-    """The store with no SPARK_HOME, whatever it says now: XDG_DATA_HOME/spark, else ~/.local/share/spark (P1286)."""
-    if os.environ.get("XDG_DATA_HOME"):
-        return Path(os.environ["XDG_DATA_HOME"]) / "spark"
-    return Path.home() / ".local" / "share" / "spark"
+    """The store with no SPARK_HOME, whatever it says now: XDG_DATA_HOME/spark, else ~/.local/share/spark (P1286). It is the
+    platform's `data_home_of`."""
+    return data_home_of("spark")
 
 
 def read_given_env():
     """The environment a caller sets to reach this store: `{"SPARK_HOME": <whole path>}` when this run had a SPARK_HOME,
     else None (P473). A relative one is made whole, since the caller runs from any folder (P283)."""
     given = _spark_home()
-    return {"SPARK_HOME": str(Path(given).resolve())} if given else None
+    return {"SPARK_HOME": str(home().resolve())} if given else None  # `home()`: a `~` in it is the home folder, as the store reads it
 
 
 def page_with_store(items, start, op, argv, budget=3400):
