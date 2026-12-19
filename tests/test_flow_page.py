@@ -2,7 +2,7 @@
 The page of a project (P827, #1185): page.html shows each phase of the flow with a status word and a mark, and never a
 tick for a phase that is not ok. The page is built from the phases a flow gives it, so ten fake phases give ten entries.
 The card's own proof writes the page of a built project to disk, reads the file back and compares it with `flow.py show`.
-It covers `flow_page`, `write_flow_page`, `show_flow.read_flow` and the keep step's flow page.
+It covers `flow_page`, `write_flow_page`, `page_file`, `show_flow.read_flow` and the keep step's flow page.
 
     python3 -m unittest tests.test_flow_page
 """
@@ -43,7 +43,8 @@ from spark.flow.page_sections import TICK, shown_phase, word_of  # noqa: E402
 from spark.records.next_steps import build_step  # noqa: E402
 from spark.flow.phase_readers import MARKS, Offer, PartsNeed, Phase  # noqa: E402
 from spark.flow.guide import unbuilt_steps, with_words  # noqa: E402
-from spark.flow.show_flow import need_lines, privacy_for, read_flow, reading_of  # noqa: E402
+from spark.flow.show_flow import need_lines, read_flow  # noqa: E402
+from spark.flow.flow_reading import privacy_for, reading_of  # noqa: E402
 from spark.records.folder_walk import MISSING  # noqa: E402
 from spark.flow import flow_codes  # noqa: E402
 from spark.core.renderers import copy_line  # noqa: E402
@@ -55,8 +56,8 @@ from spark.flow.wired_board import day_of  # noqa: E402
 from spark.flow.fingerprint import FILES, fingerprint_of  # noqa: E402
 from spark.core import zone_time  # noqa: E402
 from test_flow import MAY_NOTE, SHARED, SOIL, WIRED_PICK, DeployInAHome, FlowTest, in_prague, with_needs  # noqa: E402
-from spark.flow.write_flow_page import FlowPageStore, PageParts, write_kept_page, WriteFlowPage, kept_pictures, kept_wiring, write_page  # noqa: E402
-from spark.flow.write_flow_page import masked_page  # noqa: E402
+from spark.flow.write_flow_page import WriteFlowPage  # noqa: E402
+from spark.flow.page_file import FlowPageStore, PageParts, kept_pictures, kept_wiring, masked_page, write_kept_page, write_page  # noqa: E402
 
 #: The built fixture test_flow.py builds its projects from.
 BUILT = ROOT / "tests" / "data" / "breadboard" / "button-light-xiao"

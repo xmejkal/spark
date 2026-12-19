@@ -298,6 +298,14 @@ CHECKS = [
     RulesCheck("rules-vs-netlist", ["circuit", "rules"],
                "written rules hold in the design that was built"),
 ]
+#: The name of each check on the design checks page (P1790), by its `check` name, in the order of `CHECKS`; `check_design` and the flow's `checks_reading` say it.
+WHAT_ON_PAGE = {
+    "vendor-truth": "The board definition matches the vendor's own pin header",
+    "buildability": "Holes take their pins, packages hold their values",
+    "the-order": "The fab package orders the parts the schematic specifies",
+    "physics": "The board obeys physics",
+    "rules-vs-netlist": "Your written rules hold in the design that was built",
+}
 
 
 #: Where each input lives in a project laid out the usual way. Globs, first list wins.

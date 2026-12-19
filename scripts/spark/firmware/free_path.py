@@ -1,8 +1,8 @@
 """
 The free path to the look, with no simulation (P1738): the image step, else the look with --no-simulation and then the deploy's
-dry run. A library with no Operation: the flow's simulate takes these steps (`phase_steps.firmware_free_steps`), and
-check-firmware names the next one after an ok check (P1854), the design check first as the flow does. It imports nothing of spark.flow,
-which imports check-firmware.
+dry run, and the steps of the two free checks (`design_step`, `check_step`, #2670). A library with no Operation: the flow's simulate takes
+these steps (`phase_steps.firmware_free_steps`), and check-firmware names the next one after an ok check (P1854), the design check first
+as the flow does. It imports nothing of spark.flow, which imports check-firmware.
 """
 
 from pathlib import Path
@@ -21,8 +21,8 @@ from spark.records import store
 from spark.records.check_record import CheckRecordStore
 
 # --- MVP ---
-#: The design check's op, by name: its Operation imports check-firmware, which imports this module.
-DESIGN_CHECK = "check-design"
+#: The ops of the two free checks, by name: `CheckDesign` and `CheckFirmware` take theirs from here, so no library imports an Operation for it.
+DESIGN_CHECK, FIRMWARE_CHECK = "check-design", "check-firmware"
 FREE_DESIGN_WHY = ("The design checks first: they compare the built circuit with the facts of the board, its parts and the project's rules. "
                    "They cost nothing and touch no board.")
 FREE_IMAGE_WHY = "Make the flash image of firmware/ as it is now. It costs nothing and touches no board."
@@ -37,6 +37,12 @@ def design_step(project, why):
     """The step that runs the design checks on the whole project (P1790): op check-design, the project made absolute, reads and writes the check
     record. Claude runs it, so it needs no person and no yes. `why` is the flow's reason."""
     return NextStep(DESIGN_CHECK, ["--project", str(Path(project).absolute())], why, (READS, WRITES), False, False)
+
+
+def check_step(project, why):
+    """The step that runs the free checks on the whole project (P1270): op check-firmware, the project made absolute, reads,
+    runs and writes the check record. Claude runs it, so it needs no person and no yes. `why` is the flow's reason."""
+    return NextStep(FIRMWARE_CHECK, ["--project", str(Path(project).absolute())], why, (READS, RUNS, WRITES), False, False)
 
 
 def look_first_step(project, no_simulation):

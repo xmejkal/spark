@@ -2,7 +2,7 @@
 run-scenario as an Operation on the core (P1078, #1582): one run of one scenario of a built project in Wokwi, or with
 --dry-run its free checks alone. `scenario_run.ScenarioRun` holds the run; this answers with its verdict as the status and
 a code, the log as `data.log`, and what it could not compare with the diagram as assumptions. `run_scenario.py` is its CLI.
-`paid_run_step` is the step that names the paid run, for an ok dry run and for the flow (`phase_steps.scenario_steps`).
+`scenario_run.paid_run_step` is the step that names the paid run, for an ok dry run and for the flow (`phase_steps.scenario_steps`).
 """
 
 import re
@@ -12,22 +12,11 @@ from spark.core.events import Event
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, RUNS, WRITES, Argument, Operation
 from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
 from spark.core.renderers import TextReport
-from spark.core.result import Finding, Headline, NextStep, OperationResult
-from spark.firmware.scenario_run import DEFAULT_TIMEOUT_MS, ScenarioRun
+from spark.core.result import Finding, Headline, OperationResult
+from spark.firmware.scenario_run import DEFAULT_TIMEOUT_MS, RUN_SCENARIO, ScenarioRun, paid_run_step, scenario_names
 from spark.firmware.scenario_steps import PASSED
-from spark.records import store
 
 # --- MVP ---
-#: Where the conversation writes a project's scenarios (P1034).
-SCENARIOS, SCENARIO_GLOB = Path("sim") / "scenarios", "*.scenario.yaml"
-
-
-def scenario_names(project):
-    """The scenarios of `project`, each as its path in the project, sorted."""
-    folder = Path(project)
-    return sorted(path.relative_to(folder).as_posix() for path in (folder / SCENARIOS).glob(SCENARIO_GLOB))
-
-
 #: The status line of each answer: a run that passed says its sentence, the caveat too; the others say what happened, and
 #: their finding says why.
 DRY_RUN_HEADLINE, REFUSED_HEADLINE = "%s: the free checks passed", "%s: not run, so no Wokwi minute was spent"
@@ -82,14 +71,6 @@ the text and as a note under --json. The log's verdict stays `passed`. A refused
 `step_failed`, ...)."""
 
 
-def paid_run_step(project, scenario, why, extra=()):
-    """The step that runs `scenario` in Wokwi: op run-scenario, the project made absolute (`next_steps.whole`'s rule), then
-    `extra`, the run's own flags. It spends Wokwi CI minutes, so the person runs it in their own terminal: it needs the
-    person, and carries the store (`store.read_given_env`)."""
-    return NextStep(RunScenario.name, [str(scenario), "--project", str(Path(project).absolute())] + list(extra), why,
-                    (READS, RUNS, WRITES), False, True, store.read_given_env())
-
-
 class RunReport(TextReport):
     """Renderer: TextReport whose Note leaves out a note the status line already says: a pass's caveat is its headline's
     sentence and a note for --json, so the text says it once (P1078)."""
@@ -110,7 +91,7 @@ class RunScenario(Operation):
     dry run only reads, so its world refuses any program.
     """
 
-    name = "run-scenario"
+    name = RUN_SCENARIO
     summary = "Run one scenario in Wokwi. A run spends Wokwi CI minutes."
     details = DETAILS
     arguments = (Argument(("scenario",), "scenario", str, "the scenario file, relative to the project: sim/scenarios/<name>.scenario.yaml",

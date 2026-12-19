@@ -3,7 +3,7 @@ Whether the person's breadboard can be wired (P1044, #1534): two witnesses say s
 current or stale, by its file's last change) and the newest board log (`deploy_reading`'s DeployState, read once per
 run). Spark never says that the board is wired. With a witness, the parts phase opens with one dated line, and each pick
 and build offer's effect starts with a fixed sentence that has no date, so a date never changes the fingerprint. A
-board-only project has nothing to wire and gets neither. It reads and never writes. `show_flow.phases_of` applies it, and
+board-only project has nothing to wire and gets neither. It reads and never writes. `flow_reading.phases_of` applies it, and
 the guide answers `data.guide.wired`.
 
 Two meanings stand apart (P1270): a *witness* (P1044) shows that the board can be wired, and a *follow-up* shows that someone

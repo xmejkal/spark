@@ -8,11 +8,11 @@ with its own name and label: `design_line` is the Design checks' line, which the
 is NOW's text of the design checks while no record is current (P1341), or the current one found problems (P1795) or could not look (P1827).
 """
 
-from spark.checks.check_design import WHAT_ON_PAGE, CheckDesign
+from spark.checks.check import WHAT_ON_PAGE
 from spark.bench import board_codes
 from spark.core.outcomes import COULD_NOT_RUN, NONE_RECORDED, NOT_CHECKED, OK, PROBLEMS, RECORDED
 from spark.core.zone_time import day_and_time
-from spark.firmware.firmware_check import CheckFirmware
+from spark.firmware.free_path import DESIGN_CHECK, FIRMWARE_CHECK
 from spark.firmware.pin_map_uses import PinMapUses
 from spark.firmware.project_secrets import is_secret_path
 from spark.flow import flow_codes
@@ -129,7 +129,7 @@ def said_of(check, label):
 def design_line(project, built):
     """The Design checks' sentence (`said_of`) of the check-design record of `project`, or None with no record when
     `built` is False: a project with no board built has nothing to check yet. It reads the record and runs nothing."""
-    check = read_check(project, CheckDesign.name)
+    check = read_check(project, DESIGN_CHECK)
     if not built and check.state == NONE_RECORDED:
         return None
     return said_of(check, DESIGN_CHECKS_LABEL)
@@ -153,7 +153,7 @@ def design_now_line(project, built, ask=DESIGN_ASK_NOW, fix_ask=DESIGN_FIX_ASK_N
     (`design_line`). A current record of problems says its problem and `fix_ask` (P1795), one of a run in which a check could not look says
     that and `blind_ask` (P1827), both by `design_now_record_line`. `ask` is the last sentence of the others: the chat's, or the page's
     (`DESIGN_ASK_ON_PAGE`). It reads the record and runs nothing."""
-    check = read_check(project, CheckDesign.name)
+    check = read_check(project, DESIGN_CHECK)
     if built and check.state == RECORDED and check.current and check.status in RECORD_WORDS:
         return design_now_record_line(check.status, check.data, fix_ask if check.status == PROBLEMS else blind_ask)
     if not built or check.state == RECORDED and check.current:
@@ -176,7 +176,7 @@ def design_step_first(project, firmware_check):
     """True when the home's first step is Check the design (P1790, P1795, P1827): the project holds no current check-design record, or a current one
     that found problems or could not look (could-not-run) while the free checks of the firmware (`firmware_check`, its CheckRecord) have not passed.
     A current record of ok leaves the step out."""
-    design = read_check(project, CheckDesign.name)
+    design = read_check(project, DESIGN_CHECK)
     if design.state == RECORDED and design.current:
         return design.status in (PROBLEMS, COULD_NOT_RUN) and not is_current_ok(firmware_check)
     return True
@@ -184,7 +184,7 @@ def design_step_first(project, firmware_check):
 
 def read_firmware_check(project):
     """The CheckRecord of check-firmware in `project`: the one read per caller, handed on to what needs it (P1270)."""
-    return read_check(project, CheckFirmware.name)
+    return read_check(project, FIRMWARE_CHECK)
 
 
 def missing_pin_line(project, check=None):

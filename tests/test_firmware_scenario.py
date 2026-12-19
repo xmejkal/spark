@@ -27,7 +27,8 @@ from spark.records.spark_app import HelpText  # noqa: E402
 from spark.core.errors import SparkError  # noqa: E402
 from spark.core.outside import build_outside_world  # noqa: E402
 from spark.firmware import sim_project  # noqa: E402
-from spark.firmware.firmware_scenario import RunScenario, paid_run_step  # noqa: E402
+from spark.firmware.firmware_scenario import RunScenario  # noqa: E402
+from spark.firmware.scenario_run import paid_run_step  # noqa: E402
 from spark.operation_catalogue import CATALOGUE  # noqa: E402
 from spark.records import tool_finder  # noqa: E402
 

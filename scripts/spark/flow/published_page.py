@@ -1,6 +1,6 @@
 """
 The record of the Artifact a project's page is published as (P829 PR 4): `.spark/page.json`, the id only. `flow.py page
---artifact` writes it, and `show_flow.reading_of` reads it for `data.artifact` (P1060). It lives apart from the page's
+--artifact` writes it, and `flow_reading.reading_of` reads it for `data.artifact` (P1060). It lives apart from the page's
 writer, so `show_flow` imports it with no cycle.
 """
 

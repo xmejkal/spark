@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 
 from spark.checks import check, check_design as words, physics_check  # noqa: E402
 from spark.core.result import Refusal  # noqa: E402
-from spark.firmware.firmware_check import check_step  # noqa: E402
+from spark.firmware.free_path import check_step  # noqa: E402
 from spark.core.result import OperationResult  # noqa: E402
 from spark_mcp import calls  # noqa: E402
 

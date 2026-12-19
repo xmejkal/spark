@@ -1,7 +1,7 @@
 """
 `init-project` as an Operation on the core (P1419 #2036): everything a project needs before any check can run, with
 nothing guessed. The library is `project_setup` (P705), `ai_files`, `ignore_list` and `record_home`; this holds the run
-in today's order, and `init_project.py` is its CLI. `init_step` is the flow's brief step, which names this op.
+in today's order, and `init_project.py` is its CLI. `project_setup.init_step` is the flow's brief step, which names this op.
 
     InitProject().run(outside=..., project=..., board=..., circuit=..., force=..., answers=..., dry_run=...)
         ->  data: project, board, rails, unanswered, written, would_write, dry_run
@@ -16,7 +16,7 @@ from pathlib import Path
 
 from spark.build import ai_files, build_codes, ignore_list
 from spark.build.project_refusals import NOTHING_TO_DO, board_differs, boards_offered, why_board_refused, why_project_refused
-from spark.build.project_setup import PROJECT_TEMPLATE, answers_in, design_in, find_circuit, nets_in, package_file, rules_for, stale_unseeded, unanswered_fields, write, write_brief
+from spark.build.project_setup import INIT_PROJECT, PROJECT_TEMPLATE, answers_in, design_in, find_circuit, nets_in, package_file, rules_for, stale_unseeded, unanswered_fields, write, write_brief
 from spark.core.errors import SparkError, refusal_line
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, RUNS, WRITES, Argument, Operation
 from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
@@ -103,11 +103,6 @@ def yes_argv(project, given):
     return argv + (["--answers", str(Path(given["answers"]).resolve())] if given.get("answers") else [])
 
 
-def init_step(project, answers, why, env):
-    """The flow's brief step (phase_steps.brief_step): init-project with `--answers`, on the person's yes."""
-    return NextStep(InitProject.name, ["--project", str(project), "--answers", answers], why, (READS, RUNS, WRITES), True, None, env)
-
-
 class InitProject(Operation):
     """
     Operation: set a project up, as /spark:init does: the rules and the brief, the package file, the AI files, spark's
@@ -117,7 +112,7 @@ class InitProject(Operation):
     A dry run only reads and asks git: its data names the files a run writes, and its next is that run.
     """
 
-    name = "init-project"
+    name = INIT_PROJECT
     summary = SUMMARY
     details = DETAILS
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project to set up (default: here)"),

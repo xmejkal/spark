@@ -32,7 +32,7 @@ import flow  # noqa: E402
 import init_project  # noqa: E402
 import parts  # noqa: E402
 from spark.design import needs_basis  # noqa: E402
-from spark.flow.write_flow_page import PageParts, write_page  # noqa: E402
+from spark.flow.page_file import PageParts, write_page  # noqa: E402
 
 WIFI_MUST = "The time comes from the internet over Wi-Fi."
 MUST = [WIFI_MUST, "It shows the date on a press."]

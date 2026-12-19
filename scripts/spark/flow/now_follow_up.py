@@ -4,7 +4,7 @@ The flow's follow-up (P1035, piece 3 of P793): after an ok run that wrote to a p
 it to the core first. A step can hold a placeholder that Claude fills before the line runs: `<name>` of a scenario run,
 `<answers.json>` of the brief step, `<part>` of the parts step (P1141). PR 2 (the PO's D16): after a run that wrote to a project with a page.html, at any
 status but a crash or a refusal by the write lock (P1069, P1909), and after `deploy.py` too (`PageFollowUp`), it writes the page again on disk
-(`write_flow_page.write_page`). It never publishes it and makes no GitHub call (D23): Claude republishes the page at the
+(`page_file.write_page`). It never publishes it and makes no GitHub call (D23): Claude republishes the page at the
 next /spark:page.
 """
 
@@ -14,8 +14,8 @@ from pathlib import Path
 
 from spark.core.follow_up import FollowUp
 from spark.flow.flow_page import FlowHtmlPage
-from spark.flow.show_flow import NEEDS_YOU, flow_and_guide, guide_now_line, needs_you, now_steps, privacy_for
-from spark.flow.write_flow_page import write_page
+from spark.flow.flow_reading import NEEDS_YOU, flow_and_guide, guide_now_line, needs_you, now_steps, privacy_for
+from spark.flow.page_file import write_page
 from spark.records.spark_app import TABLE
 
 # --- MVP ---
@@ -35,9 +35,9 @@ def kept_its_page(result):
 
 
 class FlowFollowUp(FollowUp):
-    """Strategy: the follow-up of a run that wrote to a project: the now steps of `flow.py show` (`show_flow.now_steps`),
+    """Strategy: the follow-up of a run that wrote to a project: the now steps of `flow.py show` (`flow_reading.now_steps`),
     and for each the base's line (`follow_up.step_line`, P1256), with NEEDS_YOU after the command for a step that needs
-    the person or their yes (`show_flow.needs_you`). Its refresh writes page.html again (PR 2). With `says_now` (P1292,
+    the person or their yes (`flow_reading.needs_you`). Its refresh writes page.html again (PR 2). With `says_now` (P1292,
     check_spine.py alone), its closing line is show's NOW line when show names no step. A run uses one instance for its
     `steps` and its `closing_line`: `steps` keeps its reading of the flow, and `closing_line` takes it, so the flow is read
     once. `renderer` and `store` are what a test swaps (None: the real ones)."""
@@ -70,8 +70,8 @@ class FlowFollowUp(FollowUp):
         return steps
 
     def closing_line(self, project):
-        """Show's NOW line (`show_flow.guide_now_line`) when `says_now` is set and show names no step for `project`, else
-        None (P1292). It is masked with show's own mask (`show_flow.privacy_for`: the paths and the project's secrets), so
+        """Show's NOW line (`flow_reading.guide_now_line`) when `says_now` is set and show names no step for `project`, else
+        None (P1292). It is masked with show's own mask (`flow_reading.privacy_for`: the paths and the project's secrets), so
         it is the line show prints, because the build's run masks nothing. It takes the reading of the last `steps`, so a
         second call, a call before `steps` or one for another project gives None."""
         reading, self.reading = self.reading, None

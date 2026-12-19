@@ -1,5 +1,5 @@
 """
-The guide of a project (P977, #1407): from the Phases `show_flow.reading_of` reads, the phase the person acts on now, who
+The guide of a project (P977, #1407): from the Phases `flow_reading.reading_of` reads, the phase the person acts on now, who
 acts and one sentence for it, where each phase stands (its station, P1119), the phases done and later built from the
 stations, the needs set aside, and why there is no simulation with the free checks' state (P1209, `checks_reading`). It reads
 and never writes. `flow.py show` and `flow.py page` answer it as `data.guide`.
@@ -13,9 +13,9 @@ from spark.build.build_record import BuildRecordStore
 from spark.core.result import step_dicts
 from spark.design import built_circuit, entry_origin, needs, to_get
 from spark.firmware import firmware_codes
-from spark.firmware.firmware_check import check_step
+from spark.firmware.free_path import check_step
 from spark.firmware.project_secrets import FIRMWARE_FOLDER
-from spark.firmware.firmware_scenario import scenario_names
+from spark.firmware.scenario_run import scenario_names
 from spark.firmware.project_image import DeployError, ProjectImage
 from spark.flow import checks_reading, deploy_reading, flow_codes, page_words, wired_board
 from spark.flow.no_model import stops_only_for_no_model

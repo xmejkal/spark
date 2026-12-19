@@ -26,6 +26,7 @@ consequence against — a finding is only "bad" relative to something the projec
 import json
 from pathlib import Path
 
+from spark.core.operation import READS, RUNS, WRITES
 from spark.core.replies import TextFileWriter
 from spark.build import build_codes
 from spark.records import project_commit, tool_finder
@@ -33,7 +34,7 @@ from spark.records.brief import BRIEF_FILE  # the brief's place, as git and the 
 from spark.design import built_circuit
 from spark.design.loader import CIRCUIT_PATHS, one_board_message
 
-from spark.core.result import Refusal
+from spark.core.result import NextStep, Refusal
 
 
 #: Where a built netlist usually is, so the rails can be named from the design rather than typed.
@@ -41,6 +42,13 @@ from spark.core.result import Refusal
 #: Nets whose name says they are a bus. A weak signal deliberately: it seeds the list, and a
 #: wrong guess here is visible and harmless, unlike a wrong current.
 I2C_NAMES = ("SDA", "SCL")
+#: The op of the setup, by name: `InitProject.name` is this.
+INIT_PROJECT = "init-project"
+
+
+def init_step(project, answers, why, env):
+    """The flow's brief step (phase_steps.brief_step): init-project with `--answers`, on the person's yes."""
+    return NextStep(INIT_PROJECT, ["--project", str(project), "--answers", answers], why, (READS, RUNS, WRITES), True, None, env)
 
 
 def nets_in(circuit_path):

@@ -1,7 +1,7 @@
 // The home (P1732): the view of `show-flow` in the maker mode. It draws what the answer says of where the project stands: its title, its goal (P1257), one row
 // for each station (its mark, name, status word and note), the NOW sentence and the one step as a button. It holds no sentence and computes
 // nothing: the station's `name`, `shown_mark`, `word` and `note_says` and the now's `says` and `heading` are Python's, in the page's own words (`says_on_page` and `heading_on_page` put in their place by the server, P1733) (`guide.with_words`,
-// `show_flow.with_command`), and the labels are the shell's `data-home-*`. A step whose op has a view of its own is a button that opens that view
+// `flow_reading.with_command`), and the labels are the shell's `data-home-*`. A step whose op has a view of its own is a button that opens that view
 // and sends it at once (a station that holds a pressed step is a button too, P1770, and its last line is the step's label, P1831); any other step is a line card.
 import { elFor, isObj, lineCard, objOf, text, valueOf } from "./view_parts";
 import { stepOf } from "./envelope_view";

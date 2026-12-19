@@ -944,7 +944,7 @@ class DeployPageTest(JsonCase, GateCase):
         says it: the same `stands_at`. Gives the show's data and the page's text."""
         import flow
         from spark.flow.now_follow_up import REFRESHED
-        from spark.flow.write_flow_page import FlowPageStore, write_page
+        from spark.flow.page_file import FlowPageStore, write_page
         self.assertEqual(self.page_notes(said), [{"subject": "page.html", "sentence": REFRESHED}])
         page = self.page.read_text(encoding="utf-8")
         self.assertNotEqual(page, "an old page")
@@ -1045,7 +1045,7 @@ class DeployPageTest(JsonCase, GateCase):
         run itself left page.html as it was: a crash writes no page (P1038's 0c rule, G1). The next page write names the
         new stand, with `on_the_board` as its ON THE BOARD line (P1062)."""
         import flow
-        from spark.flow.write_flow_page import FlowPageStore, write_page
+        from spark.flow.page_file import FlowPageStore, write_page
         self.assertEqual(self.page.read_text(encoding="utf-8"), "an old page")
         write_page(self.project, store=FlowPageStore())
         out = io.StringIO()
