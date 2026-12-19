@@ -1073,6 +1073,19 @@ class CountingRouter(wire_routing.TrackJumperRouter):
         return super().routing(layout, obstacles, first, alone)
 
 
+class StatesCountingRouter(CountingRouter):
+    """The counting router, with the states that each of its routings took (`expanded`), in order."""
+
+    def __init__(self, rail_crossing=False):
+        super().__init__(rail_crossing)
+        self.states = []
+
+    def routing(self, layout, obstacles, first=(), alone=False):
+        routing = super().routing(layout, obstacles, first, alone)
+        self.states.append(routing.expanded)
+        return routing
+
+
 class TheRetryTest(unittest.TestCase):
     """P1717 (#2448): a jumper with no way is routed again, once, with the undrawn jumpers first (rip-up and reroute, P1199's
     pre-analysis G6 said it was missing)."""
@@ -1097,6 +1110,16 @@ class TheRetryTest(unittest.TestCase):
             with self.subTest(rail_crossing=rail_crossing):
                 self.assertEqual(self.undrawn(router.routing(self.layout, self.obstacles).paths), [self.step_of_sck()])
                 self.assertEqual(self.undrawn(router.route(self.layout, self.obstacles)), [])
+
+    @slow("routes the e-paper on the C6 seven times with its set-up, 16.0 s on 2026-12-19")
+    def test_the_e_paper_s_retry_takes_three_routings_and_these_states(self):
+        """P2011 (N3): the worst real retry is the first routing, the precheck of the undrawn jumper alone (475 states) and
+        the retry itself, about two routings' states in all. `bus-together` draws it at once and routes once."""
+        for rail_crossing, states in ((False, [203274, 475, 205728]), (True, [203963, 475, 206563])):
+            router = StatesCountingRouter(rail_crossing)
+            with self.subTest(rail_crossing=rail_crossing):
+                self.assertEqual(self.undrawn(router.route(self.layout, self.obstacles)), [])
+                self.assertEqual((router.routings, router.states), (3, states))
 
     def test_a_retry_routes_the_undrawn_steps_first(self):
         router, step = wire_routing.TrackJumperRouter(), self.step_of_sck()
