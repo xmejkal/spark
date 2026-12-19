@@ -141,6 +141,40 @@ class AStorePathThatIsAFileTest(unittest.TestCase):
         self.assertIn("point SPARK_HOME at a folder you can write", str(refused.exception))
 
 
+class TheProjectListOnThePlatformsStoreTest(unittest.TestCase):
+    """The store swap (slice 1): spark's list of projects is the platform's, and keeps spark's answers: an empty list where no
+    file is there to read, and each refusal a StoreError with records_codes' code and its way out."""
+
+    def setUp(self):
+        self.scratch = Path(tempfile.mkdtemp())
+        patch_environ(self, SPARK_HOME=str(self.scratch / "home"))
+
+    def test_a_spark_home_that_names_a_file_lists_nothing(self):
+        (self.scratch / "afile").write_text("")
+        patch_environ(self, SPARK_HOME=str(self.scratch / "afile"))
+        self.assertEqual(store.projects(), {})
+
+    def test_a_folder_in_the_list_s_place_lists_nothing(self):
+        (self.scratch / "home" / "projects.json").mkdir(parents=True)
+        self.assertEqual(store.projects(), {})
+
+    def test_a_list_that_is_not_json_is_refused_with_the_way_to_list_again(self):
+        (self.scratch / "home").mkdir()
+        (self.scratch / "home" / "projects.json").write_text("{", encoding="utf-8")
+        with self.assertRaises(store.StoreError) as refused:
+            store.projects()
+        self.assertEqual(refused.exception.code, "record_file_broken")
+        self.assertIn("init_project.py --project FOLDER", str(refused.exception))
+
+    def test_a_list_of_other_things_is_refused_the_same_way(self):
+        (self.scratch / "home").mkdir()
+        (self.scratch / "home" / "projects.json").write_text("[1]", encoding="utf-8")
+        with self.assertRaises(store.StoreError) as refused:
+            store.find_listed_name(self.scratch)
+        self.assertEqual(refused.exception.code, "record_file_broken")
+        self.assertIn("init_project.py --project FOLDER", str(refused.exception))
+
+
 class ThePrefixedLineTest(unittest.TestCase):
     """P463: a line a person runs later carries the store this run used, so the line sees the same build and grant."""
 

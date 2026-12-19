@@ -4,31 +4,16 @@ a name to a folder (`store.projects()`); this Operation shows that map, and `nam
 that project's own values, which the MCP policy calls, so a chat can say "button-light" and need no path. It reads and writes nothing.
 """
 
+from spark.base.memory import projects as platform_projects
 from spark.core.errors import SparkError
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, Operation
-from spark.core.result import OperationResult
-from spark.core.text_guards import printable
 from spark.records import project_view, store
 from spark.records import spark_store
 
 # --- MVP ---
-NO_PROJECTS_LINE = "no projects listed yet: init_project.py --project FOLDER lists one"
-MISSING_LINE = "on the list, folder gone: %s"
-
-
-def _is_there(folder):
-    """True for an absolute folder that exists; a folder spark may not look at is not there (Path.is_dir raises on some Pythons)."""
-    try:
-        return folder.is_absolute() and folder.is_dir()
-    except OSError:
-        return False
-
-
 def existing_projects(listed=None):
-    """{name: folder} of the listed projects whose folder is absolute and exists, in name order. `listed` is `store.projects()`
-    (read here when None); a StoreError goes through."""
-    listed = store.projects() if listed is None else listed
-    return {name: listed[name] for name in sorted(listed) if _is_there(listed[name])}
+    """{name: folder} of the listed projects whose folder is absolute and exists, in name order: the platform's. `listed` is
+    `store.projects()` (read here when None); a StoreError goes through."""
+    return platform_projects.existing_projects(store.projects() if listed is None else listed)
 
 
 def named_values(operation, values):
@@ -52,27 +37,16 @@ def named_values(operation, values):
     return replaced
 
 
-class ListProjects(Operation):
-    """Operation: the store's projects, each with its folder, and the names whose folder is gone. It writes nothing."""
+class ListProjects(platform_projects.ListProjects):
+    """Operation: the platform's list of the store's projects, over spark's store and the projects a run may see. It writes nothing."""
 
-    name = "list-projects"
     summary = "List the person's spark projects by name, with each folder; where a call names its project, a name works as `project`."
-    arguments = (COMMON_ARGUMENTS[JSON_DEST],)
-    effects = (READS,)
-    project_places = ()  # it acts on the store, not on a project
-    data_keys = ("projects", "missing")
+    store = spark_store.SPARK_STORE
     privacy_for = staticmethod(spark_store.privacy_for)
 
-    def run(self, *, outside):
+    def listed(self):
         try:
-            listed = project_view.projects_in_view()
+            return project_view.projects_in_view()
         except store.StoreError as broken:  # a StoreError is no SparkError: the runner would crash on it
             raise SparkError("%s", str(broken), code=broken.code)
-        found = existing_projects(listed)
-        missing = sorted(set(listed) - set(found))
-        lines = ["  %-24s %s" % (printable(name), printable(folder)) for name, folder in found.items()]
-        lines.append("  %d project%s" % (len(found), "" if len(found) == 1 else "s") if found else NO_PROJECTS_LINE)
-        if missing:
-            lines.append(MISSING_LINE % ", ".join(map(printable, missing)))
-        return OperationResult({"projects": [{"name": name, "folder": str(folder)} for name, folder in found.items()], "missing": missing}, lines=lines)
 # --- end MVP ---

@@ -413,55 +413,33 @@ def copy_folder(name, source, key):
             os.chmod(found, 0o700 if found.is_dir() else 0o600)
 
 
+def _kept():
+    """PROJECT_LIST, the platform's MemoryStore over this module's home() (the store swap): spark_store reads this module, so it is
+    imported here, after both."""
+    from spark.records.spark_store import PROJECT_LIST
+    return PROJECT_LIST
+
+
 def projects():
     """{name: folder} of the person's projects (§5.5), as /spark:init listed them."""
-    path = place("projects")
-    if not path.is_file():
-        return {}
-    try:
-        listed = json.loads(path.read_text(encoding="utf-8"))
-    except OSError as cannot:  # P920: a file spark may not read
-        raise StoreError("%s cannot be read (%s) — fix its permissions", path, cannot, code=records_codes.FILE_REFUSED)
-    except ValueError as broken:
-        raise StoreError("%s is not JSON (%s) — fix it, or delete it and run /spark:init in each project", path, broken, code=records_codes.RECORD_FILE_BROKEN)
-    if not isinstance(listed, dict) or not all(isinstance(folder, str) for folder in listed.values()):
-        raise StoreError("%s is not an object of project folders — fix it, or delete it and run /spark:init in each project", path, code=records_codes.RECORD_FILE_BROKEN)
-    return {name: Path(folder) for name, folder in listed.items()}
+    return _kept().projects()
 
 
 # --- MVP --- P431 (OC6): a project's name is two things, the one on the list and the one it will have
 def find_listed_name(folder):
     """The name a project's folder has on the person's list (§5.5), or None when it is not on it. It reads the list only."""
-    folder = Path(folder).resolve()
-    return next((name for name, where in projects().items() if where.resolve() == folder), None)
+    return _kept().find_listed_name(folder)
 
 
 def plan_listed_name(folder):
-    """
-    The name the project's folder holds on the list, or will hold once `add_project` lists it — `name-2` when another
-    folder that still exists has the folder's name. A folder already on the list keeps its name, however its path is
-    spelled. It says the name and writes nothing, as `plan_set` and `plan_pick` say what they would write.
-    """
-    folder = Path(folder).resolve()
-    named = find_listed_name(folder)
-    if named:
-        return named
-    listed = {name: str(where) for name, where in projects().items()}
-    name, number = folder.name, 2
-    while name in listed and Path(listed[name]).is_dir():
-        name, number = "%s-%d" % (folder.name, number), number + 1
-    return name
+    """The name the project's folder holds on the list, or will hold once `add_project` lists it: `name-2` when another folder that
+    still exists has the folder's name. It writes nothing."""
+    return _kept().plan_listed_name(folder)
 
 
 def add_project(folder):
-    """Put a project on the list under the name `plan_listed_name` gives, and return that name. A folder already on it is not written again."""
-    folder = Path(folder).resolve()
-    name = plan_listed_name(folder)
-    listed = {listed_name: str(where) for listed_name, where in projects().items()}
-    if name not in listed or Path(listed[name]).resolve() != folder:
-        listed[name] = str(folder)
-        write_json("projects", None, listed)
-    return name
+    """Put a project on the list under the name `plan_listed_name` gives, and return that name, under the store's lock."""
+    return _kept().add_project(folder)
 # --- end MVP ---
 
 
