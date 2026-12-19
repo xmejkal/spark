@@ -112,35 +112,9 @@ class ArchitectureRules(unittest.TestCase):
 
 
 class TheBaselineOnlyShrinksTest(unittest.TestCase):
-    """A planted tree with one breach, against baselines that are right, too high, too low and out of date."""
+    """Spark's words of a drift. How a baseline only shrinks (`compare`, `explain`, the file) is tested in platform-base (P2210 #3138)."""
 
     KEY = "R1:scripts/spark/big.py:big"
-
-    def compare(self, baseline):
-        root = planted({"scripts/spark/big.py": function_of("big", 45)})
-        return measure.compare(measure.breaches(root), baseline)
-
-    def test_a_breach_at_its_baseline_value_passes(self):
-        self.assertEqual(self.compare({self.KEY: 45}), [])
-
-    def test_a_breach_the_baseline_does_not_list_fails(self):
-        self.assertEqual(self.compare({}), [measure.Drift(self.KEY, "new-breach", 45, None)])
-
-    def test_a_value_that_rose_fails(self):
-        self.assertEqual(self.compare({self.KEY: 44}), [measure.Drift(self.KEY, "value-rose", 45, 44)])
-
-    def test_a_value_that_fell_passes_and_may_be_written_back(self):
-        found = self.compare({self.KEY: 50})
-        self.assertEqual(found, [measure.Drift(self.KEY, "value-fell", 45, 50)])
-        self.assertEqual([d for d in found if d.kind in measure.FAILING], [])
-
-    def test_a_baseline_entry_the_code_no_longer_has_fails(self):
-        found = self.compare({self.KEY: 45, "R1:scripts/spark/gone.py:old": 61})
-        self.assertEqual(found, [measure.Drift("R1:scripts/spark/gone.py:old", "entry-gone", None, 61)])
-        self.assertEqual(found, [d for d in found if d.kind in measure.FAILING])
-
-    def test_the_drift_of_one_rule_leaves_the_others_out(self):
-        self.assertEqual(measure.compare({"R2:a.py:f": 4}, {"R1:a.py:f": 61}, "R2"), [measure.Drift("R2:a.py:f", "new-breach", 4, None)])
 
     def test_each_kind_is_told_with_its_rule_its_limit_the_file_the_name_and_the_values(self):
         said = {kind: measure.explain(measure.Drift(self.KEY, kind, 45, 44)) for kind in ("new-breach", "value-rose", "entry-gone", "value-fell")}
@@ -160,19 +134,23 @@ class TheBaselineOnlyShrinksTest(unittest.TestCase):
 class PlantedBreachesTest(unittest.TestCase):
     """For each rule, a tree with its breach (and the cases that are none), and the key and value that `measure` lists."""
 
-    def test_r1_a_long_function_a_long_module_and_a_long_main_each_once(self):
+    def test_spark_s_limits_and_role_words_reach_the_platform_s_rules(self):
+        """The data that spark gives the platform's R1, R3 and R6: a function 40 lines in scripts/spark/ and 60 elsewhere, a main 15,
+        a module 600, 5 parameters, and the role words of `measure.ROLES`. The rules themselves are tested in platform-base."""
+        words = "\n\n\n".join('class C%d:\n    """%s: x."""\n' % (number, word) for number, word in enumerate(measure.ROLES))
         root = planted({
             "scripts/spark/limit.py": function_of("exact", 40),
             "scripts/spark/over.py": function_of("over", 41),
             "scripts/old.py": function_of("exact", 60) + "\n\n" + function_of("over", 61),
             "scripts/door.py": function_of("main", 16),
-            "scripts/fat.py": function_of("main", 70),
             "scripts/thin.py": function_of("main", 15),
             "scripts/module.py": "X = 1\n" * 601,
-        })
+            "scripts/short.py": "X = 1\n" * 600,
+            "scripts/many.py": "def six(a, b, c, d, e, f):\n    pass\n\n\ndef five(a, b, c, d, e):\n    pass\n",
+            "scripts/roles.py": words + '\n\n\nclass Other:\n    """Thing: x."""\n'})
         self.assertEqual(measure.breaches(root), {
-            "R1:scripts/spark/over.py:over": 41, "R1:scripts/old.py:over": 61,
-            "R1:scripts/door.py:main": 16, "R1:scripts/fat.py:main": 70, "R1:scripts/module.py:<module>": 601})
+            "R1:scripts/spark/over.py:over": 41, "R1:scripts/old.py:over": 61, "R1:scripts/door.py:main": 16,
+            "R1:scripts/module.py:<module>": 601, "R3:scripts/many.py:six": 6, "R6:scripts/roles.py:Other": 1})
 
     def test_r2_a_nest_of_four_and_an_elif_chain_that_is_one_level(self):
         root = planted({"scripts/nest.py": (
@@ -180,19 +158,6 @@ class PlantedBreachesTest(unittest.TestCase):
             "def chain(a):\n    if a == 1:\n        pass\n    elif a == 2:\n        pass\n    elif a == 3:\n"
             "        if a:\n            if a:\n                pass\n")})
         self.assertEqual(measure.breaches(root), {"R2:scripts/nest.py:deep": 4})
-
-    def test_r3_six_parameters_without_self_and_five_that_are_none(self):
-        root = planted({"scripts/many.py": (
-            'class Many:\n    """Value: x."""\n\n    def six(self, a, b, c, d, e, f):\n        pass\n\n'
-            "    def five(self, a, b, c, d, e):\n        pass\n")})
-        self.assertEqual(measure.breaches(root), {"R3:scripts/many.py:Many.six": 6})
-
-    def test_r6_a_class_without_a_role_word_or_a_docstring_by_its_qualified_name(self):
-        root = planted({"scripts/roles.py": (
-            'class A:\n    """Value: x."""\n\n    class Inner:\n        pass\n\n\nclass B:\n    """Does things."""\n\n    class Inner:\n        pass\n\n\n'
-            'class C:\n    pass\n\n\nif True:\n    class C:\n        pass\n')})
-        self.assertEqual(measure.breaches(root), {
-            "R6:scripts/roles.py:A.Inner": 1, "R6:scripts/roles.py:B": 1, "R6:scripts/roles.py:B.Inner": 1, "R6:scripts/roles.py:C": 2})
 
     def test_t1_the_outside_touched_outside_an_adapter(self):
         root = planted({"scripts/touch.py": (
@@ -328,17 +293,10 @@ class PlantedBreachesTest(unittest.TestCase):
             "U1:scripts/records_codes.py:imports-spark": 1,
             "U1:scripts/sourcing_codes.py:imports-idea_codes": 1, "U1:scripts/sourcing_codes.py:imports-spark": 1})
 
-    def test_c1_a_basename_in_two_folders_and_an_exception_not_ending_in_error(self):
-        root = planted({
-            "scripts/a/dup.py": '"""x"""\n', "scripts/b/dup.py": '"""x"""\n', "scripts/a/__init__.py": '"""x"""\n',
-            "scripts/b/__init__.py": '"""x"""\n',
-            "scripts/oops.py": ('class Oops(Exception):\n    """Error: x."""\n\n\nclass Sub(Oops):\n    """Error: x."""\n\n\n'
-                                'class FineError(Exception):\n    """Error: x."""\n\n\nclass Thing:\n    """Value: x."""\n\n    class Oops(Exception):\n        """Error: x."""\n')})
-        self.assertEqual(measure.breaches(root), {
-            "C1:scripts/a/dup.py:basename": 1, "C1:scripts/b/dup.py:basename": 1,
-            "C1:scripts/oops.py:Oops": 1, "C1:scripts/oops.py:Sub": 1, "C1:scripts/oops.py:Thing.Oops": 1,
-            "C5:scripts/oops.py:FineError": 1, "C5:scripts/oops.py:Oops": 1, "C5:scripts/oops.py:Sub": 1,
-            "C5:scripts/oops.py:Thing.Oops": 1})  # P1850: C5 sees these classes, as its output
+    def test_c1_a_basename_in_two_folders(self):
+        root = planted({"scripts/a/dup.py": '"""x"""\n', "scripts/b/dup.py": '"""x"""\n', "scripts/a/__init__.py": '"""x"""\n',
+                        "scripts/b/__init__.py": '"""x"""\n'})
+        self.assertEqual(measure.breaches(root), {"C1:scripts/a/dup.py:basename": 1, "C1:scripts/b/dup.py:basename": 1})
 
     def test_c3_a_second_name_for_an_exit_code(self):
         root = planted({"scripts/exits.py": (
@@ -362,21 +320,6 @@ class PlantedBreachesTest(unittest.TestCase):
         found = {k: v for k, v in measure.breaches(root).items() if k.startswith("U4:")}
         self.assertEqual(found, {"U4:scripts/spark/a/helper.py:imports-do_it": 1, "U4:scripts/spark/a/lazy.py:imports-do_it": 1})
         self.assertEqual({d.kind for d in measure.compare(found, {}, "U4")}, {measure.NEW})
-
-    def test_c5_an_exception_off_coded_message_error_is_a_breach_and_a_new_one_fails(self):
-        error = '    """Error: x."""\n\n\n'
-        root = planted({
-            "scripts/spark/core/bases.py": ('class ValueMessageError(Exception):\n' + error + 'class CodedMessageError(ValueMessageError):\n' + error
-                                            + 'class SparkError(CodedMessageError):\n' + error),
-            "scripts/x.py": ('class GoodError(SparkError):\n' + error + 'class DeepError(GoodError):\n' + error
-                             + 'class OldError(ValueMessageError):\n' + error + 'class PlainError(Exception):\n' + error
-                             + 'class TakenError(FileExistsError):\n' + error + 'class SubError(PlainError):\n' + error
-                             + 'class Thing:\n    """Value: x."""\n\n    class InnerError(Exception):\n        """Error: x."""\n\n\n'
-                             + 'class NotAnError:\n    """Value: x."""\n')})
-        found = {k: v for k, v in measure.breaches(root).items() if k.startswith("C5:")}
-        self.assertEqual(found, {"C5:scripts/x.py:" + name: 1 for name in
-                                 ("OldError", "PlainError", "SubError", "TakenError", "Thing.InnerError")})
-        self.assertEqual({d.kind for d in measure.compare(found, {}, "C5")}, {measure.NEW})
 
     def test_v1_a_call_of_a_value_message_error_or_a_subclass_with_a_template_that_is_no_constant(self):
         root = planted({"scripts/raises.py": (

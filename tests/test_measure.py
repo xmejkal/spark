@@ -9,7 +9,6 @@ Every test reads a tree that it plants in a temp folder, so no figure of the rea
 import ast
 import contextlib
 import io
-import json
 import sys
 import unittest
 from pathlib import Path
@@ -85,21 +84,11 @@ class RulesPrintTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(measure.read_baseline(root), {"R1:scripts/spark/big.py:big": 45})
 
-    def test_accept_without_a_breach_writes_an_empty_baseline_that_reads_back(self):
-        root = planted({"scripts/ok.py": function_of("small", 3)})
-        run_main(["--rules", "--accept"], root)
-        self.assertEqual(json.loads((root / "tests" / "architecture_baseline.json").read_text()), {})
-        self.assertEqual(measure.read_baseline(root), {})
-
     def test_accept_goes_with_rules(self):
         for flag in ("--accept", "--accept-new"):
             with self.subTest(flag=flag), contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as stopped:
                 measure.main([flag], planted({}))
             self.assertEqual(stopped.exception.code, 2)
-
-    def test_a_missing_baseline_reads_as_empty(self):
-        self.assertEqual(measure.read_baseline(planted({})), {})
-
 
 class ReadersTest(unittest.TestCase):
     def test_the_old_reads_find_each_way_to_the_old_module(self):
@@ -117,15 +106,6 @@ class ReadersTest(unittest.TestCase):
                          "import spark.design.needs\nfrom collections import namedtuple\n")
         self.assertEqual(measure.imports_of(tree), {"json", "spark", "sourcing", "drawer", "outcomes",
                                                      "EXIT_OK", "needs", "collections"})
-
-    def test_functions_come_with_their_class_and_their_outer_function(self):
-        tree = ast.parse("class A:\n    def m(self):\n        def inner():\n            pass\n\n\ndef f():\n    pass\n")
-        self.assertEqual([name for name, _ in measure.functions_of(tree)], ["A.m", "A.m.inner", "f"])
-
-    def test_the_role_word_drops_its_colon_and_its_full_stop(self):
-        for doc, word in (('"""Value: x."""', "Value"), ('"""Store. x."""', "Store"), ("", "")):
-            with self.subTest(doc=doc):
-                self.assertEqual(measure.role_word_of(ast.parse("class A:\n    %s\n    pass\n" % doc).body[0]), word)
 
 
 if __name__ == "__main__":
