@@ -90,6 +90,7 @@ class RulesPrintTest(unittest.TestCase):
                 measure.main([flag], planted({}))
             self.assertEqual(stopped.exception.code, 2)
 
+
 class ReadersTest(unittest.TestCase):
     def test_the_old_reads_find_each_way_to_the_old_module(self):
         tree = ast.parse("import parts as parts_library\nimport drawer\nfrom drawer import TAGS_MAX\n"

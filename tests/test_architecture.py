@@ -187,11 +187,15 @@ class PlantedBreachesTest(unittest.TestCase):
                 "from spark.records import store\nfrom spark.records.spark_app import TABLE\nfrom spark_mcp import tools\n"),
             "servers/mcp/spark_mcp/fat.py": (
                 "import parts\nimport spark.design.needs\nfrom spark import bench\nfrom spark.flow.page_words import label_of, other\n"
-                "from spark.records import store_room\n\n\ndef late():\n    from spark.records.brief import has_brief\n    return has_brief\n")})
+                "from spark.records import store_room\n\n\ndef late():\n    from spark.records.brief import has_brief\n    return has_brief\n"),
+            "servers/mcp/spark_mcp/sub/deep.py": "import spark.build.run\n",
+            "servers/mcp/spark_mcp/venv/lib.py": "import spark.build.run\n"})
         said = {key.split(":")[2] for key in measure.breaches(root) if key.startswith("U5:servers/mcp/spark_mcp/fat.py:")}
         self.assertEqual(said, {"imports-bench", "imports-design.needs", "imports-flow.page_words", "imports-parts", "imports-records.brief",
                                 "imports-records.store_room"})
         self.assertEqual([key for key in measure.breaches(root) if "thin.py" in key], [])
+        self.assertEqual([key for key in measure.breaches(root) if key.startswith("U5:") and ("sub/deep.py" in key or "venv/" in key)],
+                         ["U5:servers/mcp/spark_mcp/sub/deep.py:imports-build.run"])
 
     def test_t2_the_mock_patches_of_a_test_file_but_not_those_on_the_environment(self):
         root = planted({"tests/test_a.py": (
