@@ -47,7 +47,7 @@ from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
 from spark.core import outcomes, outside  # noqa: E402
 from spark.core.events import Event  # noqa: E402
-from fakes import FakeReporter  # noqa: E402
+from fakes import FakeReporter, patch_environ  # noqa: E402
 from spark.core.describe_operations import summary_of  # noqa: E402
 from spark.records.spark_app import TABLE  # noqa: E402
 from spark.core.privacy import PROJECT_PLACEHOLDER  # noqa: E402
@@ -94,9 +94,7 @@ class ScratchStore(unittest.TestCase):
     def setUp(self):
         self.store = tempfile.TemporaryDirectory()
         self.addCleanup(self.store.cleanup)
-        before = os.environ.get("SPARK_HOME")
-        os.environ["SPARK_HOME"] = self.store.name
-        self.addCleanup(lambda: os.environ.pop("SPARK_HOME", None) if before is None else os.environ.update(SPARK_HOME=before))
+        patch_environ(self, SPARK_HOME=self.store.name)
 
 
 class StartSettingsTest(unittest.TestCase):
@@ -724,9 +722,7 @@ class SparkSideTest(ScratchStore):
         here = os.getcwd()
         os.chdir("/")
         self.addCleanup(os.chdir, here)
-        before = os.environ.get("HOME")
-        os.environ["HOME"] = str(home)
-        self.addCleanup(lambda: os.environ.pop("HOME", None) if before is None else os.environ.update(HOME=before))
+        patch_environ(self, HOME=str(home))
 
     def test_a_project_that_starts_with_a_tilde_runs_with_the_expanded_path(self):
         self._with_home(GOLDEN.parent)
@@ -1250,9 +1246,7 @@ class TheThreeWritesTest(ScratchStore):
                 self.assertEqual(tree_of(self.project), {})
 
     def test_a_tilde_in_pick_s_item_0_runs_on_the_expanded_project(self):
-        home = os.environ.get("HOME")
-        os.environ["HOME"] = str(self.project.parent)
-        self.addCleanup(lambda: os.environ.pop("HOME", None) if home is None else os.environ.update(HOME=home))
+        patch_environ(self, HOME=str(self.project.parent))
         calls.result_of("needs-set", {"project_and_items": ["~/p", [self.NEED]]})
         self.assertIn(".spark/needs.json", tree_of(self.project))
         _, structured, is_error = calls.result_of("pick", {"project_and_picks": ["~/p", "soil=nothing-of-that-name"], "dry_run": True})
@@ -1360,9 +1354,7 @@ class TheBuildOverMcpTest(ScratchStore):
         self.assertEqual(tree_of(self.project), before)
 
     def test_the_flow_s_form_with_a_tilde_runs(self):
-        home = os.environ.get("HOME")
-        os.environ["HOME"] = self.store.name
-        self.addCleanup(lambda: os.environ.pop("HOME", None) if home is None else os.environ.update(HOME=home))
+        patch_environ(self, HOME=self.store.name)
         _, structured, is_error = calls.result_of("build-board", {"requirements": "~/p/requirements.json", "keep": "~/p"})
         self.assertEqual((is_error, structured["status"]), (False, "ok"))
 

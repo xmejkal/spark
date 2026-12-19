@@ -35,7 +35,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import check_all  # noqa: E402
 import check_firmware  # noqa: E402
 import flow  # noqa: E402
-from fakes import FakeClock, FakeOutsideWorld, FakeTextFileWriter  # noqa: E402
+from fakes import FakeClock, FakeOutsideWorld, FakeTextFileWriter, patch_environ  # noqa: E402
 from spark.build.build_record import BUILD_RECORD_FILE, EARLIER_DIST, BuildRecordStore, sha256_of  # noqa: E402
 from spark.core import zone_time  # noqa: E402
 from spark.flow.phase_readers import Offer, PartsNeed, Phase, SimulateReader  # noqa: E402
@@ -4789,10 +4789,7 @@ class DeployInAHome(FlowTest):
         self.scripts = self.person / "spark" / "scripts"
         self.scripts.mkdir(parents=True)
         (self.scripts / "look.py").write_text("")
-        patcher = mock.patch.dict(os.environ, {"HOME": str(self.person), "SPARK_HOME": str(self.store)})
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        os.environ.pop("XDG_DATA_HOME", None)
+        patch_environ(self, "XDG_DATA_HOME", HOME=str(self.person), SPARK_HOME=str(self.store))
         self.line = '"$HOME"/spark/scripts/look.py --project "$HOME"%s --no-simulation' % shlex.quote("/" + self.project.name)
 
     def shown(self, project=None):
@@ -5291,10 +5288,7 @@ class TheDefaultStoreEnvTest(unittest.TestCase):
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp()).resolve()
         self.addCleanup(shutil.rmtree, self.folder, True)
-        patcher = mock.patch.dict(os.environ, {"HOME": str(self.folder / "h")})
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        os.environ.pop("XDG_DATA_HOME", None)
+        patch_environ(self, "XDG_DATA_HOME", HOME=str(self.folder / "h"))
         self.default = self.folder / "h" / ".local" / "share" / "spark"
 
     def step(self, env):

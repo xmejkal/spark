@@ -16,6 +16,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+from fakes import environ_without, patch_environ  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "scripts"
@@ -95,13 +96,11 @@ class TheDefaultStoreTest(unittest.TestCase):
             self.assertEqual(store.default_store(), self.folder / "xdg" / "spark")
 
     def test_then_the_home_folder(self):
-        with mock.patch.dict(os.environ, {"HOME": str(self.folder / "h"), "SPARK_HOME": str(self.folder / "s")}):
-            os.environ.pop("XDG_DATA_HOME", None)
+        with environ_without("XDG_DATA_HOME", HOME=str(self.folder / "h"), SPARK_HOME=str(self.folder / "s")):
             self.assertEqual(store.default_store(), self.folder / "h" / ".local" / "share" / "spark")
 
     def test_home_is_the_default_store_with_no_spark_home(self):
-        with mock.patch.dict(os.environ, {"HOME": str(self.folder / "h"), "XDG_DATA_HOME": str(self.folder / "xdg")}):
-            os.environ.pop("SPARK_HOME", None)
+        with environ_without("SPARK_HOME", HOME=str(self.folder / "h"), XDG_DATA_HOME=str(self.folder / "xdg")):
             self.assertEqual(store.home(), store.default_store())
 
 
@@ -111,9 +110,7 @@ class AStorePathThatIsAFileTest(unittest.TestCase):
     def test_listing_a_project_is_refused_with_the_way_out(self):
         scratch = Path(tempfile.mkdtemp())
         (scratch / "afile").write_text("")
-        before = os.environ.get("SPARK_HOME")
-        self.addCleanup(lambda: os.environ.pop("SPARK_HOME", None) if before is None else os.environ.update(SPARK_HOME=before))
-        os.environ["SPARK_HOME"] = str(scratch / "afile")
+        patch_environ(self, SPARK_HOME=str(scratch / "afile"))
         with self.assertRaises(store.StoreError) as refused:
             store.add_project(scratch)
         self.assertIn("point SPARK_HOME at a folder you can write", str(refused.exception))
@@ -124,10 +121,9 @@ class AStorePathThatIsAFileTest(unittest.TestCase):
         def refuse(path, mode):
             raise PermissionError(1, "Operation not permitted", str(path))
         scratch = Path(tempfile.mkdtemp())
-        before, chmod = os.environ.get("SPARK_HOME"), store.os.chmod
-        self.addCleanup(lambda: os.environ.pop("SPARK_HOME", None) if before is None else os.environ.update(SPARK_HOME=before))
+        chmod = store.os.chmod
         self.addCleanup(setattr, store.os, "chmod", chmod)
-        os.environ["SPARK_HOME"] = str(scratch / "store")
+        patch_environ(self, SPARK_HOME=str(scratch / "store"))
         store.os.chmod = refuse
         with self.assertRaises(store.StoreError) as refused:
             store.add_project(scratch)
@@ -139,9 +135,7 @@ class AStorePathThatIsAFileTest(unittest.TestCase):
         locked = scratch / "locked"
         locked.mkdir(mode=0o500)
         self.addCleanup(os.chmod, locked, 0o700)
-        before = os.environ.get("SPARK_HOME")
-        self.addCleanup(lambda: os.environ.pop("SPARK_HOME", None) if before is None else os.environ.update(SPARK_HOME=before))
-        os.environ["SPARK_HOME"] = str(locked / "store")
+        patch_environ(self, SPARK_HOME=str(locked / "store"))
         with self.assertRaises(store.StoreError) as refused:
             store.add_project(scratch)
         self.assertIn("point SPARK_HOME at a folder you can write", str(refused.exception))
@@ -155,8 +149,7 @@ class ThePrefixedLineTest(unittest.TestCase):
             self.assertEqual(store.prefix_home("deploy.py --token T"), "SPARK_HOME='/my store' deploy.py --token T")
 
     def test_no_store_leaves_the_line_alone(self):
-        with mock.patch.dict(os.environ):
-            os.environ.pop("SPARK_HOME")
+        with environ_without("SPARK_HOME"):
             self.assertEqual(store.prefix_home("deploy.py"), "deploy.py")
 
     def test_a_relative_store_comes_out_whole(self):
@@ -172,8 +165,7 @@ class TheGivenEnvTest(unittest.TestCase):
             self.assertEqual(store.read_given_env(), {"SPARK_HOME": "/my store"})
 
     def test_no_store_is_none(self):
-        with mock.patch.dict(os.environ):
-            os.environ.pop("SPARK_HOME")
+        with environ_without("SPARK_HOME"):
             self.assertIsNone(store.read_given_env())
 
     def test_an_empty_store_is_none(self):
