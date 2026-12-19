@@ -129,7 +129,7 @@ class FileStorage(Storage):
             was = PROJECT_LIST.read(kept)
             if was == data:
                 return False
-            PROJECT_LIST.write(kept, data, was=was)
+            PROJECT_LIST.write(kept, data)
         return True
 
     def _keys(self, namespace):

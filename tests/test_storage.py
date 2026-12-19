@@ -389,36 +389,29 @@ class FileStorageTest(ScratchStoreCase):
 
 class FileStorageOnThePlatformTest(ScratchStoreCase):
     """The records swap, slice 1: FileStorage writes through the platform's MemoryStore (spark_store.PROJECT_LIST), by the
-    store key of the namespace, and an unchanged value is not written."""
+    store key of the namespace, so the platform's refusals hold, and an unchanged value is not written."""
 
-    def test_a_put_is_a_write_of_the_platform_s_store_by_its_key(self):
-        from spark.records.spark_store import PROJECT_LIST
-        with mock.patch.object(type(PROJECT_LIST), "write", autospec=True, side_effect=type(PROJECT_LIST).write) as written:
+    def test_a_put_through_a_linked_folder_is_the_platform_s_refusal_and_writes_nothing(self):
+        elsewhere = self.home.parent / "elsewhere"
+        elsewhere.mkdir()
+        self.home.mkdir()
+        (self.home / "boards").symlink_to(elsewhere)
+        with self.assertRaises(store.StoreError) as refused:
             storage.FileStorage().put("boards", "a0-b1", {"mac": "a0:b1"})
-            storage.FileStorage().put("registered-projects", None, {})
-        self.assertEqual([call.args[1] for call in written.call_args_list], ["boards/a0-b1.json", "registered-projects.json"])
-        self.assertEqual(json.loads(store.find_file("boards", "a0-b1").read_text()), {"mac": "a0:b1"})
+        self.assertEqual((refused.exception.code, list(elsewhere.iterdir())), ("key_not_plain", []))
 
-    def test_an_unchanged_put_writes_nothing(self):
-        from spark.records.spark_store import PROJECT_LIST
+    def test_file_storage_writes_with_the_platform_s_write_and_never_write_json(self):
+        source = Path(storage.__file__).read_text(encoding="utf-8")
+        tree = next(node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.ClassDef) and node.name == "FileStorage")
+        called = {ast.get_source_segment(source, node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)}
+        self.assertEqual(({"PROJECT_LIST.write", "PROJECT_LIST.read"} <= called, "store.write_json" in called), (True, False))
+
+    def test_an_unchanged_put_leaves_the_file_as_it_is(self):
         storage.FileStorage().put("boards", "a0-b1", {"mac": "a0:b1"})
-        with mock.patch.object(type(PROJECT_LIST), "write", autospec=True) as written:
-            said = storage.FileStorage().put("boards", "a0-b1", {"mac": "a0:b1"})
-        self.assertEqual((said, written.call_count), (False, 0))
-
-    def test_a_record_that_changed_after_its_read_is_refused_and_kept(self):
-        from spark.records.spark_store import PROJECT_LIST
-        storage.FileStorage().put("boards", "a0-b1", {"n": 1})
-        real_read = type(PROJECT_LIST).read
-
-        def read_then_someone_writes(self_, key):
-            was = real_read(self_, key)
-            store.find_file("boards", "a0-b1").write_text('{"n": 3}\n')
-            return was
-        with mock.patch.object(type(PROJECT_LIST), "read", autospec=True, side_effect=read_then_someone_writes):
-            with self.assertRaises(store.StoreError) as refused:
-                storage.FileStorage().put("boards", "a0-b1", {"n": 2})
-        self.assertEqual((refused.exception.code, storage.FileStorage().get("boards", "a0-b1")), ("store_changed", {"n": 3}))
+        before = os.stat(store.find_file("boards", "a0-b1"))
+        said = storage.FileStorage().put("boards", "a0-b1", {"mac": "a0:b1"})
+        after = os.stat(store.find_file("boards", "a0-b1"))
+        self.assertEqual((said, after.st_ino, after.st_mtime_ns), (False, before.st_ino, before.st_mtime_ns))
 
 
 class TheNamespacesTest(unittest.TestCase):
