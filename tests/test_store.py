@@ -89,6 +89,7 @@ class TheHomeOnThePlatformTest(unittest.TestCase):
 
     def setUp(self):
         self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder, True)
 
     def test_a_tilde_in_spark_home_is_the_home_folder_and_the_rerun_line_names_it_whole(self):
         with mock.patch.dict(os.environ, {"HOME": str(self.folder), "SPARK_HOME": "~/store"}):
