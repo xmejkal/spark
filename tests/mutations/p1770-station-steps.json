@@ -42,13 +42,13 @@
   "replace": "[]"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1770: the guide is pressed after the early return, so a `next` that is no list leaves it unpressed (test_mcp_server.TheFirmwareOnTheWebTest)",
   "find": "        envelope = self._pressed_guide(envelope, home, table, privacy)  # before the return below: a guide needs no `next`\n        if not isinstance(envelope.get(\"next\"), list):\n            return envelope\n",
   "replace": "        if not isinstance(envelope.get(\"next\"), list):\n            return envelope\n        envelope = self._pressed_guide(envelope, home, table, privacy)  # before the return below: a guide needs no `next`\n"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1770: the guide's steps are never pressed (test_mcp_server.TheFirmwareOnTheWebTest: pressable on the station steps)",
   "find": "        envelope = self._pressed_guide(envelope, home, table, privacy)  # before the return below: a guide needs no `next`\n",
   "replace": "        envelope = envelope\n"

@@ -40,7 +40,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 sys.path.insert(0, str(ROOT / "servers" / "mcp" / "spark_mcp"))  # `calls` by its stem, as tools/mutate.py imports it
 
-import calls  # noqa: E402
+import spark_calls as calls  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
 from spark_mcp.venv import venv_python  # noqa: E402  (the one owner of the venv path, which the gate imports too)
 from spark.breadboard import drawing, planned_layout  # noqa: E402
@@ -59,8 +59,8 @@ from spark.records import store  # noqa: E402
 from spark.core.operation import ASKS, DELETES, FETCHES, READS, RUNS, WRITES  # noqa: E402
 from spark_mcp.http_settings import LOOPBACK  # noqa: E402
 from spark_mcp.start_rules import StartSettings  # noqa: E402
-from spark_mcp import CHECKOUT, policy  # noqa: E402
-from spark_mcp.policy import KNOWN_NAMES_FIX, NO_PROJECT_FIX, NO_PROJECT_SENTENCE, OTHER_PROJECT_SENTENCE  # noqa: E402
+from spark_mcp import CHECKOUT, spark_policy as policy  # noqa: E402
+from spark_mcp.spark_policy import KNOWN_NAMES_FIX, NO_PROJECT_FIX, NO_PROJECT_SENTENCE, OTHER_PROJECT_SENTENCE  # noqa: E402
 from spark_mcp.hints import hints_of  # noqa: E402
 from spark_mcp.tools import visibility_of  # noqa: E402
 from spark.layout.add_surface import AddSurface  # noqa: E402
@@ -827,7 +827,7 @@ class SparkSideTest(ScratchStore):
             calls.web_html(Path(self.store.name) / "none.html")
 
     def test_diagnostics_never_go_to_stdout(self):
-        said = subprocess.run([sys.executable, "-c", "import sys; sys.path[:0] = %r; from spark_mcp import calls; calls.result_of('show-layout', "
+        said = subprocess.run([sys.executable, "-c", "import sys; sys.path[:0] = %r; from spark_mcp import spark_calls as calls; calls.result_of('show-layout', "
                                "{'project': %r})" % ([str(ROOT / "servers" / "mcp")], str(GOLDEN))],
                               capture_output=True, text=True, timeout=120, env=dict(os.environ))
         self.assertEqual((said.returncode, said.stdout), (0, ""), said.stderr[-500:])
@@ -3235,7 +3235,7 @@ class WebOnABriefOnlyProjectTest(ScratchStore):
                 self.assertEqual(self.snapshot(self.store.name), store_before)  # a call with {} writes no store file: the exact set of names is none
 
     def test_the_inside_project_writes_still_need_requirements_json(self):
-        from spark_mcp.policy import NOT_A_PROJECT_SENTENCE
+        from spark_mcp.spark_policy import NOT_A_PROJECT_SENTENCE
         (self.project / "firmware").mkdir()
         (self.project / "firmware" / "main.py").write_text("print('hi')\n")
         before = self.snapshot(self.project)

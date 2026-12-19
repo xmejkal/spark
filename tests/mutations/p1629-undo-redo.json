@@ -48,13 +48,13 @@
   "replace": "    def _tag(self, own, mine, other):\n        return super()._tag(own, mine, other)\n"
  },
  {
-  "file": "servers/mcp/spark_mcp/calls.py",
+  "file": "servers/mcp/spark_mcp/spark_calls.py",
   "name": "P1629: undo is not drawn by the App, so the server sets no svg (test_mcp_server, the svg test)",
   "find": "\"undo-layout-edit\": APP_URI, \"redo-layout-edit\": APP_URI}",
   "replace": "\"redo-layout-edit\": APP_URI}"
  },
  {
-  "file": "servers/mcp/spark_mcp/calls.py",
+  "file": "servers/mcp/spark_mcp/spark_calls.py",
   "name": "P1629: a refused undo is told as drawn (test_mcp_server, the refused-undo test)",
   "find": "name not in PREVIEW_TOOLS + APP_WRITES)",
   "replace": "name not in PREVIEW_TOOLS + PREVIEWED)"
@@ -78,7 +78,7 @@
   "replace": "if (false) return; // nothing ran"
  },
  {
-  "file": "servers/mcp/spark_mcp/calls.py",
+  "file": "servers/mcp/spark_mcp/spark_calls.py",
   "name": "P1629: a dry run of an undo is told as drawn (test_mcp_server, the dry-run test)",
   "find": "not (name in HISTORY_STEPS and not envelope[\"data\"].get(\"written\"))",
   "replace": "not (False)"

@@ -1,6 +1,6 @@
 [
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1733: --web for_host without on_page (test_mcp_server, the P1733 tests)",
   "find": "return on_page(self._flagged(self._with_step_lines(self._for_page(envelope), home, table)))",
   "replace": "return self._flagged(self._with_step_lines(self._for_page(envelope), home, table))"
@@ -36,7 +36,7 @@
   "replace": "\" \" + text(now.design_checks));"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1733 fix pass: a step gets no button label (test_mcp_server, the P1733 home test)",
   "find": "**press, **({\"label\": label} if label else {}))",
   "replace": "**press)"

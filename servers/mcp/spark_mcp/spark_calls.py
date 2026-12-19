@@ -19,7 +19,7 @@ from spark.core.stage_progress import StageProgressReporter, progress_answer
 from spark.records import spark_store
 
 from spark_mcp import CHECKOUT
-from spark_mcp.policy import DRY_ONLY_SAYS, DRY_RUN_PRESET, YES_TO_KEY, DryOnly, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy, OneProjectRunPolicy, WebRunPolicy
+from spark_mcp.spark_policy import DRY_ONLY_SAYS, DRY_RUN_PRESET, YES_TO_KEY, DryOnly, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy, OneProjectRunPolicy, WebRunPolicy
 from spark_mcp.hints import hints_of
 from spark_mcp.tools import visibility_of
 

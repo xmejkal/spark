@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 sys.path.insert(0, str(ROOT / "servers" / "mcp" / "spark_mcp"))
 
-import calls  # noqa: E402
+import spark_calls as calls  # noqa: E402
 
 VOCABULARY = (ROOT / "screens" / "src" / "svg_vocabulary.ts").read_text(encoding="utf-8")
 SVG = "http://www.w3.org/2000/svg"

@@ -42,31 +42,31 @@
   "replace": "if False:"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1738: the real deploy line is pressable (test_mcp_server.TheFirmwareOnTheWebTest.test_a_step_that_erases_spends_or_is_still_to_be_filled_in_is_never_pressable, init-project's and the deploy's dry run keep it apart from the dry-only guard)",
   "find": "not step.get(\"needs_yes\") and ",
   "replace": ""
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1738: a dry-only Operation is pressable with no dry run (the same test)",
   "find": " and (op not in self.dry_only or values.get(\"dry_run\") is True)",
   "replace": ""
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1738: a step's values keep the project place (test_mcp_server.TheFirmwareOnTheWebTest.test_a_free_step_is_pressable_with_its_own_values_and_the_project_is_the_start_s)",
   "find": "if argument.dest in hidden or value is None",
   "replace": "if value is None"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1738: a step with a placeholder is pressable (the same test as the dry-only one)",
   "find": "and not any(is_open_placeholder(word) for word in words)",
   "replace": ""
  },
  {
-  "file": "servers/mcp/spark_mcp/calls.py",
+  "file": "servers/mcp/spark_mcp/spark_calls.py",
   "name": "P1738: deploy hides no_simulation again on --web (test_mcp_server.WebRunPolicyTest.test_deploy_is_listed_as_its_dry_run_alone_and_any_other_call_is_refused_before_a_run)",
   "find": "(), dict(DRY_RUN_PRESET, no_simulation=True)",
   "replace": "(\"no_simulation\",), dict(DRY_RUN_PRESET)"

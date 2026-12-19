@@ -1,6 +1,6 @@
 [
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "the page's working sentence is not sent (P2146)",
   "find": "meta[WORKING_ON_PAGE_META] = operation.working_on_page",
   "replace": "pass"

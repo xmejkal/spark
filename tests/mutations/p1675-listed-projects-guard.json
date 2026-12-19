@@ -1,24 +1,24 @@
 [
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1675: the policy never asks for a listed project (test_mcp_server.TheFirmwareOverMcpTest)",
   "find": "        if operation.runs_project_code or (operation.lists_project and given.get(\"dry_run\") is not True):",
   "replace": "        if False:"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1675: an Operation that lists the folder is no gate (test_mcp_server.TheFirmwareOverMcpTest)",
   "find": "        if operation.runs_project_code or (operation.lists_project and given.get(\"dry_run\") is not True):",
   "replace": "        if operation.runs_project_code:"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1675: a folder that is not on the list runs too (test_mcp_server.TheFirmwareOverMcpTest)",
   "find": "if folder is not None and store.find_listed_name(folder) is None:",
   "replace": "if folder is not None and store.find_listed_name(folder) is not None and False:"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1675: a listed folder is refused too (test_mcp_server.TheFirmwareOverMcpTest)",
   "find": "if folder is not None and store.find_listed_name(folder) is None:",
   "replace": "if folder is not None:"

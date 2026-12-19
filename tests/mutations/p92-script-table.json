@@ -42,7 +42,7 @@
   "replace": "list(step[\"argv\"])"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P92: the unlisted-project fix names the look script, not init_project.py (test_mcp_server: the fix names init_project.py)",
   "find": "TABLE.script_of(\"init-project\")",
   "replace": "TABLE.script_of(\"look\")"

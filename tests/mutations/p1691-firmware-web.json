@@ -18,25 +18,25 @@
   "replace": "return {\"requirements\": project, \"keep\": project}"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1691: required_of takes every path argument (test_mcp_server.EveryPathAbsoluteTest.test_each_listed_operation_s_required_are_its_own_path_arguments)",
   "find": "        return list(operation.project_places)\n",
   "replace": "        return [dest for dest, _ in operation.path_arguments()]\n"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1691: the web policy skips the fills of a missing path (test_mcp_server.TheFirmwareOnTheWebTest.test_a_call_with_nothing_writes_the_default_image_and_nothing_else)",
   "find": "                elif items in (None, \"\"):\n                    given[dest] = str(fill)",
   "replace": "                elif False:\n                    given[dest] = str(fill)"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1691: a subfolder passes as a place (test_mcp_server.WebRunPolicyTest.test_a_subfolder_in_any_project_place_is_refused)",
   "find": "if dest in project_places and path != Path(self._project_place_of(operation, dest)).resolve():  # decision 5: exactly, never a subfolder",
   "replace": "if dest in project_places and not path.is_relative_to(Path(self._project_place_of(operation, dest)).resolve()):  # decision 5: exactly, never a subfolder"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1691: the tool's meta drops spark/fills (test_mcp_server.TheFirmwareOnTheWebTest.test_flash_image_lists_no_files_or_output_and_its_meta_says_the_fills)",
   "find": "return dict(meta, **{FILLS_META: extra}) if extra else meta",
   "replace": "return meta"

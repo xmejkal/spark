@@ -12,7 +12,7 @@ from spark.records.brief import has_brief
 from spark_mcp import CHECKOUT
 from spark_mcp.http_settings import LOOPBACK, HttpTransportSettings, netloc
 from spark_mcp.online import STATE_FILE, OnlineState
-from spark_mcp.policy import is_project
+from spark_mcp.spark_policy import is_project
 
 #: A start on one project (`--web`, `--http`, `--online`) with no `--project` (P1687, P1943): the start's flag, twice.
 NO_PROJECT = "%s needs --project: the folder of a spark project, one that init_project.py set up, for example: %s --project <folder>"
