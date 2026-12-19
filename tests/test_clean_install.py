@@ -12,6 +12,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+from fakes import environ_without  # noqa: E402
 from suite_runs import slow, tool_missing  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -53,8 +54,7 @@ class TheCleanEnvTest(unittest.TestCase):
         self.assertEqual(env, {"HOME": "/h", "PATH": "/usr/bin:/bin", "LANG": "cs_CZ.UTF-8", "TMPDIR": "/h/tmp"})
 
     def test_a_caller_with_no_lang_gives_no_lang(self):
-        with mock.patch.dict(os.environ, {"SPARK_HOME": "/x"}):
-            os.environ.pop("LANG", None)
+        with environ_without("LANG", SPARK_HOME="/x"):
             env = clean_install.clean_env(Path("/h"), "/usr/bin")
         self.assertNotIn("LANG", env)
         self.assertEqual(sorted(env), ["HOME", "PATH", "TMPDIR"])

@@ -178,19 +178,25 @@ def know_the_board(project, mac, usb_key):
                                                                "a test", "2026-11-17T18:00:00+01:00"))
 
 
+def environ_without(*names, **values):
+    """P2119: a `mock.patch.dict` of os.environ with `values` set and the variables `names` gone, for a `with` block;
+    what os.environ was comes back at its end. The one place that says "gone" without writing os.environ."""
+    kept = {name: value for name, value in os.environ.items() if name not in names}
+    return mock.patch.dict(os.environ, dict(kept, **values), clear=True)
+
+
+def patch_environ(case, *names, **values):
+    """P2119: `environ_without(*names, **values)` for the rest of `case`'s test: what os.environ was comes back after it."""
+    patcher = environ_without(*names, **values)
+    patcher.start()
+    case.addCleanup(patcher.stop)
+
+
 def pin_time_zone(case, zone="Europe/Prague"):
     """Run `case` in one time zone, so a time said in the machine's zone reads the same on every machine (P291)."""
-    before = os.environ.get("TZ")
-    os.environ["TZ"] = zone
+    case.addCleanup(time.tzset)  # runs after the zone is put back, as cleanups run last first
+    patch_environ(case, TZ=zone)
     time.tzset()
-
-    def restore():
-        if before is None:
-            os.environ.pop("TZ", None)
-        else:
-            os.environ["TZ"] = before
-        time.tzset()
-    case.addCleanup(restore)
 
 
 class FakeConsoleProbe:

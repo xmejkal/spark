@@ -22,6 +22,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+from fakes import patch_environ  # noqa: E402
 from test_mcp_server import GOLDEN, ROOT, ScratchStore, calls, tree_of  # noqa: E402  (the server's paths and the scratch store)
 
 import golden_bench  # noqa: E402
@@ -49,8 +50,7 @@ class ScratchHome(ScratchStore):
         super().setUp()
         self.home = Path(self.store.name) / "home"
         self.home.mkdir()
-        self.addCleanup(os.environ.__setitem__, "HOME", os.environ["HOME"])
-        os.environ["HOME"] = str(self.home)
+        patch_environ(self, HOME=str(self.home))
         self.assertEqual(Path.home(), self.home)
 
 

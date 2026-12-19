@@ -20,7 +20,6 @@ import time
 import types
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
@@ -33,7 +32,7 @@ import check_firmware  # noqa: E402
 from spark.firmware import import_probe  # noqa: E402
 from spark.firmware.firmware_check import CheckFirmware  # noqa: E402
 from spark.core import outcomes  # noqa: E402
-from fakes import FakeOutsideWorld  # noqa: E402
+from fakes import FakeOutsideWorld, environ_without  # noqa: E402
 
 
 STAND_IN = ROOT / "scripts" / "spark" / "firmware" / "stand_in" / "machine.py"
@@ -577,9 +576,7 @@ class AModuleThatImportsIsOkTest(unittest.TestCase):
 
     def test_importing_leaves_no_bytecode_in_the_person_s_folder(self):
         project = a_project(light="x = 1\n")
-        with mock.patch.dict(os.environ):  # the suite may run with bytecode off already; the command must not rely on it
-            for variable in ("PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX"):
-                os.environ.pop(variable, None)
+        with environ_without("PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX"):  # the suite may run with bytecode off already; the command must not rely on it
             answer_for(project)
         self.assertFalse((project / "firmware" / "__pycache__").exists())
 

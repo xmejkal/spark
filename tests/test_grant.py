@@ -31,7 +31,7 @@ from spark.bench import known_board  # noqa: E402
 import grant  # noqa: E402
 from spark.records import store  # noqa: E402
 from spark.records import tool_finder  # noqa: E402
-from fakes import FakeClock, FakeConsent, FakeOutsideWorld, FakeProbePlatform, TypedReplies, know_the_board, line_made_at_import, pin_time_zone  # noqa: E402
+from fakes import FakeClock, FakeConsent, FakeOutsideWorld, FakeProbePlatform, TypedReplies, know_the_board, line_made_at_import, pin_time_zone, patch_environ  # noqa: E402
 from spark.bench.check_grant import CheckGrant  # noqa: E402
 from spark.bench.direct_flashing import DisallowDirectFlashing  # noqa: E402
 from spark.bench.issue_grant import IssueGrant  # noqa: E402
@@ -225,7 +225,7 @@ class IssueTest(GrantCase):
     def test_a_store_that_refuses_the_grant_is_a_line_with_the_way_out_not_a_traceback(self):
         # P499 (#684): a SPARK_HOME that names a file; the patched environment is restored with the case
         (self.home / "afile").write_text("")
-        os.environ["SPARK_HOME"] = str(self.home / "afile")
+        patch_environ(self, SPARK_HOME=str(self.home / "afile"))
         # P892: such a store keeps no board, so the grant reaches the store's write only after a yes for a board with no serial
         self.devs = "/dev/cu.usbserial-1410 None 1a86:7523 USB Serial\n"
         code, _, err = self.grant("--scope", "deploy", "--minutes", "30", consent=FakeConsent(True), replies=TypedReplies(to_all=True))
@@ -854,7 +854,7 @@ class GrantModesTest(GrantCase):
         self.devs = "/dev/cu.usbserial-1410 None 1a86:7523 USB Serial\n"
         self.assertEqual([(finding.severity, finding.code) for finding in self.issued().findings], [("problems", "serial_not_mac")])
         (self.home / "afile").write_text("")
-        os.environ["SPARK_HOME"] = str(self.home / "afile")
+        patch_environ(self, SPARK_HOME=str(self.home / "afile"))
         # P892: such a store keeps no board, so the issue reaches the store's write only after a yes for a board with no serial
         outside = FakeOutsideWorld(run=self.run_tool, find_tool=found, clock=self.clock, make_consent=lambda line: FakeConsent(True),
                                    replies=TypedReplies(to_all=True))

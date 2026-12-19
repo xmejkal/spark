@@ -15,6 +15,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+from fakes import environ_without  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
@@ -420,15 +421,14 @@ class TheCoreTest(unittest.TestCase):
         self.assertTrue(line is None or line.split(" — ")[0] == "disk: low", line)
 
     def test_status_ends_with_the_disk_line_when_the_disk_cannot_be_read_and_still_exits_zero(self):
-        out, kept_tempdir, kept_path = io.StringIO(), tempfile.tempdir, os.environ["PATH"]
+        out, kept_tempdir = io.StringIO(), tempfile.tempdir
         no_gh, gone = tempfile.mkdtemp(), tempfile.mkdtemp() + "/none"
         tempfile.tempdir = gone  # a temp folder that is not there: the read fails
-        os.environ["PATH"] = no_gh  # no gh: the board lines say could-not-run and the disk line still comes
         try:
-            with contextlib.redirect_stdout(out):
+            with environ_without(PATH=no_gh), contextlib.redirect_stdout(out):  # no gh: the board lines say could-not-run and the disk line still comes
                 self.assertEqual(board.main(["status"]), 0)
         finally:
-            tempfile.tempdir, os.environ["PATH"] = kept_tempdir, kept_path
+            tempfile.tempdir = kept_tempdir
         lines = out.getvalue().splitlines()
         self.assertEqual([line.split(" — ")[0] for line in lines], ["board: could-not-run", "disk: could-not-run"])
 

@@ -4,7 +4,6 @@ finds is the shim."""
 
 import base64
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -15,6 +14,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
 
+from fakes import patch_environ  # noqa: E402
 import golden_bench  # noqa: E402
 import golden_checks  # noqa: E402
 import golden_firmware  # noqa: E402
@@ -23,14 +23,6 @@ import golden_firmware  # noqa: E402
 def spark_cache():
     """{name: bytes} of spark's own kept headers, which no golden run may write."""
     return {path.name: path.read_bytes() for path in sorted(golden_checks.SPARK_CACHE.iterdir())}
-
-
-def restore(name, value):
-    """Put `name` back in this process's environment as it was: `value`, or gone when None."""
-    if value is None:
-        os.environ.pop(name, None)
-    else:
-        os.environ[name] = value
 
 
 class GhShimGuardTest(unittest.TestCase):
@@ -45,12 +37,6 @@ class GhShimGuardTest(unittest.TestCase):
     def env(self):
         return golden_checks.child_env(self.folder / "store", self.bin)
 
-    def in_parent(self, **values):
-        """Set `values` in this process's environment, which a child's is made from, until the test ends."""
-        for name, value in values.items():
-            self.addCleanup(restore, name, os.environ.get(name))
-            os.environ[name] = value
-
     def run_gh(self, **told):
         return subprocess.run(["gh", "api", "repos/x/y/contents/z", "--jq", ".content"], env=dict(self.env(), **told),
                               stdin=subprocess.DEVNULL, capture_output=True, text=True,
@@ -63,14 +49,14 @@ class GhShimGuardTest(unittest.TestCase):
         self.assertEqual(shutil.which("gh", path=self.env()["PATH"]), str(self.bin / "gh"))
 
     def test_every_proxy_is_a_closed_port_and_nothing_bypasses_it(self):
-        self.in_parent(no_proxy="*", NO_PROXY="*")  # a parent that lets every host bypass the proxy
+        patch_environ(self, no_proxy="*", NO_PROXY="*")  # a parent that lets every host bypass the proxy
         env = self.env()
         self.assertEqual({name: env.get(name) for name in golden_checks.PROXIES},
                          dict.fromkeys(golden_checks.PROXIES, golden_checks.CLOSED_PROXY))
         self.assertFalse({"no_proxy", "NO_PROXY"} & set(env))
 
     def test_no_child_carries_a_wokwi_token(self):
-        self.in_parent(WOKWI_CLI_TOKEN="wok_a-pretend-token")
+        patch_environ(self, WOKWI_CLI_TOKEN="wok_a-pretend-token")
         self.assertNotIn("WOKWI_CLI_TOKEN", self.env())
 
     def test_the_shim_runs_the_fake_gh(self):

@@ -13,6 +13,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+from fakes import environ_without  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -262,8 +263,7 @@ class TheStepTest(unittest.TestCase):
 
     def test_a_step_outside_claude_code_says_its_cost_cannot_be_counted(self):
         out = io.StringIO()
-        with mock.patch.dict(os.environ), contextlib.redirect_stdout(out):
-            os.environ.pop("CLAUDE_CODE_SESSION_ID", None)
+        with environ_without("CLAUDE_CODE_SESSION_ID"), contextlib.redirect_stdout(out):
             parts.main(["--step", str(self.project), "C"])
         self.assertIn("no Claude Code session here", out.getvalue())
 

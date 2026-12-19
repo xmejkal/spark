@@ -34,6 +34,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+from fakes import patch_environ  # noqa: E402
 from suite_runs import tool_missing  # noqa: E402
 from board_library import board_missing  # noqa: E402
 
@@ -1602,9 +1603,7 @@ class EverythingFoundIsKeptTest(unittest.TestCase):
         """A scratch store (SPARK_HOME set for this test alone and put back after it) and a project whose ky023 record cites
         the joystick's manual by URL and lists `documents`; (home, project, the manual to keep)."""
         home, project = self._home(), Path(tempfile.mkdtemp())
-        before = os.environ.get("SPARK_HOME")
-        os.environ["SPARK_HOME"] = str(home)
-        self.addCleanup(lambda: os.environ.pop("SPARK_HOME") if before is None else os.environ.__setitem__("SPARK_HOME", before))
+        patch_environ(self, SPARK_HOME=str(home))
         (project / ".spark").mkdir()
         (project / "parts").mkdir()
         (project / "parts" / "ky023.json").write_text(json.dumps(part("ky023", sources=[self.MANUAL], **({"documents": documents} if documents else {}))))

@@ -68,7 +68,7 @@ from spark.flow import phase_readers  # noqa: E402
 import test_converter  # noqa: E402
 
 needs_tsci = needs_tool(board_engine.find_toolchain(ROOT), "tsci", "/spark:setup add tscircuit")
-from fakes import FakeBuildService, FakeOutsideWorld, FakeRequirementsBuild, FakeToolFinder, FakeTscircuitEngine, run_build_board  # noqa: E402
+from fakes import FakeBuildService, FakeOutsideWorld, FakeRequirementsBuild, FakeToolFinder, FakeTscircuitEngine, run_build_board, environ_without  # noqa: E402
 from spark.core import outcomes  # noqa: E402
 from spark.core.cli import run_operation  # noqa: E402
 from spark.core.result import OperationResult  # noqa: E402
@@ -1603,14 +1603,9 @@ class FindingTheToolchainTest(unittest.TestCase):
     def test_no_toolchain_anywhere_is_none_not_a_guess(self):
         # PATH has to be emptied: this machine has a global tsci, so without it the test passes
         # or fails on what happens to be installed rather than on the function.
-        import os
         import tempfile
-        original = os.environ.get("PATH", "")
-        os.environ["PATH"] = ""
-        try:
+        with environ_without(PATH=""):
             self.assertIsNone(board_engine.find_toolchain(Path(tempfile.mkdtemp())))
-        finally:
-            os.environ["PATH"] = original
 
 
 class ReachingSimulationTest(unittest.TestCase):

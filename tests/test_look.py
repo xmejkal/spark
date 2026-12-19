@@ -5,7 +5,6 @@ import contextlib
 import hashlib
 import io
 import json
-import os
 import re
 import sys
 import tempfile
@@ -34,7 +33,7 @@ from spark.records import deploy_record_store  # noqa: E402
 from spark.records import store  # noqa: E402
 from spark.records import tool_finder  # noqa: E402
 from spark.bench import image_evidence  # noqa: E402
-from fakes import FakeConsent, FakeDeployRecordStore, FakeOutsideWorld, FakeReporter, FakeToolFinder, RealChildRun, Stream  # noqa: E402
+from fakes import FakeConsent, FakeDeployRecordStore, FakeOutsideWorld, FakeReporter, FakeToolFinder, RealChildRun, Stream, environ_without  # noqa: E402
 from spark.core import outcomes  # noqa: E402
 from spark.core.events import Event  # noqa: E402
 from spark.core.operation import Argument  # noqa: E402
@@ -63,10 +62,7 @@ UNPARSED_MAIN = "These files of firmware/ did not parse, so spark does not know 
 @contextlib.contextmanager
 def plain_environ(**set_):
     """P1032: os.environ without FORCE_COLOR and NO_COLOR, so a shell that sets them changes no text, with `set_` added."""
-    with mock.patch.dict(os.environ, set_):
-        for name in ("FORCE_COLOR", "NO_COLOR"):
-            if name not in set_:
-                os.environ.pop(name, None)
+    with environ_without("FORCE_COLOR", "NO_COLOR", **set_):
         yield
 
 
