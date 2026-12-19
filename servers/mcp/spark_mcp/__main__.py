@@ -27,10 +27,11 @@ from spark_mcp import spark_calls as calls
 from spark_mcp.authenticator import AuthMiddleware, BearerToken
 from spark_mcp.http_settings import LOOPBACK_HOSTS, LOOPBACK_ORIGINS
 from spark_mcp.names import NAMES
-from spark_mcp.online import TUNNELS, OnlineService, OnlineStopper, chosen_tunnel
+from spark_mcp.command import OnlineJob, keychain_job
+from spark_mcp.online import TUNNELS, OnlineStopper
 from spark_mcp.start_rules import OneProject, StartSettings, online_state
-from spark_mcp.token_commands import TokenMaker, make_path, ignored_variable_line, start_refusal
-from spark_mcp.token_store import PATH_ACCOUNT, KeychainToken, TokenStore
+from spark_mcp.token_commands import ignored_variable_line, start_refusal
+from spark_mcp.token_store import TokenStore
 
 
 #: MCP's code for a resource that is not there (the spec's "resource not found"), not the SDK's 0 for any other error.
@@ -216,11 +217,7 @@ def parser():
 def main(argv=None):
     arguments = parser().parse_args(argv)
     tokens = TokenStore.of(NAMES)
-    if arguments.make_token or arguments.revoke_token:
-        job = TokenMaker(NAMES, KeychainToken(NAMES.service), os.environ)
-        sys.exit(job.make(sys.stderr) if arguments.make_token else job.revoke(sys.stderr))
-    if arguments.make_path:
-        sys.exit(make_path(NAMES, KeychainToken(NAMES.service, account=PATH_ACCOUNT), sys.stderr))
+    keychain_job(arguments, NAMES, sys.stderr, kept_web_token=False)  # the platform's (swap "one call"): spark keeps no page token
     if arguments.project is not None and not (arguments.web or arguments.http or arguments.online):
         parser().error("--project is refused unless --web, --http or --online")
     if arguments.url_file is not None and not arguments.web:
@@ -251,13 +248,8 @@ def main(argv=None):
     if ignored_variable_line(NAMES, os.environ):
         print(ignored_variable_line(NAMES, os.environ), file=sys.stderr)
     if arguments.online:
-        stopper = OnlineStopper(online_state())
-        name = chosen_tunnel(arguments.tunnel, os.environ, NAMES.tunnel_variable)
-        if name is None:
-            parser().error("%s names no tunnel: use one of %s" % (NAMES.tunnel_variable, ", ".join(sorted(TUNNELS))))
         serve = functools.partial(serve_http, project=str(project.folder), announce=False, graceful_seconds=5)
-        service = OnlineService(NAMES, TUNNELS[name](), tokens, serve, online_state(), stopper, path_keeper=KeychainToken(NAMES.service, account=PATH_ACCOUNT))
-        sys.exit(service.run(settings, arguments.minutes or 60, sys.stderr))
+        OnlineJob(NAMES, tokens, online_state(), sys.stderr).run(arguments, serve, settings, refuse=parser().error)
     if start_refusal(tokens, NAMES):
         parser().error(start_refusal(tokens, NAMES))
     serve_http(settings, tokens.read, str(project.folder), arguments.log_level)

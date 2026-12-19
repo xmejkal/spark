@@ -1638,6 +1638,12 @@ class HttpRoundTripTest(unittest.TestCase):
             self.assertEqual(said.returncode, 2, flags)
             self.assertIn("not allowed with", said.stderr)
 
+    def test_online_with_no_tunnel_is_the_parser_s_refusal_through_the_platform_s_job(self):
+        """Swap "one call that serves an app": `--online` runs the platform's OnlineJob, and spark's refusal stays its parser's, exit 2."""
+        said = self.run_without_a_token("--online", "--project", str(self.project), token="t" * 43, extra={"SPARK_MCP_TUNNEL": "no-such"})
+        self.assertEqual(said.returncode, 2, said.stderr)
+        self.assertIn("SPARK_MCP_TUNNEL names no tunnel: use one of", said.stderr)
+
     def test_online_is_one_job_and_its_flags_are_for_online_only(self):
         for flags in (("--online", "--web"), ("--online", "--http"), ("--online", "--online-stop"), ("--online", "--make-token"), ("--online", "--make-path")):
             said = self.run_without_a_token(*flags)
@@ -1804,18 +1810,40 @@ server.serve_web(StartSettings(port=int(sys.argv[1])), "/x")
 
 #: A run of the venv's Python: `--online` up to the service, which prints how it would serve; argv[1] is a listed project.
 ONLINE_PROBE = """import sys
-from spark_mcp import __main__ as server
+from spark_mcp import __main__ as server, command
 def service(names, tunnel, tokens, serve, *rest, **more):
     print(serve.keywords["announce"], serve.keywords["graceful_seconds"])
     raise SystemExit(0)
-server.OnlineService = service
+command.OnlineService = service  # the platform's OnlineJob starts it (swap "one call that serves an app")
 sys.argv = ["spark_mcp", "--online", "--project", sys.argv[1]]
 server.main()
 """
 
 
+#: A run of the venv's Python: `--revoke-token` with a fake Keychain, which prints the account of each item it is made for.
+REVOKE_PROBE = """import sys
+from spark_mcp import __main__ as server, command
+class Keychain:
+    def __init__(self, service, account="token"):
+        print(service, account)
+    def read(self):
+        return None
+    def delete(self):
+        return True
+command.KeychainToken = Keychain
+server.main(["--revoke-token"])
+"""
+
+
 @needs_mcp_venv
 class TheOnlineStartTest(unittest.TestCase):
+    def test_a_revoke_asks_the_keychain_for_the_token_alone_and_no_page_token(self):
+        """Swap "one call that serves an app": spark keeps no page token, so the platform's keychain_job asks for one item only."""
+        said = subprocess.run([str(VENV_PYTHON), "-c", REVOKE_PROBE], capture_output=True, text=True, timeout=60,
+                              env=dict(os.environ, PYTHONPATH=str(ROOT / "servers" / "mcp")), cwd=str(ROOT), stdin=subprocess.DEVNULL)
+        self.assertEqual(said.stdout.splitlines()[:1], ["spark-mcp token"], said.stderr)
+        self.assertNotIn("web", said.stdout)
+
     def test_online_prints_no_connector_url_from_the_server_and_a_stop_waits_5_seconds_P1752(self):
         with tempfile.TemporaryDirectory() as folder:
             project = Path(folder).resolve() / "light"

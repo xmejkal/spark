@@ -1,5 +1,5 @@
 {
-  "commit": "63ab86ca37c8887ed0985cfd55837125b1950d2f",
+  "commit": "d65039d6506af1a89076215f8448c80e84c087a4",
   "renames": {
     "platform_base.core": "spark.core",
     "platform_base.server": "spark_mcp",
@@ -73,6 +73,7 @@
     "screens/src/tool_screen.ts": "fbf608463c51283722676a007bb75053d88d0a28b7e9d0894a20710f23bfc244",
     "screens/src/web_bridge.ts": "e0934519700f0660b45d9f6b07ccb63b70a709397722181ba02a0c473c8bb1b9",
     "screens/src/board_view.ts": "bcddb49cd1134fefeb2a1a3b3ad0e0a225d4083d229df57183702f6aeffa889c",
-    "servers/mcp/spark_mcp/policy.py": "8e62f1136b162a1964d0ed0549ad8c25d663640f293c460a477f03a088f61cf6"
+    "servers/mcp/spark_mcp/policy.py": "8e62f1136b162a1964d0ed0549ad8c25d663640f293c460a477f03a088f61cf6",
+    "servers/mcp/spark_mcp/command.py": "466f105c18671688c8ac1ebdca2bc6a511149cf124d8f97cb54d3e7502e8e1b6"
   }
 }
