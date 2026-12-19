@@ -1820,8 +1820,30 @@ server.main()
 """
 
 
+#: A run of the venv's Python: `--revoke-token` with a fake Keychain, which prints the account of each item it is made for.
+REVOKE_PROBE = """import sys
+from spark_mcp import __main__ as server, command
+class Keychain:
+    def __init__(self, service, account="token"):
+        print(service, account)
+    def read(self):
+        return None
+    def delete(self):
+        return True
+command.KeychainToken = Keychain
+server.main(["--revoke-token"])
+"""
+
+
 @needs_mcp_venv
 class TheOnlineStartTest(unittest.TestCase):
+    def test_a_revoke_asks_the_keychain_for_the_token_alone_and_no_page_token(self):
+        """Swap "one call that serves an app": spark keeps no page token, so the platform's keychain_job asks for one item only."""
+        said = subprocess.run([str(VENV_PYTHON), "-c", REVOKE_PROBE], capture_output=True, text=True, timeout=60,
+                              env=dict(os.environ, PYTHONPATH=str(ROOT / "servers" / "mcp")), cwd=str(ROOT), stdin=subprocess.DEVNULL)
+        self.assertEqual(said.stdout.splitlines()[:1], ["spark-mcp token"], said.stderr)
+        self.assertNotIn("web", said.stdout)
+
     def test_online_prints_no_connector_url_from_the_server_and_a_stop_waits_5_seconds_P1752(self):
         with tempfile.TemporaryDirectory() as folder:
             project = Path(folder).resolve() / "light"
