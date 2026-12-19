@@ -20,7 +20,7 @@ from spark.core.events import Reporter, TerminalReporter
 from spark.core.operation import JSON_DEST, JSON_FLAG, TERMINAL_DEST, WRITES, own_argument, takes_many
 from spark.core.privacy import MaskingReporter, Privacy
 from spark.core.project_lock import ProjectWriteLock
-from spark.core.renderers import NoScriptTable, PlainPainter, TextReport, import_rich, painter_for  # noqa: F401  (test_core reads TextReport here)
+from spark.core.renderers import NoScriptTableError, PlainPainter, TextReport, import_rich, painter_for  # noqa: F401  (test_core reads TextReport here)
 from spark.core.replies import Terminal
 from spark.core.result import Finding, OperationResult
 from spark.core.spinner import NO_SPINNER, TerminalSpinner, ThreadTicker
@@ -91,7 +91,7 @@ def run_operation(operation, values, outside=None, build_outside=None, options=D
         effects = operation.effects_of(values)  # asked once per run, and fail closed: what it raises is the answer before any lock or run
         written = _written_project(operation, values) if WRITES in effects else (None, None)
         with ProjectWriteLock(written[0]).held(operation.name) if written[0] else contextlib.nullcontext():  # P1724: one writer at a time
-            result = _guarded_result(operation, values, effects, outside, build_outside, options.reporter)
+            result = _guarded_result(operation, values, lambda: outside or build_outside(effects, options.reporter))
             result = _followed(operation, values, result, options.follow_up, written)  # P1909: inside the lock, a refused run never gets here
     except SparkError as refused:  # the lock's refusal or effects_of's: the build's views print no finding, so stderr says it (P1724)
         result = _refused_result(refused)._replace(diagnostics=[refusal_line(refused)])
@@ -220,9 +220,9 @@ def _followed(operation, values, result, follow_up, written):
     return _refreshed(follow_up, project, followed) if refresh_due and project is not None else followed
 
 
-def _guarded_result(operation, values, effects, outside, build_outside, reporter):
-    """The OperationResult of `operation.run(**values, outside=outside)`, `outside` built by
-    `build_outside(effects, reporter)` when None, `effects` the run's one answer of `effects_of`. A
+def _guarded_result(operation, values, world_of):
+    """The OperationResult of `operation.run(**values, outside=world_of())`: `world_of` gives the caller's outside, or
+    builds one from the run's one answer of `effects_of` and its reporter. A
     SparkError is one Finding of its status. Any other exception, the builder's too, is a crash: one unchecked Finding with
     code `crash` and the class in its sentence, and in `diagnostics` the op and the class, the fix, and the traceback,
     never in the envelope (an exception's message can carry a home path, so it goes to stderr, on one line). A SparkError
@@ -232,7 +232,7 @@ def _guarded_result(operation, values, effects, outside, build_outside, reporter
     added = []
     try:
         try:
-            world = outside or build_outside(effects, reporter)
+            world = world_of()
         except SparkError as refused:  # P913: the build's views print no finding for it, so stderr says it, as for the lock
             return _refused_result(refused)._replace(diagnostics=[refusal_line(refused)])
         result = operation.run(**values, outside=world if world is None else world._replace(add_diagnostics=added.extend))
@@ -437,25 +437,27 @@ def _slot(argument, values):
 
 
 #: Value: how one CLI run shows itself (P478), made once by `view_for`: the `style` of its stdout, the `painter` chosen
-#: once for it, the `reporter` of its events and `render(result, tool)`, the text printed on stdout at the end.
+#: once for it, the `reporter` of its events and `render(result, tool, table=None)`, the text printed on stdout at the end
+#: (`table`: the app's ScriptTable).
 View = namedtuple("View", "style painter reporter render")
 
 
-def view_for(operation, as_json, streams, environ=None, importer=import_rich, table=None):
+def view_for(operation, as_json, streams, environ=None, importer=import_rich):
     """The View of one run of `operation` (P478): the one place that decides --json, a pipe or a terminal, from what it is
     given. `streams` is (stdout, stderr), `environ` the environment (None: the process's, which `Terminal` reads) and
     `importer` gives rich. With --json: PLAIN, the events on stderr through TerminalReporter, which prints no heading, and
     the Operation's `json_renderer`, so both streams keep their bytes. Without: the style of stdout, its painter chosen
     once, a TextViewReporter over the Operation's `stages` with a TerminalSpinner when the style has motion, else
-    NO_SPINNER (slice 2), and its `text_renderer` with the same painter and the app's `table` (`HelpText.table`, #92)."""
+    NO_SPINNER (slice 2), and its `text_renderer` with the same painter. `render(result, tool, table)` takes the app's `table`
+    (`HelpText.table`, #92), which only the text view reads."""
     stdout, stderr = streams
     if as_json:
-        return View(PLAIN, PlainPainter, TerminalReporter(stderr), lambda result, tool: operation.json_renderer.render(result, tool, operation.name))
+        return View(PLAIN, PlainPainter, TerminalReporter(stderr), lambda result, tool, table=None: operation.json_renderer.render(result, tool, operation.name))
     style = Terminal(stdout=stdout).text_style(environ)
     painter = painter_for(style, importer)
     spinner = TerminalSpinner(stdout, painter, style, SystemClock(), ThreadTicker()) if style.motion else NO_SPINNER
     return View(style, painter, TextViewReporter(stdout, painter, operation.stages, spinner),
-                lambda result, tool: operation.text_renderer.render(result, style, tool, painter, table))
+                lambda result, tool, table=None: operation.text_renderer.render(result, style, tool, painter, table))
 
 
 def _unreadable_payload(prog, unreadable):
@@ -477,6 +479,15 @@ def _answered(run, prog, reporter):
         reporter.finish()
 
 
+def _cli_values(operation, argv, text):
+    """`values_of` for the command line: a value of a screen's argument there is a BadArgumentError."""
+    values, as_json = values_of(operation, argv, text)
+    for argument in operation.arguments:
+        if argument.screen_only and values.get(argument.dest):  # the parsed value, so an abbreviation is refused too
+            raise outcomes.BadArgumentError("%s is for a screen's tool, never the command line", argument.flags[0])
+    return values, as_json
+
+
 def run_cli(text, operation, argv=None, *, outside_builder, outside=None):
     """
     The exit code of `operation` run as a CLI. It parses `argv` (sys.argv without the script when None) from the
@@ -493,10 +504,7 @@ def run_cli(text, operation, argv=None, *, outside_builder, outside=None):
     parser, renderer, tool = parser_for(text, operation), operation.json_renderer, text.tool or operation.name
     argv = sys.argv[1:] if argv is None else list(argv)
     try:
-        values, as_json = values_of(operation, argv, text)
-        for argument in operation.arguments:
-            if argument.screen_only and values.get(argument.dest):  # the parsed value, so an abbreviation is refused too
-                raise outcomes.BadArgumentError("%s is for a screen's tool, never the command line", argument.flags[0])
+        values, as_json = _cli_values(operation, argv, text)
     except outcomes.BadArgumentError as bad:
         refused = OperationResult(findings=[Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT, str(bad), text.bad_argument_fix or codes.BAD_ARGUMENT.fix % text.prog)])
         line = renderer.render_bad_argument(refused, tool, operation.name) if JSON_FLAG in argv else None
@@ -504,13 +512,13 @@ def run_cli(text, operation, argv=None, *, outside_builder, outside=None):
             parser.exit_with_usage(guard_lines(str(bad) + (" — " + text.bad_argument_fix if text.bad_argument_fix else "")))
         print(line)
         return outcomes.EXIT_COULD_NOT_RUN
-    view = view_for(operation, as_json, (sys.stdout, sys.stderr), table=text.table)
+    view = view_for(operation, as_json, (sys.stdout, sys.stderr))
     result = _answered(lambda: run_operation(operation, load_payloads(operation, values, sys.stdin), outside, bound_builder(outside_builder, values, as_json, terminal=True),
                                              DEFAULT_RUN._replace(reporter=view.reporter, follow_up=text.follow_up)), text.prog, view.reporter)
     code = outcomes.EXIT_FOR[result.status()]
     try:
-        said = view.render(result, tool)
-    except NoScriptTable:  # after the run: its write stands, and the person reads one line
+        said = view.render(result, tool, text.table)
+    except NoScriptTableError:  # after the run: its write stands, and the person reads one line
         said, code = "", outcomes.EXIT_COULD_NOT_RUN
         result = result._replace(diagnostics=list(result.diagnostics) + [NO_TABLE_CRASH % operation.name])
     if said:
