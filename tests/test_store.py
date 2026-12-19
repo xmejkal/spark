@@ -619,6 +619,23 @@ class OneWriterAtATimeTest(unittest.TestCase):
         self.assertEqual(seen, [True])
         self.assertEqual(sorted(each.name for each in home.iterdir()), [".store.lock"])
 
+    def test_a_store_reached_through_a_link_inside_its_own_lock_passes_through(self):
+        """The platform's lock knows the store by its real path: a SPARK_HOME changed to a link to the same folder, inside the
+        lock, is the same holder and does not wait for itself."""
+        real = Path(tempfile.mkdtemp()) / "store"
+        real.mkdir()
+        link = real.parent / "link"
+        link.symlink_to(real)
+        done = threading.Event()
+
+        def nested():
+            with mock.patch.dict(os.environ, {"SPARK_HOME": str(real)}), store.locked():
+                with mock.patch.dict(os.environ, {"SPARK_HOME": str(link)}), store.locked():
+                    done.set()
+
+        threading.Thread(target=nested, daemon=True).start()
+        self.assertTrue(done.wait(10), "the lock through the link waited for the lock through the folder")
+
     def test_a_writer_on_another_store_does_not_wait(self):
         elsewhere = Path(tempfile.mkdtemp())
         given = Path(tempfile.mkdtemp()) / "entries.json"
