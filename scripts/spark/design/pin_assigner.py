@@ -265,7 +265,7 @@ def assign(board, signals):
     """
     placement = PinPlacementService(board)
     _refuse_unknown_needs(signals)
-    named, rest = _sorted_signals(board, signals)
+    named, rest = _split_named(board, signals)
     for signal in named:
         placement.place_named(signal)
     placement.place_rest(rest)
@@ -281,7 +281,7 @@ def _refuse_unknown_needs(signals):
                              % (signal["name"], ", ".join(sorted(unknown)), ", ".join(CAPABILITIES)), design_codes.UNKNOWN_NEED)
 
 
-def _sorted_signals(board, signals):
+def _split_named(board, signals):
     """(the signals that name their pin, the signals left to place), each in the order given."""
     # A signal on a named bus is dedicated hardware: the board's pin for that line of that bus,
     # shared with every other device on the bus, and no optimisation applies. Without this the
