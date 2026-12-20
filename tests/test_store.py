@@ -369,6 +369,16 @@ class ContainedWritesTest(unittest.TestCase):
         self.assertEqual(json.loads((self.home / "drawer" / "x.json").read_text()), {"a": "Kč"})
         self.assertEqual(list((self.home / "drawer").glob("*.part")), [])
 
+    def test_a_record_that_cannot_be_read_is_a_refusal_that_names_it_not_a_crash(self):
+        store.write_json("drawer", "one", {})
+        target = self.home / "drawer" / "one.json"
+        target.chmod(0)
+        self.addCleanup(target.chmod, 0o600)
+        with self.assertRaises(store.StoreError) as refused:
+            store.write_json("drawer", "one", {"a": 1})
+        self.assertEqual(refused.exception.code, store.records_codes.FILE_REFUSED)
+        self.assertIn(str(target), str(refused.exception))
+
     def test_a_private_place_is_0600_in_0700(self):
         store.write_json("drawer", "x", {})
         self.assertEqual(stat.S_IMODE((self.home / "drawer" / "x.json").stat().st_mode), 0o600)
