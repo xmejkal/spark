@@ -394,8 +394,8 @@ class SparkSideTest(ScratchStore):
         self.assertEqual(tools["add-surface"]["_meta"]["ui"]["visibility"], ["model"])
 
     def test_the_page_s_yes_to_key_is_the_servers_P1727(self):
-        """screens/src/tool_screen.ts holds YES_TO_KEY, the key that the page sends with the person's Yes; it is `policy.YES_TO_KEY`."""
-        source = (ROOT / "screens" / "src" / "tool_screen.ts").read_text()
+        """screens/src/operation_runner.ts holds YES_TO_KEY, the key that the page sends with the person's Yes; it is `policy.YES_TO_KEY`."""
+        source = (ROOT / "screens" / "src" / "operation_runner.ts").read_text()
         held = re.search(r'YES_TO_KEY\s*=\s*"([^"]+)"', source)
         self.assertIsNotNone(held)
         self.assertEqual(held.group(1), policy.YES_TO_KEY)
