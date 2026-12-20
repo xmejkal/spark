@@ -24,7 +24,7 @@
   "replace": "if False else None"
  },
  {
-  "file": "screens/src/web_bridge.ts",
+  "file": "screens/src/spark_web_bridge.ts",
   "name": "P1980/P1857: tests/web_bridge.test.ts: ?surface= opens show-layout through the journey",
   "find": "open: { tool: \"show-layout\"",
   "replace": "open: null, was: { tool: \"show-layout\""

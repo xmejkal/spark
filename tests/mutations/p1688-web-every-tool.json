@@ -78,7 +78,7 @@
   "replace": "after"
  },
  {
-  "file": "screens/src/web_bridge.ts",
+  "file": "screens/src/spark_web_bridge.ts",
   "name": "P1688: with no surface the bridge still opens a board (screens/tests/web_bridge.test.ts, no surface)",
   "find": "    if (!surface) return { board: false };\n",
   "replace": ""
@@ -86,14 +86,14 @@
  {
   "file": "screens/src/tool_screen.ts",
   "name": "P1688: a drawn answer's scene is dumped in the journey too (screens/tests/tool_screen.test.ts, a tool that an App draws)",
-  "find": "const answer = drawn ? { ...view, data: [], findings: isRefusedMove(ran.structured) ? null : view.findings } : view;",
+  "find": "const answer = drawn ? { ...view, data: [], findings: this.d.isRefused?.(ran.structured) ? null : view.findings } : view;",
   "replace": "const answer = view;"
  },
  {
   "file": "screens/src/tool_screen.ts",
   "name": "P1688 fix pass: Keep's answer is not said to be a write (screens/tests/tool_screen.test.ts, after Keep the answer's own status)",
-  "find": "await this.run(this.state.tool.name, \"answer\", \"written\", keepValues({}, this.fingerprint) ?? { seen: \"\" });\n  }\n\n  // A write the board made by itself",
-  "replace": "await this.run(this.state.tool.name, \"answer\", \"ran\", keepValues({}, this.fingerprint) ?? { seen: \"\" });\n  }\n\n  // A write the board made by itself"
+  "find": "\"answer\", \"written\", { ...(keepValues(",
+  "replace": "\"answer\", \"ran\", { ...(keepValues("
  },
  {
   "file": "screens/src/tool_screen.ts",
@@ -102,7 +102,7 @@
   "replace": ""
  },
  {
-  "file": "screens/src/tool_screen.ts",
+  "file": "screens/src/maker_mode.ts",
   "name": "P1688 fix pass: the board's parts stay in the accessibility tree on the journey (screens/tests/tool_screen.test.ts, inert and hidden from assistive tech)",
   "find": "    if (view === \"journey\") part.setAttribute(\"aria-hidden\", \"true\");\n",
   "replace": ""

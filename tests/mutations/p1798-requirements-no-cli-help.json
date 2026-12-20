@@ -18,7 +18,7 @@
   "replace": "answer: generic.answer"
  },
  {
-  "file": "screens/src/tool_screen.ts",
+  "file": "screens/src/maker_mode.ts",
   "name": "a maker sees the replies box (P1798)",
   "find": "{ ...state, fields: [], stage:",
   "replace": "{ ...state, stage:"

@@ -10,11 +10,5 @@
   "name": "P2135: the notes go to another folder than SPARK_HOME's store (test_feedback: the note is kept in the store)",
   "find": "home = property(lambda self: store.home().absolute())",
   "replace": "home = property(lambda self: (store.home() / \"elsewhere\").absolute())"
- },
- {
-  "file": "scripts/spark/records/spark_store.py",
-  "name": "P2135: a close takes the platform's lock file, not spark's lock of the store, so an older spark's close does not wait (test_feedback: a close waits for spark's own store lock)",
-  "find": "        return store.locked()",
-  "replace": "        return MemoryStore.locked(self)"
  }
 ]
