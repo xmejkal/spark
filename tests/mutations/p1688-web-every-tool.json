@@ -105,7 +105,7 @@
   "file": "screens/src/maker_mode.ts",
   "name": "P1688 fix pass: the board's parts stay in the accessibility tree on the journey (screens/tests/tool_screen.test.ts, inert and hidden from assistive tech)",
   "find": "    if (view === \"journey\") part.setAttribute(\"aria-hidden\", \"true\");\n",
-  "replace": ""
+  "replace": "    if (view === \"journey\") void 0;\n"
  },
  {
   "file": "servers/mcp/spark_mcp/spark_policy.py",

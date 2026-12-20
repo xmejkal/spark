@@ -9,7 +9,7 @@
   "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1690 3: the slot is taken for any call, a read too (test_mcp_server, a preview and a dry run take no slot)",
   "find": "        return self.shared.why_not(operation, given, effects, yes=True)",
-  "replace": "        self.shared.slot.take()\n        return self.shared.why_not(operation, given, effects, yes=True)"
+  "replace": "        return self.shared.why_not(operation, given, (\"writes\",), yes=True)"
  },
  {
   "file": "servers/mcp/spark_mcp/spark_policy.py",
