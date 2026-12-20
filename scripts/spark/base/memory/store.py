@@ -5,6 +5,7 @@ import contextlib
 import json
 import os
 import re
+import stat
 import threading
 from pathlib import Path
 
@@ -139,7 +140,11 @@ class MemoryStore:
         """The bytes last written to `key`, or None for a key that the store does not hold."""
         path = self.path(key)
         try:
-            return path.read_bytes()
+            descriptor = os.open(path, os.O_RDONLY | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_NOFOLLOW", 0))  # a FIFO never waits
+            with open(descriptor, "rb") as held:
+                if not stat.S_ISREG(os.fstat(held.fileno()).st_mode):  # a FIFO, a folder or a device is no value
+                    raise self.error("%s cannot be read (not a regular file)", path, code=FILE_REFUSED)
+                return held.read()
         except FileNotFoundError:
             return None
         except OSError as cannot:

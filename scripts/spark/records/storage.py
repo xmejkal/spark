@@ -55,6 +55,11 @@ def require_served(namespace, key):
     store.require_plain_key(namespace, key)
 
 
+def _key_of(namespace, key):
+    """The platform store's key of `namespace` and `key`: the place's file, or `<place>/<key>.json`."""
+    return store.PLACES[namespace] if key is None else "%s/%s.json" % (store.PLACES[namespace], key)
+
+
 def parse_object(text, where):
     """The JSON object `text` holds. store.StoreError `record_file_broken` when it holds no JSON or no object."""
     try:
@@ -102,20 +107,21 @@ class Storage:
 
 class FileStorage(Storage):
     """
-    Adapter: the person's store as a Storage. It reads the file `store.find_file` names and writes through `store.write_json`,
+    Adapter: the person's store as a Storage. It reads by key through the platform's MemoryStore and writes through `store.write_json`,
     which keeps a private place in the platform's MemoryStore (the records swap); an unchanged value is not written. Its lock is `store.locked()`. It keeps no root: each call asks `store.home()`.
     """
 
     def _read_text(self, namespace, key):
+        from spark.records.spark_store import PROJECT_LIST  # spark_store imports store, which this module imports first
         path = store.find_file(namespace, key)
+        if path.is_symlink():  # the platform's store follows no link: say so, as a write does
+            raise store.StoreError("%s is a link, which the store does not read through: put the file itself there", path,
+                                   code=records_codes.FILE_REFUSED)
+        data = PROJECT_LIST.read(_key_of(namespace, key))  # a FIFO, a folder or a file spark may not read: file_refused
+        if data is None:
+            return None
         try:
-            if not path.exists() and not path.is_symlink():
-                return None
-            if not path.is_file():  # a folder, a broken link or a FIFO: a read of a FIFO would wait for a writer
-                raise store.StoreError("%s cannot be read (not a regular file): fix it by hand", path, code=records_codes.FILE_REFUSED)
-            return path.read_text(encoding="utf-8")
-        except OSError as cannot:  # a folder in its place, or a file spark may not read
-            raise store.StoreError("%s cannot be read (%s): fix it by hand", path, cannot, code=records_codes.FILE_REFUSED)
+            return data.decode("utf-8")
         except UnicodeDecodeError as broken:
             raise store.StoreError("%s is not UTF-8 text (%s): fix it by hand", path, broken, code=records_codes.RECORD_FILE_BROKEN)
 
@@ -123,7 +129,10 @@ class FileStorage(Storage):
         return store.write_json(namespace, key, value)
 
     def _keys(self, namespace):
-        return sorted(found.stem for found in store.place(namespace).glob("*.json") if store.PLAIN.fullmatch(found.stem))
+        from spark.records.spark_store import PROJECT_LIST
+        folder = store.PLACES[namespace] + "/"
+        stems = (kept[len(folder):-len(".json")] for kept in PROJECT_LIST.keys(folder) if kept.endswith(".json"))
+        return sorted(stem for stem in stems if store.PLAIN.fullmatch(stem))
 
     def _where(self, namespace, key):
         return str(store.find_file(namespace, key))
