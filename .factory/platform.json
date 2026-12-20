@@ -1,0 +1,9 @@
+{
+  "features": [],
+  "strategies": [],
+  "skipped": {
+    "features": "The features page reads spark from outside, so spark does not import it.",
+    "model": "The plugin makes no API call of its own: the person's AI does the thinking. `tools/team_run.py`, a development tool, does call the API.",
+    "ledger": "The plugin's only paid run spends Wokwi minutes. wokwi-cli does not report them, so there is no amount in USD to record."
+  }
+}
