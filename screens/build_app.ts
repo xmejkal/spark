@@ -4,7 +4,7 @@
 // With an outdir, both files go there (the test that rebuilds into a temp folder).
 // An app that keeps this file in its own screens/ says the rest in package.json's "build" (package.json is a source already):
 // "name" (default "app"), "out" (the default outdir, from here) and "styles" (the stylesheets joined in order, default
-// ["shells/app.css"]). Each dependency of package.json is bundled with its licence notice, which MIT asks for in every copy.
+// ["shells/design.css", "shells/app.css"]). Each dependency of package.json is bundled with its licence notice, which MIT asks for in every copy.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -20,7 +20,7 @@ const platform: import("bun").BunPlugin = {
 const pins = JSON.parse(readFileSync(join(here, "package.json"), "utf8"));
 const settings: { name?: string; out?: string; styles?: string[] } = pins.build ?? {};
 const name = settings.name ?? "app";
-const styles = settings.styles ?? ["shells/app.css"];
+const styles = settings.styles ?? ["shells/design.css", "shells/app.css"];
 const out = resolve(process.argv[2] ?? join(here, settings.out ?? "../platform_base/page"));
 const entry = process.argv[3] ? resolve(process.argv[3]) : join(here, "src/app.ts");
 process.chdir(here); // the bundle names each source by its path from the cwd, so the bytes must not depend on it
@@ -46,7 +46,7 @@ mkdirSync(out, { recursive: true });
 // connect-src 'self' lets the page of `--web` (P1687) fetch its own /mcp; in an MCP host the host's CSP still holds.
 const script = "\n" + code + "\n";
 const hash = createHash("sha256").update(script).digest("base64");
-const csp = `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`;
+const csp = `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; media-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`;
 writeFileSync(
   join(out, name + ".html"),
   shell

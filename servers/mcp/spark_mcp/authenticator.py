@@ -1,14 +1,60 @@
-"""Who may reach the server over HTTP (P1581). `Authenticator` is the Strategy: `allows(authorization)` says yes or no to
-the value of one request's `Authorization` header. `BearerToken` is the first, `OAuth` the later one (it will pass `auth=` and
-`token_verifier=` to the SDK instead of wrapping the app). `AuthMiddleware` is pure ASGI and has no SDK import."""
+"""Who may reach the server over HTTP (P1581), and who is calling. `Authenticator` is the Strategy: `await check(authorization)`
+answers the value of one request's `Authorization` header with a `Caller` or a `Refusal` (specs/auth/design.md, seam 1).
+`BearerToken` is the first member, `OAuth` the later one (it will pass `auth=` and `token_verifier=` to the SDK instead of
+wrapping the app). `AuthMiddleware` is pure ASGI and has no SDK import; it keeps the `Caller` for the request in
+`current_caller()`."""
 
+from __future__ import annotations  # `str | None` on Python 3.9
+
+import contextvars
 import hmac
 import time
+from dataclasses import dataclass
 
 #: The shortest token that counts: `secrets.token_urlsafe(32)` makes 43 characters, and nothing shorter is a token.
 MIN_TOKEN_LENGTH = 32
 #: How long a running server keeps the token it read (P1607): a revoke or a new token reaches it within this many seconds.
 CACHE_SECONDS = 5
+
+
+@dataclass(frozen=True)
+class Caller:
+    """Value: who is calling, as the strategy proved it: `subject` ("owner" for the owner's bearer token), the OAuth `client` id or
+    None, and the `scopes` the caller holds ("*" is every scope)."""
+
+    subject: str
+    client: str | None = None
+    scopes: frozenset = frozenset()
+
+
+@dataclass(frozen=True)
+class Refusal:
+    """Value: why a request is refused, the HTTP `status` (401, or 403 for a missing scope) and the whole `WWW-Authenticate` value."""
+
+    status: int
+    challenge: bytes
+
+
+#: The holder of the owner's bearer token: every scope.
+OWNER = Caller("owner", scopes=frozenset({"*"}))
+#: The refusal of a request with no right credential: a bare challenge, so nothing about the server is told (RFC 6750 3).
+UNAUTHORIZED = Refusal(401, b"Bearer")
+
+_caller = contextvars.ContextVar("platform_base_caller", default=None)
+
+
+def current_caller():
+    """The `Caller` of the request being served over HTTP, or None outside one (stdio, a test, a lifespan)."""
+    return _caller.get()
+
+
+async def serve_as(caller, app, scope, receive, send):
+    """Serve one request with `caller` as its `current_caller()`, and none after it: for each member that proves a caller."""
+    held = _caller.set(caller)
+    try:
+        return await app(scope, receive, send)
+    finally:
+        _caller.reset(held)
 
 
 class BearerToken:
@@ -37,6 +83,10 @@ class BearerToken:
         expected = self._expected()
         return expected is not None and hmac.compare_digest(authorization[len(self.SCHEME):], expected)
 
+    async def check(self, authorization):
+        """The owner for the right token, else the bare 401 refusal. The token read stays a blocking shortcut (see `_expected`)."""
+        return OWNER if self.allows(authorization) else UNAUTHORIZED
+
 
 class AuthMiddleware:
     """Outermost: a request without the right credential gets a bare 401 before any Host or path answer. A lifespan passes, and so
@@ -55,9 +105,13 @@ class AuthMiddleware:
         return found[0] if len(found) == 1 else None
 
     async def __call__(self, scope, receive, send):
-        if scope["type"] not in ("http", "websocket") or self._open(scope) or self.authenticator.allows(self._the_one(scope["headers"])):
+        if scope["type"] not in ("http", "websocket") or self._open(scope):
             return await self.app(scope, receive, send)
+        answer = await self.authenticator.check(self._the_one(scope["headers"]))
+        if isinstance(answer, Caller):
+            return await serve_as(answer, self.app, scope, receive, send)
         if scope["type"] == "websocket":
             return await send({"type": "websocket.close", "code": 1008})
-        await send({"type": "http.response.start", "status": 401, "headers": [(b"www-authenticate", b"Bearer"), (b"content-length", b"0")]})
+        await send({"type": "http.response.start", "status": answer.status,
+                    "headers": [(b"www-authenticate", answer.challenge), (b"content-length", b"0")]})
         await send({"type": "http.response.body", "body": b""})

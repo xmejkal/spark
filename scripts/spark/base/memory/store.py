@@ -91,17 +91,20 @@ class MemoryStore:
     error = SparkError
     #: (thread, home) of each store this process holds: what lets `locked()` pass through for the thread that holds it.
     _held = set()
+    #: The folder as the app gave it, for the mask. None in a subclass that does not call this `__init__`: the mask then has `home` alone.
+    given = None
 
     def __init__(self, app, home, version=None, how_to_list=None):
         """`how_to_list` is the app's words for putting a folder on the list, such as `init_project.py --project FOLDER`:
         the line of an empty list and the fix of a broken one name it. None names nothing."""
-        self.app, self.home, self.version = app, expanded(home).resolve(), version
+        self.given = expanded(home).absolute()  # a line can print the path as the app wrote it, through a link
+        self.app, self.home, self.version = app, self.given.resolve(), version
         self.how_to_list = how_to_list
 
     def privacy_for(self, project, secrets=(), pasted=Pasted()):
         """The mask of a run's paths: the project's, the store's and the home folder's, each value of `secrets` as `***`,
         and the places a person pastes (`pasted`) as they are."""
-        return Privacy.of(project, self.home, Path.home(), secrets, pasted)
+        return Privacy.of(project, self.given or self.home, Path.home(), secrets, pasted)
 
     def folder(self, *parts):
         """The folder `parts` of the store, made private with each folder above it in the store; refused inside a git work tree."""

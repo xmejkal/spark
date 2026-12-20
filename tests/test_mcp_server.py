@@ -394,8 +394,8 @@ class SparkSideTest(ScratchStore):
         self.assertEqual(tools["add-surface"]["_meta"]["ui"]["visibility"], ["model"])
 
     def test_the_page_s_yes_to_key_is_the_servers_P1727(self):
-        """screens/src/tool_screen.ts holds YES_TO_KEY, the key that the page sends with the person's Yes; it is `policy.YES_TO_KEY`."""
-        source = (ROOT / "screens" / "src" / "tool_screen.ts").read_text()
+        """screens/src/operation_runner.ts holds YES_TO_KEY, the key that the page sends with the person's Yes; it is `policy.YES_TO_KEY`."""
+        source = (ROOT / "screens" / "src" / "operation_runner.ts").read_text()
         held = re.search(r'YES_TO_KEY\s*=\s*"([^"]+)"', source)
         self.assertIsNotNone(held)
         self.assertEqual(held.group(1), policy.YES_TO_KEY)
@@ -3257,11 +3257,12 @@ class WebOnABriefOnlyProjectTest(ScratchStore):
             (folder / ".spark" / "project.json").write_text(json.dumps({"goal": "a light that follows a button"}))
         (Path(self.store.name) / "projects.json").write_text(json.dumps({"p": str(self.project.resolve()), "other": str(self.other.resolve())}))
         self.web = calls.WebPolicy(str(self.project))
+        (Path(self.store.name) / ".store.lock").touch()  # the store's lock file, which stays after a run (store swap, slice 3)
 
     @staticmethod
     def snapshot(folder):
         return {path.relative_to(folder).as_posix(): path.read_bytes() for path in sorted(Path(folder).rglob("*"))
-                if path.is_file() and path.name != ".store.lock"}  # the lock's file stays after a run (store swap, slice 3)
+                if path.is_file()}
 
     def test_the_home_stands_at_needs_and_offers_no_write(self):
         _, flow, is_error = calls.result_of("show-flow", {}, make_policy=self.web)

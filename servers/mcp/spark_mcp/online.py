@@ -335,8 +335,8 @@ class OnlineService:
 
     def run(self, settings, minutes, out):
         """The exit code. SIGTERM is `OnlineStop` here, not `on_quit`: `on_quit` turns SIGTERM into stdio's interrupt of a call."""
-        if start_refusal(self.tokens, self.names):
-            print(no_token(self.names), file=out)
+        if refused := self._refusal():
+            print(refused, file=out)
             return 2
         held = self.state.read()
         if held and self.stopper.alive(held):
@@ -359,11 +359,7 @@ class OnlineService:
                 return 1
             public = self.tunnel.start(settings.host, settings.port)
             opened = True
-            secret = kept_secret_path(self.path_keeper) if self.path_keeper else None
-            if self.path_keeper and secret is None:
-                print("the Keychain keeps no secret path, so this connector URL is new on each start", file=out)
-            served = HttpTransportSettings(settings.host, settings.port, allowed_hosts=[public], secret=secret)
-            url = served.connector_url(public)
+            served, url = self._address(settings, public, out)
             now = self.clock()
             ends = zone_time.stamp(now + timedelta(minutes=minutes))
             copied = self.copier(["pbcopy"], url)[0] == 0
@@ -399,6 +395,18 @@ class OnlineService:
                 self.signals.signal(number, handler if handler is not None else signal.SIG_DFL)
         return 0
 
+    def _refusal(self):
+        """The sentence that refuses the start, or None: a server over HTTP needs its bearer token."""
+        return no_token(self.names) if start_refusal(self.tokens, self.names) else None
+
+    def _address(self, settings, public, out):
+        """(the settings served behind the tunnel's `public` host, the connector URL), with the kept secret path or a new one."""
+        secret = kept_secret_path(self.path_keeper) if self.path_keeper else None
+        if self.path_keeper and secret is None:
+            print("the Keychain keeps no secret path, so this connector URL is new on each start", file=out)
+        served = HttpTransportSettings(settings.host, settings.port, allowed_hosts=[public], secret=secret)
+        return served, served.connector_url(public)
+
     def _on_hangup(self, signum, frame):
         """A closed terminal. The server takes no SIGHUP, so an exception here would land inside its event loop and could be
         lost: the public way in closes first, then the server stops as at the time limit."""
@@ -409,3 +417,15 @@ class OnlineService:
     @staticmethod
     def _on_term(signum, frame):
         raise OnlineStop
+
+
+class OAuthOnline(OnlineService):
+    """Service: an `--online` run behind OAuth 2.1 (`--auth oauth`): no bearer token and no secret path, because the access
+    token is the guard and the resource URL is public. The connector URL is `https://<host>/mcp`, the same on each start of a
+    tunnel with a fixed host."""
+
+    def _refusal(self):
+        return None
+
+    def _address(self, settings, public, out):
+        return HttpTransportSettings(settings.host, settings.port, allowed_hosts=[public]), "https://%s/mcp" % public

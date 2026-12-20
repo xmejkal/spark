@@ -32,7 +32,7 @@
  {
   "file": "screens/src/tool_screen.ts",
   "name": "P1732: a press that names a tool does not go on at once (flow_view.test.ts)",
-  "find": "(go && !fields.some((field) => field.required))",
+  "find": "(go && !fields.some((field) => field.required && String(given[field.name] ?? \"\").trim() === \"\"))",
   "replace": "false"
  },
  {

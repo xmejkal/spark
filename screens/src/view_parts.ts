@@ -55,6 +55,22 @@ export const elFor = (doc: Document) => <K extends keyof HTMLElementTagNameMap>(
   return made;
 };
 
+// What an element means (platform_base/design.py, MEANINGS): the code says it, and the design gives the color and the icon (app.css). The
+// word is for a screen reader. A word that this page does not know changes nothing.
+export const MEANINGS: Record<string, string> = { success: "Success", warning: "Warning", error: "Error", working: "Working", "input-required": "Waiting for you" };
+export const means = <E extends HTMLElement>(el: ReturnType<typeof elFor>, made: E, meaning: string, words: string): E => {
+  if (!Object.hasOwn(MEANINGS, meaning)) {
+    made.textContent = words;
+    return made;
+  }
+  made.dataset.means = meaning;
+  const mark = el("span", undefined, "means");
+  mark.setAttribute("role", "img");
+  mark.setAttribute("aria-label", MEANINGS[meaning]);
+  made.replaceChildren(mark, el("span", words));
+  return made;
+};
+
 // A question box (P1769, P1900): Python's sentence, then the controls that answer it, so every screen asks in one look.
 export const questionBox = (el: ReturnType<typeof elFor>, sentence: string, ...controls: HTMLElement[]): HTMLElement => {
   const box = el("div", undefined, "question");
@@ -71,9 +87,9 @@ export const refusalParts = (el: ReturnType<typeof elFor>, lines: readonly strin
   return lines.length > 1 ? [strip, el("p", lines[1], "refusal-fix")] : [strip];
 };
 
-// ok is done; skipped is amber and is no pass; running is the working chip's look and not tried is quiet (the live build, P1700); anything else
+// ok is done; skipped is amber and is no pass; running is the working chip's look; not tried and waiting are quiet (the live build, P1700); anything else
 // (could-not-run, problems) is failed.
-const STAGE_CLASS: Record<string, string> = { ok: "done", skipped: "skipped", running: "working", "not tried": "nt" };
+const STAGE_CLASS: Record<string, string> = { ok: "done", skipped: "skipped", running: "working", "not tried": "nt", waiting: "nt" };
 export const stageClass = (status: string): string => STAGE_CLASS[status] ?? "failed";
 
 // One chip for each row of an answer's `stages` (P1692): its name and detail, and for a status that is not ok the status and the

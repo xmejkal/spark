@@ -1,6 +1,7 @@
 """P260 (#282): code in scripts/ decides on a named constant, never on a sentence written into the comparison."""
 
 import ast
+import json
 import sys
 import unittest
 from pathlib import Path
@@ -8,7 +9,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
 
-SCRIPTS = Path(__file__).resolve().parent.parent / "scripts"
+ROOT = Path(__file__).resolve().parent.parent
+SCRIPTS = ROOT / "scripts"
+#: The files that tools/platform_copy.py writes: platform-base judges its own code, as tools/measure.py says of its rules (P2209 #3134).
+COPIED = set(json.loads((ROOT / "tools" / "platform_copy.json").read_text(encoding="utf-8"))["files"])
 #: The str methods and `re` functions whose first argument is a text to look for.
 #: `re.compile` is not one: its pattern is a named constant once it is kept.
 SEARCHES = {"startswith", "endswith", "removeprefix", "removesuffix", "find", "rfind", "index", "count", "search", "match",
@@ -42,7 +46,7 @@ def magic_strings(source, name):
 
 class NoMagicStringsTest(unittest.TestCase):
     def test_no_script_decides_on_a_literal_sentence(self):
-        found = [one for script in sorted(SCRIPTS.rglob("*.py"))
+        found = [one for script in sorted(SCRIPTS.rglob("*.py")) if script.relative_to(ROOT).as_posix() not in COPIED
                  for one in magic_strings(script.read_text(), script.relative_to(SCRIPTS).as_posix())]
         self.assertEqual(found, [], "name each as a constant beside its source (patterns-and-names.md, P260)")
 
