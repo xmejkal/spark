@@ -27,7 +27,7 @@ from spark.core.part_name import PART_SUFFIX, PartTakenError, clear_dead_parts, 
 from spark.core.part_name import clear_part as _clear_part, new_part as _new_part  # the store swap: the platform's, by the names its callers patch
 from spark.core import outcomes
 from spark.core.errors import CodedMessageError
-from spark.base.memory.store import data_home_of, home_of
+from spark.base.memory.store import OWN, data_home_of, home_of
 from spark.core.text_guards import FILE_NAME_MAX_BYTES, file_name_problem  # noqa: F401  (moved there; kept here as `store.file_name_problem`)
 
 
@@ -219,7 +219,34 @@ def write_json(name, key, data):
     """
     target = find_file(name, key)
     _make_ready(name, target)
-    return write_file(target, json.dumps(data, indent=2, ensure_ascii=False) + "\n", name in PRIVATE)
+    text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+    return _write_kept(name, key, target, text) if name in PRIVATE else write_file(target, text)
+
+
+def _write_kept(name, key, target, text):
+    """A private place's JSON file written through the platform's MemoryStore (`PROJECT_LIST`, the records swap), by its store
+    key: an unchanged one is not written but made private again, and a link, a folder or a FIFO in its place is refused."""
+    kept = PLACES[name] if key is None else "%s/%s.json" % (PLACES[name], key)
+    with _kept().locked():
+        linked = next((path for path in (target, *target.parents[:len(kept.split("/")) - 1]) if path.is_symlink()), None)
+        if linked:  # the platform's store follows no link: say which one, not that the key is not plain
+            raise StoreError("%s is a link, which the store does not write through: put the file or folder itself there", linked,
+                             code=records_codes.FILE_REFUSED)
+        if target.exists() and not target.is_file():  # a read of a FIFO would wait for a writer
+            raise StoreError("%s cannot be read (not a regular file): fix it by hand", target, code=records_codes.FILE_REFUSED)
+        try:
+            unchanged = target.is_file() and target.read_bytes() == text.encode("utf-8")
+            if unchanged:
+                os.chmod(target, 0o600)
+        except OSError as cannot:
+            raise StoreError("%s cannot be read (%s): fix it by hand", target, cannot, code=records_codes.FILE_REFUSED)
+        if unchanged:
+            return False
+        if kept in OWN:  # the project list is the platform's own file, which has no key
+            _kept().write_own(target, text.encode("utf-8"))
+        else:
+            _kept().write(kept, text.encode("utf-8"))
+    return True
 
 
 def write_place(name, text):

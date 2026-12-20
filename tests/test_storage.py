@@ -391,20 +391,24 @@ class FileStorageOnThePlatformTest(ScratchStoreCase):
     """The records swap, slice 1: FileStorage writes through the platform's MemoryStore (spark_store.PROJECT_LIST), by the
     store key of the namespace, so the platform's refusals hold, and an unchanged value is not written."""
 
-    def test_a_put_through_a_linked_folder_is_the_platform_s_refusal_and_writes_nothing(self):
+    def test_a_put_through_a_linked_folder_names_the_link_and_writes_nothing(self):
         elsewhere = self.home.parent / "elsewhere"
         elsewhere.mkdir()
         self.home.mkdir()
         (self.home / "boards").symlink_to(elsewhere)
         with self.assertRaises(store.StoreError) as refused:
             storage.FileStorage().put("boards", "a0-b1", {"mac": "a0:b1"})
-        self.assertEqual((refused.exception.code, list(elsewhere.iterdir())), ("key_not_plain", []))
+        self.assertEqual((refused.exception.code, "link" in str(refused.exception), list(elsewhere.iterdir())), ("file_refused", True, []))
 
-    def test_file_storage_writes_with_the_platform_s_write_and_never_write_json(self):
-        source = Path(storage.__file__).read_text(encoding="utf-8")
-        tree = next(node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.ClassDef) and node.name == "FileStorage")
-        called = {ast.get_source_segment(source, node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)}
-        self.assertEqual(("PROJECT_LIST.write" in called, "store.write_json" in called), (True, False))
+    def test_file_storage_writes_with_write_json_whose_private_places_use_the_platform_s_write(self):
+        """Records slice 2: FileStorage writes through `store.write_json` again, and a private place's write there is the
+        platform's (`_kept().write`), as for every other private place."""
+        def calls_in(module, name):
+            source = Path(module.__file__).read_text(encoding="utf-8")
+            tree = next(node for node in ast.walk(ast.parse(source)) if isinstance(node, (ast.ClassDef, ast.FunctionDef)) and node.name == name)
+            return {ast.get_source_segment(source, node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)}
+        self.assertEqual(("store.write_json" in calls_in(storage, "FileStorage"), "_kept().write" in calls_in(store, "_write_kept"),
+                          "_write_kept" in calls_in(store, "write_json")), (True, True, True))
 
     def test_a_fifo_in_a_record_s_place_is_refused_on_put_and_never_read(self):
         path = store.find_file("boards", "a0-b1")
@@ -449,6 +453,60 @@ class FileStorageOnThePlatformTest(ScratchStoreCase):
         said = storage.FileStorage().put("boards", "a0-b1", {"mac": "a0:b1"})
         after = os.stat(store.find_file("boards", "a0-b1"))
         self.assertEqual((said, after.st_ino, after.st_mtime_ns), (False, before.st_ino, before.st_mtime_ns))
+
+
+class WriteJsonOnThePlatformTest(ScratchStoreCase):
+    """Records slice 2: `store.write_json` keeps every private place through the platform's MemoryStore, as FileStorage does
+    since slice 1: a link is named, a FIFO is refused and never read, and a public place stays spark's own file."""
+
+    def test_a_private_record_that_is_a_link_says_it_is_a_link_and_the_far_file_stays(self):
+        elsewhere = self.home.parent / "elsewhere.json"
+        elsewhere.write_text("{}")
+        path = store.find_file("drawer", "esp32")
+        path.parent.mkdir(parents=True)
+        path.symlink_to(elsewhere)
+        with self.assertRaises(store.StoreError) as refused:
+            store.write_json("drawer", "esp32", {"count": 1})
+        self.assertEqual((refused.exception.code, elsewhere.read_text()), ("file_refused", "{}"))
+
+    def test_a_private_place_through_a_linked_folder_names_the_link(self):
+        elsewhere = self.home.parent / "elsewhere"
+        elsewhere.mkdir()
+        self.home.mkdir()
+        (self.home / "grants").symlink_to(elsewhere)
+        with self.assertRaises(store.StoreError) as refused:
+            store.write_json("grants", "a0-b1", {})
+        self.assertEqual((refused.exception.code, str(self.home / "grants") in str(refused.exception), list(elsewhere.iterdir())),
+                         ("file_refused", True, []))
+
+    def test_a_fifo_in_a_private_record_s_place_is_refused_and_never_read(self):
+        path = store.find_file("known-boards", "p1")
+        path.parent.mkdir(parents=True)
+        os.mkfifo(path)
+        said = []
+
+        def write():
+            try:
+                store.write_json("known-boards", "p1", {})
+            except store.StoreError as refused:
+                said.append(refused.code)
+        runner = threading.Thread(target=write, daemon=True)
+        runner.start()
+        runner.join(5)
+        if runner.is_alive():
+            os.close(os.open(path, os.O_WRONLY | os.O_NONBLOCK))
+            runner.join(5)
+        self.assertEqual(said, ["file_refused"])
+
+    def test_a_public_place_is_still_written_for_everyone_to_read(self):
+        store.write_json("catalog", "esp32", {})
+        self.assertEqual(store.find_file("catalog", "esp32").stat().st_mode & 0o777, 0o666 & ~self.umask())
+
+    @staticmethod
+    def umask():
+        mask = os.umask(0)
+        os.umask(mask)
+        return mask
 
 
 class TheNamespacesTest(unittest.TestCase):

@@ -102,9 +102,8 @@ class Storage:
 
 class FileStorage(Storage):
     """
-    Adapter: the person's store as a Storage. It reads the file `store.find_file` names and writes through the platform's
-    MemoryStore (`PROJECT_LIST`, the records swap), so the git refusal, the 0700 folders and the 0600 files are the
-    platform's; an unchanged value is not written. Its lock is `store.locked()`. It keeps no root: each call asks `store.home()`.
+    Adapter: the person's store as a Storage. It reads the file `store.find_file` names and writes through `store.write_json`,
+    which keeps a private place in the platform's MemoryStore (the records swap); an unchanged value is not written. Its lock is `store.locked()`. It keeps no root: each call asks `store.home()`.
     """
 
     def _read_text(self, namespace, key):
@@ -121,25 +120,7 @@ class FileStorage(Storage):
             raise store.StoreError("%s is not UTF-8 text (%s): fix it by hand", path, broken, code=records_codes.RECORD_FILE_BROKEN)
 
     def _write(self, namespace, key, value):
-        from spark.records.spark_store import PROJECT_LIST  # spark_store imports store, which this module imports first
-        place = store.PLACES[namespace]
-        kept = place if key is None else "%s/%s.json" % (place, key)
-        text = json.dumps(value, indent=2, ensure_ascii=False) + "\n"
-        path = store.find_file(namespace, key)
-        with PROJECT_LIST.locked():
-            if path.is_symlink():  # the platform's store follows no link: say so, not that the key is not plain
-                raise store.StoreError("%s is a link, which the store does not write through: put the file itself there",
-                                       path, code=records_codes.FILE_REFUSED)
-            if self._read_text(namespace, key) == text:  # a folder or a FIFO in its place is refused here, never read
-                PROJECT_LIST.folder(*kept.split("/")[:-1])  # the 0700 folders and the git refusal, as a write
-                try:
-                    path.chmod(0o600)
-                except OSError as cannot:
-                    raise store.StoreError("%s cannot be made private (%s): fix it by hand", path, cannot,
-                                           code=records_codes.FILE_REFUSED)
-                return False
-            PROJECT_LIST.write(kept, text.encode("utf-8"))
-        return True
+        return store.write_json(namespace, key, value)
 
     def _keys(self, namespace):
         return sorted(found.stem for found in store.place(namespace).glob("*.json") if store.PLAIN.fullmatch(found.stem))
