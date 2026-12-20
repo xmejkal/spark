@@ -188,9 +188,11 @@ def write_file(path, text, private=False):
 def replace_file(path, text, private=False):
     """
     Write `path` whole, whatever it holds now (P1035 PR 2): `text`, a str or bytes (P1723), as `write_file` writes it, so an
-    old page that is not UTF-8 never stops its write. The page calls it directly.
+    old page that is not UTF-8 never stops its write. The page calls it directly. Equal bytes still move the file's time, as a
+    write would: readers compare it (a rebuilt image against its firmware, a picture against its layout).
     """
-    _write_whole(path, text, private)
+    if not _write_whole(path, text, private):
+        os.utime(path)
 
 
 def write_json(name, key, data):

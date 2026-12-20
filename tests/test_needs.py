@@ -142,7 +142,7 @@ class TheNeedsFileTest(unittest.TestCase):
     def test_a_needs_write_that_fails_halfway_leaves_the_file_whole(self):
         run(["--needs-set", str(self.project), a_file([{"id": "soil", "does": "sense", "what": "soil-moisture"}])])
         before = self.saved()
-        with mock.patch.object(Path, "replace", side_effect=OSError("the disk is full")):
+        with mock.patch.object(os, "replace", side_effect=OSError("the disk is full")):
             _, code = run(["--needs-set", str(self.project), a_file([{"id": "soil", "mark": "have"}])])
         self.assertEqual((code, self.saved()), (2, before))
 
@@ -3326,8 +3326,10 @@ class TheRequirementsFileTest(unittest.TestCase):
         (project / ".spark" / "requirements-origin.json").write_bytes(b"\xff\xfe\x00")
         said, code = run(["--requirements", str(project)])
         self.assertEqual((code, said["status"], self.written(project)["parts"]), (0, "ok", ["led-red-5mm", "x-led"]))
-        self.assertIn("requirements-origin.json could not be written, so every entry is read as yours from the next run",
-                      [note["sentence"] for note in said["notes"]])
+        # the records swap: the platform's write compares bytes, so the broken record is written over, not left as it was
+        self.assertNotIn("requirements-origin.json could not be written, so every entry is read as yours from the next run",
+                         [note["sentence"] for note in said["notes"]])
+        json.loads((project / ".spark" / "requirements-origin.json").read_text(encoding="utf-8"))
 
     def test_a_record_path_that_is_a_folder_does_not_stop_a_run_that_adds_an_entry(self):
         _, project = self.project([self.BOARD, ("light", [{"part": "led-red-5mm"}])])
