@@ -23,6 +23,7 @@ SCRIPTS = ROOT / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 from spark.records import store  # noqa: E402
+from spark.core import part_name  # noqa: E402
 
 #: Where the person's store is when nothing says otherwise.
 PERSONS = Path.home() / ".local" / "share" / "spark"
@@ -417,7 +418,7 @@ class ContainedWritesTest(unittest.TestCase):
                     left_behind.write_text("half of an old write")
                     os.chmod(left_behind, 0o644)
                 seen.clear()
-                with mock.patch.object(store, "_new_part", side_effect=look_at_the_part_first):
+                with mock.patch.object(part_name, "new_part", side_effect=look_at_the_part_first):
                     store.write_file(target, "secret\n", private=True)
                 self.assertEqual(seen, [(0o600, 0)])
                 self.assertEqual((target.read_text(), stat.S_IMODE(target.stat().st_mode)), ("secret\n", 0o600))
@@ -463,7 +464,7 @@ class OneWriterAtATimeTest(unittest.TestCase):
     def test_a_write_that_fails_halfway_leaves_the_old_file_whole(self):
         target = Path(tempfile.mkdtemp()) / "record.json"
         target.write_text("old\n")
-        with mock.patch.object(Path, "replace", side_effect=OSError("the disk is full")), self.assertRaises(OSError):
+        with mock.patch.object(os, "replace", side_effect=OSError("the disk is full")), self.assertRaises(OSError):
             store.write_file(target, "new\n")
         self.assertEqual(target.read_text(), "old\n")
 
@@ -479,7 +480,7 @@ class OneWriterAtATimeTest(unittest.TestCase):
             with self.subTest(private=private):
                 target = Path(tempfile.mkdtemp()) / "record.json"
                 target.write_text("old\n")
-                with mock.patch.object(store, "_new_part", side_effect=runs_out_of_room_on_the_part):
+                with mock.patch.object(part_name, "new_part", side_effect=runs_out_of_room_on_the_part):
                     with self.assertRaises(OSError):
                         store.write_file(target, "new\n", private=private)
                 self.assertEqual(sorted(found.name for found in target.parent.iterdir()), ["record.json"])

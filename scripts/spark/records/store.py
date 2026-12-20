@@ -25,6 +25,7 @@ from pathlib import Path
 from spark.records import records_codes
 from spark.core.part_name import PART_SUFFIX, PartTakenError, clear_dead_parts, part_of
 from spark.core.part_name import clear_part as _clear_part, new_part as _new_part  # the store swap: the platform's, by the names its callers patch
+from spark.core.part_name import write_file as _write_whole  # the records swap: the platform's whole-file write
 from spark.core import outcomes
 from spark.core.errors import CodedMessageError
 from spark.base.memory.store import OWN, data_home_of, home_of
@@ -177,39 +178,21 @@ def inside_git(path):
 
 def write_file(path, text, private=False):
     """
-    A whole file (§6.1): written to `.part` and renamed, so a write that fails halfway leaves the old file whole and no
-    `.part` behind — and only when the bytes differ, so a retried write changes nothing. A private file is 0600, and its
-    `.part` is made new at 0600 before it holds a byte. Returns whether it changed.
+    A whole file (§6.1), and whether it changed: the platform's `write_file` (core/part_name.py, the records swap). Equal bytes
+    write nothing (a private one is made 0600 again); else `.part`, synced and renamed, so a write that fails halfway leaves
+    the old file whole. A link or a FIFO at `path` is replaced, never written through.
     """
-    path = Path(path)
-    if path.is_file() and path.read_text(encoding="utf-8") == text:
-        if private:
-            os.chmod(path, 0o600)
-        return False
-    replace_file(path, text, private)
-    return True
+    return _write_whole(path, text, private)
 
 
 def replace_file(path, text, private=False):
     """
-    Write `path` whole, whatever it holds now (P1035 PR 2): `text`, a str or bytes (P1723), goes to `.part`, renamed over it, so a write
-    that fails halfway leaves the old file whole and no `.part` behind (a killed one leaves its own, removed by the next write). A link or a FIFO at `path` is replaced by the file,
-    never written through. Its `.part` is its own (`part_of`, P1608) and made new (P1054); a link, a folder or a FIFO at the old fixed `.part`
-    is PartTakenError, a file a killed older write left there is removed, as is any `.part` of a dead process (`clear_dead_parts`), and a private one is 0600 before it holds a byte. `write_file` calls it once the bytes
-    differ; the page calls it directly, so an old page that is not UTF-8 never stops its write.
+    Write `path` whole, whatever it holds now (P1035 PR 2): `text`, a str or bytes (P1723), as `write_file` writes it, so an
+    old page that is not UTF-8 never stops its write. The page calls it directly. Equal bytes still move the file's time, as a
+    write would: readers compare it (a rebuilt image against its firmware, a picture against its layout).
     """
-    path = Path(path)
-    _clear_part(path.with_name(path.name + PART_SUFFIX))  # the fixed name no write uses now: a link, a folder or a FIFO there is refused, what a killed older write left is removed
-    clear_dead_parts(path)
-    part = part_of(path)
-    descriptor = _new_part(part, 0o600 if private else 0o666)  # before the try: a `.part` it refused is never removed
-    try:
-        with open(descriptor, "wb") as out:
-            out.write(text if isinstance(text, bytes) else text.encode("utf-8"))
-        part.replace(path)
-    except BaseException:
-        part.unlink(missing_ok=True)
-        raise
+    if not _write_whole(path, text, private):
+        os.utime(path)
 
 
 def write_json(name, key, data):

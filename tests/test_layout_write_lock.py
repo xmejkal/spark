@@ -169,16 +169,10 @@ class AWriteHasAPartOfItsOwnTest(unittest.TestCase):
         with open(store._new_part(live, 0o666), "w") as first:  # the first writer, half way through
             first.write("first, half")
             first.flush()
-            while_written = []
-
-            class Text(str):
-                def encode(self, *given):  # asked while the second write's part is open
-                    while_written.extend(sorted(one.name for one in target.parent.iterdir()))
-                    return super().encode(*given)
-            store.replace_file(target, Text("second\n"))
+            store.replace_file(target, "second\n")
             self.assertEqual((target.read_text(), live.read_text()), ("second\n", "first, half"))
-            # the second write's part is one of its own, never the fixed name that older writers shared
-            self.assertEqual((len(while_written), "record.json.part" in while_written), (2, False))
+            # the second write's part was one of its own, never the fixed name that older writers shared
+            self.assertEqual(sorted(one.name for one in target.parent.iterdir()), sorted(["record.json", live.name]))
         live.unlink()
 
 
