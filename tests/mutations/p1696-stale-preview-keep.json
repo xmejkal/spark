@@ -104,8 +104,8 @@
  {
   "file": "screens/src/tool_screen.ts",
   "name": "P1696: Keep drops seen (tool_screen.test, Keep sends the preview's fingerprint)",
-  "find": "keepValues({}, this.fingerprint) ?? { seen: \"\" });",
-  "replace": "{});"
+  "find": "{ ...(keepValues({}, this.fingerprint) ?? { seen: \"\" }), [YES_TO_KEY]: this.state.tool.name }",
+  "replace": "{ [YES_TO_KEY]: this.state.tool.name }"
  },
  {
   "file": "screens/src/tool_screen.ts",
@@ -140,7 +140,7 @@
  {
   "file": "screens/src/tool_screen.ts",
   "name": "P1696: a preview with no fingerprint is kept with no seen (tool_screen.test, a Keep with no fingerprint)",
-  "find": "?? { seen: \"\" });",
-  "replace": "?? {});"
+  "find": "?? { seen: \"\" })",
+  "replace": "?? {})"
  }
 ]

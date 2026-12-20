@@ -26,8 +26,8 @@
  {
   "file": "scripts/spark/records/store.py",
   "name": "a rewrite turns the record's text into escapes",
-  "find": "    return write_file(target, json.dumps(data, indent=2, ensure_ascii=False) + \"\\n\", name in PRIVATE)",
-  "replace": "    return write_file(target, json.dumps(data, indent=2) + \"\\n\", name in PRIVATE)"
+  "find": "text = json.dumps(data, indent=2, ensure_ascii=False) + \"\\n\"",
+  "replace": "text = json.dumps(data, indent=2) + \"\\n\""
  },
  {
   "file": "scripts/spark/sourcing/datasheets.py",

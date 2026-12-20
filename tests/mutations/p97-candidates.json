@@ -28,23 +28,5 @@
   "name": "a record's aliases are never part numbers",
   "find": "    aliases = part_records.aliases(record)",
   "replace": "    aliases = []"
- },
- {
-  "file": "scripts/spark/records/store.py",
-  "name": "a project is taken for the first on the list",
-  "find": "if where.resolve() == folder)",
-  "replace": "if True)"
- },
- {
-  "file": "scripts/spark/records/store.py",
-  "name": "a folder on the list is not resolved",
-  "find": "if where.resolve() == folder)",
-  "replace": "if where == folder)"
- },
- {
-  "file": "scripts/spark/records/store.py",
-  "name": "the asking folder is not resolved",
-  "find": "    folder = Path(folder).resolve()\n    return next(",
-  "replace": "    folder = Path(folder)\n    return next("
  }
 ]

@@ -1,8 +1,4 @@
 [
- {"file": "scripts/spark/records/store.py", "name": "the XDG data home is the store itself, not a spark folder in it",
-  "find": "return Path(os.environ[\"XDG_DATA_HOME\"]) / \"spark\"", "replace": "return Path(os.environ[\"XDG_DATA_HOME\"])"},
- {"file": "scripts/spark/records/store.py", "name": "the default home moves",
-  "find": "return Path.home() / \".local\" / \"share\" / \"spark\"", "replace": "return Path.home() / \".spark\""},
  {"file": "scripts/spark/records/store.py", "name": "the tools list is read from another name",
   "find": "\"tools\": \"tools.json\"", "replace": "\"tools\": \"tools-list.json\""},
  {"file": "scripts/spark/sourcing/datasheets.py", "name": "the catalog is read from the plugin again",

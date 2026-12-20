@@ -60,7 +60,7 @@
   "replace": "if (!busy && rest.length > 0)"
  },
  {
-  "file": "screens/src/tool_screen.ts",
+  "file": "screens/src/maker_mode.ts",
   "name": "P1732: the maker's fallback keeps the raw data rows (flow_view.test.ts)",
   "find": "answer: state.answer && { ...state.answer, data: [] } }, screen, tools),\n};",
   "replace": "answer: state.answer }, screen, tools),\n};"

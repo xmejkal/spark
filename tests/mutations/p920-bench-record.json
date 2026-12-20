@@ -104,7 +104,7 @@
  {
   "file": "scripts/spark/records/store.py",
   "name": "the launcher is written readable by others",
-  "find": "    return write_file(target, text, name in PRIVATE)",
+  "find": "    return _write_kept(PLACES[name], target, text) if name in PRIVATE else write_file(target, text)",
   "replace": "    return write_file(target, text)"
  },
  {
@@ -168,18 +168,6 @@
   "replace": "            listed = {name: dict(zip(FIELDS, (origin, tool, at)))}"
  },
  {
-  "file": "scripts/spark/records/storage.py",
-  "name": "a registrations file that cannot be read is a crash",
-  "find": "        except OSError as cannot:  # a folder in its place, or a file spark may not read",
-  "replace": "        except KeyError as cannot:  # a folder in its place, or a file spark may not read"
- },
- {
-  "file": "scripts/spark/records/storage.py",
-  "name": "a folder in the place of the registrations file reads as no registration",
-  "find": "            if not path.exists() and not path.is_symlink():\n                return None",
-  "replace": "            if not path.is_file():\n                return None"
- },
- {
   "file": "scripts/spark/bench/register_project.py",
   "name": "a launcher that cannot be written says that nothing was registered",
   "find": "            return self._stopped(cannot, NO_LAUNCHER % name, AGAIN_FIX % again)._replace(data=dict(registered, launcher=None))",
@@ -190,12 +178,6 @@
   "name": "a store stop of register names no next command",
   "find": "        return stopped._replace(findings=[found._replace(fix=fix) for found in stopped.findings],",
   "replace": "        return stopped._replace(findings=list(stopped.findings),"
- },
- {
-  "file": "scripts/spark/records/store.py",
-  "name": "a projects list that cannot be read is a crash",
-  "find": "    except OSError as cannot:  # P920: a file spark may not read",
-  "replace": "    except KeyError as cannot:  # P920: a file spark may not read"
  },
  {
   "file": "scripts/spark/bench/bench_service.py",

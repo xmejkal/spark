@@ -1786,6 +1786,7 @@ class EverythingFoundIsKeptTest(unittest.TestCase):
         local = Path(tempfile.mkdtemp()) / "module.jpg"
         local.write_bytes(photo)
         home = self._home()
+        (home / ".store.lock").touch()  # there since an earlier write, or the lock itself is the first refusal
         home.chmod(0o500)  # read-only: no sources folder can be made
         self.addCleanup(home.chmod, 0o700)
         err = io.StringIO()
@@ -3686,9 +3687,10 @@ class AWriterChangesOnlyTheNamedProjectTest(unittest.TestCase):
                 "fact-set a board's level": ["--fact-set", "only-irr-board", self.file("levels.json")]}
 
     def snapshot(self):
-        """Every file of irrigation and of the store, with its bytes: what a refusal must leave as it was."""
+        """Every file of irrigation and of the store, with its bytes: what a refusal must leave as it was. The store's empty `.store.lock` is no
+        change: whoever asks for the lock makes it, and it stays."""
         return {str(found): found.read_bytes() for folder in (self.irrigation, self.home) for found in sorted(folder.rglob("*"))
-                if found.is_file()}
+                if found.is_file() and found.name != ".store.lock"}
 
     def run_writer(self, argv):
         """(the envelope, the exit code, the URLs the network door was asked for) of one run, spark's library as it ships."""
