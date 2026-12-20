@@ -123,6 +123,18 @@ class Operation:
     #: One sentence the `--web` page shows while the Operation runs (P2146), naming the work, or None: only `--web` sends it, and the page draws it
     #: with a sliding bar, which shows activity and no measure of progress.
     working_on_page = None
+    #: A UX note for who designs its card: what is important, why, and for whom, or None. No screen shows it. A
+    #: frontend that serves cards sends it beside the tool, for an agent or an editor.
+    ux = None
+    #: The ids of the notes that it serves, such as a story of the product ("story-draft-letter"), so that each screen and tool leads
+    #: back to who needs it and why. The platform reads no notes: `serve_app --map` prints the ids for a tool that does.
+    serves = ()
+    #: The roles that can run it, such as ("owner", "reviewer"), when a server acts for one role (`serve_app --role reviewer`). One that
+    #: names no role runs only where the server has none, which is the app itself. A subclass has the roles of its parent: say `roles = ()`
+    #: to close it.
+    roles = ()
+    #: The role that this server acts for, or None for the app itself: `run` can put first what that role needs. The server sets it.
+    role = None
     #: The long text of what the Operation does, the paragraphs after the arguments in `--help` (P481), or None. The
     #: frontend's own text (its `--json`, a bad flag, its exit codes) is not in it.
     details = None
@@ -249,7 +261,8 @@ class Operation:
         shown = [argument for argument in self.arguments if argument.dest != JSON_DEST and not argument.screen_only]
         schema = {"type": "object", "properties": {argument.dest: _argument_schema(argument) for argument in shown},
                   "additionalProperties": False}
-        required = [argument.dest for argument in shown if argument.required]
+        required = [argument.dest for argument in shown if argument.required
+                    or not argument.flags[0].startswith("-") and argument.nargs not in ("?", "*")]  # a positional, as argparse asks it
         return dict(schema, required=required) if required else schema
 
     def output_schema(self):

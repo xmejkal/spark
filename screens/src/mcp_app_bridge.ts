@@ -5,6 +5,8 @@
 // through the host too (ui/open-link, ui/download-file), as the frame's sandbox blocks both. Claude reads the
 // text of the tool's answer as before. It keeps the host's capabilities (hostCan) and makes one more call, tools/call
 // (callTool, P1575), only when the host announced serverTools; the OperationRunner of operation_runner.ts is its one user.
+// A card may also ask for more room (ui/request-display-mode), draw what the model is still typing (tool-input-partial), end its own
+// work at a teardown, and give the chat's model tools that run in the card (provideTools: the host sends tools/list and tools/call).
 
 export const PROTOCOL = "2026-01-26";
 
@@ -42,6 +44,17 @@ export interface AppBridge {
   onToolInput(handler: (args: Record<string, unknown>) => void): void;
 }
 
+// A tool that runs inside the card, which the chat's model may call while the card is open. `run` answers in words.
+export interface AppTool {
+  name: string;
+  title?: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  annotations?: Record<string, unknown>;
+  run(args: Record<string, unknown>): string | Promise<string>;
+}
+export interface Picture { type: string; base64: string }
+
 type Handler = (params: ToolResult) => void;
 type InputHandler = (args: Record<string, unknown>) => void;
 
@@ -50,13 +63,22 @@ const argumentsOf = (params: unknown): Record<string, unknown> => {
   return typeof found === "object" && found !== null && !Array.isArray(found) ? (found as Record<string, unknown>) : {};
 };
 
+const objectOr = (v: unknown): Record<string, unknown> => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+
 export class McpAppBridge {
   private nextId = 1;
   private connected = false;
-  private hostCapabilities: Record<string, unknown> = {};
+  hostCapabilities: Record<string, unknown> = {}; // what the host announced at connect
+  hostContext: Record<string, unknown> = {}; // the host's newest context: each change is laid over the last
+  hostInfo: Record<string, unknown> = {}; // the host's name and version
+  displayModes: readonly string[] = []; // the modes that this card can be drawn in; set before connect
+  private tools: readonly AppTool[] = [];
   private pending = new Map<number, Pending>();
   private handler: Handler = () => {};
   private inputHandler: InputHandler = () => {};
+  private partialHandler: InputHandler = () => {};
+  private cancelledHandler: (reason: string) => void = () => {};
+  private teardownHandler: () => void = () => {};
   private contextHandler: (context: unknown) => void = () => {};
   onError: (error: Error) => void = () => {};
 
@@ -79,6 +101,26 @@ export class McpAppBridge {
     this.inputHandler = handler;
   }
 
+  // The arguments that the model is still typing (ui/notifications/tool-input-partial): each message holds all that came so far.
+  onToolInputPartial(handler: InputHandler): void {
+    this.partialHandler = handler;
+  }
+
+  // The call was stopped before its result (ui/notifications/tool-cancelled), so no result comes.
+  onToolCancelled(handler: (reason: string) => void): void {
+    this.cancelledHandler = handler;
+  }
+
+  // The host is about to remove the card (ui/resource-teardown): stop a camera, a microphone or a timer here.
+  onTeardown(handler: () => void): void {
+    this.teardownHandler = handler;
+  }
+
+  // The card's own tools for the chat's model. Call it before connect: the host reads the capability there.
+  provideTools(tools: readonly AppTool[]): void {
+    this.tools = tools;
+  }
+
   // The host's theme, style variables and safe area (hostContext): once at connect, then each change.
   onHostContext(handler: (context: unknown) => void): void {
     this.contextHandler = handler;
@@ -87,13 +129,15 @@ export class McpAppBridge {
   async connect(): Promise<unknown> {
     const result = await this.request("ui/initialize", {
       appInfo: this.appInfo,
-      appCapabilities: {},
+      appCapabilities: { ...(this.displayModes.length ? { availableDisplayModes: this.displayModes } : {}), ...(this.tools.length ? { tools: {} } : {}) },
       protocolVersion: PROTOCOL,
     });
-    const announced = (result as { hostCapabilities?: unknown } | null)?.hostCapabilities;
-    this.hostCapabilities = typeof announced === "object" && announced !== null && !Array.isArray(announced) ? (announced as Record<string, unknown>) : {};
+    const said = objectOr(result);
+    this.hostCapabilities = objectOr(said.hostCapabilities);
+    this.hostInfo = objectOr(said.hostInfo);
+    this.hostContext = objectOr(said.hostContext);
     this.connected = true;
-    this.contextHandler((result as { hostContext?: unknown } | null)?.hostContext);
+    this.contextHandler(said.hostContext);
     this.send({ jsonrpc: "2.0", method: "ui/notifications/initialized" });
     return result;
   }
@@ -104,9 +148,22 @@ export class McpAppBridge {
     return this.ask("ui/message", { role: "user", content: [{ type: "text", text }] });
   }
 
-  // The model's context (ui/update-model-context): each call replaces the last, and an empty text clears it.
-  updateContext(text: string): Promise<boolean> {
-    return this.ask("ui/update-model-context", { content: text === "" ? [] : [{ type: "text", text }] });
+  // The model's context (ui/update-model-context): each call replaces the last, and an empty text clears it. False with a picture
+  // where the host announced none: the card then says so, and nothing is sent.
+  updateContext(text: string, picture?: Picture): Promise<boolean> {
+    if (picture && !objectOr(this.hostCapabilities.updateModelContext).image) return Promise.resolve(false);
+    const image = picture ? [{ type: "image", data: picture.base64, mimeType: picture.type }] : [];
+    return this.ask("ui/update-model-context", { content: [...(text === "" ? [] : [{ type: "text", text }]), ...image] });
+  }
+
+  // Ask for another size (ui/request-display-mode), from a press. The mode that the host set, which can be another one than asked;
+  // null when the host does not offer this mode, or refused.
+  async requestDisplayMode(mode: string): Promise<string | null> {
+    const offered = this.hostContext.availableDisplayModes;
+    if (!this.connected || !Array.isArray(offered) || !offered.includes(mode)) return null;
+    const sent = await this.safe("ui/request-display-mode", { mode });
+    const set = sent.ok ? objectOr(sent.result).mode : null;
+    return typeof set === "string" ? set : null;
   }
 
   // Open a link in the person's browser (ui/open-link): a card's frame has no popups, so a plain link does nothing there. False when the
@@ -187,7 +244,12 @@ export class McpAppBridge {
       if (hasId) this.answer(m);
       else if (m.method === "ui/notifications/tool-result") this.handler(m.params);
       else if (m.method === "ui/notifications/tool-input") this.inputHandler(argumentsOf(m.params));
-      else if (m.method === "ui/notifications/host-context-changed") this.contextHandler(m.params);
+      else if (m.method === "ui/notifications/tool-input-partial") this.partialHandler(argumentsOf(m.params));
+      else if (m.method === "ui/notifications/tool-cancelled") this.cancelledHandler(String(objectOr(m.params).reason ?? ""));
+      else if (m.method === "ui/notifications/host-context-changed") {
+        this.hostContext = { ...this.hostContext, ...objectOr(m.params) };
+        this.contextHandler(m.params);
+      }
     } else if (hasId && ("result" in m || "error" in m)) {
       const p = this.pending.get(m.id);
       if (!p) return; // an id we do not know
@@ -226,9 +288,31 @@ export class McpAppBridge {
     }
   }
 
-  // A request from the host: teardown and ping get {}, any other method is unknown.
+  // A request from the host: teardown and ping get {}, the card's own tools are listed and run, any other method is unknown.
   private answer(m: any): void {
-    if (m.method === "ui/resource-teardown" || m.method === "ping") this.send({ jsonrpc: "2.0", id: m.id, result: {} });
+    const result = (said: unknown): void => this.send({ jsonrpc: "2.0", id: m.id, result: said });
+    if (m.method === "ping") result({});
+    else if (m.method === "ui/resource-teardown") {
+      try {
+        this.teardownHandler();
+      } catch (e) { // the host waits for this answer before it removes the card
+        this.onError(e instanceof Error ? e : new Error(String(e)));
+      }
+      result({});
+    } else if (m.method === "tools/list" && this.tools.length) result({ tools: this.tools.map(({ run, ...said }) => said) });
+    else if (m.method === "tools/call" && this.tools.length) void this.runTool(String(m.params?.name ?? ""), argumentsOf(m.params)).then(result);
     else this.send({ jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "method not found" } });
+  }
+
+  // A failure is an error result in words, so the model can read it and go on.
+  private async runTool(name: string, args: Record<string, unknown>): Promise<ToolResult> {
+    const words = (text: string): ToolResult => ({ content: [{ type: "text", text }] });
+    const tool = this.tools.find((one) => one.name === name);
+    if (!tool) return { isError: true, ...words("This card has no tool " + name + ".") };
+    try {
+      return words(await tool.run(args));
+    } catch (e) {
+      return { isError: true, ...words(e instanceof Error ? e.message : String(e)) };
+    }
   }
 }

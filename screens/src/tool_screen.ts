@@ -81,7 +81,8 @@ export interface ToolScreenDeps {
   home?: string; // the tool where the journey starts
   isRefused?: (envelope: unknown) => boolean; // a drawn answer whose own drawing already says why it was refused
   refused: string; // the shell's words for a call the host did not pass on
-  host?: Partial<Pick<HostBridge, "sendMessage" | "updateContext" | "openLink" | "downloadFile" | "hostCan">>; // what a view may tell the chat, and ask of it
+  host?: Partial<Pick<HostBridge, "sendMessage" | "updateContext" | "openLink" | "downloadFile" | "hostCan"
+    | "requestDisplayMode" | "hostCapabilities" | "hostContext" | "hostInfo">>; // what a view may tell the chat, and ask of it
 }
 
 export class ToolScreen {
@@ -106,6 +107,11 @@ export class ToolScreen {
 
   redraw(): void {
     if (this.state) this.d.render(this.state);
+  }
+
+  // The host changed the size: only an app's own view draws for it. A review or a form keeps its buttons, as one may hold a write that runs.
+  resized(): void {
+    if (this.state && this.hasOwnView(this.state.tool.name)) this.redraw();
   }
 
   viewFor(name: string): ToolView {

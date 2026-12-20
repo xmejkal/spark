@@ -2,7 +2,7 @@
 // AppBridge for what the host sends, ContextBridge for the context), with connect and reportSize. McpAppBridge is Claude Desktop's
 // (postMessage), WebBridge a browser's (`--web`, fetch). A port to another host is one more bridge here.
 import type { ContextBridge } from "./context_sink";
-import { McpAppBridge, type AppBridge, type SizedDocument, type Win } from "./mcp_app_bridge";
+import { McpAppBridge, type AppBridge, type AppTool, type Picture, type SizedDocument, type Win } from "./mcp_app_bridge";
 import type { ToolBridge } from "./operation_runner";
 import type { ListedTool } from "./tool_screen";
 import { isObj } from "./view_parts";
@@ -16,6 +16,18 @@ export interface HostBridge extends ToolBridge, AppBridge, ContextBridge {
   // A link and a file through the host: only a card has them (McpAppBridge), as its frame blocks both; a browser's page opens them itself.
   openLink?(url: string): Promise<boolean>;
   downloadFile?(file: { name: string; type: string; base64: string }): Promise<boolean>;
+  // What else only a card has (mcp_app_bridge.ts says each): a picture for the model, more room, the host's words on itself, the model's
+  // typing, a stopped call, the end of the card, and tools of the card's own.
+  updateContext(text: string, picture?: Picture): Promise<boolean>;
+  requestDisplayMode?(mode: string): Promise<string | null>;
+  hostCapabilities?: Record<string, unknown>;
+  hostContext?: Record<string, unknown>;
+  hostInfo?: Record<string, unknown>;
+  displayModes?: readonly string[];
+  onToolInputPartial?(handler: (args: Record<string, unknown>) => void): void;
+  onToolCancelled?(handler: (reason: string) => void): void;
+  onTeardown?(handler: () => void): void;
+  provideTools?(tools: readonly AppTool[]): void;
   // The chat's theme and styles: only a card has them.
   onHostContext?(handler: (context: unknown) => void): void;
   // The server's own tool list (P1688): only a browser's page has it (WebBridge); in Claude Desktop the host holds the list.
@@ -31,6 +43,7 @@ export function chooseBridge(win: Win & WebWin): HostBridge {
 // What the chat says of its looks, put on the page's root: `data-theme`, its style variables, and the safe area as `--safe-<side>`.
 export function applyHostContext(root: { dataset: Record<string, string | undefined>; style: { setProperty(name: string, value: string): void } }, said: unknown): void {
   if (!isObj(said)) return;
+  if (typeof said.displayMode === "string") root.dataset.displayMode = said.displayMode; // a style may use the room of `fullscreen`
   if (said.theme === "light" || said.theme === "dark") root.dataset.theme = said.theme;
   const variables = isObj(said.styles) && isObj(said.styles.variables) ? said.styles.variables : {};
   for (const [name, value] of Object.entries(variables)) if (name.startsWith("--") && typeof value === "string") root.style.setProperty(name, value);

@@ -55,6 +55,22 @@ export const elFor = (doc: Document) => <K extends keyof HTMLElementTagNameMap>(
   return made;
 };
 
+// What an element means (platform_base/design.py, MEANINGS): the code says it, and the design gives the color and the icon (app.css). The
+// word is for a screen reader. A word that this page does not know changes nothing.
+export const MEANINGS: Record<string, string> = { success: "Success", warning: "Warning", error: "Error", working: "Working", "input-required": "Waiting for you" };
+export const means = <E extends HTMLElement>(el: ReturnType<typeof elFor>, made: E, meaning: string, words: string): E => {
+  if (!Object.hasOwn(MEANINGS, meaning)) {
+    made.textContent = words;
+    return made;
+  }
+  made.dataset.means = meaning;
+  const mark = el("span", undefined, "means");
+  mark.setAttribute("role", "img");
+  mark.setAttribute("aria-label", MEANINGS[meaning]);
+  made.replaceChildren(mark, el("span", words));
+  return made;
+};
+
 // A question box (P1769, P1900): Python's sentence, then the controls that answer it, so every screen asks in one look.
 export const questionBox = (el: ReturnType<typeof elFor>, sentence: string, ...controls: HTMLElement[]): HTMLElement => {
   const box = el("div", undefined, "question");
