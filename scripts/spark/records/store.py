@@ -203,13 +203,13 @@ def write_json(name, key, data):
     target = find_file(name, key)
     _make_ready(name, target)
     text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
-    return _write_kept(name, key, target, text) if name in PRIVATE else write_file(target, text)
-
-
-def _write_kept(name, key, target, text):
-    """A private place's JSON file written through the platform's MemoryStore (`PROJECT_LIST`, the records swap), by its store
-    key: an unchanged one is not written but made private again, and a link, a folder or a FIFO in its place is refused."""
     kept = PLACES[name] if key is None else "%s/%s.json" % (PLACES[name], key)
+    return _write_kept(kept, target, text) if name in PRIVATE else write_file(target, text)
+
+
+def _write_kept(kept, target, text):
+    """A private place's file written through the platform's MemoryStore (`PROJECT_LIST`, the records swap), by its store key
+    `kept`: an unchanged one is not written but made private again, and a link, a folder or a FIFO in its place is refused."""
     with _kept().locked():
         linked = next((path for path in (target, *target.parents[:len(kept.split("/")) - 1]) if path.is_symlink()), None)
         if linked:  # the platform's store follows no link: say which one, not that the key is not plain
@@ -234,10 +234,11 @@ def _write_kept(name, key, target, text):
 
 def write_place(name, text):
     """Put `text` into a place that is itself a file (P920: the launcher), as `write_json` puts a JSON file: the git
-    refusal and the 0700 folders first, then a private file 0600. Returns whether it changed."""
+    refusal and the 0700 folders first, then a private file 0600 through the platform's MemoryStore. Returns whether it
+    changed."""
     target = find_file(name, None)
     _make_ready(name, target)
-    return write_file(target, text, name in PRIVATE)
+    return _write_kept(PLACES[name], target, text) if name in PRIVATE else write_file(target, text)
 
 
 #: The name of a mark file: lower-case letters and '_', so it never meets a file `write_json` names by a plain key.
@@ -246,12 +247,16 @@ MARK = re.compile(r"[a-z][a-z_]*")
 
 def write_mark(name, mark, text):
     """Put the file `mark` into a place (P1029: grants/direct_flashing_disallowed), as `write_json` puts a JSON file: the
-    git refusal and the 0700 folders first, then a private file 0600. Returns the file's path."""
+    git refusal and the 0700 folders first, then a private file 0600 through the platform's MemoryStore. Returns the
+    file's path."""
     if not MARK.fullmatch(mark):
         raise StoreError("%r is not a mark name — lower-case letters and '_'", mark, code=records_codes.KEY_NOT_PLAIN)
     target = place(name) / mark
     _make_ready(name, target)
-    write_file(target, text, name in PRIVATE)
+    if name in PRIVATE:
+        _write_kept("%s/%s" % (PLACES[name], mark), target, text)
+    else:
+        write_file(target, text)
     return target
 
 

@@ -414,6 +414,31 @@ class FileStorageOnThePlatformTest(ScratchStoreCase):
         self.assertEqual(("store.write_json" in calls_in(storage, "FileStorage"), "_kept().write" in calls_in(store, "_write_kept"),
                           "_write_kept" in calls_in(store, "write_json")), (True, True, True))
 
+    def test_the_launcher_and_a_mark_are_written_with_the_platform_s_write(self):
+        """The store swap's last private writers: `write_place` and `write_mark` write a private place through `_write_kept`,
+        so through the platform's MemoryStore, as `write_json` does."""
+        def calls_in(name):
+            source = Path(store.__file__).read_text(encoding="utf-8")
+            tree = next(node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.FunctionDef) and node.name == name)
+            return {ast.get_source_segment(source, node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)}
+        self.assertEqual(("_write_kept" in calls_in("write_place"), "_write_kept" in calls_in("write_mark")), (True, True))
+
+    def test_a_mark_is_private_and_an_unchanged_launcher_is_not_written_again(self):
+        path = store.write_mark("grants", "direct_flashing_disallowed", "")
+        self.assertEqual((path, path.stat().st_mode & 0o777, path.read_bytes()),
+                         (self.home / "grants" / "direct_flashing_disallowed", 0o600, b""))
+        self.assertEqual((store.write_place("launcher", "#!x\n"), store.write_place("launcher", "#!x\n")), (True, False))
+        self.assertEqual((store.place("launcher").stat().st_mode & 0o777, store.place("launcher").read_text()), (0o600, "#!x\n"))
+
+    def test_a_link_in_a_mark_s_place_is_refused_and_nothing_is_written(self):
+        elsewhere = self.home.parent / "elsewhere"
+        elsewhere.write_text("theirs")
+        (self.home / "grants").mkdir(parents=True)
+        (self.home / "grants" / "direct_flashing_disallowed").symlink_to(elsewhere)
+        with self.assertRaises(store.StoreError) as refused:
+            store.write_mark("grants", "direct_flashing_disallowed", "")
+        self.assertEqual((refused.exception.code, "link" in str(refused.exception), elsewhere.read_text()), ("file_refused", True, "theirs"))
+
     def test_a_fifo_in_a_record_s_place_is_refused_on_put_and_never_read(self):
         path = store.find_file("boards", "a0-b1")
         path.parent.mkdir(parents=True)
