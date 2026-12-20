@@ -9,14 +9,13 @@ import { viewOf, type EnvelopeView, type StepView } from "./envelope_view";
 import { fingerprintOf, keepValues, refusalLines, STALE_CODES, withRefusal, writeOutcome } from "./keep";
 import type { ToolResult } from "./mcp_app_bridge";
 import { fieldsOf, FormError, valuesOf, type Field, type InputSchema } from "./operation_form";
-import type { OperationRunner, RunResult } from "./operation_runner";
+import { YES_TO_KEY, type OperationRunner, type RunResult } from "./operation_runner";
 import { fillsList, LABEL_META, PROJECT_META, SUMMARY_ON_PAGE_META, WORKING_ON_PAGE_META, yesCardOf, yesWords, type YesCard } from "./yes_card";
 import { copyLine, elFor, lineCard, refusalParts, wordOf } from "./view_parts";
 
 // The suffix of a preview tool's name: `PREVIEW_SUFFIX` of servers/mcp/spark_mcp/calls.py, which a test keeps in step.
 export const PREVIEW_SUFFIX = "-preview";
-// The call key of the person's yes, Python's `server/policy.py` YES_TO_KEY: Yes and Keep send the tool's name, an open question its key.
-export const YES_TO_KEY = "yes_to";
+export { YES_TO_KEY }; // Yes and Keep send the tool's name, an open question its key
 // `?dev` in the address asks for the developer's mode (P1732).
 export const isDeveloper = (search: string): boolean => new URLSearchParams(search).has("dev");
 
@@ -158,7 +157,7 @@ export class ToolScreen {
   }
 
   // A tool's screen. One with nothing to fill in goes on at once: a read runs, a preview is shown, a yes card waits. `go` (P1732: a press
-  // that names the tool, such as the home's button) goes on at once also when every field is optional, with the fields empty.
+  // that names the tool, such as the home's button) goes on at once also when no required value is left to fill in: `given` has it.
   open(name: string, go = false, given: Record<string, unknown> = {}): void {
     this.epoch++;
     this.values = {};
@@ -176,7 +175,22 @@ export class ToolScreen {
     // an argument whose help is the tool's own description shows it once, in the heading
     const fields = fieldsOf(this.schema()).map((field) => (field.label === tool.description ? { ...field, label: "" } : field));
     this.set({ fields });
-    if (fields.length === 0 || (go && !fields.some((field) => field.required))) void this.submit({});
+    if (fields.length === 0 || (go && !fields.some((field) => field.required && String(given[field.name] ?? "").trim() === ""))) void this.submit({});
+  }
+
+  // From a shown card to another tool's answer, in the same place: on the page that tool's screen, and in a chat, where there is no list, its
+  // answer in this card. The sentence of a refusal, or null.
+  async go(name: string, values: Record<string, unknown> = {}): Promise<string | null> {
+    if (this.d.tools.length > 0) {
+      this.open(name, true, values);
+      return null;
+    }
+    const epoch = this.epoch;
+    const ran = await this.d.runner.run(name, values);
+    if (epoch !== this.epoch) return null; // the chat sent a newer answer
+    if (!ran.ok) return ran.finding ?? this.d.refused;
+    this.show(ran.structured);
+    return null;
   }
 
   // The form's press: what the tool list says of this tool.
@@ -337,6 +351,25 @@ export function toolbarOf(doc: Document, words: Record<string, string | undefine
   bar.append(label, pick);
   return bar;
 }
+
+export interface Place { label: string; tool: string; also?: readonly string[] } // `also`: the other tools whose answers are in this place
+
+// The bar of an app that names its places: a button for each, in the person's words, and the whole tool list behind "All tools".
+export const placesBar = (places: readonly Place[]): ToolBar => (doc, words, state, screen, tools) => {
+  const el = elFor(doc);
+  const bar = el("nav", undefined, "toolbar places");
+  for (const place of places) {
+    const go = el("button", place.label);
+    go.type = "button";
+    if (place.tool === state.tool.name || place.also?.includes(state.tool.name)) go.setAttribute("aria-current", "page");
+    go.addEventListener("click", () => screen.open(place.tool, true));
+    bar.append(go);
+  }
+  const rest = el("details");
+  rest.append(el("summary", words.allTools ?? "All tools"), toolbarOf(doc, words, state, screen, tools));
+  bar.append(rest);
+  return bar;
+};
 
 // The form of a screen's fields (P1688, shared by the views with their own call, P1692): a label and an input for each field, `initial` in them (what the
 // last press sent, so a repaint keeps it), and one submit button with `goText`; `send` gets what the person put in each field.

@@ -176,10 +176,26 @@ def arguments_of(app, argv):
     return built, arguments
 
 
+def agent_too(app, name, declared, out):
+    """Start the agent of the app `(catalogue, outside_for, policy)` beside the server that runs next. Without the extra `a2a` the app works as before, and `out` says what is missing."""
+    from spark_mcp.roles import for_role
+    catalogue, outside_for, policy = app
+    try:
+        opened, kept = for_role(catalogue, declared, "agent")
+    except ValueError:
+        return print("The agent of %s does not run: no Operation names the role `agent`, so there is nothing to open." % name, file=out)
+    try:
+        from spark_mcp.agent import agent_beside
+    except ImportError as missing:
+        return print("The agent of %s does not run: it needs the extra `platform-base[a2a]` (%s)." % (name, missing), file=out)
+    agent_beside(opened, outside_for, policy, name, **kept)
+
+
 def serve_app(catalogue, outside_for, policy, name, store=None, argv=None, command=None, **declared):
     """Run one job of the app `name` by the command line, and exit with its code. `store` is the app's private folder, outside every git
     work tree (default `home_of(name)`); `command` is the line that the sentences name; `declared` is `Tools`'s `cards`,
-    `page`, `glance`, `adds` and `app_only`."""
+    `page`, `glance`, `adds` and `app_only`. With `agent=True` in it, the page and the stdio server also run the app's agent, as `--agent` does."""
+    agent = declared.pop("agent", False)
     names = AppNames(name, command)
     built, arguments = arguments_of(name, argv)
     if arguments.role is not None or arguments.map:
@@ -201,6 +217,8 @@ def serve_app(catalogue, outside_for, policy, name, store=None, argv=None, comma
     keychain_job(arguments, names, out)
     if arguments.online_stop:
         sys.exit(OnlineStopper(state).stop(out))
+    if agent and arguments.role is None and not (arguments.http or arguments.online):
+        agent_too((catalogue, outside_for, policy), name, declared, out)
     if arguments.web:
         from spark_mcp.web import serve_web
         from spark_mcp.calls import PAGE

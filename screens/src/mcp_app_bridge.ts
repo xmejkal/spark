@@ -86,6 +86,7 @@ export class McpAppBridge {
     private win: Win,
     private appInfo = { name: "spark-viewer", version: "0.1.0" },
     private timeoutMs = 30000,
+    private callMs = Math.max(timeoutMs, 300000), // a tool's own call: the chat can ask the person first, and a search takes a while
   ) {
     win.addEventListener("message", (event) => this.receive(event));
   }
@@ -192,7 +193,7 @@ export class McpAppBridge {
   async callTool(name: string, args: Record<string, unknown>): Promise<ToolCall> {
     if (!this.connected) return { answered: false, refusal: "not connected" };
     if (!this.hostCan("serverTools")) return { answered: false, refusal: "the host announced no serverTools" };
-    const sent = await this.safe("tools/call", { name, arguments: args });
+    const sent = await this.safe("tools/call", { name, arguments: args }, this.callMs);
     return sent.ok ? { answered: true, result: (sent.result ?? {}) as ToolResult } : { answered: false, refusal: sent.error.message };
   }
 

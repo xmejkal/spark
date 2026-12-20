@@ -310,7 +310,7 @@ class ListFeedback(_FeedbackOperation):
                                            "the note %s cannot be read: %s" % (each, printable(broken))))
         if note_id is None:
             notes = [note for note in notes if all_notes or not note.closed]
-            notes = [note for note in notes if after is None or datetime.datetime.fromisoformat(note.made).date() >= after]
+            notes = [note for note in notes if after is None or zone_time.parsed(note.made).date() >= after]
         notes.sort(key=lambda note: note.closed is not None)  # stable: open first, each part newest first
         listed = [dict(note.as_kept(self.note_key), picture=str(place / note.id / note.picture) if note.picture else None,
                        project_name=project_name(note)) for note in notes]

@@ -87,9 +87,9 @@ export const refusalParts = (el: ReturnType<typeof elFor>, lines: readonly strin
   return lines.length > 1 ? [strip, el("p", lines[1], "refusal-fix")] : [strip];
 };
 
-// ok is done; skipped is amber and is no pass; running is the working chip's look and not tried is quiet (the live build, P1700); anything else
+// ok is done; skipped is amber and is no pass; running is the working chip's look; not tried and waiting are quiet (the live build, P1700); anything else
 // (could-not-run, problems) is failed.
-const STAGE_CLASS: Record<string, string> = { ok: "done", skipped: "skipped", running: "working", "not tried": "nt" };
+const STAGE_CLASS: Record<string, string> = { ok: "done", skipped: "skipped", running: "working", "not tried": "nt", waiting: "nt" };
 export const stageClass = (status: string): string => STAGE_CLASS[status] ?? "failed";
 
 // One chip for each row of an answer's `stages` (P1692): its name and detail, and for a status that is not ok the status and the

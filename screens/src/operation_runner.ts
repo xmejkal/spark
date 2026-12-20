@@ -22,6 +22,13 @@ export interface OperationRunner {
   onChanged(listener: () => void): void;
 }
 
+// The words of the server side (server/policy.py, server/stdio.py): the key of the person's yes, the code of a write with none, and the
+// tool by which a card gives the press.
+export const YES_TO_KEY = "yes_to";
+const NEEDS_YES = "needs_yes";
+const NOT_SERVED = "not_served";
+const PRESS = "card_press";
+
 // What the host runner needs of the bridge: tests pass a fake.
 export interface ToolBridge {
   hostCan(name: string): boolean;
@@ -55,7 +62,13 @@ export class McpHostRunner implements OperationRunner {
     if (!this.allowed.includes(op)) return { ok: false, refused: true, finding: null };
     const call = await this.bridge.callTool(op, values, heard);
     if (!call.answered) return { ok: false, refused: true, finding: null };
-    return resultOf(call.result);
+    const ran = resultOf(call.result);
+    if (ran.ok || ran.code !== NEEDS_YES || values[YES_TO_KEY] !== op) return ran;
+    // The person pressed this button, and the chat could not ask them. The app's server can take the press itself (server/stdio.py).
+    const { [YES_TO_KEY]: _, ...rest } = values;
+    const pressed = await this.bridge.callTool(PRESS, { tool: op, values: rest }, heard);
+    const took = pressed.answered ? resultOf(pressed.result) : null;
+    return took && (took.ok || took.code !== NOT_SERVED) ? took : ran; // a server with no such tool: the first answer's words
   }
 
   onChanged(listener: () => void): void {

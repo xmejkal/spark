@@ -4,6 +4,8 @@ answers the value of one request's `Authorization` header with a `Caller` or a `
 wrapping the app). `AuthMiddleware` is pure ASGI and has no SDK import; it keeps the `Caller` for the request in
 `current_caller()`."""
 
+from __future__ import annotations  # `str | None` on Python 3.9
+
 import contextvars
 import hmac
 import time
