@@ -52,5 +52,6 @@
   "replace": "            except KeyError as not_text:"},
  {"file": "scripts/spark/records/storage.py", "name": "a-broken-link-reads-as-nothing",
   "find": "        if linked:  # the platform's store follows no link: say which one, as a write does",
-  "replace": "        if False:  # the platform's store follows no link: say which one, as a write does"}
+  "replace": "        if False:  # the platform's store follows no link: say which one, as a write does"},
+ {"file": "scripts/spark/records/store.py", "name": "a record that cannot be read crashes (test_store.ContainedWritesTest.test_a_record_that_cannot_be_read_is_a_refusal_that_names_it_not_a_crash)", "find": "        except OSError as cannot:\n            raise StoreError(\"%s cannot be read (%s): fix it by hand\", target, cannot, code=records_codes.FILE_REFUSED)", "replace": "        except KeyError as cannot:\n            raise StoreError(\"%s cannot be read (%s): fix it by hand\", target, cannot, code=records_codes.FILE_REFUSED)"}
 ]
