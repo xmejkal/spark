@@ -1,0 +1,9 @@
+{
+  "features": [],
+  "strategies": [],
+  "skipped": {
+    "features": "The features page reads spark from outside, so spark does not import it.",
+    "model": "The plugin makes no API call of its own. The person's AI does the thinking.",
+    "ledger": "The plugin makes no paid call, so there is no spend to record."
+  }
+}
