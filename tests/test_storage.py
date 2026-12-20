@@ -360,14 +360,18 @@ class FileStorageTest(ScratchStoreCase):
             store.write_json("boards", "a0-b1", value)
         self.assertEqual(sha256_of(store.find_file("boards", "a0-b1")), sha256_of(other / "boards" / "a0-b1.json"))
 
-    def test_a_file_that_is_not_plain_is_no_key_and_a_link_to_a_record_is_read(self):
+    def test_a_file_that_is_not_plain_is_no_key_and_a_link_to_a_record_is_refused(self):
+        """Records swap: FileStorage reads by key through the platform's store, which follows no link, as its write already
+        refuses one: a link is no key, and a read of it says it is a link."""
         storage.FileStorage().put("boards", "a0-b1", {})
         (store.place("boards") / "Notes.json").write_text("{}")
         elsewhere = self.home.parent / "elsewhere.json"
         elsewhere.write_text(json.dumps({"mac": "c3"}))
         (store.place("boards") / "c3.json").symlink_to(elsewhere)
         made = storage.FileStorage()
-        self.assertEqual((made.keys("boards"), made.get("boards", "c3")), (["a0-b1", "c3"], {"mac": "c3"}))
+        with self.assertRaises(store.StoreError) as refused:
+            made.get("boards", "c3")
+        self.assertEqual((made.keys("boards"), refused.exception.code, "link" in str(refused.exception)), (["a0-b1"], "file_refused", True))
 
     def test_where_is_the_path_of_the_file(self):
         made = storage.FileStorage()
@@ -446,6 +450,18 @@ class FileStorageOnThePlatformTest(ScratchStoreCase):
         with self.assertRaises(store.StoreError) as refused:
             storage.FileStorage().put("boards", "c3", {"mac": "c3"})
         self.assertEqual((refused.exception.code, "link" in str(refused.exception), elsewhere.read_text()), ("file_refused", True, "{}"))
+
+    def test_a_read_through_a_linked_folder_names_the_link(self):
+        elsewhere = self.home.parent / "elsewhere"
+        elsewhere.mkdir()
+        (elsewhere / "c3.json").write_text("{}")
+        self.home.mkdir()
+        (self.home / "boards").symlink_to(elsewhere)
+        made = storage.FileStorage()
+        with self.assertRaises(store.StoreError) as refused:
+            made.get("boards", "c3")
+        self.assertEqual((made.keys("boards"), refused.exception.code, str(self.home / "boards") in str(refused.exception)),
+                         ([], "file_refused", True))
 
     def test_an_unchanged_put_leaves_the_file_as_it_is(self):
         storage.FileStorage().put("boards", "a0-b1", {"mac": "a0:b1"})
