@@ -1798,6 +1798,21 @@ class EverythingFoundIsKeptTest(unittest.TestCase):
         location_went = "  removed the location (EXIF GPS) from module.jpg before keeping it\n"
         self.assertTrue(said.startswith(location_went + "parts.py: --keep: "), said)
 
+    def test_a_home_that_cannot_be_written_refuses_the_photo_at_the_store_s_lock_and_says_the_way_out(self):
+        # the store swap, slice 3: the lock comes before the photo is read, so no line says that a location went
+        import tempfile
+        local = Path(tempfile.mkdtemp()) / "module.jpg"
+        local.write_bytes(photo_with_location()[0])
+        home = self._home()
+        home.chmod(0o500)
+        self.addCleanup(home.chmod, 0o700)
+        err = io.StringIO()
+        with in_store(home), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = parts.main(["--keep", str(local)])
+        self.assertEqual(code, 2, err.getvalue())
+        self.assertIn("point SPARK_HOME at a folder you can write", err.getvalue())
+        self.assertNotIn("removed the location", err.getvalue())
+
     def test_a_photo_with_no_location_and_any_other_file_are_kept_unchanged(self):
         photo, _ = photo_with_location()
         plain = photo.replace(b"\x25\x88", b"\x0f\x01", 1)  # the GPS pointer becomes the camera maker's tag
@@ -3690,7 +3705,7 @@ class AWriterChangesOnlyTheNamedProjectTest(unittest.TestCase):
     def snapshot(self):
         """Every file of irrigation and of the store, with its bytes: what a refusal must leave as it was."""
         return {str(found): found.read_bytes() for folder in (self.irrigation, self.home) for found in sorted(folder.rglob("*"))
-                if found.is_file() and found.name != ".store.lock"}  # the lock's file stays after a run (store swap, slice 3)
+                if found.is_file() and found != self.home / ".store.lock"}  # the lock's file stays after a run (store swap, slice 3)
 
     def run_writer(self, argv):
         """(the envelope, the exit code, the URLs the network door was asked for) of one run, spark's library as it ships."""
