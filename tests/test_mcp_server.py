@@ -3260,7 +3260,8 @@ class WebOnABriefOnlyProjectTest(ScratchStore):
 
     @staticmethod
     def snapshot(folder):
-        return {path.relative_to(folder).as_posix(): path.read_bytes() for path in sorted(Path(folder).rglob("*")) if path.is_file()}
+        return {path.relative_to(folder).as_posix(): path.read_bytes() for path in sorted(Path(folder).rglob("*"))
+                if path.is_file() and path.name != ".store.lock"}  # the lock's file stays after a run (store swap, slice 3)
 
     def test_the_home_stands_at_needs_and_offers_no_write(self):
         _, flow, is_error = calls.result_of("show-flow", {}, make_policy=self.web)

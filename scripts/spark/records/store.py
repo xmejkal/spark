@@ -23,8 +23,9 @@ import urllib.parse
 from pathlib import Path
 
 from spark.records import records_codes
-from spark.core.part_name import PART_SUFFIX, PartTakenError, clear_dead_parts, part_of
-from spark.core.part_name import clear_part as _clear_part, new_part as _new_part  # the store swap: the platform's, by the names its callers patch
+from spark.core.part_name import PART_SUFFIX
+from spark.core.part_name import PartTakenError  # noqa: F401  (write_flow_page catches it as `store.PartTakenError`)
+from spark.core.part_name import new_part as _new_part  # the store swap: the platform's, by the name its tests patch
 from spark.core.part_name import write_file as _write_whole  # the records swap: the platform's whole-file write
 from spark.core import outcomes
 from spark.core.errors import CodedMessageError
