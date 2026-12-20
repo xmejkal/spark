@@ -114,9 +114,10 @@ class FileStorage(Storage):
     def _read_text(self, namespace, key):
         from spark.records.spark_store import PROJECT_LIST  # spark_store imports store, which this module imports first
         path = store.find_file(namespace, key)
-        if path.is_symlink():  # the platform's store follows no link: say so, as a write does
-            raise store.StoreError("%s is a link, which the store does not read through: put the file itself there", path,
-                                   code=records_codes.FILE_REFUSED)
+        linked = next((each for each in (path, *path.parents[:len(_key_of(namespace, key).split("/")) - 1]) if each.is_symlink()), None)
+        if linked:  # the platform's store follows no link: say which one, as a write does
+            raise store.StoreError("%s is a link, which the store does not read through: put the file or folder itself there",
+                                   linked, code=records_codes.FILE_REFUSED)
         data = PROJECT_LIST.read(_key_of(namespace, key))  # a FIFO, a folder or a file spark may not read: file_refused
         if data is None:
             return None
@@ -129,10 +130,11 @@ class FileStorage(Storage):
         return store.write_json(namespace, key, value)
 
     def _keys(self, namespace):
-        from spark.records.spark_store import PROJECT_LIST
-        folder = store.PLACES[namespace] + "/"
-        stems = (kept[len(folder):-len(".json")] for kept in PROJECT_LIST.keys(folder) if kept.endswith(".json"))
-        return sorted(stem for stem in stems if store.PLAIN.fullmatch(stem))
+        folder = store.place(namespace)  # its own folder only, as the platform's keys() would walk every folder under it
+        if folder.is_symlink():
+            return []  # the platform's store follows no link, so a linked folder holds no key
+        return sorted(found.stem for found in folder.glob("*.json")
+                      if store.PLAIN.fullmatch(found.stem) and not found.is_symlink() and found.is_file())
 
     def _where(self, namespace, key):
         return str(store.find_file(namespace, key))
