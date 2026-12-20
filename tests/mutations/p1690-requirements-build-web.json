@@ -8,14 +8,14 @@
  {
   "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1690 3: the slot is taken for any call, a read too (test_mcp_server, a preview and a dry run take no slot)",
-  "find": "not hints_of(effects)[\"readOnlyHint\"] and",
-  "replace": "True and"
+  "find": "        return self.shared.why_not(operation, given, effects, yes=True)",
+  "replace": "        return self.shared.why_not(operation, given, (\"writes\",), yes=True)"
  },
  {
   "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1690 4: the check reads the class's static effects, not the call's (test_mcp_server, a dry run takes no slot)",
-  "find": "not hints_of(effects)[\"readOnlyHint\"]",
-  "replace": "not hints_of(operation.effects)[\"readOnlyHint\"]"
+  "find": "        return self.shared.why_not(operation, given, effects, yes=True)",
+  "replace": "        return self.shared.why_not(operation, given, operation.effects, yes=True)"
  },
  {
   "file": "servers/mcp/spark_mcp/spark_calls.py",

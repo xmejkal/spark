@@ -11,6 +11,7 @@ passes `store.PLAIN`.
 
 import contextlib
 import json
+import os
 import threading
 
 from spark.records import records_codes
@@ -114,7 +115,8 @@ class FileStorage(Storage):
     def _read_text(self, namespace, key):
         from spark.records.spark_store import PROJECT_LIST  # spark_store imports store, which this module imports first
         path = store.find_file(namespace, key)
-        linked = next((each for each in (path, *path.parents[:len(_key_of(namespace, key).split("/")) - 1]) if each.is_symlink()), None)
+        # islink(), as is_symlink() raises in a folder that spark may not search, which read() refuses in its own words
+        linked = next((each for each in (path, *path.parents[:len(_key_of(namespace, key).split("/")) - 1]) if os.path.islink(each)), None)
         if linked:  # the platform's store follows no link: say which one, as a write does
             raise store.StoreError("%s is a link, which the store does not read through: put the file or folder itself there",
                                    linked, code=records_codes.FILE_REFUSED)

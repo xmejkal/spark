@@ -282,12 +282,6 @@
   "replace": "said"
  },
  {
-  "file": "scripts/spark/records/store.py",
-  "name": "a project is listed under the folder as it was spelled",
-  "find": "    folder = Path(folder).resolve()\n    named = find_listed_name(folder)",
-  "replace": "    folder = Path(folder)\n    named = find_listed_name(folder)"
- },
- {
   "file": "scripts/spark/design/needs.py",
   "name": "a reservation drops what other projects hold",
   "find": "        used_in = {who: n for who, n in (entry.get(\"used_in\") or {}).items() if who != name}",

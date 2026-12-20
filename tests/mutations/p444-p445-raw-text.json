@@ -1,9 +1,9 @@
 [
  {
-  "file": "scripts/spark/records/store.py",
+  "file": "scripts/spark/records/spark_store.py",
   "name": "the projects list path enters its sentence raw",
-  "find": "in each project\", path, broken, code=records_codes.RECORD_FILE_BROKEN)",
-  "replace": "in each project\" % (path, broken), code=records_codes.RECORD_FILE_BROKEN)"
+  "find": "template + \" — %s\", *values, fix or",
+  "replace": "template % values + \" — %s\", fix or"
  },
  {
   "file": "scripts/spark/records/tool_finder.py",

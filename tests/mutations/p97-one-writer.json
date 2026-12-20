@@ -2,8 +2,8 @@
  {
   "file": "scripts/spark/records/store.py",
   "name": "a write is made in place",
-  "find": "        part.replace(path)\n    except BaseException:",
-  "replace": "        path.write_text(text, encoding=\"utf-8\")\n    except BaseException:",
+  "find": "    return _write_whole(path, text, private)",
+  "replace": "    Path(path).write_text(text, encoding=\"utf-8\")\n    return True",
   "tier": "critical"
  },
  {
@@ -29,11 +29,5 @@
   "name": "a read waits for a writer too",
   "find": "            with store.locked() if WRITES in self.effects else contextlib.nullcontext():",
   "replace": "            with store.locked():"
- },
- {
-  "file": "scripts/spark/records/store.py",
-  "name": "every store shares one lock",
-  "find": "            held = take(folder)",
-  "replace": "            held = take(Path(tempfile.gettempdir()))"
  }
 ]

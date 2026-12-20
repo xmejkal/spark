@@ -1786,8 +1786,10 @@ class EverythingFoundIsKeptTest(unittest.TestCase):
         local = Path(tempfile.mkdtemp()) / "module.jpg"
         local.write_bytes(photo)
         home = self._home()
-        home.chmod(0o500)  # read-only: no sources folder can be made
-        self.addCleanup(home.chmod, 0o700)
+        sources = home / "sources"  # the store's lock is made in a home that can be written (store swap, slice 3), then the keep fails
+        sources.mkdir()
+        sources.chmod(0o500)  # read-only: no folder of the photo can be made
+        self.addCleanup(sources.chmod, 0o700)
         err = io.StringIO()
         with in_store(home), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
             code = parts.main(["--keep", str(local)])
@@ -3688,7 +3690,7 @@ class AWriterChangesOnlyTheNamedProjectTest(unittest.TestCase):
     def snapshot(self):
         """Every file of irrigation and of the store, with its bytes: what a refusal must leave as it was."""
         return {str(found): found.read_bytes() for folder in (self.irrigation, self.home) for found in sorted(folder.rglob("*"))
-                if found.is_file()}
+                if found.is_file() and found.name != ".store.lock"}  # the lock's file stays after a run (store swap, slice 3)
 
     def run_writer(self, argv):
         """(the envelope, the exit code, the URLs the network door was asked for) of one run, spark's library as it ships."""

@@ -50,7 +50,7 @@
  {
   "file": "screens/src/tool_screen.ts",
   "name": "P1809: a drawn refused move's words stay in the journey's findings too (tool_screen.test, a drawn ?dev preview that the place check refuses)",
-  "find": "findings: isRefusedMove(ran.structured) ? null : view.findings",
+  "find": "findings: this.d.isRefused?.(ran.structured) ? null : view.findings",
   "replace": "findings: view.findings"
  }
 ]

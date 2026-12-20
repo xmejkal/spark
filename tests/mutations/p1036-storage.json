@@ -33,8 +33,8 @@
   "find": "        return store.write_json(namespace, key, value)",
   "replace": "        return store.write_file(store.find_file(namespace, key), json.dumps(value, indent=2, ensure_ascii=False) + \"\\n\")"},
  {"file": "scripts/spark/records/storage.py", "name": "a-file-that-is-not-plain-is-a-key",
-  "find": "glob(\"*.json\") if store.PLAIN.fullmatch(found.stem))",
-  "replace": "glob(\"*.json\") if True)"},
+  "find": "if store.PLAIN.fullmatch(found.stem) and not found.is_symlink()",
+  "replace": "if not found.is_symlink()"},
  {"file": "scripts/spark/records/deploy_record_store.py", "name": "read-deploys-raises-on-an-unreadable-record",
   "find": "except store.StoreError:\n            return Deploys(outcomes.NOT_CHECKED, why=WHY_UNREADABLE)",
   "replace": "except KeyError:\n            return Deploys(outcomes.NOT_CHECKED, why=WHY_UNREADABLE)"},
@@ -51,12 +51,6 @@
   "find": "            except UnicodeDecodeError as not_text:",
   "replace": "            except KeyError as not_text:"},
  {"file": "scripts/spark/records/storage.py", "name": "a-broken-link-reads-as-nothing",
-  "find": " and not path.is_symlink():",
-  "replace": ":"},
- {"file": "scripts/spark/records/storage.py", "name": "an-unsearchable-folder-crashes",
-  "find": "        try:\n            if not path.exists() and not path.is_symlink():\n                return None\n",
-  "replace": "        if not path.exists() and not path.is_symlink():\n            return None\n        try:\n"},
- {"file": "scripts/spark/records/storage.py", "name": "a-fifo-is-read-and-waited-on",
-  "find": "            if not path.is_file():  # a folder, a broken link or a FIFO: a read of a FIFO would wait for a writer",
-  "replace": "            if False:  # a folder, a broken link or a FIFO: a read of a FIFO would wait for a writer"}
+  "find": "        if linked:",
+  "replace": "        if False:"}
 ]
