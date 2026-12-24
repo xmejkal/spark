@@ -80,7 +80,7 @@ Words for finding a tool ([P1264](https://github.com/xmejkal/spark/issues/1823))
 |---|---|---|
 | the running Python | the Python that runs spark. A Python tool whose module it holds is run with it | `sys.executable`, `tool_finder.locate` |
 | the PATH | the PATH that spark runs with, which is the person's shell's | `shutil.which` |
-| the tool's Python | the Python that holds a Python tool's module. It is the running Python first, else the one that the entry's `exe` on the PATH runs | `tool_python.ToolPython.python` |
+| the tool's Python | the Python that holds a Python tool's module. It is the running Python first, else the one that the entry's `exe` on the PATH runs | `tool_python.ToolPython.python`, the platform's `PythonHolder` (`spark.base.programs.python_holder`) |
 | `exe` | the executable that spark looks for on the PATH. Required for a `path` or `npm` entry, optional for a `python` one. An empty `exe` means no PATH lookup | `data/tools.json`, `KIND_NEEDS` |
 
 Words for a built circuit ([P1380](https://github.com/xmejkal/spark/issues/1984)), in `spark.design`.

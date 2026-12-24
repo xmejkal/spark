@@ -1,5 +1,5 @@
 {
-  "commit": "451f457e5fed7c2c28a1e48ba0cc07a5d6504fec",
+  "commit": "89ed51308613d299965da65e6069175f9ee03530",
   "held": {
     "scripts/spark/core/operation_help_table.py": "c12d5406345cd9eefc7673aaf219cdc61f09ea5d",
     "scripts/spark/base/memory/__init__.py": "c12d5406345cd9eefc7673aaf219cdc61f09ea5d",
@@ -8,6 +8,7 @@
   },
   "renames": {
     "platform_base.server.authenticator": "spark.base.server.authenticator",
+    "platform_base.programs": "spark.base.programs",
     "platform_base.core": "spark.core",
     "platform_base.server": "spark_mcp",
     "platform_base.memory": "spark.base.memory",
@@ -25,7 +26,8 @@
     "scripts/spark/base/memory": "platform_base/memory",
     "scripts/spark/base/checks": "platform_base/checks",
     "screens": "screens",
-    "scripts/spark/base/server": "platform_base/server"
+    "scripts/spark/base/server": "platform_base/server",
+    "scripts/spark/base/programs": "platform_base/programs"
   },
   "files": {
     "scripts/spark/core/__init__.py": "aade78ae7613f27de95c847beb7649ed567f66ecfc67a20ff39f4ad48d5b0558",
@@ -95,6 +97,14 @@
     "screens/src/web_bridge.ts": "54fe45be6d894b74fe39f742fcadade46c683d7fb7f9921b9d168d7bdfe108c8",
     "screens/src/board_view.ts": "bcddb49cd1134fefeb2a1a3b3ad0e0a225d4083d229df57183702f6aeffa889c",
     "servers/mcp/spark_mcp/policy.py": "005cb58c1e21e77270e5cf34ca025cb80646c8116c1da092bb3578e5c521c428",
-    "servers/mcp/spark_mcp/online_job.py": "a58bc55ee5725d3483dc701b5d4fb4f1c95352517ced217824615f528c02910e"
+    "servers/mcp/spark_mcp/online_job.py": "a58bc55ee5725d3483dc701b5d4fb4f1c95352517ced217824615f528c02910e",
+    "scripts/spark/base/programs/__init__.py": "07382b97c420eaf2782b1d0c1975c25f69e283e3252400bde79b1652f1f7f6c6",
+    "scripts/spark/base/programs/program_codes.py": "3632a02257e882a19fc471bc0c884e0ffb3409959f935f7a0e6a3da39bd07f38",
+    "scripts/spark/base/programs/program_errors.py": "3e7619c41edaf8d4a9dcbfe0f76252a91515770ee3242f62ccc7d1960a33bca1",
+    "scripts/spark/base/programs/program_install.py": "fd5fbfc53048ca1a1e8064d14dd5a2dadd105462e223b16305c1161bd76bb0ec",
+    "scripts/spark/base/programs/program_list.py": "ff619c51a67e23c6eb113aa10e6f1894cdf37f30633e9132a994bcc934ef6594",
+    "scripts/spark/base/programs/python_holder.py": "214cc75cf09cd229a1ba6495315bb10b850f91ad8a146ae5b095c71615ea9408",
+    "scripts/spark/base/programs/release_numbers.py": "ead8d7de4cdc852c1b25c458b40f75b112aaf93d030b1434003c2583dada1a3b",
+    "scripts/spark/base/programs/setup_picture.py": "679a19fe4b08a700ae6c1eb0d7a2daff1106fe1f0bebf3032add8bc57f365028"
   }
 }

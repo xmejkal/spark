@@ -437,7 +437,9 @@ CAUGHT_FIXES = {("research/research_source.py", "DfrobotWikiSource._problem",
                  "records_codes.DOCUMENT_TOO_LARGE.fix if error.code == records_codes.DOCUMENT_TOO_LARGE else cls.RETRY_FIX")}  # P1817: a file over the cap keeps its code's fix
 #: P853: the errors that take a code, by class name; a subclass the area defines, at any depth, takes one too.
 #: P935 PR 4b: DesignError is design's error, which checks raises too (check.py), as StoreError is the records'.
-CODED_ERRORS = {"SparkError", "CodedMessageError", "StoreError", "DesignError"}
+#: ToolError and ToolMissingError are names of the platform copy's ProgramError and ProgramMissingError, which the scan cannot see
+#: defined, so they are named here as the records' `ToolError` classes were when tool_finder.py defined them.
+CODED_ERRORS = {"SparkError", "CodedMessageError", "StoreError", "DesignError", "ToolError", "ToolMissingError"}
 #: P935 PR 4b: the forms that take their code by position, by name, with the code's place among the arguments (a `code=`
 #: keyword counts too): the core's Refusal, the errors of design and checks that are no CodedMessageError, compare_design's helper.
 CODE_AT = {"Refusal": 1, "ImpossibleError": 1, "RefusedInputError": 2, "NotBuiltError": 1, "CouldNotKeepError": 1, "PackageError": 1, "could_not_run": 1}

@@ -103,45 +103,45 @@
   "replace": "\" \" + hint if hint else \"\""
  },
  {
-  "file": "scripts/spark/records/tool_finder.py",
+  "file": "scripts/spark/base/programs/program_list.py",
   "name": "find no longer refuses a tool below its oldest version",
-  "find": "    here = versions.too_old(entry)",
+  "find": "    here = self.holders.too_old(entry)",
   "replace": "    here = None"
  },
  {
-  "file": "scripts/spark/records/versions.py",
+  "file": "scripts/spark/base/programs/release_numbers.py",
   "name": "the floor compare is flipped, so a newer release is refused",
   "find": "release_tuple(here) < release_tuple(oldest)",
   "replace": "release_tuple(here) > release_tuple(oldest)"
  },
  {
-  "file": "scripts/spark/records/versions.py",
+  "file": "scripts/spark/base/programs/release_numbers.py",
   "name": "a part with letters after its digits goes on to the next part",
   "find": "        if digits != part:\n            break\n",
   "replace": ""
  },
  {
-  "file": "scripts/spark/records/versions.py",
+  "file": "scripts/spark/base/programs/release_numbers.py",
   "name": "trailing zeros stay, so 5.0 is newer than 5",
   "find": "    while parts and parts[-1] == 0:\n        parts.pop()\n",
   "replace": ""
  },
  {
-  "file": "scripts/spark/records/setup_report.py",
+  "file": "scripts/spark/base/programs/setup_picture.py",
   "name": "to_install leaves out a tool below its floor",
-  "find": " or versions.too_old(want):",
+  "find": " or programs.holders.too_old(want):",
   "replace": ":"
  },
  {
-  "file": "scripts/spark/records/tool_finder.py",
+  "file": "scripts/spark/base/programs/program_install.py",
   "name": "--pin writes a version below the floor",
-  "find": "    if field == \"version\" and oldest and (versions.release_tuple(value) is None or versions.is_older(value, oldest)):",
+  "find": "    if field == \"version\" and oldest and (release_tuple(value) is None or is_older(value, oldest)):",
   "replace": "    if False:"
  },
  {
-  "file": "scripts/spark/records/tool_finder.py",
+  "file": "scripts/spark/base/programs/program_install.py",
   "name": "--pin writes a version with no digits",
-  "find": "(versions.release_tuple(value) is None or versions.is_older(value, oldest))",
-  "replace": "versions.is_older(value, oldest)"
+  "find": "(release_tuple(value) is None or is_older(value, oldest))",
+  "replace": "is_older(value, oldest)"
  }
 ]

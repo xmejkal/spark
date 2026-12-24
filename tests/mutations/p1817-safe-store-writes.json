@@ -48,15 +48,15 @@
   "replace": "fetch=lambda url: None"
  },
  {
-  "file": "scripts/spark/records/tool_finder.py",
+  "file": "scripts/spark/base/programs/program_install.py",
   "name": "P1817: a tool choice is written without the store's lock (test_store: a tool choice waits)",
-  "find": "    with store.locked_for(where):  # P1817",
-  "replace": "    if True:  # P1817"
+  "find": "    with self.locked_for(where):",
+  "replace": "    if True:"
  },
  {
-  "file": "scripts/spark/records/tool_finder.py",
+  "file": "scripts/spark/base/programs/program_install.py",
   "name": "P1817: a tool choice is written in place (test_tools: a reader sees the old choice whole)",
-  "find": "store.write_file(where, json.dumps(",
+  "find": "write_file(where, json.dumps(",
   "replace": "where.write_text(json.dumps("
  },
  {

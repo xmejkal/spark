@@ -3,7 +3,7 @@
 Some files here are copies from platform-base: `scripts/spark/core`, `scripts/spark/base` (the architecture checker in `scripts/spark/base/checks`, which `tools/measure.py` runs; the flow rules that
 `tools/board.py` calls: an item's age in days, the seven-day mark and the pull; and in `scripts/spark/base/memory` the
 feedback notes and the store's mask of a run's paths, which `scripts/spark/records/spark_store.py` binds to spark's store; and in
-`scripts/spark/base/server` the sign-in check of a request, which the copied store and spark's MCP server both read), and the files of `servers/mcp/spark_mcp` and
+`scripts/spark/base/server` the sign-in check of a request, which the copied store and spark's MCP server both read; and in `scripts/spark/base/programs` the list of the outside programs an app depends on: its finding, its checking and its installing, which `scripts/spark/records/tool_finder.py`, `tool_python.py`, `versions.py` and `setup_report.py` bind to spark's words, codes and paths), and the files of `servers/mcp/spark_mcp` and
 `screens/src` that [`tools/platform_copy.json`](../../tools/platform_copy.json) names, with the platform commit and each
 file's sha256. Spark is never pip-installed and a plugin install copies the repository, so they are committed.
 [`tools/platform_copy.py`](../../tools/platform_copy.py) alone writes them, and renames `platform_base.core` to
