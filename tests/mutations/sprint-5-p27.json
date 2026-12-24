@@ -2,8 +2,8 @@
  {
   "file": "scripts/spark/design/pin_assigner.py",
   "name": "a named pin's needs go unchecked again (C4)",
-  "find": "        cannot = needs - capability_of(board, gpio)\n        if cannot:",
-  "replace": "        cannot = needs - capability_of(board, gpio)\n        if False:"
+  "find": "        cannot = set(signal.get(\"needs\", [])) - capability_of(self.board, gpio)\n        if cannot:",
+  "replace": "        cannot = set(signal.get(\"needs\", [])) - capability_of(self.board, gpio)\n        if False:"
  },
  {
   "file": "scripts/spark/design/pin_assigner.py",
