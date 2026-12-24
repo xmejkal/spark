@@ -20,8 +20,8 @@
  {
   "file": "tests/test_json_contracts.py",
   "name": "DesignError is no coded error of the checks' scan",
-  "find": "\"StoreError\", \"DesignError\"}",
-  "replace": "\"StoreError\"}"
+  "find": "\"StoreError\", \"DesignError\", \"ToolError\"",
+  "replace": "\"StoreError\", \"ToolError\""
  },
  {
   "file": "tests/test_json_contracts.py",
