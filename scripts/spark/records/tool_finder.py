@@ -556,13 +556,17 @@ def entry_problem(entry):
         lacking.append("mcp.command")
     if lacking:
         return "no way to find it — a %s entry needs %s" % (kind, ", ".join(lacking))
-    files = [entry["file"]] if kind == "download" else []
+    files, urls = ([entry["file"]], [entry["url"]]) if kind == "download" else ([], [])
     fetch = entry.get("fetch")
     if fetch is not None:
         if not isinstance(fetch, dict) or not fetch.get("file") or not isinstance(fetch.get("platforms"), dict) \
                 or not all(isinstance(b, dict) and b.get("url") and b.get("sha256") for b in fetch["platforms"].values()):
             return "its fetch block needs a file and, per platform, a url and a sha256"
         files.append(fetch["file"])
+        urls += [build["url"] for build in fetch["platforms"].values()]
+    for url in urls:  # a project's own file writes it, and the download command would read a word with a leading dash as an option
+        if not isinstance(url, str) or not url.startswith(("https://", "file://")):  # file://: a build of the person's own
+            return "%r must be an address that starts with https:// or file://" % (url,)
     for file in files:
         if not isinstance(file, str) or Path(file).name != file or file in (".", ".."):
             return "%r must be a plain file name — spark keeps every download in %s" % (file, DOWNLOADS)

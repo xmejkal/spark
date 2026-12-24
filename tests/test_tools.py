@@ -849,6 +849,17 @@ class TheFinalReviewOfP82Test(unittest.TestCase):
             with self.assertRaises(tool_finder.ToolError, msg=entry):
                 tool_finder.find("odd", None, layer({"odd": entry}))
 
+    def test_a_download_from_no_https_or_file_address_is_refused_before_anything_is_planned(self):
+        """A project's own file names the address, and the download command would read a word that starts with a dash as an option."""
+        for url in ("-o", "http://example.org/mp.bin", "ftp://example.org/mp.bin", 7):
+            one = {"kind": "download", "file": "mp.bin", "url": url, "sha256": "00"}
+            built = {"kind": "path", "exe": "sim", "fetch": {"file": "sim", "platforms": {"macos-arm64": {"url": url, "sha256": "00"}}}}
+            for entry in (one, built):
+                with self.subTest(url=url, kind=entry["kind"]):
+                    step, = tool_finder.plan(["odd"], None, layer({"odd": entry}))
+                    self.assertEqual((step["argv"], step["fetch"]), (None, None))
+                    self.assertIn("must be an address that starts with https:// or file://", step["problem"])
+
     def test_a_needs_loop_an_unknown_placeholder_and_roles_that_are_not_an_object_are_sentences(self):
         loop = layer({"a": {"kind": "path", "exe": "a", "needs": ["b"]}, "b": {"kind": "path", "exe": "b", "needs": ["a"]}})
         with self.assertRaises(tool_finder.ToolError) as looped:
