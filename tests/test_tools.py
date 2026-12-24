@@ -860,6 +860,23 @@ class TheFinalReviewOfP82Test(unittest.TestCase):
                     self.assertEqual((step["argv"], step["fetch"]), (None, None))
                     self.assertIn("must be an address that starts with https:// or file://", step["problem"])
 
+    def test_a_program_named_by_a_path_from_the_current_folder_is_refused_and_never_started(self):
+        """A look for a Python tool starts the Python beside its `exe`, so a project must not name one of its own folder."""
+        folder, here = Path(tempfile.mkdtemp()), os.getcwd()
+        (folder / "bin").mkdir()
+        for name, text in (("tool", "#!/bin/sh\n"), ("python3", "#!/bin/sh\ntouch '%s'\n" % (folder / "started"))):
+            (folder / "bin" / name).write_text(text)
+            (folder / "bin" / name).chmod(0o755)
+        self.addCleanup(os.chdir, here)
+        os.chdir(str(folder))
+        for exe in ("bin/tool", "./bin/tool", 7):
+            with self.subTest(exe=exe):
+                step, = tool_finder.plan(["odd"], None, layer({"odd": {"kind": "python", "exe": exe, "module": "p2215_no_module"}}))
+                self.assertIsNone(step["argv"])
+                self.assertIn("must be a program's name or a whole path", step["problem"])
+        self.assertFalse((folder / "started").exists())
+        self.assertIsNone(tool_finder.entry_problem({"exe": "/opt/sim/bin/sim"}))
+
     def test_a_needs_loop_an_unknown_placeholder_and_roles_that_are_not_an_object_are_sentences(self):
         loop = layer({"a": {"kind": "path", "exe": "a", "needs": ["b"]}, "b": {"kind": "path", "exe": "b", "needs": ["a"]}})
         with self.assertRaises(tool_finder.ToolError) as looped:
