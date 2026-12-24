@@ -8,6 +8,7 @@ from __future__ import annotations  # `str | None` on Python 3.9
 
 import contextvars
 import hmac
+import os
 import time
 from dataclasses import dataclass
 
@@ -46,6 +47,33 @@ _caller = contextvars.ContextVar("platform_base_caller", default=None)
 def current_caller():
     """The `Caller` of the request being served over HTTP, or None outside one (stdio, a test, a lifespan)."""
     return _caller.get()
+
+
+#: The sign-in subjects (OAuth `sub`) of the owner, comma-separated, who count as the owner over HTTP too.
+OWNER_SUBJECTS = "PLATFORM_PLAN_OWNERS"
+
+
+def for_the_owner(caller=None):
+    """True when the work may run as the owner: no caller over HTTP (the command line, stdio, a test), the owner's bearer
+    token (the `OWNER` object itself, never a caller that only holds the same values), or an OAuth subject that
+    PLATFORM_PLAN_OWNERS names. `caller` defaults to `current_caller()`. Call it in the
+    request before work leaves it: a subprocess, a `threading.Thread` or `run_in_executor` has no caller, so it passes there."""
+    caller = current_caller() if caller is None else caller
+    return caller is None or caller is OWNER or caller.subject in owner_subjects()  # `is`: a token's claims never make the owner
+
+
+def no_owner(environ=None):
+    """The sentence that refuses an OAuth start while PLATFORM_PLAN_OWNERS names no one, or None: `/mcp` would refuse everyone."""
+    if owner_subjects(environ):
+        return None
+    return ("%s names no owner, so /mcp would refuse everyone: set it to your sign-in subject (with WorkOS, your user ID, "
+            "user_...)" % OWNER_SUBJECTS)
+
+
+def owner_subjects(environ=None):
+    """The sign-in subjects that PLATFORM_PLAN_OWNERS names in `environ` (default `os.environ`), as a set."""
+    value = (os.environ if environ is None else environ).get(OWNER_SUBJECTS, "")
+    return {name.strip() for name in value.split(",") if name.strip()}
 
 
 async def serve_as(caller, app, scope, receive, send):

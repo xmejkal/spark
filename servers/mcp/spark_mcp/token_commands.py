@@ -3,7 +3,7 @@ The token is shown only to a terminal, never to an agent's transcript, and only 
 
 import secrets
 
-from spark_mcp.authenticator import CACHE_SECONDS
+from spark.base.server.authenticator import CACHE_SECONDS
 from spark_mcp.token_store import is_token, run_command
 
 FOLLOWS = "Note: a running server follows within about %d seconds." % CACHE_SECONDS

@@ -1,5 +1,6 @@
 """`add-feedback`, `list-feedback`, `close-feedback`: the person's words to the app's team, each a note in the store
-(`<store>/feedback/<id>/feedback.json`, and `picture.png` when one was kept), with the app's version and commit and, from a
+under the key `feedback/<id>/feedback.json`, and `feedback/<id>/picture.png` when one was kept, through the store's
+`read`, `write`, `keys` and `locked` only, so any store of the store port keeps them. Each note has the app's version and commit and, from a
 screen, its picture, its marks and what it showed. Moved from spark's `scripts/spark/feedback` at its commit 75146d815."""
 
 import base64
@@ -8,9 +9,6 @@ import dataclasses
 import datetime
 import hashlib
 import json
-import os
-import shutil
-import tempfile
 from pathlib import Path
 from typing import Optional
 
@@ -22,6 +20,7 @@ from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
 from spark.core.result import Finding, NextStep, OperationResult
 from spark.core.spark_version import CheckoutCommit
 from spark.core.text_guards import printable
+from spark.base.memory.projects import owner_only
 from spark.base.memory.store import PLAIN
 
 FEEDBACK_EXISTS = Code("feedback_exists", "a note with that id is kept already: the same words and capture were saved twice in one "
@@ -64,7 +63,7 @@ SHOWN_WORDS = 70
 class FeedbackNote:
     """Value: one note as `feedback.json` keeps it. `made` carries its zone; `app` the app's name, version and commit
     (each null when unknown); `project` the folder the person was in; `picture` the kept file's name or None; `marks` and
-    `state` a screen's capture; `closed` None, or `{made, says, link}`."""
+    `state` a screen's capture; `closed` None, or `{made, says, link}`. A key of a newer writer is kept in `more` and written back."""
 
     id: str
     made: str
@@ -76,10 +75,13 @@ class FeedbackNote:
     state: Optional[dict] = None
     closed: Optional[dict] = None
     schema: int = SCHEMA
+    #: The keys that this reader does not know (a newer writer's), kept so that a close writes them back.
+    more: dict = dataclasses.field(default_factory=dict)
 
     def as_json(self):
-        """The note as the file's JSON object."""
-        return dict(dataclasses.asdict(self), marks=list(self.marks))
+        """The note as the file's JSON object, with the keys that this reader does not know as they were read."""
+        said = dict(dataclasses.asdict(self), marks=list(self.marks))
+        return dict(said.pop("more"), **said)
 
     def as_kept(self, key=APP_KEY):
         """The note as the file's JSON object, with `key` in the place of `app`."""
@@ -93,9 +95,13 @@ class FeedbackNote:
                 or not isinstance(said.get("text"), str) or not zone_time.with_zone(said.get("made")):
             raise ValueError("no feedback note of schema %d with its id, words and time" % SCHEMA)
         said = dict(said, marks=tuple(said.get("marks") or ()))
-        if key in said and APP_KEY not in said:
+        if key != APP_KEY and key in said:
+            if APP_KEY in said:
+                raise ValueError("a feedback note names its app once, not as %s and as %s" % (APP_KEY, key))
             said[APP_KEY] = said.pop(key)
-        return cls(**said)
+        known = {field.name for field in dataclasses.fields(cls)} - {"more"}
+        return cls(**{name: value for name, value in said.items() if name in known},
+                   more={name: value for name, value in said.items() if name not in known})
 
 
 def text_of_file(said):
@@ -180,25 +186,33 @@ def picture_problem(data):
     return None
 
 
-def note_folder(store, given):
-    """The folder of the note `given`; an id that could leave the place never names a path."""
+def key_of(given, name=NOTE_FILE):
+    """The key of the file `name` of the note `given`; an id that could leave the place never names a key."""
     if not isinstance(given, str) or not PLAIN.fullmatch(given):
         raise SparkError("%r is not a feedback note's id", given, code=BAD_ARGUMENT_ID)
-    return store.home / PLACE / given
+    return "%s/%s/%s" % (PLACE, given, name)
+
+
+def shown(store, key):
+    """Where `key` is, for the answer: its file in a store of files (the folder store's `path`), else the key itself."""
+    return str(store.path(key)) if hasattr(store, "path") else key
 
 
 def read_said(store, given):
-    """The JSON object of the kept note `given`: a SparkError `feedback_unknown` for none, an OSError or ValueError for a
-    file that cannot be read."""
-    folder = note_folder(store, given)
-    if not folder.is_dir():
+    """The JSON object of the kept note `given`: a SparkError `feedback_unknown` for none, a SparkError, an OSError or a
+    ValueError for a file that cannot be read."""
+    kept = store.read(key_of(given))
+    if kept is None:
         raise SparkError("no feedback note %s", given, code=FEEDBACK_UNKNOWN)
-    return json.loads((folder / NOTE_FILE).read_text(encoding="utf-8"))
+    try:
+        return json.loads(kept.decode("utf-8"))
+    except RecursionError:
+        raise ValueError("the note is nested too deeply to be read") from None
 
 
 def read_note(store, given, key=OLD_APP_KEY):
-    """The kept note `given`, kept with `key` or `app`: a SparkError `feedback_unknown` for none, an OSError, ValueError or
-    TypeError for a broken one."""
+    """The kept note `given`, kept with `key` or `app`: a SparkError `feedback_unknown` for none, a SparkError, an OSError,
+    ValueError or TypeError for a broken one."""
     return FeedbackNote.from_json(read_said(store, given), key)
 
 
@@ -232,6 +246,9 @@ class AddFeedback(_FeedbackOperation):
 
     name = "add-feedback"
     summary = "Keep your words to the team as a feedback note, with a picture if you give one."
+    details = ("Give the words as they are: what you saw and what you expected. A picture or a screen's capture may "
+               "go with them. The note stays private in your own store until the team brings it in.")
+    then = ("list-feedback",)
     arguments = (Argument(("text",), "text", str, "the note's words: what you saw, what you expected, 1 to %d characters" % TEXT_MAX,
                           metavar="TEXT", required=True),
                  COMMON_ARGUMENTS["project"]._replace(help="the project folder you were in, kept as a fact of the note (default: here)"),
@@ -258,23 +275,20 @@ class AddFeedback(_FeedbackOperation):
         note = FeedbackNote(note_id(moment, words, screen, kept), zone_time.stamp(moment), words,
                             {"name": self.store.app, "version": self.store.version, "commit": commit}, str(Path(project).resolve()),
                             PICTURE_FILE if kept is not None else None, screen.marks, screen.state)
-        place = self.store.folder(PLACE)
-        made = Path(tempfile.mkdtemp(dir=place, prefix="."))  # made whole under a name no list reads, then renamed
+        key = key_of(note.id)
+        if self.store.read(key) is not None:  # a note kept already is refused before its picture is touched
+            raise SparkError("a note %s is kept already", note.id, code=FEEDBACK_EXISTS, status=PROBLEMS)
+        if kept is not None:  # the picture first, so a note is never kept without it
+            self.store.write(key_of(note.id, PICTURE_FILE), kept)
         try:
-            self.store.write_own(made / NOTE_FILE, text_of_file(note.as_kept(self.note_key)))
-            if kept is not None:
-                self.store.write_own(made / PICTURE_FILE, kept)
-            try:
-                os.rename(made, place / note.id)
-            except OSError:
-                if not (place / note.id).exists():
-                    raise
-                raise SparkError("a note %s is kept already", note.id, code=FEEDBACK_EXISTS, status=PROBLEMS) from None
-        finally:
-            shutil.rmtree(made, ignore_errors=True)
+            self.store.write(key, text_of_file(note.as_kept(self.note_key)), was=None)
+        except SparkError as refused:  # the same note in the same instant, from another writer
+            if refused.code != "store_changed":
+                raise
+            raise SparkError("a note %s is kept already", note.id, code=FEEDBACK_EXISTS, status=PROBLEMS) from None
         findings = [Finding.of(PROBLEMS, "picture", PICTURE_NOT_KEPT, why)] if why else []
         lines = ["kept feedback note %s%s" % (note.id, " with its picture" if kept is not None else "")]
-        return OperationResult({"id": note.id, "made": note.made, "where": str(place / note.id), "picture": kept is not None},
+        return OperationResult({"id": note.id, "made": note.made, "where": shown(self.store, key.rpartition("/")[0]), "picture": kept is not None},
                                findings, next=[NextStep("list-feedback", [], "list the open feedback notes", (READS,), False)], lines=lines)
 
 
@@ -283,6 +297,9 @@ class ListFeedback(_FeedbackOperation):
 
     name = "list-feedback"
     summary = "List the feedback notes kept in your store, the open ones by default, newest first."
+    details = ("With no option it lists the open notes. --all adds the closed ones, --since keeps the newer ones, "
+               "and --id shows one note. Only the app's owner sees them.")
+    then = ("close-feedback",)
     arguments = (Argument(("--all",), "all_notes", bool, "list the closed notes too, after the open ones"),
                  Argument(("--since",), "since", str, "only the notes made on this day or later, as 2026-12-14", metavar="DATE"),
                  Argument(("--id",), "note_id", str, "only the note of this id, open or closed; the other choices do not apply", metavar="ID"),
@@ -291,30 +308,38 @@ class ListFeedback(_FeedbackOperation):
     data_keys = ("feedback",)
 
     def run(self, *, outside, all_notes=False, since=None, note_id=None):
+        refused = owner_only(self.name)  # the notes and their project folders are the owner's
+        if refused:
+            return refused
         try:
             after = datetime.date.fromisoformat(since) if since is not None else None
         except (TypeError, ValueError):
             raise SparkError("the day takes a date, not %r", since, code=BAD_ARGUMENT_SINCE) from None
-        place = self.store.home / PLACE
-        if note_id is not None:
-            ids = [note_folder(self.store, note_id).name]
-        else:
-            ids = sorted((found.name for found in place.glob("*")
-                         if found.is_dir() and PLAIN.fullmatch(found.name)), reverse=True)
-        notes, findings = [], []
+        ids = [key_of(note_id).split("/")[1]] if note_id is not None else kept_ids(self.store)
+        notes, pictures, findings = [], {}, []
         for each in ids:
             try:
-                notes.append(read_note(self.store, each, self.old_key()))
-            except (OSError, ValueError, TypeError) as broken:
+                note = read_note(self.store, each, self.old_key())
+                pictures[each] = shown(self.store, key_of(each, note.picture)) if note.picture else None
+                notes.append(note)
+            except (SparkError, OSError, ValueError, TypeError) as broken:
+                if getattr(broken, "code", None) == FEEDBACK_UNKNOWN:  # an --id that the store does not keep
+                    raise
                 findings.append(Finding.of(COULD_NOT_RUN, each, FEEDBACK_UNREADABLE,
                                            "the note %s cannot be read: %s" % (each, printable(broken))))
         if note_id is None:
             notes = [note for note in notes if all_notes or not note.closed]
             notes = [note for note in notes if after is None or zone_time.parsed(note.made).date() >= after]
         notes.sort(key=lambda note: note.closed is not None)  # stable: open first, each part newest first
-        listed = [dict(note.as_kept(self.note_key), picture=str(place / note.id / note.picture) if note.picture else None,
-                       project_name=project_name(note)) for note in notes]
+        listed = [dict(note.as_kept(self.note_key), picture=pictures[note.id], project_name=project_name(note)) for note in notes]
         return OperationResult({"feedback": listed}, findings, lines=[_row(note) for note in notes] or [NONE_LINE])
+
+
+def kept_ids(store):
+    """The ids of the notes that `store` keeps, newest first: each `feedback/<id>/feedback.json`."""
+    found = (key.split("/") for key in store.keys(PLACE + "/"))
+    return sorted({parts[1] for parts in found if len(parts) == 3 and parts[2] == NOTE_FILE and PLAIN.fullmatch(parts[1])},
+                  reverse=True)
 
 
 def _row(note):
@@ -328,6 +353,8 @@ class CloseFeedback(_FeedbackOperation):
 
     name = "close-feedback"
     summary = "Close a feedback note with what the team did about it."
+    details = ("Name the note by the id that list-feedback shows, and say in --says what was done; --link points to "
+               "it, such as a pull request. The note is kept, marked closed.")
     arguments = (Argument(("note_id",), "note_id", str, "the note's id, as the list shows it", metavar="ID", required=True),
                  Argument(("--says",), "says", str, "what the team did about the note, in free words", metavar="WORDS", required=True),
                  Argument(("--link",), "link", str, "a link to what the team did", metavar="URL"),
@@ -336,8 +363,11 @@ class CloseFeedback(_FeedbackOperation):
     data_keys = ("id", "closed")
 
     def run(self, *, outside, note_id, says, link=None):
+        refused = owner_only(self.name)  # the notes and their project folders are the owner's
+        if refused:
+            return refused
         closed = {"made": zone_time.stamp(outside.clock.now()), "says": says, "link": link}
-        note_folder(self.store, note_id)  # a bad id is refused before the store is made
+        key = key_of(note_id)  # a bad id is refused before the store is made
         with self.store.locked():
             try:
                 said = read_said(self.store, note_id)
@@ -348,5 +378,5 @@ class CloseFeedback(_FeedbackOperation):
                 raise SparkError("the note %s is closed already", note_id, code=FEEDBACK_CLOSED, status=PROBLEMS)
             note = dataclasses.replace(note, closed=closed)
             # only `closed` changes: a note an older app kept stays one that it reads
-            self.store.write_own(note_folder(self.store, note_id) / NOTE_FILE, text_of_file(dict(said, closed=closed)))
+            self.store.write(key, text_of_file(dict(said, closed=closed)))
         return OperationResult({"id": note.id, "closed": note.closed}, lines=["closed feedback note %s: %s" % (note.id, printable(says))])

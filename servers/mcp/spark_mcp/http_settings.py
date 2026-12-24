@@ -7,6 +7,8 @@ import secrets
 
 #: The names of this machine that a server binds to with no proxy in front.
 LOOPBACK = ("127.0.0.1", "localhost", "::1")
+#: Every IPv4 address of the machine, never `::`: only behind OAuth sign-in, on a host whose proxy ends TLS (`command.bind_of`).
+ALL = "0.0.0.0"
 #: The SDK's own loopback list, which `allowed_hosts` extends. A tunnel adds its host and no Origin: claude.ai sends none.
 LOOPBACK_HOSTS = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
 LOOPBACK_ORIGINS = ["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"]

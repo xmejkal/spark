@@ -326,6 +326,10 @@ class PlantedBreachesTest(unittest.TestCase):
         self.assertEqual(found, {"U4:scripts/spark/a/helper.py:imports-do_it": 1, "U4:scripts/spark/a/lazy.py:imports-do_it": 1})
         self.assertEqual({d.kind for d in measure.compare(found, {}, "U4")}, {measure.NEW})
 
+    def test_u5_the_server_reads_the_platform_s_copied_server_parts_and_no_other_part_of_the_base(self):
+        root = planted({"servers/mcp/spark_mcp/one.py": "from spark.base.server.authenticator import BearerToken\nfrom spark.base.memory import feedback\n"})
+        self.assertEqual([key for key in measure.breaches(root) if key.startswith("U5:")], ["U5:servers/mcp/spark_mcp/one.py:imports-base.memory"])
+
     def test_v1_a_call_of_a_value_message_error_or_a_subclass_with_a_template_that_is_no_constant(self):
         root = planted({"scripts/raises.py": (
                             'class ValueMessageError(Exception):\n    """Error: x."""\n\n\n'

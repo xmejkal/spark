@@ -18,10 +18,13 @@ YES_TO_KEY = "yes_to"
 class WebRunPolicy(RunPolicy):
     """Strategy: the page's rules on `project`. `fills` names the arguments that hold the project (`project`, or an
     app's own such as `product`): the server fills them and lists none. `read_effects` are the effects that a run may
-    have and still be a read; an app whose reads run another program adds RUNS, or overrides `is_read`."""
+    have and still be a read; an app whose reads run another program adds RUNS, or overrides `is_read`. `record(line)` is told of each
+    call through `Tools`, a refused one too: its `op`, `status`, the `codes` of its findings and how its yes `came` ("card", "question"
+    or None), and no value of the call."""
 
-    def __init__(self, project, fills=("project",), read_effects=(READS,), privacy_for=None):
+    def __init__(self, project, fills=("project",), read_effects=(READS,), privacy_for=None, record=None):
         super().__init__(privacy_for=privacy_for)
+        self.record = record
         self.project = Path(project).resolve()
         if not self.project.is_dir() or Path.home().resolve().is_relative_to(self.project):
             raise ValueError("%s is no one project's folder: it must be a folder, and neither the home folder nor above it" % self.project)

@@ -3,7 +3,8 @@
 
 spark is never pip-installed and a plugin install copies the repository, so what spark takes from platform-base is committed here
 as a copy. Only this tool writes it: `tests/test_platform_copy.py` refuses a hand edit. To change such a file, change it in
-platform-base, then run `python3 tools/platform_copy.py --commit <new commit>`.
+platform-base, then run `python3 tools/platform_copy.py --commit <new commit>`. The manifest's `held` keeps a file at an older
+commit of its own, while the newer one needs a platform file that may not be public yet.
 """
 import argparse
 import hashlib
@@ -26,7 +27,7 @@ def manifest_of(root):
 
 
 def copy(source, root=ROOT, commit=None):
-    """Write each file of the manifest from `source` at the commit, with the manifest's renames. Returns the files that changed."""
+    """Write each file of the manifest from `source` at the commit, or at its own in `held`, with the manifest's renames. Returns the files that changed."""
     manifest = manifest_of(root)
     # the hash is stored, never `main` or `HEAD`, which a later run would read as a newer platform
     manifest["commit"] = subprocess.run(["git", "-C", str(source), "rev-parse", "--verify", "%s^{commit}" % (commit or manifest["commit"])],
@@ -34,7 +35,8 @@ def copy(source, root=ROOT, commit=None):
     wrote = {}
     for name in manifest["files"]:
         folder, _, file = name.rpartition("/")
-        data = subprocess.run(["git", "-C", str(source), "show", "%s:%s/%s" % (manifest["commit"], manifest["folders"][folder], file)],
+        at = manifest.get("held", {}).get(name, manifest["commit"])
+        data = subprocess.run(["git", "-C", str(source), "show", "%s:%s/%s" % (at, manifest["folders"][folder], file)],
                               check=True, capture_output=True).stdout
         for old, new in manifest["renames"].items():
             data = data.replace(old.encode(), new.encode())

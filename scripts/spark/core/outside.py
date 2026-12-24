@@ -10,6 +10,7 @@ import re
 import subprocess
 from collections import namedtuple
 
+from spark.core import place
 from spark.core.clock import SystemClock
 from spark.core.codes import UNDECLARED_EFFECT
 from spark.core.errors import SparkError
@@ -55,6 +56,8 @@ CHILD_VARIABLES = re.compile(
     r"|TMPDIR"  # where `tempfile` makes a child's folders
     r"|TZ"  # the zone a child's times are read in
     r"|PYTHONPATH"  # where a Python tool started as `python -m` finds its modules; an `-I` child ignores it
+    # whether this machine is the owner's (`place.here`), and what says it is not: a child must not take a host for a Mac
+    r"|" + "|".join((place.PLACE,) + place.HOST_MARKERS)
 )
 #: The setting that holds more variable names for every child, exact names separated by spaces: a person behind a proxy
 #: lists `HTTPS_PROXY` there. Default: none. Layer: the person's environment only, never a project file.
