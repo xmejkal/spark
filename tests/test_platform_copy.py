@@ -36,10 +36,10 @@ class TheCopyTest(unittest.TestCase):
             shutil.copyfile(ROOT / name, root / name)
         self.assertEqual(platform_copy.mismatches(root), [])
         (root / "scripts/spark/core/codes.py").write_bytes((root / "scripts/spark/core/codes.py").read_bytes() + b" ")
-        (root / "servers/mcp/spark_mcp/authenticator.py").unlink()
+        (root / "servers/mcp/spark_mcp/token_store.py").unlink()
         (root / "scripts/spark/core/extra.py").write_text("")
         self.assertEqual(platform_copy.mismatches(root),
-                         ["scripts/spark/core/codes.py", "servers/mcp/spark_mcp/authenticator.py", "scripts/spark/core/extra.py"])
+                         ["scripts/spark/core/codes.py", "servers/mcp/spark_mcp/token_store.py", "scripts/spark/core/extra.py"])
 
     def test_the_copy_renames_writes_the_hash_and_a_second_run_changes_nothing(self):
         source, root = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
@@ -60,6 +60,25 @@ class TheCopyTest(unittest.TestCase):
         before = (root / platform_copy.MANIFEST).read_bytes()
         self.assertEqual(platform_copy.copy(source, root), [])
         self.assertEqual((root / platform_copy.MANIFEST).read_bytes(), before)
+
+    def test_a_held_file_stays_at_its_own_commit_and_the_others_follow_the_manifests(self):
+        source, root = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+        git = ["git", "-C", str(source), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
+        commits = []
+        for age in ("old", "new"):
+            for name in ("a.ts", "b.ts"):
+                (source / name).write_text(age + "\n")
+            for arguments in (["init", "-q"], ["add", "."], ["commit", "-qm", age]):
+                subprocess.run(git + arguments, check=True, capture_output=True)
+            commits.append(subprocess.run(git + ["rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip())
+        (root / "tools").mkdir()
+        (root / platform_copy.MANIFEST).write_text(json.dumps({
+            "commit": "none", "held": {"screens/a.ts": commits[0]}, "renames": {}, "folders": {"screens": "."},
+            "files": {"screens/a.ts": "", "screens/b.ts": ""}}))
+        platform_copy.copy(source, root, "HEAD")
+        self.assertEqual([(root / "screens" / name).read_text() for name in ("a.ts", "b.ts")], ["old\n", "new\n"])
+        self.assertEqual(platform_copy.manifest_of(root)["held"], {"screens/a.ts": commits[0]})
+        self.assertEqual(platform_copy.mismatches(root), [])
 
 
 if __name__ == "__main__":

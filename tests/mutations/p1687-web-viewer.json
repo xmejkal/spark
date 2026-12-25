@@ -68,8 +68,8 @@
  {
   "file": "screens/src/web_bridge.ts",
   "name": "P1687: WebBridge sends the MCP Apps version header (screens/tests/web_bridge.test.ts, no MCP-Protocol-Version)",
-  "find": "headers: { \"Content-Type\": \"application/json\", Accept: ACCEPT, Authorization: \"Bearer \" + this.token },",
-  "replace": "headers: { \"Content-Type\": \"application/json\", Accept: ACCEPT, Authorization: \"Bearer \" + this.token, \"MCP-Protocol-Version\": \"2026-01-26\" },"
+  "find": "headers: this.signed({ \"Content-Type\": \"application/json\", Accept: ACCEPT }),",
+  "replace": "headers: this.signed({ \"Content-Type\": \"application/json\", Accept: ACCEPT, \"MCP-Protocol-Version\": \"2026-01-26\" }),"
  },
  {
   "file": "screens/src/web_bridge.ts",
@@ -80,7 +80,7 @@
  {
   "file": "screens/src/web_bridge.ts",
   "name": "P1687: the token is not kept for a reload (screens/tests/web_bridge.test.ts, a reload reads session storage)",
-  "find": "      this.win.sessionStorage.setItem(TOKEN_KEY, fromAddress);\n",
+  "find": "      this.store.setItem(TOKEN_KEY, fromAddress);\n",
   "replace": ""
  },
  {

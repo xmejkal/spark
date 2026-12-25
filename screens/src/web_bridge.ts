@@ -6,6 +6,12 @@ import type { ToolCall, ToolResult } from "./mcp_app_bridge";
 import type { ListedTool } from "./tool_screen";
 
 export const TOKEN_KEY = "spark-token";
+// The page has no token, or one that the server no longer takes: the person gives the address again.
+export class NoKey extends Error {}
+// The token in what a person pasted: the whole address, or the token alone.
+export const tokenIn = (pasted: string): string => (pasted.includes("#") ? pasted.slice(pasted.indexOf("#") + 1) : /[:/]/.test(pasted) ? "" : pasted).trim();
+// Online, behind sign-in (`--online --page`), the page holds no token: its session cookie goes with each call, to this path.
+export const SESSION_PATH = "/page/mcp";
 // The Accept of the Streamable HTTP transport. No MCP-Protocol-Version header goes with it: the MCP Apps version (PROTOCOL) is no
 // transport version, and the server answers it 400.
 export const ACCEPT = "application/json, text/event-stream";
@@ -37,23 +43,31 @@ async function streamed(body: ReadableStream<Uint8Array>, id: number, heard: (sa
   }
 }
 
+type Kept = { getItem(key: string): string | null; setItem(key: string, value: string): void };
 // What the bridge needs of a window: tests pass a fake.
 export interface WebWin {
   location: { hash: string; search: string; pathname: string };
+  document?: { body?: { dataset?: Record<string, string | undefined> } | null };
   history: { replaceState(data: unknown, unused: string, url: string): void };
-  sessionStorage: { getItem(key: string): string | null; setItem(key: string, value: string): void };
+  sessionStorage: Kept;
+  localStorage?: Kept;
+  navigator?: { serviceWorker?: { register(path: string): Promise<unknown> } };
   fetch(url: string, init: { method: string; headers: Record<string, string>; body?: string }): Promise<Answer>;
 }
 
 export class WebBridge {
   private token: string | null = null;
+  private session = false; // online: the server's session cookie stands in for the token
+  private store: Kept;
   private nextId = 1;
   private handler: (result: ToolResult) => void = () => {};
   private inputHandler: (args: Record<string, unknown>) => void = () => {};
   onError: (error: Error) => void = () => {};
 
   // `win` is protected so that an app's own bridge, which extends this one, reads its address and its server through it.
-  constructor(protected win: WebWin) {}
+  constructor(protected win: WebWin) {
+    this.store = win.sessionStorage;
+  }
 
   onToolResult(handler: (result: ToolResult) => void): void {
     this.handler = handler;
@@ -64,13 +78,23 @@ export class WebBridge {
   }
 
   async connect(): Promise<unknown> {
+    if (this.win.document?.body?.dataset?.session === "cookie") {
+      this.session = true;
+      this.token = "";
+      return {};
+    }
+    const kept = this.win.document?.body?.dataset?.kept !== undefined; // the server keeps its token over restarts, so the page does too
+    if (kept) {
+      this.store = this.win.localStorage!;
+      this.win.navigator?.serviceWorker?.register("/sw.js").catch((e) => this.onError(e as Error)); // it says "not running" when no server answers
+    }
     const fromAddress = this.win.location.hash.replace(/^#/, "");
     if (fromAddress !== "") {
-      this.win.sessionStorage.setItem(TOKEN_KEY, fromAddress);
+      this.store.setItem(TOKEN_KEY, fromAddress);
       this.win.history.replaceState(null, "", this.win.location.pathname + this.win.location.search);
     }
-    this.token = this.win.sessionStorage.getItem(TOKEN_KEY);
-    if (!this.token) throw new Error("no token. Open the full address with its #token: the one a start in your own terminal prints, or the one in the file of --url-file");
+    this.token = this.store.getItem(TOKEN_KEY);
+    if (!this.token) throw new NoKey("no token. Open the full address with its #token: the one a start in your own terminal prints, or the one in the file of --url-file");
     return {};
   }
 
@@ -84,7 +108,7 @@ export class WebBridge {
   // such as a run's state after a reload. No token, or an HTTP refusal, throws.
   async getJson(path: string): Promise<unknown> {
     if (this.token === null) throw new Error("not connected");
-    const answer = await this.win.fetch(path, { method: "GET", headers: { Authorization: "Bearer " + this.token } });
+    const answer = await this.win.fetch(path, { method: "GET", headers: this.signed({}) });
     if (!answer.ok) throw new Error(path + ": HTTP " + answer.status);
     return answer.json();
   }
@@ -93,16 +117,27 @@ export class WebBridge {
   private async post(method: string, params: Record<string, unknown>, label = method, heard?: (said: string) => void): Promise<Frame> {
     if (this.token === null) throw new Error("not connected");
     const id = this.nextId++;
-    const answer = await this.win.fetch("/mcp", {
+    const answer = await this.win.fetch(this.session ? SESSION_PATH : "/mcp", {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: ACCEPT, Authorization: "Bearer " + this.token },
+      headers: this.signed({ "Content-Type": "application/json", Accept: ACCEPT }),
       body: JSON.stringify({ jsonrpc: "2.0", id, method, params: heard ? { ...params, _meta: { progressToken: id } } : params }),
     });
+    if (this.session && answer.status === 401) throw new Error("you are signed out: reload the page, or close the app and open it again, to sign in");
+    if (this.session && answer.status === 503) throw new Error("the app cannot check your sign-in now: try again in a minute");
+    if (answer.status === 401) {
+      this.store.setItem(TOKEN_KEY, "");
+      throw new NoKey(label + ": HTTP 401. The app has a new address: open it again");
+    }
     if (!answer.ok) throw new Error(label + ": HTTP " + answer.status);
     const stream = answer.headers?.get("content-type")?.startsWith("text/event-stream") && answer.body;
     const frame = stream ? await streamed(stream, id, heard ?? (() => {})) : ((await answer.json()) as Frame | null);
     if (!frame || frame.error || !frame.result) throw new Error(label + ": " + (frame?.error?.message ?? "no result"));
     return frame;
+  }
+
+  // The headers of one call: the bearer, or none online, where the browser sends the session cookie itself.
+  private signed(headers: Record<string, string>): Record<string, string> {
+    return this.session ? headers : { ...headers, Authorization: "Bearer " + this.token };
   }
 
   hostCan(name: string): boolean {

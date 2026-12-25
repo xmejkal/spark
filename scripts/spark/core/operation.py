@@ -28,8 +28,37 @@ from spark.core.result import output_schema
 #: uses it for this Argument, and every other interface keeps `help`. `screen_only` marks an Argument that only a screen's tool
 #: presets (P2037, `show-model`'s base64): the parser keeps it, so the catalogue runner's argv still parses, but `--help` and
 #: `--describe` do not name it, and `run_cli` refuses it from the command line.
-Argument = namedtuple("Argument", "flags dest kind help default group required choices nargs metavar repeats payload path_token help_on_page screen_only",
-                      defaults=(None, None, False, None, None, None, False, None, None, None, False))
+#: `about` is what is true of the value on any screen or none (an About), or None: nobody said it yet.
+Argument = namedtuple("Argument", "flags dest kind help default group required choices nargs metavar repeats payload path_token help_on_page screen_only about",
+                      defaults=(None, None, False, None, None, None, False, None, None, None, False, None))
+
+
+class About(namedtuple("About", "sources least most long asked left_out", defaults=((), None, None, False, True, None))):
+    """
+    Value: what an Argument's value is, for whoever asks for it: a screen, an agent, a form. `sources` are the `(operation, place)`
+    pairs whose answer holds the value, the place a JSON Pointer in `data` ("/application"): the app knows it, so nobody types it, and
+    a list there offers its items. A text or a number at the place is the value as it is. An object, alone or as an item of the list, gives
+    its value under the Argument's own name (`n`), else its `id`. If it holds the value under another name, name no source.
+    `least` and `most` are the ends of a whole number's range, which every interface keeps. `long` marks a
+    whole text, not one line. `asked` False marks a value that the caller fills, such as who is calling: no screen asks the person.
+    `left_out` says what a missing value means ("the wish stays as it was"), when it is not the same as an empty one. `About()` says that
+    the person writes it, on one line. How a screen asks for it (order, words, what it leaves out) is the screen's, not here. A fact that
+    is not well made raises ValueError where it is written.
+    """
+
+    __slots__ = ()
+
+    def __new__(cls, *facts, **named):
+        made = super().__new__(cls, *facts, **named)
+        for source in made.sources:
+            if not (isinstance(source, tuple) and [type(each) for each in source] == [str, str] and source[1].startswith("/")):
+                raise ValueError('a source is (operation, place), such as ("today", "/application"), and not %r' % (source,))
+        if any(type(end) not in (int, type(None)) for end in (made.least, made.most)):
+            raise ValueError("a range is in whole numbers, and not from %r to %r" % (made.least, made.most))
+        if None not in (made.least, made.most) and made.least > made.most:
+            raise ValueError("a range from %s to %s holds nothing" % (made.least, made.most))
+        return made
+
 
 #: What an Operation does outside spark: it reads the project's files, runs a program, touches the board, erases what is
 #: on it, writes to it, asks the person for a yes, fetches a URL. They are the words of a step's `effects` (`outcomes.step`); DELETES and
@@ -91,7 +120,8 @@ def _argument_schema(argument):
     `repeats`; `"?"` takes one or none), its help, its `enum` when it has choices, and its default when it has one (a
     flag's is False)."""
     default = False if argument.kind is bool else argument.default
-    kind = {"type": JSON_TYPE_OF_KIND[argument.kind]}
+    ends = (("minimum", argument.about.least), ("maximum", argument.about.most)) if argument.about else ()
+    kind = {"type": JSON_TYPE_OF_KIND[argument.kind], **{key: end for key, end in ends if end is not None}}
     if argument.payload is not None and argument.nargs is None:
         kind = dict(PAYLOAD_SCHEMA)
     said = dict({"type": "array", "items": kind} if takes_many(argument) else kind, description=argument.help)
@@ -138,10 +168,14 @@ class Operation:
     #: The long text of what the Operation does, the paragraphs after the arguments in `--help` (P481), or None. The
     #: frontend's own text (its `--json`, a bad flag, its exit codes) is not in it.
     details = None
+    #: The Operations that usually come after it, by name, such as ("letter-keep",): every interface says them after its help
+    #: (`operation_help`), and an answer's own `next` steps say what fits that run. Empty when nothing usually follows.
+    then = ()
     arguments = ()
     effects = ()
     #: The keys of `data` the Operation answers with, for `--describe` and an agent that reads it (P726 PR 3; it was parts.py's
     #: table column); a test compares them with a real answer, so they cannot drift. Empty for an Operation nobody lists.
+    #: A dict says what each one means too ({"stage": "where the ad stands now"}), for a screen and an agent that show it.
     data_keys = ()
     #: The stages a run reports, as data for `--describe`, MCP and a page block (P936): the build's `stages.BUILD_STAGES`.
     #: Empty for an Operation that reports no stages.

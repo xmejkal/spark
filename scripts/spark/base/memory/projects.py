@@ -1,12 +1,26 @@
 """`list-projects`: the person's projects by name and folder. Cut from spark's `scripts/spark/flow/list_projects.py` at
 its commit 53734a5e3."""
 
+from spark.core.codes import Code
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, Operation
-from spark.core.result import OperationResult
+from spark.core.outcomes import PROBLEMS
+from spark.core.result import Finding, OperationResult
 from spark.core.text_guards import printable
+from spark.base.server.authenticator import for_the_owner
 
 NO_PROJECTS_LINE = "no projects listed yet"
 MISSING_LINE = "on the list, folder gone: %s"
+NOT_THE_OWNER = Code("store_not_the_owner", "this shows the owner's own data, and the caller is someone else",
+                     "ask as the owner, or name your own sign-in in PLATFORM_PLAN_OWNERS")
+
+
+def owner_only(name):
+    """None for the owner (`for_the_owner`), else the answer of the Operation `name` that shows nothing: its data is the
+    owner's own (folders, notes), and the caller signed in as someone else."""
+    if for_the_owner():
+        return None
+    said = "%s shows the owner's own data, and this caller signed in as someone else, so nothing is shown." % name
+    return OperationResult(lines=[said], findings=[Finding.of(PROBLEMS, None, NOT_THE_OWNER, said)])
 
 
 def existing_projects(listed):
@@ -27,6 +41,8 @@ class ListProjects(Operation):
 
     name = "list-projects"
     summary = "List the person's projects by name, with each folder."
+    details = ("It reads the store's list of projects. Only the app's owner sees it, because it names folders on "
+               "their computer.")
     arguments = (COMMON_ARGUMENTS[JSON_DEST],)
     effects = (READS,)
     project_places = ()  # it acts on the store, not on a project
@@ -41,6 +57,9 @@ class ListProjects(Operation):
         return self.store.projects()
 
     def run(self, *, outside):
+        refused = owner_only(self.name)  # the folders are the owner's, on the owner's computer
+        if refused:
+            return refused
         listed = self.listed()
         found = existing_projects(listed)
         missing = sorted(set(listed) - set(found))

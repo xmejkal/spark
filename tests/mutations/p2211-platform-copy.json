@@ -1,0 +1,8 @@
+[
+ {
+  "file": "tools/platform_copy.py",
+  "name": "P2211: a held file follows the manifest's commit, so a file that waits for a yes is copied (test_platform_copy.TheCopyTest.test_a_held_file_stays_at_its_own_commit_and_the_others_follow_the_manifests)",
+  "find": "manifest.get(\"held\", {}).get(name, manifest[\"commit\"])",
+  "replace": "manifest[\"commit\"]"
+ }
+]

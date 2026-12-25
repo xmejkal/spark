@@ -77,7 +77,7 @@ class DescribeOperations(Operation):
                     properties[argument.dest].update({key: value for key, value in (("metavar", argument.metavar), ("nargs", argument.nargs)) if value is not None})
             words = effect_words_of(cls)
             own = any("--" + op in argument.flags for argument in cls.arguments)
-            operations.append({"op": op, "flag": ("--" + op) if own else None, "summary": summary_of(cls), "effects": words,
+            operations.append({"op": op, "flag": ("--" + op) if own else None, "summary": summary_of(cls), "details": cls.details, "then": list(cls.then), "effects": words,
                                "dry_run": any(argument.dest in (DRY_RUN_DEST, APPLY_DEST) for argument in cls.arguments),
                                "apply": any(argument.dest == APPLY_DEST for argument in cls.arguments),
                                "arguments": properties, "data": list(cls.data_keys)})

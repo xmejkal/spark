@@ -14,6 +14,8 @@ export interface ToolResult {
   content?: Array<{ type: string; text?: string }>;
   structuredContent?: Record<string, unknown>;
   isError?: boolean;
+  // for the card alone: the chat does not give it to its model
+  _meta?: Record<string, unknown>;
 }
 
 // What the bridge needs of a window: tests pass a fake.

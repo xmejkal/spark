@@ -18,6 +18,7 @@ from spark.core.clock import SystemClock
 from spark.core.errors import CodedMessageError, SparkError, permission_denied, refusal_line, refused_by_system
 from spark.core.events import Reporter, TerminalReporter
 from spark.core.operation import JSON_DEST, JSON_FLAG, TERMINAL_DEST, WRITES, own_argument, takes_many
+from spark.core.operation_help import next_line
 from spark.core.privacy import MaskingReporter, Privacy
 from spark.core.project_lock import ProjectWriteLock
 from spark.core.renderers import NoScriptTableError, PlainPainter, TextReport, import_rich, painter_for  # noqa: F401  (test_core reads TextReport here)
@@ -276,10 +277,10 @@ def parser_for(text, operation):
     """The AnsweringParser of a CLI: each Argument as argparse takes it, and a `group` as one mutually exclusive group. An
     Argument whose first flag does not start with `-` is a positional (P804): argparse takes its dest from that flag and
     refuses both `dest` and `required` for it. The description is `text.description`, or the Operation's `summary` when
-    it is None, and the epilog is the Operation's `details`, a blank line and `text.epilog`, without whichever is None or
-    empty, and None when both are (P481)."""
+    it is None, and the epilog is the Operation's `details`, its `then` (`operation_help.next_line`) and `text.epilog`,
+    a blank line apart, without whichever is None or empty, and None when all are (P481)."""
     description = operation.summary if text.description is None else text.description
-    said = [part for part in (operation.details, text.epilog) if part]
+    said = [part for part in (operation.details, next_line(operation), text.epilog) if part]
     parser = outcomes.AnsweringParser(prog=text.prog, description=description, epilog="\n\n".join(said) if said else None,
                                       formatter_class=argparse.RawDescriptionHelpFormatter)
     groups = {}
@@ -294,9 +295,25 @@ def parser_for(text, operation):
             counted = {key: value for key, value in (("nargs", argument.nargs), ("metavar", argument.metavar)) if value is not None}
             counted.update({"action": "append"} if argument.repeats else {})
             named = {} if not argument.flags[0].startswith("-") else {"dest": argument.dest, "required": argument.required}
-            target.add_argument(*argument.flags, type=argument.kind, default=argument.default, help=shown,
+            target.add_argument(*argument.flags, type=_read_in_range(argument), default=argument.default, help=shown,
                                 choices=argument.choices, **named, **counted)
     return parser
+
+
+def _read_in_range(argument):
+    """What argparse reads one value of `argument` with: its kind, which also refuses a number outside the range of its `about`."""
+    least, most = (argument.about.least, argument.about.most) if argument.about else (None, None)
+    if least is None and most is None:
+        return argument.kind
+
+    def read(text):
+        value = argument.kind(text)
+        if (least is None or value >= least) and (most is None or value <= most):
+            return value
+        raise argparse.ArgumentTypeError("%s is more than %s" % (value, most) if least is None else "%s is less than %s" % (value, least)
+                                         if most is None else "%s is not from %s to %s" % (value, least, most))
+    read.__name__ = argument.kind.__name__  # argparse says it: "invalid int value"
+    return read
 
 
 def ambiguous_flags(argv, flags):
@@ -488,6 +505,13 @@ def _cli_values(operation, argv, text):
     return values, as_json
 
 
+def _unsaid_refusals(result):
+    """The line of each Finding, as `refusal_line` writes one: what stderr says when the text view printed nothing and the result has no
+    diagnostics, such as for a SparkError from the run of an Operation whose text is its lines. An ok result has no Finding."""
+    return ["%s (%s)%s" % (printable(each.sentence), printable(each.code), "; fix: %s" % printable(each.fix) if each.fix else "")
+            for each in result.findings]
+
+
 def run_cli(text, operation, argv=None, *, outside_builder, outside=None):
     """
     The exit code of `operation` run as a CLI. It parses `argv` (sys.argv without the script when None) from the
@@ -497,7 +521,7 @@ def run_cli(text, operation, argv=None, *, outside_builder, outside=None):
     View's Reporter, which `run_operation` masks with the Operation's `privacy_for(project)` (P677, P1263), and the
     parsed values plus `json` (P737).
     It runs, finishes the Reporter, prints the View's rendering on stdout, flushed, then the diagnostics on stderr
-    through `guard_lines`, and returns the exit code of the result's status. A text view with a step and no
+    through `guard_lines`, and returns the exit code of the result's status. Silence gets `_unsaid_refusals`. A text view with a step and no
     `text.table` prints nothing on stdout, adds NO_TABLE_CRASH after the diagnostics and exits could-not-run: the run
     already wrote, so the CLI says it in one line and never in a traceback (#92). The one place in the core that prints (X2).
     """
@@ -523,6 +547,8 @@ def run_cli(text, operation, argv=None, *, outside_builder, outside=None):
         result = result._replace(diagnostics=list(result.diagnostics) + [NO_TABLE_CRASH % operation.name])
     if said:
         print(said, flush=True)  # P478: before the diagnostics, so a stop's lines come after the status line
+    elif not as_json and not result.diagnostics:
+        result = result._replace(diagnostics=_unsaid_refusals(result))
     if result.diagnostics:
         print(guard_lines("\n".join(result.diagnostics)), file=sys.stderr)
     return code

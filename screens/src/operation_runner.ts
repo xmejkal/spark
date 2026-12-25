@@ -28,6 +28,7 @@ export const YES_TO_KEY = "yes_to";
 const NEEDS_YES = "needs_yes";
 const NOT_SERVED = "not_served";
 const PRESS = "card_press";
+const PASS_KEY = "pass";
 
 // What the host runner needs of the bridge: tests pass a fake.
 export interface ToolBridge {
@@ -66,7 +67,8 @@ export class McpHostRunner implements OperationRunner {
     if (ran.ok || ran.code !== NEEDS_YES || values[YES_TO_KEY] !== op) return ran;
     // The person pressed this button, and the chat could not ask them. The app's server can take the press itself (server/stdio.py).
     const { [YES_TO_KEY]: _, ...rest } = values;
-    const pressed = await this.bridge.callTool(PRESS, { tool: op, values: rest }, heard);
+    // The refusal carried a pass for this one press, which the chat gave to this card and not to its model (server/press_passes.py).
+    const pressed = await this.bridge.callTool(PRESS, { tool: op, values: rest, [PASS_KEY]: call.result._meta?.[PASS_KEY] }, heard);
     const took = pressed.answered ? resultOf(pressed.result) : null;
     return took && (took.ok || took.code !== NOT_SERVED) ? took : ran; // a server with no such tool: the first answer's words
   }

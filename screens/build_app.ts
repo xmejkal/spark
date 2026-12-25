@@ -43,10 +43,10 @@ mkdirSync(out, { recursive: true });
 // The second layer under what the page draws (P1575): a CSP in the page itself. The host's own default (MCP Apps 2026-01-26) is
 // default-src 'none', script-src 'self' 'unsafe-inline' and frame-src 'none'; a meta adds to it (the strictest of both holds), and its
 // script-src admits this one inline script by its hash, so no inline handler and no javascript: URL runs, whatever a picture holds.
-// connect-src 'self' lets the page of `--web` (P1687) fetch its own /mcp; in an MCP host the host's CSP still holds.
+// connect-src, img-src, manifest-src and worker-src 'self' let the page of `--web` (P1687) fetch its own /mcp and be installed; in an MCP host the host's CSP still holds.
 const script = "\n" + code + "\n";
 const hash = createHash("sha256").update(script).digest("base64");
-const csp = `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data:; media-src data:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`;
+const csp = `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src 'self' data:; media-src data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`;
 writeFileSync(
   join(out, name + ".html"),
   shell

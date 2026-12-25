@@ -22,5 +22,11 @@
   "name": "P1850 U4: the runner counts as a library (same test, the planted catalogue_runner)",
   "find": "(\"scripts/spark/operation_catalogue.py\", \"scripts/spark/core/catalogue_runner.py\")",
   "replace": "(\"scripts/spark/operation_catalogue.py\",)"
+ },
+ {
+  "file": "tools/measure.py",
+  "name": "U5: the server may read no copied server part of the platform (test_architecture test_u5_the_server_reads_the_platform_s_copied_server_parts_and_no_other_part_of_the_base)",
+  "find": "SERVER_IMPORTS = (\"spark.base.server\", ",
+  "replace": "SERVER_IMPORTS = ("
  }
 ]

@@ -287,8 +287,8 @@ RULES = {
     "U4": "a library module of scripts/spark/ imports no module that defines an Operation: an *_operations.py table, an area's __init__, "
           "the catalogue and the CatalogueRunner are above the Operations; shared code goes in a library module that the Operation "
           "module imports (P1849 #2646)",
-    "U5": "a module of servers/mcp/spark_mcp/ is a thin frontend: of spark it imports only the core, the operation catalogue, the store and "
-          "spark's own script table, and no flat script of scripts/; other work is an Operation that it runs through the catalogue (P1863 #2671)",
+    "U5": "a module of servers/mcp/spark_mcp/ is a thin frontend: of spark it imports only the core, the operation catalogue, the store, "
+          "spark's own script table and the platform's copied server parts (spark.base.server), and no flat script of scripts/; other work is an Operation that it runs through the catalogue (P1863 #2671)",
     "C5": "an exception class sits on CodedMessageError, the one error tree (P1849 #2646): start the class from CodedMessageError "
           "(or SparkError); a mixed base such as class X(CodedMessageError, FileExistsError) also passes",
     "V1": "a call of a ValueMessageError or a subclass gives a constant string as the template and the values as arguments (P444)",
@@ -562,8 +562,8 @@ def library_imports_operation(source, known):
     return [Breach("U4", source.file, "imports-" + name, 1) for name in sorted(imports_of(source.tree) & known.operation_modules)]
 
 
-#: U5: what the server package imports of spark.
-SERVER_IMPORTS = ("spark.core", "spark.operation_catalogue", "spark.records.store", "spark.records.spark_app")
+#: U5: what the server package imports of spark. `spark.base.server` holds the platform's server parts that the copied memory module reads too.
+SERVER_IMPORTS = ("spark.base.server", "spark.core", "spark.operation_catalogue", "spark.records.store", "spark.records.spark_app")
 
 
 def server_files(root):

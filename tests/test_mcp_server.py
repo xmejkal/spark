@@ -1810,11 +1810,11 @@ server.serve_web(StartSettings(port=int(sys.argv[1])), "/x")
 
 #: A run of the venv's Python: `--online` up to the service, which prints how it would serve; argv[1] is a listed project.
 ONLINE_PROBE = """import sys
-from spark_mcp import __main__ as server, command
+from spark_mcp import __main__ as server, online_job
 def service(names, tunnel, tokens, serve, *rest, **more):
     print(serve.keywords["announce"], serve.keywords["graceful_seconds"])
     raise SystemExit(0)
-command.OnlineService = service  # the platform's OnlineJob starts it (swap "one call that serves an app")
+online_job.OnlineService = service  # the platform's OnlineJob starts it (swap "one call that serves an app")
 sys.argv = ["spark_mcp", "--online", "--project", sys.argv[1]]
 server.main()
 """
@@ -1822,7 +1822,7 @@ server.main()
 
 #: A run of the venv's Python: `--revoke-token` with a fake Keychain, which prints the account of each item it is made for.
 REVOKE_PROBE = """import sys
-from spark_mcp import __main__ as server, command
+from spark_mcp import __main__ as server, online_job
 class Keychain:
     def __init__(self, service, account="token"):
         print(service, account)
@@ -1830,7 +1830,7 @@ class Keychain:
         return None
     def delete(self):
         return True
-command.KeychainToken = Keychain
+online_job.KeychainToken = Keychain
 server.main(["--revoke-token"])
 """
 

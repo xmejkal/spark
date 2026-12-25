@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 from spark.core.part_name import write_file
-from spark_mcp.authenticator import MIN_TOKEN_LENGTH
+from spark.base.server.authenticator import MIN_TOKEN_LENGTH
 
 ACCOUNT, PATH_ACCOUNT, WEB_ACCOUNT = "bearer", "path", "web"
 TOKEN_SHAPE = re.compile(r"[A-Za-z0-9_-]+")
