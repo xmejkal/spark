@@ -3,7 +3,7 @@
 // hole or the part that this step puts in. The data half (`veilMarks`) is pure and writes no sentence; the DOM half (`drawVeil`) builds it,
 // raises the step's own part and wire groups above the veil (no mask, no clone, so svg_vocabulary.ts stays as it is), draws the hole rings
 // above those, and takes no pointer. Each draw first puts the svg's children back in the order mount left them, so a raise never lasts.
-import { asNode, build, type Mark } from "./preview_marks";
+import { asNode, build, type Mark } from "./svg_marks";
 import { padsIn } from "./faces";
 import { type Hole, SceneError, type Spotlight } from "./scene";
 import type { Mounted } from "./viewer";

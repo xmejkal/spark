@@ -3,10 +3,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { previewOf, type Box, type Preview } from "../src/move_envelope";
 import { firstStep, lastStep, marksShown, openingStep, stepFrom, stepLine } from "../src/player";
-import { asNode, build, DEFAULT_TAG_SIZE, INK, marksOf, strippedCopy, wiresOf, type Mark } from "../src/preview_marks";
+import { DEFAULT_TAG_SIZE, INK, marksOf, wiresOf } from "../src/preview_marks";
+import { asNode, build, type Mark, strippedCopy } from "../src/svg_marks";
 import { showPreview } from "../src/screen";
 import { sceneOf, SceneError } from "../src/scene";
-import { unsafeIn } from "../src/safe_svg";
+import { unsafeIn, UnsafeSvg } from "../src/safe_svg";
 
 const answer = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "edit-layout-move-preview.answer.json"), "utf8"));
 const preview = previewOf(answer) as Preview;
@@ -470,7 +471,7 @@ describe("build: a ghost is checked before anything is imported (P1819)", () => 
   };
   test("a ghost outside the vocabulary is refused before anything is imported", () => {
     parsing(element("svg", [], [element("rect", [["onload", "x()"]])]), () => {
-      expect(() => build(doc, { name: "g", attrs: {}, markup: '<rect onload="x()"/>' }, "unsafe")).toThrow(SceneError);
+      expect(() => build(doc, { name: "g", attrs: {}, markup: '<rect onload="x()"/>' }, "unsafe")).toThrow(UnsafeSvg);
       expect(imported.length).toBe(0);
     });
   });

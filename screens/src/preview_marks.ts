@@ -2,21 +2,10 @@
 // of the part in an ink outline (dashed for a part moved to fit) with corner ticks and an arrow from the old place, a changed jumper in its own color on a soft halo with a ring
 // in that color on each end that moved, the old place and the old way faint, a small word by each. Each change's marks are one group, `change change-<i>`, by Python's `groups`. Their slow motion is the viewer page's CSS (shells/viewer.css),
 // by the marks' classes: the marks carry no style and no animation. The data half (`marksOf`) is pure: it turns Python's `preview` into
-// plain marks, each with spark's own SVG vocabulary (svg_vocabulary.ts) and no sentence of its own; the tags are Python's. The DOM half
+// plain marks, each in the SVG vocabulary (svg_vocabulary.ts) and no sentence of its own; the tags are Python's. The DOM half
 // (`drawMarks`) builds them in one group over the picture and refuses the whole group when anything in it is outside the vocabulary.
 import type { Box, JoinMark, PartMark, Preview, Way } from "./move_envelope";
-import { SceneError } from "./scene";
-import { SVG_NAMESPACE } from "./svg_vocabulary";
-import { type Node_, parseSvg, unsafeIn } from "./safe_svg";
-
-// A mark: an SVG element's name and attributes, its text, the markup of a ghost (a part's own group, parsed by the DOM half) and its children.
-export interface Mark {
-  name: string;
-  attrs: Record<string, string>;
-  text?: string;
-  markup?: string;
-  children?: Mark[];
-}
+import { boxOfElement, type Mark, safeGroup, strippedCopy } from "./svg_marks";
 
 // The PO's look (the artboard ViewerBreadboardP1705): the new place in ink, the old place at 30%, a changed jumper in its own color (`INK` when
 // Python names none) over one halo stroke of that color, 8.8 wide at 25%, and its old way dashed 3 3 in that color at 35%. No teal on the board: a trail's casing is ink too.
@@ -186,51 +175,6 @@ export function marksOf(preview: Preview, measured: Measured = new Map(), wires:
   ];
 }
 
-// A mark as the plain node `unsafeIn` reads (a ghost's markup is the DOM half's to parse).
-export function asNode(mark: Mark): Node_ {
-  return {
-    localName: mark.name,
-    namespaceURI: SVG_NAMESPACE,
-    attributes: Object.entries(mark.attrs).map(([name, value]) => ({ name, value })),
-    children: (mark.children ?? []).map(asNode),
-  };
-}
-
-export function build(doc: Document, mark: Mark, unsafeWords: string): Element {
-  const el = doc.createElementNS(SVG_NAMESPACE, mark.name);
-  for (const [name, value] of Object.entries(mark.attrs)) el.setAttribute(name, value);
-  if (mark.text !== undefined) el.textContent = mark.text;
-  if (mark.markup !== undefined) {
-    const parsed = parseSvg(`<svg xmlns="${SVG_NAMESPACE}">${mark.markup}</svg>`);
-    if (typeof parsed === "string") throw new SceneError(unsafeWords); // "unparsed" or "unsafe": nothing is imported
-    for (const child of Array.from(parsed.children)) el.appendChild(doc.importNode(child, true));
-  }
-  for (const child of mark.children ?? []) el.appendChild(build(doc, child, unsafeWords));
-  return el;
-}
-
-// The box of an element in the picture's own units, round its drawing (getBBox, taken through the element's own transform), padded a little
-// so the box does not touch the drawing; null where the browser cannot measure it (not drawn, or no DOM).
-export const BOX_PAD = 2;
-export function boxOfElement(svg: SVGSVGElement, el: SVGGraphicsElement): Box | null {
-  try {
-    const own = el.getBBox();
-    const to = svg.getScreenCTM();
-    const from = el.getScreenCTM();
-    if (!to || !from || (own.width === 0 && own.height === 0)) return null;
-    const m = to.inverse().multiply(from);
-    const corners = [[own.x, own.y], [own.x + own.width, own.y], [own.x, own.y + own.height], [own.x + own.width, own.y + own.height]]
-      .map(([x, y]) => new DOMPoint(x, y).matrixTransform(m));
-    const xs = corners.map((p) => p.x);
-    const ys = corners.map((p) => p.y);
-    const x = Math.min(...xs) - BOX_PAD;
-    const y = Math.min(...ys) - BOX_PAD;
-    return [x, y, Math.max(...xs) + BOX_PAD - x, Math.max(...ys) + BOX_PAD - y];
-  } catch {
-    return null;
-  }
-}
-
 // The measured box of each changed part's new place: the live part's own group (`parts`, the mounted picture's groups by part id). The old place
 // is drawn as the part's own ghost, with no box of its own, and its arrow is Python's (P1697).
 function measure(preview: Preview, svg: SVGSVGElement, parts: Map<string, SVGElement[]>): Measured {
@@ -243,14 +187,6 @@ function measure(preview: Preview, svg: SVGSVGElement, parts: Map<string, SVGEle
   return out;
 }
 
-// A copy of an element of the picture that is no part, pin, step or picked thing to anything that looks for one (the picker, the veil), and no stop for the keys.
-// The one clone-and-strip of a held part's faint old place (`oldPlace`) and of a changed wire drawn again (`wiresOf`).
-export function strippedCopy(el: Element): SVGElement {
-  const copy = el.cloneNode(true) as SVGElement;
-  for (const name of ["data-part", "data-pin", "data-step", "role", "tabindex", "aria-label", "aria-checked", "id"]) copy.removeAttribute(name);
-  return copy;
-}
-
 // The picture's own wire group of each changed join (`g.wire` with its `data-step`, its pill too) as markup of a stripped copy, so no step reaches it; a join the
 // picture holds no group of has none, and its marks draw it from its color.
 export function wiresOf(svg: SVGSVGElement, preview: Preview, serialize: (el: Element) => string = (el) => new XMLSerializer().serializeToString(el)): Map<number, string> {
@@ -260,15 +196,6 @@ export function wiresOf(svg: SVGSVGElement, preview: Preview, serialize: (el: El
     if (own) out.set(join.step, serialize(strippedCopy(own)));
   }
   return out;
-}
-
-// The marks built once into one group, and the built elements checked (a ghost's or a wire's markup too), as the picture is: a mark outside spark's
-// vocabulary refuses the whole group with `unsafeWords`. The one build of `drawMarks` and of the drag's overlay.
-export function safeGroup(doc: Document, marks: Mark[], unsafeWords: string): SVGGElement {
-  const group = doc.createElementNS(SVG_NAMESPACE, "g") as SVGGElement;
-  for (const mark of marks) group.appendChild(build(doc, mark, unsafeWords));
-  if (unsafeIn(group as unknown as Node_)) throw new SceneError(unsafeWords);
-  return group;
 }
 
 // Draw a preview's marks in one group over `svg` and return the group (it goes with the picture: a new picture mounts a new svg). The boxes

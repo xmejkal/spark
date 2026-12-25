@@ -80,8 +80,8 @@
  {
   "file": "screens/src/picker.ts",
   "name": "P1953: choose picks a part the step hides (picker.test: choose of a hidden part changes nothing)",
-  "find": "if (id !== null && pick.choose(id, hooks.step())) picked(id);",
-  "replace": "if (id !== null && ((pick.picked = id), true)) picked(id);"
+  "find": "if (pick.choose(id)) picked(id);\n    else focus(id);",
+  "replace": "if (((pick.picked = id), true)) picked(id);\n    else focus(id);"
  },
  {
   "file": "screens/src/picker.ts",

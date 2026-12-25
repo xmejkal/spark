@@ -33,6 +33,11 @@ def listed(name):
     return set(re.findall(r'"([^"]+)"', body))
 
 
+def own_key(name):
+    """Whether svg_vocabulary.ts lets `name` as an app's own `data-` key (its DATA)."""
+    return re.fullmatch(re.search(r"export const DATA = /\^(.*?)\$/;", VOCABULARY).group(1), name) is not None
+
+
 def pictures():
     """(name, svg text) of each fixture of the viewer's tests and each golden breadboard project that builds."""
     found = []
@@ -55,7 +60,8 @@ def pictures():
 class SvgVocabularyTest(unittest.TestCase):
     def test_the_lists_are_read_from_the_file(self):
         self.assertIn("g", listed("ELEMENTS"))
-        self.assertIn("data-part", listed("ATTRIBUTES"))
+        self.assertIn("viewbox", listed("ATTRIBUTES"))
+        self.assertTrue(own_key("data-part"))
 
     def test_the_move_preview_s_arrow_draws_in_by_its_path_length(self):
         """P1697: the arrow's two lines have `pathLength="1"`, so a dash of 1 draws them in; the list holds its lowercase name, and no style or animate element."""
@@ -73,7 +79,7 @@ class SvgVocabularyTest(unittest.TestCase):
                 self.assertIn(local, elements, "%s draws <%s>, which svg_vocabulary.ts does not list" % (name, local))
                 for attribute in element.attrib:
                     key = attribute.rsplit("}", 1)[-1].lower()
-                    self.assertIn(key, attributes, "%s draws %s on <%s>, which svg_vocabulary.ts does not list" % (name, attribute, local))
+                    self.assertTrue(key in attributes or own_key(key), "%s draws %s on <%s>, which svg_vocabulary.ts does not list" % (name, attribute, local))
 
 
 if __name__ == "__main__":
