@@ -2,6 +2,7 @@
 The viewer draws only spark's own SVG vocabulary (P1575, `screens/src/svg_vocabulary.ts`). This test draws every golden breadboard project
 that builds, and reads the scene fixtures of the viewer's tests, and fails when a renderer writes an element or an attribute that the list
 does not hold: a renderer change that adds one is a loud failure here and a decision, never a picture the viewer silently refuses.
+A new `data-` key passes, because the list takes every plain `data-` name: it carries a fact and draws nothing.
 """
 
 import json

@@ -375,3 +375,9 @@ describe("the real ring on a group that is not drawn", () => {
     expect(looks).toBe(2);
   });
 });
+
+test("screen.ts gives the picker the pin dots that say why they do not move (P1646)", () => {
+  // The hooks above repeat the page's own wiring, so this reads the page's: without it, a dot with no grab would have no hover.
+  const source = readFileSync(join(import.meta.dir, "..", "src", "screen.ts"), "utf8");
+  expect(source).toMatch(/wirePicker\(mounted\.svg,[^]*?\n {4}dots: \(id\) => movesWith\(scene, id\),[^]*?\n {2}\}\);/);
+});
