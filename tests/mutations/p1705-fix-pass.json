@@ -48,10 +48,10 @@
   "replace": "{ class: \"casing\", stroke: \"#0F766E\", \"stroke-width\": wide(TRAIL_CASING_PITCHES) }"
  },
  {
-  "file": "screens/src/preview_marks.ts",
+  "file": "screens/src/svg_marks.ts",
   "name": "R2: the built group is not checked (drag_marks.test, the one build test)",
-  "find": "if (unsafeIn(group as unknown as Node_)) throw new SceneError(unsafeWords);\n  return group;",
-  "replace": "return group;"
+  "find": "  if (unsafeIn(group as unknown as Node_)) throw new UnsafeSvg(unsafeWords);\n",
+  "replace": ""
  },
  {
   "file": "screens/src/drag_view.ts",

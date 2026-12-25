@@ -2,9 +2,9 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { FakeContextSink } from "../src/context_sink";
-import { tellPick } from "../src/pick_line";
-import { inRadiogroup, RING, type Ring, type RingState, svgRing, wirePicker } from "../src/picker";
+import { inRadiogroup, RING, type Ring, type RingState, svgRing, tellPick, wirePicker } from "../src/picker";
 import { sceneOf } from "../src/scene";
+import { movesWith, partsAt } from "../src/screen";
 
 const scene = sceneOf(
   JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light-xiao.scene.json"), "utf8")),
@@ -52,10 +52,9 @@ function setup(parts = ["board", "TactileButton", "LedRed5mm", "R1"], hiddenFace
   const told: (string | null)[] = [];
   const hovers: (string | null)[] = [];
   const rings = new Map<FakeEl, Ring>();
-  const mounted = { svg, parts: new Map([...els].map(([id, el]) => [id, [el]])) };
-  const picker = wirePicker(mounted as any, scene, {
-    step: () => step,
+  const picker = wirePicker(svg, () => partsAt(scene, step), { // as screen.ts wires it
     held,
+    dots: (id) => movesWith(scene, id),
     changed: (words) => told.push(words),
     hovered: (words) => hovers.push(words),
     ring: (g) => {
@@ -375,4 +374,10 @@ describe("the real ring on a group that is not drawn", () => {
     }
     expect(looks).toBe(2);
   });
+});
+
+test("screen.ts gives the picker the pin dots that say why they do not move (P1646)", () => {
+  // The hooks above repeat the page's own wiring, so this reads the page's: without it, a dot with no grab would have no hover.
+  const source = readFileSync(join(import.meta.dir, "..", "src", "screen.ts"), "utf8");
+  expect(source).toMatch(/wirePicker\(mounted\.svg,[^]*?\n {4}dots: \(id\) => movesWith\(scene, id\),[^]*?\n {2}\}\);/);
 });

@@ -4,7 +4,11 @@
     "scripts/spark/core/operation_help_table.py": "c12d5406345cd9eefc7673aaf219cdc61f09ea5d",
     "scripts/spark/base/memory/__init__.py": "c12d5406345cd9eefc7673aaf219cdc61f09ea5d",
     "screens/src/tool_screen.ts": "c12d5406345cd9eefc7673aaf219cdc61f09ea5d",
-    "screens/src/view_parts.ts": "c12d5406345cd9eefc7673aaf219cdc61f09ea5d"
+    "screens/src/view_parts.ts": "c12d5406345cd9eefc7673aaf219cdc61f09ea5d",
+    "screens/src/safe_svg.ts": "ea4a2f4390f7592bff36b6defd61b838f7cd48f4",
+    "screens/src/svg_vocabulary.ts": "ea4a2f4390f7592bff36b6defd61b838f7cd48f4",
+    "screens/src/picker.ts": "ea4a2f4390f7592bff36b6defd61b838f7cd48f4",
+    "screens/src/svg_marks.ts": "ea4a2f4390f7592bff36b6defd61b838f7cd48f4"
   },
   "renames": {
     "platform_base.server.authenticator": "spark.base.server.authenticator",
@@ -95,6 +99,10 @@
     "screens/src/web_bridge.ts": "54fe45be6d894b74fe39f742fcadade46c683d7fb7f9921b9d168d7bdfe108c8",
     "screens/src/board_view.ts": "bcddb49cd1134fefeb2a1a3b3ad0e0a225d4083d229df57183702f6aeffa889c",
     "servers/mcp/spark_mcp/policy.py": "005cb58c1e21e77270e5cf34ca025cb80646c8116c1da092bb3578e5c521c428",
-    "servers/mcp/spark_mcp/online_job.py": "a58bc55ee5725d3483dc701b5d4fb4f1c95352517ced217824615f528c02910e"
+    "servers/mcp/spark_mcp/online_job.py": "a58bc55ee5725d3483dc701b5d4fb4f1c95352517ced217824615f528c02910e",
+    "screens/src/safe_svg.ts": "78487cf29f26a0feca7fbbcd579c23713703feaf83ca2c28bebb8e9d59a57549",
+    "screens/src/svg_vocabulary.ts": "81d81ef2d2af21c1158645ab98cba7161a3128f48db108cf61e482fe6e4183c5",
+    "screens/src/picker.ts": "5fcaa13b7750dd8fd706311fc8d56025a17456ace8de5a1da4612f9a61f01632",
+    "screens/src/svg_marks.ts": "6f9f92322defdcf23db0dd230e3f28265fbf7ab40ed6e7e610e9c00daf8aaae8"
   }
 }

@@ -11,8 +11,9 @@ file's sha256. Spark is never pip-installed and a plugin install copies the repo
 `spark.base.server.authenticator`, and each other module to its own name under `spark.base`: the manifest's `renames` lists them. A rename is a plain
 replacement, in the manifest's order, so the longer name stands first. Never edit one here: `tests/test_platform_copy.py` refuses it
 in every story run. Change it in platform-base, then run `python3 tools/platform_copy.py --commit <new commit>`
-(`--source` names the platform-base checkout, by default the folder beside this one). The manifest's `held` names a file that stays at an
-older commit of its own, each for a reason: `tool_screen.ts`, because its newer version reads a platform file that is not marked public; `view_parts.ts`,
+(`--source` names the platform-base checkout, by default the folder beside this one). The manifest's `held` names a file that stays at a
+commit of its own, each for a reason. At a newer one: `picker.ts`, `safe_svg.ts`, `svg_vocabulary.ts` and `svg_marks.ts`, which the platform
+took from spark after the manifest's commit. At an older one: `tool_screen.ts`, because its newer version reads a platform file that is not marked public; `view_parts.ts`,
 because its newer version changes how the page shows a build's stages, which the PO did not see yet; `memory/__init__.py`, because
 its newer version brings the store's save, which no spark command offers yet ([P2213](https://github.com/xmejkal/spark/issues/3164)); and
 `operation_help_table.py`, because its newer version writes the whole `--help` into the pages, with paths of the machine that wrote them. A copy in `screens/src` also
