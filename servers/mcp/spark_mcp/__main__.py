@@ -21,7 +21,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from starlette.responses import HTMLResponse, JSONResponse
 from starlette.routing import Route
 
-from spark.base.server.authenticator import AuthMiddleware, BearerToken
+from spark_mcp.authenticator import AuthMiddleware, BearerToken
 from spark.core.text_style import is_terminal
 from spark.records import store
 from spark_mcp import spark_calls as calls

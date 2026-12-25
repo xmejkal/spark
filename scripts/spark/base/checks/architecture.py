@@ -2,7 +2,8 @@
 only shrink.
 
 R1 a function, a module and a main are short; R3 a function takes few parameters; R6 a class docstring starts with a role
-word; C1 an exception name ends in Error; C5 an exception class sits on CodedMessageError. An app gives its limits, role
+word; C1 an exception name ends in Error; C5 an exception class sits on CodedMessageError. Two more read how the modules of a
+package meet, for an app that has a sentence for them: S1 no import closes a circle; S2 no module takes a private name of another. An app gives its limits, role
 words and sentences as one `Rules`, and may add rules of its own: each is a function `rule(source, known)` that gives a list
 of Breach. A breach is the key `rule:file:name` with its measured value.
 
@@ -35,6 +36,24 @@ FAILING = (NEW, ROSE, GONE)
 #: C5: the base of the one error tree, and its own base.
 CODED, VALUE_MESSAGE = "CodedMessageError", "ValueMessageError"
 EXCEPTION_NAMES = {name for name, value in vars(builtins).items() if isinstance(value, type) and issubclass(value, BaseException)}
+
+
+#: The role words of the platform's classes, and its own settings of the five rules. Code that moves into the platform must meet them.
+ROLES = ("Service", "Strategy", "Adapter", "Result", "Error", "Value", "Store", "Decorator", "Renderer", "Platform", "Fake", "Operation", "Facade")
+PLATFORM = Rules(
+    roles=ROLES, function_lines=(("", 40),), module_lines=600, main_lines=15, parameters=5,
+    sentences={
+        "R1": "a function, a module and a main are short (a function 40 lines, a module 600, a main 15)",
+        "R3": "a function takes at most 5 parameters, without self",
+        "R6": "a class docstring starts with a role word: " + ", ".join(ROLES),
+        "C1": "an exception name ends in Error",
+        "C5": "an exception class sits on CodedMessageError, the one error tree: start the class from CodedMessageError "
+              "or a subclass; a mixed base such as class X(CodedMessageError, TypeError) also passes",
+        "S1": "no import closes a circle, also not one inside a function: move what both need into a module below them, or let the caller hand it in",
+        "S2": "no module takes a private name of another one: give it a public name there",
+    },
+    how_to_list="`python3 -m unittest tests.test_architecture` names every breach",
+    how_to_accept="a hand edit of tests/architecture_baseline.json (one sorted line per entry)")
 
 
 def span(node):
@@ -198,6 +217,100 @@ def compare(found, baseline, rule=None):
         elif found[key] != baseline[key]:
             said.append(Drift(key, ROSE if found[key] > baseline[key] else FELL, found[key], baseline[key]))
     return said
+
+
+def path_name(file):
+    """The name by which Python imports `file`: `app/plan.py` and `src/app/plan.py` are `app.plan`, and `app/__init__.py` is `app`."""
+    return file.removeprefix("src/").removesuffix(".py").removesuffix("/__init__").replace("/", ".")
+
+
+def taken_from(source, node, module_of):
+    """The whole name of the module that a `from ... import` names: `from ..core import x` in `app/web/page.py` is `app.core`."""
+    if not node.level:
+        return node.module
+    parts = module_of(source.file).split(".")
+    up = node.level - source.file.endswith("__init__.py")  # in a package's own file the first dot is the package itself
+    return ".".join(parts[:len(parts) - up] + [node.module] * bool(node.module))
+
+
+def imports_of(source, module_of):
+    """[(the module, the name in it or "", the name in this file, whether the import waits inside a function)] of each import."""
+    found = []
+
+    def walk(node, late):
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.Import):
+                found.extend((one.name, "", one.asname or one.name, late) for one in child.names)
+            elif isinstance(child, ast.ImportFrom):
+                found.extend((taken_from(source, child, module_of), one.name, one.asname or one.name, late) for one in child.names)
+            walk(child, late or isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)))
+    walk(source.tree, False)
+    return found
+
+
+def leads_to(graph, start, goal):
+    """Whether the imports of `graph` ({module: the modules it imports}) lead from `start` to `goal`."""
+    seen, left = set(), [start]
+    while left:
+        one = left.pop()
+        if one == goal:
+            return True
+        if one not in seen:
+            seen.add(one)
+            left += graph[one]
+    return False
+
+
+def import_circles(sources, module_of=path_name):
+    """S1: an import whose module leads back to the one that imports it. An import at the top of a file counts only what is imported at the top: one
+    inside a function, the usual way to hide a circle, closes that circle and is named itself. An import under `if TYPE_CHECKING:` counts as any other."""
+    modules = {module_of(one.file) for one in sources}
+    imports = {}
+    for one in sources:
+        whole = [(module + "." + name if module + "." + name in modules else module, late) for module, name, _, late in imports_of(one, module_of)]
+        imports[module_of(one.file)] = sorted({(to, late) for to, late in whole if to in modules and to != module_of(one.file)})
+    every = {name: [to for to, _ in found] for name, found in imports.items()}
+    at_once = {name: [to for to, late in found if not late] for name, found in imports.items()}
+    return [Breach("S1", one.file, to, 1) for one in sources for to, late in imports[module_of(one.file)]
+            if leads_to(every if late else at_once, to, module_of(one.file))]
+
+
+def is_private(name):
+    """`_x`, and not `__doc__`."""
+    return name.startswith("_") and not name.startswith("__")
+
+
+def private_names(sources, module_of=path_name):
+    """S2: a `_name` of one module that another one takes, by `from x import _name` or by `x._name`. The value counts the places. Known limits: a name
+    that is only a text, as in `getattr(plan, "_x")`, and one behind two names, as in `import app; app.plan._x`, are not seen. An imported name counts in
+    the whole file, so an argument of the same name in another function is taken for the module."""
+    modules = {module_of(one.file) for one in sources}
+    found = []
+    for one in sources:
+        taken, called = collections.Counter(), {}
+        for module, name, here, _ in imports_of(one, module_of):
+            whole = module + "." + name if name else module
+            called[here] = whole
+            if module in modules and whole not in modules and is_private(name):
+                taken[whole] += 1
+        for node in ast.walk(one.tree):
+            if isinstance(node, ast.Attribute) and is_private(node.attr) and called.get(dotted(node.value)) in modules:
+                taken[called[dotted(node.value)] + "." + node.attr] += 1
+        found += counted("S2", one, taken)
+    return found
+
+
+#: The rules that read all the files at once. An app turns one on when its `Rules` have a sentence for it.
+BETWEEN = {"S1": import_circles, "S2": private_names}
+
+
+def breaches_of(sources, rules, exempt=(), around=(), module_of=path_name):
+    """What the five rules, and those of BETWEEN that `rules` has a sentence for, find in the SourceFiles `sources`, as `keyed` gives it. `around` are
+    sources that they build on, such as the platform's errors: read, and not checked. `module_of(file)` names a module, for an app whose code stands
+    in a folder that is itself on Python's path."""
+    known = known_of([*around, *sources])
+    found = [breach for source in sources for rule in checks(rules) for breach in rule(source, known)]
+    return keyed(found + [breach for name, rule in BETWEEN.items() if name in rules.sentences for breach in rule(sources, module_of)], exempt)
 
 
 def explain(drift, rules):

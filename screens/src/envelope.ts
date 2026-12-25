@@ -19,7 +19,7 @@ export function findingCode(envelope: unknown): string | null {
 // One finding as its lines: the sentence, and the fix when it has one that the sentence does not already end with (P1656, P1809). Null with no sentence.
 export function findingLines(item: unknown): [string] | [string, string] | null {
   if (!isObj(item) || typeof item.sentence !== "string") return null;
-  return typeof item.fix === "string" && !item.sentence.toLowerCase().endsWith(": " + item.fix.toLowerCase()) ? [item.sentence, item.fix] : [item.sentence];
+  return typeof item.fix === "string" && item.fix.trim() && !item.sentence.toLowerCase().endsWith(": " + item.fix.toLowerCase()) ? [item.sentence, item.fix] : [item.sentence];
 }
 
 const stopped = (text: string): string => (/[.!?]$/.test(text) ? text : `${text}.`);

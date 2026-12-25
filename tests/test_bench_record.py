@@ -289,7 +289,7 @@ class TheHelpTest(RecordCase):
         self.assertIn("writes nothing", shown)
         for said, verb in ((register, "register"), (record, "record")):
             self.assertNotIn("writes nothing", said, verb)
-            self.assertIn("usage: bench.py %s" % verb, said, verb)
+            self.assertIn("Use\n  bench.py %s" % verb, said, verb)
         for said in (shown, register, record):
             self.assertIn("The verbs: bench.py {show,register,record}, show the default.", said)
         self.assertIn("--origin", register)

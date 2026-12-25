@@ -612,7 +612,7 @@ class TheUnreadableFolderTest(FlowTest):
         runner = CatalogueRunner(operation_catalogue.CATALOGUE, operation_catalogue.outside_builder_for, Reporter(), RunPolicy(), "spark-test")
         for envelope in (said, runner.run("show-flow", {"project": str(self.project)}).envelope):
             findings = envelope["unchecked"]
-            self.assertEqual([(f["code"], f["sentence"]) for f in findings], [("permission_denied", "spark has no permission to open .spark")])
+            self.assertEqual([(f["code"], f["sentence"]) for f in findings], [("permission_denied", "the app has no permission to open .spark")])
             self.assertNotIn("Traceback", json.dumps(envelope))
         self.assertEqual(code, 2)
 
@@ -631,7 +631,7 @@ class TheCommandTest(FlowTest):
                                  (["page", "--help"], WriteFlowPage, ShowFlow)):
             with contextlib.redirect_stdout(io.StringIO()) as out, self.assertRaises(SystemExit):
                 flow.main(argv)
-            self.assertIn("\n" + own.summary + "\n", out.getvalue(), argv)
+            self.assertTrue(" ".join(out.getvalue().split()).startswith(own.summary), argv)
             self.assertNotIn(other.summary, out.getvalue(), argv)
 
     def test_each_verb_s_help_holds_its_own_operation_s_details_and_the_cli_s_own_text(self):
@@ -640,9 +640,9 @@ class TheCommandTest(FlowTest):
         for argv, own, other in ((["show", "--help"], ShowFlow, WriteFlowPage), (["page", "--help"], WriteFlowPage, ShowFlow)):
             with contextlib.redirect_stdout(io.StringIO()) as out, self.assertRaises(SystemExit):
                 flow.main(argv)
-            said = out.getvalue()
-            self.assertIn(own.details, said, argv)
-            self.assertNotIn(other.details, said, argv)
+            said = " ".join(out.getvalue().split())  # the page wraps to the terminal
+            self.assertIn(" ".join(own.details.split()), said, argv)
+            self.assertNotIn(" ".join(other.details.split()), said, argv)
             for line in ("Each verb's own --help says what it does", "--artifact ID", "Exit codes:"):
                 self.assertIn(line, said, argv)
         details = " ".join(ShowFlow.details.split())

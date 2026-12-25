@@ -1364,7 +1364,7 @@
    "key": "op:add-feedback",
    "op": "add-feedback",
    "area": "feedback",
-   "summary": "Keep your words to the team as a feedback note, with a picture if you give one.",
+   "summary": "Report a bug, or give your words to the app's team: something is broken, a wish or a question. A picture can go with it.",
    "effects": [
     "writes"
    ],
@@ -1372,7 +1372,8 @@
     "id",
     "made",
     "where",
-    "picture"
+    "picture",
+    "kind"
    ],
    "network": false
   },
@@ -1383,7 +1384,22 @@
    "summary": "List the feedback notes kept in your store, the open ones by default, newest first.",
    "effects": [],
    "data_keys": [
+    "outside_text",
     "feedback"
+   ],
+   "network": false
+  },
+  {
+   "key": "op:take-feedback",
+   "op": "take-feedback",
+   "area": "feedback",
+   "summary": "Mark a feedback note as taken by the team, with where it went. The note stays open.",
+   "effects": [
+    "writes"
+   ],
+   "data_keys": [
+    "id",
+    "taken"
    ],
    "network": false
   },
@@ -1398,6 +1414,21 @@
    "data_keys": [
     "id",
     "closed"
+   ],
+   "network": false
+  },
+  {
+   "key": "op:answer-feedback",
+   "op": "answer-feedback",
+   "area": "feedback",
+   "summary": "Say if what the team did about a closed feedback note helped.",
+   "effects": [
+    "writes"
+   ],
+   "data_keys": [
+    "id",
+    "helped",
+    "follow"
    ],
    "network": false
   },

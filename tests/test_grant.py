@@ -743,7 +743,7 @@ class NoSimulationGrantTest(GrantCase):
         with self.assertRaises(SystemExit) as raised, contextlib.redirect_stdout(out):
             grant.main(["--disallow-direct-flashing", "--help"], outside=FakeOutsideWorld())
         self.assertEqual(raised.exception.code, 0)
-        self.assertIn("\n" + DisallowDirectFlashing.summary + "\n", out.getvalue())
+        self.assertEqual(" ".join(out.getvalue().split()).count(DisallowDirectFlashing.details), 1)
         self.assertNotIn("--minutes MINUTES", out.getvalue())
 
 
@@ -785,7 +785,7 @@ class GrantModesTest(GrantCase):
         out = io.StringIO()
         with self.assertRaises(SystemExit), contextlib.redirect_stdout(out):
             grant.main(["--help"], outside=FakeOutsideWorld())
-        self.assertIn("--scope {live,deploy}", out.getvalue())
+        self.assertIn("--scope live|deploy", out.getvalue())
 
     def test_each_mode_s_help_says_its_own_operation_s_sentence(self):
         # P937 (the PO, 2026-11-20): one sentence per Operation, the summary of the mode's
@@ -793,8 +793,9 @@ class GrantModesTest(GrantCase):
             out = io.StringIO()
             with self.assertRaises(SystemExit), contextlib.redirect_stdout(out):
                 grant.main(argv, outside=FakeOutsideWorld())
-            self.assertIn("\n" + own.summary + "\n", out.getvalue(), argv)
-            self.assertNotIn(other.summary, out.getvalue(), argv)
+            said = " ".join(out.getvalue().split())
+            self.assertTrue(said.startswith(own.summary), argv)
+            self.assertNotIn(other.summary, said, argv)
 
     def test_a_flag_of_the_other_mode_and_no_mode_are_refused_with_the_usage(self):
         self.assertIn("unrecognized arguments: --json", self.refused(["--minutes", "5", "--json"]))

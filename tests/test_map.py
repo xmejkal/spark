@@ -96,6 +96,21 @@ class TheMapTest(unittest.TestCase):
         text = "".join(area_map.AreaMap.of(self.root, ()).pages().values())
         self.assertIn("| `bound_cli.py` | `keep` (`spark.demo.bound.Keep`) |", text)
 
+    def test_a_cli_lists_an_operation_whose_base_with_no_name_is_imported_by_its_own_name(self):
+        demo = self.root / "scripts" / "spark" / "demo"
+        (demo / "shared.py").write_text("class Operation:\n    pass\n\n\nclass Shared(Operation):\n    pass\n")
+        (demo / "kept.py").write_text("from spark.demo.shared import Shared\n\n\nclass Keep(Shared):\n    name = \"keep\"\n")
+        (self.root / "scripts" / "kept_cli.py").write_text("from spark.demo.kept import Keep\nfrom spark.demo.shared import Shared\n")
+        text = "".join(area_map.AreaMap.of(self.root, ()).pages().values())
+        self.assertIn("| `kept_cli.py` | `keep` (`spark.demo.kept.Keep`) |", text)
+
+    def test_a_cli_names_a_module_once_and_its_next_class_alone(self):
+        demo = self.root / "scripts" / "spark" / "demo"
+        (demo / "pair.py").write_text("class Operation:\n    pass\n\n\nclass A(Operation):\n    name = \"a\"\n\n\nclass B(Operation):\n    name = \"b\"\n")
+        (self.root / "scripts" / "pair_cli.py").write_text("from spark.demo.pair import A, B\n")
+        text = "".join(area_map.AreaMap.of(self.root, ()).pages().values())
+        self.assertIn("| `pair_cli.py` | `a` (`spark.demo.pair.A`), `b` (`.B`) |", text)
+
     def test_a_registry_with_one_key_renders_one_row(self):
         self.assertIn("- `ONLY`: lonely\n", self.text)
 

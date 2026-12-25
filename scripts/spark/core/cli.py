@@ -14,19 +14,21 @@ import traceback
 from collections import namedtuple
 
 from spark.core import codes, outcomes
+from spark.core.argument_tokens import PAYLOAD_TOKEN, argv_of
 from spark.core.clock import SystemClock
+from spark.core.command_help import CommandHelp, CommandParser
 from spark.core.errors import CodedMessageError, SparkError, permission_denied, refusal_line, refused_by_system
 from spark.core.events import Reporter, TerminalReporter
-from spark.core.operation import JSON_DEST, JSON_FLAG, TERMINAL_DEST, WRITES, own_argument, takes_many
+from spark.core.operation import JSON_DEST, JSON_FLAG, READS, TERMINAL_DEST, WRITES, own_argument
 from spark.core.operation_help import next_line
 from spark.core.privacy import MaskingReporter, Privacy
 from spark.core.project_lock import ProjectWriteLock
-from spark.core.renderers import NoScriptTableError, PlainPainter, TextReport, import_rich, painter_for  # noqa: F401  (test_core reads TextReport here)
+from spark.core.renderers import NoScriptTableError, PlainPainter, TextReport, import_rich, paint_or_plain, painter_for  # noqa: F401  (test_core reads TextReport here)
 from spark.core.replies import Terminal
-from spark.core.result import Finding, OperationResult
+from spark.core.result import Finding, OperationResult, Raised
 from spark.core.spinner import NO_SPINNER, TerminalSpinner, ThreadTicker
 from spark.core.text_guards import guard_lines, printable
-from spark.core.text_style import PLAIN
+from spark.core.text_style import PLAIN, put
 from spark.core.view_reporter import TextViewReporter
 
 # --- MVP ---
@@ -38,7 +40,11 @@ from spark.core.view_reporter import TextViewReporter
 #: PR 3); None takes the default, filled with `prog`. `follow_up` is the `follow_up.FollowUp` the CLI hands to each run
 #: (P1035), or None. `table` is the app's `renderers.ScriptTable`, which the text view writes each step's command from
 #: (#92): None for a CLI whose answers name no step. A text view with a step and no table ends in NO_TABLE_CRASH.
-HelpText = namedtuple("HelpText", "prog description epilog tool bad_argument_fix follow_up table", defaults=(None,) * 6)
+#: `command_of(op)` writes the command of another Operation in the help, or None for one that the CLI does not offer (`app_command`
+#: gives it); left out, the help says the Operation's name.
+#: `screen_of(op, data)` gives the lines of the app's saved screen for an answer, or None: the text view then shows the screen in place of an
+#: ok answer's own text (`app_command` gives it).
+HelpText = namedtuple("HelpText", "prog description epilog tool bad_argument_fix follow_up table command_of screen_of", defaults=(None,) * 8)
 #: The sentence of a crash's Finding holds the class only, because the message can carry a home path.
 CRASH_MESSAGE = "%s: the traceback is on stderr"
 #: The first diagnostics line of a crash: the op and the class, then the fix, then the traceback under Python's heading.
@@ -50,6 +56,8 @@ FRAME_START = '  File "'
 NO_TABLE_CRASH = CRASHED_MESSAGE % ("%s", "the app handed its CLI no ScriptTable (HelpText.table), so the text view names no script")
 #: The diagnostics line of a trace that raised: the class only, as a crash's sentence.
 TRACE_FAILED_MESSAGE = "trace: %s raised, the result stands"
+#: The diagnostics line of an `Operation.on_crash` that raised: the class only, as a crash's sentence.
+CRASH_NOT_KEPT_MESSAGE = "crash record: %s raised, the result stands"
 #: The diagnostics line of a follow-up that raised (P1035): the class only, as a crash's sentence.
 FOLLOW_FAILED_MESSAGE = "follow-up: %s raised, the result stands"
 #: The diagnostics line of a refresh that raised (P1035 PR 2): the class, as a crash's sentence, and the file not written.
@@ -62,9 +70,6 @@ REFRESHED_LINE = "  %s"
 #: `follow_up` (a `follow_up.FollowUp`, or None) adds its steps after an ok run that writes to a project (P1035), then
 #: its closing line (P1292), and `reporter` (or None: the base Reporter) gets the run's Events (P1263).
 RunOptions = namedtuple("RunOptions", "privacy trace clock follow_up reporter", defaults=(None, None))
-#: The token `_argv_of` writes where a payload goes (P1263): the frontend hands the object, so it names no file. Never "-",
-#: which `load_payloads` reads as stdin, and an MCP server's stdin is its channel.
-PAYLOAD_TOKEN = "<payload>"
 #: The run of any frontend: the Privacy step (pass-through unless the Operation has a `privacy_for`) and no trace.
 DEFAULT_RUN = RunOptions(Privacy(), None, SystemClock())
 
@@ -81,25 +86,27 @@ def run_operation(operation, values, outside=None, build_outside=None, options=D
     `privacy_for` that raises fails closed: the crash's result (`_crash_result`) at once, with no run and no trace, masked
     by `options.privacy`; its traceback lines keep their raw paths, as stderr shows them. An `effects_of` that raises fails
     closed too: the crash's result, or a SparkError's refusal with its `refusal_line`, before any lock, world or run. A run that writes the project it names holds
-    its `ProjectWriteLock` while it runs, and a second writer is refused `write_running` before any world is built (P1724). The follow-up runs under the lock, so a refused run gets none (P1909)."""
+    its `ProjectWriteLock` while it runs, and a second writer that waited in vain is refused `write_running` before any world is built (P1724). The follow-up runs under the lock, so a refused run gets none (P1909)."""
     try:
         privacy, reporter = _privacy_and_reporter(operation, values, options)
     except Exception as crashed:  # noqa: BLE001  fail closed: no run, and no trace of values nothing masked
-        return options.privacy.mask_result(_crash_result(operation, crashed))
+        return options.privacy.mask_result(heard_crash(operation, [crashed], _crash_result(operation, crashed)))
     options = options._replace(privacy=privacy, reporter=reporter)
+    crashes = []  # of each time that a read is made: the last one is the answer's
     started = options.clock.monotonic()
     try:
         effects = operation.effects_of(values)  # asked once per run, and fail closed: what it raises is the answer before any lock or run
         written = _written_project(operation, values) if WRITES in effects else (None, None)
-        with ProjectWriteLock(written[0]).held(operation.name) if written[0] else contextlib.nullcontext():  # P1724: one writer at a time
-            result = _guarded_result(operation, values, lambda: outside or build_outside(effects, options.reporter))
+        with ProjectWriteLock(written[0]).held(operation.name, operation.own_lock(effects)) if written[0] else contextlib.nullcontext():  # P1724: one writer at a time
+            guarded = lambda: _guarded_result(operation, values, lambda: outside or build_outside(effects, options.reporter), crashes)
+            result = operation.consistent_read(guarded) if set(effects) <= {READS} else guarded()
             result = _followed(operation, values, result, options.follow_up, written)  # P1909: inside the lock, a refused run never gets here
     except SparkError as refused:  # the lock's refusal or effects_of's: the build's views print no finding, so stderr says it (P1724)
         result = _refused_result(refused)._replace(diagnostics=[refusal_line(refused)])
     except Exception as crashed:  # noqa: BLE001  effects_of or taking the lock failed (EPERM, a PermissionError with no path): a crash in the envelope, never a traceback alone (P1829)
-        result = _crash_result(operation, crashed)
+        result, crashes = _crash_result(operation, crashed), [crashed]
     seconds = options.clock.monotonic() - started
-    masked = options.privacy.mask_result(result)
+    masked = options.privacy.mask_result(heard_crash(operation, crashes, result))
     if options.trace is None:
         return masked
     try:
@@ -221,7 +228,7 @@ def _followed(operation, values, result, follow_up, written):
     return _refreshed(follow_up, project, followed) if refresh_due and project is not None else followed
 
 
-def _guarded_result(operation, values, world_of):
+def _guarded_result(operation, values, world_of, crashes):
     """The OperationResult of `operation.run(**values, outside=world_of())`: `world_of` gives the caller's outside, or
     builds one from the run's one answer of `effects_of` and its reporter. A
     SparkError is one Finding of its status. Any other exception, the builder's too, is a crash: one unchecked Finding with
@@ -229,7 +236,7 @@ def _guarded_result(operation, values, world_of):
     never in the envelope (an exception's message can carry a home path, so it goes to stderr, on one line). A SparkError
     raised while the outside is built also says `refusal_line` in `diagnostics`, in text and `--json` (P913). The world's
     `add_diagnostics` is this run's list (P840): its lines lead the diagnostics, whatever the end, a crash too. A world
-    the builder gives as None stays None."""
+    the builder gives as None stays None. The exception of a crash goes into the list `crashes` too."""
     added = []
     try:
         try:
@@ -244,22 +251,39 @@ def _guarded_result(operation, values, world_of):
             refused = permission_denied(crashed)
             result = _refused_result(refused)._replace(diagnostics=[refusal_line(refused)] + traceback_lines(crashed))
         else:
+            crashes.append(crashed)
             result = _crash_result(operation, crashed)
     return result._replace(diagnostics=added + list(result.diagnostics)) if added else result
 
 
 def _refused_result(refused):
-    """The OperationResult of a SparkError: one Finding of its status, code, sentence and fix."""
-    return OperationResult(findings=[Finding.of(refused.status, None, refused.code, str(refused), refused.fix)])
+    """The OperationResult of a SparkError: one Raised Finding of its status, code, sentence and fix."""
+    return OperationResult(findings=[Raised.of(refused.status, None, refused.code, str(refused), refused.fix)])
 
 
 def _crash_result(operation, crashed):
     """The OperationResult of a crash: one unchecked Finding with code `crash` and the class in its sentence, and in
     `diagnostics` the op and the class, the fix, and the traceback (P442, shared with `run_operation`'s fail-closed
-    Privacy step, P1263)."""
+    Privacy step, P1263). An Operation that knows a cause that the person can mend says it instead (`Operation.crash_cause`)."""
     name = printable(type(crashed).__name__)
-    return OperationResult(findings=[Finding.of(outcomes.COULD_NOT_RUN, None, codes.CRASH, CRASH_MESSAGE % name)],
-                           diagnostics=[CRASHED_MESSAGE % (operation.name, name), codes.CRASH.fix] + traceback_lines(crashed))
+    try:
+        cause = operation.crash_cause(crashed)
+    except Exception:  # noqa: BLE001  the crash is the answer, whatever the look for its cause raises
+        cause = None
+    return OperationResult(findings=[cause or Finding.of(outcomes.COULD_NOT_RUN, None, codes.CRASH, CRASH_MESSAGE % name)],
+                           diagnostics=[CRASHED_MESSAGE % (operation.name, name)] + ([] if cause else [codes.CRASH.fix]) + traceback_lines(crashed))
+
+
+def heard_crash(operation, crashes, result):
+    """`result`, after `operation` heard of the last of `crashes` when that is the answer (`Operation.on_crash`). An ear that raises adds one
+    diagnostics line, and the result stands."""
+    if not crashes or refreshes(result):  # nothing raised here, or the answer says no `crash`: a later try went well, or the cause is known
+        return result
+    try:
+        operation.on_crash(crashes[-1])
+    except Exception as failed:  # noqa: BLE001  to keep a crash never changes the answer
+        return result._replace(diagnostics=[*result.diagnostics, CRASH_NOT_KEPT_MESSAGE % printable(type(failed).__name__)])
+    return result
 
 
 def traceback_lines(crashed):
@@ -274,15 +298,16 @@ def traceback_lines(crashed):
 
 
 def parser_for(text, operation):
-    """The AnsweringParser of a CLI: each Argument as argparse takes it, and a `group` as one mutually exclusive group. An
+    """The CommandParser of a CLI, whose `--help` page is `command_help`'s: each Argument as argparse takes it, and a `group` as one mutually exclusive group. An
     Argument whose first flag does not start with `-` is a positional (P804): argparse takes its dest from that flag and
     refuses both `dest` and `required` for it. The description is `text.description`, or the Operation's `summary` when
     it is None, and the epilog is the Operation's `details`, its `then` (`operation_help.next_line`) and `text.epilog`,
     a blank line apart, without whichever is None or empty, and None when all are (P481)."""
     description = operation.summary if text.description is None else text.description
     said = [part for part in (operation.details, next_line(operation), text.epilog) if part]
-    parser = outcomes.AnsweringParser(prog=text.prog, description=description, epilog="\n\n".join(said) if said else None,
-                                      formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = CommandParser(prog=text.prog, description=description, epilog="\n\n".join(said) if said else None,
+                           formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.help_page = CommandHelp(text, operation)
     groups = {}
     for argument in operation.arguments:
         if argument.group and argument.group not in groups:
@@ -338,76 +363,16 @@ def values_of(operation, argv, text=None):
 
 def checked_values(operation, values):
     """The values `operation.run` takes for a frontend's `values` (P1263): the one public way from a frontend that is not
-    the CLI to a run. It writes the argv (`_argv_of`), parses it with the Operation's own parser (`values_of`), so a
+    the CLI to a run. It writes the argv (`argv_of`), parses it with the Operation's own parser (`values_of`), so a
     value left out gets its default and a str gets the Argument's kind, then puts the payload objects back
-    (`_put_payloads`). It reads no payload and no stdin. A value the parser or `_argv_of` refuses raises
+    (`_put_payloads`). It reads no payload and no stdin. A value the parser or `argv_of` refuses raises
     BadArgumentError, and so does an Operation's own argument (`own_argument`, the flag `--<name>`) that `values` leave out,
     unless it takes `nargs="?"` (P1822): a CLI run always has it, since it picks the Operation by it."""
-    parsed = values_of(operation, _argv_of(operation, values))[0]
+    parsed = values_of(operation, argv_of(operation, values))[0]
     own = own_argument(operation)
     if own is not None and own.nargs != "?" and parsed[own.dest] is None:
         raise outcomes.BadArgumentError("%s: needs `%s`: give it and run again%s", operation.name, own.dest, " (%s)" % own.help if own.help else "")
     return _put_payloads(operation, parsed, values)
-
-
-def _argv_of(operation, values):
-    """The argv that `values_of` parses back to `values` (P1263), the inverse of `values_of`. A key that no Argument takes,
-    `json` too, is refused. A value None, or the Argument's own default object, is left out. The positionals come first,
-    so a counted flag cannot take them. Each Argument's tokens are `_tokens_of`'s."""
-    taken = {argument.dest: argument for argument in operation.arguments if argument.dest != JSON_DEST}
-    unknown = sorted(str(key) for key in set(values) - set(taken))
-    if unknown:
-        raise outcomes.BadArgumentError("no argument takes %s", ", ".join(unknown))
-    leading, flags = [], []
-    for argument in taken.values():
-        value = values.get(argument.dest)
-        if value is None or value is argument.default:
-            continue
-        positional = not argument.flags[0].startswith("-")
-        (leading if positional else flags).extend(_tokens_of(argument, value, positional))
-    return leading + flags
-
-
-def _tokens_of(argument, value, positional):
-    """The tokens of one Argument's `value`: a bool flag alone for True and none for False; a counted flag, then one token
-    per item; a repeated flag as `--flag=item` per item; a one-value flag as `--flag=value`, so a value that starts with a
-    dash parses; a positional as its bare tokens. A bare token that starts with a dash is refused, which Python 3.9 and
-    3.13 parse apart."""
-    flag = argument.flags[0]
-    if argument.kind is bool:
-        if not isinstance(value, bool):
-            raise outcomes.BadArgumentError("argument %s: takes true or false", flag)
-        return [flag] if value else []
-    if takes_many(argument):
-        if not isinstance(value, (list, tuple)):
-            raise outcomes.BadArgumentError("argument %s: takes a list", flag)
-        items = [_token_of(argument, item, index) for index, item in enumerate(value)]
-        if argument.repeats:
-            return ["%s=%s" % (flag, item) for item in items]
-        return ([] if positional else [flag]) + [_bare(flag, item) for item in items]
-    token = _token_of(argument, value, 0)
-    return [_bare(flag, token)] if positional else ["%s=%s" % (flag, token)]
-
-
-def _token_of(argument, item, index):
-    """The token of the item at `index`: PAYLOAD_TOKEN at the Argument's `payload` index, for an object or a list alone,
-    else the item's text, never a list, an object or a bool, which a JSON client sends for a flag that is no bool."""
-    if index == argument.payload:
-        if not isinstance(item, (dict, list)):
-            raise outcomes.BadArgumentError("argument %s: takes a JSON object or a list", argument.flags[0])
-        return PAYLOAD_TOKEN
-    if isinstance(item, (dict, list, tuple)):
-        raise outcomes.BadArgumentError("argument %s: takes one value, not a list or an object", argument.flags[0])
-    if isinstance(item, bool):
-        raise outcomes.BadArgumentError("argument %s: takes a value, not true or false", argument.flags[0])
-    return str(item)
-
-
-def _bare(flag, token):
-    """`token` as a bare word of the argv, refused when it starts with a dash."""
-    if token.startswith("-"):
-        raise outcomes.BadArgumentError("argument %s: a value may not start with '-'", flag)
-    return token
 
 
 def load_payloads(operation, values, stdin):
@@ -512,6 +477,48 @@ def _unsaid_refusals(result):
             for each in result.findings]
 
 
+def _with_refusals(result, said):
+    """`result` with the lines of its refusals after its diagnostics: of every Finding when the run said nothing at all, else only of a Raised one
+    whose sentence is not in `said`. The run explained the others with its own lines."""
+    kept = list(result.diagnostics)
+    findings = [each for each in result.findings if isinstance(each, Raised) and printable(each.sentence) not in said] if said or kept else result.findings
+    return result._replace(diagnostics=kept + [line for line in _unsaid_refusals(result._replace(findings=findings)) if line not in kept])
+
+
+def _screen(text, operation, result, view):
+    """The saved screen of an ok answer, painted, or None: an answer with something more to say (a finding, a note, a next step) keeps its own text,
+    and so does one whose screen cannot be drawn."""
+    if text.screen_of is None or result.data is None or result.findings or result.notes or result.next:
+        return None
+    try:
+        lines = text.screen_of(operation.name, result.data)
+        said = paint_or_plain(view.painter, lines) if lines else None
+        (said or "").encode(getattr(sys.stdout, "encoding", None) or "utf-8")  # a terminal that cannot show the marks gets the answer's own text
+    except Exception:  # noqa: BLE001  the Operation ran: its own text stands
+        return None
+    return said
+
+
+def _text_of_answer(text, operation, result, view, as_json):
+    """(what stdout gets, the result, the exit code) of an answer: its saved screen, or what its Renderer says."""
+    code = outcomes.EXIT_FOR[result.status()]
+    try:
+        return (None if as_json else _screen(text, operation, result, view)) or view.render(result, text.tool or operation.name, text.table), result, code
+    except NoScriptTableError:  # after the run: its write stands, and the person reads one line
+        return "", result._replace(diagnostics=list(result.diagnostics) + [NO_TABLE_CRASH % operation.name]), outcomes.EXIT_COULD_NOT_RUN
+
+
+def drawn_once(text, operation, argv, outside_builder):
+    """(the text, the diagnostics, the exit code) of one run of `operation` on this terminal, with no event of the run: a view that draws
+    the answer again and again (`live_view`) prints it in its own place. A bad argv raises BadArgumentError."""
+    values, _ = _cli_values(operation, argv, text)
+    view = view_for(operation, False, (sys.stdout, sys.stderr))
+    result = _answered(lambda: run_operation(operation, load_payloads(operation, values, sys.stdin), None, bound_builder(outside_builder, values, False, terminal=True)),
+                       text.prog, Reporter())
+    said, result, code = _text_of_answer(text, operation, result, view, False)
+    return said or "\n".join(_unsaid_refusals(result)), guard_lines("\n".join(result.diagnostics or ())), code
+
+
 def run_cli(text, operation, argv=None, *, outside_builder, outside=None):
     """
     The exit code of `operation` run as a CLI. It parses `argv` (sys.argv without the script when None) from the
@@ -521,7 +528,7 @@ def run_cli(text, operation, argv=None, *, outside_builder, outside=None):
     View's Reporter, which `run_operation` masks with the Operation's `privacy_for(project)` (P677, P1263), and the
     parsed values plus `json` (P737).
     It runs, finishes the Reporter, prints the View's rendering on stdout, flushed, then the diagnostics on stderr
-    through `guard_lines`, and returns the exit code of the result's status. Silence gets `_unsaid_refusals`. A text view with a step and no
+    through `guard_lines`, and returns the exit code of the result's status. Silence gets `_unsaid_refusals`, and a raised refusal is said also after other lines (`_with_refusals`). A text view with a step and no
     `text.table` prints nothing on stdout, adds NO_TABLE_CRASH after the diagnostics and exits could-not-run: the run
     already wrote, so the CLI says it in one line and never in a traceback (#92). The one place in the core that prints (X2).
     """
@@ -534,22 +541,17 @@ def run_cli(text, operation, argv=None, *, outside_builder, outside=None):
         line = renderer.render_bad_argument(refused, tool, operation.name) if JSON_FLAG in argv else None
         if line is None:
             parser.exit_with_usage(guard_lines(str(bad) + (" — " + text.bad_argument_fix if text.bad_argument_fix else "")))
-        print(line)
+        put(line, sys.stdout)
         return outcomes.EXIT_COULD_NOT_RUN
     view = view_for(operation, as_json, (sys.stdout, sys.stderr))
     result = _answered(lambda: run_operation(operation, load_payloads(operation, values, sys.stdin), outside, bound_builder(outside_builder, values, as_json, terminal=True),
                                              DEFAULT_RUN._replace(reporter=view.reporter, follow_up=text.follow_up)), text.prog, view.reporter)
-    code = outcomes.EXIT_FOR[result.status()]
-    try:
-        said = view.render(result, tool, text.table)
-    except NoScriptTableError:  # after the run: its write stands, and the person reads one line
-        said, code = "", outcomes.EXIT_COULD_NOT_RUN
-        result = result._replace(diagnostics=list(result.diagnostics) + [NO_TABLE_CRASH % operation.name])
+    said, result, code = _text_of_answer(text, operation, result, view, as_json)
     if said:
-        print(said, flush=True)  # P478: before the diagnostics, so a stop's lines come after the status line
-    elif not as_json and not result.diagnostics:
-        result = result._replace(diagnostics=_unsaid_refusals(result))
+        put(said, sys.stdout)  # P478: before the diagnostics, so a stop's lines come after the status line
+    if not as_json:
+        result = _with_refusals(result, said)
     if result.diagnostics:
-        print(guard_lines("\n".join(result.diagnostics)), file=sys.stderr)
+        put(guard_lines("\n".join(result.diagnostics)), sys.stderr)
     return code
 # --- end MVP ---

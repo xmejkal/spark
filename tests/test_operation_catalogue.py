@@ -47,7 +47,7 @@ from spark.sourcing.research import research_part  # noqa: E402
 #: runs (`_FeedbackOperation` is the base of platform-base's feedback Operations, in the copy scripts/spark/base/memory),
 #: and the core's DescribeOperations, which needs a registry to be built (the one exception to the construction
 #: contract) and is every CLI's.
-NO_ENTRY = {"AnswerOperation", "PartOperation", "DescribeOperations", "_FeedbackOperation"}
+NO_ENTRY = {"AnswerOperation", "PartOperation", "DescribeOperations", "StoreOperation", "_FeedbackOperation"}
 #: The ops with no `data_keys` today (S3, FE-3's 11). The list only shrinks: P937 #1333 (piece 7) fills them.
 NO_DATA_KEYS = {"look", "deploy", "issue-grant", "check-grant", "live", "reach", "needs-drop", "build-board", "list-boards",
                 "research-part", "disallow-direct-flashing"}
@@ -199,7 +199,7 @@ def default_of(argument):
 def value_of(argument):
     """A value of `argument`'s kind, as a frontend hands it: its first choice, True for a bool, a list for a counted or a
     repeated flag, and an object at a payload's index."""
-    one = argument.choices[0] if argument.choices else {str: "v", Path: Path("v"), int: 2, bool: True}[argument.kind]
+    one = next(iter(argument.choices)) if argument.choices else {str: "v", Path: Path("v"), int: 2, bool: True}[argument.kind]
     if argument.repeats:
         return ["a=x", "b"]
     if argument.nargs in (None, "?"):
@@ -322,7 +322,8 @@ class TheRunnerRoundTripTest(unittest.TestCase):
 
     def test_the_runner_answers_as_the_cli_does_over_every_operation_that_only_reads(self):
         import tempfile
-        from spark.core.cli import HelpText, _argv_of, run_cli
+        from spark.core.argument_tokens import argv_of
+        from spark.core.cli import HelpText, run_cli
         from spark.core.events import TerminalReporter
         from spark.core.operation import JSON_DEST, READS, own_argument
         from spark.core.renderers import JsonDocument
@@ -336,7 +337,7 @@ class TheRunnerRoundTripTest(unittest.TestCase):
             values.update({"project": project} if "project" in {argument.dest for argument in operation.arguments} else {})
             out, err, events = io.StringIO(), io.StringIO(), io.StringIO()
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-                run_cli(HelpText(op), operation, _argv_of(operation, values) + ["--json"],
+                run_cli(HelpText(op), operation, argv_of(operation, values) + ["--json"],
                         outside_builder=operation_catalogue.outside_builder_for(op))
             runner = CatalogueRunner(operation_catalogue.CATALOGUE, operation_catalogue.outside_builder_for, TerminalReporter(events),
                                      RunPolicy(), "spark-test")

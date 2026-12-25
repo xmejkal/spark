@@ -29,7 +29,8 @@ class Adapter:
     settings = {}
 
     def refusal(self, given):
-        """The one sentence that refuses `given` (the port's own settings), or None when it can run."""
+        """The one sentence that refuses `given`, or None when it can run. `given` is a PortSettings, so `given.values` holds each
+        setting's value; a port may hand in more, as sign-in does with its run (`sign_in.SignInSettings`)."""
         return None
 
     def probe(self):
@@ -40,11 +41,13 @@ class Adapter:
 @dataclass(frozen=True)
 class Port:
     """Value: one port. `module` holds its built-in table, by the name `table`, and the name of its default adapter as
-    `DEFAULT`. The module is imported when the port is first asked, so it may import this one."""
+    `DEFAULT`. The module is imported when the port is first asked, so it may import this one. `contract` names, as
+    `module:class`, the contract test that each adapter's own tests subclass, in the platform or in another package."""
 
     module: str
     table: str
     summary: str
+    contract: "str | None" = None
 
 
 @dataclass(frozen=True)
@@ -57,11 +60,22 @@ class PortSettings:
 
 
 PORTS = {
-    "sign_in": Port("spark_mcp.sign_in", "WAYS", "how a caller signs in to an app served over HTTP"),
-    "tunnel": Port("spark_mcp.online", "TUNNELS", "how the internet reaches an app on the person's computer"),
-    "store": Port("spark.base.memory.store", "STORES", "where a person's data lives"),
-    "speech": Port("platform_base.speech", "HEARS", "how an app hears a person's voice: speech to text"),
-    "model_call": Port("platform_base.model_call", "MODEL_CALLS", "how one model answer inside an app is made, and whose money it spends"),
+    "sign_in": Port("spark_mcp.sign_in", "WAYS", "how a caller signs in to an app served over HTTP",
+                    "platform_base.contracts.sign_in:SignInContractTest"),
+    "tunnel": Port("spark_mcp.tunnels", "TUNNELS", "how the internet reaches an app on the person's computer",
+                   "platform_base.contracts.tunnel:TunnelContractTest"),
+    "store": Port("spark.base.memory.store", "STORES", "where a person's data lives", "platform_base.contracts.store:StoreContractTest"),
+    "backup": Port("spark.base.memory.backup", "BACKUPS", "where the copies of an app's saves go",
+                   "platform_base.contracts.backup:BackupContractTest"),
+    "speech": Port("platform_base.speech", "HEARS", "how an app hears a person's voice: speech to text",
+                   "platform_base.contracts.speech:HearContractTest"),
+    "voice": Port("platform_base.voice", "SAYS", "how an app speaks: text to speech", "platform_base.contracts.voice:SayContractTest"),
+    "notify": Port("platform_base.notify.table", "CHANNELS", "how a message reaches the person's phone when no screen is open",
+                   "platform_base.contracts.notify:ChannelContractTest"),
+    "supervisor": Port("platform_base.supervisor_folder", "SUPERVISORS", "how the parts of an app are started and stopped on one machine",
+                       "platform_base.contracts.supervisor:SupervisorContractTest"),
+    "model_call": Port("platform_base.model_call", "MODEL_CALLS", "how one model answer inside an app is made, and whose money it spends",
+                       "platform_base.contracts.model_call:ModelCallContractTest"),
 }
 
 
@@ -120,7 +134,7 @@ def clashes(port, found=metadata.entry_points):
 def pick(port, settings, found=metadata.entry_points, made_with=()):
     """The object of the adapter that `settings.use` names (the port's default when it names none), made with
     `made_with`: nothing for an adapter that holds no state, the app and its folder for a store (`store.store_for`). A
-    ValueError of one sentence for a name in no table, or for an entry point that does not load."""
+    ValueError of one sentence for a name in no table, or for an entry point that does not load or has another name than its class."""
     return adapter_of(port, settings, found)(*made_with)
 
 
@@ -142,10 +156,9 @@ def adapter_of(port, settings, found=metadata.entry_points):
                                                                                      type(error).__name__)) from None
         if not (isinstance(adapter, type) and issubclass(adapter, Adapter)):
             raise ValueError("the %s adapter %r, registered as %s, is not an Adapter class" % (port, name, every[name].value))
+        if adapter.name != name:  # what a run keeps is the class's own name, and a later look-up needs the same one
+            raise ValueError("the %s adapter %r, registered as %s, calls itself %r: the two names must be one" % (port, name, every[name].value, adapter.name))
     return adapter
-
-
-_picked = adapter_of  # shortcut: the old private name, which the factory's ports_switch reads; drop it once the factory calls adapter_of
 
 
 def owner_of(port, setting):

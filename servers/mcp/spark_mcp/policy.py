@@ -1,16 +1,18 @@
 """What the web page may run: a RunPolicy for one project folder. A read runs free, anything else needs the person's yes
-(`yes_to`) and the project's write lock, and no argument leads outside the project. No SDK here."""
+(`yes_to`), a run that changes something here also needs the project's write lock (or its own job's, `Operation.own_lock`), and no argument leads outside the project. No SDK here."""
 
 from pathlib import Path
 
 from spark.core import codes, outcomes
 from spark.core.catalogue_runner import NEEDS_YES_MESSAGE, RunPolicy
-from spark.core.operation import READS
+from spark.core.operation import BOARD, DELETES, READS, WRITES
 from spark.core.project_lock import ProjectWriteLock, write_running
 from spark.core.result import Finding
 
 #: A path that is relative or outside the project, given by the call or by an argument's default.
 OUTSIDE_MESSAGE = "%s: a path leads outside the project: %s"
+#: The effects of a run that changes something here. Only such a run takes the write lock, so a question to another app or to a service blocks no write.
+CHANGES = frozenset({WRITES, DELETES, BOARD})
 #: The call key of the person's yes: its value is the name of the tool that the person said yes to.
 YES_TO_KEY = "yes_to"
 
@@ -19,8 +21,10 @@ class WebRunPolicy(RunPolicy):
     """Strategy: the page's rules on `project`. `fills` names the arguments that hold the project (`project`, or an
     app's own such as `product`): the server fills them and lists none. `read_effects` are the effects that a run may
     have and still be a read; an app whose reads run another program adds RUNS, or overrides `is_read`. `record(line)` is told of each
-    call through `Tools`, a refused one too: its `op`, `status`, the `codes` of its findings and how its yes `came` ("card", "question"
-    or None), and no value of the call."""
+    call through `Tools`, a refused one too: its `op`, `status`, the `codes` of its findings and how its yes `came` ("card", "question",
+    "page" or None), and no value of the call. `on_call()` runs as each call through `Tools` starts, each minute while it runs, and as it ends, for a server that says when it was last used."""
+
+    on_call = None
 
     def __init__(self, project, fills=("project",), read_effects=(READS,), privacy_for=None, record=None):
         super().__init__(privacy_for=privacy_for)
@@ -61,6 +65,6 @@ class WebRunPolicy(RunPolicy):
             return None
         if yes is not True:
             return Finding.of(outcomes.COULD_NOT_RUN, None, codes.NEEDS_YES, NEEDS_YES_MESSAGE % operation.name)
-        if not self.slot.take():
+        if CHANGES & set(effects) and not self.slot.take(operation.own_lock(effects)):
             return Finding.of(outcomes.COULD_NOT_RUN, None, codes.WRITE_RUNNING, str(write_running(operation.name)))
         return None

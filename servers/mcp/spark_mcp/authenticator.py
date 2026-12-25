@@ -2,30 +2,23 @@
 answers the value of one request's `Authorization` header with a `Caller` or a `Refusal` (specs/auth/design.md, seam 1).
 `BearerToken` is the first member, `OAuth` the later one (it will pass `auth=` and `token_verifier=` to the SDK instead of
 wrapping the app). `AuthMiddleware` is pure ASGI and has no SDK import; it keeps the `Caller` for the request in
-`current_caller()`."""
+`current_caller()` of `core/caller.py`, which every module asks. `Health` is the one path that asks nobody, on the page and over HTTP."""
 
 from __future__ import annotations  # `str | None` on Python 3.9
 
-import contextvars
 import hmac
-import os
 import time
 from dataclasses import dataclass
 
+from spark.core.caller import OWNER, OWNER_SUBJECTS, Caller, _caller, current_caller, for_the_owner, owner_subjects  # noqa: F401  as before
+
 #: The shortest token that counts: `secrets.token_urlsafe(32)` makes 43 characters, and nothing shorter is a token.
 MIN_TOKEN_LENGTH = 32
+#: The open liveness route, for a watcher such as Docker's HEALTHCHECK or Gatus.
+HEALTH_PATH = "/health"
+HEALTH = b'{"status":"pass"}'
 #: How long a running server keeps the token it read (P1607): a revoke or a new token reaches it within this many seconds.
 CACHE_SECONDS = 5
-
-
-@dataclass(frozen=True)
-class Caller:
-    """Value: who is calling, as the strategy proved it: `subject` ("owner" for the owner's bearer token), the OAuth `client` id or
-    None, and the `scopes` the caller holds ("*" is every scope)."""
-
-    subject: str
-    client: str | None = None
-    scopes: frozenset = frozenset()
 
 
 @dataclass(frozen=True)
@@ -36,30 +29,8 @@ class Refusal:
     challenge: bytes
 
 
-#: The holder of the owner's bearer token: every scope.
-OWNER = Caller("owner", scopes=frozenset({"*"}))
 #: The refusal of a request with no right credential: a bare challenge, so nothing about the server is told (RFC 6750 3).
 UNAUTHORIZED = Refusal(401, b"Bearer")
-
-_caller = contextvars.ContextVar("platform_base_caller", default=None)
-
-
-def current_caller():
-    """The `Caller` of the request being served over HTTP, or None outside one (stdio, a test, a lifespan)."""
-    return _caller.get()
-
-
-#: The sign-in subjects (OAuth `sub`) of the owner, comma-separated, who count as the owner over HTTP too.
-OWNER_SUBJECTS = "PLATFORM_PLAN_OWNERS"
-
-
-def for_the_owner(caller=None):
-    """True when the work may run as the owner: no caller over HTTP (the command line, stdio, a test), the owner's bearer
-    token (the `OWNER` object itself, never a caller that only holds the same values), or an OAuth subject that
-    PLATFORM_PLAN_OWNERS names. `caller` defaults to `current_caller()`. Call it in the
-    request before work leaves it: a subprocess, a `threading.Thread` or `run_in_executor` has no caller, so it passes there."""
-    caller = current_caller() if caller is None else caller
-    return caller is None or caller is OWNER or caller.subject in owner_subjects()  # `is`: a token's claims never make the owner
 
 
 def no_owner(environ=None):
@@ -68,12 +39,6 @@ def no_owner(environ=None):
         return None
     return ("%s names no owner, so /mcp would refuse everyone: set it to your sign-in subject (with WorkOS, your user ID, "
             "user_...)" % OWNER_SUBJECTS)
-
-
-def owner_subjects(environ=None):
-    """The sign-in subjects that PLATFORM_PLAN_OWNERS names in `environ` (default `os.environ`), as a set."""
-    value = (os.environ if environ is None else environ).get(OWNER_SUBJECTS, "")
-    return {name.strip() for name in value.split(",") if name.strip()}
 
 
 async def serve_as(caller, app, scope, receive, send):
@@ -86,6 +51,8 @@ async def serve_as(caller, app, scope, receive, send):
 
 
 class BearerToken:
+    """Strategy: one token in the header `Authorization: Bearer`. A call without it, or with another one, is refused."""
+
     SCHEME = b"bearer "
 
     def __init__(self, expected, clock=time.monotonic):
@@ -117,7 +84,7 @@ class BearerToken:
 
 
 class AuthMiddleware:
-    """Outermost: a request without the right credential gets a bare 401 before any Host or path answer. A lifespan passes, and so
+    """A request without the right credential gets a bare 401 before any Host or path answer. A lifespan passes, and so
     does a GET of one of `open_paths`, exactly (P1687: `--web` serves its page at `/`, which holds no data, no path and no token)."""
 
     def __init__(self, app, authenticator, open_paths=()):
@@ -143,3 +110,23 @@ class AuthMiddleware:
         await send({"type": "http.response.start", "status": answer.status,
                     "headers": [(b"www-authenticate", answer.challenge), (b"content-length", b"0")]})
         await send({"type": "http.response.body", "body": b""})
+
+
+class Health:
+    """Decorator: `GET /health` answers `{"status":"pass"}` as `application/health+json` (draft-inadarei-api-health-check)
+    with no sign-in, and nothing more (it skips the Host check: "pass" tells nothing): no version, no checks and no probe run, as those help an attacker. The rest goes to
+    `app`; `app-status` keeps the details behind sign-in. It is here and not in `http`, so that the page alone does not load `http`."""
+
+    def __init__(self, app):
+        self.app = app
+
+    def __getattr__(self, name):  # the wrapped app's parts stay reachable, such as `Joined.page`
+        return getattr(self.app, name)
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope.get("path") != HEALTH_PATH or scope.get("method") not in ("GET", "HEAD"):
+            return await self.app(scope, receive, send)
+        await send({"type": "http.response.start", "status": 200, "headers": [
+            (b"content-type", b"application/health+json"), (b"cache-control", b"no-store"),
+            (b"content-length", str(len(HEALTH)).encode())]})
+        await send({"type": "http.response.body", "body": b"" if scope["method"] == "HEAD" else HEALTH})

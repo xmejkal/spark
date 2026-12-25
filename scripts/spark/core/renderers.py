@@ -18,7 +18,7 @@ from spark.core import codes, outcomes, shell_line
 from spark.core.errors import CodedMessageError
 from spark.core.privacy import forms_of
 from spark.core.result import MARK_OK, MARK_STOP, MARK_UNCHECKED, MARK_WARNING, step_dicts
-from spark.core.text_guards import guard_lines, printable
+from spark.core.text_guards import guard_lines, printable, shown
 from spark.core.text_style import PLAIN
 
 
@@ -139,10 +139,10 @@ MARK_SYMBOLS = {MARK_OK: "✓", MARK_STOP: "✗", MARK_WARNING: "!", MARK_UNCHEC
 #: The ASCII word of each mark, for a stream whose encoding cannot encode the symbols (D8).
 MARK_WORDS = {MARK_OK: "OK", MARK_STOP: "STOP", MARK_WARNING: "WARN", MARK_UNCHECKED: "?"}
 #: The rich style of each role of a span (D6): the mark's colour, bold headings and command, dim fixes and Note, and the
-#: spinner's cyan frame (P478).
+#: spinner's cyan frame (P478), and the name of a value in the help.
 STYLES = {"mark-" + MARK_OK: "bold green", "mark-" + MARK_STOP: "bold red", "mark-" + MARK_WARNING: "bold yellow",
           "mark-" + MARK_UNCHECKED: "bold magenta", "status": "bold", "heading": "bold", "quiet": "dim", "command": "bold",
-          "fact": None, "spinner": "cyan"}
+          "fact": None, "spinner": "cyan", "value": "cyan"}
 #: The section headings of the findings, in their order, by severity.
 SECTIONS = ((outcomes.PROBLEMS, "Problems"), (outcomes.COULD_NOT_RUN, "Not checked"))
 #: The Next section's line when there is no step: it points to the first item that says why.
@@ -219,13 +219,14 @@ class RichPainter:
     def __init__(self, rich):
         self.rich = rich
 
+    def texts(self, lines):
+        """Each of `lines` as a rich Text, for a program that draws with rich itself."""
+        return [self.rich.Text.assemble(*((part, STYLES[role] or "") for part, role in line)) for line in lines]
+
     def paint(self, lines):
         console = self.rich.Console(file=io.StringIO(), force_terminal=True, color_system="standard", soft_wrap=True,
                                     highlight=False, emoji=False, markup=False)
-        for line in lines:
-            text = self.rich.Text()
-            for part, role in line:
-                text.append(part, STYLES[role])
+        for text in self.texts(lines):
             console.print(text)
         return console.file.getvalue().removesuffix("\n")
 
@@ -261,7 +262,7 @@ class TextReport:
         which the CLI takes from `HelpText.table`: a result with a step and no table raises NoScriptTableError. A paint that
         raises gives the plain text."""
         if result.headline is None:
-            return "\n".join(result.lines)
+            return shown("\n".join(result.lines))
         return paint_or_plain(painter or painter_for(style, import_rich), cls.layout(result, style, tool, table))
 
     @staticmethod
@@ -278,7 +279,7 @@ class TextReport:
         the last line, alone."""
         headline = result.headline
         lines = [cls.status_line(result, style, tool), []]
-        lines += [[(line, "fact")] for line in result.lines]
+        lines += [[(shown(line), "fact")] for line in result.lines]
         # a note is a str or {subject, code, sentence} (C2): the text view says its sentence (P1237 L3)
         notes = [note["sentence"] if isinstance(note, dict) else note for note in result.notes or ()] + list(headline.text_notes)
         blocks = [TextReport.findings_block(result.findings, headline),

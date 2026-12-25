@@ -29,6 +29,13 @@ class Finding(namedtuple("Finding", "severity subject code sentence fix on_page"
         return cls(severity, subject, code, sentence, fix_of(code, fix))
 
 
+class Raised(Finding):
+    """Value: the Finding of a SparkError that ended the run. Nobody has said it yet, where an Operation that returns a Finding can have
+    said it in its own `diagnostics`."""
+
+    __slots__ = ()
+
+
 #: Value: a step an agent may take next, with the fields of `outcomes.step`, which prints it. `needs_person` is None
 #: unless the person's hands come first. `env` is None unless the step needs variables set, such as the store (P473).
 NextStep = namedtuple("NextStep", "op argv why effects needs_yes needs_person env", defaults=((), False, None, None))

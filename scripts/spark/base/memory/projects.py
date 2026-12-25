@@ -1,12 +1,12 @@
 """`list-projects`: the person's projects by name and folder. Cut from spark's `scripts/spark/flow/list_projects.py` at
 its commit 53734a5e3."""
 
+from spark.core.caller import for_the_owner
 from spark.core.codes import Code
 from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, Operation
 from spark.core.outcomes import PROBLEMS
 from spark.core.result import Finding, OperationResult
 from spark.core.text_guards import printable
-from spark.base.server.authenticator import for_the_owner
 
 NO_PROJECTS_LINE = "no projects listed yet"
 MISSING_LINE = "on the list, folder gone: %s"

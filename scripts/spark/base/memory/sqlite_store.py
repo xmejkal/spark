@@ -4,7 +4,7 @@ import contextlib
 import os
 import sqlite3
 
-from spark.base.memory.store import ANY, FILE_REFUSED, STORE_CHANGED, STORE_NOT_WRITABLE, Store, _is_key
+from spark.base.memory.store import ANY, DATA_STAMP, FILE_REFUSED, STORE_CHANGED, STORE_NOT_WRITABLE, Store, _is_key, stamp_bytes
 
 #: The file of the values in the app's private folder. A dot name, so no key reaches it or SQLite's side files beside it
 #: (`.store.sqlite3-journal`, `.store.sqlite3-wal`), and the folder store's `keys` never lists them.
@@ -17,7 +17,7 @@ class SqliteStore(Store):
     folder (0700), never inside a git work tree. A write compares `was` and changes the row inside one `BEGIN IMMEDIATE`
     transaction, under the store's lock, so a failed write leaves the old value and a program that opens the file itself
     waits too. A key is never also the folder of another key, as in the folder store, so a copy between the two always
-    fits. The contract is `Store`'s."""
+    fits. The stamp is the row `platform.data`, raised in the transaction of the change. The contract is `Store`'s."""
 
     name, cost, where = "sqlite", "free", "both"
     summary = "one private SQLite file in the app's folder, on the machine that runs the app"
@@ -58,35 +58,67 @@ class SqliteStore(Store):
         """The bytes last written to `key`, or None for a key that the store does not hold."""
         self.checked(key)
         with self._opened() as held:
-            row = None if held is None else held.execute("SELECT value FROM kv WHERE key = ?", (key,)).fetchone()
+            if held is None:
+                return None
+            row = held.execute("SELECT value FROM kv WHERE key = ?", (key,)).fetchone()
+            self.admitted(self._stamp_in(held))  # after the value: a newer program's value never comes without its stamp
         return None if row is None else bytes(row[0])
 
     def keys(self, prefix=""):
         """The keys that start with `prefix`, sorted; `prefix` is text, not a folder (`facts` finds `facts-old.md` too)."""
         with self._opened() as held:
-            rows = [] if held is None else held.execute("SELECT key FROM kv WHERE substr(key, 1, ?) = ?", (len(prefix), prefix))
-            return sorted(row[0] for row in rows if _is_key(row[0]))  # a row under a name that became the machine's own is no key
+            if held is None:
+                return []
+            rows = held.execute("SELECT key FROM kv WHERE substr(key, 1, ?) = ?", (len(prefix), prefix)).fetchall()
+            self.admitted(self._stamp_in(held))  # after the rows, as in `read`
+        return sorted(row[0] for row in rows if _is_key(row[0]))  # a row under a name that became the machine's own is no key
+
+    def stamp(self):
+        """The lowest version whose code can read what the store holds."""
+        with self._opened() as held:
+            return self.numbered(None if held is None else self._stamp_in(held))
+
+    def _stamp_in(self, held):
+        """The bytes of the stamp's row, or None when there is none."""
+        row = held.execute("SELECT CAST(value AS BLOB) FROM kv WHERE key = ?", (DATA_STAMP,)).fetchone()
+        return None if row is None else bytes(row[0])
+
+    @contextlib.contextmanager
+    def _change(self, held):
+        """One transaction for a change of values, which only code that can read the store gets. When it changed a row, the stamp rises
+        with it to this code's `back_to`. Anything raised inside takes all of it back."""
+        held.execute("BEGIN IMMEDIATE")
+        try:
+            stamp, before = self.admitted(self._stamp_in(held)), held.total_changes
+            yield
+            if held.total_changes > before:
+                self.change_begins()
+                if self.form.back_to > stamp:
+                    self._put(held, DATA_STAMP, stamp_bytes(self.form.back_to))
+            held.execute("COMMIT")
+        finally:
+            if held.in_transaction:
+                held.execute("ROLLBACK")
+
+    @staticmethod
+    def _put(held, key, data):
+        held.execute("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)", (key, data))
 
     def delete(self, key):
         """Remove `key` and its value; a key that the store does not hold is no error."""
         self.checked(key)
         with self.locked(), self._opened() as held:
             if held is not None:
-                held.execute("DELETE FROM kv WHERE key = ?", (key,))
+                with self._change(held):
+                    held.execute("DELETE FROM kv WHERE key = ?", (key,))
 
     def write(self, key, data, was=ANY):
         """`data` (bytes) as the whole value of `key`, new or replaced, as the contract says: here in one transaction."""
         self.checked(key)
         self.folder()  # before the lock, so a store inside a git work tree is refused before anything is made
-        with self.locked(), self._opened(making=True) as held:
-            held.execute("BEGIN IMMEDIATE")
-            try:
-                self._compared(held, key, was)
-                held.execute("INSERT OR REPLACE INTO kv (key, value) VALUES (?, ?)", (key, bytes(data)))
-                held.execute("COMMIT")
-            finally:
-                if held.in_transaction:
-                    held.execute("ROLLBACK")
+        with self.locked(), self._opened(making=True) as held, self._change(held):
+            self._compared(held, key, was)
+            self._put(held, key, bytes(data))
 
     def _compared(self, held, key, was):
         """Refuse a write of `key` inside the open transaction `held`: a value that is not `was`, or a key that is also

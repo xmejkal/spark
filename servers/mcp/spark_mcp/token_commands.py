@@ -3,8 +3,8 @@ The token is shown only to a terminal, never to an agent's transcript, and only 
 
 import secrets
 
-from spark.base.server.authenticator import CACHE_SECONDS
-from spark_mcp.token_store import is_token, run_command
+from spark_mcp.authenticator import CACHE_SECONDS
+from spark_mcp.token_store import EnvironmentToken, is_token, run_command
 
 FOLLOWS = "Note: a running server follows within about %d seconds." % CACHE_SECONDS
 NOT_A_TERMINAL = ("--make-token shows the token once, only to a terminal. Run it in your own terminal, not through an agent or a pipe, "
@@ -12,6 +12,7 @@ NOT_A_TERMINAL = ("--make-token shows the token once, only to a terminal. Run it
 
 
 def no_token(names):
+    """The sentence for a start with no token: how to make one."""
     return ("no token: run `%s --make-token` in your own terminal first (or set %s to a token of at least 32 characters). "
             "The server never serves HTTP without one" % (names.command, names.token_variable))
 
@@ -30,6 +31,8 @@ def ignored_variable_line(names, environ):
 
 
 class TokenMaker:
+    """Service: makes, shows once and removes the token of the app `names`, for its owner in their own terminal."""
+
     def __init__(self, names, keychain, environ, copier=run_command):
         self.names, self.keychain, self.environ, self.copier = names, keychain, environ, copier
 
@@ -59,7 +62,7 @@ class TokenMaker:
                  "  - or, in the form with Send as: Authorization: Bearer, the token alone:  %s" % token,
                  "Claude cannot edit a connector's auth after adding it: remove the old connector and add it again.",
                  FOLLOWS]
-        if self.environ.get(self.names.token_variable):
+        if EnvironmentToken(self.names.token_variable, self.environ).read():
             lines.append("%s is set and wins over the Keychain: unset it, or the server serves that token and not this one."
                          % self.names.token_variable)
         return "\n".join(lines)
@@ -71,7 +74,7 @@ class TokenMaker:
             return 1
         print("The token is removed from the macOS Keychain. The server over HTTP now refuses to start until you make a new one. " + FOLLOWS,
               file=out)
-        if self.environ.get(self.names.token_variable):
+        if EnvironmentToken(self.names.token_variable, self.environ).read():
             print("%s is still set and still serves: unset it to revoke that token too." % self.names.token_variable, file=out)
         return 0
 

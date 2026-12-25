@@ -4,6 +4,8 @@ marks' symbols. It is decided once per run from the stream and the environment, 
 terminal sets too. It imports nothing of spark. `replies.Terminal`, the one class that reads a tty, asks it.
 """
 
+import os
+import unicodedata
 from collections import namedtuple
 
 # --- MVP ---
@@ -18,10 +20,32 @@ DUMB_TERMS = ("", "dumb", "unknown")
 SYMBOLS = "✓✗!"
 
 
-def is_terminal(stream):
-    """Whether `stream` is a terminal. A stream that raises in isatty(), such as a closed one, is no terminal."""
+def bar(value, most, wide, marks="━─"):
+    """(the full part, the rest) of a bar of `wide` columns that shows `value` of `most`."""
+    full = max(0, min(wide, round(wide * value / most) if most > 0 else 0))
+    return marks[0] * full, marks[1] * (wide - full)
+
+
+def columns_of(text):
+    """How many columns `text` takes on a terminal: a wide character, such as a Japanese one or an emoji, takes two."""
+    return sum(2 if unicodedata.east_asian_width(each) in "WF" else 1 for each in text)
+
+
+def put(text, stream):
+    """Print `text` on `stream` at once, and nowhere when the program started without it (None). A reader that left (`| head`) is no fault: the run goes on, and nobody hears the rest."""
+    if stream is None:
+        return  # `print` would take stdout instead, and an event would stand in its JSON
     try:
-        return bool(stream.isatty())
+        print(text, file=stream, flush=True)
+    except BrokenPipeError:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), stream.fileno())  # Python flushes the rest once more when it ends
+
+
+def is_terminal(stream):
+    """Whether `stream` is a terminal. A stream that raises in isatty(), such as a closed one, is no terminal,
+    and neither is None, which a program started without that stream has."""
+    try:
+        return stream is not None and bool(stream.isatty())
     except (ValueError, OSError):
         return False
 

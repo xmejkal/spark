@@ -25,3 +25,9 @@ select = ["E4", "E7", "E9", "F"]
 ignore = [
     "E702",  # ruff format, after the walk: several statements on one line
 ]
+
+[tool.ruff.lint.per-file-ignores]
+# Copies of platform-base (tools/platform_copy.json): its code is repaired there, never here.
+"scripts/spark/base/flow.py" = ["F401"]
+"scripts/spark/base/memory/operation.py" = ["E731"]
+"scripts/spark/core/cli.py" = ["E731"]

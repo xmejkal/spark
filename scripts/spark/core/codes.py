@@ -46,13 +46,13 @@ BAD_ARGUMENT_REPLIES_UNREADABLE = Code(BAD_ARGUMENT, BAD_ARGUMENT.meaning,
                                        "run once without --replies to write the template, then fill its values")
 #: A variant of BAD_ARGUMENT: the replies file cannot be written, so a used reply is not marked (`replies.RepliesStore`).
 BAD_ARGUMENT_REPLIES_UNWRITABLE = Code(BAD_ARGUMENT, BAD_ARGUMENT.meaning,
-                                       "make the file writable, so that spark can mark the reply as used, then run again")
-#: The Operation raised an exception it did not turn into a Finding: a defect in spark, never in the project.
-CRASH = Code("crash", "the operation crashed, a defect in spark: the traceback is on stderr",
+                                       "make the file writable, so that the app can mark the reply as used, then run again")
+#: The Operation raised an exception it did not turn into a Finding: a defect in the app, never in the project.
+CRASH = Code("crash", "the operation crashed, a defect in the app: the traceback is on stderr",
              "report this to the maintainers of the app with the stderr traceback")
-#: The Operation reached an outside its `effects` do not declare (it ran a program without `runs`): a defect in spark.
-UNDECLARED_EFFECT = Code("undeclared_effect", "the operation reached an outside that its effects do not declare, a defect in spark",
-                         "a defect in spark: report it, with the command")
+#: The Operation reached an outside its `effects` do not declare (it ran a program without `runs`): a defect in the app.
+UNDECLARED_EFFECT = Code("undeclared_effect", "the operation reached an outside that its effects do not declare, a defect in the app",
+                         "a defect in the app: report it, with the command")
 #: A question the Operation could not answer itself and nobody answered yet (P737): the run is unchecked until a reply comes.
 #: The fix is a template of the replies file, the command and the replies file again.
 NEEDS_REPLY = Code("needs_reply", "a question nobody answered yet: an agent's question is answered in the replies file with --replies, "
@@ -81,8 +81,10 @@ BAD_ARGUMENT_VALUES = Code(BAD_ARGUMENT, BAD_ARGUMENT.meaning, "give the values 
 #: A run that the frontend does not serve (P1402): an operation off its list, or one that takes no value the frontend sets
 #: itself, or a run its policy refuses. A core fix is every frontend's, so it names no command and no route.
 NOT_SERVED = Code("not_served", "a run that this frontend does not serve", "pick one of the operations this frontend lists")
-#: A variant of NOT_SERVED: the values hold a path, and this frontend sets the project and takes no other path (P1402).
-NOT_SERVED_PATH = Code(NOT_SERVED, NOT_SERVED.meaning, "leave the path out, or give one inside the project where this frontend takes paths")
+#: A variant of NOT_SERVED: a path in the values leads outside the one project of a frontend that takes paths.
+NOT_SERVED_PATH = Code(NOT_SERVED, NOT_SERVED.meaning, "leave the path out, or give one inside the project")
+#: A variant of NOT_SERVED: the values hold a path, and this frontend sets the project and takes no path at all (P1402).
+NOT_SERVED_ANY_PATH = Code(NOT_SERVED, NOT_SERVED.meaning, "leave the path out: this frontend sets the project itself")
 #: A run that writes, sent with no yes (P1402). Only the local server's policy gives it. Its own word (P1430), so a
 #: frontend tells it from the other refusals by the code and never by the fix's prose.
 NEEDS_YES = Code("needs_yes", "a run that writes, which this frontend runs only with the person's yes",
@@ -96,13 +98,13 @@ NOT_SERVED_BEYOND_WRITES = Code(NOT_SERVED, NOT_SERVED.meaning, "run the operati
                                 "fetch: this frontend serves reads and writes only")
 #: A run that writes, sent while another run that is not read-only is still running on the project. The core run gives it for a run that names its
 #: project and writes it (build with `--keep`, pick, move-hold's target, deploy, firmware check and scenario, check-design), and the local server's web
-#: policy for any run that is not read-only. It is refused at once and never queued; `busy` is the page's word for a run that is out, so this one has its own.
+#: policy for any run that is not read-only. It is refused after a short wait (`project_lock.WAIT`); `busy` is the page's word for a run that is out, so this one has its own.
 WRITE_RUNNING = Code("write_running", "a run that is not read-only, sent while another one is still running on this project",
                      "wait for the running one to end, then send the run again")
 
-#: The file system refused spark a file or folder that a run reads or writes (P1802): EACCES only. The fix is a template of the path.
-PERMISSION_DENIED = Code("permission_denied", "the file system's permissions refused spark a file or folder that the run reads or writes",
-                         "check the permissions of %s: the user who runs spark needs access to it, then run again")
+#: The file system refused the app a file or folder that a run reads or writes (P1802): EACCES only. The fix is a template of the path.
+PERMISSION_DENIED = Code("permission_denied", "the file system's permissions refused the app a file or folder that the run reads or writes",
+                         "check the permissions of %s: the user who runs the app needs access to it, then run again")
 
 #: Each code and the one sentence that says what it means.
 CODES = {code: code.meaning for code in (BAD_ARGUMENT, CRASH, UNDECLARED_EFFECT, NEEDS_REPLY, UNKNOWN_REPLY, BAD_REPLY, INPUT_UNREADABLE,
