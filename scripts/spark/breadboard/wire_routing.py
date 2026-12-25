@@ -300,8 +300,7 @@ class TrackJumperRouter(JumperRouter):
         return routing
 
     def _routing(self, layout, obstacles, first, alone, wide=frozenset()):
-        made = type("Routing", (TrackRouting,), {"first": frozenset(first), "alone": alone, "wide": wide}) if first or wide else TrackRouting
-        return made(layout, obstacles, self.weights, rail_crossing=self.rail_crossing, buses=self.buses)
+        return TrackRouting(layout, obstacles, RoutingOptions(self.weights, self.rail_crossing, self.buses, frozenset(first), alone, wide))
 
     def undrawn_alone(self, layout, obstacles, steps):
         """The steps of `steps` that find no way when only they are routed (the precheck of the retry, P1958)."""
@@ -314,6 +313,13 @@ class TrackJumperRouter(JumperRouter):
 #: half a pitch from a wire. `bus`: the key of the bus its jumper is in, else None, and `power`: True for a power or ground
 #: jumper (P1587).
 Search = collections.namedtuple("Search", "step start goal legs most close bus power wide", defaults=(None, False, False))
+
+
+#: Value: what tunes one routing: `weights` (None: today's TrackWeights), `rail_crossing`, `buses` (a BusFinder, None: no
+#: bus) and the three of one retry: `first`, the steps routed before the rest (P1717), `alone`, to route only those
+#: (the retry's precheck, P1958), and `wide`, the steps that may run past the body when no track inside is free (P2029).
+RoutingOptions = collections.namedtuple("RoutingOptions", "weights rail_crossing buses first alone wide",
+                                        defaults=(None, False, None, frozenset(), False, frozenset()))
 
 
 class TrackRouting:
@@ -330,13 +336,9 @@ class TrackRouting:
     that there is no way.
     """
 
-    first = frozenset()  # the steps a retry routes first (P1717); a subclass sets it, so __init__ keeps its 5 parameters
-    alone = False  # route only the steps in `first`: the retry's precheck (P1958)
-    wide = frozenset()  # the steps that may run past the body when no track inside is free (P2029), set the same way
-
-    def __init__(self, layout, obstacles, weights=None, rail_crossing=False, buses=None):
-        self.weights, self.rail_crossing = weights or TrackWeights(), rail_crossing
-        self.bus_of, self.bus_cells, self.boxes = (buses or BusFinder()).buses_of(layout), {}, {}
+    def __init__(self, layout, obstacles, options=RoutingOptions()):
+        self.weights, self.rail_crossing = options.weights or TrackWeights(), options.rail_crossing
+        self.bus_of, self.bus_cells, self.boxes = (options.buses or BusFinder()).buses_of(layout), {}, {}
         self.grid = TrackGrid(layout.geometry.surface, obstacles)
         self.axes, self.near, self.no_cross, self.rings, self.ends = {}, {}, set(), {}, set()
         for jumper in layout.jumpers:
@@ -350,16 +352,16 @@ class TrackRouting:
                 self._widen_box(self.bus_of[jumper.step], jumper)
         self.grid_search, self.paths = GridSearch(), {}
         order = sorted(layout.jumpers, key=lambda one: (abs(one.one.x - one.other.x), one.step))
-        order.sort(key=lambda one: one.step not in self.first)  # stable: the lanes' order stays in each group
-        if self.alone:
-            order = [one for one in order if one.step in self.first]
+        order.sort(key=lambda one: one.step not in options.first)  # stable: the lanes' order stays in each group
+        if options.alone:
+            order = [one for one in order if one.step in options.first]
         for most, fallback, close in self.weights.tries():
             for jumper in [one for one in order if one.step not in self.paths]:
                 cells = self._search(self._of(jumper, most, close))
                 if cells:
                     self.paths[jumper.step] = self._taken(jumper, cells, fallback)
         for most, fallback, close in self.weights.tries():  # P2029: a wire with no way inside takes one past the edge, after every inside try
-            for jumper in [one for one in order if one.step in self.wide and one.step not in self.paths]:
+            for jumper in [one for one in order if one.step in options.wide and one.step not in self.paths]:
                 cells = self._search(self._of(jumper, most, close, wide=True))
                 if cells:
                     self.paths[jumper.step] = self._taken(jumper, cells, fallback)

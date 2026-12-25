@@ -2,8 +2,8 @@
  {
   "file": "scripts/spark/design/pin_assigner.py",
   "name": "P783: assign returns a plain tuple again, not a PinMap",
-  "find": "    return PinMap(assignments, leftover)",
-  "replace": "    return assignments, leftover"
+  "find": "    return PinMap(placement.assignments, placement.leftover())",
+  "replace": "    return placement.assignments, placement.leftover()"
  },
  {
   "file": "scripts/spark/design/pin_assigner.py",
