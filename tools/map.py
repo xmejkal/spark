@@ -69,9 +69,9 @@ def parse(path):
 
 
 def operation_names(tree, taken=lambda dotted: {}):
-    """{class name: the Operation's printed name} for each class in `tree` whose bases reach `Operation` and that sets a
-    string `name` or has a base that does. A base of another module, `module.Class` with the module imported, counts as
-    `taken(<its dotted name>)` says: a copy's Operation, bound by a class here that sets no `name` of its own."""
+    """{class name: the Operation's printed name} for each class in `tree` whose bases reach `Operation`: the string `name`
+    that it or a base sets, else None. A base of another module, `module.Class` with the module imported or `Class` with
+    the class imported, counts as `taken(<the module's dotted name>)` says: a copy's Operation, bound by a class here."""
     imported = {alias.asname or alias.name: "%s.%s" % (node.module, alias.name)
                 for node in tree.body if isinstance(node, ast.ImportFrom) and node.module for alias in node.names}
     operations, found = {"Operation"}, {}
@@ -81,13 +81,26 @@ def operation_names(tree, taken=lambda dotted: {}):
                  and isinstance(statement.value, ast.Constant) and isinstance(statement.value.value, str)]
         for base in node.bases:
             word = getattr(base, "id", getattr(base, "attr", ""))
-            outside = isinstance(base, ast.Attribute) and isinstance(base.value, ast.Name) and base.value.id in imported
-            names = taken(imported[base.value.id]) if outside else found
+            if isinstance(base, ast.Attribute) and isinstance(base.value, ast.Name) and base.value.id in imported:
+                names = taken(imported[base.value.id])
+            elif word in imported and word not in operations:
+                names = taken(imported[word].rpartition(".")[0])
+            else:
+                names = found
             if word in operations or word in names:
                 operations.add(node.name)
-                if named or word in names:
-                    found[node.name] = named[0] if named else names[word]
+                found[node.name] = named[0] if named else names.get(word)
     return found
+
+
+def operations_cell(found):
+    """Each (printed name, dotted class) of one CLI, where a class of a module that the cell names already shows as `.Class`: a cell has 300 characters."""
+    cell, modules = [], set()
+    for name, dotted in found:
+        module, _, one = dotted.rpartition(".")
+        cell.append("`%s` (`%s`)" % (name, "." + one if module in modules else dotted))
+        modules.add(module)
+    return ", ".join(cell)
 
 
 @functools.lru_cache(maxsize=None)
@@ -150,7 +163,7 @@ class AreaMap:
             for node in ast.walk(parse(script)):
                 if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("spark.") and node.module.count(".") == 2:
                     names = names_in(node.module)
-                    found += [(names[alias.name], "%s.%s" % (node.module, alias.name)) for alias in node.names if alias.name in names]
+                    found += [(names[alias.name], "%s.%s" % (node.module, alias.name)) for alias in node.names if names.get(alias.name)]
             if found:
                 clis.append((script.name, sorted(found)))
         return clis
@@ -171,7 +184,7 @@ class AreaMap:
         AREA_PAGES/<area>.md holds one area's modules, so no page grows past its line budget as areas grow.
         """
         lines = ["# Map of the code", "", HEADER, "", "## Commands", "", "| CLI in `scripts/` | Operations |", "|---|---|"]
-        lines += ["| `%s` | %s |" % (script, ", ".join("`%s` (`%s`)" % found for found in found_ops)) for script, found_ops in self.clis]
+        lines += ["| `%s` | %s |" % (script, operations_cell(found_ops)) for script, found_ops in self.clis]
         lines += ["", "## Areas", ""]
         lines += ["- [spark/%s](map/%s.md): %s" % (area, area, about) for area, about, _ in self.areas]
         lines += ["", "## Registries"]

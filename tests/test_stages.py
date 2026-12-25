@@ -9,6 +9,7 @@ import contextlib
 import io
 import re
 import sys
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -184,7 +185,7 @@ class TheHelpListsTheTableTest(unittest.TestCase):
         printed = io.StringIO()
         with contextlib.redirect_stdout(printed), self.assertRaises(SystemExit):
             check_spine.main(["--help"])
-        self.assertIn(StageHelpTable.render(BUILD_STAGES), printed.getvalue())
+        self.assertIn(textwrap.indent(StageHelpTable.render(BUILD_STAGES), "  "), printed.getvalue())
         said = " ".join(printed.getvalue().split())  # argparse wraps nothing here, the table wraps at 120
         for definition in BUILD_STAGES:
             self.assertIn("%s %s" % (definition.name, definition.summary), said)

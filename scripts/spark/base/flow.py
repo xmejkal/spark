@@ -10,11 +10,15 @@ An app may split stages into two halves, doing and done, and names them in `spli
 `days`, `pulls` and STAGE_TOO_LONG hold no lanes and no stage names: the app says which stages are marked old and which are
 low.
 """
+import contextlib
 import json
-from datetime import date, datetime
+import os
+from datetime import date
 from pathlib import Path
 
 from spark.core.clock import SystemClock
+from spark.core.project_lock import locked_file
+from spark.core.zone_time import parsed
 
 #: The verbs of a change log row. A `found` row is the first sight of an item.
 FOUND, MOVED, DOER = "found", "moved", "doer"
@@ -73,20 +77,42 @@ class ChangeLog:
         with open(self.path, "a", encoding="utf-8") as out:
             out.write(line)
 
+    @contextlib.contextmanager
+    def alone(self):
+        """No other `alone` holds the log's file in this block. A log in a store has no file: there the run's own write lock holds the others off."""
+        if self.key is not None:
+            yield
+            return
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        open(self.path, "a").close()  # made as `add` makes it, and not with the lock's own rights
+        held = locked_file(self.path)  # the log itself: rows are only added to it, so it is never another file
+        try:
+            yield
+        finally:
+            os.close(held)
+
 
 def record(log, who, items):
     """Write a row for each item that the log does not hold at its stage, and return those rows' (id, before, after)."""
-    known = {row["subject"]: row["to"] for row in log.rows() if row["verb"] in (FOUND, MOVED)}
-    changed = [(i, known.get(i), item["stage"]) for i, item in items.items() if i not in known or known[i] != item["stage"]]
-    for subject, before, after in changed:
-        log.add(who, MOVED if subject in known else FOUND, subject, before, after)
+    if not _changes(log, items)[1]:
+        return []
+    with log.alone():  # another program may have written them since that look
+        known, changed = _changes(log, items)
+        for subject, before, after in changed:
+            log.add(who, MOVED if subject in known else FOUND, subject, before, after)
     return changed
+
+
+def _changes(log, items):
+    """({subject: the stage that the log holds}, the (id, before, after) of each item that is not at its stage)."""
+    known = {row["subject"]: row["to"] for row in log.rows() if row["verb"] in (FOUND, MOVED)}
+    return known, [(i, known.get(i), item["stage"]) for i, item in items.items() if i not in known or known[i] != item["stage"]]
 
 
 def _hours_ago(at, now):
     """Hours from the ISO time `at` to `now`, or None when `at` is no time with its zone."""
     try:
-        return (now - datetime.fromisoformat(at)).total_seconds() / 3600
+        return (now - parsed(at)).total_seconds() / 3600
     except (TypeError, ValueError):
         return None
 
@@ -121,8 +147,11 @@ def working(rows, now):
 
 
 def days(since, today):
-    """Whole days from an ISO date or timestamp to `today`, or None when `since` is None."""
-    return None if since is None else (today - date.fromisoformat(since[:10])).days
+    """Whole days from an ISO date or timestamp to `today`, or None when `since` is None. A time with a zone counts from its day in this machine's zone."""
+    if since is None:
+        return None
+    moment = parsed(since)
+    return (today - (moment.astimezone() if moment.tzinfo else moment).date()).days
 
 
 def _limit(limits, stage):

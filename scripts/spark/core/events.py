@@ -8,22 +8,24 @@ import sys
 from collections import namedtuple
 
 from spark.core.text_guards import guard_lines
+from spark.core.text_style import put
 
 # --- MVP ---
-#: The kinds of an Event: a sentence the person reads now, a phase that begins now, and a wait that begins now.
-LINE, BEGIN, WAIT = "line", "begin", "wait"
+#: The kinds of an Event: a sentence the person reads now, a phase that begins now, a wait that begins now, and how far a count is.
+LINE, BEGIN, WAIT, PROGRESS = "line", "begin", "wait", "progress"
 #: The indent of an event line on a terminal. It is presentation, so the terminal adds it, not the Event.
 INDENT = "  "
 #: The file descriptor of stderr, where a child's output goes under --json.
 STDERR_FD = 2
 
 
-class Event(namedtuple("Event", "kind code text raw", defaults=(False,))):
-    """Value: one event of a run. `kind` is LINE, BEGIN or WAIT, `code` the snake_case code of the phase it is about, `text`
+class Event(namedtuple("Event", "kind code text raw done of", defaults=(False, None, None))):
+    """Value: one event of a run. `kind` is LINE, BEGIN, WAIT or PROGRESS, `code` the snake_case code of the phase it is about, `text`
     for a LINE or a WAIT one line of words with no newline and no indent, None for a BEGIN. A BEGIN has no end: the next one
     or the result ends it. An Event of kind WAIT (P478) says that spark now waits on work whose children are captured, so
     nothing else writes to the terminal until the next event, which ends it. `raw` is True for a LINE that carries a line a
-    person pastes, which Privacy leaves as it is (P677)."""
+    person pastes, which Privacy leaves as it is (P677). A PROGRESS says that `done` things of `of` are done, and `text` what they are:
+    each one takes the place of the last, so a terminal redraws one row."""
 
     __slots__ = ()
 
@@ -36,6 +38,13 @@ class Event(namedtuple("Event", "kind code text raw", defaults=(False,))):
     def wait(code, text):
         """A WAIT whose `text` says what spark waits on (P478), refused as a LINE's is."""
         return Event._with_text(WAIT, code, text, False)
+
+    @staticmethod
+    def progress(code, text, done, of):
+        """A PROGRESS: `done` of `of` are done, two whole numbers, and `text` says of what. Report it at the start with 0, and after each one."""
+        if not (isinstance(done, int) and isinstance(of, int) and 0 <= done <= of):
+            raise ValueError("a PROGRESS needs whole numbers, 0 <= done <= of, not %r of %r" % (done, of))
+        return Event._with_text(PROGRESS, code, text, False)._replace(done=done, of=of)
 
     @staticmethod
     def _with_text(kind, code, text, raw):
@@ -90,10 +99,15 @@ class ReporterDecorator(Reporter):
         return self.inner.mask(text)
 
 
+def event_words(event):
+    """What `event` says in words, for a reader that draws no bar: `3 of 12: reading the ads`."""
+    return "%d of %d: %s" % (event.done, event.of, event.text) if event.kind == PROGRESS else event.text or event.code
+
+
 def event_lines(event):
     """The text of the LINE `event` as a terminal shows it: guarded, and each of its lines indented by INDENT. Both the
     terminal's Reporters print it, so a LINE has one form (P478)."""
-    return "\n".join(INDENT + line for line in guard_lines(event.text).split("\n"))
+    return "\n".join(INDENT + line for line in guard_lines(event_words(event)).split("\n"))
 
 
 class TerminalReporter(Reporter):
@@ -105,7 +119,7 @@ class TerminalReporter(Reporter):
 
     def report(self, event):
         if event.kind == LINE:
-            print(event_lines(event), file=self.stream, flush=True)
+            put(event_lines(event), self.stream)
 
     def echo_fd(self):
         """fd 2 when the events go to stderr (--json), so a child's output stays out of the envelope; None on stdout, as it is."""

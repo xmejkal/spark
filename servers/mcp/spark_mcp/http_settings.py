@@ -30,6 +30,8 @@ def named_host(text):
 
 
 class HttpTransportSettings:
+    """Value: where the HTTP server listens, which host names it answers to and the secret in its path."""
+
     def __init__(self, host="127.0.0.1", port=3917, allowed_hosts=(), secret=None):
         self.host, self.port, self.extra_hosts = host, port, tuple(allowed_hosts)
         self.secret = secrets.token_urlsafe(24) if secret is None else secret

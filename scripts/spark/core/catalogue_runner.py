@@ -10,7 +10,7 @@ from collections import namedtuple
 from typing import Optional
 
 from spark.core import codes, outcomes
-from spark.core.cli import CRASH_MESSAGE, DEFAULT_RUN, _crash_result, bound_builder, checked_values, run_operation
+from spark.core.cli import CRASH_MESSAGE, DEFAULT_RUN, _crash_result, bound_builder, checked_values, heard_crash, run_operation
 from spark.core.describe_operations import DescribeOperations
 from spark.core.operation import ASKS, READS, WRITES, Operation
 from spark.core.privacy import MaskingReporter
@@ -80,7 +80,7 @@ class LocalServerRunPolicy(RunPolicy):
     def why_not(self, operation, given, effects, yes) -> Optional[Finding]:
         paths = sorted({dest for dest, _, _ in operation.paths_of(given)})
         if paths:
-            return Finding.of(outcomes.COULD_NOT_RUN, None, codes.NOT_SERVED_PATH, PATH_GIVEN_MESSAGE % (operation.name, ", ".join(paths)))
+            return Finding.of(outcomes.COULD_NOT_RUN, None, codes.NOT_SERVED_ANY_PATH, PATH_GIVEN_MESSAGE % (operation.name, ", ".join(paths)))
         if not set(effects) <= {READS, WRITES}:
             beyond = ", ".join(sorted(set(effects) - {READS, WRITES}))
             return Finding.of(outcomes.COULD_NOT_RUN, None, codes.NOT_SERVED_BEYOND_WRITES, BEYOND_WRITES_MESSAGE % (operation.name, beyond))
@@ -120,7 +120,7 @@ class CatalogueRunner:
             project = self.policy.preset.get("project") if checked is None else operation.written_project(checked) or checked.get("project")
             privacy = None if self.policy.privacy_for is None else self.policy.privacy_for(project)
         except Exception as crashed:  # noqa: BLE001  fail closed: nothing runs, and no refusal quotes what nothing masks
-            result = _crash_result(operation or Operation(), crashed)
+            result = heard_crash(operation or Operation(), [crashed], _crash_result(operation or Operation(), crashed))
         else:
             result = self._refused(refusal, privacy) if refusal else self._run(operation, checked, privacy, replies)
             name = name if privacy is None else privacy.mask_text(name)
@@ -169,6 +169,7 @@ class CatalogueRunner:
             code = crashed.code if isinstance(getattr(crashed, "code", None), codes.Code) else codes.CRASH
             refusal = Finding.of(outcomes.COULD_NOT_RUN, None, code, str(crashed) if code is not codes.CRASH else CRASH_MESSAGE % type(crashed).__name__,
                                  None if code is codes.CRASH else getattr(crashed, "fix", None))
+            heard_crash(operation, [crashed], OperationResult(findings=[refusal]))
         return operation, checked, refusal
 
     def _builder(self, operation, checked, replies):

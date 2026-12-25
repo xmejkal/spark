@@ -6,8 +6,8 @@
 // "name" (default "app"), "out" (the default outdir, from here) and "styles" (the stylesheets joined in order, default
 // ["shells/design.css", "shells/app.css"]). Each dependency of package.json is bundled with its licence notice, which MIT asks for in every copy.
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join, relative, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, relative, resolve } from "node:path";
 
 const here = dirname(new URL(import.meta.url).pathname);
 // an app's entry imports the platform's parts as "platform/card", wherever the two checkouts are
@@ -23,10 +23,11 @@ const name = settings.name ?? "app";
 const styles = settings.styles ?? ["shells/design.css", "shells/app.css"];
 const out = resolve(process.argv[2] ?? join(here, settings.out ?? "../platform_base/page"));
 const entry = process.argv[3] ? resolve(process.argv[3]) : join(here, "src/app.ts");
+const started = process.cwd();
 process.chdir(here); // the bundle names each source by its path from the cwd, so the bytes must not depend on it
 const sha = (path: string): string => createHash("sha256").update(readFileSync(join(here, path))).digest("hex");
 
-const built = await Bun.build({ entrypoints: [entry], plugins: [platform], target: "browser", minify: true });
+const built = await Bun.build({ entrypoints: [entry], plugins: [platform], target: "browser", minify: true, metafile: true });
 if (!built.success) {
   console.error(built.logs.join("\n"));
   process.exit(1);
@@ -46,7 +47,7 @@ mkdirSync(out, { recursive: true });
 // connect-src, img-src, manifest-src and worker-src 'self' let the page of `--web` (P1687) fetch its own /mcp and be installed; in an MCP host the host's CSP still holds.
 const script = "\n" + code + "\n";
 const hash = createHash("sha256").update(script).digest("base64");
-const csp = `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src 'self' data:; media-src data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`;
+const csp = `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src 'self' data:; media-src data:; font-src data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'`;
 writeFileSync(
   join(out, name + ".html"),
   shell
@@ -57,10 +58,21 @@ writeFileSync(
 
 const sources = [...readdirSync(join(here, "src")).sort().map((file) => "src/" + file), "shells/app.html", ...styles, "build_app.ts", "package.json"];
 if (existsSync(join(here, "bun.lock"))) sources.push("bun.lock");
-// an app's own entry is a source too, so its check sees a stale bundle (its own imports are the app's to list)
-if (process.argv[3]) sources.push(relative(here, entry));
+// All else that the bundle holds is a source too, such as an app's own entry, its other files and its saved screens, so its check sees a stale bundle.
+// Each is named as if this checkout stood in a folder of the app's repository, so the committed list names no folder of the computer that built it.
+// shortcut: with no .git above a file, the folder where the build was started stands for the repository; start it in the app's folder
+const real = realpathSync(here);
+const nameOf = (path: string): string => {
+  if (!relative(dirname(real), path).startsWith("..")) return relative(real, path);
+  let root = dirname(path);
+  while (!existsSync(join(root, ".git")) && root !== dirname(root)) root = dirname(root);
+  return "../../" + relative(existsSync(join(root, ".git")) ? root : started, path);
+};
+const target = realpathSync(entry), linked = join(realpathSync(dirname(entry)), basename(entry)); // an entry that is a link keeps its own name
+const held = Object.keys(built.metafile!.inputs).filter((path) => !path.includes("node_modules/")).map((path) => realpathSync(join(here, path)));
+const own = held.map((path) => [nameOf(path === target ? linked : path), path] as const).filter(([one]) => !sources.includes(one)).sort(([a], [b]) => (a < b ? -1 : 1));
 const bundle = createHash("sha256").update(readFileSync(join(out, name + ".html"))).digest("hex");
 // Each dependency the bundle holds, at the version installed in node_modules (bun install --frozen-lockfile).
 const packages = names.map((pin) => ({ name: pin, version: installed(pin).version, license: installed(pin).license }));
-const manifest = { bun: Bun.version, bundle, sources: Object.fromEntries(sources.map((path) => [path, sha(path)])), ...(names.length ? { packages } : {}) };
+const manifest = { bun: Bun.version, bundle, sources: Object.fromEntries([...sources.map((path) => [path, sha(path)]), ...own.map(([one, path]) => [one, sha(relative(here, path))])]), ...(names.length ? { packages } : {}) };
 writeFileSync(join(out, name + ".sources.json"), JSON.stringify(manifest, null, 2) + "\n");

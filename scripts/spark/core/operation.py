@@ -15,7 +15,7 @@ from spark.core.result import output_schema
 #: Value: one argument of an Operation, as argparse adds it. `flags` are its option strings, `dest` the keyword `run`
 #: takes, `kind` the type of the value (`Path`, `str`) or `bool` for a flag that is on when given, `group` the name of
 #: the group whose arguments exclude each other, or None, `required` whether the person must give it, `choices` the
-#: values it may take, or None, `nargs` argparse's count of values (`"+"`, `"*"` or an int; None for one value, P726;
+#: values it may take, or None (a dict says what each one means: `{"apply": "start the letter"}`), `nargs` argparse's count of values (`"+"`, `"*"` or an int; None for one value, P726;
 #: `"?"` for one value or none, P804),
 #: `metavar` the word `--help` shows for the value (`PROJECT`), or None for argparse's, `repeats` whether the flag may
 #: be given more than once, each value kept in a list (`--label a=x --label b=y`; argparse's `append`, P726 PR 2), and
@@ -78,7 +78,7 @@ COMMON_ARGUMENTS = {
     "project": Argument(("--project",), "project", Path, "the project folder with requirements.json and sim/ (default: here)", Path(".")),
     "port": Argument(("--port",), "port", str, "the board's serial port, e.g. /dev/cu.usbmodem1101. Needed with two or more boards on USB "
                      "(one board on two nodes named by its serial counts once)"),
-    JSON_DEST: Argument((JSON_FLAG,), JSON_DEST, bool, "print one envelope on stdout (docs/guide/agents/json.md)"),
+    JSON_DEST: Argument((JSON_FLAG,), JSON_DEST, bool, "print the answer as one line of JSON, for a program"),
     "replies": Argument(("--replies",), "replies", Path, "the replies file a run that left questions open wrote (%s): its filled values "
                         "answer them (P737)" % REPLIES_FILE),
 }
@@ -87,7 +87,8 @@ COMMON_ARGUMENTS = {
 def resolves_inside(root, path, pattern="**"):
     """Whether `path`, relative to `root` or absolute, resolves (symbolic links followed) to a place inside `root` that matches
     `pattern`, a glob relative to `root` whose parts each match one part (`sim/*.bin`), or `**` for anywhere inside, `root` too
-    (P1661). A leading `~` never does, and a value that cannot resolve (a NUL in it, a link loop) is not inside."""
+    (P1661). A leading `~` never does, and a value that cannot resolve (a NUL in it) is not inside. A link loop is not inside before
+    Python 3.13; from then on it can count as a name inside, and opening it fails."""
     try:
         base = Path(root).resolve()
         if str(path).startswith("~"):
@@ -115,19 +116,39 @@ def takes_many(argument):
     return argument.nargs not in (None, "?") or argument.repeats
 
 
-def _argument_schema(argument):
+def is_positional(argument):
+    """Whether the command line takes `argument` by its place and not by a flag."""
+    return not argument.flags[0].startswith("-")
+
+
+def is_needed(argument):
+    """Whether a call without `argument` is refused: a positional as argparse asks it, or a flag that says so."""
+    return argument.required or is_positional(argument) and argument.nargs not in ("?", "*")
+
+
+def choices_said(argument):
+    """What each choice of `argument` means, as "apply: start the letter; decline: leave it out", or "" when nobody said it."""
+    return "; ".join("%s: %s" % each for each in argument.choices.items()) if isinstance(argument.choices, dict) else ""
+
+
+def _argument_schema(argument, examples=()):
     """One Argument as a JSON Schema property: its type (an array of it when `nargs` takes several values or the flag
-    `repeats`; `"?"` takes one or none), its help, its `enum` when it has choices, and its default when it has one (a
-    flag's is False)."""
+    `repeats`; `"?"` takes one or none), its help with what each choice means, its `enum` when it has choices, a whole text's (`About(long=True)`)
+    `contentMediaType`, which a form draws as a box of several lines, its default when it has one (a flag's is False) and its values in `examples`, the Operation's."""
     default = False if argument.kind is bool else argument.default
-    ends = (("minimum", argument.about.least), ("maximum", argument.about.most)) if argument.about else ()
-    kind = {"type": JSON_TYPE_OF_KIND[argument.kind], **{key: end for key, end in ends if end is not None}}
+    about = argument.about or About()
+    facts = (("minimum", about.least), ("maximum", about.most), ("contentMediaType", "text/plain" if about.long else None))
+    kind = {"type": JSON_TYPE_OF_KIND[argument.kind], **{key: fact for key, fact in facts if fact is not None}}
     if argument.payload is not None and argument.nargs is None:
         kind = dict(PAYLOAD_SCHEMA)
     said = dict({"type": "array", "items": kind} if takes_many(argument) else kind, description=argument.help)
+    if choices_said(argument):
+        said["description"] = "%s. %s" % ((argument.help or "").rstrip("."), choices_said(argument))
     if argument.payload is not None and isinstance(argument.nargs, int):  # the payload token among the others (JSON Schema 2020-12)
         said = dict(said, prefixItems=[dict(PAYLOAD_SCHEMA) if i == argument.payload else dict(kind) for i in range(argument.nargs)])
     said.update({"enum": list(argument.choices)} if argument.choices else {})
+    shown = [one[argument.dest] for one in examples if argument.dest in one]
+    said.update({"examples": [each for at, each in enumerate(shown) if each not in shown[:at]]} if shown and not argument.choices else {})
     return said if default is None else dict(said, default=str(default) if isinstance(default, Path) else default)
 
 
@@ -163,6 +184,12 @@ class Operation:
     #: names no role runs only where the server has none, which is the app itself. A subclass has the roles of its parent: say `roles = ()`
     #: to close it.
     roles = ()
+    #: True when a program runs it with no press of the person, such as a look every minute or a draft that a card passes on: a run is
+    #: then not counted as the person's use (`platform_base.tried`).
+    by_itself = False
+    #: True for a run that waits long for the outside, such as a search on the web, and that takes its store's own lock (`Store.locked`) from the read
+    #: to the write of each change. Such a run holds up no other write, and only another run of its own name waits for it (`own_lock`).
+    locks_itself = False
     #: The role that this server acts for, or None for the app itself: `run` can put first what that role needs. The server sets it.
     role = None
     #: The long text of what the Operation does, the paragraphs after the arguments in `--help` (P481), or None. The
@@ -171,6 +198,12 @@ class Operation:
     #: The Operations that usually come after it, by name, such as ("letter-keep",): every interface says them after its help
     #: (`operation_help`), and an answer's own `next` steps say what fits that run. Empty when nothing usually follows.
     then = ()
+    #: One or two calls that work, each as the values of `run` by dest: ({"id": "ad-0001", "choice": "apply"},). Every interface writes
+    #: them its own way (a command line, the `examples` of an MCP tool's schema), so nobody types a line that can go stale.
+    examples = ()
+    #: For an Operation that an app names in `adds`: true when a run with these given `values` needs no yes of the person. A record that says who
+    #: made it answers false for one in the person's name, so an agent cannot write as them: the person is asked, or presses the card's button.
+    adds_when = staticmethod(lambda values: True)
     arguments = ()
     effects = ()
     #: The keys of `data` the Operation answers with, for `--describe` and an agent that reads it (P726 PR 3; it was parts.py's
@@ -237,16 +270,35 @@ class Operation:
         frontend that serves one project asks it. The base refuses a value for any dest of `unset_in_step`, which that frontend never takes."""
         for dest in self.unset_in_step:
             if values.get(dest) not in (None, [], ()):
-                return "%s: `%s` is not a value of this call here: spark finds it from the project" % (self.name, dest), "call again without `%s`" % dest
+                return "%s: `%s` is not a value of this call here: the app finds it from the project" % (self.name, dest), "call again without `%s`" % dest
         return None
 
     def run(self, *, outside, **values):
         raise NotImplementedError
 
+    def consistent_read(self, read):
+        """The result of `read`, the whole run of this Operation, when that run only reads: here once. An Operation on something that others write
+        meanwhile makes it again until the answer is of one moment (`StoreOperation`), so `read` must be free to run more than once."""
+        return read()
+
+    def crash_cause(self, crashed):
+        """The Finding for the person when `crashed`, the exception that ended a run, has a cause that they can mend, such as a damaged
+        file of their data; None for a defect of the app, which the core says in its own words. The traceback stays on stderr."""
+        return None
+
+    def on_crash(self, crashed):
+        """Hears of `crashed`, the exception of a run whose answer is `crash`, once that answer stands: here nothing. An app keeps its crashes with it
+        (`platform_base.crashes`). A read that is made again is heard of only when its last run crashed, and what this raises changes no answer."""
+
     def effects_of(self, values):
         """The effects of a run with these `values` (the keywords `run` takes): `effects`, unless a flag narrows them, as
         deploy's `--dry-run` does (P655). `run_operation` builds the outside from this, so every frontend declares the same."""
         return self.effects
+
+    def own_lock(self, effects):
+        """The job whose own lock a run with these `effects` takes, for `ProjectWriteLock.take`, or None for the lock of all writes. A run that
+        deletes or acts on a board takes that one, whatever `locks_itself` says."""
+        return self.name if self.locks_itself and not {DELETES, BOARD} & set(effects) else None
 
     @classmethod
     def widest_effects(cls):
@@ -293,10 +345,9 @@ class Operation:
         which is the frontend's, and `required` lists the dests the person must give (left out when none, as draft 4 asks). A
         group of arguments that exclude each other is not in it yet. A `screen_only` argument is not in it: a screen's tool presets it."""
         shown = [argument for argument in self.arguments if argument.dest != JSON_DEST and not argument.screen_only]
-        schema = {"type": "object", "properties": {argument.dest: _argument_schema(argument) for argument in shown},
+        schema = {"type": "object", "properties": {argument.dest: _argument_schema(argument, self.examples) for argument in shown},
                   "additionalProperties": False}
-        required = [argument.dest for argument in shown if argument.required
-                    or not argument.flags[0].startswith("-") and argument.nargs not in ("?", "*")]  # a positional, as argparse asks it
+        required = [argument.dest for argument in shown if is_needed(argument)]
         return dict(schema, required=required) if required else schema
 
     def output_schema(self):

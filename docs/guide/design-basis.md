@@ -334,14 +334,20 @@ How to read this page:
 ### feedback
 
 - `op:add-feedback`
-  - Effects: writes. Data keys: id, made, where, picture.
-  - Summary: Keep your words to the team as a feedback note, with a picture if you give one.
+  - Effects: writes. Data keys: id, made, where, picture, kind.
+  - Summary: Report a bug, or give your words to the app's team: something is broken, a wish or a question. A picture can go with it.
 - `op:list-feedback`
-  - Effects: none, it only reads. Data keys: feedback.
+  - Effects: none, it only reads. Data keys: outside_text, feedback.
   - Summary: List the feedback notes kept in your store, the open ones by default, newest first.
+- `op:take-feedback`
+  - Effects: writes. Data keys: id, taken.
+  - Summary: Mark a feedback note as taken by the team, with where it went. The note stays open.
 - `op:close-feedback`
   - Effects: writes. Data keys: id, closed.
   - Summary: Close a feedback note with what the team did about it.
+- `op:answer-feedback`
+  - Effects: writes. Data keys: id, helped, follow.
+  - Summary: Say if what the team did about a closed feedback note helped.
 
 ## Station after the nine
 

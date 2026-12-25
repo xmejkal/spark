@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 from spark.core.part_name import write_file
-from spark.base.server.authenticator import MIN_TOKEN_LENGTH
+from spark_mcp.authenticator import MIN_TOKEN_LENGTH
 
 ACCOUNT, PATH_ACCOUNT, WEB_ACCOUNT = "bearer", "path", "web"
 TOKEN_SHAPE = re.compile(r"[A-Za-z0-9_-]+")
@@ -67,6 +67,29 @@ def run_command(arguments, text=None, timeout=30):
     return child.returncode, said
 
 
+def command_of(pid, runner=run_command):
+    """What `ps` shows as the command of `pid` (its whole line: `-ww`, else Linux cuts it at `COLUMNS`), or None when no process has that pid."""
+    code, said = runner(["ps", "-p", str(pid), "-o", "command=", "-ww"])
+    return said.strip() or None if code == 0 else None
+
+
+def ps_answers(runner=run_command):
+    """Whether this computer can say what a process is."""
+    return runner(["ps", "-p", str(os.getpid()), "-o", "command="])[0] != 127  # then `command_of` gives None for a process that runs, too
+
+
+def end_recorded(pid, command, runner, kill, sleep):
+    """End the process group that `pid` leads, as long as `ps` shows the whole `command` for it. True when it is gone, False when it stays also after SIGKILL."""
+    for number in (signal.SIGTERM, signal.SIGKILL):
+        with contextlib.suppress(OSError):  # it ended by itself just now
+            kill(pid, number)
+        for _ in range(20):
+            if command_of(pid, runner) != command:
+                return True
+            sleep(0.1)
+    return False
+
+
 def write_private(path, text):
     """`text` as the whole file `path`, readable by the person alone, and never inside a git work tree, where it could be committed.
     A write that fails halfway leaves the old file. A link at `path` is replaced, never written through."""
@@ -78,6 +101,8 @@ def write_private(path, text):
 
 
 class EnvironmentToken:
+    """Strategy: the token in an environment variable. A value that is no token counts as none."""
+
     def __init__(self, variable, environ=None):
         self.variable, self.environ = variable, os.environ if environ is None else environ
 
@@ -87,6 +112,8 @@ class EnvironmentToken:
 
 
 class KeychainToken:
+    """Strategy: the token in the macOS Keychain, under the name `service`."""
+
     def __init__(self, service, runner=run_command, account=ACCOUNT):
         self.service, self.runner, self.account = service, runner, account
 

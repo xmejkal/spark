@@ -3392,7 +3392,7 @@ class TheRequirementsFileTest(unittest.TestCase):
         before = self.digest(project)
         said, code = run(["--requirements", str(project), "--replies", str(replies)])
         self.assertEqual((said["status"], code, said["unchecked"][0]["code"], self.digest(project)), ("could-not-run", 2, "bad_argument", before))
-        self.assertIn("so that spark can mark the reply as used", said["unchecked"][0]["fix"])
+        self.assertIn("so that the app can mark the reply as used", said["unchecked"][0]["fix"])
 
     def test_a_replies_file_that_cannot_be_read_says_how_to_write_one_and_not_the_research_template(self):
         project = self.repicked()

@@ -117,7 +117,7 @@ class EveryRouteLeadsSomewhereTest(unittest.TestCase):
             result = subprocess.run([sys.executable, str(ROOT / "scripts" / script), "--help"],
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, script)
-            self.assertIn("usage:", result.stdout, script)
+            self.assertRegex(result.stdout, r"(?m)^(usage:|Use$)", script)
 
 
 

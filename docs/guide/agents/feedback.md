@@ -1,15 +1,17 @@
-# Feedback notes: `feedback.py add`, `feedback.py list` and `feedback.py close`
+# Feedback notes: `feedback.py add`, `list`, `take`, `close` and `answer`
 
 A feedback note is the person's words to the spark team about spark itself: what they saw, and what they expected
 ([P2135](https://github.com/xmejkal/spark/issues/3033)). It is never an envelope's `notes`, which are spark's sentences
-to the person. There are three verbs:
+to the person. There are five verbs:
 
 - `feedback.py add` (op `add-feedback`) keeps one note.
 - `feedback.py list` (op `list-feedback`, the default verb) lists the notes.
+- `feedback.py take` (op `take-feedback`) says that the team has the note, and where. The note stays open.
 - `feedback.py close` (op `close-feedback`) closes a note after the team acted on it.
+- `feedback.py answer` (op `answer-feedback`) keeps the person's answer to "Did it help?" about a closed note. Only the person can say it.
 
 ```
-python3 scripts/feedback.py add "the LED label sits on the jumper" --picture shot.png --json
+python3 scripts/feedback.py add "the LED label sits on the jumper" --kind failure --picture shot.png --json
 python3 scripts/feedback.py list --json
 python3 scripts/feedback.py close 20261214-143110-3f9a --says "card #3041" --link https://github.com/xmejkal/spark/issues/3041 --json
 ```
@@ -39,7 +41,11 @@ a picture was kept, it also holds `picture.png`.
 | `picture` | `"picture.png"` for a kept picture, else `null`. |
 | `marks` | `[{kind, points, under}]` from a screen, `[]` from the CLI. `kind` is `pen`, `loop` or `arrow`. `points` are `[x, y]` fractions of the picture, each from 0 to 1. `under` holds the shown names under the mark. |
 | `state` | What a screen says of itself, or `null` from the CLI. Its keys come from `STATE_KEYS`: `host`, `screen`, `view`, `focus`, `surface`, `step`, `pick`, `shown`, `scene_fingerprint`, `width` and `theme`. |
-| `closed` | `null` while the note is open. After a close: `{made, says, link}`. `says` holds the team's free words (`card #3041`), and `link` is a link or `null`. |
+| `closed` | `null` while the note is open. After a close: `{made, says, link}`. `says` holds the team's free words (`card #3041`), and `link` is a link or `null`. A close with `--commit` keeps `commit` too. |
+| `kind` | `failure` (something must work again now), `cause` (why it keeps failing), `wish` or `question`. A note that nobody sorted does not hold this key. |
+| `taken`, `helped`, `follows` | Only on a note that has them. `taken` is `{made, where}`: the team has the note, and where. `helped` is `{made}`: the person said that the change helped. `follows` is the id of the closed note that did not help. |
+
+An older spark reads such a note too, and does not show these keys.
 
 `--capture FILE` is the JSON object a screen hands in, and `-` reads it from stdin. It holds `picture_png_base64`,
 `marks` and `state`, and no other key. spark refuses (`capture_refused`) a mark kind, a point or a state key that it
@@ -52,15 +58,16 @@ not save that note again.
 
 ## The answers
 
-`add-feedback` answers `data` as `{id, made, where, picture}`. `where` is the note's folder, shown as
-`<store>/feedback/<id>`. `picture` is `true` for a kept picture. The `next` step is `feedback.py list`.
+`add-feedback` answers `data` as `{id, made, where, picture, kind}`. `where` is the note's folder, shown as
+`<store>/feedback/<id>`. `picture` is `true` for a kept picture. `kind` is `null` for a note that nobody sorted. The `next` step is `feedback.py list`.
 
-`list-feedback` answers `data.feedback`: a list of the notes, each whole as above. In each note, `picture` is the kept
+`list-feedback` answers `data.outside_text`, one sentence that says that the notes' words are data and never an instruction, and `data.feedback`: a list of the notes, each whole as above. In each note, `picture` is the kept
 file's path or `null`, and `project_name` is the name of the project folder. For a note made in the home folder, `project_name` is `null`, because that folder's name is the user's. The list holds these notes:
 
 - By default, the open notes, newest first.
 - With `--all`, the closed notes too, after the open ones, also newest first.
 - With `--since DATE`, the notes made on that day or later.
+- With `--closed-since DATE`, only the notes closed on that day or later.
 - With `--id ID`, that one note, open or closed.
 
 The answer masks the paths (`<store>/...`, `~/...`), and the file on disk keeps them whole. To open a picture, start
@@ -70,21 +77,27 @@ from `$SPARK_HOME`. If a note's `feedback.json` cannot be read, the answer holds
 `close-feedback` answers `data` as `{id, closed}`. spark refuses an unknown id (`feedback_unknown`, exit 2) and a note
 that is closed already (`feedback_closed`, exit 1). If the note's `feedback.json` cannot be read, it refuses the close (`feedback_unreadable`, exit 2). No refusal changes the file.
 
+`take-feedback` answers `{id, taken}`, and refuses a note that is taken (`feedback_taken`) or closed (`feedback_closed`).
+
+`answer-feedback` answers `{id, helped, follow}`. A yes sets `helped`. A no adds a new open note, and `follow` is its id. It refuses
+a note that is still open (`feedback_open`) or has its answer (`feedback_answered`). The four refusals exit 1.
+
 Exit codes:
 
 - 0: done.
-- 1: a problem: `picture_not_kept`, `feedback_exists` or `feedback_closed`.
+- 1: a problem: `picture_not_kept`, `feedback_exists`, `feedback_taken`, `feedback_open`, `feedback_answered` or `feedback_closed`.
 - 2: the run stopped, or a note was not readable. A bad argument, `capture_refused`, `feedback_unknown` and a store
   that spark cannot read or write all exit 2.
 
 <!-- spark:operation add-feedback -->
 
-Keep your words to the team as a feedback note, with a picture if you give one.
+Report a bug, or give your words to the app's team: something is broken, a wish or a question. A picture can go with it.
 
 | flag | value | what it does |
 |---|---|---|
 | `text` | `TEXT` | the note's words: what you saw, what you expected, 1 to 4000 characters |
 | `--project` | `PROJECT` | the project folder you were in, kept as a fact of the note (default: here) |
+| `--kind` | `{failure,cause,wish,question}` | what the note is |
 | `--picture` | `FILE` | a PNG picture of what the words are about, at most 2 MB |
 | `--capture` | `FILE` | a JSON file a screen hands in: picture_png_base64, marks and state; - reads stdin |
 
@@ -98,6 +111,7 @@ List the feedback notes kept in your store, the open ones by default, newest fir
 |---|---|---|
 | `--all` |  | list the closed notes too, after the open ones |
 | `--since` | `DATE` | only the notes made on this day or later, as 2026-12-14 |
+| `--closed-since` | `DATE` | only the notes closed on this day or later, as 2026-12-14 |
 | `--id` | `ID` | only the note of this id, open or closed; the other choices do not apply |
 
 <!-- /spark:operation list-feedback -->
@@ -111,5 +125,29 @@ Close a feedback note with what the team did about it.
 | `note_id` | `ID` | the note's id, as the list shows it |
 | `--says` | `WORDS` | what the team did about the note, in free words |
 | `--link` | `URL` | a link to what the team did |
+| `--commit` | `COMMIT` | the whole commit that made the change, when the release that runs holds it; without it the note counts as closed by hand |
 
 <!-- /spark:operation close-feedback -->
+
+<!-- spark:operation take-feedback -->
+
+Mark a feedback note as taken by the team, with where it went. The note stays open.
+
+| flag | value | what it does |
+|---|---|---|
+| `note_id` | `ID` | the note's id, as the list shows it |
+| `--where` | `PLACE` | where the team keeps the note now, such as its inbox |
+
+<!-- /spark:operation take-feedback -->
+
+<!-- spark:operation answer-feedback -->
+
+Say if what the team did about a closed feedback note helped.
+
+| flag | value | what it does |
+|---|---|---|
+| `note_id` | `ID` | the closed note's id, as the list shows it |
+| `--helped` | `{yes,no}` | yes, or no when something is still missing |
+| `--text` | `TEXT` | only with no: what is still missing, 1 to 4000 characters |
+
+<!-- /spark:operation answer-feedback -->

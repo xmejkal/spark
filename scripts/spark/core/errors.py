@@ -52,7 +52,7 @@ def refused_by_system(error):
 def permission_denied(error):
     """The SparkError of a PermissionError that names a path (P1802), the code `permission_denied`: it names the folder the system refused."""
     path = denied_path(error.filename)
-    return SparkError("spark has no permission to open %s", path, code=PERMISSION_DENIED, fix=PERMISSION_DENIED.fix % printable(str(path)))
+    return SparkError("the app has no permission to open %s", path, code=PERMISSION_DENIED, fix=PERMISSION_DENIED.fix % printable(str(path)))
 # --- end MVP ---
 
 

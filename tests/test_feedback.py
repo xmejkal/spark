@@ -84,11 +84,11 @@ class AddFeedbackTest(ScratchStore):
         asked, answer = [], self.git
         self.git = lambda command, **options: (asked.append(command), answer(command, **options))[1]
         self.add("words")
-        self.assertEqual([command[:3] for command in asked], [["git", "-C", str(ROOT)]])
+        self.assertEqual({tuple(command[:3]) for command in asked}, {("git", "-C", str(ROOT))})
 
     def test_a_note_is_kept_private_with_its_zone_and_a_plain_id(self):
         code, answer = self.add("the LED label sits on the jumper", "--project", str(self.root))
-        self.assertEqual((code, answer["status"], sorted(answer["data"])), (0, "ok", ["id", "made", "picture", "where"]))
+        self.assertEqual((code, answer["status"], sorted(answer["data"])), (0, "ok", ["id", "kind", "made", "picture", "where"]))
         note_id = answer["data"]["id"]
         self.assertRegex(note_id, r"^[a-z0-9][a-z0-9-]*$")
         self.assertTrue(note_id.startswith("20261214-143110-"), note_id)

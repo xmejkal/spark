@@ -7,6 +7,7 @@ import shutil
 from dataclasses import dataclass
 
 from spark.base import ports
+from spark_mcp.tunnels import PROXY_NOT_ONLINE, Tunnel, tunnel_class
 
 
 class SignInWay(ports.Adapter):
@@ -50,15 +51,15 @@ class OAuthWay(SignInWay):
     guard = "resource"
 
     def refusal(self, given):
+        tunnel = (tunnel_class(given.tunnel) or Tunnel) if given.tunnel else None  # a name that no tunnel has is refused as one with a changing host
         if not ((given.online or given.http) and given.values.get("issuer")):
             return "--auth oauth is for --online or --http, with --issuer"
-        if given.http and given.tunnel not in (None, "proxy"):
+        if given.http and tunnel and tunnel.starts:
             return ("--http --auth oauth needs the proxy tunnel (<APP>_TUNNEL_USE=proxy and <APP>_TUNNEL_PUBLIC_URL): a token "
                     "names the server's host, so the host must not change")
-        if given.online and given.tunnel == "proxy":
-            from spark_mcp.online import PROXY_NOT_ONLINE
+        if given.online and tunnel and not tunnel.starts:
             return PROXY_NOT_ONLINE
-        if given.online and given.tunnel not in (None, "funnel"):
+        if given.online and tunnel and not tunnel.fixed_host:
             return "--auth oauth needs --tunnel funnel: a token names the server's host, so the host must not change"
         return None
 
@@ -86,6 +87,11 @@ class SignInSettings:
     online: bool
     tunnel: "str | None"
     http: bool = False
+
+    @property
+    def use(self):
+        """The name of the way, as in the `PortSettings` that the adapters of the other ports get."""
+        return self.way.name
 
     def refusal(self):
         """The one sentence that refuses these settings, or None. A setting of another way names its owner."""

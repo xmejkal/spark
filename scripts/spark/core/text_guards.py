@@ -6,6 +6,7 @@ It imports nothing of spark, so every reader can use it (rule U1 of `tests/test_
 
 import os
 import re
+import unicodedata
 from pathlib import Path
 
 from spark.core.part_name import PART_SUFFIX
@@ -16,7 +17,7 @@ from spark.core.part_name import PART_SUFFIX
 #: and the label stops at 160 characters. The line and paragraph separators (U+2028/9) are in the set: a terminal prints them
 #: as `?`, and a file name must not hold them (`store.file_name_problem` reads this set too, P423).
 LABEL_MAX = 160
-CONTROL = re.compile("[\x00-\x1f\x7f-\x9f\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ud800-\udfff]+")
+CONTROL = re.compile("[\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069\ud800-\udfff]+")
 
 #: What an entry or a record says of itself for a chooser (P211): one sentence and a paragraph, each capped — data, never obeyed.
 TEXT_MAX = {"about": 200, "description": 1000}
@@ -50,8 +51,18 @@ def file_name_problem(name):
 
 
 def printable(text):
-    """The text with each character that a terminal does not print as itself, such as a newline, shown as `?`."""
-    return "".join(each if each.isprintable() else "?" for each in str(text))
+    """The text with each character that a terminal does not print as itself, such as a newline, shown as `?`. Each kind of space stays: Python
+    calls only the common one printable, and Czech text has one that does not break in "50 000 Kč" and "v Praze"."""
+    return "".join(each if each.isprintable() or unicodedata.category(each) == "Zs" else "?" for each in str(text))
+
+
+#: What a terminal obeys, or what turns the order of a line: CONTROL without the tab and the line break.
+OBEYED = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u2069\ud800-\udfff]")
+
+
+def shown(text):
+    """A whole text for a terminal, such as an ad or a file: only what the terminal obeys is a `?`. Its line breaks, tabs, emoji and soft hyphens stay."""
+    return OBEYED.sub("?", text.replace("\r\n", "\n").removesuffix("\r"))
 
 
 # --- MVP ---

@@ -25,7 +25,7 @@ from spark.core.codes import (BAD_ARGUMENT_REPLIES_UNREADABLE, BAD_ARGUMENT_VALU
 from spark.core.errors import SparkError
 from spark.core.result import Finding
 from spark.core.text_guards import guard_lines
-from spark.core.text_style import text_style_of
+from spark.core.text_style import is_terminal, text_style_of
 
 # --- MVP ---
 #: The kinds of a Question: a yes or no, a value in `answer_form` and `unit`, or one of `choices`.
@@ -164,9 +164,24 @@ class OneQuestionReplyStrategy(ReplyStrategy):
         return self.strategy.reply(question)
 
 
+def _in_the_foreground(stream):
+    """Whether this process may read the tty `stream` now. A stream with no file behind it, as in a test, always gives its lines."""
+    try:
+        descriptor = stream.fileno()
+    except (AttributeError, ValueError):
+        return True
+    try:
+        return os.tcgetpgrp(descriptor) == os.getpgrp()
+    except AttributeError:  # Windows has no process groups
+        return True
+    except OSError:  # not the terminal that controls this process
+        return False
+
+
 class Terminal:
     """Adapter: the person's terminal, stdin and stdout, behind spark's interface. The streams are bound when it is built, so a
-    stream redirected before that is the one used. `live` says whether both are a tty. `say` shows masked, guarded text. `ask` shows a
+    stream redirected before that is the one used. `live` says whether both are a tty
+    that this run may read: a job in the background would stop there. `say` shows masked, guarded text. `ask` shows a
     prompt and reads one line, stripped. It gives None when the input closed: Ctrl-C, or Ctrl-D (the end of the input). The caller
     keeps what it has. The one class that reads a tty (rule X2): `TerminalConsentStrategy` and `TerminalReplyStrategy` go through it, and
     `text_style` gives the text view's TextStyle of its stdout (P1032).
@@ -178,7 +193,7 @@ class Terminal:
 
     @property
     def live(self):
-        return self.stdin.isatty() and self.stdout.isatty()
+        return is_terminal(self.stdin) and is_terminal(self.stdout) and _in_the_foreground(self.stdin)
 
     def text_style(self, environ=None):
         """The TextStyle of this terminal's stdout in `environ`, or in this process's environment when None (P1032, P478)."""
@@ -332,12 +347,15 @@ class RepliesStore:
 
     def dump(self, questions, answers=None):
         """Write the template: the file's entries as they are, plus `{"value": null, "note": "", "cites"}` per open key it lacks. With
-        `answers` (key to Reply or None), a key answered this run gets that value instead of null, so a typed answer survives a run
-        that wrote nothing."""
+        `answers` (key to Reply or None), a key answered this run gets that value instead of null, also instead of a null in the file, so
+        a typed answer survives a run that wrote nothing."""
         held = self._read() if self.path.exists() else {}
+        unanswered = [key for key, entry in held.items() if (entry.get("value", entry) if isinstance(entry, dict) else entry) is None]  # `load`'s rule
         for question in questions:
             reply = (answers or {}).get(question.key)
-            held.setdefault(question.key, {"value": reply.value if reply else None, "note": "", "cites": question.cites})
+            entry = held.setdefault(question.key, {"value": reply.value if reply else None, "note": "", "cites": question.cites})
+            if reply and question.key in unanswered:
+                held[question.key] = {**(entry or {"note": "", "cites": question.cites}), "value": reply.value}
         TextFileWriter().write(self.path, json.dumps({REPLIES_KEY: held}, indent=1, ensure_ascii=False) + "\n")
 
 

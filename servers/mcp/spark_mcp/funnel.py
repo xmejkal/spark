@@ -50,6 +50,35 @@ def port_busy(config, port=443):
     return any(str(port) in (c.get("TCP") or {}) for c in [config, *(config.get("Foreground") or {}).values()])
 
 
+def machine(runner):
+    """(what Tailscale says of this computer, None), or (None, the sentence why no Funnel can open from it)."""
+    code, status = tailscale_json(runner, "status", "--json")
+    if code == 127:
+        return None, NO_TAILSCALE
+    if code != 0 or status is None:
+        return None, TAILSCALE_STOPPED
+    if status.get("BackendState") in SIGNED_OUT_STATES:
+        return None, TAILSCALE_SIGNED_OUT
+    if status.get("BackendState") != "Running":
+        return None, TAILSCALE_STOPPED
+    me = status.get("Self") or {}
+    return (me, None) if {"funnel", "https"} <= set(me.get("CapMap") or {}) else (None, FUNNEL_OFF)
+
+
+def start_refusal(runner, port, held):
+    """The sentence that refuses a Funnel start on `port`, or None. The port that the app's kept run `held` serves is free: a start ends that run first."""
+    refused = machine(runner)[1]
+    if refused:
+        return refused
+    code, config = tailscale_json(runner, "funnel", "status", "--json")
+    if code != 0 or config is None:
+        return NO_FUNNEL_STATUS
+    record = (held or {}).get("record")
+    its = isinstance(record, dict) and held.get("tunnel") == "funnel" and (record.get("port") or 443) == port
+    local = record.get("local") if its else None
+    return PORT_BUSY % (port, port) if port_busy(config, port) and not (local and ours(config, local, port)) else None
+
+
 def ours(config, local, port=443):
     """The `Web` key of `port` whose handlers are exactly one proxy to `local`, else None: only that one is ours to turn off."""
     return next((key for key, web in (config.get("Web") or {}).items() if key.endswith(":%d" % port) and

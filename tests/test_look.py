@@ -1098,13 +1098,15 @@ class TheHelpTest(HelpCase):
             self.assertIn(words, said)
 
     def test_the_sentence_and_the_paragraphs_are_the_operations_word_for_word(self):
-        # P481: argparse prints a raw description and epilog as they are, so the moved texts appear unwrapped
-        said = self.help_of()
-        self.assertIn("\n" + look_at_board.LookAtBoard.summary + "\n", said)
-        self.assertIn(look_at_board.LookAtBoard.details, said)
+        # P481: the page wraps to the terminal, so the words are compared and not the lines
+        said = " ".join(self.help_of().split())
+        self.assertTrue(said.startswith(look_at_board.LookAtBoard.summary))
+        self.assertIn(" ".join(look_at_board.LookAtBoard.details.split()), said)
 
     def test_a_blank_line_stands_between_the_operations_paragraphs_and_the_clis_own(self):
-        self.assertIn(look_at_board.LookAtBoard.details + "\n\n--json prints one envelope on stdout", self.help_of())
+        said = self.help_of()
+        self.assertIn("\n\n--json prints one envelope on stdout", said)
+        self.assertLess(said.index("How to use it"), said.index("--json prints one envelope on stdout"))
 
 
 class TheOneSourceTest(HelpCase):

@@ -21,7 +21,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark import operation_catalogue  # noqa: E402
 from spark.bench.deploy_gate import GateClosedError  # noqa: E402
-from spark.core.cli import HelpText, _argv_of, run_cli  # noqa: E402
+from spark.core.cli import HelpText, run_cli  # noqa: E402
+from spark.core.argument_tokens import argv_of  # noqa: E402
 from spark.core.operation import JSON_DEST, READS  # noqa: E402
 from spark.core.result import Refusal  # noqa: E402
 from spark.core.text_guards import ValueMessageError  # noqa: E402
@@ -35,7 +36,7 @@ BREAKS = ("\n", "\r", "\r\n")
 def planted_value(argument, folder):
     """A value of `argument` that holds a line break, or the argument's own first choice or default when it is no text."""
     if argument.choices:
-        return argument.choices[0]
+        return next(iter(argument.choices))
     if argument.kind is bool:
         return False
     word = "x%s" + FAKE
@@ -66,7 +67,7 @@ class TheCatalogueTest(unittest.TestCase):
                         out, err = io.StringIO(), io.StringIO()
                         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
                             try:
-                                run_cli(HelpText(op), operation, _argv_of(operation, values), outside_builder=operation_catalogue.outside_builder_for(op))
+                                run_cli(HelpText(op), operation, argv_of(operation, values), outside_builder=operation_catalogue.outside_builder_for(op))
                             except SystemExit:
                                 pass
                     with self.subTest(op=op, argument=target, brk=repr(brk)):
