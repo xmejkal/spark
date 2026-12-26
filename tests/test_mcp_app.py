@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
 import test_mcp_server as mcp  # noqa: E402  (its stdio client, its scratch store and its golden project)
 import test_mcp_two_projects as two  # noqa: E402
+from platform_base.core.spark_version import version  # noqa: E402
 from suite_runs import needs_tool  # noqa: E402
 
 APP = "spark_mcp.app"
@@ -77,9 +78,26 @@ class BothStartsTest(mcp.ScratchStore):
             client.request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {"elicitation": {}}, "clientInfo": {"name": "test", "version": "0"}})
             client.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
             answers.append([client.request(method, given)["result"] for method, given in asked])
+        answers[1][0]["tools"] = [tool for tool in answers[1][0]["tools"] if tool["name"] != "app-status"]  # the platform's own
         for (method, given), today, platform in zip(asked, *answers):
             with self.subTest(asked=given.get("name", method)):
                 self.assertEqual(json.dumps(today, sort_keys=True), json.dumps(platform, sort_keys=True))
+
+    def test_app_status_says_which_spark_runs_and_that_its_store_is_well(self):
+        client = mcp.Client(self.store.name, APP)
+        self.addCleanup(client.close)
+        client.request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "0"}})
+        client.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        tool = next(each for each in client.request("tools/list", {})["result"]["tools"] if each["name"] == "app-status")
+        self.assertTrue(tool["annotations"]["readOnlyHint"])
+        answer = client.request("tools/call", {"name": "app-status", "arguments": {}})["result"]
+        self.assertFalse(answer["isError"])
+        said = json.loads(answer["content"][0]["text"])["data"]
+        commit = subprocess.run(["git", "-C", str(mcp.ROOT), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+        self.assertEqual((said["app"], said["version"], said["release"].split("+")[0]), ("spark", version(mcp.ROOT), commit))
+        self.assertIn("pass", [check["status"] for check in said["checks"] if check["name"].startswith("store")])
+        self.assertNotIn(self.store.name, json.dumps(said))
+        self.assertEqual(os.listdir(self.store.name), [])
 
     def test_a_quit_after_a_call_ends_the_server_at_once(self):
         client = mcp.Client(self.store.name, APP)
@@ -164,7 +182,7 @@ class OneChatOnlyTest(unittest.TestCase):
 
     def test_the_map_names_every_tool_s_operation(self):
         said = json.loads(started("-m", APP, "--map").stdout)
-        self.assertEqual([row["op"] for row in said["operations"]], list(mcp.calls.ALLOW))
+        self.assertEqual([row["op"] for row in said["operations"]], [*mcp.calls.ALLOW, "app-status"])
 
 
 class WithoutThePackageTest(unittest.TestCase):
