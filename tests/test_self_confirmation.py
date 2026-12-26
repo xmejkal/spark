@@ -65,6 +65,8 @@ MAY_READ = {
     "flow_codes.SENDABLE": PINNED + " (P1134: compared with a literal tuple); and " + AGREEMENT + ": the keys of the two tables of words",
     "page_script_words.LAST_REQUEST_KINDS": AGREEMENT + " (P1134): its keys against SENDABLE, which the page's words are for",
     "page_script_words.RAN_OK_SAYS": AGREEMENT + " (P1134): its keys against SENDABLE, which the page's words are for",
+    "move_hold.STALE_PHASES": AGREEMENT + ": the idea area may not import the flow, so its copy is held to the flow's table",
+    "flow_codes.MAKES_STALE": AGREEMENT + ": the second source of move_hold.STALE_PHASES",
     "flow_codes.OFFER_KINDS": AGREEMENT + ": its kinds against the design basis's offers, in order, and one row swapped to show the "
                               "basis reads it when it is called; each phase, label, op, from_page and tell is a literal (P1115). "
                               "The flow's table test pins its kinds to a literal list and walks its rows for the rules of a tell (P1122)",
@@ -86,6 +88,7 @@ MAY_READ = {
     "design_operations.OPERATIONS": STRUCTURE + " (P726: the ops on the core, each checked against its parts.OPERATIONS row)",
     "bench.OPERATIONS": STRUCTURE + " (P919: scripts/bench.py made `bench` a scripts/ name, and the look's test walks the bench area's ops)",
     "sourcing_operations.OPERATIONS": STRUCTURE + " (P726 PR 2: the fifteen part ops on the core, each checked against its parts.OPERATIONS row)",
+    "breadboard_operations.OPERATIONS": STRUCTURE + " (the four ops on a part's picture, each checked against its parts.OPERATIONS row)",
     "parts.HELP": "parts.py's own HelpText, given to run_cli so a test prints as parts.py prints — a fixture, not a value",
     "board_console.READ_CONSOLE": "the script the test runs against a fake serial module: the code under test, not the expectation",
     "board_connection.QUIET_MPREMOTE": "the script the quiet connection runs, which a test compiles and finds in the commands run: the code under test, not the expectation (P1007)",

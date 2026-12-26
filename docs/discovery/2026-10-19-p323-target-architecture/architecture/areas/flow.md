@@ -21,6 +21,7 @@ no offer.
 
 | Module | Holds |
 |---|---|
+| `flow/build_board.py` | the Operation `BuildBoard(service=None)` (op `build-board`, P804): it runs a `RequirementsBuildService`, keeps what `--keep` and `--sim-dir` ask for (`kept_files.keep_all`), removes the work folder in a `finally`, and answers with the dict `--json` prints (`said_of`, rendered by `FlatJsonLine`), the verdict's text (`render`), the diagnostics and the Findings (`build_service.findings_of`) |
 | `flow/show_flow.py` | `ShowFlow` asks each reader in order and answers `data.phases` and `data.stands_at`. Each phase with problems or `could-not-run` adds one Finding |
 | `flow/phase_readers.py` | `Phase` and `Offer` (Values), the mark table `MARKS`, the base `PhaseReader` (a Strategy) and one reader per phase in `READERS` |
 | `flow/flow_codes.py` | the words of the area (a leaf): the nine phase names, the phase words `not-started`, `partial` and `stale`, and who does each phase. It also holds the offer keys and the fixed sentences |

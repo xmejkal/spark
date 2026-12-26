@@ -61,6 +61,10 @@ class TheChangedFilesChooseTheTestsTest(unittest.TestCase):
         self.assert_runs(chosen("scripts/spark/idea/widget.py"), "test_widget", "test_golden_records")
         self.assert_runs(chosen("scripts/spark/sourcing/widget.py"), "test_widget", "test_golden_records")
 
+    def test_a_file_of_a_part_s_picture_runs_the_records_net_too(self):
+        self.assert_runs(chosen("scripts/spark/breadboard/make_picture.py", tests={**TESTS, "test_make_picture": "import make_picture\n", "test_golden_breadboard": ""}),
+                         "test_make_picture", "test_golden_breadboard", "test_golden_records")
+
     def test_an_area_with_no_net_runs_only_its_named_tests(self):
         # a made-up area: every real one has a net (the test below)
         self.assert_runs(chosen("scripts/spark/gadget/widget.py"), "test_widget")

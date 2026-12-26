@@ -13,7 +13,7 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.build.build_board import stage_words  # noqa: E402
+from spark.flow.build_board import stage_words  # noqa: E402
 from spark.build.stages import Stage  # noqa: E402
 from platform_base.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS, SKIPPED  # noqa: E402
 

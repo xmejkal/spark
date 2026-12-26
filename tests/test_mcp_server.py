@@ -67,7 +67,7 @@ from spark.layout.add_surface import AddSurface  # noqa: E402
 from spark.layout.undo_redo import RedoLayoutEdit, UndoLayoutEdit  # noqa: E402
 from spark.layout.edit_layout import EditLayout  # noqa: E402
 from spark.layout.show_layout import ShowLayout  # noqa: E402
-from spark.sourcing.make_picture import MakePicture  # noqa: E402
+from spark.breadboard.make_picture import MakePicture  # noqa: E402
 
 GOLDEN = ROOT / "tests" / "data" / "breadboard" / "button-light-xiao"
 #: The venv is in the default store: a test process runs with a scratch SPARK_HOME (store.py), never the person's.
@@ -2719,7 +2719,7 @@ class WebRunPolicyTest(ScratchStore):
 
     def test_after_a_check_could_not_look_the_web_home_names_the_part_and_holds_no_flag_no_path_and_no_chat_word_P1827(self):
         """P1827: on `--web` a current could-not-run check-design record gives `now.design_checks`, which holds the part and the page's press words alone."""
-        from spark.build.build_record import BuildRecordStore, sha256_of
+        from spark.records.build_record import BuildRecordStore, sha256_of
         from spark.records.check_record import CheckRecordStore
         (self.project / "breadboard.md").write_text("# the sheet\n")
         BuildRecordStore(self.project).write({"status": "ok", "stages": [{"name": "board", "status": "ok"}, {"name": "build", "status": "ok"}], "missing_facts": [],

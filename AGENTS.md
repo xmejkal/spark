@@ -46,7 +46,9 @@ joins and which groups they connect, and `show-layout`, which shows a planned la
 image, the import check and a scenario's run. `scripts/spark/bench` holds the Operations on a board on USB.
 `scripts/spark/flow` says where a project stands. `scripts/spark/feedback` binds platform-base's feedback notes (`scripts/platform_base/memory`, a copy) to spark's store: the person's notes to the team ([P2135](https://github.com/xmejkal/spark/issues/3033)). The module `spark.operation_catalogue`, beside the areas and
 outside the core, lists every Operation of every area and each area's outside builder: `--describe`, the docs and
-the MCP server read this one list. Beside `scripts/`, `screens/` holds the viewer (TypeScript, which reads the scene
+the MCP server read this one list. The areas make six modules, and each imports only the ones before it: parts and facts
+(`records`, `sourcing`), needs and design (`idea`, `design`), wiring boards (`layout`, `breadboard`, `perfboard`), firmware and bench, build and
+checks, and the journey (`flow`). `feedback` stands beside them, on parts and facts alone. `MODULES` in `tests/test_architecture.py` holds the borders. Beside `scripts/`, `screens/` holds the viewer (TypeScript, which reads the scene
 that `show-layout` writes and writes no sentence), and `servers/mcp` holds spark's MCP server and the App that shows
 the viewer in Claude Desktop ([its README](servers/mcp/README.md)). See [the map](docs/guide/map.md) and [how it works](docs/guide/how-it-works.md).
 

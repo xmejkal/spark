@@ -24,10 +24,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from spark.breadboard import bench_changes as changes  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
 import golden_breadboard  # noqa: E402
+from platform_base.core.cli import run_operation  # noqa: E402
+from fakes import FakeOutsideWorld, FakeRequirementsBuild  # noqa: E402
 from spark.bench import board_log  # noqa: E402
 from spark.build import kept_files  # noqa: E402
 from spark.build.stages import Stage  # noqa: E402
-from spark.build import build_record  # noqa: E402
+from spark.flow.build_board import BuildBoard  # noqa: E402
+from spark.records import build_record  # noqa: E402
 from spark.breadboard.wiring_steps import BOARD, PART, RESISTOR, BreadboardSteps, End, StepPoint  # noqa: E402
 
 #: Input colors, one per step number, that wrap after the last: the bench changes name whatever color a sheet gave.
@@ -652,7 +655,18 @@ class ListedCountTest(unittest.TestCase):
 
 
 class TheBuildReadsTheBoardLogTest(unittest.TestCase):
-    """P1745: `keep_breadboard` gives the sheet the time of the project's newest board log, so a deploy moves the base."""
+    """P1745: `build-board` gives the sheet the time of the project's newest board log, so a deploy moves the base."""
+
+    def test_a_time_that_cannot_be_read_costs_the_sheet_alone(self):
+        def broken(project):
+            raise ValueError("no such time")
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder, True)
+        project = folder / "button-light-xiao"
+        shutil.copytree(golden_breadboard.DATA / "button-light-xiao", project)
+        with mock.patch.dict(os.environ, {"SPARK_HOME": str(folder / "store")}):
+            kept = kept_files.keep_breadboard(project / "requirements.json", project, [Stage("build", "ok", "built")], acted_at=broken)
+        self.assertEqual((kept[0]["did"], kept[0]["why"]), ("not written", "no such time"))
 
     def third_build(self, log_at):
         """The kept entries of a third build (the button and a LED, then the button only, then the LED again), with a board log
@@ -671,7 +685,11 @@ class TheBuildReadsTheBoardLogTest(unittest.TestCase):
                 logs.mkdir(parents=True)
                 (logs / "a.log").write_text("# deploy %s on x\nimage sha256: ab\nsimulation: passed\nfacts\nready seen: ok\n" % log_at)
             golden_breadboard.rebuild_as(project, "button-light-xiao")
-            return kept_files.keep_breadboard(project / "requirements.json", project, stages)
+            workdir = Path(tempfile.mkdtemp())  # the Operation removes it
+            shutil.copytree(project / "dist", workdir / "dist")
+            values = {"requirements": str(project / "requirements.json"), "keep": str(project), "sim_dir": None, "firmware": None}
+            result = run_operation(BuildBoard(FakeRequirementsBuild(stages, workdir)), values, FakeOutsideWorld())
+            return result.data["kept"]
 
     def test_a_board_log_that_cannot_be_read_gives_no_time(self):
         project = Path(tempfile.mkdtemp())

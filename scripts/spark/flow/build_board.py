@@ -26,6 +26,7 @@ from platform_base.core.text_guards import guard_lines
 from spark.design import design_codes, loader
 from spark.records import store
 from spark.records.next_steps import kept_requirements
+from spark.flow import wired_board
 from spark.flow.page_words import STOPPED_FIX_ON_PAGE
 from spark.flow.page_file import write_kept_page
 
@@ -253,7 +254,7 @@ class BuildBoard(Operation):
                                    report=outside.report)
         try:
             code = verdict(built.stages)
-            kept = keep_all(built.stages, built.workdir, KeepAsked(requirements, keep, sim_dir), tabbed_page.TscircuitExport(built.toolchain), write_kept_page)
+            kept = keep_all(built.stages, built.workdir, KeepAsked(requirements, keep, sim_dir, wired_board.acted_at), tabbed_page.TscircuitExport(built.toolchain), write_kept_page)
             # P945: find the facts that draw a part before the wiring; the follow-up adds show's steps (P1292)
             own_steps = drawing_next_steps(kept, project_of(requirements))
             text = guard_lines(render(built.stages, code, left_off(built.requirements)))

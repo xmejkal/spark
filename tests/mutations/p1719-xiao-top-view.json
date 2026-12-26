@@ -36,13 +36,13 @@
   "replace": "\"frame_turn\": 0,"
  },
  {
-  "file": "scripts/spark/sourcing/keep_picture.py",
+  "file": "scripts/spark/breadboard/keep_picture.py",
   "name": "--keep-picture does not look for a board",
   "find": "record_home.find_record(part_id, project)  # P1719",
   "replace": "record_home.find_record(part_id, project, (\"part\",))  # P1719"
  },
  {
-  "file": "scripts/spark/sourcing/keep_picture.py",
+  "file": "scripts/spark/breadboard/keep_picture.py",
   "name": "spark's library board is read before it is refused",
   "find": "if record_home.in_library(home[0]):  # before the picture is read",
   "replace": "if False:  # before the picture is read"

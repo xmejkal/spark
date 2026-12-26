@@ -24,7 +24,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from fakes import FakeBuildService, FakeToolFinder, FakeTscircuitEngine, FakeTscircuitExport  # noqa: E402
 from golden_design import fed_circuit  # noqa: E402
-from spark.build import board_engine, build_board, build_codes, kept_files  # noqa: E402
+from spark.build import board_engine, build_codes, kept_files  # noqa: E402
+from spark.flow import build_board  # noqa: E402
 from spark.records import tool_finder  # noqa: E402
 from spark.build.build_service import BuildInputs, BuildService, board_alone  # noqa: E402
 from spark.build.requirements_build import RequirementsBuildService  # noqa: E402

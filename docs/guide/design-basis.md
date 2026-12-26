@@ -111,15 +111,6 @@ How to read this page:
 - `op:keep`
   - Effects: writes. Data keys: document, location_removed, written, record, key.
   - Summary: put a file you already have into your store; answers its documents entry, and with --part lists it in that record
-- `op:keep-picture`
-  - Effects: writes. Data keys: record, key, view, picture, document, written.
-  - Summary: keep a picture of a part (an SVG in its frame, see --picture-frame) and name it in the part's or board's record as its picture for a view
-- `op:picture-frame`
-  - Effects: none, it only reads. Data keys: svg, view_box, made_by, likeness.
-  - Summary: the frame a part's picture is drawn on: an SVG in mm of its outline and its pads, from its record or its board's
-- `op:make-picture`
-  - Effects: none, it only reads. Data keys: svg, view_box, pins, pins_on_holes, made_by, likeness, credit, declines, families.
-  - Summary: one part's picture from spark's picture makers, an SVG in mm. It reads the record (PART) or the family (--family). It holds the pins to the holes as the build does. It writes nothing
 - `op:show-model`
   - Effects: writes. Data keys: record, sha256, bytes, triangles, seat, not_verified, made_by, credit, written, base64.
   - Summary: the kept 3D model of a board or part of the project, after its check: sha256, bytes, triangles, seat and what is not verified (never its content). With --write-model it also writes the model's file
@@ -159,9 +150,6 @@ How to read this page:
 - `op:fact-set`
   - Effects: writes. Data keys: part, path, was, now, written, shelf_copy.
   - Summary: fill what a record owes — a JSON object of the facts the chain reads, or `facts` entries {value, verified, source} by name (a bench result is verified true and its source says who, when and how; a text in it has its control characters turned into a space and is cut at 1000 characters, and a key with a control character is refused), or its about, description and tags, or a board's onboard LED or button level, `pin_roles` {onboard_led|onboard_button: {active_level: {value, verified, source}}} (a board of the project's own, merged role by role), or a board's joined pads, `joined_pads` {value: [[pad, pad], ...], verified, source, why_it_matters, cites} (the groups of pads its maker's schematic joins inside the board, each pad in header_order; written to physical.header.joined_pads of a board of the project's own, replaced as a whole), or what the sheet reads, `legs` {pin of pin_order: how to tell the leg apart} (merged leg by leg), `host_requirements` [the lines the host board must meet] (replaced as a whole, like tags) and `short_name`, what the steps call the part, in FILE (- for stdin) — in the record's own home (--project picks the project's copy); never spark's library
-- `op:features-set`
-  - Effects: writes. Data keys: record, features, anchors, colour, written.
-  - Summary: write a board's main features (chips, sockets, buttons, LEDs, holes, labels), measured in the pixels of the maker's top view that the record keeps, into its record in mm: scaled by the outline, turned so the USB end is at the bottom (never mirrored), checked against the record's pads and mounting holes; verified false, each with its source
 - `op:show-run-cost`
   - Effects: none, it only reads. Data keys: requests, by_tool, runs, documents, tokens, minutes.
   - Summary: What one run cost, read from its transcript (a research agent's, for instance).
@@ -219,9 +207,6 @@ How to read this page:
 
 ### build
 
-- `op:build-board`
-  - Effects: writes. Data keys: none.
-  - Summary: The one thing that has to work: a module list in, a board that builds out.
 - `op:init-project`
   - Effects: writes. Data keys: project, board, rails, unanswered, written, would_write, dry_run, open.
   - Summary: Create the files every check and reviewer needs, with nothing guessed.
@@ -270,6 +255,18 @@ How to read this page:
 - `op:write-breadboard-sheet`
   - Effects: writes. Data keys: sheet.
   - Summary: The breadboard sheet: from the board that was built, what to put on a breadboard and how to wire it.
+- `op:keep-picture`
+  - Effects: writes. Data keys: record, key, view, picture, document, written.
+  - Summary: keep a picture of a part (an SVG in its frame, see --picture-frame) and name it in the part's or board's record as its picture for a view
+- `op:picture-frame`
+  - Effects: none, it only reads. Data keys: svg, view_box, made_by, likeness.
+  - Summary: the frame a part's picture is drawn on: an SVG in mm of its outline and its pads, from its record or its board's
+- `op:make-picture`
+  - Effects: none, it only reads. Data keys: svg, view_box, pins, pins_on_holes, made_by, likeness, credit, declines, families.
+  - Summary: one part's picture from spark's picture makers, an SVG in mm. It reads the record (PART) or the family (--family). It holds the pins to the holes as the build does. It writes nothing
+- `op:features-set`
+  - Effects: writes. Data keys: record, features, anchors, colour, written.
+  - Summary: write a board's main features (chips, sockets, buttons, LEDs, holes, labels), measured in the pixels of the maker's top view that the record keeps, into its record in mm: scaled by the outline, turned so the USB end is at the bottom (never mirrored), checked against the record's pads and mounting holes; verified false, each with its source
 
 ### firmware
 
@@ -330,6 +327,9 @@ How to read this page:
 - `op:list-projects`
   - Effects: none, it only reads. Data keys: projects, missing.
   - Summary: List the person's spark projects by name, with each folder; where a call names its project, a name works as `project`.
+- `op:build-board`
+  - Effects: writes. Data keys: none.
+  - Summary: The one thing that has to work: a module list in, a board that builds out.
 
 ### feedback
 

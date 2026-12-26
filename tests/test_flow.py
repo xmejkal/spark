@@ -36,7 +36,7 @@ import check_all  # noqa: E402
 import check_firmware  # noqa: E402
 import flow  # noqa: E402
 from fakes import FakeClock, FakeOutsideWorld, FakeTextFileWriter, patch_environ  # noqa: E402
-from spark.build.build_record import BUILD_RECORD_FILE, EARLIER_DIST, BuildRecordStore, sha256_of  # noqa: E402
+from spark.records.build_record import BUILD_RECORD_FILE, EARLIER_DIST, BuildRecordStore, sha256_of  # noqa: E402
 from platform_base.core import zone_time  # noqa: E402
 from spark.flow.phase_readers import Offer, PartsNeed, Phase, SimulateReader  # noqa: E402
 from spark.breadboard.sheet import have_of  # noqa: E402
@@ -3398,7 +3398,7 @@ def a_kept_build(project, stages, keep=True, as_json=True):
     FakeRequirementsBuild of `stages`, whose work folder holds the project's own circuit, kept into `project` with `keep`."""
     import check_spine
     from fakes import FakeRequirementsBuild
-    from spark.build.build_board import BuildBoard
+    from spark.flow.build_board import BuildBoard
     from platform_base.core.cli import run_cli
     from platform_base.core.outside import build_bare_outside_world
     work = Path(tempfile.mkdtemp())
@@ -3707,7 +3707,7 @@ class TheClosingLineTest(FlowTest):
     def test_the_closing_line_carries_show_s_mask_and_the_build_prints_it_as_show_does(self):
         # P1292 review (refuter 1): a failed run's log named like a secret; show masks its NOW line with privacy_for, and
         # check_spine's BuildBoard has no privacy_for, so FlowFollowUp masks the closing line with show's own mask
-        from spark.build.build_board import BuildBoard
+        from spark.flow.build_board import BuildBoard
         from spark.build.stages import Stage
         from spark.flow.now_follow_up import FlowFollowUp
         project = with_secrets(a_run(an_image(a_firmware(a_built_project())), "failed"), 'WIFI_PASSWORD = "%s"\n' % SECRET)

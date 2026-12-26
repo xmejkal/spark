@@ -506,9 +506,12 @@ class TheBreadboardAreaTest(unittest.TestCase):
     #: `feature_measure` and `features_picture` in P956, `spacing`, `wire_routing` and `part_captions` in P953, `board_marks`, `wire_pills`, `breadboard_scene` and `label_measure` in P969,
     #: `pixels` and `wokwi_diagram` in P1357, `planned_layout`, `breadboard_kind` and `breadboard_json_scene` in P1237, `svg_part` in P1359 S2, `part_footprint`
     #: and `place_rules` in P1237 L2, `kept_edits` in L3, `family_drawings` in P1467 F1, `part_bodies` in P2037.
-    MODULES = ["before_power", "bench_changes", "board_marks", "breadboard_codes", "breadboard_json_scene", "breadboard_kind", "breadboard_operations", "breadboard_scene", "drawing", "drawing_catalog", "drawing_match", "family_drawings", "feature_check",
-               "feature_measure", "features_picture", "kept_edits", "kept_moves", "label_measure", "part_bodies", "part_captions", "part_footprint", "part_pictures", "part_shape", "picture_check", "picture_makers", "picture_transform", "pixels", "place_rules", "planned_layout", "rails", "sheet", "sheet_operation", "sheet_reading", "spacing",
-               "svg_diagram", "svg_part", "tabbed_page", "wire_pills", "wire_routing", "wiring_steps", "wokwi_diagram"]
+    MODULES = ["before_power", "bench_changes", "board_marks", "breadboard_codes", "breadboard_json_scene", "breadboard_kind", "breadboard_operations",
+               "breadboard_scene", "drawing", "drawing_catalog", "drawing_match", "family_drawings", "feature_check", "feature_measure", "features_picture",
+               "keep_picture", "kept_edits", "kept_moves", "label_measure", "make_picture", "part_bodies", "part_captions", "part_footprint", "part_pictures",
+               "part_shape", "picture_check", "picture_frame", "picture_makers", "picture_transform", "pixels", "place_rules", "planned_layout", "rails",
+               "set_features", "sheet", "sheet_operation", "sheet_reading", "spacing", "svg_diagram", "svg_part", "tabbed_page", "wire_pills", "wire_routing",
+               "wiring_steps", "wokwi_diagram"]
 
     def test_scripts_holds_the_cli_and_no_breadboard_library_module(self):
         self.assertEqual(sorted(path.stem for path in self.BREADBOARD.glob("*.py") if path.name != "__init__.py"), self.MODULES)
@@ -627,9 +630,8 @@ class TheBuildAreaTest(unittest.TestCase):
     `board_engine.TscircuitEngine` and `board_emitter.BoardEmitter` in process, so no build module starts a child."""
     BUILD = ROOT / "scripts" / "spark" / "build"
     #: The modules of the area, by the names of its page (`areas/build.md`).
-    MODULES = ["ai_files", "board_alone_input", "board_engine", "build_board", "build_codes", "build_operations", "build_record",
-               "build_service", "ignore_list", "kept_files", "kept_traces", "pour_contact", "project_init", "project_refusals", "project_setup", "requirements_build",
-               "spark_section", "stage_help_table", "stages"]
+    MODULES = ["ai_files", "board_alone_input", "board_engine", "build_codes", "build_operations", "build_service", "ignore_list", "kept_files", "kept_traces",
+               "pour_contact", "project_init", "project_refusals", "project_setup", "requirements_build", "spark_section", "stage_help_table", "stages"]
     #: Each CLI's own top-level functions: `main` alone, since P804 `check_spine.py`'s too (`render` and the keep step moved to
     #: `build_board`). A library function back in a CLI, under any name, fails the check.
     CLIS = {"check_spine.py": ["main"], "init_project.py": ["main"]}
@@ -659,7 +661,7 @@ class TheBuildAreaTest(unittest.TestCase):
         code = ("from platform_base.core.operation import Operation; from spark.build import build_operations as b; "
                 "print(sorted(b.OPERATIONS)); print([op for op, cls in b.OPERATIONS.items() if cls.name != op or not issubclass(cls, Operation)])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-        self.assertEqual(run.stdout.split("\n")[:2], ["['build-board', 'init-project']", "[]"], run.stderr)
+        self.assertEqual(run.stdout.split("\n")[:2], ["['init-project']", "[]"], run.stderr)
 
     def test_the_build_service_imports_no_subprocess_and_the_plugin_root_is_the_plugin_folder(self):
         # P706: the board file is written in process and `tsci` runs through the engine Adapter, so build_service starts nothing
@@ -678,10 +680,10 @@ class TheRecordsAreaTest(unittest.TestCase):
     `boards.py` and `tools.py`."""
     RECORDS = ROOT / "scripts" / "spark" / "records"
     #: The modules of the area so far, by the names of its page (`areas/records.md`).
-    MODULES = ["answer_operation", "board_pads", "board_records", "board_rules", "brief", "check_record", "chip_table", "deploy_record_store", "fact_needs", "folder_walk", "kept_document", "launcher",
-               "manage_tools", "missing_facts", "next_steps", "onboard_parts", "project_commit", "project_view", "provenance", "record_kind", "records_codes", "records_operations", "registered_project_store",
-               "setup_report", "spark_app", "spark_store", "storage", "store", "tool_choices",
-               "tool_finder", "tool_python", "versions"]
+    MODULES = ["answer_operation", "board_pads", "board_records", "board_rules", "brief", "build_record", "check_record", "chip_table", "deploy_record_store",
+               "fact_needs", "folder_walk", "kept_document", "launcher", "manage_tools", "missing_facts", "next_steps", "onboard_parts", "project_commit",
+               "project_view", "provenance", "record_kind", "records_codes", "records_operations", "registered_project_store", "setup_report", "spark_app",
+               "spark_store", "storage", "store", "tool_choices", "tool_finder", "tool_python", "versions"]
     #: Each CLI's own top-level functions: `main` and what only it uses to print (`_validate_all`).
     #: `boards.py --list` runs design's `ListBoards`, imported inside `main` (P707). A library function back in a CLI,
     #: under any name, fails the check.
@@ -732,18 +734,18 @@ class TheRecordsAreaTest(unittest.TestCase):
 class TheSourcingAreaTest(unittest.TestCase):
     """W6-S2 (P717), W6-S3a (P720), W6-S3b (P721) and P726 PR 2: the sourcing area holds the pull-up band and the part rules in
     `scripts/spark/sourcing/part_rules.py`, the part records, the part facts, the datasheets, the drawer, the write
-    helpers, the twenty-seven sourcing Operations on the core (one module each, on `part_operation.PartOperation`, in
+    helpers, the twenty-three sourcing Operations on the core (one module each, on `part_operation.PartOperation`, in
     `sourcing_operations.OPERATIONS`), the matchers, the cost of a run and the leaf `sourcing_codes`. Its `__init__.py`
     imports nothing, and each module imports alone. Checks read the band from there, so no module imports the checks area
     for it. `scripts/` keeps the CLIs `cost.py`, `main` alone, and `parts.py`, the registry, the route, the help epilog and
     the one flag shape (P726 PR 3)."""
     SOURCING = ROOT / "scripts" / "spark" / "sourcing"
     #: The modules of the area, by the names of its page (`areas/sourcing.md`).
-    MODULES = ["brief_choices", "datasheets", "drawer", "fetch_documents", "find_documents", "find_kept", "find_passages", "import_drawer", "index_passages", "keep_file", "keep_picture", "kept_model",
-               "list_catalog", "list_drawer", "list_parts", "list_signals", "list_unverified", "make_picture", "mark_step", "matching", "offers", "part_facts", "part_families",
-               "part_operation", "part_records", "part_rules", "passage_index", "passages", "picture_frame", "promote_record", "read_datasheet", "record_home", "resolve_sources",
-               "retriever", "run_cost", "seller_links", "set_drawer", "set_facts", "set_features", "set_function", "show_model", "show_part", "show_run_cost", "sourcing_codes", "sourcing_operations",
-               "validate_parts", "vendor_documents", "write_answers", "write_skeleton"]
+    MODULES = ["brief_choices", "datasheets", "drawer", "fetch_documents", "find_documents", "find_kept", "find_passages", "import_drawer", "index_passages",
+               "keep_file", "kept_model", "list_catalog", "list_drawer", "list_parts", "list_signals", "list_unverified", "maker_answers", "mark_step", "matching",
+               "offers", "part_facts", "part_families", "part_operation", "part_records", "part_rules", "passage_index", "passages", "promote_record",
+               "read_datasheet", "record_home", "resolve_sources", "retriever", "run_cost", "seller_links", "set_drawer", "set_facts", "set_function", "show_model",
+               "show_part", "show_run_cost", "sourcing_codes", "sourcing_operations", "validate_parts", "vendor_documents", "write_answers", "write_skeleton"]
     #: `parts.py`'s own top-level names since P726 PR 3: the CLI's flag shape of `DropNeed`, the route to the Operations on
     #: the core, the help epilog and `main`. The text printer's rule is `record_kind.Answer.text_lines` and `run_cli`'s.
     PARTS_CLI = ["DropNeedFlag", "asked_on_the_core", "main", "on_the_core", "operations_epilog"]
@@ -785,8 +787,8 @@ class TheSourcingAreaTest(unittest.TestCase):
         code = ("from platform_base.core.operation import Operation; from spark.sourcing import sourcing_operations as s; "
                 "print(sorted(s.OPERATIONS)); print([op for op, cls in s.OPERATIONS.items() if cls.name != op or not issubclass(cls, Operation)])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-        self.assertEqual(run.stdout.split("\n")[:2], ["['catalog', 'drawer', 'drawer-import', 'drawer-set', 'fact-set', 'features-set', 'fetch', 'find-documents', 'find-passages', 'function-set', 'index-passages', 'keep', 'keep-picture', 'kept', "
-                                                     "'list', 'make-picture', 'picture-frame', 'promote', 'read', 'show', 'show-model', 'show-run-cost', 'signals', 'skeleton', 'sources', 'step', 'unverified', 'validate']", "[]"], run.stderr)
+        self.assertEqual(run.stdout.split("\n")[:2], ["['catalog', 'drawer', 'drawer-import', 'drawer-set', 'fact-set', 'fetch', 'find-documents', 'find-passages', 'function-set', 'index-passages', 'keep', 'kept', "
+                                                     "'list', 'promote', 'read', 'show', 'show-model', 'show-run-cost', 'signals', 'skeleton', 'sources', 'step', 'unverified', 'validate']", "[]"], run.stderr)
 
     def test_the_first_argument_of_every_parts_operation_is_its_flag(self):
         # P726 PR 2: parts.py routes by that flag, and a PartError's subject is its value (`PartOperation.answer_refusal`)
@@ -997,8 +999,10 @@ class TheFlowAreaTest(unittest.TestCase):
     alone, and `flow_operations.OPERATIONS` maps each op to its Operation. `scripts/` keeps the CLI `flow.py`."""
     FLOW = ROOT / "scripts" / "spark" / "flow"
     #: The modules of the area, as the map lists them (`docs/guide/map/flow.md`).
-    MODULES = ["checks_reading", "deploy_reading", "fingerprint", "flow_codes", "flow_operations", "flow_page", "flow_reading", "guide", "list_projects", "next_words", "no_model", "now_follow_up", "offer_steps", "page_file", "page_script_words", "page_sections", "page_words", "parts_reader", "phase_readers", "phase_steps",
-               "pick_notes", "published_page", "request_codes", "run_request", "show_flow", "wired_board", "write_flow_page"]
+    MODULES = ["build_board", "checks_reading", "deploy_reading", "fingerprint", "flow_codes", "flow_operations", "flow_page", "flow_reading", "guide",
+               "list_projects", "next_words", "no_model", "now_follow_up", "offer_steps", "page_file", "page_script_words", "page_sections", "page_words",
+               "parts_reader", "phase_readers", "phase_steps", "pick_notes", "published_page", "request_codes", "run_request", "show_flow", "wired_board",
+               "write_flow_page"]
 
     def test_the_area_holds_its_modules_and_scripts_holds_no_copy(self):
         self.assertEqual(sorted(path.stem for path in self.FLOW.glob("*.py") if path.name != "__init__.py"), self.MODULES)
@@ -1015,7 +1019,51 @@ class TheFlowAreaTest(unittest.TestCase):
         code = ("from platform_base.core.operation import Operation; from spark.flow import flow_operations as f; "
                 "print(sorted(f.OPERATIONS)); print([op for op, cls in f.OPERATIONS.items() if cls.name != op or not issubclass(cls, Operation)])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-        self.assertEqual(run.stdout.split("\n")[:2], ["['list-projects', 'run-request', 'show-flow', 'write-flow-page']", "[]"], run.stderr)
+        self.assertEqual(run.stdout.split("\n")[:2], ["['build-board', 'list-projects', 'run-request', 'show-flow', 'write-flow-page']", "[]"], run.stderr)
+
+
+#: Spark's six modules and the feedback notes: the areas of each, and the modules it may import. The order has no circle, so a module
+#: can be read, tested and changed with only what stands above it here.
+MODULES = {
+    "parts and facts": (("records", "sourcing"), ()),
+    "needs and design": (("idea", "design"), ("parts and facts",)),
+    "wiring boards": (("layout", "breadboard", "perfboard"), ("parts and facts", "needs and design")),
+    "firmware and bench": (("firmware", "bench"), ("parts and facts", "needs and design")),
+    "build and check": (("build", "checks"), ("parts and facts", "needs and design", "wiring boards", "firmware and bench")),
+    "journey": (("flow",), ("parts and facts", "needs and design", "wiring boards", "firmware and bench", "build and check")),
+    "feedback": (("feedback",), ("parts and facts",)),
+}
+
+
+def imports_over_a_border(root):
+    """Each import in an area under `root` of an area that MODULES does not let its module import, as `<file>: <area>`, and of a
+    script of `scripts/`, which reaches every area. An import by a name in a string (`importlib`) is not seen."""
+    found, scripts = [], {path.stem for path in (root / "scripts").glob("*.py")}
+    for areas, above in MODULES.values():
+        allowed = set(areas).union(*(MODULES[name][0] for name in above))
+        for area in areas:
+            for path in sorted((root / "scripts" / "spark" / area).rglob("*.py")):
+                if "stand_in" not in path.parts:
+                    tree = ast.parse(path.read_text())
+                    found += ["%s/%s: %s" % (area, path.name, name) for name in sorted({name.split(".")[0] for names in imported_modules(tree) for name in names} & scripts)]
+                    found += ["%s/%s: %s" % (area, path.name, other) for other in sorted(spark_areas_imported(tree) - allowed)
+                              if not other.startswith("platform_base.")]
+    return found
+
+
+class TheSixModulesTest(unittest.TestCase):
+    def test_each_area_is_in_one_module(self):
+        named = [area for areas, _ in MODULES.values() for area in areas]
+        self.assertEqual(sorted(named), sorted(path.parent.name for path in (ROOT / "scripts" / "spark").glob("*/__init__.py")))
+
+    def test_no_module_imports_one_that_it_may_not(self):
+        self.assertEqual(imports_over_a_border(ROOT), [])
+
+    def test_the_scan_names_an_import_over_a_border_at_the_top_or_inside_a_function(self):
+        root = planted({"scripts/spark/sourcing/a.py": "from spark.breadboard import drawing\nfrom spark.records import store\n",
+                        "scripts/spark/build/b.py": "def late():\n    from spark.flow.page_words import X\n",
+                        "scripts/spark/design/c.py": "import flow\n", "scripts/flow.py": ""})
+        self.assertEqual(imports_over_a_border(root), ["sourcing/a.py: breadboard", "design/c.py: flow", "build/b.py: flow"])
 
 
 #: P2010 (#2856): the areas below the flow, which the flow imports and which import nothing of it.

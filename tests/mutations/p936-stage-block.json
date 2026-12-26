@@ -1,5 +1,5 @@
 [
- {"file": "scripts/spark/build/build_board.py", "name": "P936: the build Operation holds no stages as data", "find": "    stages = BUILD_STAGES\n", "replace": "    stages = ()\n"},
+ {"file": "scripts/spark/flow/build_board.py", "name": "P936: the build Operation holds no stages as data", "find": "    stages = BUILD_STAGES\n", "replace": "    stages = ()\n"},
  {"file": "tools/doc_blocks.py", "name": "P936: a stages block is written as the Operation's help", "find": "\"stages\": BlockKind(\"stages\", _stage_table)", "replace": "\"stages\": BlockKind(\"stages\", _operation_help)"},
  {"file": "tools/doc_blocks.py", "name": "P936: an end of the other kind closes the block", "find": "        elif marked_kind != kind:", "replace": "        elif False:"},
  {"file": "tools/doc_blocks.py", "name": "P936: a page whose only block is a stages block is never read, so it goes stale unseen", "find": "if any(word in text for word in MARKER_WORDS)]", "replace": "if MARKER_WORDS[0] in text]"},
