@@ -34,7 +34,7 @@ answers and the same end at a quit (`tests/test_mcp_app.py` asks both). It adds 
 `spark_mcp/app.py` hands the platform spark's catalogue, its `McpRunPolicy`, and `SparkTools`, which keeps spark's own list and answers. It needs the whole platform-base package
 ([Set up](#set-up)) and says so without it. The page, `--http` and `--online` stay with `python -m spark_mcp`, and so does the entry that setup prints.
 What differs: a card asks the chat for no border and is named `viewer`, an unknown resource has other words, a `yes_to` that a model sends is ignored, where the other start refuses the call, a quit during a
-call ends with code 0, and it answers a chat that asks for MCP Events, which spark does not use yet. It has no `app-status` yet.
+call ends with code 0, it answers a chat that asks for MCP Events, which spark does not use yet, and it has one tool more, `app-status`: which spark runs, whether its checkout knows newer code, and whether its store can be written.
 
 ## Set up
 

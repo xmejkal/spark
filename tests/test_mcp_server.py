@@ -85,9 +85,12 @@ def cli_envelope(project):
 
 
 def without_tool(envelope):
-    """The envelope without `tool` (this server's name, not the CLI's) and without the empty `notes` and `assumptions`, which
+    """The envelope without `tool` (this server's name, not the CLI's), without the sentence that a chat's answer starts with (`calls.OUTSIDE_TEXT`) and without the empty `notes` and `assumptions`, which
     `full_envelope` always holds and the CLI's `--json` leaves out (`renderers.full_envelope`). Nothing else differs."""
-    return {key: value for key, value in envelope.items() if key != "tool" and not (key in ("notes", "assumptions") and value == [])}
+    kept = {key: value for key, value in envelope.items() if key != "tool" and not (key in ("notes", "assumptions") and value == [])}
+    if isinstance(kept.get("data"), dict) and kept["data"].get("outside_text") == calls.OUTSIDE_TEXT:
+        kept["data"] = {key: value for key, value in kept["data"].items() if key != "outside_text"}
+    return kept
 
 
 class ScratchStore(unittest.TestCase):
@@ -2222,6 +2225,7 @@ class Client:
 class RoundTripTest(ScratchStore):
     #: The module that starts the server, and the `_meta` of its card (tests/test_mcp_app.py runs this class on the platform's start).
     START, APP_META = "spark_mcp", calls.APP_META
+    MORE_TOOLS = []  # the tools that the start has beside those of `spark_calls`
 
     def setUp(self):
         super().setUp()
@@ -2240,7 +2244,7 @@ class RoundTripTest(ScratchStore):
 
     def test_tools_list_holds_the_served_tools_in_order_and_show_layout_edit_layout_and_the_preview_have_the_app(self):
         tools = self.client.request("tools/list")["result"]["tools"]
-        self.assertEqual([tool["name"] for tool in tools], served_names())
+        self.assertEqual([tool["name"] for tool in tools], served_names() + self.MORE_TOOLS)
         self.assertEqual(tools[0]["_meta"]["ui"]["resourceUri"], calls.APP_URI)
         self.assertTrue(tools[0]["annotations"]["readOnlyHint"])
         self.assertEqual(tools[1]["_meta"]["ui"]["resourceUri"], calls.APP_URI)  # P1504: a kept move is drawn on the finished board
