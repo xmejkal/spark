@@ -85,9 +85,12 @@ def cli_envelope(project):
 
 
 def without_tool(envelope):
-    """The envelope without `tool` (this server's name, not the CLI's) and without the empty `notes` and `assumptions`, which
+    """The envelope without `tool` (this server's name, not the CLI's), without the sentence that a chat's answer starts with (`calls.OUTSIDE_TEXT`) and without the empty `notes` and `assumptions`, which
     `full_envelope` always holds and the CLI's `--json` leaves out (`renderers.full_envelope`). Nothing else differs."""
-    return {key: value for key, value in envelope.items() if key != "tool" and not (key in ("notes", "assumptions") and value == [])}
+    kept = {key: value for key, value in envelope.items() if key != "tool" and not (key in ("notes", "assumptions") and value == [])}
+    if isinstance(kept.get("data"), dict) and kept["data"].get("outside_text") == calls.OUTSIDE_TEXT:
+        kept["data"] = {key: value for key, value in kept["data"].items() if key != "outside_text"}
+    return kept
 
 
 class ScratchStore(unittest.TestCase):

@@ -32,7 +32,8 @@ class SqliteStore(Store):
             try:
                 made = os.open(path, os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600)
                 try:
-                    os.fchmod(made, 0o600)  # a file made before, or by another program, is made private too
+                    if hasattr(os, "fchmod"):  # Windows keeps no such rights
+                        os.fchmod(made, 0o600)  # a file made before, or by another program, is made private too
                 finally:
                     os.close(made)
             except OSError as cannot:

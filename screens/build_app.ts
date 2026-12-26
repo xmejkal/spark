@@ -4,7 +4,8 @@
 // With an outdir, both files go there (the test that rebuilds into a temp folder).
 // An app that keeps this file in its own screens/ says the rest in package.json's "build" (package.json is a source already):
 // "name" (default "app"), "out" (the default outdir, from here) and "styles" (the stylesheets joined in order, default
-// ["shells/design.css", "shells/app.css"]). Each dependency of package.json is bundled with its licence notice, which MIT asks for in every copy.
+// ["shells/design.css", "shells/app.css"]). Each package in the bundle comes with its licence notice, which MIT asks for in every copy: the dependencies of
+// package.json, and what the app's own files import, from node_modules beside them (such as card/package.json and card/node_modules).
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
@@ -33,9 +34,15 @@ if (!built.success) {
   process.exit(1);
 }
 // The notice of each bundled package, written here so it does not depend on what the minifier keeps.
-const installed = (pin: string) => JSON.parse(readFileSync(join(here, "node_modules", pin, "package.json"), "utf8"));
-const names = Object.keys(pins.dependencies ?? {}).sort();
-const notices = names.map((pin) => `/*! ${pin} ${installed(pin).version}, ${installed(pin).license} License:\n${readFileSync(join(here, "node_modules", pin, "LICENSE"), "utf8").replace(/\*\//g, "* /")}*/\n`);
+const inside = Object.keys(built.metafile!.inputs).map((path) => /^.*node_modules\/(?:@[^/]+\/)?[^/]+/.exec(path)?.[0]).filter((path) => path !== undefined);
+const folders = new Set([...Object.keys(pins.dependencies ?? {}).map((pin) => join("node_modules", pin)), ...inside]);
+const packages = [...folders].map((folder) => {
+  const at = join(here, folder), { version, license } = JSON.parse(readFileSync(join(at, "package.json"), "utf8")), name = folder.split("node_modules/").at(-1)!;
+  const notice = readdirSync(at).find((file) => /^licen[cs]e(\.(md|txt))?$/i.test(file));
+  if (!notice) throw new Error(`${name} has no licence file, so it cannot go into a page`);
+  return { name, version, license, notice: readFileSync(join(at, notice), "utf8") };
+}).sort((a, b) => (a.name < b.name ? -1 : 1));
+const notices = packages.map((one) => `/*! ${one.name} ${one.version}, ${one.license} License:\n${one.notice.replace(/\*\//g, "* /")}*/\n`);
 // A "</script" inside the code would end the tag.
 const code = (notices.join("") + (await built.outputs[0].text())).replace(/<\/script/gi, "<\\/script");
 const shell = readFileSync(join(here, "shells/app.html"), "utf8");
@@ -72,7 +79,6 @@ const target = realpathSync(entry), linked = join(realpathSync(dirname(entry)), 
 const held = Object.keys(built.metafile!.inputs).filter((path) => !path.includes("node_modules/")).map((path) => realpathSync(join(here, path)));
 const own = held.map((path) => [nameOf(path === target ? linked : path), path] as const).filter(([one]) => !sources.includes(one)).sort(([a], [b]) => (a < b ? -1 : 1));
 const bundle = createHash("sha256").update(readFileSync(join(out, name + ".html"))).digest("hex");
-// Each dependency the bundle holds, at the version installed in node_modules (bun install --frozen-lockfile).
-const packages = names.map((pin) => ({ name: pin, version: installed(pin).version, license: installed(pin).license }));
-const manifest = { bun: Bun.version, bundle, sources: Object.fromEntries([...sources.map((path) => [path, sha(path)]), ...own.map(([one, path]) => [one, sha(relative(here, path))])]), ...(names.length ? { packages } : {}) };
+// The packages that the bundle holds, at the version installed in node_modules (bun install --frozen-lockfile).
+const manifest = { bun: Bun.version, bundle, sources: Object.fromEntries([...sources.map((path) => [path, sha(path)]), ...own.map(([one, path]) => [one, sha(relative(here, path))])]), ...(packages.length ? { packages: packages.map(({ notice, ...one }) => one) } : {}) };
 writeFileSync(join(out, name + ".sources.json"), JSON.stringify(manifest, null, 2) + "\n");

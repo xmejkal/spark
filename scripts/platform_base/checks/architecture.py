@@ -3,7 +3,8 @@ only shrink.
 
 R1 a function, a module and a main are short; R3 a function takes few parameters; R6 a class docstring starts with a role
 word; C1 an exception name ends in Error; C5 an exception class sits on CodedMessageError. Two more read how the modules of a
-package meet, for an app that has a sentence for them: S1 no import closes a circle; S2 no module takes a private name of another. An app gives its limits, role
+package meet, for an app that has a sentence for them: S1 no import closes a circle; S2 no module takes a private name of another. P1 names code that is
+tied to one system, such as a Mac. An app gives its limits, role
 words and sentences as one `Rules`, and may add rules of its own: each is a function `rule(source, known)` that gives a list
 of Breach. A breach is the key `rule:file:name` with its measured value.
 
@@ -54,6 +55,19 @@ PLATFORM = Rules(
     },
     how_to_list="`python3 -m unittest tests.test_architecture` names every breach",
     how_to_accept="a hand edit of tests/architecture_baseline.json (one sorted line per entry)")
+
+#: P1 is for an app that runs on every system. Its `Rules` turn it on: `PLATFORM._replace(sentences={**PLATFORM.sentences, **ANY_SYSTEM})`.
+ANY_SYSTEM = {"P1": "no code is tied to one system (a library, a name or a program that Windows, a Mac or Linux lacks, or a question for the "
+                    "system's name): put it behind a port, or give the one adapter or function that knows the system its line in the baseline"}
+#: What P1 looks for. The modules are those that Python 3.13 does not have on Windows (tried on 2026-12-26), and those that only Windows has.
+#: shortcut: `os`, `signal` and the programs are the names that such code really uses, not all of them; add one when a system refuses it
+ONE_SYSTEM_MODULES = {"fcntl", "termios", "tty", "pty", "pwd", "grp", "resource", "syslog", "readline", "curses", "posix", "msvcrt", "winreg", "winsound", "_winapi"}
+ONE_SYSTEM_NAMES = {
+    "os": {"name", "uname", "fork", "forkpty", "setsid", "getsid", "getpgid", "getpgrp", "setpgid", "killpg", "tcgetpgrp", "getuid", "geteuid", "getgid", "getegid", "chown", "fchown",
+           "pread", "pwrite", "mkfifo", "nice", "getloadavg", "wait3", "wait4", "startfile", "O_NOFOLLOW", "O_NONBLOCK", "O_DIRECTORY", "O_CLOEXEC", "O_BINARY"},
+    "signal": {"SIGKILL", "SIGHUP", "SIGQUIT", "SIGUSR1", "SIGUSR2", "SIGALRM", "SIGCHLD", "SIGPIPE", "SIGWINCH", "SIGTSTP", "alarm", "setitimer", "pause", "pthread_sigmask"},
+    "sys": {"platform", "getwindowsversion"}, "platform": {"system", "mac_ver", "win32_ver"}}
+ONE_SYSTEM_PROGRAMS = {"security", "launchctl", "osascript", "pbcopy", "pbpaste", "afplay", "say", "ps", "systemctl", "crontab", "xdg-open", "schtasks", "powershell", "zsh", "lsof"}
 
 
 def span(node):
@@ -300,8 +314,29 @@ def private_names(sources, module_of=path_name):
     return found
 
 
-#: The rules that read all the files at once. An app turns one on when its `Rules` have a sentence for it.
-BETWEEN = {"S1": import_circles, "S2": private_names}
+def tied_to(node):
+    """The names by which the one `node` ties its file to one system."""
+    if isinstance(node, ast.Import):
+        return [one.name.split(".")[0] for one in node.names if one.name.split(".")[0] in ONE_SYSTEM_MODULES]
+    if isinstance(node, ast.ImportFrom) and node.module and not node.level:
+        own = ONE_SYSTEM_NAMES.get(node.module, ())
+        return [node.module.split(".")[0]] if node.module.split(".")[0] in ONE_SYSTEM_MODULES else [node.module + "." + one.name for one in node.names if one.name in own]
+    if isinstance(node, ast.Attribute) and node.attr in ONE_SYSTEM_NAMES.get(dotted(node.value), ()):
+        return [dotted(node)]
+    first = node.elts[0] if isinstance(node, ast.List) and node.elts else None
+    return ["program " + first.value] if isinstance(first, ast.Constant) and first.value in ONE_SYSTEM_PROGRAMS else []
+
+
+def one_system(sources, module_of=path_name):
+    """P1: what ties a file to one system. The value counts the places. A name that may be missing, `getattr(os, "O_NOFOLLOW", 0)`, is fine. Known limits: a
+    path such as `/dev/null`, a right such as 0o600, which Windows does not keep, a line for a shell, `os.kill(pid, 0)`, which asks nothing on Windows, a program
+    in a tuple, by its whole path or in `shutil.which`, `import signal as s; s.SIGKILL`,
+    `from os import *` and `platform.uname()` are not seen. A list of words that starts with a program's name, such as `say` or `security`, counts as a program."""
+    return [breach for one in sources for breach in counted("P1", one, collections.Counter(name for node in ast.walk(one.tree) for name in tied_to(node)))]
+
+
+#: The rules that an app turns on, most of which read all the files at once. One is on when the `Rules` have a sentence for it.
+BETWEEN = {"S1": import_circles, "S2": private_names, "P1": one_system}
 
 
 def breaches_of(sources, rules, exempt=(), around=(), module_of=path_name):

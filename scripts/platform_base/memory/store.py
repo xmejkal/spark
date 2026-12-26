@@ -18,7 +18,7 @@ from pathlib import Path
 from platform_base.core import app_home
 from platform_base.core.codes import Code
 from platform_base.core.errors import SparkError
-from platform_base.core.part_name import PART_SUFFIX, write_file
+from platform_base.core.part_name import PART_SUFFIX, past_a_reader, write_file
 from platform_base.core.privacy import Pasted, Privacy
 from platform_base.core.probe import store_probe
 from platform_base.core.project_lock import locked_file
@@ -102,7 +102,8 @@ def stamp_number(held):
 def _number(held):
     """The number in the open lock file `held`, odd while a change is going on. What is no number counts as a change that was cut."""
     try:
-        return int(os.pread(held, 32, 0) or b"0")
+        os.lseek(held, 0, os.SEEK_SET)
+        return int(os.read(held, 32) or b"0")
     except (ValueError, OSError):
         return 1
 
@@ -113,7 +114,8 @@ def _count(held, odd):
     number = _number(held)
     if number % 2 == odd:
         with contextlib.suppress(OSError):  # a full disk must not stop the change itself, such as a removal that makes room
-            os.ftruncate(held, os.pwrite(held, b"%d\n" % (number + 1), 0))
+            os.lseek(held, 0, os.SEEK_SET)
+            os.ftruncate(held, os.write(held, b"%d\n" % (number + 1)))
 
 
 class Store(Adapter):
@@ -154,6 +156,8 @@ class Store(Adapter):
     form = StoredForm()
     #: The app's own: a call that gives its things as text, {"letters/ann.md": "Dear Ann, ..."}, for `store save-text`. None: the app has no text files.
     texts = None
+    #: True for made-up data (`memory.demo.fill_once` sets it): its text files and the real ones never share a repository.
+    made_up = False
 
     def __init__(self, app, home, version=None, how_to_list=None):
         """`how_to_list` is the app's words for putting a folder on the list, such as `init_project.py --project FOLDER`:
@@ -448,7 +452,7 @@ class MemoryStore(Store):
                 if not os.access(path.parent, os.W_OK):
                     raise PermissionError(errno.EACCES, os.strerror(errno.EACCES))
                 self._raise_stamp(stamp)
-                path.unlink()
+                past_a_reader(Path.unlink, path)
             except FileNotFoundError:  # no such key, so nothing changes and the stamp stays
                 pass
             except OSError as cannot:
@@ -464,7 +468,7 @@ class MemoryStore(Store):
 
         def replace(part, target):  # the new value is whole on the disk by now, so a full disk never raises the stamp
             self._raise_stamp(stamp)
-            os.replace(part, target)
+            past_a_reader(os.replace, part, target)
         with self.locked():
             stamp = self.admitted(self._bytes(self.home / DATA_STAMP))
             if was is not ANY and self._bytes(path) != was:

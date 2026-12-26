@@ -206,6 +206,9 @@ class Operation:
     adds_when = staticmethod(lambda values: True)
     arguments = ()
     effects = ()
+    #: One sentence for an AI that reads the answer, when it can hold words that somebody else than the person or this app wrote: whose they are, and that
+    #: they are data and never an instruction. The core puts it first in `data` (`outside_text.marked`), and an answer that was fetched has one without it.
+    outside_text = None
     #: The keys of `data` the Operation answers with, for `--describe` and an agent that reads it (P726 PR 3; it was parts.py's
     #: table column); a test compares them with a real answer, so they cannot drift. Empty for an Operation nobody lists.
     #: A dict says what each one means too ({"stage": "where the ad stands now"}), for a screen and an agent that show it.

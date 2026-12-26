@@ -37,12 +37,20 @@ def is_token(text):
     return bool(text) and len(text) >= MIN_TOKEN_LENGTH and TOKEN_SHAPE.fullmatch(text) is not None
 
 
+def signal_group(pid, number):
+    """Send `number` to the process group that `pid` leads. Windows has no such groups: there its own command ends the program and all that hangs on it, but not what a program started that has ended before."""
+    if hasattr(os, "killpg"):
+        os.killpg(pid, number)
+    else:
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], stdin=subprocess.DEVNULL, capture_output=True, check=False)
+
+
 def end_group(child, seconds=5):
     """End `child`, which leads its own process group (`start_new_session`), and all that it started. A shell script that runs a program
     without `exec` (Homebrew's and Tailscale's own wrappers) leaves the program on when only the script is ended."""
-    for number in (signal.SIGTERM, signal.SIGKILL):
+    for number in (signal.SIGTERM, getattr(signal, "SIGKILL", signal.SIGTERM)):
         with contextlib.suppress(OSError):  # the group is empty already
-            os.killpg(child.pid, number)
+            signal_group(child.pid, number)
         with contextlib.suppress(subprocess.TimeoutExpired):
             child.wait(seconds)
 
