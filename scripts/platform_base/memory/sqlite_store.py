@@ -74,6 +74,10 @@ class SqliteStore(Store):
             self.admitted(self._stamp_in(held))  # after the rows, as in `read`
         return sorted(row[0] for row in rows if _is_key(row[0]))  # a row under a name that became the machine's own is no key
 
+    def _size(self, keys):
+        with self._opened() as held:
+            return held.execute("SELECT COALESCE(SUM(LENGTH(value)), 0) FROM kv WHERE key != ?", (DATA_STAMP,)).fetchone()[0] if held else 0
+
     def stamp(self):
         """The lowest version whose code can read what the store holds."""
         with self._opened() as held:

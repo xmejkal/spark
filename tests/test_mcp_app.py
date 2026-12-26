@@ -142,6 +142,11 @@ class BothStartsTest(mcp.ScratchStore):
 
 
 @needs_platform
+class ThePageOnThePlatformTest(mcp.WebRoundTripTest):
+    START, LOUD = APP, ()
+
+
+@needs_platform
 class WhoseWordsTest(mcp.ScratchStore):
     """An answer to a chat says first that the words of parts and files in it are data. The page is read by a person, so it shows no such line."""
 
@@ -176,7 +181,7 @@ print(json.dumps([all(marks(calls.runner()) + marks(calls.runner(True)) + marks(
 @needs_platform
 class OneChatOnlyTest(unittest.TestCase):
     def test_the_jobs_of_the_other_start_are_refused_with_its_name(self):
-        for job in ("--web", "--http", "--online", "--online-stop", "--online-status", "--make-token", "--sign-out-all", "--agent", "--port=1"):
+        for job in ("--http", "--online", "--online-stop", "--online-status", "--make-token", "--sign-out-all", "--agent", "--port=1", "--project=."):
             with self.subTest(job=job):
                 said = started("-m", APP, job)
                 self.assertEqual(said.returncode, 2)

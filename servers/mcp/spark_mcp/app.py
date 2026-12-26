@@ -1,10 +1,12 @@
-"""spark's stdio server on the platform's `serve_app`, the one start of every app there, beside `python -m spark_mcp`: the same tools and the same
-answers (`spark_calls`), and the platform's own jobs such as `--map` and `--docs`. It needs the whole platform-base package, which
-`servers/mcp/setup.sh` installs. The page and the servers over HTTP stay with `python -m spark_mcp`."""
+"""spark's stdio server and its page (`--web --project P`) on the platform's `serve_app`, the one start of every app there, beside `python -m spark_mcp`:
+the same tools and the same answers (`spark_calls`), and the platform's own jobs such as `--map` and `--docs`. It needs the whole platform-base package,
+which `servers/mcp/setup.sh` installs. The servers over HTTP stay with `python -m spark_mcp`."""
 
+import argparse
 import dataclasses
 import functools
 import sys
+from pathlib import Path
 
 from platform_base.core import spark_version
 from platform_base.core.outside import build_bare_outside_world
@@ -14,6 +16,7 @@ from spark.records import store
 from spark_mcp import CHECKOUT
 from spark_mcp import __main__ as today
 from spark_mcp import spark_calls as calls
+from spark_mcp.start_rules import OneProject
 
 try:
     from platform_base.server.calls import Tools
@@ -27,7 +30,9 @@ except ImportError as missing:
 COMMAND = "python -m spark_mcp.app"
 #: The jobs of `serve_app` that this start does: each prints or writes what spark can do, and ends.
 PRINTS = {"map", "docs", "skill", "agent_files", "short", "version"}
-ELSEWHERE = "this start serves a chat on this computer only: the page, the servers over HTTP and their tokens belong to python -m spark_mcp"
+#: The page's own flags here, beside `--project`, which is spark's and not the platform's.
+PAGE_FLAGS = {"web", "port", "url_file"}
+ELSEWHERE = "this start serves a chat or the page (--web --project P, with --port and --url-file) on this computer only: the rest, such as %s, belongs to python -m spark_mcp"
 
 
 class SparkTools(Tools):
@@ -62,11 +67,47 @@ def status():
     return said
 
 
+def page_tools(web):
+    """The tools of the page's start on one project, whose rules `web` (a `calls.WebPolicy`) holds: the page's own list, and the running build at /progress."""
+    class PageTools(Tools):
+        def listed(self, app="spark"):
+            return calls.listed(web)
+
+        def shown_result_of(self, name, given):
+            return calls.web_result_of(name, given, web)
+
+        def page_reads(self):
+            return {"/progress": lambda: calls.web_progress(web)}
+
+    return PageTools
+
+
+def refusal(arguments, given, project):
+    """The one sentence that stops this start, or None. `given` is the --project of the command line, `project` its `OneProject`."""
+    usual, allowed = vars(arguments_of("spark", [])[1]), PRINTS | (PAGE_FLAGS if arguments.web else set())
+    others = ["--" + name.replace("_", "-") for name, value in vars(arguments).items() if value != usual[name] and name not in allowed]
+    if others or (given is not None and not arguments.web):
+        return ELSEWHERE % ", ".join(others or ["--project without --web"])
+    if arguments.web and project.refusal():
+        return project.refusal()
+    if arguments.url_file is not None and store.inside_git(Path(arguments.url_file).resolve()):
+        return today.URL_FILE_IN_GIT % arguments.url_file
+    return None
+
+
 def main(argv=None):
+    own = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    own.add_argument("--project")
+    given, argv = own.parse_known_args(argv)
     built, arguments = arguments_of("spark", argv)
-    usual = vars(arguments_of("spark", [])[1])
-    if any(value != usual[name] for name, value in vars(arguments).items() if name not in PRINTS):
-        built.error(ELSEWHERE)
+    project = OneProject(given.project, "--web")
+    refused = refusal(arguments, given.project, project)
+    if refused:
+        built.error(refused)
+    if arguments.web:
+        web = calls.WebPolicy(str(project.folder))
+        return serve_app({op: operation_catalogue.CATALOGUE[op] for op in calls.ALLOW}, operation_catalogue.outside_builder_for, calls.policy(make_policy=web), "spark", argv=argv,
+                         store=store.home(), command=COMMAND, tools=page_tools(web), page=calls.APP_HTML)
     today.quit_as_interrupt()
     serve_app({**{op: operation_catalogue.CATALOGUE[op] for op in calls.ALLOW}, **status()}, operation_catalogue.outside_builder_for, calls.policy(), "spark", argv=argv,
               store=store.home(), command=COMMAND, tools=SparkTools, cards=[op for op in calls.ALLOW if op in calls.APP_FOR], page=calls.APP_HTML)

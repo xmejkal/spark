@@ -17,7 +17,7 @@ from pathlib import Path
 
 from platform_base.core import app_home
 from platform_base.core.codes import Code
-from platform_base.core.errors import SparkError
+from platform_base.core.errors import CodedMessageError, SparkError
 from platform_base.core.part_name import PART_SUFFIX, past_a_reader, write_file
 from platform_base.core.privacy import Pasted, Privacy
 from platform_base.core.probe import store_probe
@@ -218,6 +218,17 @@ class Store(Adapter):
             return "fail", "written by a newer version"
         return status, observed
 
+    def counts(self):
+        """How many things the store holds, and the bytes of their values. {} when it cannot be read."""
+        try:
+            keys = self.keys()
+            return {"things": len(keys), "bytes": self._size(keys)}
+        except (CodedMessageError, OSError):
+            return {}
+
+    def _size(self, keys):
+        return sum(len(self.read(key) or b"") for key in keys)
+
     def privacy_for(self, project, secrets=(), pasted=Pasted()):
         """The mask of a run's paths: the project's, the store's and the home folder's, each value of `secrets` as `***`,
         and the places a person pastes (`pasted`) as they are."""
@@ -375,6 +386,9 @@ class MemoryStore(Store):
         value = self._bytes(path)
         self.admitted(self._bytes(self.home / DATA_STAMP))  # after the value: a newer program's value never comes without its stamp
         return value
+
+    def _size(self, keys):
+        return sum(self.path(key).stat().st_size for key in keys)
 
     def stamp(self):
         """The lowest version whose code can read what the store holds."""
