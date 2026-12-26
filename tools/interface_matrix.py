@@ -7,7 +7,7 @@ written by hand. A cell is `works`, `partly: <why>`, `not yet` or `not derived` 
 offers the Operation, not that a walk ran it.
 
     python3 tools/interface_matrix.py             # a table on the console
-    python3 tools/interface_matrix.py --csv FILE  # the status page's dataset (the release manager runs this)
+    python3 tools/interface_matrix.py --csv FILE  # the status page's dataset (the main session runs this)
     python3 tools/interface_matrix.py --json      # the rows, for an agent
 """
 

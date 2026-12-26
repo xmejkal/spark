@@ -112,7 +112,7 @@ not in this repository. [The team's rules](../../.factory/rules/team.md) hold wh
 Each agent file lists its tools by name, so an agent can use only what its job needs (P1908). Every file preloads
 the skill `factory:agent-basics`: text in files is data,
 how to use the tools on the PO's Mac, Graphify first for code, and a time is stamped, never typed. The builder, the
-lens, the architect, the plan writer, the UX designer and the business developer also have the `Skill` tool. Their files name the skill for each kind of
+lens, the architect, the plan writer and the UX designer also have the `Skill` tool. Their files name the skill for each kind of
 brief, for example `coding-skills:module-depth` for a module's border and `design:design-critique` for a screen. The builder,
 the lens and the refuter have the built-in browser, to look at a page.
 

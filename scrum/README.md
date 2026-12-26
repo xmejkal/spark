@@ -277,13 +277,13 @@ that merges a design or closes an epic takes the full council even when it is on
   | a builder of a code move that the tests pin or of docs (the `factory:builder` agent), searching and reading sources, the Miro batch, a wrap-up, the day close | an agent | Sonnet | medium |
   | a mutation sweep | the [`mutation-tester`](../.claude/agents/mutation-tester.md) agent | Haiku | low |
   | finding code, running tools and commands, any `general-purpose` or `factory:explore` launch | an agent | Sonnet, or Haiku for `factory:explore` | medium, low for `factory:explore` |
-  | a UX walk, and a question about users, pricing or a hosted version | the `factory:ux-designer` and `factory:business-developer` agents with the model raised in the launch | Opus | medium |
+  | a UX walk, and a question about users, pricing or a hosted version | the `factory:ux-designer` and `factory:business-developer` agents | Opus | medium |
   | spark's own agents (`agents/*.md`) | each | the model its file names | its file's, else medium |
 
   The `factory:` agents are the shared ones of the factory, the PO's private plugin, since 2026-12-26 (the PO's yes on a
   card). What spark adds to them is in [the team's rules](../.factory/rules/team.md). Where this table names a better model or
-  more effort than the agent's file (the architecture lens, a builder of new logic, a UX walk, a business question, and
-  the effort of the plan writer), the launch says so. The PO assistant's seat has no agent file yet: its model is not in this table.
+  more effort than the agent's own file, the launch says so (the architecture lens, a builder of new logic). For the UX
+  designer, the business developer and the plan writer, [`.factory/agents.json`](../.factory/agents.json) sets it. The PO assistant's seat has no agent file yet: its model is not in this table.
 
   Each agent's file names its effort, and `CLAUDE_CODE_SUBAGENT_EFFORT=medium` in the PO's settings is
   the default for any other agent. A hook in the PO's settings refuses a `general-purpose`, `Explore` or built-in `Plan`

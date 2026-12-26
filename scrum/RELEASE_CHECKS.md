@@ -26,12 +26,17 @@ says where each fact lives and holds the PO's rules.
 
 The PO's page "spark: where we are" (https://claude.ai/artifact/4Zdskng3ezP4fAame4BWKW) always shows the board as it
 is: the stories by release (one section per milestone, by its tag), the journey steps with their epics and needs,
-what merged, "Waiting on you" and "What is missing". The agent has no tool that writes an artifact. So it reports at every run what is
-stale on the page, and the main session refreshes it by the store's
-`status-page/REFRESH.md` (one command for the board files, then the datasets, then the text lists), and add a
-"Last refresh" line there. At each refresh run `python3 tools/interface_matrix.py --csv <work>/interfaces.csv`, upload it and
-update `datasets/interfaces` (12 columns, `details` last). A release that starts gets its own section; a finished one folds. If another session
-writes the page, wait; one writer at a time.
+what merged, "Waiting on you" and "What is missing".
+
+The agent has no tool that writes an artifact, so at every run it reports what is stale on the page. The main session
+then refreshes the page:
+
+1. Follow the store's `status-page/REFRESH.md` (one command for the board files, then the datasets, then the text
+   lists), and add a "Last refresh" line there.
+2. Run `python3 tools/interface_matrix.py --csv <work>/interfaces.csv`, upload it and update `datasets/interfaces`
+   (12 columns, `details` last).
+3. Give a release that starts its own section, and fold a finished one.
+4. If another session writes the page, wait. One writer at a time.
 
 ## The report
 

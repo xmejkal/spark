@@ -110,7 +110,7 @@ class TeamRun:
 
     def check(self, agent, brief, cap):
         if not AGENT_NAME.match(agent) or not (self.root / ".claude" / "agents" / ("%s.md" % agent)).is_file():
-            raise NotRun("no agent %r in .claude/agents/" % agent)
+            raise NotRun("no agent %r in .claude/agents/ (the factory's shared agents run with the Agent tool)" % agent)
         if not Path(brief).is_file():
             raise NotRun("no brief file %s" % brief)
         if not self.key:
