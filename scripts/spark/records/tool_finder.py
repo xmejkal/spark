@@ -576,7 +576,7 @@ def entry_problem(entry):
             unknown = ["a stray brace"]
         if unknown:
             return flat_line("its %s install line names {%s}; only {version} and {core} are filled", manager, unknown[0])
-    return None
+    return tool_python.word_problem(entry)
 
 
 # --- MVP ---
