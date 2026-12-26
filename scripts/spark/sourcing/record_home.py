@@ -11,7 +11,7 @@ import shlex
 from pathlib import Path
 
 from spark.records import board_records, missing_facts, record_kind, store
-from spark.core.text_guards import printable
+from platform_base.core.text_guards import printable
 from spark.records.record_kind import Answer, _parse, _problem, _write_record
 from spark.sourcing import drawer, sourcing_codes
 from spark.sourcing.part_facts import _shelf_copy, shelf_of, shelve

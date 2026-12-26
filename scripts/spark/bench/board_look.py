@@ -32,13 +32,13 @@ from spark.records import brief
 from spark.records import deploy_record_store
 from spark.bench import flasher
 from spark.bench import image_evidence
-from spark.core import outcomes
+from platform_base.core import outcomes
 from spark.firmware import image_builder
 from spark.firmware import project_image
 from spark.firmware import sim_project
 from spark.records import tool_finder
-from spark.core.events import INDENT
-from spark.core.text_guards import ValueMessageError, flat_line, guard_lines, printable
+from platform_base.core.events import INDENT
+from platform_base.core.text_guards import ValueMessageError, flat_line, guard_lines, printable
 
 #: mpremote devs lists these for Bluetooth and the debug console, and they are no board.
 NOT_A_BOARD = "0000:0000"

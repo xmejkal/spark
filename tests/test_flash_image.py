@@ -57,7 +57,7 @@ WRONG_BLOCK_COUNT = 3584                   # what MicroPython registers itself o
 
 def world_with(find_tool):
     """The builder of a world whose tool finder is `find_tool` (a name -> Tool), for flash_image.main's `outside_builder`."""
-    from spark.core.outside import build_outside_world
+    from platform_base.core.outside import build_outside_world
     return lambda project, effects, reporter, values=None: build_outside_world(effects, reporter, find_tool=find_tool)
 
 
@@ -777,7 +777,7 @@ class TheFlashImageOperationTest(unittest.TestCase):
     def refusal_of(self, **given):
         """The one item of a run that is refused, as the envelope holds it (`given` over an otherwise good run)."""
         from fakes import FakeOutsideWorld
-        from spark.core.result import envelope_item
+        from platform_base.core.result import envelope_item
         from spark.firmware.make_flash_image import MakeFlashImage
         outside = FakeOutsideWorld(find_tool=given.pop("find_tool"))
         values = dict({"micropython": self.root / "micropython.bin", "project": self.root, "files": self.root / "fw",

@@ -12,7 +12,7 @@ import os
 import stat
 from pathlib import Path
 
-from spark.core.follow_up import FollowUp
+from platform_base.core.follow_up import FollowUp
 from spark.flow.flow_page import FlowHtmlPage
 from spark.flow.flow_reading import NEEDS_YOU, flow_and_guide, guide_now_line, needs_you, now_steps, privacy_for
 from spark.flow.page_file import write_page

@@ -25,9 +25,9 @@ from collections import namedtuple
 from pathlib import Path
 
 from spark.records import folder_walk
-from spark.core.operation import READS, WRITES
-from spark.core.result import NextStep, Refusal
-from spark.core.text_guards import ValueMessageError, flat_line
+from platform_base.core.operation import READS, WRITES
+from platform_base.core.result import NextStep, Refusal
+from platform_base.core.text_guards import ValueMessageError, flat_line
 from spark.firmware import firmware_codes
 from spark.records import store
 from spark.records import tool_finder

@@ -8,9 +8,9 @@ text is the SVG alone, so `> part.svg` writes the file. It writes nothing.
 """
 
 from spark.breadboard import drawing, drawing_catalog, part_pictures, part_shape, picture_makers
-from spark.core import codes
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, Argument
-from spark.core.text_guards import flat_line
+from platform_base.core import codes
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, Argument
+from platform_base.core.text_guards import flat_line
 from spark.records.answer_operation import ANSWER_ARGUMENTS, BAD_ARGUMENT_FIX
 from spark.records.record_kind import Answer, _cannot, _problem
 from spark.sourcing import part_families, sourcing_codes

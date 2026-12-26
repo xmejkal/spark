@@ -12,7 +12,7 @@ plugin update or a removed worktree, so a person registers from a checkout that 
 import sys
 from pathlib import Path
 
-from spark.core import outcomes
+from platform_base.core import outcomes
 from spark.records import records_codes, store
 
 # --- MVP ---

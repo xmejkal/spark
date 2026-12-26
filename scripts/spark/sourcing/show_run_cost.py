@@ -5,10 +5,10 @@ The count is `run_cost`, which says what it counts and what it leaves out.
 
 from pathlib import Path
 
-from spark.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation
-from spark.core.outcomes import COULD_NOT_RUN
-from spark.core.result import Finding, OperationResult
-from spark.core.text_guards import flat_line
+from platform_base.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation
+from platform_base.core.outcomes import COULD_NOT_RUN
+from platform_base.core.result import Finding, OperationResult
+from platform_base.core.text_guards import flat_line
 from spark.sourcing import sourcing_codes
 from spark.sourcing.run_cost import _moment, _read, count
 

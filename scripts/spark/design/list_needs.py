@@ -3,7 +3,7 @@
 the core (P726). It was `goal_handlers._op_needs`. It writes nothing.
 """
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
 from spark.records.answer_operation import AnswerOperation
 from spark.records.record_kind import Answer, _note
 from spark.design import needs

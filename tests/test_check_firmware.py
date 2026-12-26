@@ -26,13 +26,13 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import check_firmware  # noqa: E402
 from fakes import FakeOutsideWorld  # noqa: E402
-from spark.core import outcomes  # noqa: E402
-from spark.core.codes import Code  # noqa: E402
-from spark.core.result import Refusal  # noqa: E402
-from spark.core.operation import READS, RUNS, WRITES  # noqa: E402
-from spark.core.zone_time import stamp  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
+from platform_base.core.codes import Code  # noqa: E402
+from platform_base.core.result import Refusal  # noqa: E402
+from platform_base.core.operation import READS, RUNS, WRITES  # noqa: E402
+from platform_base.core.zone_time import stamp  # noqa: E402
 from spark.firmware import own_tests  # noqa: E402
-from spark.core.renderers import script_path, step_command  # noqa: E402
+from platform_base.core.renderers import script_path, step_command  # noqa: E402
 from spark.records.spark_app import TABLE  # noqa: E402
 from spark.firmware.firmware_check import CheckFirmware  # noqa: E402
 from spark.firmware.free_path import check_step  # noqa: E402

@@ -19,7 +19,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from spark.core.outside import ProgramRunner
+from platform_base.core.outside import ProgramRunner
 
 #: Result: what one `tsci export` gave, its SVG text, or None and why there is none.
 SvgExportResult = collections.namedtuple("SvgExportResult", "svg why_missing")

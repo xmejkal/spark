@@ -45,6 +45,12 @@ def tree(root, documented=True):
     (area / "one.py").write_text(MODULE_WITH_AN_OPERATION)
     (area / "two.py").write_text("X = 1\n")
     (area / "three.py").write_text("Y = 1\n")
+    core = root / "scripts" / "platform_base" / "core"
+    core.mkdir(parents=True)
+    (core.parent / "__init__.py").write_text('"""The library."""\n')
+    for file in (core / "__init__.py", core / "deep.py", core.parent / "flat.py"):
+        file.write_text("Z = 1\n")
+    (root / "tests" / "test_deep.py").write_text("from platform_base import flat\nfrom platform_base.core.deep import Z\n")
     (root / "scripts" / "demo_cli.py").write_text("from spark.demo.one import Thing, Other\n")
     (root / "scripts" / "ghost_cli.py").write_text("from spark.demo.ghost import Thing\n")  # no such module: no crash
     (root / "scripts" / "p678_registry.py").write_text('ONLY = (("lonely", 1),)\n')
@@ -74,6 +80,12 @@ class TheMapTest(unittest.TestCase):
     def test_a_sentence_does_not_end_at_the_dot_of_a_heading_line(self):
         self.assertEqual(area_map.first_line(ast.parse('"""A heading (P442,\nW3-3): it does a thing. More."""')),
                          "A heading (P442, W3-3): it does a thing.")
+
+    def test_the_platform_s_library_has_one_page_with_each_module_by_its_path_in_it(self):
+        self.assertIn("- [platform_base](map/platform_base.md): The library.", self.pages[area_map.PAGE])
+        page = self.pages["docs/guide/map/platform_base.md"]
+        self.assertIn("| `core/deep.py` | (no docstring) | `tests/test_deep.py` |", page)
+        self.assertIn("| `flat.py` | (no docstring) | `tests/test_deep.py` |", page)
 
     def test_an_area_shows_its_own_first_docstring_line(self):
         self.assertIn("## spark/demo: The demo area.", self.text)

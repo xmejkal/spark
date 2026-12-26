@@ -21,7 +21,7 @@ RADIOS = ("wifi", "bluetooth_le", "ieee802154")
 DATASHEETS = {"esp32": "esp32-datasheet-v5-3", "esp32s3": "esp32-s3-datasheet-v2-2", "esp32c6": "esp32-c6-datasheet-v1-5"}
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.core import outcomes  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
 from spark.records import chip_table  # noqa: E402
 from spark.records import record_kind  # noqa: E402
 

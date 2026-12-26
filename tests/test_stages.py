@@ -25,12 +25,12 @@ from spark.build.build_board import BuildBoard  # noqa: E402
 from spark.build.stage_help_table import StageHelpTable, StageMarkdownTable  # noqa: E402
 from spark.build.stages import (BOARD, BUILD_STAGES, DESIGN_ERROR, DESIGN_PROBLEM, FOOTPRINT, NO_PARTS_ENDING, PARTS, SCHEMATIC,  # noqa: E402
                                 STAGE_NAMED, StageDefinition, StageEnding)
-from spark.core.events import Event  # noqa: E402
-from spark.core.operation import names_that_begin  # noqa: E402
-from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS, SKIPPED  # noqa: E402
+from platform_base.core.events import Event  # noqa: E402
+from platform_base.core.operation import names_that_begin  # noqa: E402
+from platform_base.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS, SKIPPED  # noqa: E402
 from spark.design import board_emitter  # noqa: E402
-from spark.core.renderers import PlainPainter  # noqa: E402
-from spark.core.view_reporter import TextViewReporter  # noqa: E402
+from platform_base.core.renderers import PlainPainter  # noqa: E402
+from platform_base.core.view_reporter import TextViewReporter  # noqa: E402
 from spark.design.loader import DesignError  # noqa: E402
 
 #: Every ending of the table, once, with a stage that has it.

@@ -19,8 +19,8 @@ from spark.bench.look_at_board import LookAtBoard  # noqa: E402
 from spark.build.build_board import BuildBoard  # noqa: E402
 from spark.build.stage_help_table import StageMarkdownTable  # noqa: E402
 from spark.build.stages import NO_PARTS_ENDING, StageDefinition  # noqa: E402
-from spark.core.operation import COMMON_ARGUMENTS, Argument, Operation  # noqa: E402
-from spark.core.operation_help_table import OperationHelpTable  # noqa: E402
+from platform_base.core.operation import COMMON_ARGUMENTS, Argument, Operation  # noqa: E402
+from platform_base.core.operation_help_table import OperationHelpTable  # noqa: E402
 
 LOOK = {"look": LookAtBoard}
 START, END = "<!-- spark:operation look -->", "<!-- /spark:operation look -->"
@@ -45,7 +45,7 @@ class TheTreeTest(unittest.TestCase):
 
     def test_importing_the_tool_for_its_markers_loads_no_spark_module(self):
         # P855 review: tools/check_docs.py imports END from here, and the docs checker must not depend on the bench area
-        code = "import sys; import doc_blocks; print(sorted(name for name in sys.modules if name.split('.')[0] == 'spark'))"
+        code = "import sys; import doc_blocks; print(sorted(name for name in sys.modules if name.split('.')[0] in ('spark', 'platform_base')))"
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "tools", capture_output=True, text=True, timeout=60,
                              stdin=subprocess.DEVNULL)
         self.assertEqual(run.stdout, "[]\n", run.stderr)

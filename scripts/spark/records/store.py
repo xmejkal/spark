@@ -23,14 +23,14 @@ import urllib.parse
 from pathlib import Path
 
 from spark.records import records_codes
-from spark.core.part_name import PART_SUFFIX
-from spark.core.part_name import PartTakenError  # noqa: F401  (write_flow_page catches it as `store.PartTakenError`)
-from spark.core.part_name import new_part as _new_part  # the store swap: the platform's, by the name its tests patch
-from spark.core.part_name import write_file as _write_whole  # the records swap: the platform's whole-file write
-from spark.core import outcomes
-from spark.core.errors import CodedMessageError
-from spark.base.memory.store import OWN, data_home_of, home_of
-from spark.core.text_guards import FILE_NAME_MAX_BYTES, file_name_problem  # noqa: F401  (moved there; kept here as `store.file_name_problem`)
+from platform_base.core.part_name import PART_SUFFIX
+from platform_base.core.part_name import PartTakenError  # noqa: F401  (write_flow_page catches it as `store.PartTakenError`)
+from platform_base.core.part_name import new_part as _new_part  # the store swap: the platform's, by the name its tests patch
+from platform_base.core.part_name import write_file as _write_whole  # the records swap: the platform's whole-file write
+from platform_base.core import outcomes
+from platform_base.core.errors import CodedMessageError
+from platform_base.memory.store import OWN, data_home_of, home_of
+from platform_base.core.text_guards import FILE_NAME_MAX_BYTES, file_name_problem  # noqa: F401  (moved there; kept here as `store.file_name_problem`)
 
 
 #: The plugin's own folder: spark's library of parts and boards ships here, read-only.

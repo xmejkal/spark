@@ -24,10 +24,10 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tools"))
 
-from spark.core.privacy import Privacy  # noqa: E402
-from spark.core.renderers import copy_line  # noqa: E402
+from platform_base.core.privacy import Privacy  # noqa: E402
+from platform_base.core.renderers import copy_line  # noqa: E402
 from spark.records.spark_app import TABLE  # noqa: E402
-from spark.core.result import NextStep  # noqa: E402
+from platform_base.core.result import NextStep  # noqa: E402
 from check_commit import PASTE_SHELLS  # noqa: E402  the gate's own list of the shells
 
 #: The stub of look.py: its own path, then each argument, each ended by a NUL.

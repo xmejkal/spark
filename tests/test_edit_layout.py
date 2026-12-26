@@ -26,9 +26,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import layout  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
-from spark.core.cli import values_of  # noqa: E402
+from platform_base.core.cli import values_of  # noqa: E402
 from spark.layout import layout_operations  # noqa: E402
-from spark.core.result import Finding  # noqa: E402
+from platform_base.core.result import Finding  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
 from spark.layout.edit_layout import EditLayout, changed_between, named_edit, tell_of, turn_now, why_not_standing  # noqa: E402
 from spark.records import spark_store  # noqa: E402
@@ -182,8 +182,8 @@ class AWriteTest(unittest.TestCase):
         self.assertEqual(step["effects"], ["reads"])
         code, shown = run_cli(step["argv"])
         self.assertEqual((code, shown["data"]["edits"][0]["kept"]), (0, True))
-        from spark.core.renderers import step_command
-        from spark.core.result import NextStep
+        from platform_base.core.renderers import step_command
+        from platform_base.core.result import NextStep
         from spark.records.spark_app import TABLE
         line = step_command(NextStep(step["op"], step["argv"], step["why"]), TABLE)
         self.assertRegex(line, r"/scripts/layout\.py --project \S+ --surface breadboard$")

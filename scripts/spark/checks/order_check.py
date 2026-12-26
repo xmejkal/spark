@@ -42,8 +42,8 @@ import zlib
 from pathlib import Path
 
 from spark.checks import check_codes
-from spark.core.result import Refusal
-from spark.core.text_guards import printable
+from platform_base.core.result import Refusal
+from platform_base.core.text_guards import printable
 
 BOM_NAME = "bom.csv"
 

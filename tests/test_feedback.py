@@ -1,5 +1,5 @@
 """P2135: the feedback area. A feedback note is the person's words to the team, kept private in the store. The notes'
-own rules are platform-base's (`scripts/spark/base/memory/feedback.py`, a copy) and are tested there, in its
+own rules are platform-base's (`scripts/platform_base/memory/feedback.py`, a copy) and are tested there, in its
 tests/test_feedback.py. These tests hold what spark adds: its CLI `feedback.py`, its store, its mask and its key `spark`."""
 
 import contextlib
@@ -26,9 +26,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import feedback  # noqa: E402
 from fakes import FakeClock, FakeOutsideWorld  # noqa: E402
-from spark.core import spark_version  # noqa: E402
+from platform_base.core import spark_version  # noqa: E402
 from spark.records.spark_app import TABLE  # noqa: E402
-from spark.core import zone_time  # noqa: E402
+from platform_base.core import zone_time  # noqa: E402
 from spark.records import store  # noqa: E402
 
 #: A moment in Prague's winter zone, so `made` and the id carry a zone that is not UTC's.

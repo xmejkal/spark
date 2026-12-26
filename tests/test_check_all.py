@@ -36,14 +36,14 @@ import check_all  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
 from spark.checks import build_check, check  # noqa: E402
 from spark.checks.check_design import CheckDesign, record_lines  # noqa: E402
-from spark.core import outcomes  # noqa: E402
-from spark.core.operation import READS, WRITES  # noqa: E402
-from spark.core.zone_time import stamp  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
+from platform_base.core.operation import READS, WRITES  # noqa: E402
+from platform_base.core.zone_time import stamp  # noqa: E402
 from spark.design import design_codes, power_rails  # noqa: E402
 from spark.flow import checks_reading  # noqa: E402
 from spark.records.check_record import CheckRecordStore  # noqa: E402
-from spark.core.cli import run_operation  # noqa: E402
-from spark.core.result import OperationResult  # noqa: E402
+from platform_base.core.cli import run_operation  # noqa: E402
+from platform_base.core.result import OperationResult  # noqa: E402
 from fakes import FakeClock, FakeOutsideWorld  # noqa: E402
 from spark.design import loader  # noqa: E402
 from flat_message import NASTY, assert_flat  # noqa: E402
@@ -1530,7 +1530,7 @@ class AStaleBuildIsRefusedTest(unittest.TestCase):
 
     def test_the_page_form_of_each_refusal_names_no_command(self):
         from spark.checks.check_design import COMMAND_MARKS, line_on_page
-        from spark.core.result import Refusal
+        from platform_base.core.result import Refusal
         for code in self.CODES:
             with self.subTest(code=code):
                 page = line_on_page(Refusal("build again: `check_spine.py requirements.json --keep .`", code))

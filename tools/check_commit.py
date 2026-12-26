@@ -90,7 +90,7 @@ from spark.records import store  # noqa: E402  (P1568) venv imported it above, b
 import gate_times  # noqa: E402  (beside this file, P1568)
 import browser_walk  # noqa: E402  (beside this file, P1839)
 import board  # noqa: E402  (beside this file) it owns the walks file's name
-from spark.core.outcomes import EXIT_FOR, EXIT_OK as EXIT_OK, EXIT_PROBLEMS as EXIT_PROBLEMS, EXIT_COULD_NOT_RUN, status_of  # noqa: E402
+from platform_base.core.outcomes import EXIT_FOR, EXIT_OK as EXIT_OK, EXIT_PROBLEMS as EXIT_PROBLEMS, EXIT_COULD_NOT_RUN, status_of  # noqa: E402
 from suite_runs import GATE_ARCHIVE, GATE_TREE, SLOW_PREFIX, TOOL_MISSING  # noqa: E402
 import story_tests  # noqa: E402  (beside this file)
 import mutate  # noqa: E402  (beside this file, P897) the rows' own anchor and compile checks

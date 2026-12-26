@@ -12,7 +12,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
-from spark.core.clock import SystemClock  # noqa: E402
+from platform_base.core.clock import SystemClock  # noqa: E402
 
 HELP = ("print the Prague time (Europe/Prague) now, to the second, with its offset, for example "
         "2026-12-08T09:14:03+01:00. A time in a card comment, a handoff or a note is pasted from this output, in the "

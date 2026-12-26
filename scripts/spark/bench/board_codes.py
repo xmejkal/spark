@@ -1,7 +1,7 @@
 """
 The reasons a look or a deploy stops, or cannot check something, each a code with one sentence (P433, S2).
 
-A leaf: it imports only `Code` from `spark.core.codes`, a leaf of the core (U1). `look.py --json` and `deploy.py --json` write a code in every `problems` and
+A leaf: it imports only `Code` from `platform_base.core.codes`, a leaf of the core (U1). `look.py --json` and `deploy.py --json` write a code in every `problems` and
 `unchecked` item, so an agent decides on the code and never on the English sentence (no magic strings, P260). A raise
 site names its code in `reason`, and `CODES` says in one sentence what each code means.
 
@@ -12,13 +12,13 @@ site names its code in `reason`, and `CODES` says in one sentence what each code
     deploy's own           a DeployError's `reason`, and what deploy.py reports when the flash or the board's start fails;
                            INTERRUPTED is only a board log's reason (P1096)
 
-The codes every Operation can write (`bad_argument`, `crash`) are the core's, in `spark.core.codes` (P442).
+The codes every Operation can write (`bad_argument`, `crash`) are the core's, in `platform_base.core.codes` (P442).
 NO_SIM_TOML, FIRMWARE_LINE_BAD, NO_IMAGE, LOG_UNREADABLE and TOOL_MISSING are also firmware_codes', as equal literals in two
 leaves (P684). Deploy reports a DeployError's reason with these words, and the bench raises TOOL_MISSING itself (P685).
 READY_UNKNOWN is a Code with its fix (P1022), as the core's are (P853, P935). The other codes are plain words.
 """
 
-from spark.core.codes import Code
+from platform_base.core.codes import Code
 
 # --- MVP ---
 #: A LookStopError's reason: the look could not go on.

@@ -36,14 +36,14 @@ from spark.records import store  # noqa: E402
 from spark.bench import image_evidence  # noqa: E402
 from spark.records import tool_finder  # noqa: E402
 from fakes import FakeBoardReader, FakeClock, FakeConsent, FakeConsoleProbe, FakeDeployRecordStore, FakeFirmwarePlatform, FakeOutsideWorld, FakeToolFinder  # noqa: E402
-from spark.core.events import BEGIN, LINE, Event  # noqa: E402
+from platform_base.core.events import BEGIN, LINE, Event  # noqa: E402
 from spark.bench.deploy_image import StageTrackingReporter, WhyLineReporter  # noqa: E402
 from spark.bench.deploy_stages import DEPLOY_STAGES, PHASE_WHY, DeployPhase  # noqa: E402
 from spark.bench import board_envelope  # noqa: E402
 from spark.bench.deploy_image import DeployImage  # noqa: E402
-from spark.core import outcomes  # noqa: E402
-from spark.core.result import MARK_OK, MARK_STOP, MARK_UNCHECKED, Finding  # noqa: E402
-from spark.core.renderers import StatusLine  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
+from platform_base.core.result import MARK_OK, MARK_STOP, MARK_UNCHECKED, Finding  # noqa: E402
+from platform_base.core.renderers import StatusLine  # noqa: E402
 from spark.build.stage_help_table import StageMarkdownTable  # noqa: E402
 from test_board_look import FOUND, INTERPRETER_WITH_BANNER  # noqa: E402
 from test_deploy_gate import C6_CONSOLE, SETTLE_STDERR, GateCase  # noqa: E402

@@ -9,7 +9,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from spark.core.text_guards import flat_line
+from platform_base.core.text_guards import flat_line
 from spark.records import records_codes
 from spark.records import tool_finder
 from spark.records.tool_finder import ToolError, choose, install, merged, new_entry_problem, off_sentence, run_checked

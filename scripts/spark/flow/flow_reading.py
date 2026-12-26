@@ -10,10 +10,10 @@ from collections import namedtuple
 from pathlib import Path
 
 from spark.breadboard.tabbed_page import page_title
-from spark.core.renderers import copy_line
-from spark.core.result import NextStep
-from spark.core.text_guards import printable
-from spark.core.zone_time import stamp
+from platform_base.core.renderers import copy_line
+from platform_base.core.result import NextStep
+from platform_base.core.text_guards import printable
+from platform_base.core.zone_time import stamp
 from spark.firmware.project_secrets import ProjectSecrets
 from spark.flow import deploy_reading, flow_codes, page_words, phase_steps
 from spark.flow.fingerprint import FILES, fingerprint_of

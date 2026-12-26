@@ -8,11 +8,11 @@ a code, the log as `data.log`, and what it could not compare with the diagram as
 import re
 from pathlib import Path
 
-from spark.core.events import Event
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, RUNS, WRITES, Argument, Operation
-from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
-from spark.core.renderers import TextReport
-from spark.core.result import Finding, Headline, OperationResult
+from platform_base.core.events import Event
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, RUNS, WRITES, Argument, Operation
+from platform_base.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
+from platform_base.core.renderers import TextReport
+from platform_base.core.result import Finding, Headline, OperationResult
 from spark.firmware.scenario_run import DEFAULT_TIMEOUT_MS, RUN_SCENARIO, ScenarioRun, paid_run_step, scenario_names
 from spark.firmware.scenario_steps import PASSED
 

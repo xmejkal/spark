@@ -2,8 +2,8 @@
 The reasons a check could not look, each a Code with its meaning and its fix (P693, W6-C2, P935): check_all.py, check_physics.py,
 check_footprints.py, compare_design.py, check_vendor_pins.py and check_bom.py.
 
-A leaf: it imports nothing of spark but `spark.core.codes`. Each refusal names its code, so an agent decides on the code and never
-on the English sentence (no magic strings, P260). A refusal that returns a sentence returns a `Refusal` (`spark.core.result`), a str
+A leaf: it imports nothing of spark but `platform_base.core.codes`. Each refusal names its code, so an agent decides on the code and never
+on the English sentence (no magic strings, P260). A refusal that returns a sentence returns a `Refusal` (`platform_base.core.result`), a str
 with a `code`, so every text and JSON stays byte-equal; one that raises gives its error a `code`. A `Finding.of` takes the fix from
 its code. check_all.py, check_bom.py, check_footprints.py, check_physics.py and check_vendor_pins.py write a code in their answers (P2064); the rest wait in the library
 for the Operation that comes later. A check's findings keep their `rule`.
@@ -12,7 +12,7 @@ RULES_REFUSED is also design_codes' word, an equal literal in two leaves, with t
 is also build_codes' word, an equal literal in two leaves, with the same meaning and the same fix (P935 PR 5).
 """
 
-from spark.core import codes
+from platform_base.core import codes
 
 # --- MVP ---
 #: The checks that read a built circuit and a rules file: check_physics, check_footprints, compare_design, check_all.

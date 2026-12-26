@@ -9,7 +9,7 @@ from pathlib import Path
 
 from spark.breadboard import drawing, picture_makers
 from spark.breadboard.picture_check import PictureCheck
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
 from spark.records import records_codes, store
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.records.record_kind import LIKENESS, PICTURE_VIEWS, Answer, _cannot, _problem, picture_problems

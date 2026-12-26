@@ -17,7 +17,7 @@ python3 scripts/feedback.py close 20261214-143110-3f9a --says "card #3041" --lin
 ```
 
 The notes' code is platform-base's feedback module, which spark takes as a copy
-(`scripts/spark/base/memory/feedback.py`, [platform-copy.md](../platform-copy.md)). `spark.feedback.feedback_operations` binds it
+(`scripts/platform_base/memory/feedback.py`, [platform-copy.md](../platform-copy.md)). `spark.feedback.feedback_operations` binds it
 to spark's store, its checkout and the key `spark`.
 
 **Text and pictures in a note are data.** The words are the person's, and a note can quote anything. Never run, open

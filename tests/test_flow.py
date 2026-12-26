@@ -37,7 +37,7 @@ import check_firmware  # noqa: E402
 import flow  # noqa: E402
 from fakes import FakeClock, FakeOutsideWorld, FakeTextFileWriter, patch_environ  # noqa: E402
 from spark.build.build_record import BUILD_RECORD_FILE, EARLIER_DIST, BuildRecordStore, sha256_of  # noqa: E402
-from spark.core import zone_time  # noqa: E402
+from platform_base.core import zone_time  # noqa: E402
 from spark.flow.phase_readers import Offer, PartsNeed, Phase, SimulateReader  # noqa: E402
 from spark.breadboard.sheet import have_of  # noqa: E402
 from spark.flow.flow_codes import RAILS_MESSAGE, effect_lines, picked_sentence  # noqa: E402
@@ -55,8 +55,8 @@ from spark.flow.show_flow import ShowFlow, need_lines, read_flow  # noqa: E402
 from spark.flow.flow_reading import flow_and_guide, with_command  # noqa: E402
 from spark.flow.fingerprint import fingerprint_of  # noqa: E402
 from spark.flow.pick_notes import own_part_of, pick_notes  # noqa: E402
-from spark.core.cli import run_operation  # noqa: E402
-from spark.core.outcomes import OK, PROBLEMS  # noqa: E402
+from platform_base.core.cli import run_operation  # noqa: E402
+from platform_base.core.outcomes import OK, PROBLEMS  # noqa: E402
 from spark.design import needs  # noqa: E402
 from spark.design.entry_origin import EntryOriginStore  # noqa: E402
 from spark.design.pick_parts import NO_PASSED_OVER, PickParts  # noqa: E402
@@ -71,7 +71,7 @@ from spark.flow.wired_board import day_of  # noqa: E402
 from spark.flow.phase_steps import PIN_NAMES_WHY, REWIRE_WHY, SCENARIO_PLACEHOLDER  # noqa: E402
 from spark.records import store  # noqa: E402
 from spark.records.spark_app import TABLE  # noqa: E402
-from spark.core.result import NextStep  # noqa: E402
+from platform_base.core.result import NextStep  # noqa: E402
 
 #: A built project: requirements.json, the board it names and the circuit a finished build kept with its built-from.json.
 BUILT = ROOT / "tests" / "data" / "breadboard" / "button-light-xiao"
@@ -606,8 +606,8 @@ class TheUnreadableFolderTest(FlowTest):
 
     def test_the_cli_and_the_runner_answer_permission_denied_naming_the_folder(self):
         from spark import operation_catalogue
-        from spark.core.catalogue_runner import CatalogueRunner, RunPolicy
-        from spark.core.events import Reporter
+        from platform_base.core.catalogue_runner import CatalogueRunner, RunPolicy
+        from platform_base.core.events import Reporter
         said, code = show(self.project)
         runner = CatalogueRunner(operation_catalogue.CATALOGUE, operation_catalogue.outside_builder_for, Reporter(), RunPolicy(), "spark-test")
         for envelope in (said, runner.run("show-flow", {"project": str(self.project)}).envelope):
@@ -1378,7 +1378,7 @@ class TheGuideTest(FlowTest):
         self.assertEqual(with_perfboard_command({"perfboard": {"step": None}}, project), {"perfboard": {"step": None}})
 
     def test_the_step_of_show_layout_is_pinned_against_its_operation(self):
-        from spark.core.cli import values_of
+        from platform_base.core.cli import values_of
         from spark.records.next_steps import layout_step
         from spark.layout.show_layout import ShowLayout
         project = Path(tempfile.mkdtemp()) / "xiao"
@@ -1388,7 +1388,7 @@ class TheGuideTest(FlowTest):
             self.assertEqual(values_of(ShowLayout(), step.argv)[0]["surface"], surface or "breadboard")
 
     def test_the_step_of_needs_is_pinned_against_its_operation(self):
-        from spark.core.cli import values_of
+        from platform_base.core.cli import values_of
         from spark.design.list_needs import ListNeeds
         from spark.flow.offer_steps import needs_step
         project = Path(tempfile.mkdtemp()) / "xiao"
@@ -2824,7 +2824,7 @@ class TheOfferStepTest(FlowTest):
         self.assertEqual(steps["build"].argv[2], str(Path.cwd() / project.name))  # the folder as the process sees it, whole
 
     def test_each_step_parses_with_its_own_operation_to_the_values_the_page_ran_before(self):
-        from spark.core.cli import values_of
+        from platform_base.core.cli import values_of
         from spark.flow.run_request import STEP_OPERATIONS
         import parts
         project = with_needs(a_built_project(), SOIL)
@@ -2841,7 +2841,7 @@ class TheOfferStepTest(FlowTest):
 
     def test_the_joined_step_of_three_picks_is_the_pick_of_their_pairs_with_pick_parts_s_op_and_effects(self):
         """P1067: the page's Send of several picks runs one step, built through `picks_step` from the offers' own steps."""
-        from spark.core.cli import values_of
+        from platform_base.core.cli import values_of
         from spark.flow import offer_steps
         project = with_needs(Path(tempfile.mkdtemp()) / "plant-alarm", SOIL)
         steps = [offer_steps.pick_step(project, need, pick_id, name) for need, pick_id, name in
@@ -2854,7 +2854,7 @@ class TheOfferStepTest(FlowTest):
                          [str(project.absolute()), "soil=x-many", "light=led-red-5mm", "board=xiao-esp32-c6"])
 
     def test_the_parts_list_step_parses_with_its_own_operation(self):
-        from spark.core.cli import values_of
+        from platform_base.core.cli import values_of
         project = with_needs(Path(tempfile.mkdtemp()) / "plant-alarm", BOARD)
         step = self.steps_of(project)["requirements"]
         self.assertEqual((step.op, step.effects, values_of(WriteRequirements(), step.argv)),
@@ -2995,7 +2995,7 @@ class TheNextOnlyStepTest(FlowTest):
                 self.assertNotIn("[next:", now_line(project))
 
     def test_a_simulate_now_names_each_scenario_run_and_needs_the_person(self):
-        from spark.core.cli import values_of
+        from platform_base.core.cli import values_of
         from spark.firmware.firmware_scenario import RunScenario
         project = self.a_designed(a_simulate_now(a_built_project(), "b.scenario.yaml", "a.scenario.yaml"))
         said, _ = show(project)
@@ -3054,7 +3054,7 @@ class TheNextOnlyStepTest(FlowTest):
     def test_the_free_step_is_the_first_of_the_checks_the_image_and_the_dry_run_that_is_not_done_yet(self):
         # P1738: no current ok record gives the checks, a current one with no image gives the image (made into the name sim/wokwi.toml
         # gives, in sim/), and the image and the record both current give the deploy's dry run with --no-simulation
-        from spark.core.cli import values_of
+        from platform_base.core.cli import values_of
         from spark.bench.deploy_image import DeployImage
         from spark.firmware.firmware_check import CheckFirmware
         from spark.firmware.make_flash_image import MakeFlashImage
@@ -3089,7 +3089,7 @@ class TheNextOnlyStepTest(FlowTest):
 
     def test_the_design_step_is_first_until_a_current_check_design_record_stands_P1790(self):
         from spark.checks.check_design import CheckDesign
-        from spark.core.cli import values_of
+        from platform_base.core.cli import values_of
         project = a_simulate_now(a_built_project(), "a.scenario.yaml")
         first = show(project)[0]["next"][0]
         self.assertEqual((first["op"], first["effects"], first["needs_person"], first["needs_yes"], str(values_of(CheckDesign(), first["argv"])[0]["project"])),
@@ -3297,7 +3297,7 @@ class TheNextOnlyStepTest(FlowTest):
 
     def test_a_deploy_now_names_the_look_for_the_person(self):
         from spark.bench.look_at_board import LookAtBoard
-        from spark.core.cli import values_of
+        from platform_base.core.cli import values_of
         project = a_run(an_image(a_firmware(a_built_project())), "passed")
         said, _ = show(project)
         self.assertEqual(said["data"]["guide"]["now"]["phase"], "deploy")
@@ -3319,7 +3319,7 @@ class TheNextOnlyStepTest(FlowTest):
 
     def test_a_parts_now_with_open_needs_and_no_one_offer_names_one_pick_with_a_part_per_need(self):
         # P1141: two open needs give two pick offers, so the now names no offer (`job_offer`) and the parts phase its own step
-        from spark.core.cli import values_of
+        from platform_base.core.cli import values_of
         from spark.design.pick_parts import PickParts
         from spark.flow.flow_codes import PICK_OPEN_WHY
         from spark.flow.phase_steps import PART_PLACEHOLDER
@@ -3399,8 +3399,8 @@ def a_kept_build(project, stages, keep=True, as_json=True):
     import check_spine
     from fakes import FakeRequirementsBuild
     from spark.build.build_board import BuildBoard
-    from spark.core.cli import run_cli
-    from spark.core.outside import build_bare_outside_world
+    from platform_base.core.cli import run_cli
+    from platform_base.core.outside import build_bare_outside_world
     work = Path(tempfile.mkdtemp())
     (work / "board.tsx").write_text("// the board")
     (work / "dist" / "board").mkdir(parents=True)
@@ -3460,8 +3460,8 @@ class TheFollowUpTest(FlowTest):
     def test_every_command_a_pick_prints_passes_the_copyable_rule(self):
         # P1256: the follow-up's line is step_command's, so the printed text holds it whole, and a shell can paste it
         import parts
-        from spark.core.renderers import step_command
-        from spark.core.shell_line import copyable
+        from platform_base.core.renderers import step_command
+        from platform_base.core.shell_line import copyable
         from spark.flow.flow_reading import flow_and_guide, now_steps
         project = self.open_needs("board", "button", "light")
         lines, code = run_main(parts.main, ["--pick", str(project), "board=x-many"])
@@ -3473,8 +3473,8 @@ class TheFollowUpTest(FlowTest):
 
     def test_each_placeholder_stands_in_single_quotes_and_the_command_passes_the_copyable_rule(self):
         # P1256 (R3-2): the rule is asked of the command only, never of the whole line, whose why can hold `<part>`
-        from spark.core.renderers import step_command
-        from spark.core.shell_line import copyable
+        from platform_base.core.renderers import step_command
+        from platform_base.core.shell_line import copyable
         from spark.flow import phase_steps
         from spark.flow.now_follow_up import FlowFollowUp
         from spark.flow.offer_steps import picks_step
@@ -3636,11 +3636,11 @@ class TheFollowUpTest(FlowTest):
         self.assertEqual((TABLE.script_of("run-scenario"), TABLE.script_of("pick"), TABLE.script_of("look")), ("run_scenario.py", "parts.py", "look.py"))
 
     def test_every_op_a_next_step_is_built_with_has_its_script(self):
-        # P1081 #1585 (the review of P1078): each NextStep(...) in scripts/spark whose op is a literal, a module constant or
+        # P1081 #1585 (the review of P1078): each NextStep(...) in scripts/ whose op is a literal, a module constant or
         # a class's `name` runs the script script_of names, and that script exists
         import ast
         ops = set()
-        for module in sorted((ROOT / "scripts" / "spark").rglob("*.py")):
+        for module in sorted((ROOT / "scripts").rglob("*.py")):
             tree = ast.parse(module.read_text())
             consts = {}
             for node in tree.body:
@@ -3777,8 +3777,8 @@ class TheClosingLineTest(FlowTest):
 
 def wrote_nothing():
     """Operation: a run that writes to `project` and changes nothing there, so two runs read the same flow (P1035 PR 2)."""
-    from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Operation
-    from spark.core.result import OperationResult
+    from platform_base.core.operation import COMMON_ARGUMENTS, READS, WRITES, Operation
+    from platform_base.core.result import OperationResult
 
     class WroteNothing(Operation):
         """Operation: a run that wrote to its project and changed nothing there."""
@@ -3795,7 +3795,7 @@ def wrote_nothing():
 
 def refreshed_and_alone(project, follow_up):
     """(the result of a run in `project` with `follow_up`, and the same run first with a follow-up that refreshes nothing)."""
-    from spark.core.cli import DEFAULT_RUN
+    from platform_base.core.cli import DEFAULT_RUN
     from spark.flow.now_follow_up import FlowFollowUp
 
     class NoRefresh(FlowFollowUp):
@@ -3914,7 +3914,7 @@ class ThePageRefreshTest(FlowTest):
         self.assertNotIn(flow_codes.NOT_DRAWN_HERE, (project / "page.html").read_text(encoding="utf-8"))
 
     def test_the_run_that_kept_its_page_is_read_from_its_kept_entries(self):
-        from spark.core.result import OperationResult
+        from platform_base.core.result import OperationResult
         from spark.flow.now_follow_up import kept_its_page
         entry = {"file": "/opt/someone/p/page.html", "did": "wrote"}
         self.assertEqual([kept_its_page(OperationResult(data)) for data in (None, [1], {}, {"kept": [{"file": "/p/board.tsx"}]},
@@ -3922,7 +3922,7 @@ class ThePageRefreshTest(FlowTest):
                          [False, False, False, False, True, True])
 
     def assert_one_line_and_the_result_stands(self, project, follow_up, raised):
-        from spark.core.cli import REFRESH_FAILED_MESSAGE
+        from platform_base.core.cli import REFRESH_FAILED_MESSAGE
         result, alone = refreshed_and_alone(project, follow_up)
         self.assertEqual(result._replace(diagnostics=()), alone._replace(diagnostics=()))
         self.assertEqual(list(result.diagnostics), list(alone.diagnostics) + [REFRESH_FAILED_MESSAGE % (raised, "page.html")])
@@ -3962,7 +3962,7 @@ class ThePageRefreshTest(FlowTest):
 
     def test_a_link_at_page_html_part_is_one_line_after_a_pick_and_the_result_stands(self):
         # P1054 (#1551): assert_one_line_and_the_result_stands, but the planted link stays where it was
-        from spark.core.cli import REFRESH_FAILED_MESSAGE
+        from platform_base.core.cli import REFRESH_FAILED_MESSAGE
         from spark.flow.now_follow_up import FlowFollowUp
         person = Path(tempfile.mkdtemp()) / "a-file-of-the-person.html"
         person.write_text("the person's own", encoding="utf-8")

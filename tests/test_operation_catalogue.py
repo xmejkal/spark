@@ -34,17 +34,17 @@ import parts  # noqa: E402
 from fakes import FakeOutsideWorld  # noqa: E402
 from planted_tree import planted  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
-from spark.core import outcomes  # noqa: E402
-from spark.core.catalogue_runner import CatalogueRunner, RunPolicy  # noqa: E402
-from spark.core.describe_operations import DescribeOperations, summary_of  # noqa: E402
-from spark.core.operation import Operation  # noqa: E402
-from spark.core.result import Finding  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
+from platform_base.core.catalogue_runner import CatalogueRunner, RunPolicy  # noqa: E402
+from platform_base.core.describe_operations import DescribeOperations, summary_of  # noqa: E402
+from platform_base.core.operation import Operation  # noqa: E402
+from platform_base.core.result import Finding  # noqa: E402
 from spark.flow import run_request  # noqa: E402
 from spark.sourcing.research import research_part  # noqa: E402
 
 # --- MVP ---
 #: The Operation classes under scripts/spark that are no entry, each with its reason (D4): the bases, which no frontend
-#: runs (`_FeedbackOperation` is the base of platform-base's feedback Operations, in the copy scripts/spark/base/memory),
+#: runs (`_FeedbackOperation` is the base of platform-base's feedback Operations, in the copy scripts/platform_base/memory),
 #: and the core's DescribeOperations, which needs a registry to be built (the one exception to the construction
 #: contract) and is every CLI's.
 NO_ENTRY = {"AnswerOperation", "PartOperation", "DescribeOperations", "StoreOperation", "_FeedbackOperation"}
@@ -58,9 +58,9 @@ OFF_THE_CORE = ("--install", "--on", "check_vendor_pins.py")
 
 
 def operation_classes(root):
-    """The names of the classes under `root`/scripts/spark (stand_in/ aside) whose bases reach `Operation`, read by base
+    """The names of the classes under `root`/scripts/spark and the platform's copies (stand_in/ aside) whose bases reach `Operation`, read by base
     name and transitively, Operation itself left out (P1850: `measure.subclasses_of`, one copy of the walk)."""
-    paths = [path for path in sorted((root / "scripts" / "spark").rglob("*.py")) if "stand_in" not in path.parts]
+    paths = [path for path in sorted((root / "scripts").glob("*/**/*.py")) if "stand_in" not in path.parts]
     return measure.subclasses_of(measure.sources_of(root, paths), {"Operation"}) - {"Operation"}
 
 
@@ -80,17 +80,15 @@ def imported_modules(tree):
 
 
 def imports_against_the_direction(root):
-    """Each import under `root`/scripts/spark that breaks the direction: a core module that imports an area or the
-    Operation catalogue, or an area module that imports the Operation catalogue, as `<module>: <dotted path>`, once per
+    """Each import under `root`/scripts that breaks the direction: a module of the platform's library that imports spark, or an area module that imports the Operation catalogue, as `<module>: <dotted path>`, once per
     import statement (its first name that breaks it). A relative import is a finding too: its direction is not read."""
-    spark = root / "scripts" / "spark"
-    areas = {folder.name for folder in spark.iterdir() if (folder / "__init__.py").is_file()} - {"core"}
+    scripts = root / "scripts"
     found = []
-    for path in sorted(spark.rglob("*.py")):
-        relative = path.relative_to(spark)
-        if len(relative.parts) == 1:
+    for path in sorted(scripts.glob("*/**/*.py")):
+        relative = path.relative_to(scripts)
+        if relative.parts[0] == "spark" and len(relative.parts) == 2:
             continue  # spark/__init__.py and the Operation catalogue itself
-        forbidden = ["spark.operation_catalogue"] + (["spark." + area for area in sorted(areas)] if relative.parts[0] == "core" else [])
+        forbidden = ["spark"] if relative.parts[0] == "platform_base" else ["spark.operation_catalogue"]
         for names in imported_modules(ast.parse(path.read_text())):
             found += ["%s: %s" % (relative.as_posix(), name) for name in names
                       if name.startswith(".") or any(name == one or name.startswith(one + ".") for one in forbidden)][:1]
@@ -111,8 +109,8 @@ class TheOperationCatalogueTest(unittest.TestCase):
     def test_every_operation_class_under_scripts_spark_is_in_the_catalogue(self):
         self.assertEqual(sorted(operation_classes(ROOT) - NO_ENTRY),
                          sorted(cls.__name__ for cls in operation_catalogue.CATALOGUE.values()))
-        root = planted({"scripts/spark/core/operation.py": "class Operation:\n    pass\n",
-                        "scripts/spark/x/stray.py": "from spark.core import operation\n\n\nclass Base(operation.Operation):\n    pass\n\n\n"
+        root = planted({"scripts/platform_base/core/operation.py": "class Operation:\n    pass\n",
+                        "scripts/spark/x/stray.py": "from platform_base.core import operation\n\n\nclass Base(operation.Operation):\n    pass\n\n\n"
                                                     "class Stray(Base):\n    pass\n\n\nclass Other:\n    pass\n"}, leaves=False)
         self.assertEqual(operation_classes(root), {"Base", "Stray"})
 
@@ -160,13 +158,13 @@ class TheOperationCatalogueTest(unittest.TestCase):
                                  timeout=60, stdin=subprocess.DEVNULL)
             self.assertEqual((module, run.returncode, run.stderr), (module, 0, ""))
         self.assertEqual(imports_against_the_direction(ROOT), [])
-        root = planted({"scripts/spark/__init__.py": "", "scripts/spark/core/__init__.py": "",
-                        "scripts/spark/core/deep.py": "from spark.flow.guide import guide_of\nfrom spark.core import outcomes\n",
+        root = planted({"scripts/spark/__init__.py": "", "scripts/platform_base/core/__init__.py": "",
+                        "scripts/platform_base/core/deep.py": "from spark.flow.guide import guide_of\nfrom platform_base.core import outcomes\n",
                         "scripts/spark/flow/__init__.py": "", "scripts/spark/bench/__init__.py": "",
                         "scripts/spark/bench/reader.py": "from spark import operation_catalogue\nimport spark.flow.guide\n",
                         "scripts/spark/bench/near.py": "from . import reader\n"}, leaves=False)
-        self.assertEqual(imports_against_the_direction(root), ["bench/near.py: .", "bench/reader.py: spark.operation_catalogue",
-                                                               "core/deep.py: spark.flow.guide"])
+        self.assertEqual(imports_against_the_direction(root), ["platform_base/core/deep.py: spark.flow.guide", "spark/bench/near.py: .",
+                                                               "spark/bench/reader.py: spark.operation_catalogue"])
 
     def test_every_positional_that_takes_one_value_is_required(self):
         # P1263 (A3): argparse treats it so, and the input schema an MCP client reads then says so
@@ -223,9 +221,9 @@ class TheCheckedValuesRoundTripTest(unittest.TestCase):
     with the required ones alone, and meets each shape of SHAPES on the way."""
 
     def test_every_operation_s_values_come_back_as_they_went(self):
-        from spark.core.cli import checked_values
-        from spark.core.outcomes import BadArgumentError
-        from spark.core.operation import JSON_DEST, own_argument
+        from platform_base.core.cli import checked_values
+        from platform_base.core.outcomes import BadArgumentError
+        from platform_base.core.operation import JSON_DEST, own_argument
         met = set()
         for op, entry in operation_catalogue.CATALOGUE.items():
             arguments = [argument for argument in entry().arguments if argument.dest != JSON_DEST]
@@ -253,7 +251,7 @@ class TheOutsideBuilderMapTest(unittest.TestCase):
 
     def test_each_area_s_op_gets_the_builder_its_cli_hands(self):
         from spark.bench import build_project_outside_world
-        from spark.core.outside import build_bare_outside_world
+        from platform_base.core.outside import build_bare_outside_world
         from spark.operation_catalogue import outside_builder_for
         from spark.records.tool_finder import build_tool_outside_world
         from spark.sourcing.research import build_research_outside_world
@@ -322,11 +320,11 @@ class TheRunnerRoundTripTest(unittest.TestCase):
 
     def test_the_runner_answers_as_the_cli_does_over_every_operation_that_only_reads(self):
         import tempfile
-        from spark.core.argument_tokens import argv_of
-        from spark.core.cli import HelpText, run_cli
-        from spark.core.events import TerminalReporter
-        from spark.core.operation import JSON_DEST, READS, own_argument
-        from spark.core.renderers import JsonDocument
+        from platform_base.core.argument_tokens import argv_of
+        from platform_base.core.cli import HelpText, run_cli
+        from platform_base.core.events import TerminalReporter
+        from platform_base.core.operation import JSON_DEST, READS, own_argument
+        from platform_base.core.renderers import JsonDocument
         reads = [op for op, entry in operation_catalogue.CATALOGUE.items() if set(entry.effects) == {READS}]
         project, crashed = Path(tempfile.mkdtemp()), []
         for op in reads:
@@ -358,8 +356,8 @@ class TheRunnerRoundTripTest(unittest.TestCase):
         self.assertGreaterEqual(len(reads), 19)
 
     def test_a_refused_pass_takes_every_operation_s_values_and_builds_no_world(self):
-        from spark.core.events import Reporter
-        from spark.core.operation import JSON_DEST
+        from platform_base.core.events import Reporter
+        from platform_base.core.operation import JSON_DEST
 
         def never_built(op):
             raise AssertionError("the policy refused %s, and its world was built" % op)

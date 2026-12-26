@@ -6,8 +6,8 @@ endings (`_endings`), so the help and the page list each stage and how it can en
 
 import textwrap
 
-from spark.core.operation_help_table import table_cell
-from spark.core.outcomes import PROBLEMS
+from platform_base.core.operation_help_table import table_cell
+from platform_base.core.outcomes import PROBLEMS
 
 # --- MVP ---
 #: The help's first line.

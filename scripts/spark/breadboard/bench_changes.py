@@ -23,8 +23,8 @@ from pathlib import Path
 
 from spark.breadboard import wiring_steps
 from spark.build.build_record import STAGE_SUFFIX, StagedFile
-from spark.core import zone_time
-from spark.core.clock import SystemClock
+from platform_base.core import zone_time
+from platform_base.core.clock import SystemClock
 from spark.layout.layout_codes import article
 
 #: The codes of WiringChange. A code decides; ChangeList writes the words.

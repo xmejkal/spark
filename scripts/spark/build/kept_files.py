@@ -20,9 +20,9 @@ from spark.flow import wired_board
 from spark.firmware import sim_project
 from spark.records import board_records, store
 
-from spark.core import codes
-from spark.core.outcomes import OK, STATUS_FOR
-from spark.core.result import envelope_item
+from platform_base.core import codes
+from platform_base.core.outcomes import OK, STATUS_FOR
+from platform_base.core.result import envelope_item
 
 #: Where --keep puts the pin map, the path every document gives `--emit-pins` (P196).
 PIN_MODULE = Path("firmware") / "pins.py"

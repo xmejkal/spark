@@ -13,11 +13,11 @@ reads only. `--seen` is the fingerprint of the layout the caller holds (P1629): 
 
 from pathlib import Path
 
-from spark.core.errors import SparkError
-from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation
-from spark.core.outcomes import OK, PROBLEMS
-from spark.core.result import Finding, Headline, NextStep, OperationResult
-from spark.core.text_guards import printable
+from platform_base.core.errors import SparkError
+from platform_base.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation
+from platform_base.core.outcomes import OK, PROBLEMS
+from platform_base.core.result import Finding, Headline, NextStep, OperationResult
+from platform_base.core.text_guards import printable
 from spark.records.next_steps import whole
 from spark.layout import kind_for as kind_for_module
 from spark.layout import layout_codes as words

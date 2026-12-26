@@ -8,7 +8,7 @@ pick's preview cannot show (a record put on your shelf). Nothing is written here
 
 import json
 
-from spark.core.text_guards import printable
+from platform_base.core.text_guards import printable
 from spark.design import design_codes, needs
 from spark.records.record_kind import _problem
 from spark.sourcing import drawer

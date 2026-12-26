@@ -1,15 +1,15 @@
 """
 What spark tells the platform's copies about itself (#92, #96): its root, for the version and the commit of a note, and its
 script table, which script runs each op a step names. The table is data, because the Operation catalogue imports every area
-and no area may import it (P1077). It sits in the records area, which imports only `spark.core` and which every user of the
+and no area may import it (P1077). It sits in the records area, which imports only `platform_base.core` and which every user of the
 table already reads: the CLIs, the flow, the bench, the feedback area and the MCP server.
 """
 
 from functools import partial
 from pathlib import Path
 
-from spark.core.cli import HelpText as CoreHelpText
-from spark.core.renderers import ScriptTable
+from platform_base.core.cli import HelpText as CoreHelpText
+from platform_base.core.renderers import ScriptTable
 
 # --- MVP ---
 #: Spark's checkout or install: the folder of `.claude-plugin/plugin.json`.

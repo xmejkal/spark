@@ -19,8 +19,8 @@ from test_layout_placement import FOOTPRINT, hand_surface  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.core.errors import SparkError  # noqa: E402
-from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
+from platform_base.core.errors import SparkError  # noqa: E402
+from platform_base.core.outcomes import COULD_NOT_RUN  # noqa: E402
 from spark.layout.layout_codes import HOLE_TAKEN, HOLE_UNKNOWN, JOIN_NOT_IN_PLAN  # noqa: E402
 from spark.layout.layout_edits import (EditKeepingJoinRouter, EditKeepingPartPlacement, JoinEdit, JoinEditRules, LayoutEdits, LayoutRecordError, PartEdit,  # noqa: E402
                                        PartEditRules, PlanFootprints, claim_part_edits, read_layout_edits,

@@ -26,15 +26,15 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import flow  # noqa: E402
 from fakes import FakeOutsideWorld  # noqa: E402
-from spark.core.cli import HelpText, run_cli  # noqa: E402
-from spark.core.operation import Operation  # noqa: E402
-from spark.core.outside import build_bare_outside_world  # noqa: E402
-from spark.core.result import Finding, OperationResult  # noqa: E402
+from platform_base.core.cli import HelpText, run_cli  # noqa: E402
+from platform_base.core.operation import Operation  # noqa: E402
+from platform_base.core.outside import build_bare_outside_world  # noqa: E402
+from platform_base.core.result import Finding, OperationResult  # noqa: E402
 from spark.design.pick_parts import NO_PASSED_OVER  # noqa: E402
 from spark.design.entry_origin import EntryOriginStore, WrittenEntry  # noqa: E402
 from spark.design.write_requirements import WriteRequirements  # noqa: E402
 from spark.flow.fingerprint import fingerprint_of  # noqa: E402
-from spark.core.result import NextStep  # noqa: E402
+from platform_base.core.result import NextStep  # noqa: E402
 from spark.flow import offer_steps  # noqa: E402
 from spark.records import next_steps  # noqa: E402
 from spark.flow.phase_readers import Offer, Phase  # noqa: E402

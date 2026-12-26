@@ -4,7 +4,7 @@ core (P726 PR 2). It was `part_handlers._op_read`; `datasheets.read_datasheet` d
 writes nothing.
 """
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.sourcing import datasheets
 from spark.sourcing.part_operation import PartOperation

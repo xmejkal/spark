@@ -9,9 +9,9 @@ from pathlib import Path
 
 from spark.bench.board_envelope import look_step
 from spark.bench.image_evidence import NO_SIMULATION_FLAG, evidence_for
-from spark.core.operation import READS, RUNS, WRITES
-from spark.core.outcomes import RECORDED
-from spark.core.result import NextStep
+from platform_base.core.operation import READS, RUNS, WRITES
+from platform_base.core.outcomes import RECORDED
+from platform_base.core.result import NextStep
 from spark.firmware import firmware_codes
 from spark.firmware.image_builder import image_step
 from spark.firmware.project_image import DeployError, ProjectImage

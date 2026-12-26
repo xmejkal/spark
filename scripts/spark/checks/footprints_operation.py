@@ -9,10 +9,10 @@ import json
 from spark.checks import check_codes
 from spark.checks import build_check
 from spark.checks.lone_check import found_in, refused
-from spark.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation
-from spark.core.outcomes import COULD_NOT_RUN
-from spark.core.renderers import JsonDocument
-from spark.core.result import OperationResult, Refusal
+from platform_base.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation
+from platform_base.core.outcomes import COULD_NOT_RUN
+from platform_base.core.renderers import JsonDocument
+from platform_base.core.result import OperationResult, Refusal
 from spark.design import built_circuit
 
 

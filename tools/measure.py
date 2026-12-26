@@ -30,8 +30,8 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
-from spark.base.checks import architecture as arch  # noqa: E402  (the platform's checker: R1, R3, R6, C1, C5, compare, explain and the baseline file)
-from spark.base.checks.architecture import (  # noqa: E402,F401  (the readers and values that spark's tests reach through measure)
+from platform_base.checks import architecture as arch  # noqa: E402  (the platform's checker: R1, R3, R6, C1, C5, compare, explain and the baseline file)
+from platform_base.checks.architecture import (  # noqa: E402,F401  (the readers and values that spark's tests reach through measure)
     FAILING, NEW, ROSE, Breach, Drift, compare, counted, dotted, functions_of, role_word_of, sources_of,
     span, subclasses_of)
 BASELINE = "tests/architecture_baseline.json"
@@ -240,9 +240,13 @@ PARAMETERS = 5                              # R3, without self or cls
 LEAVES = ("board_codes", "breadboard_codes", "build_codes", "check_codes", "codes", "deploy_stages", "design_codes",
           "disjoint_sets", "firmware_codes", "flow_codes", "idea_codes", "layout_codes", "outcomes", "part_name", "perfboard_codes", "provenance", "records_codes", "request_codes", "sourcing_codes",
           "shell_line", "text_guards", "zone_time")
+#: The packages under scripts/: spark's own, and the platform's copied files (`tools/platform_copy.py`).
+PACKAGES = ("spark", "platform_base")
+#: X2: their folders.
+PACKAGE_FOLDERS = tuple("scripts/%s/" % name for name in PACKAGES)
 #: U1: the one package whose leaves a leaf may import, because a test keeps its `__init__.py` and spark's empty: a leaf of
 #: another package would run that package's `__init__`, which may import anything (P853).
-LEAF_PACKAGE = "spark.core"
+LEAF_PACKAGE = "platform_base.core"
 #: U1: the names OC8 (P418) moved into `text_guards`, by the module that held them. No script reads them from there again.
 MOVED_GUARDS = {"drawer": {"clean", "CONTROL", "LABEL_MAX", "TEXT_MAX", "TAGS_MAX"}, "parts": {"one_line", "COMMENT_UNSAFE"}}
 #: X2: a class that may print, read and exit in `scripts/spark/`: the Renderers (by role word), the terminal adapter (the one tty
@@ -250,7 +254,7 @@ MOVED_GUARDS = {"drawer": {"clean", "CONTROL", "LABEL_MAX", "TEXT_MAX", "TAGS_MA
 TERMINAL_CLASSES = ("Terminal", "TerminalReporter", "TextViewReporter", "TerminalSpinner")
 #: X2: the one function that prints in `scripts/spark/`, by file and top-level name: the CLI frontend, which prints what a
 #: Renderer rendered (P442). A nested def or a method of that name elsewhere is counted.
-TERMINAL_FUNCTIONS = (("scripts/spark/core/cli.py", "run_cli"),)
+TERMINAL_FUNCTIONS = (("scripts/platform_base/core/cli.py", "run_cli"),)
 #: X2: what prints, reads or ends the program, by what a name or an attribute stands for, so that `p = print`, `builtins.print`,
 #: `os.write`, `exit()` and `from sys import exit` count too (P459). Names are read by file, not by scope: a local or a
 #: parameter named `input`, `exit`, `quit` or `print` counts as well.
@@ -301,7 +305,7 @@ OPERATION = "Operation"
 #: U4: the classes that only serve as a base, so a module that holds one alone defines no Operation. `StoreOperation` is platform-base's.
 BASES = {OPERATION, "StoreOperation"}
 #: U4: the modules above the Operations besides the tables: the catalogue, and the runner that every frontend calls.
-ABOVE_OPERATIONS = ("scripts/spark/operation_catalogue.py", "scripts/spark/core/catalogue_runner.py")
+ABOVE_OPERATIONS = ("scripts/spark/operation_catalogue.py", "scripts/platform_base/core/catalogue_runner.py")
 #: What a rule needs to know of the other scripts: their stems, the names of the exceptions they define, the ones on ValueMessageError (V1) and on CodedMessageError (C5), and the stems of the modules that define an Operation (U4).
 ScriptNames = collections.namedtuple("ScriptNames", "stems exceptions value_messages coded operation_modules",
                               defaults=(frozenset(),) * 3)
@@ -329,14 +333,14 @@ def imports_of(tree, unless=lambda node: False):
             found |= {part for alias in node.names for part in _first_and_spark_last(alias.name)}
         elif isinstance(node, ast.ImportFrom) and node.module:
             found |= set(_first_and_spark_last(node.module))
-            if node.module.split(".")[0] == "spark":
+            if node.module.split(".")[0] in PACKAGES:
                 found |= {alias.name for alias in node.names}
     return found
 
 
 def imports_core_leaves(node):
     """U1: True for an import of leaves of LEAF_PACKAGE alone, the one import of spark a leaf may make (P853):
-    `from spark.core.codes import Code`, `from spark.core import codes, outcomes`, `import spark.core.text_guards`."""
+    `from platform_base.core.codes import Code`, `from platform_base.core import codes, outcomes`, `import platform_base.core.text_guards`."""
     if isinstance(node, ast.Import):
         modules = [alias.name for alias in node.names]
     elif isinstance(node, ast.ImportFrom) and node.module == LEAF_PACKAGE:
@@ -351,7 +355,7 @@ def imports_core_leaves(node):
 def _first_and_spark_last(module):
     """A dotted module's first name, and its last name when it is one of spark's packages' modules."""
     parts = module.split(".")
-    return (parts[0], parts[-1]) if parts[0] == "spark" else (parts[0],)
+    return (parts[0], parts[-1]) if parts[0] in PACKAGES else (parts[0],)
 
 
 def _is_elif(node):
@@ -491,8 +495,8 @@ def branch_on_imports(source, known):
 
 
 def output_in_spark(source, known):
-    """X2: main, a name of OUTPUT_NAMES, readline or SystemExit in scripts/spark/, outside the Renderers, the terminal consent, the terminal reporter and `run_cli`."""
-    if not source.file.startswith("scripts/spark/"):
+    """X2: main, a name of OUTPUT_NAMES, readline or SystemExit in PACKAGE_FOLDERS, outside the Renderers, the terminal consent, the terminal reporter and `run_cli`."""
+    if not source.file.startswith(PACKAGE_FOLDERS):
         return []
     aliases, seen, exempt = output_aliases(source.tree), collections.Counter(), _terminal_functions(source)
     for node in walk_outside(source.tree, lambda node: _may_print(node) or id(node) in exempt):
@@ -517,7 +521,7 @@ def old_reads(tree):
     bound = {alias.asname or alias.name: alias.name for node in ast.walk(tree) if isinstance(node, ast.Import)
              for alias in node.names if alias.name in MOVED_GUARDS}
     bound.update({alias.asname or alias.name: alias.name for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)
-                  and (node.module or "").split(".")[0] == "spark" for alias in node.names if alias.name in MOVED_GUARDS})
+                  and (node.module or "").split(".")[0] in PACKAGES for alias in node.names if alias.name in MOVED_GUARDS})
     reads = {"%s.%s" % (bound[node.value.id], node.attr) for node in ast.walk(tree)
              if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id in bound
              and node.attr in MOVED_GUARDS[bound[node.value.id]]}
@@ -529,7 +533,7 @@ def old_reads(tree):
 def _moved_module(module):
     """The MOVED_GUARDS key a `from X import` names: X flat, or the last name of a module of spark's packages."""
     parts = (module or "").split(".")
-    name = parts[-1] if parts[0] == "spark" else module
+    name = parts[-1] if parts[0] in PACKAGES else module
     return name if name in MOVED_GUARDS else None
 
 
@@ -540,7 +544,7 @@ def leaf_imports(source, known):
     found = []
     if stem in LEAVES:
         imported = imports_of(source.tree, unless=imports_core_leaves)
-        found += [Breach("U1", source.file, "imports-" + name, 1) for name in sorted(imported & (known.stems | {"spark"}) - {stem})]
+        found += [Breach("U1", source.file, "imports-" + name, 1) for name in sorted(imported & (known.stems | set(PACKAGES)) - {stem})]
     if stem == "matching" and "drawer" in imports_of(source.tree):
         found.append(Breach("U1", source.file, "imports-drawer", 1))
     return found + [Breach("U1", source.file, "reads-" + name, 1) for name in sorted(old_reads(source.tree))]
@@ -564,8 +568,8 @@ def library_imports_operation(source, known):
     return [Breach("U4", source.file, "imports-" + name, 1) for name in sorted(imports_of(source.tree) & known.operation_modules)]
 
 
-#: U5: what the server package imports of spark.
-SERVER_IMPORTS = ("spark.core", "spark.operation_catalogue", "spark.records.store", "spark.records.spark_app")
+#: U5: what the server package imports of spark. The platform's copied files are free to it.
+SERVER_IMPORTS = ("spark.operation_catalogue", "spark.records.store", "spark.records.spark_app")
 
 
 def server_files(root):
@@ -593,14 +597,14 @@ def raw_value_message(source, known):
     """
     V1: a call of a ValueMessageError or a subclass, in a raise or before it, whose template (the first argument, or the
     keyword `template`) is no string constant, such as a `%`, an f-string, a name or a call, or whose arguments hold a `**`.
-    Only `scripts/spark/core/text_guards.py`, where the helpers hand their own `template` on, may pass the bare name
+    Only `scripts/platform_base/core/text_guards.py`, where the helpers hand their own `template` on, may pass the bare name
     `template`. The count is per class name. Known limits: a class under another name (`import ToolError as SP`,
     `P = ToolError`) is not seen; `X.of_lines(...)` is not counted: it is safe only when each source of its lines is a
     ValueMessageError or `flat_line`, so a reviewer checks the sources and a mutation row pins them (P1320); a helper
     `def f(template)` outside text_guards is counted, so the baseline or a fix covers it.
     """
     seen = collections.Counter()
-    handing_on = source.file.endswith("spark/core/text_guards.py")
+    handing_on = source.file.endswith("platform_base/core/text_guards.py")
     for node in ast.walk(source.tree):
         name = dotted(node.func).split(".")[-1] if isinstance(node, ast.Call) and isinstance(node.func, (ast.Name, ast.Attribute)) else ""
         if name not in known.value_messages:

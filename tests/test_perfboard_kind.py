@@ -31,14 +31,14 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import layout  # noqa: E402
 from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.layout import surface_kind  # noqa: E402
-from spark.core.codes import BAD_ARGUMENT  # noqa: E402
-from spark.core.errors import SparkError  # noqa: E402
+from platform_base.core.codes import BAD_ARGUMENT  # noqa: E402
+from platform_base.core.errors import SparkError  # noqa: E402
 from spark.layout.edit_layout import EditLayout, save, why_not_standing  # noqa: E402
 from spark.layout.show_layout import ShowLayout  # noqa: E402
 from spark.layout.kind_for import SURFACE_KINDS, surface_of  # noqa: E402
 from spark.layout.layout_edits import JoinEdit, LayoutEdits, PartEdit, SurfaceEdits, scene_join_edits  # noqa: E402
 from spark.layout.surface_kind import SurfaceRef  # noqa: E402
-from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
+from platform_base.core.outcomes import COULD_NOT_RUN  # noqa: E402
 from spark.layout.layout_codes import HOLE_TAKEN, NO_TRAIL_THROUGH, LayoutError  # noqa: E402
 from spark.layout.placement import NotHereResult  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402

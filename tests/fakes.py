@@ -13,13 +13,13 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 from spark.records import records_codes, store, tool_finder  # noqa: E402
 from spark.records.deploy_record_store import Deploys, LastDeploy  # noqa: E402
-from spark.core import outcomes  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
 from spark.build.board_engine import BuildResult  # noqa: E402
 from spark.bench.firmware_platform import FirmwarePlatform, MicroPythonPlatform  # noqa: E402
 from spark.bench import image_evidence  # noqa: E402
-from spark.core.events import Reporter  # noqa: E402
-from spark.core.outside import OutsideWorld, ProgramRunner  # noqa: E402
-from spark.core.replies import TYPED_BY, Reply  # noqa: E402
+from platform_base.core.events import Reporter  # noqa: E402
+from platform_base.core.outside import OutsideWorld, ProgramRunner  # noqa: E402
+from platform_base.core.replies import TYPED_BY, Reply  # noqa: E402
 
 #: The store the suite started with: the constants of board_grant (the grant lines) were made with it, at import (P463).
 IMPORT_HOME = os.environ["SPARK_HOME"]
@@ -479,7 +479,7 @@ class FakeRequirementsBuild:
 
     def build(self, requirements_path=None, firmware=None, simulation=None, add_diagnostics=None, report=None):
         from spark.build.requirements_build import RequirementsBuildResult
-        from spark.core.events import Event
+        from platform_base.core.events import Event
         for code in self.begun:
             report(Event.begin(code))
         if self.diagnostics:
@@ -493,8 +493,8 @@ def run_build_board(stages, args, workdir=None):
     exit code, so a test of the old `report(stages, args, workdir)` keeps its assertions."""
     import check_spine
     from spark.build.build_board import BuildBoard
-    from spark.core.cli import run_cli
-    from spark.core.outside import build_bare_outside_world
+    from platform_base.core.cli import run_cli
+    from platform_base.core.outside import build_bare_outside_world
     argv = [str(args.requirements)] if getattr(args, "requirements", None) else []
     argv += ["--keep", str(args.keep)] if getattr(args, "keep", None) else []
     argv += ["--sim-dir", str(args.sim_dir)] if getattr(args, "sim_dir", None) else []
@@ -538,7 +538,7 @@ class FakeTscircuitExport:
 
 
 class FakeReporter(Reporter):
-    """Fake Reporter (spark.core.events): keeps every event it is given in `events`, in order, and shows nothing."""
+    """Fake Reporter (platform_base.core.events): keeps every event it is given in `events`, in order, and shows nothing."""
 
     def __init__(self):
         self.events = []
@@ -564,7 +564,7 @@ class TypedReplies:
 
 
 class FakeOutsideWorld:
-    """Fake OutsideWorld (spark.core.outside): `run` answers a command as `subprocess.run` would, with the callable a test
+    """Fake OutsideWorld (platform_base.core.outside): `run` answers a command as `subprocess.run` would, with the callable a test
     gives, and keeps each command in `ran`; `find_tool` gives a Tool by its name with the callable given (a
     `FakeToolFinder(answers).find`, or test_deploy's `found`). A test that gives neither gets an AssertionError on the first call, never a program.
     `report` is its `reporter`'s, a FakeReporter of its own unless the test gives one (P507). `clock` is a FakeClock unless

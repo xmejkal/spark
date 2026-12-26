@@ -13,9 +13,9 @@ import shutil
 from pathlib import Path
 
 from spark.records import records_codes, store
-from spark.core.clock import SystemClock
-from spark.core.replies import TextFileWriter
-from spark.core.zone_time import stamp
+from platform_base.core.clock import SystemClock
+from platform_base.core.replies import TextFileWriter
+from platform_base.core.zone_time import stamp
 
 # --- MVP ---
 #: Where the record is kept, relative to the project.

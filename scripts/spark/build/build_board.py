@@ -17,12 +17,12 @@ from spark.build.kept_files import KeepAsked, keep_all, left_off, simulation_dir
 from spark.build.requirements_build import RequirementsBuildService
 from spark.build.stage_help_table import StageHelpTable
 from spark.build.stages import BUILD, BUILD_STAGES, SIMULATION, skipped_the_build
-from spark.core import outcomes
-from spark.core.operation import ASKS, COMMON_ARGUMENTS, FETCHES, READS, RUNS, WRITES, Argument, Operation
-from spark.core.outcomes import EXIT_OK, EXIT_PROBLEMS, EXIT_COULD_NOT_RUN, OK, PROBLEMS, COULD_NOT_RUN, SKIPPED, STATUS_FOR
-from spark.core.renderers import FlatJsonLine
-from spark.core.result import NextStep, OperationResult
-from spark.core.text_guards import guard_lines
+from platform_base.core import outcomes
+from platform_base.core.operation import ASKS, COMMON_ARGUMENTS, FETCHES, READS, RUNS, WRITES, Argument, Operation
+from platform_base.core.outcomes import EXIT_OK, EXIT_PROBLEMS, EXIT_COULD_NOT_RUN, OK, PROBLEMS, COULD_NOT_RUN, SKIPPED, STATUS_FOR
+from platform_base.core.renderers import FlatJsonLine
+from platform_base.core.result import NextStep, OperationResult
+from platform_base.core.text_guards import guard_lines
 from spark.design import design_codes, loader
 from spark.records import store
 from spark.records.next_steps import kept_requirements

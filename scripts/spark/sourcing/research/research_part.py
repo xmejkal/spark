@@ -11,13 +11,13 @@ import shlex
 from collections import namedtuple
 from pathlib import Path
 
-from spark.core import outcomes
-from spark.core.errors import SparkError
-from spark.core.events import Event
-from spark.core.operation import ASKS, COMMON_ARGUMENTS, FETCHES, JSON_FLAG, READS, WRITES, Argument, Operation
-from spark.core.replies import PERSON, RepliesStore, needs_reply_findings, order_open, reply_problems
-from spark.core.result import Finding, NextStep, OperationResult
-from spark.core.text_guards import guard_lines, printable
+from platform_base.core import outcomes
+from platform_base.core.errors import SparkError
+from platform_base.core.events import Event
+from platform_base.core.operation import ASKS, COMMON_ARGUMENTS, FETCHES, JSON_FLAG, READS, WRITES, Argument, Operation
+from platform_base.core.replies import PERSON, RepliesStore, needs_reply_findings, order_open, reply_problems
+from platform_base.core.result import Finding, NextStep, OperationResult
+from platform_base.core.text_guards import guard_lines, printable
 from spark.records import record_kind
 from spark.records.fact_needs import FactNeeds
 from spark.records.record_kind import _absent, _write_record

@@ -32,9 +32,9 @@ from pathlib import Path
 
 from spark.design import fab
 from spark.checks import check_codes
-from spark.core.outcomes import COULD_NOT_RUN
-from spark.core.result import Refusal
-from spark.core.text_guards import printable
+from platform_base.core.outcomes import COULD_NOT_RUN
+from platform_base.core.result import Refusal
+from platform_base.core.text_guards import printable
 
 #: Every number below comes from `data/fabrication.json` through `fab`, so the generator that
 #: draws a footprint and the check that judges it cannot hold different values. See that file's

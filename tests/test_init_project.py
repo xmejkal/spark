@@ -1140,8 +1140,8 @@ class TheInitOperationTest(unittest.TestCase):
     def test_a_program_runs_it_through_the_catalogue_runner_and_gets_the_masked_envelope(self):
         from spark import operation_catalogue
         from spark.build.project_init import InitProject
-        from spark.core.catalogue_runner import CatalogueRunner, RunPolicy
-        from spark.core.events import Reporter
+        from platform_base.core.catalogue_runner import CatalogueRunner, RunPolicy
+        from platform_base.core.events import Reporter
         root, home = a_project(), Path(tempfile.mkdtemp())
         runner = CatalogueRunner(operation_catalogue.CATALOGUE, operation_catalogue.outside_builder_for, Reporter(), RunPolicy(), "spark-test")
         with mock.patch.dict(os.environ, {"SPARK_HOME": str(home)}):

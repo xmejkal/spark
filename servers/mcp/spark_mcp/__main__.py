@@ -21,17 +21,17 @@ from mcp.server.transport_security import TransportSecuritySettings
 from starlette.responses import HTMLResponse, JSONResponse
 from starlette.routing import Route
 
-from spark_mcp.authenticator import AuthMiddleware, BearerToken
-from spark.core.text_style import is_terminal
+from platform_base.server.authenticator import AuthMiddleware, BearerToken
+from platform_base.core.text_style import is_terminal
 from spark.records import store
 from spark_mcp import spark_calls as calls
-from spark_mcp.http_settings import LOOPBACK_HOSTS, LOOPBACK_ORIGINS
+from platform_base.server.http_settings import LOOPBACK_HOSTS, LOOPBACK_ORIGINS
 from spark_mcp.names import NAMES
-from spark_mcp.online import TUNNELS, OnlineStopper
-from spark_mcp.online_job import OnlineJob, keychain_job
+from platform_base.server.online import TUNNELS, OnlineStopper
+from platform_base.server.online_job import OnlineJob, keychain_job
 from spark_mcp.start_rules import OneProject, StartSettings, online_state
-from spark_mcp.token_commands import ignored_variable_line, start_refusal
-from spark_mcp.token_store import TokenStore
+from platform_base.server.token_commands import ignored_variable_line, start_refusal
+from platform_base.server.token_store import TokenStore
 
 
 #: MCP's code for a resource that is not there (the spec's "resource not found"), not the SDK's 0 for any other error.

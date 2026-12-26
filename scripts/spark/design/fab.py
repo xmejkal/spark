@@ -25,7 +25,7 @@ import json
 import math
 from pathlib import Path
 
-from spark.core.text_guards import ValueMessageError
+from platform_base.core.text_guards import ValueMessageError
 
 FILE = Path(__file__).resolve().parents[3] / "data" / "fabrication.json"
 

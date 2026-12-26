@@ -10,8 +10,8 @@ declares `fetches`; the dry run reaches nothing.
 from collections import namedtuple
 
 from spark.breadboard.picture_makers import Decline
-from spark.core.operation import COMMON_ARGUMENTS, FETCHES, JSON_DEST, READS, WRITES, Argument
-from spark.core.outcomes import add_env, step
+from platform_base.core.operation import COMMON_ARGUMENTS, FETCHES, JSON_DEST, READS, WRITES, Argument
+from platform_base.core.outcomes import add_env, step
 from spark.records import kept_document, store
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.records.record_kind import Answer, _cannot, _parse, _problem

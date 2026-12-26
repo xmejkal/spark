@@ -8,14 +8,14 @@ asks for the check is the project's.
 import base64
 from pathlib import Path
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.records import store
 from spark.records import records_codes
 from spark.records.record_kind import Answer, _cannot, _problem
 from spark.sourcing import kept_model, record_home, sourcing_codes
 from spark.sourcing.part_operation import PartOperation
-from spark.core.result import Refusal
+from platform_base.core.result import Refusal
 
 
 #: A library record asked for its model: the sentence of a read (`record_home.LIBRARY_REFUSAL` speaks of a write).

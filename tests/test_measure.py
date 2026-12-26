@@ -38,7 +38,7 @@ class FiguresTest(unittest.TestCase):
                                                "outcome literals 0 | roles stated 1/1")
 
     def test_the_figures_read_a_folder_under_scripts_and_not_the_stand_in(self):
-        root = planted({"scripts/a.py": "X = 1\n", "scripts/spark/core/b.py": "Y = 1\n", "scripts/stand_in/c.py": "Z = 1\n"},
+        root = planted({"scripts/a.py": "X = 1\n", "scripts/platform_base/core/b.py": "Y = 1\n", "scripts/stand_in/c.py": "Z = 1\n"},
                        leaves=False)
         _, out, _ = run_main([], root)
         self.assertIn("Total: 2 modules, 2 code lines", out)
@@ -103,9 +103,9 @@ class ReadersTest(unittest.TestCase):
         self.assertEqual(measure.old_reads(tree), {"drawer.clean", "drawer.CONTROL"})
 
     def test_a_module_of_spark_s_packages_is_imported_by_its_own_name_too(self):
-        tree = ast.parse("import json\nfrom spark.sourcing import drawer\nfrom spark.core.outcomes import EXIT_OK\n"
+        tree = ast.parse("import json\nfrom spark.sourcing import drawer\nfrom platform_base.core.outcomes import EXIT_OK\n"
                          "import spark.design.needs\nfrom collections import namedtuple\n")
-        self.assertEqual(measure.imports_of(tree), {"json", "spark", "sourcing", "drawer", "outcomes",
+        self.assertEqual(measure.imports_of(tree), {"json", "spark", "platform_base", "sourcing", "drawer", "outcomes",
                                                      "EXIT_OK", "needs", "collections"})
 
 

@@ -8,13 +8,13 @@ import os
 import shlex
 from pathlib import Path
 
-from spark.core import codes, outcomes
-from spark.core.errors import CodedMessageError
-from spark.core.operation import JSON_DEST, COMMON_ARGUMENTS, READS, Argument, Operation
-from spark.core.renderers import FullEnvelope
-from spark.core.privacy import PastedLine
-from spark.core.result import Finding, OperationResult
-from spark.core.text_guards import guard_lines
+from platform_base.core import codes, outcomes
+from platform_base.core.errors import CodedMessageError
+from platform_base.core.operation import JSON_DEST, COMMON_ARGUMENTS, READS, Argument, Operation
+from platform_base.core.renderers import FullEnvelope
+from platform_base.core.privacy import PastedLine
+from platform_base.core.result import Finding, OperationResult
+from platform_base.core.text_guards import guard_lines
 from spark.records import board_records, record_kind, store
 from spark.records import spark_store
 from spark.records.answer_operation import START_FIX, START_SENTENCE

@@ -13,13 +13,13 @@ import tempfile
 from collections import namedtuple
 from pathlib import Path
 
-from spark.core import outcomes, zone_time
-from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
-from spark.core.result import Refusal
-from spark.core.text_guards import ValueMessageError, flat_line
+from platform_base.core import outcomes, zone_time
+from platform_base.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
+from platform_base.core.result import Refusal
+from platform_base.core.text_guards import ValueMessageError, flat_line
 from spark.firmware import image_builder, sim_project
-from spark.core.operation import READS, RUNS, WRITES
-from spark.core.result import NextStep
+from platform_base.core.operation import READS, RUNS, WRITES
+from platform_base.core.result import NextStep
 from spark.firmware.firmware_codes import (BOARD_NOT_STARTED, BOARD_SILENT, FIRMWARE_LINE_BAD, NEVER_READY, NO_MAIN_PY,
                                            NO_SIM_PROJECT, NO_TOKEN, RUN_INPUT_UNUSABLE, SIMULATOR_CANNOT_START,
                                            SIMULATOR_HUNG, SIMULATOR_LOST, STEP_FAILED, STEP_TIMEOUT, TOOL_MISSING,

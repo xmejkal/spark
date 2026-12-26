@@ -12,11 +12,11 @@ from spark.bench import bench_privacy
 from spark.bench import board_codes
 from spark.bench import board_grant
 from spark.records import store
-from spark.core import outcomes
-from spark.core.operation import WRITES, Argument, Operation
-from spark.core.privacy import PastedLine
-from spark.core.result import Finding, OperationResult
-from spark.core.text_guards import guard_lines, printable
+from platform_base.core import outcomes
+from platform_base.core.operation import WRITES, Argument, Operation
+from platform_base.core.privacy import PastedLine
+from platform_base.core.result import Finding, OperationResult
+from platform_base.core.text_guards import guard_lines, printable
 
 # --- MVP ---
 SCRIPT = "grant.py"

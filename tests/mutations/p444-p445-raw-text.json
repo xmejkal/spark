@@ -68,7 +68,7 @@
  {
   "file": "tools/measure.py",
   "name": "V1 lets any file hand a bare template on",
-  "find": "handing_on = source.file.endswith(\"spark/core/text_guards.py\")",
+  "find": "handing_on = source.file.endswith(\"platform_base/core/text_guards.py\")",
   "replace": "handing_on = True"
  },
  {

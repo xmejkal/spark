@@ -35,7 +35,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 sys.path.insert(0, str(ROOT / "tools"))
 from spark_mcp import venv  # noqa: E402
-from spark.core.outcomes import COULD_NOT_RUN, EXIT_COULD_NOT_RUN, EXIT_OK, EXIT_PROBLEMS  # noqa: E402
+from platform_base.core.outcomes import COULD_NOT_RUN, EXIT_COULD_NOT_RUN, EXIT_OK, EXIT_PROBLEMS  # noqa: E402
 from spark.flow.flow_codes import PHASES  # noqa: E402
 from spark.records import store  # noqa: E402
 from now import stamp_now  # noqa: E402

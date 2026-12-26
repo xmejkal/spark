@@ -10,7 +10,7 @@ from pathlib import Path
 
 from spark.breadboard import sheet
 from spark.build.build_record import BuildRecordStore
-from spark.core.result import step_dicts
+from platform_base.core.result import step_dicts
 from spark.design import built_circuit, entry_origin, needs, to_get
 from spark.firmware import firmware_codes
 from spark.firmware.free_path import check_step
@@ -24,9 +24,9 @@ from spark.records.next_steps import REQUIREMENTS_FILE, layout_step
 from spark.layout.layout_edits import LayoutRecordError, read_layout_edits
 from spark.records.brief import NAME_KEY, Brief
 from spark.flow.phase_readers import MARKS, counted, is_built, read_requirements, set_aside
-from spark.core.errors import CodedMessageError
-from spark.core.replies import REPLIES_FILE, RepliesStore
-from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
+from platform_base.core.errors import CodedMessageError
+from platform_base.core.replies import REPLIES_FILE, RepliesStore
+from platform_base.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
 
 # --- MVP ---
 #: What reading the wiring sheet can raise: its own refusals, and a circuit.json that is no JSON, holds a value of the

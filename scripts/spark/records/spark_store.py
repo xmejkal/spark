@@ -1,11 +1,11 @@
 """
-Spark's store as the copied memory module reaches it (`spark.base.memory.store`): the feedback notes and the one mask
+Spark's store as the copied memory module reaches it (`platform_base.memory.store`): the feedback notes and the one mask
 of the paths of a run on a project (P1237, C4), which every Operation that names a project gives as its
 `privacy_for`. The bench gives it its account tokens and its pasted places (`bench.bench_privacy`).
 """
 
-from spark.base.memory.store import PROJECTS_FILE, MemoryStore
-from spark.core import spark_version
+from platform_base.memory.store import PROJECTS_FILE, MemoryStore
+from platform_base.core import spark_version
 from spark.records import records_codes, store
 from spark.records.spark_app import ROOT
 

@@ -13,7 +13,7 @@ import os
 from pathlib import Path
 
 from spark.build.spark_section import SparkSection
-from spark.core.privacy import PastedLine
+from platform_base.core.privacy import PastedLine
 from spark.records import store
 
 #: The markers in a person's AGENTS.md are a contract: an old section is found by these, whatever its first line says.

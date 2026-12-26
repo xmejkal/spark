@@ -15,7 +15,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.build.build_board import stage_words  # noqa: E402
 from spark.build.stages import Stage  # noqa: E402
-from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS, SKIPPED  # noqa: E402
+from platform_base.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS, SKIPPED  # noqa: E402
 
 FALLBACK = {"fix_on_page": "In Claude Code, Claude reads you what stopped it and what to do."}
 CHAT_WORDS = ("/spark:", ".py", " --", "Ask Claude", "in the chat", "available:")

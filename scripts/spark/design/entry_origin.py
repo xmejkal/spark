@@ -13,8 +13,8 @@ import json
 from pathlib import Path
 
 from spark.build.build_record import STAGE_IN_THE_WAY, PreviousVersionFiles, StageTakenError
-from spark.core.errors import SparkError
-from spark.core.replies import RepliesStore, Reply
+from platform_base.core.errors import SparkError
+from platform_base.core.replies import RepliesStore, Reply
 from spark.design import design_codes
 from spark.records import store
 

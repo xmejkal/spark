@@ -6,8 +6,8 @@ function here.
 
 from spark.checks import check_codes
 from spark.checks.build_check import PROBLEM
-from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
-from spark.core.result import Finding
+from platform_base.core.outcomes import COULD_NOT_RUN, PROBLEMS
+from platform_base.core.result import Finding
 
 
 # --- MVP ---

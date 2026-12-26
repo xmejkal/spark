@@ -2,12 +2,12 @@
 The feedback Operations on the core by the `op` each prints, for the frontends (P2135): `add-feedback` (`feedback.py add`),
 `list-feedback` (`feedback.py list`), `take-feedback` (`feedback.py take`), `close-feedback` (`feedback.py close`) and
 `answer-feedback` (`feedback.py answer`). They are platform-base's, in the copy
-`spark.base.memory.feedback`, bound here to spark's store and its checkout. A note keeps spark's version and commit under
+`platform_base.memory.feedback`, bound here to spark's store and its checkout. A note keeps spark's version and commit under
 `spark`, as spark kept them before, so an older spark reads the new notes. The table is a module, because the area's
 `__init__` imports nothing.
 """
 
-from spark.base.memory import feedback
+from platform_base.memory import feedback
 from spark.records.spark_app import ROOT
 from spark.records.spark_store import SPARK_STORE
 

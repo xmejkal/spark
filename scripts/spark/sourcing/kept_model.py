@@ -11,7 +11,7 @@ import json
 import math
 import struct
 
-from spark.core.result import Refusal
+from platform_base.core.result import Refusal
 from spark.records import kept_document, store
 from spark.sourcing import sourcing_codes
 

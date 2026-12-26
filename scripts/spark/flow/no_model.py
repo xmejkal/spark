@@ -4,7 +4,7 @@ flow's rule that says why a simulation was skipped (P999): the skipped code's ow
 
 from spark.build import build_codes
 from spark.build.stages import SIMULATION
-from spark.core.outcomes import OK, SKIPPED
+from platform_base.core.outcomes import OK, SKIPPED
 from spark.flow import flow_codes
 
 #: The codes of a simulation stage whose build counts as done (the PO, 2026-11-21): Wokwi has no model of the board.

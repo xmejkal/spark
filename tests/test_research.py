@@ -21,11 +21,11 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import research  # noqa: E402
 from fakes import FakeOutsideWorld, Stream  # noqa: E402
-from spark.core.cli import run_operation  # noqa: E402
-from spark.core.renderers import JsonEnvelope  # noqa: E402
-from spark.core.events import TerminalReporter  # noqa: E402
-from spark.core.operation import ASKS  # noqa: E402
-from spark.core.replies import (CHOICE, EITHER, DeferringReplyStrategy, GivenReplyStrategy, Question, Reply, RepliesStore, Terminal,  # noqa: E402
+from platform_base.core.cli import run_operation  # noqa: E402
+from platform_base.core.renderers import JsonEnvelope  # noqa: E402
+from platform_base.core.events import TerminalReporter  # noqa: E402
+from platform_base.core.operation import ASKS  # noqa: E402
+from platform_base.core.replies import (CHOICE, EITHER, DeferringReplyStrategy, GivenReplyStrategy, Question, Reply, RepliesStore, Terminal,  # noqa: E402
                                 TerminalReplyStrategy)
 from spark.records.fact_needs import FactNeed, FactNeeds  # noqa: E402
 from spark.records.store import StoreError  # noqa: E402

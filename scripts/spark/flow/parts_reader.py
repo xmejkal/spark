@@ -8,7 +8,7 @@ from spark.flow.phase_readers import (Offer, PartsNeed, PhaseReader, counted, ma
 from spark.flow.pick_notes import (candidate_label, held_words, is_plausible, own_part_of, part_words, pick_id_of, pick_notes,
                                     to_get_says)
 from spark.records import store
-from spark.core.outcomes import OK, PROBLEMS
+from platform_base.core.outcomes import OK, PROBLEMS
 
 # --- MVP ---
 #: The parts phase offers at most this many picks per need (P976, the PO, 2026-11-21: "so many unrelated things").

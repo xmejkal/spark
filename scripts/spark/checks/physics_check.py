@@ -39,9 +39,9 @@ from spark.checks import check_codes
 from spark.checks import rules_check
 # PACKAGE_POWER_W and PROBLEM are build_check's: one table of chip resistor ratings, one severity word (P783)
 from spark.checks.build_check import package_of, PACKAGE_POWER_W, PROBLEM
-from spark.core.outcomes import COULD_NOT_RUN, status_of
-from spark.core.result import Refusal
-from spark.core.text_guards import printable
+from platform_base.core.outcomes import COULD_NOT_RUN, status_of
+from platform_base.core.result import Refusal
+from platform_base.core.text_guards import printable
 from spark.checks.physics_board import Board
 
 # `package_of` (`res0603` -> `0603`) is build_check's one copy: a table keyed on the bare size matched nothing (A7).

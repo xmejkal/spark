@@ -21,8 +21,8 @@ import hashlib
 import json
 from pathlib import Path, PurePosixPath
 
-from spark.core import outcomes
-from spark.core.result import Finding, Headline, OperationResult
+from platform_base.core import outcomes
+from platform_base.core.result import Finding, Headline, OperationResult
 from spark.records import store
 from spark.records.folder_walk import MISSING, files_under
 

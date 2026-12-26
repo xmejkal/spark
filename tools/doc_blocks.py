@@ -47,7 +47,7 @@ def block_operations():
 
 
 def _operation_help(operation):
-    from spark.core.operation_help_table import OperationHelpTable
+    from platform_base.core.operation_help_table import OperationHelpTable
     return OperationHelpTable.render(operation)
 
 

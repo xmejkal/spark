@@ -75,19 +75,19 @@ class ArchitectureRules(unittest.TestCase):
 
     def test_u1_every_module_that_calls_itself_a_leaf_is_one_of_the_leaves(self):
         # P802: idea_codes said "A leaf:" and U1 never checked it, because LEAVES did not list it
-        said = {path.stem for path in (ROOT / "scripts" / "spark").rglob("*.py")
+        said = {path.stem for path in (ROOT / "scripts").rglob("*.py")
                 if re.search(r"(?i)\ba leaf\b", ast.get_docstring(ast.parse(path.read_text())) or "")}
         self.assertIn("idea_codes", said)
         self.assertEqual(sorted(said - set(measure.LEAVES)), [])
 
     def test_u1_the_spark_and_core_packages_import_nothing_so_a_leaf_of_the_core_imports_alone(self):
-        # P853: importing spark.core.codes runs spark/__init__.py and spark/core/__init__.py first
-        for init in ("scripts/spark/__init__.py", "scripts/spark/core/__init__.py"):
+        # P853: importing platform_base.core.codes runs spark/__init__.py and platform_base/core/__init__.py first
+        for init in ("scripts/spark/__init__.py", "scripts/platform_base/core/__init__.py"):
             tree = ast.parse((ROOT / init).read_text())
             self.assertEqual([node.lineno for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom))], [], init)
 
     def test_u1_the_leaves_that_leaves_import_form_no_cycle(self):
-        # P853: a leaf may import a leaf of spark.core, so two that import each other could not be imported
+        # P853: a leaf may import a leaf of platform_base.core, so two that import each other could not be imported
         paths = {path.stem: path for path in (ROOT / "scripts").rglob("*.py") if path.stem in measure.LEAVES}
         imports = {stem: measure.imports_of(ast.parse(path.read_text())) & set(paths) - {stem} for stem, path in paths.items()}
         self.assertIn("codes", imports["idea_codes"])
@@ -175,15 +175,15 @@ class PlantedBreachesTest(unittest.TestCase):
 
     def test_a_copied_file_is_not_judged_and_the_same_breach_in_a_file_of_spark_is(self):
         source = "class Gone(Exception):\n    \"\"\"Error: x.\"\"\"\n"
-        root = planted({"scripts/spark/core/copied.py": source, "scripts/spark/design/own.py": source,
-                        "tools/platform_copy.json": '{"files": {"scripts/spark/core/copied.py": "sha"}}'})
+        root = planted({"scripts/platform_base/core/copied.py": source, "scripts/spark/design/own.py": source,
+                        "tools/platform_copy.json": '{"files": {"scripts/platform_base/core/copied.py": "sha"}}'})
         self.assertEqual({key.split(":")[1] for key in measure.breaches(root)}, {"scripts/spark/design/own.py"})
 
     def test_u5_the_server_reaches_into_no_area_and_no_script(self):
         root = planted({
             "scripts/parts.py": "", "scripts/spark/records/store.py": "",
             "servers/mcp/spark_mcp/thin.py": (
-                "import json\nfrom spark import operation_catalogue\nfrom spark.core import cli\nfrom spark.core.result import Finding\n"
+                "import json\nfrom spark import operation_catalogue\nfrom platform_base.core import cli\nfrom platform_base.core.result import Finding\n"
                 "from spark.records import store\nfrom spark.records.spark_app import TABLE\nfrom spark_mcp import tools\n"),
             "servers/mcp/spark_mcp/fat.py": (
                 "import parts\nimport spark.design.needs\nfrom spark import bench\nfrom spark.flow.page_words import label_of, other\n"
@@ -232,8 +232,8 @@ class PlantedBreachesTest(unittest.TestCase):
 
     def test_x2_output_in_spark_outside_a_renderer_the_terminal_adapter_and_run_cli(self):
         root = planted({
-            "scripts/spark/core/cli.py": "import sys\n\n\ndef run_cli():\n    print(sys.stderr)\n\n\ndef other():\n    def run_cli():\n        print(1)\n",
-            "scripts/spark/core/out.py": (
+            "scripts/platform_base/core/cli.py": "import sys\n\n\ndef run_cli():\n    print(sys.stderr)\n\n\ndef other():\n    def run_cli():\n        print(1)\n",
+            "scripts/platform_base/core/out.py": (
                 "import sys\nimport sys as system\n\n\ndef main():\n    pass\n\n\ndef run_cli():\n    print(sys.stderr)\n\n\n"
                 'class Service:\n    """Service: runs."""\n\n    def run_cli(self):\n        print(2)\n\n\n'
                 "def run():\n    print(\"x\")\n    answer = input()\n"
@@ -243,12 +243,12 @@ class PlantedBreachesTest(unittest.TestCase):
                 'class Terminal:\n    """Adapter: the tty."""\n\n    def ask(self):\n        return input()\n'),
             "scripts/other.py": "def run():\n    print(\"x\")\n"})
         self.assertEqual(measure.breaches(root), {
-            "X2:scripts/spark/core/cli.py:print": 1,  # the nested run_cli; the top-level one in cli.py is X2's named function
-            "X2:scripts/spark/core/out.py:input": 1, "X2:scripts/spark/core/out.py:main": 1, "X2:scripts/spark/core/out.py:print": 3,
-            "X2:scripts/spark/core/out.py:sys.stderr": 2,
-            "X2:scripts/spark/core/out.py:readline": 1, "X2:scripts/spark/core/out.py:sys.exit": 1,
-            "X2:scripts/spark/core/out.py:sys.stdin": 1, "X2:scripts/spark/core/out.py:sys.stdout": 1,
-            "X2:scripts/spark/core/out.py:SystemExit": 1})
+            "X2:scripts/platform_base/core/cli.py:print": 1,  # the nested run_cli; the top-level one in cli.py is X2's named function
+            "X2:scripts/platform_base/core/out.py:input": 1, "X2:scripts/platform_base/core/out.py:main": 1, "X2:scripts/platform_base/core/out.py:print": 3,
+            "X2:scripts/platform_base/core/out.py:sys.stderr": 2,
+            "X2:scripts/platform_base/core/out.py:readline": 1, "X2:scripts/platform_base/core/out.py:sys.exit": 1,
+            "X2:scripts/platform_base/core/out.py:sys.stdin": 1, "X2:scripts/platform_base/core/out.py:sys.stdout": 1,
+            "X2:scripts/platform_base/core/out.py:SystemExit": 1})
 
     def test_x2_every_route_to_print_read_or_exit_by_what_its_name_stands_for(self):
         # P459: the routes the plain names miss, each counted under the name it resolves to
@@ -285,15 +285,15 @@ class PlantedBreachesTest(unittest.TestCase):
     def test_u1_a_leaf_may_import_leaves_of_the_core_and_nothing_else_of_spark(self):
         # P853 (council D1, refined): a leaf of another package runs that package's __init__, which may import anything
         root = planted({
-            "scripts/idea_codes.py": "from spark.core.codes import Code\nfrom spark.core import codes, outcomes\nimport spark.core.text_guards\n",
+            "scripts/idea_codes.py": "from platform_base.core.codes import Code\nfrom platform_base.core import codes, outcomes\nimport platform_base.core.text_guards\n",
             "scripts/flow_codes.py": "from spark.idea import idea_codes\n",
             "scripts/sourcing_codes.py": "from spark.idea.idea_codes import NEED_UNKNOWN\n",
             "scripts/records_codes.py": "import spark.idea\n",
-            "scripts/check_codes.py": "from spark.core import codes, cli\n",
-            "scripts/design_codes.py": "from spark.core.privacy import Privacy\n"})
+            "scripts/check_codes.py": "from platform_base.core import codes, cli\n",
+            "scripts/design_codes.py": "from platform_base.core.privacy import Privacy\n"})
         self.assertEqual(measure.breaches(root), {
-            "U1:scripts/check_codes.py:imports-codes": 1, "U1:scripts/check_codes.py:imports-spark": 1,
-            "U1:scripts/design_codes.py:imports-spark": 1,
+            "U1:scripts/check_codes.py:imports-codes": 1, "U1:scripts/check_codes.py:imports-platform_base": 1,
+            "U1:scripts/design_codes.py:imports-platform_base": 1,
             "U1:scripts/flow_codes.py:imports-idea_codes": 1, "U1:scripts/flow_codes.py:imports-spark": 1,
             "U1:scripts/records_codes.py:imports-spark": 1,
             "U1:scripts/sourcing_codes.py:imports-idea_codes": 1, "U1:scripts/sourcing_codes.py:imports-spark": 1})
@@ -311,15 +311,15 @@ class PlantedBreachesTest(unittest.TestCase):
 
     def test_u4_a_library_module_imports_no_module_that_defines_an_operation(self):
         root = planted({
-            "scripts/spark/core/operation.py": 'class Operation:\n    """Role: x."""\n',
-            "scripts/spark/a/base_op.py": 'from spark.core.operation import Operation\n\n\nclass Base(Operation):\n    """Role: x."""\n',
+            "scripts/platform_base/core/operation.py": 'class Operation:\n    """Role: x."""\n',
+            "scripts/spark/a/base_op.py": 'from platform_base.core.operation import Operation\n\n\nclass Base(Operation):\n    """Role: x."""\n',
             "scripts/spark/a/do_it.py": 'from spark.a.base_op import Base\n\n\nclass DoIt(Base):\n    """Role: x."""\n',
             "scripts/spark/a/helper.py": "from spark.a import do_it\n",
             "scripts/spark/a/lazy.py": "def f():\n    from spark.a.do_it import DoIt\n    return DoIt\n",
-            "scripts/spark/a/uses_core.py": "from spark.core.operation import Argument\n",
+            "scripts/spark/a/uses_core.py": "from platform_base.core.operation import Argument\n",
             "scripts/spark/a/other_op.py": 'from spark.a import do_it\nfrom spark.a.base_op import Base\n\n\nclass Other(Base):\n    """Role: x."""\n',
             "scripts/spark/a/a_operations.py": "from spark.a import do_it\n", "scripts/spark/a/__init__.py": "from spark.a import do_it\n",
-            "scripts/spark/core/catalogue_runner.py": "from spark.a import do_it\n",
+            "scripts/platform_base/core/catalogue_runner.py": "from spark.a import do_it\n",
             "scripts/spark/operation_catalogue.py": "from spark.a import do_it\n",
             "scripts/cli.py": "from spark.a import do_it\n"})
         found = {k: v for k, v in measure.breaches(root).items() if k.startswith("U4:")}
@@ -353,8 +353,8 @@ class PlantedBreachesTest(unittest.TestCase):
 
     def test_v1_only_text_guards_may_hand_a_bare_template_on(self):
         helper = 'def flat_line(template, *values):\n    return ValueMessageError(template, *values)\n'
-        root = planted({"scripts/spark/core/text_guards.py": 'class ValueMessageError(Exception):\n    """Error: x."""\n\n\n' + helper,
-                        "scripts/other.py": 'from spark.core.text_guards import ValueMessageError\n\n\n' + helper}, leaves=False)
+        root = planted({"scripts/platform_base/core/text_guards.py": 'class ValueMessageError(Exception):\n    """Error: x."""\n\n\n' + helper,
+                        "scripts/other.py": 'from platform_base.core.text_guards import ValueMessageError\n\n\n' + helper}, leaves=False)
         self.assertEqual({key: each for key, each in measure.breaches(root).items() if key.startswith("V1")},
                          {"V1:scripts/other.py:ValueMessageError": 1})
 
@@ -422,8 +422,8 @@ class EveryScriptHandsItsTableToTheCoreTest(unittest.TestCase):
         import tempfile
         scripts = Path(tempfile.mkdtemp())
         (scripts / "good.py").write_text("from spark.records.spark_app import HelpText\n\n\ndef main():\n    return HelpText('good.py')\n")
-        (scripts / "keyword.py").write_text("from spark.core.cli import HelpText\n\n\ndef main():\n    return HelpText('k.py', table=1)\n")
-        (scripts / "core.py").write_text("from spark.core.cli import HelpText\n\n\ndef main():\n    return HelpText('core.py')\n")
+        (scripts / "keyword.py").write_text("from platform_base.core.cli import HelpText\n\n\ndef main():\n    return HelpText('k.py', table=1)\n")
+        (scripts / "core.py").write_text("from platform_base.core.cli import HelpText\n\n\ndef main():\n    return HelpText('core.py')\n")
         (scripts / "none.py").write_text("def main():\n    return 0\n")
         self.assertEqual(self.without_table(scripts), ["core.py", "none.py"])
 
@@ -561,7 +561,7 @@ class TheChecksAreaTest(unittest.TestCase):
 
     def test_the_operations_table_maps_each_op_to_its_operation_class(self):
         # P804: check_all as the Operation `check-design`; the table is a module, because the area's __init__ imports nothing
-        code = ("from spark.core.operation import Operation; from spark.checks import checks_operations as c; "
+        code = ("from platform_base.core.operation import Operation; from spark.checks import checks_operations as c; "
                 "print(sorted(c.OPERATIONS)); print([op for op, cls in c.OPERATIONS.items() if cls.name != op or not issubclass(cls, Operation)])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
         self.assertEqual(run.stdout.split("\n")[:2], ["['check-bom', 'check-design', 'check-footprints', 'check-physics', 'check-vendor-pins', 'compare-design']", "[]"], run.stderr)
@@ -613,7 +613,7 @@ class TheDesignAreaTest(unittest.TestCase):
 
     def test_the_operations_table_maps_each_op_to_its_operation_class(self):
         # P707 (N19): the table is a module, because the area's __init__ imports nothing; a frontend reads it as bench.OPERATIONS
-        code = ("from spark.core.operation import Operation; from spark.design import design_operations as d; "
+        code = ("from platform_base.core.operation import Operation; from spark.design import design_operations as d; "
                 "print(sorted(d.OPERATIONS)); print([op for op, cls in d.OPERATIONS.items() if cls.name != op or not issubclass(cls, Operation)])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
         self.assertEqual(run.stdout.split("\n")[:2], ["['assign-pins', 'audit', 'emit-board', 'emit-footprint', 'list-boards', 'match', 'need', 'needs', 'needs-set', 'offer', 'pick', 'requirements', 'shopping-list', 'tally']", "[]"], run.stderr)
@@ -656,7 +656,7 @@ class TheBuildAreaTest(unittest.TestCase):
 
     def test_the_operations_table_maps_each_op_to_its_operation_class(self):
         # P804: the build as the Operation `build-board`; the table is a module, because the area's __init__ imports nothing
-        code = ("from spark.core.operation import Operation; from spark.build import build_operations as b; "
+        code = ("from platform_base.core.operation import Operation; from spark.build import build_operations as b; "
                 "print(sorted(b.OPERATIONS)); print([op for op, cls in b.OPERATIONS.items() if cls.name != op or not issubclass(cls, Operation)])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
         self.assertEqual(run.stdout.split("\n")[:2], ["['build-board', 'init-project']", "[]"], run.stderr)
@@ -712,9 +712,7 @@ class TheRecordsAreaTest(unittest.TestCase):
     def test_onboard_parts_imports_only_records_and_core(self):
         # P708: `onboard_parts` imported `sheet`, `loader` and `sim_project` from above; that half is the build's now
         tree = ast.parse((self.RECORDS / "onboard_parts.py").read_text())
-        found = {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module.startswith("spark")}
-        self.assertTrue(found)
-        self.assertEqual([name for name in sorted(found) if name.split(".")[1] not in ("records", "core")], [])
+        self.assertEqual(spark_areas_imported(tree), {"records"})
         self.assertEqual([alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names
                           if alias.name.startswith("spark")], [])
 
@@ -784,7 +782,7 @@ class TheSourcingAreaTest(unittest.TestCase):
         each_module_imports_alone(self, "sourcing")
     def test_the_operations_table_maps_each_op_to_its_operation_class(self):
         # P726 PR 2: the table is a module, as design's; each class is named by the op it prints, its flag first
-        code = ("from spark.core.operation import Operation; from spark.sourcing import sourcing_operations as s; "
+        code = ("from platform_base.core.operation import Operation; from spark.sourcing import sourcing_operations as s; "
                 "print(sorted(s.OPERATIONS)); print([op for op, cls in s.OPERATIONS.items() if cls.name != op or not issubclass(cls, Operation)])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
         self.assertEqual(run.stdout.split("\n")[:2], ["['catalog', 'drawer', 'drawer-import', 'drawer-set', 'fact-set', 'features-set', 'fetch', 'find-documents', 'find-passages', 'function-set', 'index-passages', 'keep', 'keep-picture', 'kept', "
@@ -817,8 +815,10 @@ class TheIdeaAreaTest(unittest.TestCase):
 
 def spark_areas_imported(tree):
     """P1378: the `X` of every `spark.X...` import in the tree, in each form: `from spark.X.m import`, `from spark.X
-    import`, `import spark.X.m` and `from spark import X`. (`measure.imports_of` misses the first and the third.)"""
-    found = set()
+    import`, `import spark.X.m` and `from spark import X`. (`measure.imports_of` misses the first and the third.) An import of
+    the platform's library outside its core, which every area may use, is there as `platform_base.X`."""
+    dotted = [name for names in imported_modules(tree) for name in names if name.startswith("platform_base.")]
+    found = {".".join(name.split(".")[:2]) for name in dotted} - {"platform_base.core"}
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             found |= {alias.name.split(".")[1] for alias in node.names if alias.name.startswith("spark.")}
@@ -841,20 +841,20 @@ def imports_of_the_top(tree, top):
 
 class TheLayoutAreaTest(unittest.TestCase):
     """P1378: the layout area's modules live in `scripts/spark/layout/`, its `__init__.py` imports nothing, each module
-    imports alone, and its library imports `spark.core` and itself only: the kinds of board import it, never the other
+    imports alone, and its library imports `platform_base.core` and itself only: the kinds of board import it, never the other
     way. P1237: the top (its Operations, their table and `kind_for`) imports the kinds, and nothing but the catalogue
     imports the top (design.md's import direction)."""
     LAYOUT = ROOT / "scripts" / "spark" / "layout"
-    #: The library, which imports spark.core and the layout only, and no module of the top; `layout_edits` came in L3.
+    #: The library, which imports platform_base.core and the layout only, and no module of the top; `layout_edits` came in L3.
     LIBRARY = ["surface_record", "connected", "footprint", "grid_search", "hole_runs", "joins", "json_scene", "label_placer", "layout_codes", "layout_edits", "move_preview", "placement", "surface", "surface_kind"]
     #: The top: the Operations, their table and kind_for, which import the kinds (design.md's import direction);
     #: `edit_layout` came in L3.
     TOP = ["add_surface", "edit_layout", "kind_for", "layout_operations", "scene_fingerprint", "show_layout", "undo_redo"]
     MODULES = sorted(LIBRARY + TOP)
     #: What each top module may import, by package under spark. A kind joins kind_for's before kind_for imports it.
-    TOP_IMPORTS = {"kind_for": {"core", "layout", "breadboard", "perfboard"}, "show_layout": {"core", "layout", "records"},
-                   "layout_operations": {"layout"}, "scene_fingerprint": {"layout", "records"}, "edit_layout": {"core", "layout", "records"},
-                   "add_surface": {"core", "layout", "records", "sourcing"}, "undo_redo": {"core", "layout", "records"}}
+    TOP_IMPORTS = {"kind_for": {"layout", "breadboard", "perfboard"}, "show_layout": {"layout", "records"},
+                   "layout_operations": {"layout"}, "scene_fingerprint": {"layout", "records"}, "edit_layout": {"layout", "records"},
+                   "add_surface": {"layout", "records", "sourcing"}, "undo_redo": {"layout", "records"}}
 
     def test_the_area_holds_its_modules_and_scripts_holds_no_copy(self):
         modules = sorted(path.stem for path in self.LAYOUT.glob("*.py") if path.name != "__init__.py")
@@ -872,7 +872,7 @@ class TheLayoutAreaTest(unittest.TestCase):
         for module in ["__init__"] + self.LIBRARY:
             with self.subTest(module=module):
                 tree = ast.parse((self.LAYOUT / (module + ".py")).read_text())
-                self.assertEqual(spark_areas_imported(tree) - {"core", "layout"}, set())
+                self.assertEqual(spark_areas_imported(tree) - {"layout"}, set())
                 self.assertEqual(imports_of_the_top(tree, self.TOP), [])
 
     def test_no_module_outside_the_top_imports_it(self):
@@ -910,7 +910,7 @@ class TheLayoutAreaTest(unittest.TestCase):
 
 class ThePerfboardAreaTest(unittest.TestCase):
     """P1500: the perfboard's modules live in `scripts/spark/perfboard/`, its `__init__.py` imports nothing, each module
-    imports alone, and it imports `spark.core`, the layout's library (never its top), the breadboard's modules and sourcing.
+    imports alone, and it imports `platform_base.core`, the layout's library (never its top), the breadboard's modules and sourcing.
     The breadboard modules it imports are, with P1359 S2: `drawing` (`drawn_part`, `placed_part`, `refuse_unknown_pins`, the
     codes), `part_footprint` (`BreadboardFootprints`), `spacing` (`BodyBox`), `breadboard_codes` (`BODY_OFF_BOUNDS`), `drawing_match`
     (`DrawnNets`, `contacts_of`, P1501),
@@ -935,7 +935,7 @@ class ThePerfboardAreaTest(unittest.TestCase):
 
     def test_the_trail_router_imports_only_the_core_the_layout_library_and_the_area_s_trail_search(self):
         tree = ast.parse((self.PERFBOARD / "trail_router.py").read_text())
-        self.assertEqual(spark_areas_imported(tree) - {"core", "layout", "perfboard"}, set())
+        self.assertEqual(spark_areas_imported(tree) - {"layout", "perfboard"}, set())
         own = {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("spark.perfboard")}
         self.assertEqual(own, {"spark.perfboard.trail_search"})
 
@@ -946,7 +946,7 @@ class ThePerfboardAreaTest(unittest.TestCase):
         for module in self.MODULES:
             with self.subTest(module=module):
                 tree = ast.parse((self.PERFBOARD / (module + ".py")).read_text())
-                self.assertEqual(spark_areas_imported(tree) - {"core", "layout", "breadboard", "sourcing", "perfboard"}, set())
+                self.assertEqual(spark_areas_imported(tree) - {"layout", "breadboard", "sourcing", "perfboard"}, set())
                 self.assertEqual(imports_of_the_top(tree, TheLayoutAreaTest.TOP), [])
 
     def test_only_the_layout_s_kind_for_imports_it_and_the_breadboard_never_does(self):
@@ -957,14 +957,15 @@ class ThePerfboardAreaTest(unittest.TestCase):
 
 
 class TheCoreImportsNoAreaTest(unittest.TestCase):
-    """P1035 review (the lens, S1): the core is what every area shares, so no module of `scripts/spark/core/` imports an
+    """P1035 review (the lens, S1): the core is what every area shares, so no module of `scripts/platform_base/core/` imports an
     area. The follow-up is a Strategy of the core that the flow fills in, never the flow imported by the core."""
 
     def test_no_core_module_imports_an_area(self):
         spark = ROOT / "scripts" / "spark"
-        areas = {folder.name for folder in spark.iterdir() if (folder / "__init__.py").is_file()} - {"core"}
+        areas = {folder.name for folder in spark.iterdir() if (folder / "__init__.py").is_file()}
         self.assertTrue({"flow", "bench", "records"} <= areas, areas)
-        found = {path.name: sorted((spark_areas_imported(ast.parse(path.read_text())) | measure.imports_of(ast.parse(path.read_text()))) & areas) for path in sorted((spark / "core").glob("*.py"))}
+        found = {path.name: sorted((spark_areas_imported(ast.parse(path.read_text())) | measure.imports_of(ast.parse(path.read_text()))) & areas) for path in sorted((ROOT / "scripts" / "platform_base" / "core").glob("*.py"))}
+        self.assertIn("cli.py", found)
         self.assertEqual({name: names for name, names in found.items() if names}, {})
 
 
@@ -973,7 +974,7 @@ class TheShellLineIsALeafTest(unittest.TestCase):
     interface asks it with no import of spark: a stricter rule than U1's, which lets a leaf import a leaf of the core."""
 
     def test_shell_line_imports_only_the_standard_library(self):
-        tree = ast.parse((ROOT / "scripts" / "spark" / "core" / "shell_line.py").read_text())
+        tree = ast.parse((ROOT / "scripts" / "platform_base" / "core" / "shell_line.py").read_text())
         self.assertIn("shell_line", measure.LEAVES)
         self.assertEqual(sorted(name for name in measure.imports_of(tree) if name not in sys.stdlib_module_names), [])
 
@@ -1011,7 +1012,7 @@ class TheFlowAreaTest(unittest.TestCase):
         each_module_imports_alone(self, "flow")
 
     def test_the_operations_table_maps_each_op_to_its_operation_class(self):
-        code = ("from spark.core.operation import Operation; from spark.flow import flow_operations as f; "
+        code = ("from platform_base.core.operation import Operation; from spark.flow import flow_operations as f; "
                 "print(sorted(f.OPERATIONS)); print([op for op, cls in f.OPERATIONS.items() if cls.name != op or not issubclass(cls, Operation)])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
         self.assertEqual(run.stdout.split("\n")[:2], ["['list-projects', 'run-request', 'show-flow', 'write-flow-page']", "[]"], run.stderr)

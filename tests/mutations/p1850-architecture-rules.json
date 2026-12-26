@@ -20,7 +20,7 @@
  {
   "file": "tools/measure.py",
   "name": "P1850 U4: the runner counts as a library (same test, the planted catalogue_runner)",
-  "find": "(\"scripts/spark/operation_catalogue.py\", \"scripts/spark/core/catalogue_runner.py\")",
+  "find": "(\"scripts/spark/operation_catalogue.py\", \"scripts/platform_base/core/catalogue_runner.py\")",
   "replace": "(\"scripts/spark/operation_catalogue.py\",)"
  }
 ]

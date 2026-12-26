@@ -22,8 +22,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import breadboard_codes  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
-from spark.core.codes import Code  # noqa: E402
-from spark.core.result import Refusal  # noqa: E402
+from platform_base.core.codes import Code  # noqa: E402
+from platform_base.core.result import Refusal  # noqa: E402
 from spark.design import built_circuit  # noqa: E402
 from spark.design import design_codes  # noqa: E402
 

@@ -22,10 +22,10 @@ from spark.bench import look_at_board  # noqa: E402
 from spark.bench.board_look import Port  # noqa: E402
 from spark.records import store  # noqa: E402
 from suite_runs import needs_littlefs  # noqa: E402
-from spark.core.events import Event  # noqa: E402
-from spark.core.operation import ASKS  # noqa: E402
-from spark.core.errors import SparkError  # noqa: E402
-from spark.core.replies import PERSON, YES_NO, Question, Reply, reply_strategy_for  # noqa: E402
+from platform_base.core.events import Event  # noqa: E402
+from platform_base.core.operation import ASKS  # noqa: E402
+from platform_base.core.errors import SparkError  # noqa: E402
+from platform_base.core.replies import PERSON, YES_NO, Question, Reply, reply_strategy_for  # noqa: E402
 from fakes import FakeOutsideWorld, FakeReporter, Stream, TypedReplies, pin_time_zone  # noqa: E402
 from test_board_look import C6_MAC, data, done, found  # noqa: E402
 from test_look import LookScriptCase  # noqa: E402

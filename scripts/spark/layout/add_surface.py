@@ -9,12 +9,12 @@ the record is a board of its kind, checks that kind can read it, and writes one 
 
 from pathlib import Path
 
-from spark.core.codes import BAD_ARGUMENT
-from spark.core.errors import SparkError
-from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation
-from spark.core.outcomes import OK, PROBLEMS
-from spark.core.result import Headline, NextStep, OperationResult
-from spark.core.text_guards import printable
+from platform_base.core.codes import BAD_ARGUMENT
+from platform_base.core.errors import SparkError
+from platform_base.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation
+from platform_base.core.outcomes import OK, PROBLEMS
+from platform_base.core.result import Headline, NextStep, OperationResult
+from platform_base.core.text_guards import printable
 from spark.records.next_steps import layout_step, whole
 from spark.layout import kind_for as kind_for_module
 from spark.layout import layout_codes as words

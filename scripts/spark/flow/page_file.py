@@ -11,7 +11,7 @@ from pathlib import Path
 from spark.layout import layout_edits
 from spark.breadboard import planned_layout, sheet, tabbed_page, wiring_steps
 from spark.breadboard.svg_diagram import SvgBreadboardDiagram
-from spark.core.errors import CodedMessageError
+from platform_base.core.errors import CodedMessageError
 from spark.flow import deploy_reading, flow_codes
 from spark.flow.flow_page import FlowHtmlPage, FlowPage, PageWiring, Picture
 from spark.flow.flow_reading import privacy_for, reading_of

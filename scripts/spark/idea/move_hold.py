@@ -9,12 +9,12 @@ plain function that P1158's close calls too. parts.py is its CLI, through the Op
 from collections import namedtuple
 from pathlib import Path
 
-from spark.core import outcomes
-from spark.core.cli import run_operation
-from spark.core.errors import SparkError
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument, Operation
-from spark.core.result import Finding, Headline, NextStep, OperationResult
-from spark.core.text_guards import flat_line
+from platform_base.core import outcomes
+from platform_base.core.cli import run_operation
+from platform_base.core.errors import SparkError
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument, Operation
+from platform_base.core.result import Finding, Headline, NextStep, OperationResult
+from platform_base.core.text_guards import flat_line
 from spark.design import needs
 from spark.design.need_requirements import REQUIREMENTS
 from spark.design.pick_parts import NO_PASSED_OVER, PickParts

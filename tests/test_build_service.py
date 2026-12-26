@@ -29,7 +29,7 @@ from spark.records import tool_finder  # noqa: E402
 from spark.build.build_service import BuildInputs, BuildService, board_alone  # noqa: E402
 from spark.build.requirements_build import RequirementsBuildService  # noqa: E402
 from spark.design import board_emitter  # noqa: E402
-from spark.core.outcomes import COULD_NOT_RUN, EXIT_COULD_NOT_RUN, EXIT_OK, OK, PROBLEMS, SKIPPED  # noqa: E402
+from platform_base.core.outcomes import COULD_NOT_RUN, EXIT_COULD_NOT_RUN, EXIT_OK, OK, PROBLEMS, SKIPPED  # noqa: E402
 from spark.build.build_service import every_part_skipped, findings_of, verdict, vouches_for_a_build  # noqa: E402
 
 REFERENCE = {"board": "firebeetle2-esp32s3", "parts": ["l9110s-module", "vl6180x-breakout", "jst-ph-2-power-inlet"]}

@@ -2,9 +2,9 @@
 The reasons a firmware step stops, each a code with one sentence (P684, W6-F2): run_scenario.py, flash_image.py,
 check_firmware.py and the image a deploy reads (project_image.py).
 
-A leaf: it imports nothing of spark but `spark.core.codes`. Each refusal names its code, so an agent decides on the code and never on the English
+A leaf: it imports nothing of spark but `platform_base.core.codes`. Each refusal names its code, so an agent decides on the code and never on the English
 sentence (no magic strings, P260). A refusal that raises gives its exception a `code`; one that returns a sentence returns
-a Refusal (`spark.core.result`). `check_firmware.py --json` writes the code of each problem and unchecked item, with its fix (P1208). The eight codes it answers with
+a Refusal (`platform_base.core.result`). `check_firmware.py --json` writes the code of each problem and unchecked item, with its fix (P1208). The eight codes it answers with
 are Codes (P853, P935), each holding its meaning and its fix, a str that equals its word, so a reader of the word is unchanged.
 `run_scenario.py --json` writes the code of its refusal or its failure too (P1078), and `flash_image.py --json` the code of a refused image (P1419).
 
@@ -12,7 +12,7 @@ Five codes are also board_codes' (NO_SIM_TOML, FIRMWARE_LINE_BAD, NO_IMAGE, LOG_
 literals in two leaves: project_image raises the first four from here, and the bench raises TOOL_MISSING itself (P685). The codes every Operation can write are the core's.
 """
 
-from spark.core.codes import Code
+from platform_base.core.codes import Code
 
 # --- MVP ---
 #: The image a deploy reads, and the firmware line a run reads (equal to board_codes').

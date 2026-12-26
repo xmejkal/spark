@@ -45,13 +45,13 @@ from fakes import (FakeBoardReader, FakeClock, FakeConsent, FakeConsoleProbe, Fa
                    RealChildRun, line_made_at_import, pin_time_zone)
 from spark.bench.firmware_platform import MicroPythonPlatform  # noqa: E402
 from spark.bench import build_project_outside_world, deploy_image  # noqa: E402
-from spark.core.cli import run_operation  # noqa: E402
-from spark.core.events import Event, TerminalReporter  # noqa: E402
-from spark.core.cli import view_for  # noqa: E402
-from spark.core.operation import ASKS  # noqa: E402
-from spark.core.outside import build_outside_world  # noqa: E402
-from spark.core.privacy import MaskingReporter, Privacy  # noqa: E402
-from spark.core.replies import AGENT, EITHER, PERSON, VALUE, YES_NO, Question, Reply, ReplyStrategy  # noqa: E402
+from platform_base.core.cli import run_operation  # noqa: E402
+from platform_base.core.events import Event, TerminalReporter  # noqa: E402
+from platform_base.core.cli import view_for  # noqa: E402
+from platform_base.core.operation import ASKS  # noqa: E402
+from platform_base.core.outside import build_outside_world  # noqa: E402
+from platform_base.core.privacy import MaskingReporter, Privacy  # noqa: E402
+from platform_base.core.replies import AGENT, EITHER, PERSON, VALUE, YES_NO, Question, Reply, ReplyStrategy  # noqa: E402
 from spark.bench.deploy_image import DeployImage  # noqa: E402
 from test_board_look import BANNER, C6_MAC, FOUND, INTERPRETER_WITH_BANNER, LookCase, data, done, found  # noqa: E402
 

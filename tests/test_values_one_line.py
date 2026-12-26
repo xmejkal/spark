@@ -21,11 +21,11 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark import operation_catalogue  # noqa: E402
 from spark.bench.deploy_gate import GateClosedError  # noqa: E402
-from spark.core.cli import HelpText, run_cli  # noqa: E402
-from spark.core.argument_tokens import argv_of  # noqa: E402
-from spark.core.operation import JSON_DEST, READS  # noqa: E402
-from spark.core.result import Refusal  # noqa: E402
-from spark.core.text_guards import ValueMessageError  # noqa: E402
+from platform_base.core.cli import HelpText, run_cli  # noqa: E402
+from platform_base.core.argument_tokens import argv_of  # noqa: E402
+from platform_base.core.operation import JSON_DEST, READS  # noqa: E402
+from platform_base.core.result import Refusal  # noqa: E402
+from platform_base.core.text_guards import ValueMessageError  # noqa: E402
 from spark.firmware import import_probe  # noqa: E402
 
 #: What a planted value ends in: after a line break it would be a line of its own, which a flat value never has.

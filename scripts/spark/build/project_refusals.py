@@ -6,7 +6,7 @@ with its code (build_codes, P701), and the boards a person can choose from.
 import os
 
 from spark.build import build_codes
-from spark.core.result import Refusal
+from platform_base.core.result import Refusal
 from spark.design import footprint_emitter
 from spark.records import board_records, records_codes, tool_finder
 
