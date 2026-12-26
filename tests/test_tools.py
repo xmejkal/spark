@@ -57,6 +57,18 @@ def project_with(data):
     return root
 
 
+class EachMcpServerStartsInOneVersionTest(unittest.TestCase):
+    """`npx -y <package>` alone runs whatever its maker published last, on the person's computer, unread."""
+
+    def test_each_package_that_npx_starts_names_its_exact_version(self):
+        for name, server in json.loads((ROOT / ".mcp.json").read_text())["mcpServers"].items():
+            if server["command"] == "npx":
+                package = next(word for word in server["args"] if not word.startswith("-"))
+                with self.subTest(server=name):
+                    self.assertRegex(package, r"^(@[\w.-]+/)?[\w.-]+@\d+\.\d+\.\d+$")
+                    self.assertIn(f"`npx -y {package}", (ROOT / "docs" / "mcp.md").read_text())
+
+
 class TheLayersMergeFieldByFieldTest(unittest.TestCase):
     def setUp(self):
         patcher = mock.patch.object(tool_finder, "DEFAULTS", layer(DEFAULTS))
