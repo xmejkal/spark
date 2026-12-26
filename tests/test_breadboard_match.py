@@ -118,10 +118,10 @@ class TheCheckTest(unittest.TestCase):
         ends = [wiring_steps.End("board", board.id, "board " + pin, "board " + pin, pin, "board " + pin)
                 for pin in (one, other)]
         point = [wiring_steps.StepPoint(ends, None, None)]
-        rows = [board.holes[pin].group for pin in (one, other)]
-        joined = with_jumpers(self.layout, (rows[0] + ".a", "28t.a"), (rows[1] + ".a", "28t.b"))
+        rows = [board.holes[pin].group for pin in (one, other)]  # the lower side
+        joined = with_jumpers(self.layout, (rows[0] + ".j", "28t.a"), (rows[1] + ".j", "28t.b"))
         self.assertEqual(self.differences(joined, point), [])
-        apart = with_jumpers(self.layout, (rows[0] + ".a", "28t.a"), (rows[1] + ".a", "30t.b"))
+        apart = with_jumpers(self.layout, (rows[0] + ".j", "28t.a"), (rows[1] + ".j", "30t.b"))
         self.assertEqual([(found.code, found.subject) for found in self.differences(apart, point)],
                          [(NOT_JOINED, "board " + other)])
 

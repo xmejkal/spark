@@ -145,9 +145,9 @@ class DrawnJumpersTest(unittest.TestCase):
     def test_a_first_build_records_every_jumper_spark_drew(self):
         project = new_project(FULL)
         build(project)
-        # P953: the ground jumpers go to the bottom - rail, one per end (they were 12t.a-17b.h and 17b.g-8b.j)
+        # P953: the ground jumpers go to the top - rail, one per end (they were 12t.a-17b.h and 17b.g-8b.j)
         self.assertEqual(record(project)["drawn_jumpers"],
-                         [["12t.a", "bn.10"], ["14t.a", "6b.j"], ["17b.g", "bn.14"], ["24b.f", "4b.j"], ["8b.j", "bn.6"]])
+                         [["12t.a", "tn.10"], ["14t.a", "6t.a"], ["17b.g", "tn.14"], ["24b.f", "8t.a"], ["4t.a", "tn.3"]])
 
     def test_a_jumper_the_person_moved_and_the_build_kept_is_not_recorded_as_spark_s(self):
         from test_breadboard_keep import edit
@@ -155,7 +155,7 @@ class DrawnJumpersTest(unittest.TestCase):
         build(project)
         edit(project, lambda drawn: drawn["connections"][1].__setitem__(1, "bb1:14t.b"))
         build(project)
-        self.assertNotIn(["14t.b", "6b.j"], record(project)["drawn_jumpers"])
+        self.assertNotIn(["14t.b", "6t.a"], record(project)["drawn_jumpers"])
         self.assertEqual(len(record(project)["drawn_jumpers"]), 4)  # P953: 5 jumpers drawn, one of them the person's
 
 

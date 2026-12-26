@@ -129,7 +129,7 @@ class TheSvgTest(unittest.TestCase):
         # Seen in a render on 2026-10-16 (P268): a change to the picture is a decision, made by updating this number.
         # P949: the keys data-step and data-part, and the dot of each pin used or free, seen in a render on 2026-11-20.
         self.assertEqual(hashlib.sha256(self.text.encode()).hexdigest(),
-                         "5246b8da9da4c8617e0fc387971adcc7b1d078efe83fa5d93e82f2636e214d20")  # P1955 and P2124: captions keep off the rail holes and pill 7 and its like keep off other rails, so only captions and pills move (old pin: d507bed3). P2056: no pill lies on a hole of a rail its wire does not end in, so pills 6 and 7 move (old pin: cd2b7708). P2039: pill 7 lies across inside the board's outline, and the picture is 267.515 px high, not 324.867 (old pin: 156b26f3). P2029: the wires lie inside the board where a track is free (old pin: 786ef67d). P1892: the body is the record's 82.1 x 53.0 mm, the numbers sit beside rows a and j, pills 7, 8 and 9 and the LED's caption keep clear of them (old pin: 4a1bbd1e). P1450 L4: the XIAO is the dashed "no top view" box, lightly filled, its note wrapped (old pin: 1a89575a; spark-main looked at the sheets on 2026-12-05 and asked for the fill and the wrap); P1482: the dots say the record's pin names (K, A, B), no other change; before it, P1464: data-pin on each pin dot, no other change (the goldens read with it removed equal the old ones); seen in Chrome by spark-main on 2026-11-30: step 4 one dot at 24b.g, step 9 nothing at 18b.g, step 10 R1 whole. Before it, P1404: the keys on caption, labels and dots. P1240: the 6 mm button over the gap in e12, e14, f12, f14, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex, pill 7 clear of the rail signs; PR 4b: a caption per part outside its body, at its left edge (the review of PR #1379), seen in a render on 2026-11-20
+                         "3cbcef5fdb0e0593d19df0ae5fdc7879d1db925782ccd0f2827dd7b75d3bf95a")  # The board lies the other way round, its plug away from the parts, seen in a render on 2026-12-26 (old pin: 5246b8da). P1955 and P2124: captions keep off the rail holes and pill 7 and its like keep off other rails, so only captions and pills move (old pin: d507bed3). P2056: no pill lies on a hole of a rail its wire does not end in, so pills 6 and 7 move (old pin: cd2b7708). P2039: pill 7 lies across inside the board's outline, and the picture is 267.515 px high, not 324.867 (old pin: 156b26f3). P2029: the wires lie inside the board where a track is free (old pin: 786ef67d). P1892: the body is the record's 82.1 x 53.0 mm, the numbers sit beside rows a and j, pills 7, 8 and 9 and the LED's caption keep clear of them (old pin: 4a1bbd1e). P1450 L4: the XIAO is the dashed "no top view" box, lightly filled, its note wrapped (old pin: 1a89575a; spark-main looked at the sheets on 2026-12-05 and asked for the fill and the wrap); P1482: the dots say the record's pin names (K, A, B), no other change; before it, P1464: data-pin on each pin dot, no other change (the goldens read with it removed equal the old ones); seen in Chrome by spark-main on 2026-11-30: step 4 one dot at 24b.g, step 9 nothing at 18b.g, step 10 R1 whole. Before it, P1404: the keys on caption, labels and dots. P1240: the 6 mm button over the gap in e12, e14, f12, f14, seen in Chrome on 2026-11-27. Before it, P953: the wires around the parts; ground through the - rail; PR 4a: a pill on each wire and the palette's hex, pill 7 clear of the rail signs; PR 4b: a caption per part outside its body, at its left edge (the review of PR #1379), seen in a render on 2026-11-20
 
     def test_no_jumper_bends_on_a_hole(self):
         # The refuter (P268): a bend on a hole of another group looks like a joint that is not there.
@@ -167,9 +167,9 @@ class TheSvgTest(unittest.TestCase):
 
     def test_a_turned_part_turns_about_its_measured_center(self):
         board = next(part for part in self.layout.parts if part.id == wiring_steps.THE_BOARD)
-        groups = [g for g in self.root.findall("svg:g", NS) if "rotate(90 34 44)" in (g.get("transform") or "")]
+        groups = [g for g in self.root.findall("svg:g", NS) if "rotate(270 34 44)" in (g.get("transform") or "")]
         self.assertEqual(len(groups), 1)
-        self.assertEqual(board.rotate, 90)
+        self.assertEqual(board.rotate, 270)
 
     def test_another_pictures_source_changes_only_the_pictures(self):
         faked, _ = xiao_svg(FakePartPictures())
@@ -763,7 +763,7 @@ class ThePillsTest(unittest.TestCase):
                           (piece[0][0] == piece[1][0] == pill.x and pill.turned
                            and min(piece[0][1], piece[1][1]) < box.top and box.bottom < max(piece[0][1], piece[1][1]))]
                     # P2124 (#3006): on one-pass pill 7 of the xiao sheet lies off bp by the wider pass, up to nine pitches (FAR) from its wire
-                    reach = wire_pills.PillLayout.FAR + 2 if (fixture, step) == ("button-light-xiao", 7) else 6
+                    reach = wire_pills.PillLayout.FAR + 2 if (fixture, step) in (("button-light-xiao", 7), ("button-light-xiao", 9)) else 6
                     beside = [piece for piece in pieces if boxes_meet(
                         (box.left, box.top, box.right, box.bottom), (min(piece[0][0], piece[1][0]), min(piece[0][1], piece[1][1]),
                                                                      max(piece[0][0], piece[1][0]), max(piece[0][1], piece[1][1])), reach)]
@@ -1184,7 +1184,7 @@ class TheKeysTest(unittest.TestCase):
         board = [group for group in ElementTree.fromstring(self.drawn["xiao"][0]).findall(".//svg:g[@class='part'][@data-part]", NS)
                  if group.get("data-part") == wiring_steps.THE_BOARD]
         self.assertEqual(len(board), 1)
-        self.assertIn("rotate(90 34 44)", board[0].get("transform"))
+        self.assertIn("rotate(270 34 44)", board[0].get("transform"))
 
     def test_a_part_s_caption_pad_labels_and_pin_dots_carry_its_key(self):
         # P1404: drawn after the wires, so keyed one by one, not in one group per part

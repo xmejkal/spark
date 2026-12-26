@@ -20,8 +20,8 @@
  {
   "file": "scripts/spark/breadboard/drawing.py",
   "name": "P1486: a part with no pinned pin is reordered too (test_golden_breadboard, test_breadboard_layout)",
-  "find": "self.TURNS_DEGREES) if pinned else self.TURNS_DEGREES  # P1486",
-  "replace": "self.TURNS_DEGREES) if True else self.TURNS_DEGREES  # P1486"
+  "find": "self.TURNS_DEGREES) if pinned else place_rules.turns_plug_away(part_px, self.TURNS_DEGREES)  # P1486",
+  "replace": "self.TURNS_DEGREES) if True else place_rules.turns_plug_away(part_px, self.TURNS_DEGREES)  # P1486"
  },
  {
   "file": "scripts/spark/layout/edit_layout.py",
