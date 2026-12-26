@@ -29,7 +29,7 @@ A skill is a ready question set. Load the one that matches your brief with the `
 the review, and the return format above still holds.
 
 - Code quality, or whether each line is needed: `ponytail:ponytail-review`.
-- Tests: a test names one behaviour, fails when it breaks, and has no copy.
+- Tests: each new behaviour and error path has a test. A test names one behaviour, fails when it breaks, and has no copy.
 - A screen: `design:design-critique` and `design:accessibility-review`. Open the page in the built-in browser and
   judge the page, not only the diff. The words on a screen: `design:ux-copy`.
 - Architecture: `coding-skills:module-depth` and `coding-skills:connascence`, against the product's own architecture document.
