@@ -147,6 +147,31 @@ def clean(text, cap=LABEL_MAX):
     return CONTROL.sub(" ", str(text)).strip()[:cap]
 
 
+#: How much of each text `named` shows, and how many texts: a question must fit a phone.
+NAMED_MAX, NAMED_MOST = 80, 3
+#: What could pass for the closing quote of `named`: the quotation marks and their lookalikes, also several in a row.
+QUOTES = re.compile("[\"'`\u00ab\u00bb\u02ba\u02dd\u02ee\u05f3\u05f4\u2018-\u201f\u2032-\u2037\u2039\u203a\u275b-\u275e\u2e42\u3003\u300c-\u300f\u301d-\u301f\ufe41-\ufe44\uff02\uff07\uff62\uff63\U0001f676-\U0001f678]+")
+#: What shows nothing, beside the characters of the category Cf: blank letters and the marks that only choose a letter's form.
+BLANKS = re.compile("[\u034f\u115f\u1160\u2800\u3164\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]")
+
+
+def only_seen(text):
+    """`text` on one line, with no character that cannot be seen. "" for None."""
+    return " ".join("".join(each for each in BLANKS.sub("", CONTROL.sub(" ", str(text or ""))) if unicodedata.category(each) != "Cf").split())
+
+
+def named(texts):
+    """A thing by its own `texts`, such as a title and a company, for a question to the person: “Data Engineer”, “Northwind Labs”. A stranger can have
+    written them, so each stands on one line, cut short, in quotes that it cannot close. "" when there is nothing to name."""
+    found = []
+    for text in [texts] if isinstance(texts, str) else texts or ():
+        said = QUOTES.sub("'", only_seen(text))
+        found += ["\u201c%s\u201d" % (said if len(said) <= NAMED_MAX else said[:NAMED_MAX - 1].rstrip() + "\u2026")] * bool(said)
+        if len(found) == NAMED_MOST:
+            break
+    return ", ".join(found)
+
+
 #: A lone surrogate: it cannot be written as UTF-8, so a key that holds one is refused wherever keys are kept (P445).
 SURROGATE = re.compile("[\ud800-\udfff]")
 

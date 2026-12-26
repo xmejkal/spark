@@ -30,7 +30,7 @@ if ! "$venv/bin/python" -c "import mcp, littlefs, esptool, mpremote" 2>/dev/null
 fi
 
 # The platform's parts that are not public, from a platform-base checkout beside this one, at the commit of spark's public part
-# (tools/platform_copy.json). Nobody needs them: without them the server runs on the public part. `import spark_mcp` loads
+# (tools/platform_copy.json). Only the start `python -m spark_mcp.app` needs them: without them the server runs on the public part. `import spark_mcp` loads
 # platform_base only from a package at that commit, so a venv that has it is left alone.
 if ! PYTHONPATH="$here" "$venv/bin/python" -c 'import sys, spark_mcp; sys.exit("platform_base" not in sys.modules)'; then
   platform="$here/../../../platform-base"

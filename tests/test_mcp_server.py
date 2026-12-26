@@ -2187,9 +2187,9 @@ class LiveProgressTest(ScratchStore):
 class Client:
     """A JSON-RPC 2.0 client of one MCP server on stdio, standard library only: one JSON object per line."""
 
-    def __init__(self, store):
+    def __init__(self, store, start="spark_mcp"):
         env = dict(os.environ, SPARK_HOME=store, PYTHONPATH=str(ROOT / "servers" / "mcp"))
-        self.process = subprocess.Popen([str(VENV_PYTHON), "-m", "spark_mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        self.process = subprocess.Popen([str(VENV_PYTHON), "-m", start], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=subprocess.PIPE, text=True, env=env, cwd=str(ROOT))
         self.frames, self.next_id = [], 1
 
@@ -2220,9 +2220,12 @@ class Client:
 
 @needs_mcp_venv
 class RoundTripTest(ScratchStore):
+    #: The module that starts the server, and the `_meta` of its card (tests/test_mcp_app.py runs this class on the platform's start).
+    START, APP_META = "spark_mcp", calls.APP_META
+
     def setUp(self):
         super().setUp()
-        self.client = Client(self.store.name)
+        self.client = Client(self.store.name, self.START)
         self.addCleanup(self.client.close)
         first = self.client.request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
                                                    "clientInfo": {"name": "test", "version": "0"}})
@@ -2277,7 +2280,7 @@ class RoundTripTest(ScratchStore):
     def test_resources_read_gives_the_bundle_with_the_app_s_mime(self):
         listed = self.client.request("resources/list")["result"]["resources"]
         self.assertEqual([resource["uri"] for resource in listed], [calls.APP_URI])
-        self.assertEqual(listed[0]["_meta"], calls.APP_META)  # P1757: the listing carries the resource's `_meta` too
+        self.assertEqual(listed[0]["_meta"], self.APP_META)  # P1757: the listing carries the resource's `_meta` too
         contents = self.client.request("resources/read", {"uri": calls.APP_URI})["result"]["contents"][0]
         self.assertEqual(contents["mimeType"], calls.APP_MIME)
         self.assertEqual(contents["text"], calls.APP_HTML.read_text(encoding="utf-8"))
@@ -2285,7 +2288,8 @@ class RoundTripTest(ScratchStore):
     def test_the_app_asks_the_host_for_the_clipboard_write_it_needs_for_copy_and_for_nothing_else(self):
         """P1483: the sandboxed frame writes the clipboard only when the resource's `_meta.ui.permissions` asks for it."""
         contents = self.client.request("resources/read", {"uri": calls.APP_URI})["result"]["contents"][0]
-        self.assertEqual(contents["_meta"], {"ui": {"permissions": {"clipboardWrite": {}}}})
+        self.assertEqual(contents["_meta"], self.APP_META)
+        self.assertEqual(contents["_meta"]["ui"]["permissions"], {"clipboardWrite": {}})
 
     def test_an_unknown_resource_is_resource_not_found(self):
         frame = self.client.request("resources/read", {"uri": "ui://spark/other.html"})

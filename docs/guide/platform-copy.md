@@ -18,7 +18,8 @@ means a rebuild of the viewer ([screens](../../screens/README.md#the-apps-bundle
 adds through it, such as `tests/test_feedback.py` for the feedback verbs.
 
 The command line always runs on `scripts/platform_base`. The MCP server and its page can also run on the whole installed package, which has the
-parts that are not public: `spark_mcp/__init__.py` takes it when it was built from the manifest's commit, and `servers/mcp/setup.sh` installs it. The
+parts that are not public: `spark_mcp/__init__.py` takes it when it was built from the manifest's commit, and `servers/mcp/setup.sh` installs it.
+Only the second start, `python -m spark_mcp.app`, needs that package ([its README](../../servers/mcp/README.md#the-start-that-every-app-of-the-platform-has)). The
 two files under `scripts/platform_base` that `held` names are the newer ones in that package. `tests/test_platform_package.py` tests the choice.
 
 The page's rules are in two modules. `platform_base.server.policy` is the platform's copy, with the checks that every app's page shares: no

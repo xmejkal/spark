@@ -273,6 +273,11 @@ class Operation:
                 return "%s: `%s` is not a value of this call here: the app finds it from the project" % (self.name, dest), "call again without `%s`" % dest
         return None
 
+    def changes_what(self, values):
+        """The texts that name the one thing that a run with these `values` changes, such as an ad's title and its company, or () for none: each
+        question for a yes says them (`operation_help.thing_said`), because nobody can say yes to an id. It only reads, and it is no place for a secret."""
+        return ()
+
     def run(self, *, outside, **values):
         raise NotImplementedError
 

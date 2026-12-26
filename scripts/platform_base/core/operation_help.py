@@ -9,8 +9,9 @@ import hashlib
 import json
 
 from platform_base.core.describe_operations import APPLY_DEST, summary_of
-from platform_base.core.operation import JSON_DEST
+from platform_base.core.operation import JSON_DEST, Operation
 from platform_base.core.outcomes import BadArgumentError
+from platform_base.core.text_guards import named, only_seen
 
 #: The longest `details` (characters) that every interface takes well: an MCP tool's description holds the summary,
 #: the details and the next line, and a chat reads every tool's description on each turn.
@@ -45,6 +46,27 @@ def changes_said(operation, applied=False):
         return "It only reads."
     waits = not applied and any(argument.dest == APPLY_DEST and argument.kind is bool for argument in operation.arguments)
     return "It " + "; it ".join(said) + "." + (" It changes nothing until you add --apply." if waits else "")
+
+
+def names_its_thing(operation):
+    """Whether `operation`, a class or an instance, can say what a run of it changes (`changes_what`)."""
+    return (operation if isinstance(operation, type) else type(operation)).changes_what is not Operation.changes_what
+
+
+def thing_said(operation, values, privacy_for=None):
+    """What a run of `operation` with `values` changes, by its name and in quotes, or "". A thing that cannot be named, such as one that is gone,
+    stops no question: the person then reads the values alone. The Operation's own mask and `privacy_for` (a project's Privacy) both hold, as in a run.
+    They mask each whole text, before the cut, and once more without its unseen characters: a secret in pieces would not be found."""
+    try:
+        texts = operation.changes_what(values)
+        texts = [str(text or "") for text in ([texts] if isinstance(texts, str) else texts or ())]
+        project = operation.written_project(values) or values.get("project")
+        masks = [privacy.mask_text for privacy in (each(project) for each in (operation.privacy_for, privacy_for) if each) if privacy]
+        for change in [*masks, only_seen, *masks]:
+            texts = [change(text) for text in texts]
+        return named(texts)
+    except Exception:  # noqa: BLE001  the run itself says what is wrong with its values
+        return ""
 
 
 def about_row(argument, name_of=lambda op: op):
