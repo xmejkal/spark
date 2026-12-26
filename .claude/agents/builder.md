@@ -35,7 +35,7 @@ with `graphify_callers` and grep that no caller of the old name is left.
 
 Load a skill with the `Skill` tool when the card is of its kind:
 
-- A refactor: `lattice:refactor-safely`. The behaviour stays the same, one safe step at a time.
+- A refactor: the behaviour stays the same. Pin it with a test first, then take one small step at a time, with the tests green after each.
 - A screen: `frontend-design:frontend-design` or `impeccable:impeccable`. Before the PR, open the page in the built-in
   browser and compare it with its artboard on the design canvas.
 - A plan that says test first for new logic: `superpowers:test-driven-development`.

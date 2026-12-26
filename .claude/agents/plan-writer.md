@@ -28,8 +28,8 @@ each file. The plan lists every caller and test that they find.
 
 ## Skills
 
-If the card is a refactor, load `lattice:refactor-safely` with the `Skill` tool. Its steps keep the behaviour and
-each one tests alone.
+If the card is a refactor, each step keeps the behaviour, is tested alone and could merge alone. The first step pins what the
+code does now with a test.
 
 ## Never
 
