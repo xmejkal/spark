@@ -255,12 +255,12 @@ that merges a design or closes an epic takes the full council even when it is on
   it?"* His later words set the table below: 2026-11-12 (*"for designs and planning and architecture, lets try to use
   the best model"*), 2026-11-18 (*"Please don't use Fable for the refutersr unless its a bigger refactoringg or so"*)
   and 2026-11-19 (Opus as the session's model in spark, and Opus for the lenses of a design or epic council). The
-  table is Claude's reading of those words, his to change. Five parts of it stand on no words of his: Fable for a
-  research finding and for the final review of a release, Opus for a builder, Fable for the refuter of a design
-  or an epic (he named "a bigger refactoring"), and Opus for the `tech-lead` seat (his words of 2026-11-17 put the
+  table is Claude's reading of those words, his to change. Three parts of it stand on no words of his: Opus for a
+  builder, Fable for the refuter of a design or an epic (he named "a bigger refactoring"), and Opus for the `tech-lead` seat (his words of 2026-11-17 put the
   council that answers in his place on Fable). His yes of 2026-11-19 put the synthesis "on Fable in the main
-  session". The main session runs on Opus since that day, so the `architect` agent carries it. Fable, the most
-  capable model, runs only on the rows that name it, whatever a skill says about the model (superpowers' plans and
+  session". The main session runs on Opus since that day, so the `architect` agent carries it. It
+  runs on Opus too since 2026-12-26 (the PO's yes on a card), because Fable costs extra. Fable, the most
+  capable model, runs only on the rows that name it and only after asking the PO, whatever a skill says about the model (superpowers' plans and
   reviews ask for the most capable one).
 
   | the job | who runs it | model | effort |
@@ -268,7 +268,7 @@ that merges a design or closes an epic takes the full council even when it is on
   | a story's plan, the judgment of results, the PO's questions | the main session | Opus | medium |
   | a story's plan, written for the main session | the [`plan-writer`](../.claude/agents/plan-writer.md) agent | Opus | high |
   | the final review of a story | a fresh agent | Opus | medium |
-  | a design, an epic's plan, a refactoring's stage split, the synthesis of a discovery or a council, a research finding that a decision rests on, the final review of a design, an epic or a release | the [`architect`](../.claude/agents/architect.md) agent | Fable | high |
+  | a design, an epic's plan, a refactoring's stage split, the synthesis of a discovery or a council, a research finding that a decision rests on, the final review of a design, an epic or a release | the [`architect`](../.claude/agents/architect.md) agent | Opus | high |
   | the architecture lens of any council, and every lens of a design or epic council | an agent | Opus | medium |
   | the lens of a pull request or of a small plan, and the docs, wording and names lenses | the [`lens`](../.claude/agents/lens.md) agent | Sonnet | medium |
   | the tech lead's seat in a council | the [`tech-lead`](../.claude/agents/tech-lead.md) agent | Opus | medium |
@@ -289,8 +289,8 @@ that merges a design or closes an epic takes the full council even when it is on
   for"). [The P1704 file](../docs/observations/2026-12-06-p1704-models-and-effort.md) holds the facts behind this table.
 
   No lens runs on Fable, because a council's lenses run at once. The main session cannot change its own model: a
-  session that is a discovery or a design from its first message starts on Fable by the PO's `/model`, and in every
-  other session the `architect` carries the Fable part. Claude says so when a job deserves a better model than its
+  session that is a discovery or a design from its first message starts on Fable only by the PO's `/model`, and in every
+  other session the `architect` does that part on Opus. Claude says so when a job deserves a better model than its
   row gives it (the PO, 2026-11-19: *"please always add your input, if you think something would deserve a better
   model"*).
 - **Every launch names its model:** `Agent(description="#126 P180: the documentation expert for humans",
