@@ -37,6 +37,12 @@ What differs on the page: an answer comes as an event stream, and it has no `app
 says so. A wrong setting of the platform, such as `SPARK_TELEMETRY_USE`, stops this start with a sentence. What differs in a chat: a card asks the chat for no border and is named `viewer`, an unknown resource has other words, a `yes_to` that a model sends is ignored, where the other start refuses the call, a quit during a
 call ends with code 0, it answers a chat that asks for MCP Events, which spark does not use yet, and it has one tool more, `app-status`: which spark runs, whether its checkout knows newer code, and whether its store can be written.
 
+### Keep every version of your projects
+
+`<store>/venvs/mcp/bin/python -m spark_mcp.saves`, run in `servers/mcp`, saves the text files of each project on your list, and its records in `.spark`, in a private Git repository beside the store's folder
+(`~/.local/share/spark-text`). Each run that finds a change is one version (`--why "the lamp works"`), and your projects stay as they are. The answer names each file that it leaves out, such as a photo or
+`secrets.py`. Names with a dot in front and what programs make again, such as `node_modules`, stay out too. It sends nothing, and it is no copy on another disk. It uses the platform's `store save-text`, so it needs the whole platform-base package too (`tests/test_mcp_saves.py`).
+
 ## Set up
 
 It needs uv or Python 3.12 (and a `python3` to ask the venv's path, `spark_mcp/venv.py`, the one owner of it).
