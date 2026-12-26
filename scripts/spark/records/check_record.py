@@ -12,7 +12,7 @@ person's store (the shelf's boards). Never an absolute path, so no home path lan
 them, by its name: the walk is `folder_walk.files_under`'s (every file but `__pycache__`), a missing input adds
 `folder_walk.MISSING` under its own name, and the files the Store's `leave_out` names (the secrets files) are in it with
 neither their path nor their sha256. Another machine or another store reads a root input's record as older. A record whose inputs no longer hash to it reads as older (`current` False), never as
-current. The precedent is `build/build_record.BuildRecordStore`; this one follows the reader rule of `core/outcomes`, as
+current. The precedent is `records/build_record.BuildRecordStore`; this one follows the reader rule of `core/outcomes`, as
 `deploy_record_store.LastDeploy` does, and computes `current` itself, so every reader says the same of it.
 """
 

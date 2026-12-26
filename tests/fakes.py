@@ -492,7 +492,7 @@ def run_build_board(stages, args, workdir=None):
     `json`, `keep`, `sim_dir` and `requirements`, each as the CLI's flag would. It prints what check_spine prints and returns the
     exit code, so a test of the old `report(stages, args, workdir)` keeps its assertions."""
     import check_spine
-    from spark.build.build_board import BuildBoard
+    from spark.flow.build_board import BuildBoard
     from platform_base.core.cli import run_cli
     from platform_base.core.outside import build_bare_outside_world
     argv = [str(args.requirements)] if getattr(args, "requirements", None) else []

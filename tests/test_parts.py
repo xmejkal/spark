@@ -4344,9 +4344,10 @@ class TheGoalOperationsRunOnTheCoreTest(unittest.TestCase):
                 self.assertEqual(sorted(rows[op]["arguments"]), sorted(a.dest for a in operation.arguments if a.dest != "json" and not a.screen_only and not (a.kind is bool and "--" + op in a.flags)))
                 self.assertEqual(rows[op]["data"], list(operation.data_keys))
         self.assertEqual(rows["fetch"]["effects"], ["network", "writes"])
+        from spark.breadboard import breadboard_operations
         from spark.design import design_operations
         from spark.sourcing import sourcing_operations
-        self.assertEqual(set(parts.OPERATIONS), (set(design_operations.OPERATIONS) | set(sourcing_operations.OPERATIONS) | {"needs-drop", "move-hold", "describe"}) - {"list-boards", "assign-pins", "emit-board", "emit-footprint", "show-run-cost"})
+        self.assertEqual(set(parts.OPERATIONS), (set(design_operations.OPERATIONS) | set(sourcing_operations.OPERATIONS) | set(breadboard_operations.OPERATIONS) | {"needs-drop", "move-hold", "describe"}) - {"write-breadboard-sheet", "list-boards", "assign-pins", "emit-board", "emit-footprint", "show-run-cost"})
         self.assertEqual(rows["fact-set"]["arguments"]["part_and_facts"]["prefixItems"][1], {"type": ["object", "array"]})
 
     def test_each_part_operation_s_help_lists_its_own_arguments_alone(self):
@@ -4474,14 +4475,16 @@ class TheGoalOperationsRunOnTheCoreTest(unittest.TestCase):
 
     def test_every_write_operation_narrows_its_effects_on_a_dry_run(self):
         from platform_base.core.operation import READS, WRITES
+        from spark.breadboard import breadboard_operations
         from spark.design import design_operations
         from spark.sourcing import sourcing_operations
-        writers = [op for op, cls in {**design_operations.OPERATIONS, **sourcing_operations.OPERATIONS}.items() if WRITES in cls.effects and op not in ("assign-pins", "emit-footprint")]  # P1436: it writes with --emit-pins, and emit-footprint with -o: neither has a dry run
+        operations = {**design_operations.OPERATIONS, **sourcing_operations.OPERATIONS, **breadboard_operations.OPERATIONS}
+        writers = [op for op, cls in operations.items() if WRITES in cls.effects and op not in ("write-breadboard-sheet", "assign-pins", "emit-footprint")]  # P1436: it writes with --emit-pins, and emit-footprint with -o: neither has a dry run
         self.assertEqual(sorted(writers), ["drawer-import", "drawer-set", "fact-set", "features-set", "fetch", "find-documents", "function-set", "index-passages", "keep", "keep-picture", "needs-set", "pick", "promote",
                                            "requirements", "skeleton", "step"])
         for op in writers:
             with self.subTest(op=op):
-                operation = sourcing_operations.OPERATIONS.get(op, design_operations.OPERATIONS.get(op))()
+                operation = operations[op]()
                 self.assertEqual(operation.effects_of({"dry_run": True}), (READS,))
                 self.assertEqual(operation.effects_of({"dry_run": False}), operation.effects)
 

@@ -12,7 +12,7 @@
   "replace": "        except (ValueError, OSError):  # FirmwareLineError is a ValueError\n            fills[\"output\"] = project / \"sim\" / \"flash-with-firmware.bin\"\n            return fills"
  },
  {
-  "file": "scripts/spark/build/build_board.py",
+  "file": "scripts/spark/flow/build_board.py",
   "name": "P1691: build-board's requirements place is the bare project (test_fills_in.ThePlacesTest.test_a_list_place_gets_the_project_as_token_0_and_a_single_place_the_project)",
   "find": "return {\"requirements\": kept_requirements(project), \"keep\": project}",
   "replace": "return {\"requirements\": project, \"keep\": project}"

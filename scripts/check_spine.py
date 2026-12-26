@@ -48,7 +48,7 @@ on which one PATH found first, and nothing said so.
 
 The run is `spark/build/requirements_build.RequirementsBuildService`: it reads the file, makes the work folder and runs
 `build_service.BuildService` over `board_engine.TscircuitEngine` and `spark/design/board_emitter.BoardEmitter`, all in
-process (P706). The Operation `spark/build/build_board.BuildBoard` runs it, keeps what --keep asks for and removes the
+process (P706). The Operation `spark/flow/build_board.BuildBoard` runs it, keeps what --keep asks for and removes the
 work folder (P804), which the service removes itself when it raises (P939); this CLI hands the arguments to the core,
 which parses them and prints.
 """
@@ -59,7 +59,7 @@ from pathlib import Path
 SCRIPTS = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPTS))
 
-from spark.build.build_board import BuildBoard  # noqa: E402
+from spark.flow.build_board import BuildBoard  # noqa: E402
 from platform_base.core.cli import run_cli  # noqa: E402
 from spark.records.spark_app import HelpText  # noqa: E402
 from platform_base.core.outcomes import EXIT_OK as EXIT_OK, EXIT_PROBLEMS as EXIT_PROBLEMS, EXIT_COULD_NOT_RUN as EXIT_COULD_NOT_RUN  # noqa: E402

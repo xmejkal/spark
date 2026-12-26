@@ -18,7 +18,6 @@ from platform_base.core.text_guards import flat_line
 from spark.design import needs
 from spark.design.need_requirements import REQUIREMENTS
 from spark.design.pick_parts import NO_PASSED_OVER, PickParts
-from spark.flow import flow_codes
 from spark.idea import idea_codes
 from spark.records import store
 from spark.sourcing import drawer, record_home
@@ -72,8 +71,8 @@ PART_OF_COUNT_SENTENCE = "%s would let go %d of %s and %s would take %d: a move 
 PAIR_SENTENCE = "--move-hold takes FROM, TO and NEED=ID, the need of TO and the part: button=tactile-6mm"
 STOPPED_SENTENCE = "%s's pick did not finish, so %s still picks %s: run the same move again once its problem is fixed"
 #: The phases a move makes out of date in a project with requirements.json: the requirements its picks wrote, then what
-#: was made from them (`flow_codes.MAKES_STALE`).
-STALE_PHASES = flow_codes.MAKES_STALE[flow_codes.PICK] + flow_codes.MAKES_STALE[flow_codes.WRITE_REQUIREMENTS]
+#: was made from them. The flow reads the needs, never the reverse, so the words are here again: a test holds them to `flow_codes.MAKES_STALE`.
+STALE_PHASES = ("requirements", "build", "breadboard")
 
 #: Value: what a release does to one project, written nowhere yet: its needs after, the drawer changes, and each hold let go
 #: as {"entry", "was", "now"} (`needs.dropped_holds`).

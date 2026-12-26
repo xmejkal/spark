@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import doc_blocks  # noqa: E402
 from spark.bench.look_at_board import LookAtBoard  # noqa: E402
-from spark.build.build_board import BuildBoard  # noqa: E402
+from spark.flow.build_board import BuildBoard  # noqa: E402
 from spark.build.stage_help_table import StageMarkdownTable  # noqa: E402
 from spark.build.stages import NO_PARTS_ENDING, StageDefinition  # noqa: E402
 from platform_base.core.operation import COMMON_ARGUMENTS, Argument, Operation  # noqa: E402

@@ -14,7 +14,7 @@ from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRI
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.records.record_kind import Answer, _problem, feature_problems
 from spark.sourcing import record_home, sourcing_codes
-from spark.sourcing.keep_picture import _frame
+from spark.breadboard.keep_picture import _frame
 from spark.sourcing.part_operation import PartOperation
 
 

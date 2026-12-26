@@ -11,7 +11,7 @@ import re
 from collections import namedtuple
 from pathlib import Path
 
-from spark.build.build_board import BuildBoard
+from spark.flow.build_board import BuildBoard
 from platform_base.core.cli import run_operation, values_of
 from platform_base.core.operation import COMMON_ARGUMENTS, READS, RUNS, WRITES, Operation
 from platform_base.core.outcomes import COULD_NOT_RUN, OK, BadArgumentError

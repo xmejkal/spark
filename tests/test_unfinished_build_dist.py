@@ -30,7 +30,7 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import golden_design  # noqa: E402
-from spark.build.build_record import replace_whole  # noqa: E402
+from spark.records.build_record import replace_whole  # noqa: E402
 from golden_design import Case  # noqa: E402
 from golden_firmware import STDERR_MARK  # noqa: E402
 from spark.flow.now_follow_up import REFRESHED  # noqa: E402

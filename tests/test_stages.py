@@ -21,7 +21,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import check_spine  # noqa: E402
 from spark.build import build_codes, stages as stage_table  # noqa: E402
-from spark.build.build_board import BuildBoard  # noqa: E402
+from spark.flow.build_board import BuildBoard  # noqa: E402
 from spark.build.stage_help_table import StageHelpTable, StageMarkdownTable  # noqa: E402
 from spark.build.stages import (BOARD, BUILD_STAGES, DESIGN_ERROR, DESIGN_PROBLEM, FOOTPRINT, NO_PARTS_ENDING, PARTS, SCHEMATIC,  # noqa: E402
                                 STAGE_NAMED, StageDefinition, StageEnding)

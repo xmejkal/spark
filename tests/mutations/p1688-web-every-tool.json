@@ -18,7 +18,7 @@
   "replace": "given[dest] = list(items or [])"
  },
  {
-  "file": "scripts/spark/build/build_board.py",
+  "file": "scripts/spark/flow/build_board.py",
   "name": "P1688: requirements gets the bare folder (test_mcp_server.WebRunPolicyTest.test_the_server_fills_every_project_place)",
   "find": "return {\"requirements\": kept_requirements(project), \"keep\": project}",
   "replace": "return {\"requirements\": project, \"keep\": project}"

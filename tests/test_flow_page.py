@@ -33,7 +33,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import flow  # noqa: E402
 from fakes import FakeClock, FakeTscircuitExport  # noqa: E402
 from spark.build import kept_files  # noqa: E402
-from spark.build.build_record import BuildRecordStore, sha256_of  # noqa: E402
+from spark.records.build_record import BuildRecordStore, sha256_of  # noqa: E402
 from spark.breadboard.tabbed_page import SvgExportResult  # noqa: E402
 from spark.build.stages import Stage  # noqa: E402
 from platform_base.core.outcomes import COULD_NOT_RUN, OK, SKIPPED  # noqa: E402

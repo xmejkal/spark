@@ -43,14 +43,14 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.design import pin_map_writer  # noqa: E402
 from spark.records import board_records  # noqa: E402
-from spark.build import build_record  # noqa: E402
+from spark.records import build_record  # noqa: E402
 import check_spine  # noqa: E402
 from spark.build import board_engine  # noqa: E402
 from spark.build import build_codes, build_service  # noqa: E402
 from spark.design import design_codes  # noqa: E402
 from spark.build import requirements_build  # noqa: E402
 from spark.build import kept_files, kept_traces  # noqa: E402
-from spark.build import build_board  # noqa: E402
+from spark.flow import build_board  # noqa: E402
 from platform_base.core.events import Event  # noqa: E402
 from spark.build.stages import BUILD_STAGES, DESIGN_ERROR, Stage  # noqa: E402
 from suite_runs import slow, needs_tool, NO_NODE  # noqa: E402

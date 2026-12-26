@@ -10,13 +10,12 @@ from collections import namedtuple
 from pathlib import Path
 
 from spark.build import build_codes, project_setup
-from spark.build.build_record import DIST_WRITTEN, OWN_FILES, STAGE_IN_THE_WAY, STAGE_SUFFIX, WRITTEN_SHA256, BuildRecordStore, PreviousVersionFiles, StagedFile, StageTakenError, replace_whole, sha256_of
+from spark.records.build_record import DIST_WRITTEN, OWN_FILES, STAGE_IN_THE_WAY, STAGE_SUFFIX, WRITTEN_SHA256, BuildRecordStore, PreviousVersionFiles, StagedFile, StageTakenError, replace_whole, sha256_of
 from spark.build.build_service import verdict
 from spark.build.kept_traces import compare_traces
 from spark.build.stages import BUILD, REQUIREMENTS, SIMULATION, skipped_the_build
 from spark.breadboard import drawing, sheet, svg_diagram, tabbed_page
 from spark.design import loader, pin_assigner, pin_map_writer
-from spark.flow import wired_board
 from spark.firmware import sim_project
 from spark.records import board_records, store
 
@@ -196,12 +195,12 @@ def drop_an_older_build(destination, stages, kept=()):
     return [{"file": str(old), "did": REMOVED, "why": why, "line": "removed %s: %s" % (old, why)}]
 
 
-def keep_breadboard(requirements, destination, stages=(), kept=None):
+def keep_breadboard(requirements, destination, stages=(), kept=None, acted_at=None):
     """
     The breadboard sheet beside the kept board (P191, #143), and its drawn breadboard (P267), as kept entries {file, did,
     why, line}. Only from a build that finished in this run, which it records (dist/board/built-from.json: the requirements,
     the layout edits and the sha256 of each part and board record it read, P2111) for breadboard.py to compare. An earlier build's sheet or drawing stays, named as an earlier build's (P1093); without `requirements` (the
-    reference design) only that (P1114). A board-only build removes it (P236). A dist/ not copied writes no sheet (P1095).
+    reference design) only that (P1114). `acted_at` gives the time the person last acted on a sheet of a project (P1745), from the caller. A board-only build removes it (P236). A dist/ not copied writes no sheet (P1095).
     """
     sheet_path = Path(destination) / sheet.SHEET
     drawings = [(Path(destination) / renderer.FILE_NAME, renderer) for renderer in sheet.DRAWING_RENDERERS]
@@ -214,7 +213,7 @@ def keep_breadboard(requirements, destination, stages=(), kept=None):
         return [entry for entry in named if requirements or entry["did"] == LEFT_ALONE]  # P1114: only what an earlier build left
     try:
         sheet.record_built_from(requirements, Path(destination) / sheet.BUILT_FROM)
-        written = sheet.write(requirements, sheet_path, Path(destination) / sheet.CIRCUIT, wired_board.acted_at(Path(requirements).parent))
+        written = sheet.write(requirements, sheet_path, Path(destination) / sheet.CIRCUIT, acted_at(Path(requirements).parent) if acted_at else None)
     except sheet.REFUSALS + (ValueError,) as stopped:
         return [{"file": str(sheet_path), "did": NOT_WRITTEN, "why": str(stopped), "code": sheet.refusal_code(stopped) if isinstance(stopped, sheet.REFUSALS) else build_codes.STAGE_CRASHED,
                  "line": "no breadboard sheet: %s" % stopped}] + [
@@ -528,8 +527,9 @@ def simulation_dir(sim_dir, keep):
 
 # --- MVP ---
 #: Value: what a build run asks to keep (P804): the requirements file as given (None for the reference design), the
-#: folder --keep names and the folder --sim-dir names, each None when not given.
-KeepAsked = namedtuple("KeepAsked", "requirements_file keep sim_dir")
+#: folder --keep names and the folder --sim-dir names, each None when not given, and the function that gives the time the person last
+#: acted on a sheet of a project (`wired_board.acted_at`, P1745).
+KeepAsked = namedtuple("KeepAsked", "requirements_file keep sim_dir acted_at", defaults=(None,))
 
 
 def keep_all(stages, workdir, asked, exporter, flow_page=None):
@@ -545,7 +545,7 @@ def keep_all(stages, workdir, asked, exporter, flow_page=None):
     keeps = keep and (workdir is not None or bool(requirements_file) and Path(requirements_file).is_file())
     kept = (_kept(workdir, keep, bool(requirements_file), _built(stages)) if workdir is not None else []) if keeps else None
     if kept is not None:  # P1095: the reference design (no requirements file) names an earlier dist/ and records its build too
-        kept += keep_breadboard(Path(requirements_file) if requirements_file else None, Path(keep), stages, kept) + drop_an_older_build(Path(keep), stages, kept)
+        kept += keep_breadboard(Path(requirements_file) if requirements_file else None, Path(keep), stages, kept, asked.acted_at) + drop_an_older_build(Path(keep), stages, kept)
         kept += [entry for entry in [_kept_pins(Path(requirements_file) if requirements_file else None, Path(keep), _built(stages))] if entry]
         kept += keep_rails(Path(keep), requirements_file, stages, kept)  # P1872: after the dist/ entry it reads
         kept += keep_build_record(Path(keep), Path(requirements_file) if requirements_file else None, stages, kept)  # P825: what flow.py reads

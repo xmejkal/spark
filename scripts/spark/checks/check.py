@@ -41,7 +41,7 @@ import json
 from pathlib import Path
 
 from spark.records import board_records
-from spark.build import build_record
+from spark.records import build_record
 from spark.design import built_circuit, fab, loader, power_rails
 from spark.checks import check_codes
 from spark.checks.checked_folder import FOLDER, PROJECT, CheckedFolder

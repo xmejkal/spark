@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import flow  # noqa: E402
-from spark.build.build_board import BuildBoard  # noqa: E402
+from spark.flow.build_board import BuildBoard  # noqa: E402
 from spark.design.pick_parts import PickParts  # noqa: E402
 from spark.flow import list_projects  # noqa: E402
 from spark.flow.show_flow import ShowFlow  # noqa: E402

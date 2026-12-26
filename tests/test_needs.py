@@ -37,6 +37,8 @@ from spark.records import record_kind  # noqa: E402
 from spark.records import store  # noqa: E402
 from platform_base.core.cli import run_operation  # noqa: E402
 from spark.idea.drop_need import DropNeed  # noqa: E402
+from spark.flow import flow_codes  # noqa: E402
+from spark.idea import move_hold  # noqa: E402
 from flat_message import NASTY, assert_flat  # noqa: E402
 
 #: The fix of a drop that was not planned or written, as an agent reads it (P853 pins each fix of the idea area).
@@ -2610,6 +2612,7 @@ class TheMoveHoldTest(unittest.TestCase):
         (self.project / "requirements.json").write_text(json.dumps({"parts": [{"part": "x-soil"}]}))
         said, _ = self.move("chime=speaker")
         self.assertEqual([side["out_of_date"] for side in said["data"]["projects"]], [["requirements", "build", "breadboard"], []])
+        self.assertEqual(move_hold.STALE_PHASES, flow_codes.MAKES_STALE["pick"] + flow_codes.MAKES_STALE["requirements"])
         (self.other / "requirements.json").write_text(json.dumps({"parts": []}))
         said, _ = self.move("chime=speaker")
         self.assertEqual([side["out_of_date"] for side in said["data"]["projects"]], [["requirements", "build", "breadboard"]] * 2)

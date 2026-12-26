@@ -9,7 +9,7 @@ from collections import namedtuple
 from pathlib import Path
 
 from spark.breadboard import sheet
-from spark.build.build_record import BuildRecordStore
+from spark.records.build_record import BuildRecordStore
 from platform_base.core.result import step_dicts
 from spark.design import built_circuit, entry_origin, needs, to_get
 from spark.firmware import firmware_codes
