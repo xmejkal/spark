@@ -66,7 +66,7 @@ class EachMcpServerStartsInOneVersionTest(unittest.TestCase):
                 package = next(word for word in server["args"] if not word.startswith("-"))
                 with self.subTest(server=name):
                     self.assertRegex(package, r"^(@[\w.-]+/)?[\w.-]+@\d+\.\d+\.\d+$")
-                    self.assertIn(f"`npx -y {package}", (ROOT / "docs" / "mcp.md").read_text())
+                    self.assertIn(f"`npx {' '.join(server['args'])}`", (ROOT / "docs" / "mcp.md").read_text())
 
 
 class TheLayersMergeFieldByFieldTest(unittest.TestCase):
