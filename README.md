@@ -102,7 +102,7 @@ spark builds the board, checks it, and keeps what it made in the project folder.
 
 ## Install
 
-You need Claude Code, Python 3.9 or newer and Node 20 or newer. The runs for these docs were on macOS, and every sweep runs setup and the first steps up to the build from an empty home, on Python 3.9 (`/usr/bin/python3`) and the gate's Python (`tools/clean_install.py`). In Claude Code:
+This version is public to read. To use it, ask first ([the license](LICENSE)). You need Claude Code, Python 3.9 or newer and Node 20 or newer. The runs for these docs were on macOS, and every sweep runs setup and the first steps up to the build from an empty home, on Python 3.9 (`/usr/bin/python3`) and the gate's Python (`tools/clean_install.py`). In Claude Code:
 
 ```
 /plugin marketplace add xmejkal/spark
@@ -177,4 +177,4 @@ shows the output of each step and gives each status in full. **works**: it ran e
 
 ---
 
-v0.11.1 · [PolyForm Noncommercial 1.0.0](LICENSE) · built with the tscircuit engine. Versions published before this change (tag v0.9.0 and earlier commits) stay under MIT.
+v0.11.1 · [All rights reserved](LICENSE) · built with the tscircuit engine. You may read this version, not use, copy or change it. Older versions keep their license: MIT up to tag v0.9.0, then PolyForm Noncommercial 1.0.0. The command line, the plugin and the chat server run on this repository alone. The second start of the chat server, `python -m spark_mcp.app`, needs a package that is not public.

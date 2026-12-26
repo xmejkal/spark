@@ -27,6 +27,15 @@ through `online_job.py`'s `keychain_job` and `OnlineJob`, with spark's own serve
 ([how](../../docs/guide/platform-copy.md)). `start_rules.py` holds spark's own rules of a start over them: the one project,
 the address of `--web` and where `--online` keeps its state.
 
+### The start that every app of the platform has
+
+`<store>/venvs/mcp/bin/python -m spark_mcp.app` is a second start, beside `python -m spark_mcp`, on the platform's `serve_app`. It serves a chat on this computer: the same tools, the same
+answers and the same end at a quit (`tests/test_mcp_app.py` asks both). It adds the platform's own jobs, such as `--map` (what spark can do, as data), `--docs` and `--version`.
+`spark_mcp/app.py` hands the platform spark's catalogue, its `McpRunPolicy`, and `SparkTools`, which keeps spark's own list and answers. It needs the whole platform-base package
+([Set up](#set-up)) and says so without it. The page, `--http` and `--online` stay with `python -m spark_mcp`, and so does the entry that setup prints.
+What differs: a card asks the chat for no border and is named `viewer`, an unknown resource has other words, a `yes_to` that a model sends is ignored, where the other start refuses the call, a quit during a
+call ends with code 0, and it answers a chat that asks for MCP Events, which spark does not use yet. It has no `app-status` yet.
+
 ## Set up
 
 It needs uv or Python 3.12 (and a `python3` to ask the venv's path, `spark_mcp/venv.py`, the one owner of it).
@@ -39,7 +48,9 @@ It makes the venv `<store>/venvs/mcp` if it is missing (the default store: `XDG_
 `~/.local/share/spark`; `uv` or `python3.12`), installs `requirements.txt` into it when the venv cannot import one of its packages (`mcp==2.3.0`, and what
 the bench tools import in the server's process: `littlefs-python` for `flash-image`, `esptool` and `mpremote` for `look` and
 `deploy`, at `data/tools.json`'s versions; P1661). A venv made before P1661 lacks the bench tools, so they answer
-`tool_missing`: run `sh servers/mcp/setup.sh` again. It prints the entry for the `mcpServers` of Claude Desktop's config,
+`tool_missing`: run `sh servers/mcp/setup.sh` again. When a platform-base
+checkout stands beside this one, setup also installs its whole package, with the parts that are not public, at the commit of
+`tools/platform_copy.json`. The server uses that package only at that commit, else spark's own public part, which has all that `python -m spark_mcp` needs. After the commit moves, run setup again. It prints the entry for the `mcpServers` of Claude Desktop's config,
 with this checkout's paths:
 
 ```

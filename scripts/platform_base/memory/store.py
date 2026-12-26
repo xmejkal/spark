@@ -25,7 +25,7 @@ from platform_base.core.project_lock import locked_file
 from platform_base.core.stored_form import StoredForm
 from platform_base.ports import Adapter, pick
 
-STORE_IN_REPOSITORY = Code("store_in_repository", "the store would be inside a git work tree, and what the person owns stays out of every repository",
+STORE_IN_REPOSITORY = Code("store_in_repository", "the store would be inside a git work tree, and the store itself stays out of every repository",
                            "give the app a store folder outside every git work tree")
 KEY_NOT_PLAIN = Code("key_not_plain", "a key is plain lower-case names joined by '/' of the app's own inside the store, and this one is not",
                    "give lower-case names joined by '/', such as facts/work.md, and none of the store's own")
@@ -152,6 +152,8 @@ class Store(Adapter):
     given = None
     #: The two numbers of the running code (`core.stored_form`); `store_for` sets the app's own.
     form = StoredForm()
+    #: The app's own: a call that gives its things as text, {"letters/ann.md": "Dear Ann, ..."}, for `store save-text`. None: the app has no text files.
+    texts = None
 
     def __init__(self, app, home, version=None, how_to_list=None):
         """`how_to_list` is the app's words for putting a folder on the list, such as `init_project.py --project FOLDER`:

@@ -17,6 +17,11 @@ its newer version brings the store's save, which no spark command offers yet ([P
 means a rebuild of the viewer ([screens](../../screens/README.md#the-apps-bundle)). A copy is tested in platform-base. Spark's tests hold only what spark
 adds through it, such as `tests/test_feedback.py` for the feedback verbs.
 
+The command line always runs on `scripts/platform_base`. The MCP server and its page can also run on the whole installed package, which has the
+parts that are not public: `spark_mcp/__init__.py` takes it when it was built from the manifest's commit, and `servers/mcp/setup.sh` installs it.
+Only the second start, `python -m spark_mcp.app`, needs that package ([its README](../../servers/mcp/README.md#the-start-that-every-app-of-the-platform-has)). The
+two files under `scripts/platform_base` that `held` names are the newer ones in that package. `tests/test_platform_package.py` tests the choice.
+
 The page's rules are in two modules. `platform_base.server.policy` is the platform's copy, with the checks that every app's page shares: no
 path outside the project, a default's too, and the start's one write slot. `spark_mcp.spark_policy` holds spark's own rules, and its `WebRunPolicy` asks
 the platform's after them (swap 59). On `--web` a press is the person's yes (P1686), so spark hands the platform's check a yes.
