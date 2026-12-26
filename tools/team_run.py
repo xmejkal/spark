@@ -3,7 +3,7 @@
 The team runner (P2151): run one team agent of .claude/agents/ through the Claude Agent SDK, so its tokens are billed to
 the PO's Console API credit and not to the Claude Code subscription. The agent file stays the one place of the prompt.
 
-    ~/.local/share/spark/venvs/team-runner/bin/python tools/team_run.py refuter brief.md --cap-usd 5 --model sonnet
+    ~/.local/share/spark/venvs/team-runner/bin/python tools/team_run.py mutation-tester brief.md --cap-usd 5
 
 The report goes to <store>/team-runs/<id>.md and the cost to <id>.json. Exit 0 done, 1 the run failed, 2 not run, 3 the
 cap stopped it. Plan and sources: the store's plans/p2151-team-runner.md.
@@ -110,7 +110,7 @@ class TeamRun:
 
     def check(self, agent, brief, cap):
         if not AGENT_NAME.match(agent) or not (self.root / ".claude" / "agents" / ("%s.md" % agent)).is_file():
-            raise NotRun("no agent %r in .claude/agents/" % agent)
+            raise NotRun("no agent %r in .claude/agents/ (the factory's shared agents run with the Agent tool)" % agent)
         if not Path(brief).is_file():
             raise NotRun("no brief file %s" % brief)
         if not self.key:
@@ -179,7 +179,8 @@ class TeamRun:
 
 def main(argv=None, key=keychain_key):
     parser = argparse.ArgumentParser(description=HELP)
-    parser.add_argument("agent", help="the agent's file name in .claude/agents/, without .md (builder, refuter, ...)")
+    parser.add_argument("agent", help="the agent's file name in .claude/agents/, without .md, such as mutation-tester. "
+                        "The factory's shared agents run with the Agent tool")
     parser.add_argument("brief", help="the brief file, the run's whole prompt")
     parser.add_argument("--cap-usd", type=float, required=True, help="stop the run at this estimated cost in USD; "
                         "the SDK checks it after each response, so a run can pass it by one response")
