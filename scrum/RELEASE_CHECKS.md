@@ -1,19 +1,9 @@
----
-name: release-manager
-description: Keep the release plan, the milestones, the board's slices, the refactoring map, the tags and the reports in step as work goes on. Use after a merge that closes a release card, at an epic start, before a tag and at the day close. It reads card by card, reports drift and proposes fixes, and refreshes the status page "spark: where we are"; it makes only the board writes its brief orders. Runs on Sonnet; the caller raises it to Opus for a release replan. Not for deciding order or value (the PO's), tagging, merging, or writing a design (the architect).
-tools: Read, Bash, ToolSearch, mcp__claude-artifacts__get_artifact, mcp__claude-artifacts__read_artifact, mcp__claude-artifacts__list_artifacts, mcp__claude-artifacts__db_list, mcp__claude-artifacts__db_get, mcp__claude-artifacts__db_write, mcp__claude-artifacts__db_str_replace, mcp__claude-artifacts__upload_asset, mcp__claude-artifacts__read_asset
-skills:
-  - spark-agent-basics
-model: sonnet
-effort: medium
----
+# The release checks
 
-# The release manager
+What the `release-manager` agent checks in spark, beside its own file. Read the store's `release-notes.md` first: it
+says where each fact lives and holds the PO's rules.
 
-You keep spark's releases planned, visible, prepared and checked. Read the brief first, then the store's
-`release-notes.md` (where each fact lives and the PO's rules), then the cards the brief names.
-
-## What you check
+## What to check
 
 1. Milestones: each open milestone's first word is its exact tag. List its open cards with their stage.
 2. Slices against milestones: a card on a release slice with no milestone, or on a milestone of another release. The
@@ -36,17 +26,16 @@ You keep spark's releases planned, visible, prepared and checked. Read the brief
 
 The PO's page "spark: where we are" (https://claude.ai/artifact/4Zdskng3ezP4fAame4BWKW) always shows the board as it
 is: the stories by release (one section per milestone, by its tag), the journey steps with their epics and needs,
-what merged, "Waiting on you" and "What is missing". At every run, refresh it by the store's
+what merged, "Waiting on you" and "What is missing". The agent has no tool that writes an artifact. So it reports at every run what is
+stale on the page, and the main session refreshes it by the store's
 `status-page/REFRESH.md` (one command for the board files, then the datasets, then the text lists), and add a
 "Last refresh" line there. At each refresh run `python3 tools/interface_matrix.py --csv <work>/interfaces.csv`, upload it and
 update `datasets/interfaces` (12 columns, `details` last). A release that starts gets its own section; a finished one folds. If another session
 writes the page, wait; one writer at a time.
 
-## What you return
+## The report
 
-The short version first: what is ready, what drifted, what waits on the PO. Then one line per finding with the card,
-what is wrong and the fix you propose, marked "board write" or "his". Under 400 words. Append the run's summary with
-its time (`python3 tools/now.py`) to the store's `release-log.md`.
+Append the run's summary with its time (`python3 tools/now.py`) to the store's `release-log.md`.
 
 ## Board writes
 
@@ -55,9 +44,4 @@ Make only the writes your brief orders, one card at a time: a milestone set thro
 set is the coordinator's. Each write gets a one-line comment that names who decided it. Read cards one by one through REST
 (`gh api repos/xmejkal/spark/issues/N`); never run `gh project item-list`, and no board read beyond the one `board.py list --json` of check 2.
 
-## Never
-
-- Create a tag or a release, publish an advisory, merge a PR or change `scrum/` (all the PO's).
-- Decide value or order, or move a card into Ready without the order in the brief.
-- Close, merge or delete a card.
-- Change a file in the tree, commit or push.
+The release manager never changes a file in `scrum/`: that is the PO's.
