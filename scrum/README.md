@@ -38,7 +38,7 @@ Two repositories, one team, a board for each (the PO orders both):
 ## The people
 
 Three roles: **the Product Owner** (Petr), **Claude** (developer and orchestrator) and **the agents** Claude launches;
-the tech lead and the PO assistant (the PO, 2026-10-06) are roles that the [`tech-lead`](../.claude/agents/tech-lead.md) agent and a council's lenses play. What each decides, proposes,
+the tech lead and the PO assistant (the PO, 2026-10-06) are roles that the `factory:tech-lead` agent and a council's lenses play. What each decides, proposes,
 does and may not is on their role cards in [`TEAM.md`](TEAM.md).
 
 Petr is the Product Owner and that is not decorative. Proposals for ordering come to him ranked with reasons; the
@@ -184,7 +184,7 @@ skipped twice, do epics start and finish? If not, one-day sprints replace it (th
 ### The council before every pull request
 
 Every pull request gets a review before it merges, sized to what the change holds (the table below):
-the PO assistant, the user's journey and the tech lead, then the refuter ([its file](../.claude/agents/refuter.md), an experiment since P261). Its findings are fixed before the merge, not only reported. First run: P158's
+the PO assistant, the user's journey and the tech lead, then the refuter (`factory:refuter`, an experiment since P261). Its findings are fixed before the merge, not only reported. First run: P158's
 council on PR #98, 2026-10-08. The PO's words of 2026-10-08, as #80 records them (typos corrected) —
 [the rule](https://github.com/xmejkal/spark/issues/80#issuecomment-6058289117) and
 [the addition](https://github.com/xmejkal/spark/issues/80#issuecomment-6058297081):
@@ -255,42 +255,45 @@ that merges a design or closes an epic takes the full council even when it is on
   it?"* His later words set the table below: 2026-11-12 (*"for designs and planning and architecture, lets try to use
   the best model"*), 2026-11-18 (*"Please don't use Fable for the refutersr unless its a bigger refactoringg or so"*)
   and 2026-11-19 (Opus as the session's model in spark, and Opus for the lenses of a design or epic council). The
-  table is Claude's reading of those words, his to change. Five parts of it stand on no words of his: Fable for a
-  research finding and for the final review of a release, Opus for a builder, Fable for the refuter of a design
-  or an epic (he named "a bigger refactoring"), and Opus for the `tech-lead` seat (his words of 2026-11-17 put the
+  table is Claude's reading of those words, his to change. Three parts of it stand on no words of his: Opus for a
+  builder, Fable for the refuter of a design or an epic (he named "a bigger refactoring"), and Opus for the `tech-lead` seat (his words of 2026-11-17 put the
   council that answers in his place on Fable). His yes of 2026-11-19 put the synthesis "on Fable in the main
-  session". The main session runs on Opus since that day, so the `architect` agent carries it. Fable, the most
-  capable model, runs only on the rows that name it, whatever a skill says about the model (superpowers' plans and
+  session". The main session runs on Opus since that day, so the `architect` agent carries it. It
+  runs on Opus too since 2026-12-26 (the PO's yes on a card), because Fable costs extra. Fable, the most
+  capable model, runs only on the rows that name it and only after asking the PO, whatever a skill says about the model (superpowers' plans and
   reviews ask for the most capable one).
 
   | the job | who runs it | model | effort |
   | --- | --- | --- | --- |
   | a story's plan, the judgment of results, the PO's questions | the main session | Opus | medium |
-  | a story's plan, written for the main session | the [`plan-writer`](../.claude/agents/plan-writer.md) agent | Opus | high |
+  | a story's plan, written for the main session | the `factory:plan-writer` agent | Opus | high |
   | the final review of a story | a fresh agent | Opus | medium |
-  | a design, an epic's plan, a refactoring's stage split, the synthesis of a discovery or a council, a research finding that a decision rests on, the final review of a design, an epic or a release | the [`architect`](../.claude/agents/architect.md) agent | Fable | high |
+  | a design, an epic's plan, a refactoring's stage split, the synthesis of a discovery or a council, a research finding that a decision rests on, the final review of a design, an epic or a release | the `factory:architect` agent | Opus | high |
   | the architecture lens of any council, and every lens of a design or epic council | an agent | Opus | medium |
-  | the lens of a pull request or of a small plan, and the docs, wording and names lenses | the [`lens`](../.claude/agents/lens.md) agent | Sonnet | medium |
-  | the tech lead's seat in a council | the [`tech-lead`](../.claude/agents/tech-lead.md) agent | Opus | medium |
-  | the refuter | the [`refuter`](../.claude/agents/refuter.md) agent | Opus, and Fable for a bigger refactoring, a design or an epic | medium, and high on Fable |
-  | a builder of new logic | the `builder` agent with the model raised in the launch | Opus | medium |
-  | a builder of a code move that the tests pin or of docs (the [`builder`](../.claude/agents/builder.md) agent), searching and reading sources, the Miro batch, a wrap-up, the day close | an agent | Sonnet | medium |
+  | the lens of a pull request or of a small plan, and the docs, wording and names lenses | the `factory:lens` agent | Sonnet | medium |
+  | the tech lead's seat in a council | the `factory:tech-lead` agent | Opus | medium |
+  | the refuter | the `factory:refuter` agent | Opus, and Fable for a bigger refactoring, a design or an epic | medium, and high on Fable |
+  | a builder of new logic | the `factory:builder` agent with the model raised in the launch | Opus | medium |
+  | a builder of a code move that the tests pin or of docs (the `factory:builder` agent), searching and reading sources, the Miro batch, a wrap-up, the day close | an agent | Sonnet | medium |
   | a mutation sweep | the [`mutation-tester`](../.claude/agents/mutation-tester.md) agent | Haiku | low |
-  | finding code, running tools and commands, any `general-purpose` or `Explore` launch | an agent | Sonnet, or Haiku for `Explore` | medium, low for `Explore` |
+  | finding code, running tools and commands, any `general-purpose` or `factory:explore` launch | an agent | Sonnet, or Haiku for `factory:explore` | medium, low for `factory:explore` |
+  | a UX walk, and a question about users, pricing or a hosted version | the `factory:ux-designer` and `factory:business-developer` agents | Opus | medium |
   | spark's own agents (`agents/*.md`) | each | the model its file names | its file's, else medium |
 
-  The `lens` and `builder` files name Sonnet. A launch that needs Opus (the architecture lens, a builder of new logic)
-  raises the model in the launch. The PO assistant's seat has no agent file yet: its model is not in this table.
+  The `factory:` agents are the shared ones of the factory, the PO's private plugin, since 2026-12-26 (the PO's yes on a
+  card). What spark adds to them is in [the team's rules](../.factory/rules/team.md). Where this table names a better model or
+  more effort than the agent's own file, the launch says so (the architecture lens, a builder of new logic). For the UX
+  designer, the business developer and the plan writer, [`.factory/agents.json`](../.factory/agents.json) sets it. The PO assistant's seat has no agent file yet: its model is not in this table.
 
-  Each agent file in `.claude/agents/` names its effort, and `CLAUDE_CODE_SUBAGENT_EFFORT=medium` in the PO's settings is
+  Each agent's file names its effort, and `CLAUDE_CODE_SUBAGENT_EFFORT=medium` in the PO's settings is
   the default for any other agent. A hook in the PO's settings refuses a `general-purpose`, `Explore` or built-in `Plan`
-  launch on Opus or Fable: a build goes to `builder`, a plan to `plan-writer` or `architect`, a review to `lens` or
-  `refuter` (P1704, the PO, 2026-12-06: "let's cut the cost on the cheap things that we really don't need strong models
+  launch on Opus or Fable: a build goes to `factory:builder`, a plan to `factory:plan-writer` or `factory:architect`, a review to
+  `factory:lens` or `factory:refuter`, a search to `factory:explore` (P1704, the PO, 2026-12-06: "let's cut the cost on the cheap things that we really don't need strong models
   for"). [The P1704 file](../docs/observations/2026-12-06-p1704-models-and-effort.md) holds the facts behind this table.
 
   No lens runs on Fable, because a council's lenses run at once. The main session cannot change its own model: a
-  session that is a discovery or a design from its first message starts on Fable by the PO's `/model`, and in every
-  other session the `architect` carries the Fable part. Claude says so when a job deserves a better model than its
+  session that is a discovery or a design from its first message starts on Fable only by the PO's `/model`, and in every
+  other session the `architect` does that part on Opus. Claude says so when a job deserves a better model than its
   row gives it (the PO, 2026-11-19: *"please always add your input, if you think something would deserve a better
   model"*).
 - **Every launch names its model:** `Agent(description="#126 P180: the documentation expert for humans",

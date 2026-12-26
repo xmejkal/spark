@@ -4,7 +4,6 @@
 Cut from `online.py`, which starts one and stops it. Stdlib only."""
 
 import json
-import os
 import queue
 import re
 import shutil
@@ -15,7 +14,7 @@ import time
 from platform_base import ports
 from platform_base.server.funnel import (FUNNEL_LOOPBACK, NO_FUNNEL_STATUS, PORT_BUSY, PORT_LEFTOVER, funnel_port, machine, ours, port_busy, tailscale_json)
 from platform_base.server.http_settings import netloc
-from platform_base.server.token_store import command_of, end_group, end_recorded, run_command
+from platform_base.server.token_store import command_of, end_group, end_recorded, run_command, signal_group
 
 #: A plain DNS name. localhost.run's output comes from outside, so its host is not trusted before it matches this.
 HOST_SHAPE = re.compile(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+", re.IGNORECASE)
@@ -93,7 +92,7 @@ class LocalhostRun(Tunnel):
     by_process = True
     sleep = staticmethod(time.sleep)
 
-    def __init__(self, record=None, runner=run_command, kill=os.killpg, deadline=30):
+    def __init__(self, record=None, runner=run_command, kill=signal_group, deadline=30):
         super().__init__(record)
         self.runner, self.kill, self.deadline = runner, kill, deadline
         self.child, self.ended = None, False

@@ -64,7 +64,7 @@ One person, the product owner, with a team of Claude agents. Every card is an is
 [GitHub Projects board](https://github.com/users/xmejkal/projects/2), Kanban from Idea to Done, with limits that the
 pre-push hook checks. Discovery draws journeys and story maps on Miro; screens are designed in Claude Design and checked
 in Chrome. A story gets a plan, a plan council, a builder in its own worktree, a sized review and a merge. Sonnet builds
-and reviews, Opus plans and refutes, and the best model writes designs ([the whole process](docs/guide/how-spark-is-made.md)).
+and reviews, and Opus plans, designs and refutes ([the whole process](docs/guide/how-spark-is-made.md)).
 Every push runs the changed modules' tests, and a mutation sweep proves that the suite catches planted defects ([how spark is tested](docs/guide/how-spark-is-made.md#how-spark-is-tested)).
 
 ## spark in 60 seconds

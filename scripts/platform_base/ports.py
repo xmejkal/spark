@@ -37,6 +37,11 @@ class Adapter:
         """(status, observed): whether this adapter can work here, as `core.probe.run_check` takes it. It changes nothing."""
         return "pass", "nothing to check before a run"
 
+    def counts(self):
+        """A few numbers of how it stands now, by plain names in small letters, such as {"things": 12}. {} when it has none or cannot know them: never a guess, and
+        no word of the person. It changes nothing."""
+        return {}
+
 
 @dataclass(frozen=True)
 class Port:
@@ -74,6 +79,8 @@ PORTS = {
                    "platform_base.contracts.notify:ChannelContractTest"),
     "supervisor": Port("platform_base.supervisor_folder", "SUPERVISORS", "how the parts of an app are started and stopped on one machine",
                        "platform_base.contracts.supervisor:SupervisorContractTest"),
+    "telemetry": Port("platform_base.telemetry", "TELEMETRY", "what a served app tells of each run, for who watches it: log lines or OpenTelemetry",
+                      "platform_base.contracts.telemetry:TelemetryContractTest"),
     "model_call": Port("platform_base.model_call", "MODEL_CALLS", "how one model answer inside an app is made, and whose money it spends",
                        "platform_base.contracts.model_call:ModelCallContractTest"),
 }

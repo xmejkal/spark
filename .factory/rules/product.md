@@ -11,7 +11,7 @@ test, because a test must never touch the person's store.
 ## Branches and pull requests
 
 Every change reaches `main` by a pull request. `scrum/README.md` has the stages and the Definition of Done.
-`scrum/WORKING_AGREEMENTS.md` has the numbered agreements.
+`scrum/WORKING_AGREEMENTS.md` has the numbered agreements. `team.md`, beside this file, has what each agent adds for spark.
 
 ## Code from platform-base
 

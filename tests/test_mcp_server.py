@@ -85,9 +85,12 @@ def cli_envelope(project):
 
 
 def without_tool(envelope):
-    """The envelope without `tool` (this server's name, not the CLI's) and without the empty `notes` and `assumptions`, which
+    """The envelope without `tool` (this server's name, not the CLI's), without the sentence that a chat's answer starts with (`calls.OUTSIDE_TEXT`) and without the empty `notes` and `assumptions`, which
     `full_envelope` always holds and the CLI's `--json` leaves out (`renderers.full_envelope`). Nothing else differs."""
-    return {key: value for key, value in envelope.items() if key != "tool" and not (key in ("notes", "assumptions") and value == [])}
+    kept = {key: value for key, value in envelope.items() if key != "tool" and not (key in ("notes", "assumptions") and value == [])}
+    if isinstance(kept.get("data"), dict) and kept["data"].get("outside_text") == calls.OUTSIDE_TEXT:
+        kept["data"] = {key: value for key, value in kept["data"].items() if key != "outside_text"}
+    return kept
 
 
 class ScratchStore(unittest.TestCase):
@@ -2222,6 +2225,7 @@ class Client:
 class RoundTripTest(ScratchStore):
     #: The module that starts the server, and the `_meta` of its card (tests/test_mcp_app.py runs this class on the platform's start).
     START, APP_META = "spark_mcp", calls.APP_META
+    MORE_TOOLS = []  # the tools that the start has beside those of `spark_calls`
 
     def setUp(self):
         super().setUp()
@@ -2240,7 +2244,7 @@ class RoundTripTest(ScratchStore):
 
     def test_tools_list_holds_the_served_tools_in_order_and_show_layout_edit_layout_and_the_preview_have_the_app(self):
         tools = self.client.request("tools/list")["result"]["tools"]
-        self.assertEqual([tool["name"] for tool in tools], served_names())
+        self.assertEqual([tool["name"] for tool in tools], served_names() + self.MORE_TOOLS)
         self.assertEqual(tools[0]["_meta"]["ui"]["resourceUri"], calls.APP_URI)
         self.assertTrue(tools[0]["annotations"]["readOnlyHint"])
         self.assertEqual(tools[1]["_meta"]["ui"]["resourceUri"], calls.APP_URI)  # P1504: a kept move is drawn on the finished board
@@ -3340,6 +3344,8 @@ class WebClient:
         try:
             with urllib.request.urlopen(request, timeout=60) as answer:
                 body = answer.read().decode()
+                if answer.headers.get_content_type() == "text/event-stream":  # the platform's start: the answer is the last event
+                    body = [line[len("data:"):] for line in body.splitlines() if line.startswith("data:")][-1]
                 return answer.status, json.loads(body) if body else None
         except urllib.error.HTTPError as refused:
             return refused.code, None
@@ -3365,6 +3371,9 @@ class WebRoundTripTest(unittest.TestCase):
     """P1687: `python -m spark_mcp --web --project P` in one process for the class: the bundle at `/`, the App's tools at /mcp behind
     the token of this start, the start's own Origin only. BROWSER=true makes the start's browser open run `true`, so no browser opens."""
 
+    #: The module that starts the server, and its flag that makes it say each request (tests/test_mcp_app.py runs this class on the platform's start).
+    START, LOUD = "spark_mcp", ("--log-level", "info")
+
     @classmethod
     def setUpClass(cls):
         cls.store = tempfile.TemporaryDirectory()
@@ -3380,8 +3389,8 @@ class WebRoundTripTest(unittest.TestCase):
         cls.log = Path(cls.store.name) / "server.stderr"
         cls.url_file = Path(cls.store.name) / "web-url.txt"  # P1819: the start's address with its token, the only place it is written; no browser opens
         with open(cls.log, "w") as stderr:
-            cls.process = subprocess.Popen([str(VENV_PYTHON), "-m", "spark_mcp", "--web", "--project", str(cls.project), "--port", str(cls.port),
-                                            "--url-file", str(cls.url_file), "--log-level", "info"], stdout=stderr, stderr=stderr, text=True, env=env, cwd=str(ROOT))
+            cls.process = subprocess.Popen([str(VENV_PYTHON), "-m", cls.START, "--web", "--project", str(cls.project), "--port", str(cls.port),
+                                            "--url-file", str(cls.url_file), *cls.LOUD], stdout=stderr, stderr=stderr, text=True, env=env, cwd=str(ROOT))
         HttpRoundTripTest.wait_until_up.__func__(cls)
         for _ in range(100):
             if cls.url_file.exists() and cls.url_file.read_text().endswith("\n"):
@@ -3404,7 +3413,7 @@ class WebRoundTripTest(unittest.TestCase):
         with urllib.request.urlopen(self.base + "/", timeout=30) as answer:
             page = answer.read().decode()
             self.assertEqual((answer.status, answer.headers.get_content_type()), (200, "text/html"))
-        self.assertEqual(page, calls.web_html())  # P1730: the bundle with its body marked as a page
+        self.assertEqual(re.sub(' data-app="spark"', "", page), calls.web_html())  # P1730: the bundle with its body marked as a page
         self.assertIn('data-host="page"', page)
         self.assertNotIn(self.token, page)
         self.assertNotIn(str(self.project), page)
@@ -3531,14 +3540,14 @@ class WebRoundTripTest(unittest.TestCase):
         self.assertFalse(inside.exists())
 
     def test_url_file_is_for_web_only_P1819(self):
-        said = subprocess.run([str(VENV_PYTHON), "-m", "spark_mcp", "--url-file", str(self.url_file)], capture_output=True, text=True, timeout=20,
+        said = subprocess.run([str(VENV_PYTHON), "-m", self.START, "--url-file", str(self.url_file)], capture_output=True, text=True, timeout=20,
                               env=dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp")), cwd=str(ROOT), stdin=subprocess.DEVNULL)
         self.assertEqual(said.returncode, 2, said.stderr)
         self.assertIn("--url-file is for --web only", said.stderr)
 
     def run_web(self, *flags):
         env = dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"), BROWSER="true")
-        return subprocess.run([str(VENV_PYTHON), "-m", "spark_mcp", "--web", *flags], capture_output=True, text=True, timeout=20, env=env,
+        return subprocess.run([str(VENV_PYTHON), "-m", self.START, "--web", *flags], capture_output=True, text=True, timeout=20, env=env,
                               cwd=str(ROOT), stdin=subprocess.DEVNULL)  # a server that starts anyway never exits: the timeout fails the test
 
     def test_web_refuses_allow_host_a_missing_project_a_folder_with_no_requirements_and_an_unlisted_project(self):
