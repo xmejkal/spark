@@ -25,6 +25,8 @@ and every run, the fast checks too, counts those skips from unittest's -v lines:
 and the gate exits 2 (1 when the run is also red). A run that says `Ran 0 tests` is could-not-run too. The archive is lent `node_modules` from this
 checkout, else from the main working folder (a worktree has none) when its bun.lock is the commit's; with none, the converter's own suite skips as `tool missing:`.
 
+The test files run side by side, each in a Python of its own, four at a time (tools/side_by_side.py). The verdict is still one.
+
 The suite runs with a temp folder of its own, and whatever it leaves there fails the push (P172): one run
 left 2,291 entries, 26 MB, and nothing counted them. The archive itself goes when the gate ends.
 
@@ -93,6 +95,7 @@ import board  # noqa: E402  (beside this file) it owns the walks file's name
 from platform_base.core.outcomes import EXIT_FOR, EXIT_OK as EXIT_OK, EXIT_PROBLEMS as EXIT_PROBLEMS, EXIT_COULD_NOT_RUN, status_of  # noqa: E402
 from suite_runs import GATE_ARCHIVE, GATE_TREE, SLOW_PREFIX, TOOL_MISSING  # noqa: E402
 import story_tests  # noqa: E402  (beside this file)
+import side_by_side  # noqa: E402  (beside this file) each test file in a Python of its own, four at a time
 import mutate  # noqa: E402  (beside this file, P897) the rows' own anchor and compile checks
 from suite_lines import TEST_NAMED, red_tests  # noqa: E402  (beside this file, P797)
 
@@ -547,11 +550,11 @@ def measure(tree, full=False, story=None, tests=None):
     `tests` (P1982), the fast checks, run only those, in the same way.
     """
     run = RUN_FULL if full else story.run_word() if story else story_tests.RUN_QUICK
-    what = ["tests.%s" % module for module in story.modules] if run == story_tests.RUN_STORY else ["discover", "-s", "tests"]
+    modules = story.modules if run == story_tests.RUN_STORY else None  # None: every file
     scope = None if story is None else story.scope()
     if tests:  # the fast checks (P1982): only these, naming the story's modules that the story run then leaves out, if it keeps others
         out = [name for name in tests if story and name in story.modules]
-        run, what, scope = RUN_FAST, ["tests.%s" % name for name in tests], ", ".join(out) if story and set(story.modules) - set(out) else ""
+        run, modules, scope = RUN_FAST, tests, ", ".join(out) if story and set(story.modules) - set(out) else ""
     lend_node_modules(tree)
     temp = tempfile.mkdtemp(prefix="spark-commit-temp-")
     try:
@@ -559,8 +562,7 @@ def measure(tree, full=False, story=None, tests=None):
         env.update({"TMPDIR": temp, GATE_TREE: GATE_ARCHIVE})
         if not full:
             env["SPARK_SUITE"] = "quick"
-        suite = subprocess.run([sys.executable, "-m", "unittest"] + what + ["-v"],  # -v in every run: the skip lines are counted (P1813)
-                               cwd=str(tree), capture_output=True, text=True, env=env)
+        suite = side_by_side.run(tree, env, modules)
         left = leftovers(temp)
     finally:
         shutil.rmtree(temp, ignore_errors=True)  # a plain rmtree: it never chmods and never follows a link

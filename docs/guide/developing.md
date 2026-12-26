@@ -130,7 +130,7 @@ when Ruff is not on PATH. A local run also lints untracked files, but the push h
 [`tools/pre-push`](../../tools/pre-push) runs [`tools/check_commit.py`](../../tools/check_commit.py) on the tree as
 committed, not the working tree. It measures `HEAD` even when another branch is pushed; that is
 [P106](https://github.com/xmejkal/spark/issues/39). The [glossary](../../GLOSSARY.md#the-commit-gate--toolspre-push)
-has its story. Install it once per clone:
+has its story. The test files run side by side, four at a time ([`tools/side_by_side.py`](../../tools/side_by_side.py)). Install it once per clone:
 
 ```sh
 ln -sf ../../tools/pre-push .git/hooks/pre-push

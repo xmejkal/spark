@@ -206,6 +206,23 @@ class TheQuickRunAndTheFullRunSayWhatTheyRanTest(unittest.TestCase):
         self.assertEqual(check_commit.red_shown(red[:2 * check_commit.RED_TESTS_SHOWN]), red[:2 * check_commit.RED_TESTS_SHOWN])
         self.assertEqual(check_commit.red_shown(red[:12])[-1], "… and 1 more red test")
 
+    def test_two_red_files_are_both_named_and_the_skips_of_a_file_that_reports_after_them_still_count(self):
+        # Each file runs in a Python of its own, so the answers are put together: one verdict, and no red test or skip lost.
+        red = "import unittest\n\n\nclass %s(unittest.TestCase):\n    def test_%s(self): self.fail('%s')\n"
+        tree = tiny_tree({"tests/test_%s.py" % name: red % (name.upper(), name, name) for name in "fg"})
+        line, ok, left, named, _ = check_commit.measure(tree)
+        self.assertFalse(ok)
+        self.assertEqual(seconds_hidden(line), "quick run: Ran 5 of 6 tests in S s "
+                         "(1 slow test skipped; the full run is check_commit.py --full) / FAILED (failures=2, skipped=2)")
+        self.assertEqual(sorted(each.split(" (")[0] for each in named), ["AssertionError: f", "AssertionError: g", "FAIL: test_f", "FAIL: test_g"])
+
+    def test_a_file_whose_python_dies_is_red_and_named(self):
+        tree = tiny_tree({"tests/test_d.py": "import os, unittest\n\n\nclass D(unittest.TestCase):\n    def test_d(self): os._exit(0)\n"})
+        line, ok, left, named, _ = check_commit.measure(tree)
+        self.assertFalse(ok, line)
+        self.assertIn("FAILED (errors=1", line)
+        self.assertEqual(named, ["ERROR: test_d.py (it stopped before it said how many tests ran)"])
+
     def test_a_failure_that_quotes_a_slow_skip_does_not_raise_the_count(self):
         # A traceback can hold a child run's -v lines. The verdict's own skipped=N says there was no skip at all.
         tree = tiny_tree({"tests/test_t.py": (
