@@ -26,6 +26,7 @@ class EmitFootprint(Operation):
     """
 
     name = "emit-footprint"
+    serves = ("story-build-the-design",)
     summary = "Turn a board definition into the footprint module its generated design imports."
     arguments = (Argument(("--board",), "board", str, "board id, as in boards/<id>.json", required=True),
                  Argument(("-o", "--out"), "out", str, "write here instead of stdout", path_token=0),

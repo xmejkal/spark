@@ -136,6 +136,7 @@ class ResearchPart(Operation):
     """
 
     name = OP
+    serves = ("story-research-a-missing-part",)
     summary = ("Research one part record from ordered sources (P737): find the geometry gaps the chain needs, keep the "
                "documents a DFRobot module's wiki page lists, ask one question per gap that cites the kept drawing, and "
                "write the replies as facts.")

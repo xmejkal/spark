@@ -119,6 +119,7 @@ class ShowLayout(Operation):
     """
 
     name = "show-layout"
+    serves = ("story-wire-from-the-sheet", "story-sheet-says-out-of-date", "story-move-parts-on-the-board", "story-turn-the-board-in-3d", "story-solder-on-a-perfboard")
     working_on_page = "spark is planning the board: placing each part on its holes and joining the pins."
     summary = ("show the layout the next build draws as data: each part's holes and step, each join and each step, "
                "and what to check before power (P1237, P888)")

@@ -29,6 +29,7 @@ class ShowModel(PartOperation):
     library record and a model that the check refuses are problems, and nothing is written."""
 
     name = "show-model"
+    serves = ("story-find-a-part-in-the-drawer", "story-turn-the-board-in-3d")
     data_keys = ("record", "sha256", "bytes", "triangles", "seat", "not_verified", "made_by", "credit", "written", "base64")
     arguments = (Argument(("--show-model",), "part_id", str, "the kept 3D model of a board or part of the project, after its check: "
                           "sha256, bytes, triangles, seat and what is not verified (never its content). With --write-model it also writes the model's file", metavar="PART"),

@@ -45,6 +45,7 @@ class KeepFile(PartOperation):
     part's id, and nothing is kept."""
 
     name = "keep"
+    serves = ("story-research-a-missing-part",)
     data_keys = ('document', 'location_removed', 'written', 'record', 'key')
     arguments = (Argument(("--keep",), "file", str, "put a file you already have into your store; answers its documents entry, "
                           "and with --part lists it in that record", metavar="FILE", path_token=0),

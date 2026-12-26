@@ -17,6 +17,7 @@ class ImportDrawer(PartOperation):
     """Operation: `drawer-import` as parts.py answers it: the changes, the questions, what shrank since the last import."""
 
     name = "drawer-import"
+    serves = ("story-say-what-i-own",)
     data_keys = ('changes', 'questions', 'shelved', 'smaller')
     project_places = ()  # it acts on the store, not on a project
     arguments = (Argument(("--drawer-import",), "source_and_payload", str,

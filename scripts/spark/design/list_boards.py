@@ -27,6 +27,7 @@ class ListBoards(Operation):
     """
 
     name = "list-boards"
+    serves = ("story-build-the-design",)
     summary = "Every board available to switch to."
     details = DETAILS
     arguments = (Argument(("--list",), "list", bool, "every board available to switch to"),

@@ -34,6 +34,7 @@ class ManageTools(Operation):
     """
 
     name = "manage-tools"
+    serves = ("story-install-and-start",)
     summary = "The tools spark depends on: what is here, what is missing, and the choices: what /spark:setup runs."
     details = ("A choice is written to the person's file, or to the project's with --project (--personal overrides). Not to be confused with the "
                "repository's `tools/` folder, which holds the developers' own tools.")

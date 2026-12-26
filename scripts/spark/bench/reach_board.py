@@ -108,6 +108,7 @@ class ReachBoard(Operation):
     """
 
     name = "reach"
+    serves = ("story-run-code-live",)
     summary = "Run one line on the board on USB, and cure it once when its USB output died at power-on: the PO's bench tool (P251)."
     details = DETAILS
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder whose tools list names mpremote (default: here)"),

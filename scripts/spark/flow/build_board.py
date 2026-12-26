@@ -186,6 +186,7 @@ class BuildBoard(Operation):
     """
 
     name = "build-board"
+    serves = ("story-build-the-design",)
     summary = "The one thing that has to work: a module list in, a board that builds out."
     stages = BUILD_STAGES
     details = StageHelpTable.render(stages)

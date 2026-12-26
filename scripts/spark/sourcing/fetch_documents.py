@@ -28,6 +28,7 @@ class FetchDocuments(PartOperation):
     is not fetched again and counts as kept; a record that cites no URL says so; a part nobody has is a problem on its id."""
 
     name = "fetch"
+    serves = ("story-research-a-missing-part",)
     data_keys = ('documents', 'would_fetch', 'failed')
     arguments = (Argument(("--fetch",), "part_id", str, "download the datasheets and images a record cites, into your store; never spark's library", metavar="PART"),
                  ANSWER_ARGUMENTS["project"], ANSWER_ARGUMENTS["dry_run"], COMMON_ARGUMENTS[JSON_DEST])

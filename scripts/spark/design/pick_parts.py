@@ -75,6 +75,7 @@ class PickParts(AnswerOperation):
     beyond the drawer, the notes; a refusal writes nothing."""
 
     name = "pick"
+    serves = ("story-pick-a-part-per-need",)
     lists_project = True
     details = ("After a pick that wrote, next ends with the step flow.py show names now for the project, and a page.html "
                "the project has is written again on disk, never published (P1035). A preview of a part you own none of asks "

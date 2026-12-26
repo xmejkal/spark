@@ -148,6 +148,7 @@ class UndoLayoutEdit(HistoryStepService, Operation):
     """Operation: put the surface back as it was before its newest kept edit."""
 
     name = "undo-layout-edit"
+    serves = ("story-move-parts-on-the-board",)
     summary = ("undo the newest kept layout edit of a surface: put the part or join back where it was before, through the one place "
                "check; run with --dry-run first, its next is the exact write (P1485)")
     details = """Undoes the newest edit that edit-layout kept on --surface, which is any move, join move or --clear that changed the record:
@@ -189,6 +190,7 @@ class RedoLayoutEdit(HistoryStepService, Operation):
     """Operation: put an undone edit of the surface forward again."""
 
     name = "redo-layout-edit"
+    serves = ("story-move-parts-on-the-board",)
     summary = ("redo the newest undone layout edit of a surface: put the part or join where the undone edit had it, through the one place "
                "check; run with --dry-run first, its next is the exact write (P1485)")
     details = """Redoes the edit that layout.py undo undid last on --surface, in the order it was undone. A new kept edit drops what was undone,
