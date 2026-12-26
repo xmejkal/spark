@@ -363,6 +363,7 @@ for (const name of ["app.html", "page.html"]) {
     expect(row).toMatch(/data-focus="step" aria-pressed="true"[^>]*>This step</);
     expect(row).toMatch(/data-focus="whole" aria-pressed="false"[^>]*>Whole board</);
     expect(row.indexOf('id="switch3d"')).toBeLessThan(row.indexOf('id="focus"'));
+    expect(row).toContain('<button type="button" id="names" aria-pressed="false" hidden>Part names</button>');
     expect(row.indexOf('id="reasonFocus"')).toBeLessThan(row.indexOf('id="reason3d"'));
     expect(css).toContain('#focus button[aria-disabled="true"], #focus button[aria-disabled="true"]:hover { background: #F6F5F1; color: #9AA0A8; cursor: default; }');
   });

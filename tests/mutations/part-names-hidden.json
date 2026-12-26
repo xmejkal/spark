@@ -1,0 +1,20 @@
+[
+ {
+  "file": "scripts/spark/breadboard/svg_diagram.py",
+  "name": "the breadboard's captions show by default (test_breadboard_svg.TheLabelsTest)",
+  "find": "opacity=0, **{\"class\": \"caption\"",
+  "replace": "**{\"class\": \"caption\""
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "a perfboard label's words show by default (test_perfboard_kind)",
+  "find": "opacity=0, **{\"class\": \"label\", DATA_PART: part_id, \"font-size\"",
+  "replace": "**{\"class\": \"label\", DATA_PART: part_id, \"font-size\""
+ },
+ {
+  "file": "scripts/spark/perfboard/svg_perfboard.py",
+  "name": "a perfboard label's line shows by default (test_perfboard_kind)",
+  "find": "opacity=0, **{\"class\": \"leader\"",
+  "replace": "**{\"class\": \"leader\""
+ }
+]

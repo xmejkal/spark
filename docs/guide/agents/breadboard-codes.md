@@ -83,7 +83,8 @@ one dim, each with a thin dark outline. Every turned text reads bottom to top: a
 -90. Each part has one caption outside its body (`class="caption"`): its record's `name` up to the first comma
 (`DFRobot FireBeetle 2 ESP32-C6`), or, with no name, its id in grey. It sits above the body, else below it, at the
 body's left edge, moving out a pitch at a time (up to 9) before it slides along the body, until no body, wire, end dot,
-pill, mark or other caption is in its box. The note under the picture has one line per part with a fact not verified
+pill, mark or other caption is in its box. The captions, and a perfboard's part labels, are drawn hidden
+(`opacity="0"`): the viewer's "Part names" button shows them (the PO, 2026-12-26). The note under the picture has one line per part with a fact not verified
 (`class="note"`), named as its caption is, so a record id only where the record has no name: `MH-ET LIVE 2.9 Inch
 E-paper Module: pads and header side not verified.`, then the part picture's own note, then the wires' line.
 

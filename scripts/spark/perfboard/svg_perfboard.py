@@ -191,16 +191,16 @@ class SvgPerfboardDiagram:
 
     def _labels(self, group, labels):
         """Each part's label on the front face (P1537): a dark pill (`rect.label`) with its words in white (`text.label`), and a hairline `line.leader` to its part when it stands in the
-        lane. Each carries `data-part` and no `g` does, so the viewer shows it with its part, at the part's step, and a click on it picks its part (P1665)."""
+        lane. All are hidden until a viewer shows them (`part_names.ts`). Each carries `data-part` and no `g` does, so the viewer shows it with its part, at the part's step, and a click on it picks its part (P1665)."""
         for part_id, label in labels.items():
             pill, text = label.pill, label.label
             if label.leader:
                 (x1, y1), (x2, y2) = label.leader
-                svg_element(group, "line", x1=x1, y1=y1, x2=x2, y2=y2, stroke=COLORS["letters"], **{"class": "leader", "stroke-width": self.LEADER_PX, DATA_PART: part_id})
+                svg_element(group, "line", x1=x1, y1=y1, x2=x2, y2=y2, stroke=COLORS["letters"], opacity=0, **{"class": "leader", "stroke-width": self.LEADER_PX, DATA_PART: part_id})
             svg_element(group, "rect", x=pill.left, y=pill.top, width=pill.right - pill.left, height=pill.bottom - pill.top, rx=self.PILL_CORNER * (pill.bottom - pill.top),
-                        fill=self.PILL_FILL, **{"class": "label", DATA_PART: part_id})
+                        fill=self.PILL_FILL, opacity=0, **{"class": "label", DATA_PART: part_id})
             svg_element(group, "text", text.words, x=text.x, y=text.y, fill=self.PILL_INK if label.named else COLORS["mark"],
-                        **{"class": "label", DATA_PART: part_id, "font-size": text.size, "font-weight": PartCaption.WEIGHT})
+                        opacity=0, **{"class": "label", DATA_PART: part_id, "font-size": text.size, "font-weight": PartCaption.WEIGHT})
 
     def _face(self, root, surface, face, look):
         """The group of one face, with its box, its name for a screen reader, its title, its body, its holes and its marks, each at `face.x`, in `look`. The caller adds the rest."""
