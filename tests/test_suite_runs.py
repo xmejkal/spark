@@ -223,6 +223,12 @@ class TheQuickRunAndTheFullRunSayWhatTheyRanTest(unittest.TestCase):
         self.assertIn("FAILED (errors=1", line)
         self.assertEqual(named, ["ERROR: test_d.py (it stopped before it said how many tests ran)"])
 
+    def test_a_file_that_says_ok_and_then_stops_red_is_named(self):
+        tree = tiny_tree({"tests/test_x.py": "import atexit, os, unittest\n\natexit.register(os._exit, 3)\n\n\nclass X(unittest.TestCase):\n    def test_x(self): pass\n"})
+        line, ok, left, named, _ = check_commit.measure(tree)
+        self.assertFalse(ok, line)
+        self.assertEqual(named, ["ERROR: test_x.py (its tests passed, and its Python then stopped with code 3)"])
+
     def test_a_failure_that_quotes_a_slow_skip_does_not_raise_the_count(self):
         # A traceback can hold a child run's -v lines. The verdict's own skipped=N says there was no skip at all.
         tree = tiny_tree({"tests/test_t.py": (

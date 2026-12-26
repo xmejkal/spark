@@ -1,0 +1,26 @@
+[
+ {
+  "file": "tools/side_by_side.py",
+  "name": "one red file hides another: only the first file's failures are shown (test_suite_runs)",
+  "find": "\"\".join(part.failures for part in parts) + verdict",
+  "replace": "parts[0].failures + verdict"
+ },
+ {
+  "file": "tools/side_by_side.py",
+  "name": "the joined run is green whatever a file said (test_suite_runs)",
+  "find": "return subprocess.CompletedProcess([], 1 if red else 0 if ran else 5",
+  "replace": "return subprocess.CompletedProcess([], 0 if ran else 5"
+ },
+ {
+  "file": "tools/side_by_side.py",
+  "name": "a file whose Python dies counts as no test (test_suite_runs.test_a_file_whose_python_dies_is_red_and_named)",
+  "find": "Part(None, {\"errors\": 1}, \"\", RED_FILE",
+  "replace": "Part(None, {}, \"\", RED_FILE"
+ },
+ {
+  "file": "tools/side_by_side.py",
+  "name": "a file that says OK and stops red is not named (test_suite_runs)",
+  "find": "if done.returncode and ran and not",
+  "replace": "if False and not"
+ }
+]

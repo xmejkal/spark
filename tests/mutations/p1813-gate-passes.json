@@ -12,10 +12,10 @@
   "replace": "skips_with(TOOL_MISSING, suite.stderr)"
  },
  {
-  "file": "tools/check_commit.py",
+  "file": "tools/side_by_side.py",
   "name": "P1813 full-without-v: the full run is not counted (test_suite_runs.ATestThatCouldNotRunForAMissingToolIsNotAPassTest.test_a_full_run_counts_them_too)",
-  "find": "+ [\"-v\"],  # -v in every run",
-  "replace": "+ ([] if full else [\"-v\"]),  # -v in every run"
+  "find": "*what, \"-v\"], cwd",
+  "replace": "*what, *([] if modules is None else [\"-v\"])], cwd"
  },
  {
   "file": "tools/check_commit.py",

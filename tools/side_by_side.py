@@ -22,7 +22,7 @@ RAN = re.compile(r"^Ran (\d+) tests? in ", re.M)
 COUNT = re.compile(r"([a-z]+(?: [a-z]+)?)=(\d+)")
 #: The line above the first failure of a run. What stands before it are the -v lines, with the skips.
 FIRST_FAILURE = re.compile(r"^={70}$", re.M)
-NO_VERDICT = "%s\nERROR: %%s.py (it stopped before it said how many tests ran)\n%s\n%%s\n" % ("=" * 70, "-" * 70)
+RED_FILE = "%s\nERROR: %%s.py (%%s)\n%s\n%%s\n" % ("=" * 70, "-" * 70)
 
 
 # --- MVP ---
@@ -38,15 +38,19 @@ class Part(NamedTuple):
 
 def part_of(name, done):
     """The Part that the finished process of the test file `name` says."""
+    last = "\n".join(done.stderr.splitlines()[-5:])
     verdict = None
     for verdict in RAN.finditer(done.stderr):
         pass  # the last one: a test can print a run of its own
     if verdict is None:
-        return Part(None, {"errors": 1}, "", NO_VERDICT % (name, "\n".join(done.stderr.splitlines()[-5:])), done.stdout, done.returncode or 1)
-    said, counts = done.stderr[:verdict.start()], COUNT.findall(done.stderr[verdict.start():])
+        return Part(None, {"errors": 1}, "", RED_FILE % (name, "it stopped before it said how many tests ran", last), done.stdout, done.returncode or 1)
+    said, counts = done.stderr[:verdict.start()], {word: int(number) for word, number in COUNT.findall(done.stderr[verdict.start():])}
+    ran = int(verdict[1])
+    if done.returncode and ran and not {"failures", "errors", "unexpected successes"} & set(counts):
+        return Part(ran, {**counts, "errors": 1}, said, RED_FILE % (name, "its tests passed, and its Python then stopped with code %d" % done.returncode, last), done.stdout, done.returncode)
     first = FIRST_FAILURE.search(said)
     cut = first.start() if first else len(said)
-    return Part(int(verdict[1]), {word: int(number) for word, number in counts}, said[:cut], said[cut:], done.stdout, done.returncode)
+    return Part(ran, counts, said[:cut], said[cut:], done.stdout, done.returncode)
 
 
 def joined(parts, seconds):
