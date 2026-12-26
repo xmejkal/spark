@@ -2,14 +2,14 @@
 The reasons sourcing refuses, each a Code with its meaning and its fix (P717, W6-S2, P935): part_records' PartError,
 run_cost's NoTranscriptError and matching's UnknownMatcherError, wherever they are raised, and research's own.
 
-A leaf: it imports nothing of spark but `spark.core.codes`. Each refusal names its code, so an agent decides on the code
+A leaf: it imports nothing of spark but `platform_base.core.codes`. Each refusal names its code, so an agent decides on the code
 and never on the English sentence (no magic strings, P260). The errors are `errors.CodedMessageError`s, so a raise cannot
 leave its code out; a SparkError and `Finding.of` take the fix from the code. A variant is another Code of its parent's
 word and meaning, named after it, with a fix of its own; its parent may be the core's. A control character in a value,
 such as a project or a matcher name, shows as `?` (P444). No code of CODES is an equal literal of another leaf.
 """
 
-from spark.core import codes
+from platform_base.core import codes
 
 # --- MVP ---
 #: part_records: a part record asked for by name, its contract and a promotion (the JSON a write reads is the core's

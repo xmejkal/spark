@@ -24,7 +24,7 @@ from spark.bench import board_look  # noqa: E402
 from spark.bench import known_board  # noqa: E402
 from spark.firmware import project_image  # noqa: E402
 from spark.firmware import sim_project  # noqa: E402
-from spark.core import outcomes  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
 from spark.bench import image_evidence  # noqa: E402
 from spark.records import tool_finder  # noqa: E402
 from test_deploy import FOUND, ProjectCase, found  # noqa: E402,F401  (test_deploy_gate, test_look and test_reach take `found` from here)

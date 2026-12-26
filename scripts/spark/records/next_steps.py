@@ -6,8 +6,8 @@ direction). The flow's own offer steps are in `flow/offer_steps.py`, which takes
 
 from pathlib import Path
 
-from spark.core.operation import READS, RUNS, WRITES
-from spark.core.result import NextStep
+from platform_base.core.operation import READS, RUNS, WRITES
+from platform_base.core.result import NextStep
 from spark.records import store
 
 # --- MVP ---

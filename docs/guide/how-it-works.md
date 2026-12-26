@@ -147,7 +147,7 @@ Imported by the scripts above, and not run on their own:
 - `spark/design/netlist.py`: the built design, as connectivity;
 - `spark/design/copper.py`: how much current a piece of copper carries;
 - `spark/design/fab.py`: what a board house can make;
-- `spark/core/outcomes.py`: the exit codes and the three outcomes, defined once;
+- `platform_base/core/outcomes.py`: the exit codes and the three outcomes, defined once;
 - `spark/records/store.py`: where spark keeps what it keeps;
 - `spark/sourcing/`: the drawer (what you own), the part facts, the datasheets and the part Operations `parts.py` runs on the core;
 - `spark/design/needs.py`: what a goal needs, and what the store offers for each (the Operations `find_offers.py`, `list_needs.py`, `match_needs.py`, `show_offer.py`, `write_requirements.py` and `tally_cost.py` answer `parts.py`'s goal flags); `need_requirements.py` beside it builds the requirements file from the picks;

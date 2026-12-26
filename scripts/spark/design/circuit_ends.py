@@ -7,7 +7,7 @@ knows no kind of board: a breadboard's steps and a perfboard's plan both name th
 import collections
 import re
 
-from spark.core.disjoint_sets import DisjointSets
+from platform_base.core.disjoint_sets import DisjointSets
 from spark.design import board_components
 from spark.design import power_rails
 from spark.records import board_pads

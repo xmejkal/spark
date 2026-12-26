@@ -16,7 +16,7 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.core.privacy import MIN_SECRET  # noqa: E402
+from platform_base.core.privacy import MIN_SECRET  # noqa: E402
 from spark.firmware.project_secrets import ProjectSecrets, is_secret_file  # noqa: E402
 
 WIFI_PASSWORD = "wifi-password-1234"

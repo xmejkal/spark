@@ -6,9 +6,9 @@ overwrite the record that exists. The dry run says what it would write and write
 
 import json
 
-from spark.core import codes
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
-from spark.core.outcomes import add_env, step
+from platform_base.core import codes
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
+from platform_base.core.outcomes import add_env, step
 from spark.records import record_kind, store
 from spark.records.answer_operation import ANSWER_ARGUMENTS, BAD_ARGUMENT_FIX
 from spark.records.record_kind import Answer, DEFINITION_SUFFIX, _cannot, _problem, _with_project

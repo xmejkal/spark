@@ -23,8 +23,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from spark.core.outcomes import EXIT_OK, EXIT_PROBLEMS as EXIT_INVALID  # noqa: E402
-from spark.core import outcomes  # noqa: E402
+from platform_base.core.outcomes import EXIT_OK, EXIT_PROBLEMS as EXIT_INVALID  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
 from spark.records import board_records  # noqa: E402
 from spark.records import board_rules  # noqa: E402
 from spark.records.board_records import (BoardError, _read_json, project_board_id, available, definition_path,  # noqa: E402
@@ -75,9 +75,9 @@ def main(argv=None, outside=None) -> int:
     import argparse
     argv = sys.argv[1:] if argv is None else list(argv)
     if any(len(item) > len("--") and LIST_FLAG.startswith(item) for item in argv):
-        from spark.core.cli import run_cli
+        from platform_base.core.cli import run_cli
         from spark.records.spark_app import HelpText
-        from spark.core.outside import build_bare_outside_world
+        from platform_base.core.outside import build_bare_outside_world
         from spark.design.list_boards import ListBoards
         return run_cli(HelpText("boards.py", epilog=LIST_EPILOG, tool="boards"), ListBoards(), argv,
                        outside_builder=build_bare_outside_world, outside=outside)

@@ -19,7 +19,7 @@ from pathlib import Path
 from spark.breadboard import place_rules, rails, wiring_steps
 from spark.breadboard.part_footprint import BreadboardFootprints
 from spark.breadboard.spacing import BodyBox, BodySpacing, LegsClear, covered_px, ends_toward_their_runs, rotate
-from spark.core import codes
+from platform_base.core import codes
 from spark.layout.hole_runs import ACROSS, find_runs
 from spark.layout.footprint import record_names
 from spark.layout.joins import JUMPER, JoinRouter

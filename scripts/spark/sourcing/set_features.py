@@ -10,7 +10,7 @@ module's record holds no features yet.
 from spark.breadboard import breadboard_codes, drawing
 from spark.breadboard.feature_check import FeatureCheck
 from spark.breadboard.feature_measure import FileFeatureMeasurer, MeasuredFeatures
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.records.record_kind import Answer, _problem, feature_problems
 from spark.sourcing import record_home, sourcing_codes

@@ -36,7 +36,7 @@ from spark.breadboard import wokwi_diagram  # noqa: E402
 from spark.breadboard import part_footprint  # noqa: E402
 from spark.breadboard import place_rules  # noqa: E402
 from spark.breadboard.breadboard_codes import CODES as BREADBOARD_CODES  # noqa: E402
-from spark.core.codes import Code  # noqa: E402
+from platform_base.core.codes import Code  # noqa: E402
 from spark.layout.placement import NotHereResult, Place, PlaceHoles, why_not_here  # noqa: E402
 from spark.layout.surface import Hole  # noqa: E402
 from spark.breadboard.drawing import BreadboardHoleLedger, NotDrawnError, WokwiGeometry, rotate  # noqa: E402

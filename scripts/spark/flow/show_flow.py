@@ -15,11 +15,11 @@ from spark.flow.parts_reader import pick_need
 from spark.flow.phase_readers import MARKS
 from spark.firmware.project_secrets import ProjectSecrets
 from spark.records.spark_app import TABLE
-from spark.core.operation import COMMON_ARGUMENTS, READS, Operation
-from spark.core.privacy import is_open_placeholder
-from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
-from spark.core.result import Finding, OperationResult
-from spark.core.text_guards import printable
+from platform_base.core.operation import COMMON_ARGUMENTS, READS, Operation
+from platform_base.core.privacy import is_open_placeholder
+from platform_base.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
+from platform_base.core.result import Finding, OperationResult
+from platform_base.core.text_guards import printable
 
 # --- MVP ---
 #: How many offer keys a person's line shows; the rest are counted. The JSON holds them all.

@@ -23,7 +23,7 @@ SCRIPTS = ROOT / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 from spark.records import store  # noqa: E402
-from spark.core import part_name  # noqa: E402
+from platform_base.core import part_name  # noqa: E402
 
 #: Where the person's store is when nothing says otherwise.
 PERSONS = Path.home() / ".local" / "share" / "spark"

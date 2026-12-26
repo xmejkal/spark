@@ -7,7 +7,7 @@ of the record's `facts.board_colour` (P1522), the mask's colour, which the rende
 
 import collections
 
-from spark.core.errors import SparkError
+from platform_base.core.errors import SparkError
 from spark.layout.surface import Hole, Surface
 from spark.layout.surface_record import PX_PER_MM
 from spark.perfboard import perfboard_codes as words

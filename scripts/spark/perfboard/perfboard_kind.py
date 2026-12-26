@@ -14,10 +14,10 @@ from spark.breadboard.label_measure import PxLabelMeasure
 from spark.breadboard.part_captions import PartCaption
 from spark.breadboard.spacing import BodyBox
 from spark.breadboard.pixels import round_px
-from spark.core.codes import BAD_ARGUMENT
-from spark.core.errors import SparkError
-from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
-from spark.core.result import Finding
+from platform_base.core.codes import BAD_ARGUMENT
+from platform_base.core.errors import SparkError
+from platform_base.core.outcomes import COULD_NOT_RUN, PROBLEMS
+from platform_base.core.result import Finding
 from spark.layout.json_scene import JsonScene
 from spark.layout.layout_codes import UNKNOWN_SURFACE, LayoutError
 from spark.layout.layout_edits import EditKeepingJoinRouter, read_layout_edits, refused_findings

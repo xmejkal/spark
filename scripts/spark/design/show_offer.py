@@ -4,7 +4,7 @@ was `goal_handlers._op_offer`. It writes nothing.
 """
 
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
 from spark.records.answer_operation import ANSWER_ARGUMENTS, AnswerOperation
 from spark.records.record_kind import Answer, _problem
 from spark.design import design_codes, needs

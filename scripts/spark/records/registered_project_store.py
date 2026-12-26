@@ -10,8 +10,8 @@ folder is gone.
 
 from collections import namedtuple
 
-from spark.core.errors import SparkError
-from spark.core.text_guards import CONTROL
+from platform_base.core.errors import SparkError
+from platform_base.core.text_guards import CONTROL
 from spark.records import records_codes
 from spark.records import store
 from spark.records.storage import FileStorage

@@ -15,15 +15,15 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.records import deploy_record_store, tool_finder  # noqa: E402
 from fakes import FakeDeployRecordStore, FakeOutsideWorld, FakeReporter, FakeToolFinder  # noqa: E402
-from spark.core import outcomes  # noqa: E402
-from spark.core.cli import HelpText, run_cli  # noqa: E402
-from spark.core.renderers import copy_line, step_command  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
+from platform_base.core.cli import HelpText, run_cli  # noqa: E402
+from platform_base.core.renderers import copy_line, step_command  # noqa: E402
 from spark.records.spark_app import TABLE  # noqa: E402
-from spark.core.errors import SparkError  # noqa: E402
-from spark.core.events import Event  # noqa: E402
-from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation  # noqa: E402
-from spark.core.privacy import Privacy  # noqa: E402
-from spark.core.result import Finding, NextStep, OperationResult  # noqa: E402
+from platform_base.core.errors import SparkError  # noqa: E402
+from platform_base.core.events import Event  # noqa: E402
+from platform_base.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation  # noqa: E402
+from platform_base.core.privacy import Privacy  # noqa: E402
+from platform_base.core.result import Finding, NextStep, OperationResult  # noqa: E402
 
 PROBLEM = Finding(outcomes.PROBLEMS, "flash", "flash_differs", "the flash differs", "accept it")
 UNCHECKED = Finding(outcomes.COULD_NOT_RUN, None, "field_unknown", "flash unknown", "unknown is not a pass")
@@ -45,7 +45,7 @@ class CodeTest(unittest.TestCase):
 
     def test_no_module_rebuilds_a_value_with_its_own_type_but_the_listed_ones(self):
         # P853: privacy.Replacer did, and a Refusal raised TypeError; a str that may hold a Code is never rebuilt so
-        rebuilt = {path.relative_to(ROOT).as_posix() for path in (ROOT / "scripts" / "spark").rglob("*.py")
+        rebuilt = {path.relative_to(ROOT).as_posix() for path in (ROOT / "scripts").rglob("*.py")
                    for node in ast.walk(ast.parse(path.read_text())) if isinstance(node, ast.Call) and rebuilds_with_its_type(node)}
         self.assertEqual(sorted(rebuilt), sorted(TYPE_REBUILDS))
 

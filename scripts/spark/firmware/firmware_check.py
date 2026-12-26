@@ -9,11 +9,11 @@ the page read. No gate reads it, so it blocks no deploy: the deploy reads the lo
 
 from pathlib import Path
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, RUNS, WRITES, Operation
-from spark.core.outcomes import COULD_NOT_RUN, NONE_RECORDED, NOT_CHECKED, OK, PROBLEMS, RECORDED
-from spark.core.result import Finding, OperationResult
-from spark.core.text_guards import printable
-from spark.core.zone_time import stamp
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, RUNS, WRITES, Operation
+from platform_base.core.outcomes import COULD_NOT_RUN, NONE_RECORDED, NOT_CHECKED, OK, PROBLEMS, RECORDED
+from platform_base.core.result import Finding, OperationResult
+from platform_base.core.text_guards import printable
+from platform_base.core.zone_time import stamp
 from spark.firmware import firmware_codes
 from spark.firmware.free_path import FIRMWARE_CHECK, step_after_check
 from spark.firmware.import_probe import IMPORT_TIMEOUT_S, IMPORTED, look

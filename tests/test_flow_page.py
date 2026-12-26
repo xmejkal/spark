@@ -36,7 +36,7 @@ from spark.build import kept_files  # noqa: E402
 from spark.build.build_record import BuildRecordStore, sha256_of  # noqa: E402
 from spark.breadboard.tabbed_page import SvgExportResult  # noqa: E402
 from spark.build.stages import Stage  # noqa: E402
-from spark.core.outcomes import COULD_NOT_RUN, OK, SKIPPED  # noqa: E402
+from platform_base.core.outcomes import COULD_NOT_RUN, OK, SKIPPED  # noqa: E402
 from spark.breadboard import before_power, sheet, wiring_steps  # noqa: E402
 from spark.flow.flow_page import FlowHtmlPage, FlowPage, PageWiring, Picture, page_words  # noqa: E402
 from spark.flow.page_sections import TICK, shown_phase, word_of  # noqa: E402
@@ -47,14 +47,14 @@ from spark.flow.show_flow import need_lines, read_flow  # noqa: E402
 from spark.flow.flow_reading import privacy_for, reading_of  # noqa: E402
 from spark.records.folder_walk import MISSING  # noqa: E402
 from spark.flow import flow_codes  # noqa: E402
-from spark.core.renderers import copy_line  # noqa: E402
+from platform_base.core.renderers import copy_line  # noqa: E402
 from spark.records.spark_app import TABLE  # noqa: E402
-from spark.core.result import NextStep  # noqa: E402
+from platform_base.core.result import NextStep  # noqa: E402
 from spark.flow.flow_codes import LINE_TO_TYPE_LABEL, NO_LINE_TO_TYPE_SAYS  # noqa: E402
 from spark.flow.flow_codes import WIRED_BUILD_MESSAGE, WIRED_SHEET_MESSAGE, WIRED_STEP_MESSAGE  # noqa: E402
 from spark.flow.wired_board import day_of  # noqa: E402
 from spark.flow.fingerprint import FILES, fingerprint_of  # noqa: E402
-from spark.core import zone_time  # noqa: E402
+from platform_base.core import zone_time  # noqa: E402
 from test_flow import MAY_NOTE, SHARED, SOIL, WIRED_PICK, DeployInAHome, FlowTest, in_prague, with_needs  # noqa: E402
 from spark.flow.write_flow_page import WriteFlowPage  # noqa: E402
 from spark.flow.page_file import FlowPageStore, PageParts, kept_pictures, kept_wiring, masked_page, write_kept_page, write_page  # noqa: E402

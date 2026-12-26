@@ -11,16 +11,16 @@ from pathlib import Path
 
 from spark import operation_catalogue
 from spark.bench import bench_privacy
-from spark.core import outcomes
-from spark.core.catalogue_runner import CatalogueRunner
-from spark.core.events import TerminalReporter
-from spark.core.project_lock import ProjectWriteLock
-from spark.core.stage_progress import StageProgressReporter, progress_answer
+from platform_base.core import outcomes
+from platform_base.core.catalogue_runner import CatalogueRunner
+from platform_base.core.events import TerminalReporter
+from platform_base.core.project_lock import ProjectWriteLock
+from platform_base.core.stage_progress import StageProgressReporter, progress_answer
 from spark.records import spark_store
 
 from spark_mcp import CHECKOUT
 from spark_mcp.spark_policy import DRY_ONLY_SAYS, DRY_RUN_PRESET, YES_TO_KEY, DryOnly, SVG_KEY, SVG_TEXT_MAX_BYTES, McpRunPolicy, OneProjectRunPolicy, WebRunPolicy
-from spark_mcp.hints import hints_of
+from platform_base.server.hints import hints_of
 from spark_mcp.tools import visibility_of
 
 #: The Operations this server serves, by name. A wider server edits this one tuple. An Operation that an App draws also

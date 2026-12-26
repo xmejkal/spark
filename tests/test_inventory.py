@@ -85,7 +85,7 @@ from pathlib import Path
 
 sys.path.insert(0, {scripts!r})
 {imports}
-from spark.core.operation import Argument, Operation
+from platform_base.core.operation import Argument, Operation
 
 
 class CheckBoard(Operation):
@@ -97,7 +97,7 @@ if __name__ == "__main__":
     {main}
 '''
 #: The ways a core CLI imports `run_cli`, and the ways its `--help` can go wrong (the review of P839).
-BY_NAME, BY_MODULE = "from spark.core.cli import HelpText, run_cli", "from spark.core import cli"
+BY_NAME, BY_MODULE = "from platform_base.core.cli import HelpText, run_cli", "from platform_base.core import cli"
 RUNS = 'sys.exit(run_cli(HelpText("delta.py"), CheckBoard(), outside_builder=None))'
 RUNS_BY_MODULE = 'sys.exit(cli.run_cli(cli.HelpText("epsilon.py"), CheckBoard(), outside_builder=None))'
 FAILS, HANGS = "sys.exit(1)", "import time; time.sleep(30)"

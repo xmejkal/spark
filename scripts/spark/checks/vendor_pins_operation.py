@@ -11,10 +11,10 @@ from pathlib import Path
 from spark.checks import check_codes
 from spark.checks.lone_check import refused
 from spark.checks.vendor_pins_check import ARDUINO_ESP32_REPO, check_board, notes, wrote_note
-from spark.core.operation import COMMON_ARGUMENTS, READS, RUNS, WRITES, Argument, Operation
-from spark.core.outcomes import PROBLEMS
-from spark.core.renderers import JsonDocument
-from spark.core.result import Finding, OperationResult
+from platform_base.core.operation import COMMON_ARGUMENTS, READS, RUNS, WRITES, Argument, Operation
+from platform_base.core.outcomes import PROBLEMS
+from platform_base.core.renderers import JsonDocument
+from platform_base.core.result import Finding, OperationResult
 
 # --- MVP ---
 #: The text of `--help`, after the one sentence.

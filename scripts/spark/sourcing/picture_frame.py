@@ -6,7 +6,7 @@ draws the picture on it, leaves the guide out and keeps the result with `--keep-
 """
 
 from spark.breadboard import drawing, picture_makers
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, Argument
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, Argument
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.records.record_kind import Answer, _problem
 from spark.sourcing.part_operation import PartOperation

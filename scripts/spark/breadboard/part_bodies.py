@@ -16,7 +16,7 @@ writes no file.
 import collections
 
 from spark.breadboard import part_captions, part_shape, picture_makers
-from spark.core.result import Refusal
+from platform_base.core.result import Refusal
 from spark.design import circuit_ends
 from spark.sourcing import kept_model, part_families
 

@@ -38,11 +38,11 @@ from pathlib import Path
 
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from spark.core.outcomes import EXIT_OK as EXIT_OK, EXIT_PROBLEMS as EXIT_INVALID, EXIT_COULD_NOT_RUN as EXIT_COULD_NOT_RUN, EXIT_FOR  # noqa: E402, F401
-from spark.core.cli import ambiguous_flags, run_cli, run_operation  # noqa: E402
-from spark.core.describe_operations import OPERATION_LINE, DescribeOperations  # noqa: E402
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument  # noqa: E402
-from spark.core.outside import build_bare_outside_world  # noqa: E402
+from platform_base.core.outcomes import EXIT_OK as EXIT_OK, EXIT_PROBLEMS as EXIT_INVALID, EXIT_COULD_NOT_RUN as EXIT_COULD_NOT_RUN, EXIT_FOR  # noqa: E402, F401
+from platform_base.core.cli import ambiguous_flags, run_cli, run_operation  # noqa: E402
+from platform_base.core.describe_operations import OPERATION_LINE, DescribeOperations  # noqa: E402
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument  # noqa: E402
+from platform_base.core.outside import build_bare_outside_world  # noqa: E402
 from spark.records.answer_operation import ANSWER_ARGUMENTS, BAD_ARGUMENT_FIX, AnswerOperation  # noqa: E402
 from spark.records.record_kind import Answer  # noqa: E402
 from spark.records.spark_app import PARTS_OPS, HelpText  # noqa: E402

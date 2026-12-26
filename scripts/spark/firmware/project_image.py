@@ -8,8 +8,8 @@ sim/runs/ that name an image's sha256, and says why an image is not yet one to p
 import functools
 import hashlib
 
-from spark.core import outcomes
-from spark.core.text_guards import ValueMessageError, flat_line
+from platform_base.core import outcomes
+from platform_base.core.text_guards import ValueMessageError, flat_line
 from spark.records import folder_walk
 from spark.firmware import firmware_codes, image_builder, scenario_steps, sim_project
 

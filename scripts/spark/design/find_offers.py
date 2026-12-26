@@ -6,8 +6,8 @@ says how to build with it. It writes nothing.
 """
 
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
-from spark.core.text_guards import flat_line
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
+from platform_base.core.text_guards import flat_line
 from spark.records.answer_operation import ANSWER_ARGUMENTS, AnswerOperation
 from spark.records.record_kind import Answer, _cannot
 from spark.sourcing import datasheets, matching

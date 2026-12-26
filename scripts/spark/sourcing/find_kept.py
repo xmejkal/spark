@@ -3,8 +3,8 @@
 the core (P726 PR 2). It was `part_handlers._op_kept`. It writes nothing.
 """
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
-from spark.core.text_guards import flat_line
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
+from platform_base.core.text_guards import flat_line
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.records.record_kind import Answer
 from spark.sourcing import datasheets

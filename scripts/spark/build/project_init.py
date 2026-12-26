@@ -17,12 +17,12 @@ from pathlib import Path
 from spark.build import ai_files, build_codes, ignore_list
 from spark.build.project_refusals import NOTHING_TO_DO, board_differs, boards_offered, why_board_refused, why_project_refused
 from spark.build.project_setup import INIT_PROJECT, PROJECT_TEMPLATE, answers_in, design_in, find_circuit, nets_in, package_file, rules_for, stale_unseeded, unanswered_fields, write, write_brief
-from spark.core.errors import SparkError, refusal_line
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, RUNS, WRITES, Argument, Operation
-from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
-from spark.core.replies import EITHER, VALUE, Question, RepliesStore, needs_reply_findings
-from spark.core.privacy import PastedLine
-from spark.core.result import Finding, NextStep, OperationResult, Refusal
+from platform_base.core.errors import SparkError, refusal_line
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, RUNS, WRITES, Argument, Operation
+from platform_base.core.outcomes import COULD_NOT_RUN, PROBLEMS
+from platform_base.core.replies import EITHER, VALUE, Question, RepliesStore, needs_reply_findings
+from platform_base.core.privacy import PastedLine
+from platform_base.core.result import Finding, NextStep, OperationResult, Refusal
 from spark.design import built_circuit, footprint_emitter
 from spark.records import store
 from spark.records.brief import NAME_KEY, Brief

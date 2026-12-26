@@ -23,7 +23,7 @@ from spark.records import board_records  # noqa: E402
 from spark.records import tool_finder  # noqa: E402
 from micropython_fakes import fake_interpreter  # noqa: E402
 from spark.bench import board_codes  # noqa: E402
-from spark.core import codes  # noqa: E402
+from platform_base.core import codes  # noqa: E402
 
 #: An SGR code, the only escape code the coloured text view may add (P478).
 SGR = re.compile(r"\x1b\[[0-9;]*m")

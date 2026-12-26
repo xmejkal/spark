@@ -15,7 +15,7 @@ names (board 5V on a button-and-LED board) is checked too: a point joined to it 
 import collections
 
 from spark.breadboard import drawing
-from spark.core.text_guards import flat_line
+from platform_base.core.text_guards import flat_line
 from spark.layout.connected import ConnectedGroups
 from spark.layout.layout_codes import JOINED_TO_OTHER, JOINED_TO_UNUSED, NOT_JOINED
 

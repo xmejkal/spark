@@ -14,7 +14,7 @@ from collections import namedtuple
 
 from spark.bench.download_mode import DOWNLOAD_MODE
 from spark.firmware.scenario_steps import printed_text
-from spark.core.clock import SystemClock
+from platform_base.core.clock import SystemClock
 
 #: How long the console is read, and how often the port is looked at, in seconds.
 READ_S, POLL_S = 2, 0.1

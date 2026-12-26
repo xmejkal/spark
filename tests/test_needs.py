@@ -30,12 +30,12 @@ from spark.sourcing import drawer  # noqa: E402
 from spark.design import board_components  # noqa: E402
 from spark.design import needs  # noqa: E402
 from spark.design import match_needs  # noqa: E402
-from spark.core.host_words import on_page  # noqa: E402
+from platform_base.core.host_words import on_page  # noqa: E402
 from spark.design import need_requirements  # noqa: E402
 import parts  # noqa: E402
 from spark.records import record_kind  # noqa: E402
 from spark.records import store  # noqa: E402
-from spark.core.cli import run_operation  # noqa: E402
+from platform_base.core.cli import run_operation  # noqa: E402
 from spark.idea.drop_need import DropNeed  # noqa: E402
 from flat_message import NASTY, assert_flat  # noqa: E402
 

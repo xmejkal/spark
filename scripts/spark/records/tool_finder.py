@@ -25,9 +25,9 @@ import sys
 from collections import namedtuple
 from pathlib import Path
 
-from spark.core.errors import CodedMessageError
-from spark.core.outside import build_outside_world
-from spark.core.text_guards import flat_line
+from platform_base.core.errors import CodedMessageError
+from platform_base.core.outside import build_outside_world
+from platform_base.core.text_guards import flat_line
 from spark.records import board_records, records_codes, store, tool_python, versions
 
 #: What spark says of a tool whose `--version` said nothing; check_spine writes it, and both modules read it.

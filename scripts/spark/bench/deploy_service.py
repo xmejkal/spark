@@ -31,9 +31,9 @@ from spark.bench import ready_probe
 from spark.firmware import image_builder
 from spark.firmware import sleep_calls
 from spark.firmware.project_image import DeployError
-from spark.core import codes
-from spark.core.events import Event
-from spark.core.text_guards import flat_line
+from platform_base.core import codes
+from platform_base.core.events import Event
+from platform_base.core.text_guards import flat_line
 
 #: Value: what `plan` returns. `flasher` is the Flasher, `commands` are the flash commands it builds, `mpremote` is
 #: the board shell's command, and `notes` are sentences for the person. `image_sha256` is the image that `deploy` gave the

@@ -35,9 +35,9 @@ from fakes import FakeClock, FakeConsent, FakeOutsideWorld, FakeProbePlatform, T
 from spark.bench.check_grant import CheckGrant  # noqa: E402
 from spark.bench.direct_flashing import DisallowDirectFlashing  # noqa: E402
 from spark.bench.issue_grant import IssueGrant  # noqa: E402
-from spark.core.cli import run_operation  # noqa: E402
-from spark.core.events import BEGIN, LINE, TerminalReporter  # noqa: E402
-from spark.core.outside import build_outside_world  # noqa: E402
+from platform_base.core.cli import run_operation  # noqa: E402
+from platform_base.core.events import BEGIN, LINE, TerminalReporter  # noqa: E402
+from platform_base.core.outside import build_outside_world  # noqa: E402
 from test_board_look import data, done  # noqa: E402
 from test_deploy import found  # noqa: E402
 
@@ -863,7 +863,7 @@ class GrantModesTest(GrantCase):
         self.assertEqual([(finding.severity, finding.code) for finding in result.findings], [("could-not-run", "store_problem")])
 
     def test_an_issue_without_the_asks_effect_is_refused_before_the_board_is_touched(self):
-        from spark.core.operation import BOARD, READS, RUNS
+        from platform_base.core.operation import BOARD, READS, RUNS
         outside = build_outside_world((READS, RUNS, BOARD), TerminalReporter(io.StringIO()), find_tool=found,
                                       make_consent=lambda line: FakeConsent(True))._replace(clock=self.clock)
         result = run_operation(IssueGrant(), dict(minutes=30, scope="live", project=Path("."), port=None), outside)

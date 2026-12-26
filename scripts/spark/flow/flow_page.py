@@ -24,8 +24,8 @@ from spark.flow.page_sections import (WIRING, DeveloperHtmlFold, FreshHtmlLine, 
 from spark.flow.flow_codes import effect_lines, quoted
 from spark.flow.parts_reader import pick_need
 from spark.flow.phase_readers import MARKS
-from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
-from spark.core.zone_time import MONTHS
+from platform_base.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
+from platform_base.core.zone_time import MONTHS
 
 # --- MVP ---
 #: Value: one picture of the project: its title, its SVG text or None, and why there is none. The page keeps no renderer's

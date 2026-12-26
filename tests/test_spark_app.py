@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import parts  # noqa: E402
-from spark.core import spark_version  # noqa: E402
+from platform_base.core import spark_version  # noqa: E402
 from spark.records.record_kind import Answer  # noqa: E402
 from spark.records.spark_app import PARTS_OPS, TABLE, HelpText  # noqa: E402
 from spark.records.spark_app import ROOT as APP_ROOT  # noqa: E402

@@ -8,7 +8,7 @@
  {
   "file": "tests/test_orphans.py",
   "name": "every from-import names its names, not only spark's",
-  "find": "if match.group(1).startswith(\"spark.\"):",
+  "find": "if match.group(1).startswith((\"spark.\", \"platform_base.\")):",
   "replace": "if True:"
  },
  {

@@ -16,9 +16,9 @@ import re
 from collections import namedtuple
 from pathlib import Path
 
-from spark.core import outcomes
-from spark.core.result import Finding, NextStep, OperationResult, step_dicts
-from spark.core.text_guards import guard_lines
+from platform_base.core import outcomes
+from platform_base.core.result import Finding, NextStep, OperationResult, step_dicts
+from platform_base.core.text_guards import guard_lines
 from spark.records import store
 from spark.records.spark_app import TABLE
 

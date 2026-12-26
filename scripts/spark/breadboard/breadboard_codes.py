@@ -13,7 +13,7 @@ STORE_PROBLEM is also board_codes', as an equal literal in two leaves, with the 
 """
 
 
-from spark.core.codes import Code
+from platform_base.core.codes import Code
 
 # --- MVP ---
 #: The errors from outside that main catches: each asks for another fix.

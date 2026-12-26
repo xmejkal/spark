@@ -27,8 +27,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import parts  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
-from spark.core.catalogue_runner import CatalogueRunner, LocalServerRunPolicy  # noqa: E402
-from spark.core.events import TerminalReporter  # noqa: E402
+from platform_base.core.catalogue_runner import CatalogueRunner, LocalServerRunPolicy  # noqa: E402
+from platform_base.core.events import TerminalReporter  # noqa: E402
 from spark.records import spark_store  # noqa: E402
 from spark.sourcing import find_passages  # noqa: E402
 from spark.sourcing import index_passages  # noqa: E402

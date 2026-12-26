@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 from spark.bench.board_connection import RAW_REPL_REFUSED, BoardUnreachableError, BoardCodeError
-from spark.core import spark_version
+from platform_base.core import spark_version
 from spark.firmware import image_builder
 from spark.records.spark_app import ROOT
 

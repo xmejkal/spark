@@ -29,8 +29,8 @@ from spark.firmware import scenario_steps  # noqa: E402
 from spark.firmware import sim_project  # noqa: E402
 from spark.firmware import image_builder  # noqa: E402
 from spark.records import tool_finder  # noqa: E402
-from spark.core.outside import build_outside_world  # noqa: E402
-from spark.core.outcomes import (COULD_NOT_RUN, EXIT_COULD_NOT_RUN, EXIT_OK, EXIT_PROBLEMS, NOT_CHECKED, OK, PROBLEMS,  # noqa: E402
+from platform_base.core.outside import build_outside_world  # noqa: E402
+from platform_base.core.outcomes import (COULD_NOT_RUN, EXIT_COULD_NOT_RUN, EXIT_OK, EXIT_PROBLEMS, NOT_CHECKED, OK, PROBLEMS,  # noqa: E402
                                  RECORDED)
 
 #: wokwi-cli as the tests run it: tests/fake_wokwi_cli.py, which spends nothing.

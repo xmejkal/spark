@@ -244,8 +244,8 @@ def constant_reads(path):
     tree = ast.parse(path.read_text())
     imported = {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import)
                 for alias in node.names if alias.name in SCRIPTS}
-    imported |= {alias.name for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)  # from spark.core import outcomes
-                 and (node.module or "").split(".")[0] == "spark" for alias in node.names if alias.name in SCRIPTS}
+    imported |= {alias.name for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)  # from platform_base.core import outcomes
+                 and (node.module or "").split(".")[0] in ("spark", "platform_base") for alias in node.names if alias.name in SCRIPTS}
     return [(node.value.id, node.attr, node.lineno) for node in ast.walk(tree)
             if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
             and node.value.id in imported and re.fullmatch(r"[A-Z][A-Z0-9_]+", node.attr)]

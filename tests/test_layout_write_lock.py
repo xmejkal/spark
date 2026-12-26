@@ -29,13 +29,13 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import layout  # noqa: E402
-from spark.core.cli import HelpText, run_cli as core_run_cli  # noqa: E402
+from platform_base.core.cli import HelpText, run_cli as core_run_cli  # noqa: E402
 from spark.layout import add_surface, edit_layout, kind_for as kind_for_module, undo_redo  # noqa: E402
 from spark.layout.layout_codes import CODES, LAYOUT_RECORD_CHANGED  # noqa: E402
 from spark.layout.layout_edits import LayoutEdits, LayoutRecordError  # noqa: E402
 from spark.layout.show_layout import read_edits  # noqa: E402
 from spark.records import store  # noqa: E402
-from spark.core.part_name import part_of  # noqa: E402
+from platform_base.core.part_name import part_of  # noqa: E402
 from test_edit_layout import copied, record, run_cli  # noqa: E402
 
 LED = ["--part", "LedRed5mm", "--pin", "A", "--hole"]

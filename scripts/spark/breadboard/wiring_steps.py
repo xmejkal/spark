@@ -21,7 +21,7 @@ import collections
 
 from spark.records import board_pads
 from spark.breadboard import breadboard_codes
-from spark.core.errors import SparkError
+from platform_base.core.errors import SparkError
 from spark.design import circuit_ends, power_rails
 from spark.design.circuit_ends import BOARD, PART, RESISTOR, THE_BOARD, CircuitEnds, ends_of, natural_key, off_board_supplies, points
 

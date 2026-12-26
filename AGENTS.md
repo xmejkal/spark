@@ -31,9 +31,8 @@ firmware, PCB and 3D.
 
 The scripts in `scripts/` are the CLIs. A thin one only parses arguments and prints, and the others get there as
 each area moves onto the core ([#94](https://github.com/xmejkal/spark/issues/94)). The code is in areas, here in
-the journey's order. `scripts/spark/core` holds the contract that every area and frontend shares. `scripts/spark/base` holds
-platform-base's own modules that spark takes as copies, such as the store and the feedback notes
-([the copies](docs/guide/platform-copy.md)). An Operation is
+the journey's order. `scripts/platform_base` is platform-base as a library, with its own names, and spark never edits it
+([the copies](docs/guide/platform-copy.md)). Its `core` holds the contract that every area and frontend shares. An Operation is
 one job that a frontend runs through the core. The CLI is the frontend of every Operation, and the MCP server
 (`servers/mcp`, [P1302](https://github.com/xmejkal/spark/issues/1872)) is the second, for one screen, which `python -m spark_mcp --web` also serves to a browser ([P1687](https://github.com/xmejkal/spark/issues/2409)). `scripts/spark/records`
 holds the JSON records and the person's store. `scripts/spark/idea` holds a project's needs.
@@ -45,7 +44,7 @@ joins and which groups they connect, and `show-layout`, which shows a planned la
 `scripts/spark/perfboard` holds the perfboard as a board of holes: its pads and the kind that `show-layout` reads it by ([P1500](https://github.com/xmejkal/spark/issues/2134)).
 `scripts/spark/breadboard` holds the sheet that a person wires from. `scripts/spark/firmware` holds the flash
 image, the import check and a scenario's run. `scripts/spark/bench` holds the Operations on a board on USB.
-`scripts/spark/flow` says where a project stands. `scripts/spark/feedback` binds platform-base's feedback notes (`scripts/spark/base/memory`, a copy) to spark's store: the person's notes to the team ([P2135](https://github.com/xmejkal/spark/issues/3033)). The module `spark.operation_catalogue`, beside the areas and
+`scripts/spark/flow` says where a project stands. `scripts/spark/feedback` binds platform-base's feedback notes (`scripts/platform_base/memory`, a copy) to spark's store: the person's notes to the team ([P2135](https://github.com/xmejkal/spark/issues/3033)). The module `spark.operation_catalogue`, beside the areas and
 outside the core, lists every Operation of every area and each area's outside builder: `--describe`, the docs and
 the MCP server read this one list. Beside `scripts/`, `screens/` holds the viewer (TypeScript, which reads the scene
 that `show-layout` writes and writes no sentence), and `servers/mcp` holds spark's MCP server and the App that shows

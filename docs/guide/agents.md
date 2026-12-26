@@ -82,7 +82,7 @@ page outside Claude Code was not tried for these docs.
 
 ## The outcomes and their exit codes
 
-The exit codes are defined once, in [`scripts/spark/core/outcomes.py`](../../scripts/spark/core/outcomes.py); the command-line scripts
+The exit codes are defined once, in [`scripts/platform_base/core/outcomes.py`](../../scripts/platform_base/core/outcomes.py); the command-line scripts
 import them from there. Every script ends in exactly one of three outcomes, never a bare pass or fail:
 
 | exit | word | meaning |

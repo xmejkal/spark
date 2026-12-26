@@ -14,8 +14,8 @@ that does the step name no op, no script and no slash command either. The tests 
 
 import re
 
-from spark.core.outcomes import PROBLEMS, RECORDED
-from spark.core.zone_time import day_and_time
+from platform_base.core.outcomes import PROBLEMS, RECORDED
+from platform_base.core.zone_time import day_and_time
 from spark.flow import checks_reading, flow_codes, wired_board
 from spark.flow.flow_codes import STALE_DEPLOY_NOW as STALE
 

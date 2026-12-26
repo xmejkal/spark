@@ -5,8 +5,8 @@ P685). The stand-ins and import_child.py sit beside this file, so the paths belo
 
 from pathlib import Path
 
-from spark.core.result import Refusal
-from spark.core.text_guards import flat_line
+from platform_base.core.result import Refusal
+from platform_base.core.text_guards import flat_line
 from spark.firmware import firmware_codes
 from spark.firmware.isolated_python import IsolatedPython
 

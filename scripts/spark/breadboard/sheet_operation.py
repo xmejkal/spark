@@ -9,9 +9,9 @@ from pathlib import Path
 
 from spark.breadboard import planned_layout
 from spark.breadboard.sheet import CHANGE_LIST, REFUSALS, SHEET, write
-from spark.core.operation import READS, WRITES, Argument, Operation
-from spark.core.renderers import JsonDocument
-from spark.core.result import Finding, OperationResult
+from platform_base.core.operation import READS, WRITES, Argument, Operation
+from platform_base.core.renderers import JsonDocument
+from platform_base.core.result import Finding, OperationResult
 
 # --- MVP ---
 #: The text of `--help`, after the arguments.

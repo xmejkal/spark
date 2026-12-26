@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT / "tools"))  # `mutate`, which test_every_script_ans
 from spark.records import deploy_record_store  # noqa: E402
 from spark.records import board_records  # noqa: E402
 from spark.records import check_record  # noqa: E402
-from spark.core import outcomes  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
 from spark.firmware import pin_map_uses  # noqa: E402
 from spark.firmware import scenario_steps  # noqa: E402
 from spark.firmware import sim_project  # noqa: E402

@@ -8,8 +8,8 @@ change (`change_line`), the lines of a write, refused or made (`write_lines`), t
 import json
 from pathlib import Path
 
-from spark.core.outcomes import PREVIEW_REST_STAYS
-from spark.core.text_guards import printable
+from platform_base.core.outcomes import PREVIEW_REST_STAYS
+from platform_base.core.text_guards import printable
 from spark.records.record_kind import Answer
 from spark.sourcing import drawer
 from spark.sourcing.part_facts import shelf_of, shelvable

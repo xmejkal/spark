@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST = "tools/platform_copy.json"
 #: A folder of the manifest whose every `*.py` is a copy, so a new file there is refused too. The other folders also hold spark's own.
-WHOLE = "scripts/spark/core"
+WHOLE = "scripts/platform_base"
 
 
 def sha(data):
@@ -27,7 +27,7 @@ def manifest_of(root):
 
 
 def copy(source, root=ROOT, commit=None):
-    """Write each file of the manifest from `source` at the commit, or at its own in `held`, with the manifest's renames. Returns the files that changed."""
+    """Write each file of the manifest from `source` at the commit, or at its own in `held`. Returns the files that changed."""
     manifest = manifest_of(root)
     # the hash is stored, never `main` or `HEAD`, which a later run would read as a newer platform
     manifest["commit"] = subprocess.run(["git", "-C", str(source), "rev-parse", "--verify", "%s^{commit}" % (commit or manifest["commit"])],
@@ -36,11 +36,8 @@ def copy(source, root=ROOT, commit=None):
     for name in manifest["files"]:
         folder, _, file = name.rpartition("/")
         at = manifest.get("held", {}).get(name, manifest["commit"])
-        data = subprocess.run(["git", "-C", str(source), "show", "%s:%s/%s" % (at, manifest["folders"][folder], file)],
-                              check=True, capture_output=True).stdout
-        for old, new in manifest["renames"].items():
-            data = data.replace(old.encode(), new.encode())
-        wrote[name] = data
+        wrote[name] = subprocess.run(["git", "-C", str(source), "show", "%s:%s/%s" % (at, manifest["folders"][folder], file)],
+                                     check=True, capture_output=True).stdout
     changed = []
     for name, data in wrote.items():  # only after every file was read, so a missing one leaves the tree as it was
         out = root / name

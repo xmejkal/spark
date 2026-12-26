@@ -12,7 +12,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.bench import board_envelope  # noqa: E402
 from spark.bench.deploy_stages import stage_rows  # noqa: E402
-from spark.core import outcomes  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
 
 
 def names_and_statuses(rows):

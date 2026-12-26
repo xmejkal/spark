@@ -17,8 +17,8 @@ from spark.flow.guide import TICK, ShownPhase, shown_phase, word_of
 from spark.flow.flow_codes import picked_sentence
 from spark.flow.phase_readers import MARKS
 from spark.flow.pick_notes import part_words
-from spark.core.outcomes import PROBLEMS
-from spark.core.zone_time import day_and_time
+from platform_base.core.outcomes import PROBLEMS
+from platform_base.core.zone_time import day_and_time
 
 # --- MVP ---
 

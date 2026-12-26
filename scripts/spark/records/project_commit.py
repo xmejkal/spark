@@ -13,7 +13,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from spark.core.outside import ProgramRunner
+from platform_base.core.outside import ProgramRunner
 
 # --- MVP ---
 #: Why there is no commit: git does not hold the file (no git, no repository, no commit, an untracked file), HEAD is on no

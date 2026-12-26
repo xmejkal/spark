@@ -212,7 +212,7 @@ class TheChildIsAFileOfItsOwnTest(unittest.TestCase):
         names = [alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names]
         names += [node.module or "" for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)]
         self.assertTrue(names)
-        self.assertEqual([name for name in names if name.split(".")[0] == "spark"], [])
+        self.assertEqual([name for name in names if name.split(".")[0] in ("spark", "platform_base")], [])
 
 
 class TheIsolatedChildTest(unittest.TestCase):

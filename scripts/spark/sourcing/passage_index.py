@@ -12,7 +12,7 @@ home folder's paths in a passage are masked when it is indexed (`spark_store.pri
 
 import sqlite3
 
-from spark.core.errors import CodedMessageError
+from platform_base.core.errors import CodedMessageError
 from spark.records import check_record, store
 from spark.records import spark_store
 from spark.sourcing import drawer, sourcing_codes

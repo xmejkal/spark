@@ -25,7 +25,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import collections  # noqa: E402
 
-from spark.core.disjoint_sets import DisjointSets  # noqa: E402
+from platform_base.core.disjoint_sets import DisjointSets  # noqa: E402
 from spark.perfboard.tight_pads import TightPads  # noqa: E402
 
 STRAIGHT = ((1, 0), (-1, 0), (0, 1), (0, -1))

@@ -28,6 +28,6 @@ ignore = [
 
 [tool.ruff.lint.per-file-ignores]
 # Copies of platform-base (tools/platform_copy.json): its code is repaired there, never here.
-"scripts/spark/base/flow.py" = ["F401"]
-"scripts/spark/base/memory/operation.py" = ["E731"]
-"scripts/spark/core/cli.py" = ["E731"]
+"scripts/platform_base/flow.py" = ["F401"]
+"scripts/platform_base/memory/operation.py" = ["E731"]
+"scripts/platform_base/core/cli.py" = ["E731"]

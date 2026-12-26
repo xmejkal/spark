@@ -31,7 +31,7 @@ was never actually satisfiable.
 from collections import namedtuple
 from dataclasses import dataclass
 
-from spark.core.outcomes import PROBLEMS
+from platform_base.core.outcomes import PROBLEMS
 from spark.records import board_pads, board_records
 from spark.design import design_codes
 from spark.design import pad_order

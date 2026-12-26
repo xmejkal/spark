@@ -45,23 +45,23 @@ from spark import operation_catalogue  # noqa: E402
 from spark_mcp.venv import venv_python  # noqa: E402  (the one owner of the venv path, which the gate imports too)
 from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
-from spark.core import outcomes, outside  # noqa: E402
-from spark.core.events import Event  # noqa: E402
+from platform_base.core import outcomes, outside  # noqa: E402
+from platform_base.core.events import Event  # noqa: E402
 from fakes import FakeReporter, patch_environ  # noqa: E402
-from spark.core.describe_operations import summary_of  # noqa: E402
+from platform_base.core.describe_operations import summary_of  # noqa: E402
 from spark.records.spark_app import TABLE  # noqa: E402
-from spark.core.privacy import PROJECT_PLACEHOLDER  # noqa: E402
-from spark.core.errors import SparkError  # noqa: E402
-from spark.core.replies import AGENT, PERSON, YES_NO, Question, Reply  # noqa: E402
+from platform_base.core.privacy import PROJECT_PLACEHOLDER  # noqa: E402
+from platform_base.core.errors import SparkError  # noqa: E402
+from platform_base.core.replies import AGENT, PERSON, YES_NO, Question, Reply  # noqa: E402
 from micropython_fakes import fake_interpreter  # noqa: E402
 from suite_runs import needs_littlefs, needs_tool  # noqa: E402
 from spark.records import store  # noqa: E402
-from spark.core.operation import ASKS, DELETES, FETCHES, READS, RUNS, WRITES  # noqa: E402
-from spark_mcp.http_settings import LOOPBACK  # noqa: E402
+from platform_base.core.operation import ASKS, DELETES, FETCHES, READS, RUNS, WRITES  # noqa: E402
+from platform_base.server.http_settings import LOOPBACK  # noqa: E402
 from spark_mcp.start_rules import StartSettings  # noqa: E402
 from spark_mcp import CHECKOUT, spark_policy as policy  # noqa: E402
 from spark_mcp.spark_policy import KNOWN_NAMES_FIX, NO_PROJECT_FIX, NO_PROJECT_SENTENCE, OTHER_PROJECT_SENTENCE  # noqa: E402
-from spark_mcp.hints import hints_of  # noqa: E402
+from platform_base.server.hints import hints_of  # noqa: E402
 from spark_mcp.tools import visibility_of  # noqa: E402
 from spark.layout.add_surface import AddSurface  # noqa: E402
 from spark.layout.undo_redo import RedoLayoutEdit, UndoLayoutEdit  # noqa: E402
@@ -1446,7 +1446,7 @@ class HttpRoundTripTest(unittest.TestCase):
         (Path(cls.store.name) / "projects.json").write_text(json.dumps({"golden": str(GOLDEN.resolve())}))
         cls.port = free_port()
         cls.token = secrets.token_urlsafe(32)  # P1581: made here at run time, never a fixed one; the environment wins over the Keychain, which is never asked
-        env = dict(os.environ, SPARK_HOME=cls.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"), SPARK_MCP_TOKEN=cls.token)
+        env = dict(os.environ, SPARK_HOME=cls.store.name, PYTHONPATH=os.pathsep.join([str(ROOT / "servers" / "mcp"), str(ROOT / "scripts")]), SPARK_MCP_TOKEN=cls.token)
         cls.log = Path(cls.store.name) / "server.stderr"
         with open(cls.log, "w") as stderr:
             cls.process = subprocess.Popen([str(VENV_PYTHON), "-m", "spark_mcp", "--http", "--project", str(cls.project), "--port", str(cls.port),
@@ -1617,7 +1617,7 @@ class HttpRoundTripTest(unittest.TestCase):
             fake = Path(folder) / "security"
             fake.write_text("#!/bin/sh\nexit 44\n")
             fake.chmod(0o755)
-            env = dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"), PATH=folder)
+            env = dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=os.pathsep.join([str(ROOT / "servers" / "mcp"), str(ROOT / "scripts")]), PATH=folder)
             env.pop("SPARK_MCP_TOKEN", None)
             env.pop("SPARK_MCP_TUNNEL", None)
             env.update(extra or {})
@@ -1714,7 +1714,7 @@ class HttpRoundTripTest(unittest.TestCase):
 
     def test_web_help_names_the_dry_run_tools_P1819(self):
         said = subprocess.run([str(VENV_PYTHON), "-m", "spark_mcp", "--help"], capture_output=True, text=True, timeout=30,
-                              env=dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp")), stdin=subprocess.DEVNULL)
+                              env=dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=os.pathsep.join([str(ROOT / "servers" / "mcp"), str(ROOT / "scripts")])), stdin=subprocess.DEVNULL)
         words = " ".join(said.stdout.split())  # argparse wraps by COLUMNS
         self.assertIn("deploy and run-scenario as their dry runs only", words)
         self.assertNotIn("but deploy", words)
@@ -1736,7 +1736,7 @@ class HttpRoundTripTest(unittest.TestCase):
         self.assertEqual(said.stdout, "")
 
     def test_a_host_that_is_not_loopback_is_refused_before_any_bind(self):
-        env = dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"))
+        env = dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=os.pathsep.join([str(ROOT / "servers" / "mcp"), str(ROOT / "scripts")]))
         port = free_port()
         said = subprocess.run([str(VENV_PYTHON), "-m", "spark_mcp", "--http", "--host", "0.0.0.0", "--port", str(port)],
                               capture_output=True, text=True, timeout=20, env=env, cwd=str(ROOT))  # a server that binds anyway never exits: the timeout fails the test
@@ -1783,7 +1783,7 @@ class TheQuitTest(unittest.TestCase):
 
     def quit_with(self, state):
         return subprocess.run([str(VENV_PYTHON), "-c", QUIT_PROBE, state], capture_output=True, text=True, timeout=60,
-                              env=dict(os.environ, PYTHONPATH=str(ROOT / "servers" / "mcp")), cwd=str(ROOT))
+                              env=dict(os.environ, PYTHONPATH=os.pathsep.join([str(ROOT / "servers" / "mcp"), str(ROOT / "scripts")])), cwd=str(ROOT))
 
     def test_during_a_call_it_is_the_interrupt(self):
         said = self.quit_with("calling")
@@ -1810,7 +1810,8 @@ server.serve_web(StartSettings(port=int(sys.argv[1])), "/x")
 
 #: A run of the venv's Python: `--online` up to the service, which prints how it would serve; argv[1] is a listed project.
 ONLINE_PROBE = """import sys
-from spark_mcp import __main__ as server, online_job
+from platform_base.server import online_job
+from spark_mcp import __main__ as server
 def service(names, tunnel, tokens, serve, *rest, **more):
     print(serve.keywords["announce"], serve.keywords["graceful_seconds"])
     raise SystemExit(0)
@@ -1822,7 +1823,8 @@ server.main()
 
 #: A run of the venv's Python: `--revoke-token` with a fake Keychain, which prints the account of each item it is made for.
 REVOKE_PROBE = """import sys
-from spark_mcp import __main__ as server, online_job
+from platform_base.server import online_job
+from spark_mcp import __main__ as server
 class Keychain:
     def __init__(self, service, account="token"):
         print(service, account)
@@ -1840,7 +1842,7 @@ class TheOnlineStartTest(unittest.TestCase):
     def test_a_revoke_asks_the_keychain_for_the_token_alone_and_no_page_token(self):
         """Swap "one call that serves an app": spark keeps no page token, so the platform's keychain_job asks for one item only."""
         said = subprocess.run([str(VENV_PYTHON), "-c", REVOKE_PROBE], capture_output=True, text=True, timeout=60,
-                              env=dict(os.environ, PYTHONPATH=str(ROOT / "servers" / "mcp")), cwd=str(ROOT), stdin=subprocess.DEVNULL)
+                              env=dict(os.environ, PYTHONPATH=os.pathsep.join([str(ROOT / "servers" / "mcp"), str(ROOT / "scripts")])), cwd=str(ROOT), stdin=subprocess.DEVNULL)
         self.assertEqual(said.stdout.splitlines()[:1], ["spark-mcp token"], said.stderr)
         self.assertNotIn("web", said.stdout)
 
@@ -1851,7 +1853,7 @@ class TheOnlineStartTest(unittest.TestCase):
             (project / ".spark" / "project.json").write_text(json.dumps({"goal": "a light"}))
             (Path(folder) / "projects.json").write_text(json.dumps({"light": str(project)}))
             said = subprocess.run([str(VENV_PYTHON), "-c", ONLINE_PROBE, str(project)], capture_output=True, text=True, timeout=60,
-                                  env=dict(os.environ, SPARK_HOME=folder, PYTHONPATH=str(ROOT / "servers" / "mcp")), cwd=str(ROOT),
+                                  env=dict(os.environ, SPARK_HOME=folder, PYTHONPATH=os.pathsep.join([str(ROOT / "servers" / "mcp"), str(ROOT / "scripts")])), cwd=str(ROOT),
                                   stdin=subprocess.DEVNULL)
         self.assertEqual((said.returncode, said.stdout.split()), (0, ["False", "5"]), said.stderr)
 
@@ -1860,7 +1862,7 @@ class TheOnlineStartTest(unittest.TestCase):
 class TheWebStartTest(unittest.TestCase):
     def test_a_start_from_a_pipe_with_no_browser_stops_with_2_and_shows_no_token_P1819(self):
         said = subprocess.run([str(VENV_PYTHON), "-c", WEB_PROBE, str(free_port())], capture_output=True, text=True, timeout=60,
-                              env=dict(os.environ, PYTHONPATH=str(ROOT / "servers" / "mcp")), cwd=str(ROOT), stdin=subprocess.DEVNULL)
+                              env=dict(os.environ, PYTHONPATH=os.pathsep.join([str(ROOT / "servers" / "mcp"), str(ROOT / "scripts")])), cwd=str(ROOT), stdin=subprocess.DEVNULL)
         self.assertEqual(said.returncode, 2, said.stderr)
         self.assertNotIn("served", said.stdout)
         self.assertIn("your own terminal", said.stderr)
@@ -1894,7 +1896,7 @@ class TheCallingFlagTest(unittest.TestCase):
 
     def calling_during(self, how):
         said = subprocess.run([str(VENV_PYTHON), "-c", CALLING_PROBE, how], capture_output=True, text=True, timeout=60,
-                              env=dict(os.environ, PYTHONPATH=str(ROOT / "servers" / "mcp")), cwd=str(ROOT))
+                              env=dict(os.environ, PYTHONPATH=os.pathsep.join([str(ROOT / "servers" / "mcp"), str(ROOT / "scripts")])), cwd=str(ROOT))
         self.assertEqual(said.returncode, 0, said.stderr)
         return said.stdout
 
@@ -1940,7 +1942,7 @@ class TheWebCallTest(unittest.TestCase):
 
     def order_of(self, host):
         said = subprocess.run([str(VENV_PYTHON), "-c", WEB_CALL_PROBE, host], capture_output=True, text=True, timeout=60,
-                              env=dict(os.environ, PYTHONPATH=str(ROOT / "servers" / "mcp")), cwd=str(ROOT))
+                              env=dict(os.environ, PYTHONPATH=os.pathsep.join([str(ROOT / "servers" / "mcp"), str(ROOT / "scripts")])), cwd=str(ROOT))
         self.assertEqual(said.returncode, 0, said.stderr)
         return said.stdout
 
@@ -2036,11 +2038,11 @@ class WriteSlotTest(ScratchStore):
 
 
 class ThePlatformsPageRulesTest(unittest.TestCase):
-    """Swap 59: the checks that every app's page shares are the platform's `WebRunPolicy` (spark_mcp/policy.py, a copy): no path
+    """Swap 59: the checks that every app's page shares are the platform's `WebRunPolicy` (scripts/platform_base/server/policy.py, a copy): no path
     outside the project and the start's one write slot. Spark's own rules stay in spark_policy.py."""
 
     def test_the_page_s_shared_checks_and_its_write_slot_are_the_platform_s(self):
-        from spark_mcp.policy import WebRunPolicy as PlatformRules
+        from platform_base.server.policy import WebRunPolicy as PlatformRules
         start = calls.WebPolicy(tempfile.mkdtemp())
         rules = start()
         self.assertIsInstance(rules.shared, PlatformRules)
@@ -2174,7 +2176,7 @@ class Client:
     """A JSON-RPC 2.0 client of one MCP server on stdio, standard library only: one JSON object per line."""
 
     def __init__(self, store):
-        env = dict(os.environ, SPARK_HOME=store, PYTHONPATH=str(ROOT / "servers" / "mcp"))
+        env = dict(os.environ, SPARK_HOME=store, PYTHONPATH=os.pathsep.join([str(ROOT / "servers" / "mcp"), str(ROOT / "scripts")]))
         self.process = subprocess.Popen([str(VENV_PYTHON), "-m", "spark_mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=subprocess.PIPE, text=True, env=env, cwd=str(ROOT))
         self.frames, self.next_id = [], 1
@@ -3045,7 +3047,7 @@ class TheFirmwareOnTheWebTest(ScratchStore):
     def test_a_station_step_carries_the_short_label_of_its_op_P1831(self):
         """P1831: Wiring says "Show the layout", the Perfboard station's add step "Add a perfboard", Firmware "Check the firmware"; the page writes none."""
         from spark.flow.offer_steps import add_surface_step
-        from spark.core.result import step_dicts
+        from platform_base.core.result import step_dicts
         guide = calls.policy(make_policy=self.web).for_host(self.guide_of())["data"]["guide"]
         self.assertEqual(guide["stations"][1]["step"]["label"], "Show the layout")
         self.assertEqual(guide["stations"][3]["step"]["label"], "Check the firmware")
@@ -3057,7 +3059,7 @@ class TheFirmwareOnTheWebTest(ScratchStore):
     def test_the_perfboard_station_s_add_step_is_pressable_with_no_values_P1791(self):
         """P1791: the Perfboard station's `add-surface --project P` is pressed as it is, since `--record` is optional now."""
         from spark.flow.offer_steps import add_surface_step
-        from spark.core.result import step_dicts
+        from platform_base.core.result import step_dicts
         station = {"key": "perfboard", "step": step_dicts([add_surface_step(self.project)])[0], "note_says": "chat", "note_says_on_page": "page"}
         guide = calls.policy(make_policy=self.web).for_host({"data": {"guide": {"stations": [], "perfboard": station}}})["data"]["guide"]
         self.assertEqual((guide["perfboard"]["step"]["pressable"], guide["perfboard"]["step"]["values"]), (True, {}))
@@ -3358,7 +3360,7 @@ class WebRoundTripTest(unittest.TestCase):
         (Path(cls.store.name) / "projects.json").write_text(json.dumps({"p": str(cls.project.resolve())}))  # decision 15: a listed project
         cls.port = free_port()
         cls.variable_token = secrets.token_urlsafe(32)  # a Keychain or variable token is never the page's
-        env = dict(os.environ, SPARK_HOME=cls.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"), BROWSER="true", SPARK_MCP_TOKEN=cls.variable_token)
+        env = dict(os.environ, SPARK_HOME=cls.store.name, PYTHONPATH=os.pathsep.join([str(ROOT / "servers" / "mcp"), str(ROOT / "scripts")]), BROWSER="true", SPARK_MCP_TOKEN=cls.variable_token)
         cls.log = Path(cls.store.name) / "server.stderr"
         cls.url_file = Path(cls.store.name) / "web-url.txt"  # P1819: the start's address with its token, the only place it is written; no browser opens
         with open(cls.log, "w") as stderr:
@@ -3514,12 +3516,12 @@ class WebRoundTripTest(unittest.TestCase):
 
     def test_url_file_is_for_web_only_P1819(self):
         said = subprocess.run([str(VENV_PYTHON), "-m", "spark_mcp", "--url-file", str(self.url_file)], capture_output=True, text=True, timeout=20,
-                              env=dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp")), cwd=str(ROOT), stdin=subprocess.DEVNULL)
+                              env=dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=os.pathsep.join([str(ROOT / "servers" / "mcp"), str(ROOT / "scripts")])), cwd=str(ROOT), stdin=subprocess.DEVNULL)
         self.assertEqual(said.returncode, 2, said.stderr)
         self.assertIn("--url-file is for --web only", said.stderr)
 
     def run_web(self, *flags):
-        env = dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"), BROWSER="true")
+        env = dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=os.pathsep.join([str(ROOT / "servers" / "mcp"), str(ROOT / "scripts")]), BROWSER="true")
         return subprocess.run([str(VENV_PYTHON), "-m", "spark_mcp", "--web", *flags], capture_output=True, text=True, timeout=20, env=env,
                               cwd=str(ROOT), stdin=subprocess.DEVNULL)  # a server that starts anyway never exits: the timeout fails the test
 

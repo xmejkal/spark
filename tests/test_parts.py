@@ -43,15 +43,15 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.design import pin_assigner  # noqa: E402
 from spark.records import missing_facts  # noqa: E402
-from spark.core import outcomes  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
 import parts  # noqa: E402
 from spark.records import record_kind  # noqa: E402
 from spark.sourcing import brief_choices, datasheets, list_unverified, offers, part_facts, part_records, record_home  # noqa: E402
 from spark.sourcing.set_drawer import SetDrawer  # noqa: E402
-from spark.core import cli  # noqa: E402
-from spark.core.errors import CodedMessageError  # noqa: E402
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES  # noqa: E402
-from spark.core.outside import build_bare_outside_world  # noqa: E402
+from platform_base.core import cli  # noqa: E402
+from platform_base.core.errors import CodedMessageError  # noqa: E402
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES  # noqa: E402
+from platform_base.core.outside import build_bare_outside_world  # noqa: E402
 from spark.records.answer_operation import AnswerOperation  # noqa: E402
 from spark.sourcing import part_rules  # noqa: E402
 from spark.design import power_rails  # noqa: E402
@@ -4333,7 +4333,7 @@ class TheGoalOperationsRunOnTheCoreTest(unittest.TestCase):
 
     def test_each_describe_row_and_its_operation_agree(self):
         # P726 PR 3: --describe reflects over the registry, so a row cannot drift from its class; every entry has a summary
-        from spark.core.describe_operations import effect_words_of, summary_of
+        from platform_base.core.describe_operations import effect_words_of, summary_of
         said, code = run_json(["--describe"])
         rows = {row["op"]: row for row in said["data"]["operations"]}
         self.assertEqual((code, list(rows)), (0, list(parts.OPERATIONS)))
@@ -4473,7 +4473,7 @@ class TheGoalOperationsRunOnTheCoreTest(unittest.TestCase):
                                      ("bad_argument", "parts.py --describe --json lists every operation and its arguments"))
 
     def test_every_write_operation_narrows_its_effects_on_a_dry_run(self):
-        from spark.core.operation import READS, WRITES
+        from platform_base.core.operation import READS, WRITES
         from spark.design import design_operations
         from spark.sourcing import sourcing_operations
         writers = [op for op, cls in {**design_operations.OPERATIONS, **sourcing_operations.OPERATIONS}.items() if WRITES in cls.effects and op not in ("assign-pins", "emit-footprint")]  # P1436: it writes with --emit-pins, and emit-footprint with -o: neither has a dry run
@@ -4487,7 +4487,7 @@ class TheGoalOperationsRunOnTheCoreTest(unittest.TestCase):
 
     def test_two_labels_both_reach_the_datasheet_reader(self):
         # P726 PR 2: Argument.repeats; nargs="+" would keep the last --label alone
-        from spark.core.cli import HelpText, parser_for
+        from platform_base.core.cli import HelpText, parser_for
         from spark.sourcing import read_datasheet
         parsed = vars(parser_for(HelpText("parts.py", "", ""), read_datasheet.ReadDatasheet()).parse_args(
             ["--read", "x.pdf", "--want", "a", "b", "--label", "a=x| Y", "--label", "b=z"]))

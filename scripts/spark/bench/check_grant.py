@@ -13,11 +13,11 @@ from spark.records import tool_finder
 from spark.bench.firmware_platform import MicroPythonPlatform
 from spark.bench import bench_privacy
 from spark.bench.stops import stop_result
-from spark.core import outcomes
-from spark.core.renderers import FixFlatJsonLine
-from spark.core.operation import COMMON_ARGUMENTS, READS, RUNS, Argument, Operation
-from spark.core.result import Finding, OperationResult
-from spark.core.text_guards import guard_lines
+from platform_base.core import outcomes
+from platform_base.core.renderers import FixFlatJsonLine
+from platform_base.core.operation import COMMON_ARGUMENTS, READS, RUNS, Argument, Operation
+from platform_base.core.result import Finding, OperationResult
+from platform_base.core.text_guards import guard_lines
 
 # --- MVP ---
 #: The lines of a stop name the script that printed them before the core, so they read the same from every frontend.

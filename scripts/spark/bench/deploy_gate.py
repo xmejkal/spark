@@ -2,7 +2,7 @@
 The gate before deploy.py erases a board (P219): the look found no stop, the token is this board's and this image's,
 and there is a yes. It is the only way to the erase (D8).
 
-The yes is a strategy (`ConsentStrategy`), the `ReplyStrategy` that answers a yes or no question (`spark.core.replies`,
+The yes is a strategy (`ConsentStrategy`), the `ReplyStrategy` that answers a yes or no question (`platform_base.core.replies`,
 P737 R1). `TerminalConsentStrategy` asks in a real terminal only: a pipe, a heredoc or Claude Code's `!` is none, so the
 person runs the line in their own terminal window.
 `board_grant.StandingConsentStrategy` is the yes the person gave once, as a deploy grant (P242).
@@ -16,10 +16,10 @@ import getpass
 from spark.bench import board_codes
 from spark.bench import board_log
 from spark.records.store import format_rerun_line  # noqa: F401  (board_grant, grant and deploy take it from here)
-from spark.core import outcomes
-from spark.core.outcomes import EXIT_COULD_NOT_RUN, EXIT_PROBLEMS
-from spark.core.replies import AGENT, TYPED_BY, YES_NO, Reply, ReplyStrategy, Terminal
-from spark.core.text_guards import ValueMessageError, printable
+from platform_base.core import outcomes
+from platform_base.core.outcomes import EXIT_COULD_NOT_RUN, EXIT_PROBLEMS
+from platform_base.core.replies import AGENT, TYPED_BY, YES_NO, Reply, ReplyStrategy, Terminal
+from platform_base.core.text_guards import ValueMessageError, printable
 
 #: The line to run follows on a line of its own, indented; each of its values is flat (P1320).
 NO_TERMINAL_HEAD = "no terminal to ask you in. Run this line in your own terminal window (Claude Code's ! has none):"

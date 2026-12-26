@@ -16,9 +16,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 
 from spark.checks import check, check_design as words, physics_check  # noqa: E402
-from spark.core.result import Refusal  # noqa: E402
+from platform_base.core.result import Refusal  # noqa: E402
 from spark.firmware.free_path import check_step  # noqa: E402
-from spark.core.result import OperationResult  # noqa: E402
+from platform_base.core.result import OperationResult  # noqa: E402
 from spark_mcp import spark_calls as calls  # noqa: E402
 
 #: The screens' fixtures (P1790): check-design's answer as the `--web` page gets it, from the words above (screens/tests/design_check_view.test.ts reads them).

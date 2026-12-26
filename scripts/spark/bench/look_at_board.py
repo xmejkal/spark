@@ -22,14 +22,14 @@ from spark.records import board_records
 from spark.bench.firmware_platform import FINDING_THE_TOOLS, MicroPythonPlatform
 from spark.bench.image_evidence import IGNORE_OLDER_RUNS_FLAG, NO_SIMULATION_FLAG, evidence_for
 from spark.bench import bench_privacy
-from spark.core import codes
-from spark.core import outcomes
-from spark.core.errors import SparkError
-from spark.core.events import INDENT, Event
-from spark.core.operation import ASKS, BOARD, COMMON_ARGUMENTS, READS, RUNS, WRITES, Argument, Operation
-from spark.core.result import MARK_STOP, MARK_UNCHECKED, MARK_WARNING, Finding, Headline, NextStep, OperationResult
-from spark.core.text_guards import guard_sentence, printable
-from spark.core.zone_time import stamp
+from platform_base.core import codes
+from platform_base.core import outcomes
+from platform_base.core.errors import SparkError
+from platform_base.core.events import INDENT, Event
+from platform_base.core.operation import ASKS, BOARD, COMMON_ARGUMENTS, READS, RUNS, WRITES, Argument, Operation
+from platform_base.core.result import MARK_STOP, MARK_UNCHECKED, MARK_WARNING, Finding, Headline, NextStep, OperationResult
+from platform_base.core.text_guards import guard_sentence, printable
+from platform_base.core.zone_time import stamp
 from spark.firmware import sim_project
 from spark.firmware.project_secrets import is_secret_path
 from spark.firmware.scenario_run import image_in_sim

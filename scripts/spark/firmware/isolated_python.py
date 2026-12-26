@@ -8,7 +8,7 @@ import subprocess
 import sys
 from collections import namedtuple
 
-from spark.core.outside import child_environment
+from platform_base.core.outside import child_environment
 
 # --- MVP ---
 #: Value: what one child did. `timed_out` is True when it did not return in time, and then `returncode` is None and the

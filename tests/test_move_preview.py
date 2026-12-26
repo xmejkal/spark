@@ -19,7 +19,7 @@ from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
 from spark.layout.surface_kind import SurfaceRef  # noqa: E402
 from spark.layout import layout_codes as words  # noqa: E402
-from spark.core.outcomes import PREVIEW_REST_STAYS  # noqa: E402  (P1769: moved from layout_codes)
+from platform_base.core.outcomes import PREVIEW_REST_STAYS  # noqa: E402  (P1769: moved from layout_codes)
 from spark.layout.label_placer import Box, Label, polyline_boxes  # noqa: E402
 from spark.layout.edit_layout import EditLayout, also_moved  # noqa: E402
 from spark.layout.surface_kind import SurfaceKind  # noqa: E402

@@ -6,7 +6,7 @@ stands for (`data/breadboards.json` `records`); the perfboard moves onto it with
 
 import collections
 
-from spark.core.errors import SparkError
+from platform_base.core.errors import SparkError
 from spark.layout import layout_codes
 
 #: Pixels per millimetre: Wokwi, and every picture of spark, draws 96 px to the inch.

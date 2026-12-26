@@ -13,7 +13,7 @@ import math
 import re
 from pathlib import Path
 
-from spark.core.errors import CodedMessageError, SparkError
+from platform_base.core.errors import CodedMessageError, SparkError
 from spark.records import board_records
 from spark.records import provenance
 from spark.records import record_kind

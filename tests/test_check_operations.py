@@ -30,9 +30,9 @@ from spark.checks.footprints_operation import CheckFootprints  # noqa: E402
 from spark.checks.physics_operation import CheckPhysics  # noqa: E402
 from spark.checks.vendor_pins_operation import CheckVendorPins  # noqa: E402
 from spark.checks.lone_check import found_in  # noqa: E402
-from spark.core.cli import HelpText, run_cli  # noqa: E402
-from spark.core.operation import READS, RUNS, WRITES  # noqa: E402
-from spark.core.outside import build_bare_outside_world  # noqa: E402
+from platform_base.core.cli import HelpText, run_cli  # noqa: E402
+from platform_base.core.operation import READS, RUNS, WRITES  # noqa: E402
+from platform_base.core.outside import build_bare_outside_world  # noqa: E402
 
 SHIPPED_BOARD = str(ROOT / "boards" / "firebeetle2-esp32s3.json")
 

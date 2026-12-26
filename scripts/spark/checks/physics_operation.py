@@ -6,9 +6,9 @@ read. Its `--json` is the document the script always printed.
 
 from spark.checks.lone_check import found_in, refused
 from spark.checks.physics_check import refused_run, render, run_on_files
-from spark.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation
-from spark.core.renderers import JsonDocument
-from spark.core.result import OperationResult
+from platform_base.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation
+from platform_base.core.renderers import JsonDocument
+from platform_base.core.result import OperationResult
 from spark.design import built_circuit
 
 

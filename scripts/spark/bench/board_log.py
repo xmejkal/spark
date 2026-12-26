@@ -14,8 +14,8 @@ import collections
 from pathlib import Path
 
 from spark.bench import board_codes, download_mode, ready_probe
-from spark.core import codes
-from spark.core.errors import CodedMessageError
+from platform_base.core import codes
+from platform_base.core.errors import CodedMessageError
 from spark.records import store
 
 # --- MVP ---

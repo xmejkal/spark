@@ -10,9 +10,9 @@ from spark.checks import check_codes
 from spark.checks.lone_check import refused
 from spark.checks.order_check import (BOM_NAME, check_design_warnings, check_duplicate_parts, check_missing_parts,
                                       order_rows_after)
-from spark.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation
-from spark.core.outcomes import PROBLEMS
-from spark.core.result import Finding, OperationResult
+from platform_base.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation
+from platform_base.core.outcomes import PROBLEMS
+from platform_base.core.result import Finding, OperationResult
 from spark.design import built_circuit
 
 

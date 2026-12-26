@@ -12,9 +12,9 @@ from spark.bench import board_codes, board_log, ready_probe
 from spark.firmware import firmware_codes
 from spark.firmware.project_image import DeployError, ProjectImage
 from spark.flow import flow_codes
-from spark.core.errors import CodedMessageError
-from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
-from spark.core.zone_time import day_and_time
+from platform_base.core.errors import CodedMessageError
+from platform_base.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
+from platform_base.core.zone_time import day_and_time
 
 # --- MVP ---
 #: How many hex digits of the image's sha256 a says line shows. `data.deploy.image` holds them all.

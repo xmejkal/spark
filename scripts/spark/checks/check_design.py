@@ -12,12 +12,12 @@ from spark.checks import check
 from spark.checks.check import WHAT_ON_PAGE
 from spark.checks import check_codes
 from spark.checks.checked_folder import CheckedFolder
-from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation
-from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS, SKIPPED
-from spark.core.renderers import JsonDocument
-from spark.core.result import Finding, OperationResult
-from spark.core.text_guards import plural
-from spark.core.zone_time import stamp
+from platform_base.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation
+from platform_base.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS, SKIPPED
+from platform_base.core.renderers import JsonDocument
+from platform_base.core.result import Finding, OperationResult
+from platform_base.core.text_guards import plural
+from platform_base.core.zone_time import stamp
 from spark.firmware.free_path import DESIGN_CHECK, check_step
 from spark.design import built_circuit, design_codes, loader
 from spark.records.board_records import PROJECT_BOARDS_DIR, REQUIREMENTS_GLOB, REQUIREMENTS_NAME

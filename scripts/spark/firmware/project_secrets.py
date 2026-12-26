@@ -19,7 +19,7 @@ import warnings
 from collections import namedtuple
 from pathlib import Path
 
-from spark.core.privacy import MIN_SECRET
+from platform_base.core.privacy import MIN_SECRET
 
 # --- MVP ---
 #: The folder of the firmware, and the name of a secrets file in it, in lower case.

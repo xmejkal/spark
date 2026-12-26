@@ -9,10 +9,10 @@ from pathlib import Path
 from spark.checks import check_codes
 from spark.checks.lone_check import refused
 from spark.checks.rules_check import compare, render
-from spark.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation
-from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
-from spark.core.renderers import JsonDocument
-from spark.core.result import Finding, OperationResult
+from platform_base.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation
+from platform_base.core.outcomes import COULD_NOT_RUN, PROBLEMS
+from platform_base.core.renderers import JsonDocument
+from platform_base.core.result import Finding, OperationResult
 from spark.design import built_circuit
 
 # --- MVP ---

@@ -51,7 +51,7 @@ from spark.design import design_codes  # noqa: E402
 from spark.build import requirements_build  # noqa: E402
 from spark.build import kept_files, kept_traces  # noqa: E402
 from spark.build import build_board  # noqa: E402
-from spark.core.events import Event  # noqa: E402
+from platform_base.core.events import Event  # noqa: E402
 from spark.build.stages import BUILD_STAGES, DESIGN_ERROR, Stage  # noqa: E402
 from suite_runs import slow, needs_tool, NO_NODE  # noqa: E402
 from spark.design import loader  # noqa: E402
@@ -69,9 +69,9 @@ import test_converter  # noqa: E402
 
 needs_tsci = needs_tool(board_engine.find_toolchain(ROOT), "tsci", "/spark:setup add tscircuit")
 from fakes import FakeBuildService, FakeOutsideWorld, FakeRequirementsBuild, FakeToolFinder, FakeTscircuitEngine, run_build_board, environ_without  # noqa: E402
-from spark.core import outcomes  # noqa: E402
-from spark.core.cli import run_operation  # noqa: E402
-from spark.core.result import OperationResult  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
+from platform_base.core.cli import run_operation  # noqa: E402
+from platform_base.core.result import OperationResult  # noqa: E402
 
 
 def build_stages(requirements, workdir, toolchain=None, find_tool=None, **inputs):
@@ -500,9 +500,9 @@ class TheBuiltBoardLandsWhereTheChecksLookTest(unittest.TestCase):
     def test_each_own_next_line_is_its_step_s_command_as_a_pasted_line(self):
         # P1256 (B4): the build's next: lines come from step_command, the one builder, after the split, so the mask keeps
         # their real paths
-        from spark.core.follow_up import STEP_LINE
-        from spark.core.privacy import PastedLine
-        from spark.core.renderers import step_command
+        from platform_base.core.follow_up import STEP_LINE
+        from platform_base.core.privacy import PastedLine
+        from platform_base.core.renderers import step_command
         from spark.records.spark_app import TABLE
         result = self.kept_epaper_result()
         said = [line for line in result.lines if line.startswith("  next: ")]
@@ -525,8 +525,8 @@ class TheBuiltBoardLandsWhereTheChecksLookTest(unittest.TestCase):
         # P1292's council (the PO assistant's F1): the build's own research step first, then show's NOW line, because
         # show names no step at the firmware: check_spine's follow-up says show's own line there
         import flow
-        from spark.core.cli import run_cli
-        from spark.core.outside import build_bare_outside_world
+        from platform_base.core.cli import run_cli
+        from platform_base.core.outside import build_bare_outside_world
         project, work = self.epaper_project(physical=False)
         argv = [str(project / "requirements.json"), "--keep", str(project)]
         with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
@@ -544,8 +544,8 @@ class TheBuiltBoardLandsWhereTheChecksLookTest(unittest.TestCase):
                                            "its parts and the project's rules. Ask Claude to run the design checks."), lines[-1])
 
     def test_the_text_view_shows_the_heading_of_each_begun_stage_and_json_keeps_its_bytes(self):  # P1700
-        from spark.core.cli import run_cli
-        from spark.core.outside import build_bare_outside_world
+        from platform_base.core.cli import run_cli
+        from platform_base.core.outside import build_bare_outside_world
         ran = {}
         for flag in ([], ["--json"]):
             fake = FakeRequirementsBuild([Stage("build", check_spine.OK, "fine")], begun=("requirements", "board"))
@@ -559,9 +559,9 @@ class TheBuiltBoardLandsWhereTheChecksLookTest(unittest.TestCase):
 
     def test_every_command_the_build_prints_passes_the_copyable_rule(self):
         # P1256: a home folder with a space, so the rule has a space to find; the line quotes the whole path
-        from spark.core.renderers import step_command
+        from platform_base.core.renderers import step_command
         from spark.records.spark_app import TABLE
-        from spark.core.shell_line import copyable
+        from platform_base.core.shell_line import copyable
         home = Path(tempfile.mkdtemp()).resolve() / "a b"
         home.mkdir()
         result = self.kept_epaper_result(under=home)
@@ -2385,7 +2385,7 @@ class TheBoardAloneTest(unittest.TestCase):
     # --- MVP ---
     def test_a_board_without_the_onboard_levels_builds_ok_and_says_what_is_missing_until_the_person_tells_it(self):
         # P464 (#632): the firmware used to guess the LED and button levels; now the build names the gap and `--fact-set` fills it
-        from spark.core.result import OperationResult, envelope_item
+        from platform_base.core.result import OperationResult, envelope_item
         from test_missing_facts import levelless
         project = Path(tempfile.mkdtemp()) / "project"
         (project / "boards").mkdir(parents=True)

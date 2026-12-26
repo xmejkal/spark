@@ -300,9 +300,9 @@ class ABoardThatCannotBeDrawnIsRefusedWithACodeTest(unittest.TestCase):
         self.assertTrue(all(sentence and "\n" not in sentence for sentence in drawing.CODES.values()))
 
     def test_every_not_drawn_raise_names_a_code(self):
-        """P691: no NotDrawnError or LayoutError under scripts/spark/ is made without a code, so an agent decides on it."""
+        """P691: no NotDrawnError or LayoutError under scripts/ is made without a code, so an agent decides on it."""
         uncoded = []
-        for module in sorted((ROOT / "scripts" / "spark").rglob("*.py")):
+        for module in sorted((ROOT / "scripts").rglob("*.py")):
             for node in ast.walk(ast.parse(module.read_text())):
                 name = getattr(node, "func", None)
                 name = getattr(name, "attr", None) or getattr(name, "id", None)
