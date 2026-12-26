@@ -32,7 +32,8 @@ class SqliteStore(Store):
             try:
                 made = os.open(path, os.O_CREAT | os.O_RDWR | getattr(os, "O_NOFOLLOW", 0), 0o600)
                 try:
-                    os.fchmod(made, 0o600)  # a file made before, or by another program, is made private too
+                    if hasattr(os, "fchmod"):  # Windows keeps no such rights
+                        os.fchmod(made, 0o600)  # a file made before, or by another program, is made private too
                 finally:
                     os.close(made)
             except OSError as cannot:
@@ -72,6 +73,10 @@ class SqliteStore(Store):
             rows = held.execute("SELECT key FROM kv WHERE substr(key, 1, ?) = ?", (len(prefix), prefix)).fetchall()
             self.admitted(self._stamp_in(held))  # after the rows, as in `read`
         return sorted(row[0] for row in rows if _is_key(row[0]))  # a row under a name that became the machine's own is no key
+
+    def _size(self, keys):
+        with self._opened() as held:
+            return held.execute("SELECT COALESCE(SUM(LENGTH(value)), 0) FROM kv WHERE key != ?", (DATA_STAMP,)).fetchone()[0] if held else 0
 
     def stamp(self):
         """The lowest version whose code can read what the store holds."""

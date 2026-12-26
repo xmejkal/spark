@@ -1,6 +1,6 @@
 """spark's own rules of a start of its MCP server on one project, over `http_settings` (a copy from platform-base): the loopback
-refusal, the address of `--web` (P1687, P1819) and the one project of `--web`, `--http` and `--online` (`OneProject`, P1943). They
-stay spark's until its server takes the platform's `serve_app`."""
+refusal, the address of `--web` (P1687, P1819) and the one project of `--web`, `--http` and `--online` (`OneProject`, P1943). The
+start on the platform's `serve_app` (`app.py`) reads `OneProject` too."""
 
 import os
 import shlex

@@ -7,6 +7,7 @@ import os
 import re
 import secrets
 import stat
+import time
 from pathlib import Path
 
 PART_SUFFIX = ".part"
@@ -19,7 +20,13 @@ def part_of(path):
     return path.with_name("%s.%d.%s%s" % (path.name, os.getpid(), secrets.token_hex(4), PART_SUFFIX))
 
 
+#: Whether this is Windows, for the few places that must go its way: there an open file keeps its name, and holds its folder in its place.
+WINDOWS = os.name == "nt"
+
+
 def _alive(pid):
+    if WINDOWS:  # a signal 0 is Ctrl-C there
+        return _alive_on_windows(pid)
     try:
         os.kill(pid, 0)
     except (ProcessLookupError, OverflowError, ValueError):  # a pid that no process can have
@@ -27,6 +34,31 @@ def _alive(pid):
     except PermissionError:  # the process is there, another user's
         pass
     return True
+
+
+def _alive_on_windows(pid):
+    import ctypes
+    if pid >= 2 ** 32:
+        return False
+    system = ctypes.WinDLL("kernel32", use_last_error=True)
+    system.OpenProcess.restype = ctypes.c_void_p
+    held = system.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE: the right to wait for its end
+    if not held:
+        return ctypes.get_last_error() == 5  # it is there, and another user's
+    try:
+        return system.WaitForSingleObject(ctypes.c_void_p(held), 0) != 0  # 0: it has ended
+    finally:
+        system.CloseHandle(ctypes.c_void_p(held))
+
+
+def past_a_reader(change, *names):
+    """`change(*names)`, such as `os.replace`. Windows refuses it while a reader or a virus scanner has the file open: it waits for them, a second at most."""
+    for _ in range(100 if WINDOWS else 0):
+        try:
+            return change(*names)
+        except PermissionError:
+            time.sleep(0.01)
+    return change(*names)
 
 
 def clear_dead_parts(path):
@@ -89,7 +121,7 @@ def write_file(path, data, private=False, replace=None):
             out.write(data)
             out.flush()
             os.fsync(out.fileno())  # else a power cut can leave the new name on an empty file
-        (replace or os.replace)(part, path)
+        replace(part, path) if replace else past_a_reader(os.replace, part, path)
     except BaseException:
         part.unlink(missing_ok=True)
         raise

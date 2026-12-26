@@ -2,12 +2,20 @@
 waits `WAIT` seconds at most, and is then refused with `write_running`. `locked_file` is also what `edit_layout.save` locks its own file with."""
 
 import contextlib
-import fcntl
+import errno
+import hashlib
 import os
 import re
+import tempfile
 import threading
 import time
 from pathlib import Path
+
+try:
+    import fcntl
+except ImportError:  # Windows has a lock of its own
+    fcntl = None
+    import msvcrt
 
 from platform_base.core import codes
 from platform_base.core.errors import SparkError, permission_denied, refused_by_system
@@ -21,6 +29,8 @@ WAIT = 2
 def locked_file(path, wait=True, flags=os.O_CREAT | os.O_RDWR):
     """The descriptor of `path` (by default a file, made when new; it holds no byte and is never deleted, since deleting it lets two holders
     hold two inodes) with an exclusive flock on it, which closing releases; with `wait` false, None at once when another descriptor holds it."""
+    if fcntl is None:
+        return _locked_on_windows(Path(path), wait, flags)
     fd = os.open(path, flags, 0o600)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -31,6 +41,33 @@ def locked_file(path, wait=True, flags=os.O_CREAT | os.O_RDWR):
         os.close(fd)
         raise
     return fd
+
+
+def _locked_on_windows(path, wait, flags):
+    """`locked_file` with the lock of Windows, which covers one byte: here one behind every end, because nobody else can read a byte that is locked.
+    shortcut: programs with another temporary folder (another user, or a changed TEMP) hold each other off a folder no more, only off a file such as the store's; a file in the project when that does harm"""
+    if flags == os.O_RDONLY and path.is_dir():  # Windows opens no folder: a file in the person's own temporary folder stands for it
+        name = hashlib.sha256(os.path.normcase(path.resolve()).encode("utf-8", "replace")).hexdigest()[:32]
+        path, flags = Path(tempfile.gettempdir()) / ("platform-%s.lock" % name), os.O_CREAT | os.O_RDWR
+    fd = os.open(path, flags | getattr(os, "O_BINARY", 0), 0o600)
+    try:
+        while True:
+            os.lseek(fd, 2 ** 31 - 2, os.SEEK_SET)
+            try:
+                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
+            except OSError as held:
+                if held.errno not in (errno.EACCES, 0):  # another descriptor holds it: EACCES, and 0 in Wine
+                    raise
+                if not wait:
+                    os.close(fd)
+                    return None
+                time.sleep(0.005)
+            else:
+                os.lseek(fd, 0, os.SEEK_SET)
+                return fd
+    except BaseException:
+        os.close(fd)
+        raise
 
 
 def write_running(name):

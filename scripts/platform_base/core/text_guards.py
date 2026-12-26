@@ -155,9 +155,75 @@ QUOTES = re.compile("[\"'`\u00ab\u00bb\u02ba\u02dd\u02ee\u05f3\u05f4\u2018-\u201
 BLANKS = re.compile("[\u034f\u115f\u1160\u2800\u3164\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]")
 
 
+#: A character that `without_piles` has to look at: none of it is in English or Czech, and Chinese, Japanese and Korean text has little.
+MAY_PILE = re.compile("[^\\x00-\u02ff\u0370-\u0482\u048a-\u0590\u2000-\u200c\u200e-\u20cf\u2100-\u2bff\u3000-\u3029\u3030-\u3098\u309b-\ua66e\uac00-\ud7a3]")
+#: What goes on with the letter before it and is no mark by its category: the Thai and Lao vowel am, two Japanese sound marks, and skin colors.
+GOES_ON = frozenset("\u0e33\u0eb3\uff9e\uff9f\U0001f3fb\U0001f3fc\U0001f3fd\U0001f3fe\U0001f3ff")
+#: How many marks one letter keeps where they stand over each other (Hebrew with its vowels needs four), and where they stand side by side (Burmese needs six, Tibetan eight).
+OVER, BESIDE = 4, 8
+#: How many letters may join into one (Sanskrit needs five, a kiss of two people six), and how many letters that always join with the next one stand in a row.
+JOINED, ROW = 8, 3
+#: The letters that join with whatever comes next (Unicode calls them Prepend), as Unicode 17 lists them.
+PREPEND = re.compile("[\u0600-\u0605\u06dd\u070f\u0890\u0891\u08e2\u0d4e\U000110bd\U000110cd\U000111c2\U000111c3\U000113d1\U0001193f\U00011941\U00011a3a\U00011a84-\U00011a89\U00011d46\U00011f02]")
+
+
+def _joins(each):
+    """The kind of a letter that joins with the next one of its kind: "L", "V" or "T" for an old Korean one, "P" for one that joins with any, else ""."""
+    if PREPEND.match(each):
+        return "P"
+    if "\u1100" <= each <= "\u11ff":
+        return "L" if each < "\u1160" else "V" if each < "\u11a8" else "T"
+    return "L" if "\ua960" <= each <= "\ua97c" else "V" if "\ud7b0" <= each <= "\ud7c6" else "T" if "\ud7cb" <= each <= "\ud7fb" else ""
+
+
+def without_piles(text):
+    """`text` with an end to what a screen cannot break: marks that pile up on one letter and draw over other lines, and letters that join without end and push a
+    button off a phone. Ordinary words of real languages stay as they are; a mark that is typed many times for fun, or a chant sign of the Hebrew Bible, can go. A text with none of it stays the same object."""
+    if text.isascii() or not MAY_PILE.search(text):
+        return text
+    kept, marks, joined, row, linked, last = [], 0, 0, 0, False, ""
+    for each in text:
+        ends = unicodedata.combining(each)
+        if each == "\u200d" or ends == 9:  # a joiner, or the sign that takes a letter's vowel away and joins it with the next
+            joined += 1
+            if joined > JOINED:
+                continue
+            linked = True
+        elif unicodedata.category(each) in ("Mn", "Mc", "Me", "Cn") or each in GOES_ON:  # Cn: a sign that is newer than this Python, so perhaps a mark
+            marks += 1
+            if each == last and unicodedata.category(each) != "Cn" or marks > (OVER if ends >= 10 or "\u0e30" <= each <= "\u0eff" else BESIDE):
+                continue
+        else:
+            kind = _joins(each)
+            if not kind and unicodedata.category(each) == "Cf":  # it shows nothing, so the letter before it goes on
+                kept.append(each)
+                continue
+            row = row + 1 if kind and kind == _joins(last) else 1
+            if row > ROW:
+                continue
+            marks, joined, linked = 0, joined if linked else 0, False
+        kept.append(each)
+        last = each
+    done = "".join(kept)
+    return text if done == text else done
+
+
 def only_seen(text):
-    """`text` on one line, with no character that cannot be seen. "" for None."""
-    return " ".join("".join(each for each in BLANKS.sub("", CONTROL.sub(" ", str(text or ""))) if unicodedata.category(each) != "Cf").split())
+    """`text` on one line, with no character that cannot be seen and no pile of marks. "" for None."""
+    return without_piles(" ".join("".join(each for each in BLANKS.sub("", CONTROL.sub(" ", str(text or ""))) if unicodedata.category(each) != "Cf").split()))
+
+
+#: Characters that show nothing and that an AI can still read as words: the tag characters, a copy of ASCII ("ASCII smuggling"), and two or more marks in a
+#: row that each choose a letter's form, which can carry bytes. One such mark after a sign is normal, and so are the three flags that tags write
+#: (England, Scotland, Wales). shortcut: a code of other signs, such as the joiners that Arabic and emoji need, gets past; take more when one is met.
+HIDDEN = re.compile("(\U0001f3f4\U000e0067\U000e0062(?:\U000e0065\U000e006e\U000e0067|\U000e0073\U000e0063\U000e0074|\U000e0077\U000e006c\U000e0073)\U000e007f)"
+                    "|[\U000e0000-\U000e007f\U000e0100-\U000e01ef\ufe00-\ufe0f]{2,}|[\U000e0000-\U000e007f]")
+
+
+def without_hidden(text):
+    """`text` without the tag characters and the runs of marks that a person cannot see and an AI can read. What a person sees stays, and a text with
+    none of them stays the same object, such as a line that the person pastes."""
+    return HIDDEN.sub(lambda found: found.group(1) or "", text) if HIDDEN.search(text) else text
 
 
 def named(texts):

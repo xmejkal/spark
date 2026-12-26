@@ -36,6 +36,7 @@ from platform_base.server.token_store import TokenStore
 
 #: MCP's code for a resource that is not there (the spec's "resource not found"), not the SDK's 0 for any other error.
 RESOURCE_NOT_FOUND = -32002
+URL_FILE_IN_GIT = "--url-file %s is inside a git work tree, where its token could be committed: name a path outside it"
 
 
 async def list_tools(ctx, params, make_policy=calls.McpRunPolicy):
@@ -242,7 +243,7 @@ def main(argv=None):
         parser().error(project.refusal())
     if arguments.web:
         if arguments.url_file is not None and store.inside_git(Path(arguments.url_file).resolve()):
-            parser().error("--url-file %s is inside a git work tree, where its token could be committed: name a path outside it" % arguments.url_file)
+            parser().error(URL_FILE_IN_GIT % arguments.url_file)
         serve_web(settings, str(project.folder), arguments.log_level, arguments.url_file)
         return
     if ignored_variable_line(NAMES, os.environ):

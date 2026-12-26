@@ -274,8 +274,8 @@ class TextFileWriter:
     """Adapter: `write(path, text)` writes a text file, making its folder first; the one place in the core that may (rule T1).
     `RepliesStore` writes through it. It is not an OutsideWorld field yet: `write` enters there with its first Operation."""
 
-    def __init__(self, replace=os.replace):
-        self.replace = replace  # the rename step, swapped in a test to cut a write halfway
+    def __init__(self, replace=None):
+        self.replace = replace  # the rename step (`write_file`'s own), swapped in a test to cut a write halfway
 
     def write(self, path, text):
         """The whole text through `part_name.write_file` (P1635): a write cut halfway leaves the old file whole, and equal text writes
