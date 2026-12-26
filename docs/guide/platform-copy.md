@@ -9,7 +9,7 @@ are copies too. The manifest holds the platform commit and each file's sha256. S
 [`tools/platform_copy.py`](../../tools/platform_copy.py) alone writes them. Never edit one here: `tests/test_platform_copy.py` refuses it
 in every story run. Change it in platform-base, then run `python3 tools/platform_copy.py --commit <new commit>`
 (`--source` names the platform-base checkout, by default the folder beside this one). The manifest's `held` names a file that stays at an
-older commit of its own, each for a reason: `core/cli.py` and `memory/feedback.py`, because their newer versions read `core/outside_text.py`, a platform file that is not
+older commit of its own, each for a reason: `core/cli.py` and `memory/feedback.py`, because their newer versions read `core.outside_text`, a platform file that is not
 marked public; `tool_screen.ts`, because its newer version reads a platform file that is not marked public; `view_parts.ts`,
 because its newer version changes how the page shows a build's stages, which the PO did not see yet; `memory/__init__.py`, because
 its newer version brings the store's save, which no spark command offers yet ([P2213](https://github.com/xmejkal/spark/issues/3164));
@@ -23,7 +23,7 @@ The command line always runs on `scripts/platform_base`. The MCP server and its 
 parts that are not public: `spark_mcp/__init__.py` takes it when it was built from the manifest's commit, and `servers/mcp/setup.sh` installs it.
 Only the second start, `python -m spark_mcp.app`, needs that package ([its README](../../servers/mcp/README.md#the-start-that-every-app-of-the-platform-has)). The
 files under `scripts/platform_base` that `held` names are the newer ones in that package. With it, each answer to a chat starts with
-`outside_text`, one sentence that calls the words of parts and files in it data (`OUTSIDE_TEXT` in `spark_mcp/spark_calls.py`). `tests/test_platform_package.py` tests the choice.
+`outside_text`, one sentence that calls the words of parts and files in it data (`spark_mcp.spark_calls.OUTSIDE_TEXT`). `tests/test_platform_package.py` tests the choice.
 
 The page's rules are in two modules. `platform_base.server.policy` is the platform's copy, with the checks that every app's page shares: no
 path outside the project, a default's too, and the start's one write slot. `spark_mcp.spark_policy` holds spark's own rules, and its `WebRunPolicy` asks
