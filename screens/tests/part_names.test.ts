@@ -44,3 +44,12 @@ test("a storage that throws keeps the choice for the page's life", () => {
   expect(again.a["aria-pressed"]).toBe("true");
   press(again);
 });
+test("a full storage, which only refuses the write, keeps the choice for the page's life", () => {
+  const full = { getItem: (): string | null => null, setItem: (): void => { throw new Error("QuotaExceededError"); } };
+  const button = element(), again = element();
+  wireNames(button, picture(1), full, () => {});
+  press(button);
+  wireNames(again, picture(1), full, () => {});
+  expect(again.a["aria-pressed"]).toBe("true");
+  press(again);
+});

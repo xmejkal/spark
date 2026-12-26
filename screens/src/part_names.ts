@@ -13,13 +13,14 @@ interface Button {
 }
 export const NAMES = ".caption, .label, .leader"; // a breadboard's captions; a perfboard's label pills and the lines to their parts
 export const NAMES_KEY = "spark-part-names";
-let remembered = false; // the choice when the storage throws; lasts for the page's life
+let remembered = false; // the choice when the storage takes or gives none; lasts for the page's life
 
 export function wireNames(button: Button, svg: { querySelectorAll(selector: string): Iterable<Named> }, storage: Pick<Storage, "getItem" | "setItem">, changed: () => void): void {
   const names = [...svg.querySelectorAll(NAMES)];
   let on = remembered;
   try {
-    on = storage.getItem(NAMES_KEY) === "on";
+    const kept = storage.getItem(NAMES_KEY);
+    if (kept !== null) on = kept === "on";
   } catch {
     // the page's variable holds it
   }
@@ -33,11 +34,11 @@ export function wireNames(button: Button, svg: { querySelectorAll(selector: stri
   };
   button.hidden = names.length === 0;
   button.onclick = () => {
-    on = !on;
+    on = remembered = !on;
     try {
       storage.setItem(NAMES_KEY, on ? "on" : "off");
     } catch {
-      remembered = on;
+      // the page's variable holds it
     }
     paint();
     changed();
