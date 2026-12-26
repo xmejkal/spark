@@ -124,8 +124,10 @@ def turns_plug_away(part_px, turns):
     return tuple((turn + 180) % 360 for turn in turns) if part_px.get("frame_turn") == 180 else turns
 
 
-def breadboard_places(anchor, surface, turns):
-    """Each Place of pin `anchor`: the turns in order, and in each the terminal holes nearest the gap first (`by_gap`)."""
+def breadboard_places(anchor, surface, turns, side=None):
+    """Each Place of pin `anchor`: the turns in order, and in each the terminal holes nearest the gap first (`by_gap`), in a column those on
+    `side` (t or b) before the others."""
+    holes = sorted(surface.by_gap, key=lambda hole: (hole.column, hole.group[-1] != side)) if side else surface.by_gap
     for turn in turns:
-        for hole in surface.by_gap:
+        for hole in holes:
             yield Place(anchor, hole, turn)

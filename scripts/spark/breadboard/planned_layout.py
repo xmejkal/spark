@@ -28,10 +28,12 @@ from spark.breadboard import kept_edits
 from spark.breadboard import kept_moves
 from spark.breadboard import part_shape
 from spark.breadboard import picture_makers
+from spark.breadboard import short_wires
 from spark.breadboard import svg_diagram
 from spark.breadboard import wire_routing
 from spark.breadboard import wiring_steps
 from spark.breadboard import wokwi_diagram
+from spark.breadboard.spacing import body_boxes
 
 #: The one palette of jumper colors, by what each carries: the scene picks each jumper's color with it, once, and the
 #: sheet's color line, the record and both drawings say the scene's words.
@@ -163,7 +165,18 @@ def load_drawing_inputs(read):
     if record and (record.width_mm * surface_record.PX_PER_MM < max(xs) - min(xs)
                    or record.height_mm * surface_record.PX_PER_MM < max(ys) - min(ys)):
         raise surface_record.broken(record.id, "its body_mm is smaller than the span of the holes it is drawn round")
-    return geometry.with_surface(surface), catalog
+    return nearest_ground(read, geometry.with_surface(surface), catalog)
+
+
+def nearest_ground(read, geometry, catalog):
+    """(geometry, catalog) with the board's GND at the ground pin that gives the shortest wires (`short_wires.nearest_ground`); as they are
+    when the build cannot be drawn, which the plan itself then says."""
+    choices = drawing_catalog.ground_choices(read.built.board, geometry, catalog)
+    try:
+        return short_wires.nearest_ground(choices, lambda one, parts: drawing.BreadboardPlanner(one, parts).plan(read.steps),
+                                          lambda layout: body_boxes(layout.parts, layout.geometry))
+    except drawing.NotDrawnError:
+        return geometry, catalog
 
 
 def record_of(surface_type, project):

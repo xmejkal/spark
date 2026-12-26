@@ -63,6 +63,11 @@ class BodyBox(Box):
         return sorted({hole.column for hole in surface.terminal if self.left - 0.01 <= hole.x <= self.right + 0.01})
 
 
+def body_boxes(parts, geometry):
+    """[BodyBox] of PlacedParts, in their order."""
+    return [BodyBox.of(part, geometry.part(part.type)) for part in parts]
+
+
 class LegsClear:
     """
     Value: which holes a wire cannot leave. A wire leaves its hole half a pitch up or down its column (`wire_routing`), so

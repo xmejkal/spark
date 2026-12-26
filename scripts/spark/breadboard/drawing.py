@@ -13,18 +13,19 @@ connection entry, so only the jumpers are connections. Power and ground go to th
 
 import collections
 import copy
+import functools
 import json
 from pathlib import Path
 
-from spark.breadboard import place_rules, rails, wiring_steps
+from spark.breadboard import place_rules, rails, short_wires, wiring_steps
 from spark.breadboard.part_footprint import BreadboardFootprints
-from spark.breadboard.spacing import BodyBox, BodySpacing, LegsClear, covered_px, ends_toward_their_runs, rotate
+from spark.breadboard.spacing import BodyBox, BodySpacing, LegsClear, body_boxes, covered_px, ends_toward_their_runs, rotate
 from platform_base.core import codes
 from spark.layout.hole_runs import ACROSS, find_runs
 from spark.layout.footprint import record_names
 from spark.layout.joins import JUMPER, JoinRouter
 from spark.layout.layout_codes import PLANNER_FAULT, LayoutError
-from spark.layout.placement import PartPlacement, claim_place, legal_places
+from spark.layout.placement import PartPlacement, claim_place
 from spark.layout.surface import Hole, HoleLedger, Surface
 from spark.sourcing import part_facts
 
@@ -256,6 +257,7 @@ class BreadboardHoleLedger(HoleLedger):
     """Service: a breadboard plan's hole ledger, with the breadboard's two picks: a free hole of a group, and a hole in
     a row with nothing in it. (Its messages say row, the word a person reads on the sheet.)"""
 
+    near_side = None  #: the side of the gap the next part goes on when it can (`short_wires.near_side`)
     walled = staticmethod(lambda hole: False)  # `keep_legs_clear` sets the test; by default no hole is walled in
 
     def snapshot(self):
@@ -340,9 +342,9 @@ class FirstFitPartPlacement(PartPlacement):
         anchor = pinned[0] if pinned else next(iter(part_px["pins"]))
         check = place_rules.breadboard_check(self.geometry, part_px, after, pinned)
         turns = place_rules.turns_far_leg_right(part_px, anchor, self.TURNS_DEGREES) if pinned else place_rules.turns_plug_away(part_px, self.TURNS_DEGREES)  # P1486
-        places = place_rules.breadboard_places(anchor, self.geometry.surface, turns)
         footprint = self.footprints.of(drawn.type).named(drawn.pins)
-        found = next(legal_places(footprint, places, ledger, check), None)
+        found = short_wires.near_place(footprint, lambda order: place_rules.breadboard_places(anchor, self.geometry.surface, order, ledger.near_side),
+                                       turns, set(drawn.pins.values()), (ledger, check))
         if found is None:
             raise NotDrawnError("%s does not fit on the breadboard" % part_id, NO_HOLE_LEFT, part_id)
         claim_place(ledger, part_id, found, footprint)
@@ -372,13 +374,13 @@ class BreadboardPlanner:
         placed, spacing = {}, BodySpacing(self.geometry)
         for step in seated:
             if step.act == wiring_steps.PLACE:
+                ledger.near_side = placed and short_wires.near_side(step.subject, steps.points, lambda end: self._group_of(end, placed, {})[-1])
                 placed[step.subject] = self._place_apart(spacing, step.subject, ledger)
         self._refuse_what_is_not_drawn(seated)
         self._place_resistors(seated, placed, ledger, spacing)
         self._claim_rail_holes_under_bodies(placed, ledger)
-        seated_rails = self._seat_rails(seated, placed)
-        ledger.keep_legs_clear(LegsClear([BodyBox.of(part, self.geometry.part(part.type)) for part in placed.values()],
-                                         self.geometry.surface.pitch))
+        seated_rails = self._seat_rails(seated, placed, ledger)
+        ledger.keep_legs_clear(LegsClear(body_boxes(placed.values(), self.geometry), self.geometry.surface.pitch))
         parts_only = ledger.snapshot()
         groups, jumpers = {}, []
         for number, step in numbered:
@@ -426,17 +428,20 @@ class BreadboardPlanner:
             if under:
                 placed[part.id] = part._replace(covered=tuple(part.covered) + tuple(under))
 
-    def _seat_rails(self, seated, placed):
+    def _seat_rails(self, seated, placed, ledger):
         """{rail anchor: its rail group}: each point on a rail seated by `rails.RailSeating`, in step order, from the
-        sides of the rows its ends sit in; NotDrawnError when its sign has no free rail left."""
+        length of its wires and the sides of the rows its ends sit in; NotDrawnError when its sign has no free rail left."""
         ends = collections.OrderedDict()
         for step in seated:
             if step.act == wiring_steps.JOIN and step.anchor.seat().kind == wiring_steps.RAIL:
                 ends.setdefault(step.anchor, []).append(step.subject)
         seating, seated_rails = rails.RailSeating(self.geometry.surface), {}
+        free, boxes = [hole for hole in self.geometry.surface.holes if ledger.is_free(hole)], body_boxes(placed.values(), self.geometry)
         for anchor, found in ends.items():
             mark, sign = anchor.seat().mark, anchor.seat().sign
-            seated_rails[anchor] = seating.group(mark, sign, [self._group_of(end, placed, {})[-1] for end in found])
+            holes = [end_hole(end, placed, self.catalog) for end in found]
+            run_to = functools.partial(short_wires.rail_run, holes=holes, free=free, boxes=boxes)
+            seated_rails[anchor] = seating.group(mark, sign, [hole.group[-1] for hole in holes], run_to)
             if seated_rails[anchor] is None:
                 raise NotDrawnError("%s goes on a free %s rail, and none is left" % (mark, sign), NOT_DRAWN_YET, mark)
         return seated_rails
@@ -444,7 +449,7 @@ class BreadboardPlanner:
     def _place_apart(self, spacing, part_id, ledger, pinned=None, joins=None):
         """The part placed with its body right of `spacing`'s bound; when the board has no room for that, by the old
         rule, and named crowded. A resistor whose leg is `pinned` in the row of the part it `joins` keeps that part's."""
-        drawn = self._drawn(part_id)
+        drawn = drawn_part(part_id, self.catalog)
         after, close = spacing.bounds(joins)
         try:
             return spacing.placed(self.placement.place(part_id, drawn, ledger, after, pinned), False, joins)
@@ -457,7 +462,7 @@ class BreadboardPlanner:
         """A resistor has a fixed length, so it goes in with the leg that joins a row already in that row, its body in
         the space of the part it joins (BodySpacing); one that joins no row keeps the space after the last part. A leg
         on a rail is pinned to no row: it goes in a free row, and its step's jumper joins that row to the rail (P960)."""
-        resistors = collections.OrderedDict()
+        ledger.near_side, resistors = None, collections.OrderedDict()  # a resistor follows the row it joins
         for step in seated:
             if (step.act in (wiring_steps.SETUP, wiring_steps.JOIN)
                     and step.subject.kind == wiring_steps.RESISTOR):
@@ -475,19 +480,13 @@ class BreadboardPlanner:
                 if len(pinned) > 1:
                     raise NotDrawnError("both ends of %s join other rows, and a drawn resistor has a fixed length"
                                    % component, NOT_DRAWN_YET, component)
-                joined = [(self._pin(end), self._group_of(anchor, placed, {})) for end, anchor in pinned]
+                joined = [(end_pin(end, self.catalog), self._group_of(anchor, placed, {})) for end, anchor in pinned]
                 joins = pinned[0][1].component if joined else None
                 placed[component] = self._place_apart(spacing, component, ledger, joined[0] if joined else None, joins)._replace(moves_with=joins)
             waiting = [one for one in waiting if one[0] not in placed]
 
-    def _drawn(self, component):
-        return drawn_part(component, self.catalog)
-
     def _group_of(self, end, placed, groups):
         return end_group(end, placed, self.catalog, groups)
-
-    def _pin(self, end):
-        return end_pin(end, self.catalog)
 
 
 #: Why a part is not drawn, filled with its component: neither of the two ways to draw it is in its record.

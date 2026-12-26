@@ -52,9 +52,9 @@ so, the first is taken and the wire may find no way.
 Power and ground go through the rails, on every board (P953). A point that carries power (a record gives one of its ends
 a rail other than ground) goes on a + rail, and a point that carries ground on a - rail. The first end's step says `a
 free + rail. Mark it 3V3`, and each other end gets its own jumper to `the 3V3 rail`. The point's line ends with `— power:
-join board 3V3 to a + rail and the other ends to that rail`. The drawing puts a mark on the rail of its sign, on the side
-of the board that holds most of its ends (on a tie, its first end's side), and a second mark of that sign on the other
-side (`spark/breadboard/rails.py`). Three marks of one sign and a rail with no sign (a signal point with more ends than
+join board 3V3 to a + rail and the other ends to that rail`. The drawing puts a mark on the rail of its sign with the
+shortest wires (on a tie, the side of the board that holds most of its ends, then its first end's side), and a second mark of that
+sign on the other rail (`spark/breadboard/rails.py`). Three marks of one sign and a rail with no sign (a signal point with more ends than
 a row holds) are `not_drawn_yet`. A resistor leg on a rail goes in a free row close to the row of its other end. Its
 step says the jumper from that row to the rail. Its holes give the leg's hole, then the jumper's two holes, `d39, then
 from a39 to top + rail, hole 32` (P960). The wiring record keeps that step as kind `rail leg`. A rebuild that adds it
@@ -62,6 +62,11 @@ says the same words. A leg that sat in a free row before P953 stays there, and o
 resistor covers the holes between its legs, so no other leg or jumper lands under its body. Each rail jumper takes the free rail hole nearest its end that no part's body covers, and the step names it
 `bottom + rail, hole 5`. No jumper joins the top and bottom rails. A rebuild's line that marks a rail says its sign,
 `a free - rail, which you mark GND`. A record from before P953 has no sign, and its line keeps `a free rail`.
+
+Four named rules pick where a wire ends, before it is drawn around the parts (`spark/breadboard/short_wires.py`), so that wires stay
+short. "Rail first": power and ground meet on a rail. "Near side": a part goes on the side of the gap where the board's pins that it is
+wired to are, when it fits there. "Nearest rail": see above. "Nearest ground pin": a board whose record has more than one ground pin
+that is not doubtful uses the one with the shortest wires, and the step names it. A kept layout edit is never moved by a rule.
 
 ## The pills and the wire colours
 

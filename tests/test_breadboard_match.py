@@ -78,29 +78,29 @@ class TheCheckTest(unittest.TestCase):
         self.assertEqual(self.differences(self.layout), [])
 
     def test_a_jumper_into_another_row_names_the_end_it_left(self):
-        # step 5 joins board D8 (row 4b) to R1 end 1 (row 24b); its far end now lands in an empty row
+        # step 5 joins board D8 (row 4b) to R1 end 1 (row 23t); its far end now lands in an empty row
         found = self.differences(moved(self.layout, 5, "29b.f"))
         self.assertEqual([(one.code, one.subject) for one in found], [(NOT_JOINED, "R1 end 1")])
         self.assertEqual(found[0].why, "R1 end 1 is not joined to board D8 in the drawing")
 
     def test_a_jumper_between_two_points_rows_is_a_short_named_once(self):
-        # rows 24b (board D8 · R1 end 1) and 18b (LED A · R1 end 2) are two points
-        found = self.differences(with_jumpers(self.layout, ("24b.j", "18b.j")))
+        # rows 23t (board D8 · R1 end 1) and 17t (LED A · R1 end 2) are two points
+        found = self.differences(with_jumpers(self.layout, ("23t.b", "17t.b")))
         self.assertEqual([one.code for one in found], [JOINED_TO_OTHER])
         # the later point's end that lands in the earlier net is named, beside the earlier point's end
         self.assertEqual(found[0].why, "LedRed5mm A is joined to board D8 in the drawing, and they are two points")
 
     def test_a_wire_on_the_button_s_other_side_joins_its_contact(self):
         # 1.r (row 14b) is one contact with 1.l (row 14t, TactileButton A); a wire from it to the LED's row shorts them
-        found = self.differences(with_jumpers(self.layout, ("14b.j", "18b.i")))
+        found = self.differences(with_jumpers(self.layout, ("14b.j", "17t.b")))
         self.assertEqual([one.code for one in found], [JOINED_TO_OTHER])
 
     def test_a_point_joined_to_a_pin_no_point_names_is_a_short(self):
-        # row 17b holds GND (LED K); the board's 5V pad is in no point
+        # row 18t holds GND (LED K); the board's 5V pad is in no point
         board = next(part for part in self.layout.parts if part.id == wiring_steps.THE_BOARD)
         five = board.holes["5V"]
         beside = next(hole.name for hole in HOLES.values() if hole.group == five.group and hole.name != five.name)
-        found = self.differences(with_jumpers(self.layout, ("17b.i", beside)))
+        found = self.differences(with_jumpers(self.layout, ("18t.b", beside)))
         self.assertEqual([(one.code, one.why) for one in found],
                          [(JOINED_TO_UNUSED, "board GND is joined to board 5V in the drawing, which no point names")])
 
