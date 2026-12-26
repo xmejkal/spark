@@ -42,7 +42,7 @@ Before you propose new code, run `graphify_find`, `graphify_patterns` and `query
 
 Load a skill with the `Skill` tool when the brief is of its kind:
 
-- A refactoring's stage split: `lattice:refactor-safely`, for stages that keep the behaviour and each test alone.
+- A refactoring's stage split: each stage keeps the behaviour, is tested alone and could merge alone. First comes a test that pins what the code does now.
 - A seam, or where to split a module: `coding-skills:module-depth` and `coding-skills:connascence`.
 - An audit of the whole codebase: `deep-refactor:deep-refactor`, as a reference for the audit's stages only. It writes
   tickets and code, and you write neither.
