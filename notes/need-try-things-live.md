@@ -1,0 +1,11 @@
+---
+id: need-try-things-live
+kind: need
+status: proposed
+parent: "[[spark]]"
+serves: "[[spark]]"
+source: "docs/discovery/2026-10-13-p218-deploy-and-board/jobs-and-journeys.md, J6"
+---
+Claude and I try things live on the real board.
+
+Read: the PO, 2026-10-13: "maybe we/claude can try things live on the board".
