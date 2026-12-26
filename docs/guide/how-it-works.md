@@ -262,8 +262,8 @@ What each job is:
 | ts-runtime | bun: runs tscircuit's `tsci`, which starts with `#!/usr/bin/env bun`, and a project's own converter |
 | wokwi-mcp | Wokwi's MCP server, off unless you turn it on |
 
-**MCP servers.** spark declares two in [`.mcp.json`](../../.mcp.json), both started with `npx -y` and no pinned version
-([P112](https://github.com/xmejkal/spark/issues/46)):
+**MCP servers.** spark declares two in [`.mcp.json`](../../.mcp.json), both started with `npx -y` in one exact
+version ([docs/mcp.md](../mcp.md)):
 
 - **jlcpcb** (`@jlcpcb/mcp`, an unofficial community package), part search for `part-finder`;
 - **espressif-docs** (`mcp-remote` to Espressif's hosted server), Espressif's own documentation for
