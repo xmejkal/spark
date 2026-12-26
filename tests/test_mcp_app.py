@@ -57,6 +57,7 @@ needs_platform = needs_tool(WHOLE, "the whole platform-base package", "servers/m
 class RoundTripOnThePlatformTest(mcp.RoundTripTest):
     #: The platform also asks the chat for no border around a card.
     START, APP_META = APP, {"ui": {"permissions": {"clipboardWrite": {}}, "prefersBorder": False}}
+    MORE_TOOLS = ["app-status"]
 
 
 @needs_platform
@@ -93,6 +94,7 @@ class BothStartsTest(mcp.ScratchStore):
         answer = client.request("tools/call", {"name": "app-status", "arguments": {}})["result"]
         self.assertFalse(answer["isError"])
         said = json.loads(answer["content"][0]["text"])["data"]
+        self.assertEqual(next(iter(said)), "outside_text")  # it names the newest changes by their titles
         commit = subprocess.run(["git", "-C", str(mcp.ROOT), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
         self.assertEqual((said["app"], said["version"], said["release"].split("+")[0]), ("spark", version(mcp.ROOT), commit))
         self.assertIn("pass", [check["status"] for check in said["checks"] if check["name"].startswith("store")])

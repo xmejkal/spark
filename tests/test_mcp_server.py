@@ -2225,6 +2225,7 @@ class Client:
 class RoundTripTest(ScratchStore):
     #: The module that starts the server, and the `_meta` of its card (tests/test_mcp_app.py runs this class on the platform's start).
     START, APP_META = "spark_mcp", calls.APP_META
+    MORE_TOOLS = []  # the tools that the start has beside those of `spark_calls`
 
     def setUp(self):
         super().setUp()
@@ -2243,7 +2244,7 @@ class RoundTripTest(ScratchStore):
 
     def test_tools_list_holds_the_served_tools_in_order_and_show_layout_edit_layout_and_the_preview_have_the_app(self):
         tools = self.client.request("tools/list")["result"]["tools"]
-        self.assertEqual([tool["name"] for tool in tools], served_names())
+        self.assertEqual([tool["name"] for tool in tools], served_names() + self.MORE_TOOLS)
         self.assertEqual(tools[0]["_meta"]["ui"]["resourceUri"], calls.APP_URI)
         self.assertTrue(tools[0]["annotations"]["readOnlyHint"])
         self.assertEqual(tools[1]["_meta"]["ui"]["resourceUri"], calls.APP_URI)  # P1504: a kept move is drawn on the finished board
