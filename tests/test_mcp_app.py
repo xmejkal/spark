@@ -26,8 +26,8 @@ HAS_PLATFORM = "import sys, spark_mcp, platform_base.server as whole; sys.exit('
 SLOW = """import pathlib, sys, time
 from spark_mcp import app, spark_calls
 def slow(name, given):
-    pathlib.Path(sys.argv[1], "runs").touch()
-    try:
+    try:  # before the mark, so a signal that comes at once is caught too
+        pathlib.Path(sys.argv[1], "runs").touch()
         time.sleep(30)
     except KeyboardInterrupt:
         pathlib.Path(sys.argv[1], "cut").touch()
@@ -145,6 +145,19 @@ class BothStartsTest(mcp.ScratchStore):
 class ThePageOnThePlatformTest(mcp.WebRoundTripTest):
     START, LOUD = APP, ()
 
+    def test_a_port_in_use_and_a_url_file_that_cannot_be_written_are_one_sentence(self):
+        for more, words in ((("--port", str(self.port)), "in use"), (("--port", str(mcp.free_port()), "--url-file", str(self.log / "url")), "url")):
+            with self.subTest(words=words):
+                said = self.run_web("--project", str(self.project), *more)
+                self.assertEqual(said.returncode, 2, said.stderr)
+                self.assertIn(words, said.stderr)
+                self.assertNotIn("Traceback", said.stderr)
+
+    def test_the_page_takes_no_job_that_only_prints(self):
+        said = self.run_web("--project", str(self.project), "--short")
+        self.assertEqual(said.returncode, 2)
+        self.assertIn("not --short", said.stderr)
+
 
 @needs_platform
 class WhoseWordsTest(mcp.ScratchStore):
@@ -186,6 +199,13 @@ class OneChatOnlyTest(unittest.TestCase):
                 said = started("-m", APP, job)
                 self.assertEqual(said.returncode, 2)
                 self.assertIn("python -m spark_mcp", said.stderr)
+
+    def test_the_help_names_what_this_start_takes_and_nothing_that_it_refuses(self):
+        said = started("-m", APP, "--help")
+        self.assertEqual(said.returncode, 0)
+        for flag in ("--web", "--project", "--port", "--url-file", "--map", "--docs"):
+            self.assertIn(flag, said.stdout)
+        self.assertNotIn("--keep-token", said.stdout)
 
     def test_the_map_names_every_tool_s_operation(self):
         said = json.loads(started("-m", APP, "--map").stdout)

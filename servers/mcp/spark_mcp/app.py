@@ -32,7 +32,8 @@ COMMAND = "python -m spark_mcp.app"
 PRINTS = {"map", "docs", "skill", "agent_files", "short", "version"}
 #: The page's own flags here, beside `--project`, which is spark's and not the platform's.
 PAGE_FLAGS = {"web", "port", "url_file"}
-ELSEWHERE = "this start serves a chat or the page (--web --project P, with --port and --url-file) on this computer only: the rest, such as %s, belongs to python -m spark_mcp"
+ELSEWHERE = "this start serves a chat, or the page of one project (--web --project P, with --port and --url-file), and not %s: --http, --online and their tokens belong to python -m spark_mcp"
+JOBS = "Jobs that print or write what spark can do, and end: --map, --docs, --skill FILE, --agent-files FOLDER, --version. --http, --online and their tokens belong to python -m spark_mcp."
 
 
 class SparkTools(Tools):
@@ -84,7 +85,7 @@ def page_tools(web):
 
 def refusal(arguments, given, project):
     """The one sentence that stops this start, or None. `given` is the --project of the command line, `project` its `OneProject`."""
-    usual, allowed = vars(arguments_of("spark", [])[1]), PRINTS | (PAGE_FLAGS if arguments.web else set())
+    usual, allowed = vars(arguments_of("spark", [])[1]), PAGE_FLAGS if arguments.web else PRINTS
     others = ["--" + name.replace("_", "-") for name, value in vars(arguments).items() if value != usual[name] and name not in allowed]
     if others or (given is not None and not arguments.web):
         return ELSEWHERE % ", ".join(others or ["--project without --web"])
@@ -95,19 +96,33 @@ def refusal(arguments, given, project):
     return None
 
 
+def own_flags(argv):
+    """(the --project of `argv`, the words left for the platform's parser). `--help` ends here: the platform's names flags that this start refuses."""
+    own = argparse.ArgumentParser(prog=COMMAND, allow_abbrev=False, description="Serve spark to a chat on this computer over stdio, or with --web to a browser.", epilog=JOBS,
+                                  usage="%(prog)s [--web --project P [--port N] [--url-file PATH]]")
+    own.add_argument("--project", metavar="P", help="with --web: the folder of a spark project on the store's list. The page serves it alone")
+    if {"-h", "--help"} & set(sys.argv[1:] if argv is None else argv):
+        own.add_argument("--web", action="store_true", help="serve the page on 127.0.0.1, behind a token of this start")
+        own.add_argument("--port", type=int, help="with --web: the port (default: 3917)")
+        own.add_argument("--url-file", metavar="PATH", help="with --web: write the address with its token to PATH, readable by you alone, and open no browser")
+    given, left = own.parse_known_args(argv)
+    return given.project, left
+
+
 def main(argv=None):
-    own = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
-    own.add_argument("--project")
-    given, argv = own.parse_known_args(argv)
+    given, argv = own_flags(argv)
     built, arguments = arguments_of("spark", argv)
-    project = OneProject(given.project, "--web")
-    refused = refusal(arguments, given.project, project)
+    project = OneProject(given, "--web")
+    refused = refusal(arguments, given, project)
     if refused:
         built.error(refused)
     if arguments.web:
         web = calls.WebPolicy(str(project.folder))
-        return serve_app({op: operation_catalogue.CATALOGUE[op] for op in calls.ALLOW}, operation_catalogue.outside_builder_for, calls.policy(make_policy=web), "spark", argv=argv,
-                         store=store.home(), command=COMMAND, tools=page_tools(web), page=calls.APP_HTML)
+        try:
+            return serve_app({op: operation_catalogue.CATALOGUE[op] for op in calls.ALLOW}, operation_catalogue.outside_builder_for, calls.policy(make_policy=web), "spark", argv=argv,
+                             store=store.home(), command=COMMAND, tools=page_tools(web), page=calls.APP_HTML)
+        except OSError as stopped:  # the port is taken, or the --url-file cannot be written
+            built.error("--web cannot serve: %s" % stopped)
     today.quit_as_interrupt()
     serve_app({**{op: operation_catalogue.CATALOGUE[op] for op in calls.ALLOW}, **status()}, operation_catalogue.outside_builder_for, calls.policy(), "spark", argv=argv,
               store=store.home(), command=COMMAND, tools=SparkTools, cards=[op for op in calls.ALLOW if op in calls.APP_FOR], page=calls.APP_HTML)

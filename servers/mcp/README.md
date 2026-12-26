@@ -30,10 +30,11 @@ the address of `--web` and where `--online` keeps its state.
 ### The start that every app of the platform has
 
 `<store>/venvs/mcp/bin/python -m spark_mcp.app` is a second start, beside `python -m spark_mcp`, on the platform's `serve_app`. It serves a chat on this computer, and with
-`--web --project P` the page of one project (with `--port` and `--url-file`): the same tools, the same answers and the same end at a quit (`tests/test_mcp_app.py` asks both). It adds the platform's own jobs, such as `--map` (what spark can do, as data), `--docs` and `--version`.
+`--web --project P` the page of one project (with `--port` and `--url-file`): the same tools, the same answers, and in a chat the same end at a quit (`tests/test_mcp_app.py` asks both). It adds the platform's own jobs, such as `--map` (what spark can do, as data), `--docs` and `--version`.
 `spark_mcp/app.py` hands the platform spark's catalogue, its `McpRunPolicy`, and `SparkTools`, which keeps spark's own list and answers. It needs the whole platform-base package
 ([Set up](#set-up)) and says so without it. `--http` and `--online` stay with `python -m spark_mcp`, and so does the entry that setup prints.
-What differs on the page: an answer comes as an event stream, and it has no `app-status`. What differs in a chat: a card asks the chat for no border and is named `viewer`, an unknown resource has other words, a `yes_to` that a model sends is ignored, where the other start refuses the call, a quit during a
+What differs on the page: an answer comes as an event stream, and it has no `app-status`. A build that runs at a quit still ends its work, but the page hears no answer and
+says so. A wrong setting of the platform, such as `SPARK_TELEMETRY_USE`, stops this start with a sentence. What differs in a chat: a card asks the chat for no border and is named `viewer`, an unknown resource has other words, a `yes_to` that a model sends is ignored, where the other start refuses the call, a quit during a
 call ends with code 0, it answers a chat that asks for MCP Events, which spark does not use yet, and it has one tool more, `app-status`: which spark runs, whether its checkout knows newer code, and whether its store can be written.
 
 ## Set up
