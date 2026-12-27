@@ -23,7 +23,7 @@ import suite_temp  # noqa: E402,F401
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import plug_towards_parts  # noqa: E402
+import older_sheet  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
 from spark.breadboard import planned_layout  # noqa: E402
 from spark.breadboard import drawing_catalog  # noqa: E402
@@ -493,7 +493,7 @@ class TheXiaoLayoutTest(unittest.TestCase):
         self.assertEqual([place_rules.turns_plug_away({"frame_turn": turn}, turns) for turn in (180, 0, None)], [(180, 0, 270, 90), turns, turns])
         self.assertEqual(place_rules.turns_plug_away({}, turns), turns)
 
-    @plug_towards_parts.PATCH
+    @older_sheet.PLUG
     def test_the_drawing_keeps_the_bytes_wokwi_showed(self):
         # docs/discovery/2026-10-16-p267-wokwi-holes/button-light-xiao-6mm.png shows exactly these bytes in Wokwi (P1240,
         # 2026-11-27). The first screenshot of P267 (PR #303) showed an older layout.
@@ -1044,11 +1044,10 @@ class TheRailSeatingTest(unittest.TestCase):
         self.assertLessEqual({"R1", "R2"}, {part.id for part in layout.parts})
         self.assertEqual(drawing_match.DrawnNets(layout.parts, layout.jumpers, layout.geometry).differences(steps.points, catalog), [])
         self.assertEqual(under_a_resistor(layout), [])
-        # a pull-down on the LED's A, on a board of 20 columns: R1 finds no place, so the plan stops by name
-        narrower = GEOMETRY.with_surface(drawing.BreadboardSurface(dict(GEOMETRY.data["breadboard"], columns=20)))
+        # a pull-down on the LED's A: R2 finds no place beside R1, so the plan stops by name
         with self.assertRaises(NotDrawnError) as refused:
-            drawing.BreadboardPlanner(narrower, catalog).plan(pulled_down(read, also="LedRed5mm A"))
-        self.assertEqual((refused.exception.code, refused.exception.subject), ("no_hole_left", "R1"))
+            drawing.BreadboardPlanner(GEOMETRY, catalog).plan(pulled_down(read, also="LedRed5mm A"))
+        self.assertEqual((refused.exception.code, refused.exception.subject), ("no_hole_left", "R2"))
 
     def test_a_resistor_with_both_legs_on_rails_is_drawn(self):
         # a bleeder from 3V3 to GND: no leg joins a row, so it goes in free rows, and each leg's jumper runs to its rail
@@ -1244,7 +1243,7 @@ class OnePlanPerWriteTest(unittest.TestCase):
         import shutil
         project = Path(tempfile.mkdtemp()) / "xiao"
         shutil.copytree(XIAO, project)
-        with in_store(), mock.patch.object(planned_layout, "plan_layout", wraps=planned_layout.plan_layout) as planned:
+        with in_store(), mock.patch.object(planned_layout, "plan_once", wraps=planned_layout.plan_once) as planned:
             written = sheet.write(project / "requirements.json", project / "breadboard.md")
         self.assertEqual(planned.call_count, 1)
         self.assertEqual([path.name for path, _ in written.drawings],

@@ -233,7 +233,7 @@ class TheXiaoExampleTest(unittest.TestCase):
                  if re.match(r"^\d+\. ", line)]
         self.assertEqual(len(steps), 9, text)  # P953: ground goes through a rail, one jumper per end; P1503: R1's two legs are one step
         # P945: each step ends with the holes the drawing uses
-        self.assertEqual(steps[4], "5. Run a jumper from board D8 to the row of R1 end 1. Holes: from a8 to f24.")
+        self.assertEqual(steps[4], "5. Run a jumper from board D8 to the row of R1 end 1. Holes: from a8 to a23.")
         self.assertEqual(steps[5], "6. Run a jumper from board D10 to the row of 6x6 mm tactile push button A. Holes: from a6 to a14.")
 
 

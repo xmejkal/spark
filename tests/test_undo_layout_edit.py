@@ -466,7 +466,7 @@ class TheSheetFreshnessOfAWriteTest(unittest.TestCase):
 
     def test_a_keep_on_a_current_sheet_notes_it_stale_and_the_undo_that_brings_it_back_says_so_no_more(self):
         project = self.sheet_project()
-        code, kept = edit(project, *MOVE_A)
+        code, kept = edit(project, *LED, "19t.e")
         self.assertEqual(code, 0)
         self.assertEqual([note["code"] for note in kept["notes"]], ["sheet_stale"])
         self.assertIn("sentence_on_page", kept["notes"][0])

@@ -66,7 +66,9 @@ resistor covers the holes between its legs, so no other leg or jumper lands unde
 Four named rules pick where a wire ends, before it is drawn around the parts (`spark/breadboard/short_wires.py`), so that wires stay
 short. "Rail first": power and ground meet on a rail. "Near side": a part goes on the side of the gap where the board's pins that it is
 wired to are, when it fits there. "Nearest rail": see above. "Nearest ground pin": a board whose record has more than one ground pin
-that is not doubtful uses the one with the shortest wires, and the step names it. A kept layout edit is never moved by a rule.
+that is not doubtful uses the one with the shortest wires, and a line of the sheet names it. The rules never cost a person what they
+have: Spark lays a board that is wired already (the wiring record) or changed (moves and layout edits) in the way that keeps the most of it,
+and a board that the rules find no room for as before them (`planned_layout.plan_once`).
 
 ## The pills and the wire colours
 

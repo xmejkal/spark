@@ -359,6 +359,8 @@ class BreadboardPlanner:
     """Service: pure, the steps, the geometry and what to draw for each component in, a BreadboardLayout out. The space between
     part bodies is `spacing.BodySpacing`'s (P953): the layout names in `crowded` each part placed closer than it keeps."""
 
+    short = False  #: whether the rules for short wires (`short_wires`) pick where a wire ends
+
     def __init__(self, geometry, catalog, placement=None, join_router=None):
         self.geometry = geometry
         self.catalog = catalog
@@ -374,7 +376,7 @@ class BreadboardPlanner:
         placed, spacing = {}, BodySpacing(self.geometry)
         for step in seated:
             if step.act == wiring_steps.PLACE:
-                ledger.near_side = placed and short_wires.near_side(step.subject, steps.points, lambda end: self._group_of(end, placed, {})[-1])
+                ledger.near_side = self.short and placed and short_wires.near_side(step.subject, steps.points, lambda end: self._group_of(end, placed, {})[-1])
                 placed[step.subject] = self._place_apart(spacing, step.subject, ledger)
         self._refuse_what_is_not_drawn(seated)
         self._place_resistors(seated, placed, ledger, spacing)
@@ -441,7 +443,7 @@ class BreadboardPlanner:
             mark, sign = anchor.seat().mark, anchor.seat().sign
             holes = [end_hole(end, placed, self.catalog) for end in found]
             run_to = functools.partial(short_wires.rail_run, holes=holes, free=free, boxes=boxes)
-            seated_rails[anchor] = seating.group(mark, sign, [hole.group[-1] for hole in holes], run_to)
+            seated_rails[anchor] = seating.group(mark, sign, [hole.group[-1] for hole in holes], *[run_to] * self.short)
             if seated_rails[anchor] is None:
                 raise NotDrawnError("%s goes on a free %s rail, and none is left" % (mark, sign), NOT_DRAWN_YET, mark)
         return seated_rails

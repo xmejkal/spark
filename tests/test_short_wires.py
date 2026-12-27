@@ -13,8 +13,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import suite_temp  # noqa: E402,F401
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
-from spark.breadboard import planned_layout, short_wires  # noqa: E402
+from spark.breadboard import planned_layout, short_wires, wiring_steps  # noqa: E402
+from spark.breadboard.bench_changes import WiringLog  # noqa: E402
 from spark.design.circuit_ends import BOARD, PART, RESISTOR  # noqa: E402
+from spark.layout.layout_edits import JoinEdit  # noqa: E402
 from spark.layout.surface import Hole  # noqa: E402
 
 FIXTURES = Path(__file__).resolve().parent / "data" / "breadboard"
@@ -68,6 +70,7 @@ class ThePlannedBoardTest(unittest.TestCase):
         holes = {part.id: {pin: hole.name for pin, hole in part.holes.items()} for part in layout.parts}
         self.assertEqual(holes["board"]["GND"][-3:-1], "t.")
         self.assertEqual(holes["LedRed5mm"], {"A": "17t.e", "C": "18t.e"})
+        self.assertEqual(holes["R1"], {"1": "23t.d", "2": "17t.d"})  # a resistor keeps its own turn, its far leg away from the board
         self.assertEqual({jumper.other.group for jumper in layout.jumpers if jumper.role == "ground"}, {"tn"})
 
     def test_the_button_keeps_its_wired_legs_on_the_near_side(self):
@@ -85,6 +88,32 @@ class ThePlannedBoardTest(unittest.TestCase):
     def test_a_board_with_one_usable_ground_pin_keeps_it(self):
         layout = self.layout("epaper")
         self.assertEqual(layout.geometry.part(next(part for part in layout.parts if part.id == "board").type)["ground"], "GND2")
+
+
+class TheWayThatIsPickedTest(unittest.TestCase):
+    """The rules for short wires never cost a person what they have: a board that can be drawn, holes that are wired, or an edit."""
+
+    def setUp(self):
+        self.walk = planned_layout.read_build(FIXTURES / "walk-c6" / "requirements.json")
+
+    def test_a_board_that_the_rules_find_no_room_for_is_laid_without_them(self):
+        read = planned_layout.read_build(FIXTURES / "button-light-xiao" / "requirements.json")
+        order = wiring_steps.BreadboardSteps(["board", "LedRed5mm", "TactileButton"], read.steps.points, read.steps.display_names)
+        read = read._replace(steps=order)
+        plain, short = [planned_layout._plan_way(way, read) for way in planned_layout.ways(read)]
+        self.assertEqual((short.layout, short.stopped.code), (None, "no_hole_left"))  # else this case shows nothing
+        self.assertEqual(planned_layout.plan_layout(read).jumpers, plain.layout.jumpers)
+
+    def test_a_wired_board_keeps_every_hole(self):
+        older = planned_layout._plan_way(planned_layout.ways(self.walk)[0], self.walk).layout
+        self.assertNotEqual(planned_layout.plan_layout(self.walk).jumpers, older.jumpers)
+        wired = WiringLog([], [(jumper.one.name, jumper.other.name) for jumper in older.jumpers])
+        self.assertEqual(planned_layout.plan_once(self.walk, None, wired).layout.jumpers, older.jumpers)
+
+    def test_an_edit_that_holds_a_jumper_on_the_other_rail_is_kept(self):
+        planned = planned_layout.plan_once(self.walk, join_edits=[JoinEdit(("e-paper GND", "GND rail"), ("48b.g", "bn.22"))])
+        self.assertEqual((planned.not_kept, planned.edit_findings), ([], {}))
+        self.assertIn(("48b.g", "bn.22"), [(jumper.one.name, jumper.other.name) for jumper in planned.layout.jumpers])
 
 
 if __name__ == "__main__":

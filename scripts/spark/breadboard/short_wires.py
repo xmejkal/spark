@@ -5,7 +5,7 @@ The rules that keep a breadboard's wires short (the PO, 2026-12-26: "just pick t
     rail first           power and ground meet on a rail (P953, `wiring_steps`); every other rule keeps it
     near side            a part goes on the side of the gap where the board's pins that it is wired to are (`near_side`, `near_place`)
     nearest rail         of the two rails of a sign, a point takes the one with the shortest wires (`rail_run`)
-    nearest ground pin   a board with more than one ground pin uses the one with the shortest wires (`nearest_ground`)
+    nearest ground pin   a board with more than one ground pin uses the one with the shortest wires (`planned_layout.ways`)
 
 A length is an estimate in px: along the rows and columns, with the way around a body that stands between (`run_px`). Nothing here imports `drawing`.
 """
@@ -14,6 +14,7 @@ import collections
 
 from spark.design.circuit_ends import BOARD, RESISTOR
 from spark.layout.placement import legal_places
+from spark.breadboard.spacing import body_boxes
 
 #: The side above the gap, the last letter of its rows' groups. Below it is first fit's own side.
 TOP = "t"
@@ -54,11 +55,7 @@ def near_place(footprint, places_of, turns, pins, allowed):
     return min((one for one in fits if one), key=lambda one: sum(one.pins[pin].group[-1] != ledger.near_side for pin in pins), default=None)
 
 
-def nearest_ground(choices, plan, boxes_of):
-    """The one of `choices` (each a geometry and its catalog, with one ground pin) whose layout, `plan(*choice)`, has the shortest wires; the first
-    on a tie."""
-    def length(choice):
-        layout = plan(*choice)
-        return round(sum(run_px(jumper.one, jumper.other, boxes_of(layout)) for jumper in layout.jumpers), 3)
-
-    return min(choices, key=length) if len(choices) > 1 else choices[0]
+def wire_px(layout):
+    """How long the jumpers of `layout` are together, rounded so that equal ways tie."""
+    boxes = body_boxes(layout.parts, layout.geometry)
+    return round(sum(run_px(jumper.one, jumper.other, boxes) for jumper in layout.jumpers), 3)
