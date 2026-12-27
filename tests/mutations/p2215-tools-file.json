@@ -1,0 +1,26 @@
+[
+ {
+  "file": "scripts/spark/records/tool_python.py",
+  "name": "P2215: a download entry's address may be any word (test_tools test_a_download_from_no_https_or_file_address_is_refused_before_anything_is_planned)",
+  "find": "if not isinstance(url, str) or not url.startswith((\"https://\", \"file://\")):",
+  "replace": "if not isinstance(url, str):"
+ },
+ {
+  "file": "scripts/spark/records/tool_python.py",
+  "name": "P2215: only a download entry's address is asked, not each platform's (same test, kind path)",
+  "find": "    urls += [build[\"url\"] for build in (entry.get(\"fetch\") or {}).get(\"platforms\", {}).values()]\n",
+  "replace": ""
+ },
+ {
+  "file": "scripts/spark/records/tool_python.py",
+  "name": "P2215: a build of the person's own is refused (test_golden_bench test_the_lines_for_your_own_build_run_in_a_new_shell_and_the_look_then_gives_a_token)",
+  "find": "url.startswith((\"https://\", \"file://\"))",
+  "replace": "url.startswith(\"https://\")"
+ },
+ {
+  "file": "scripts/spark/records/tool_python.py",
+  "name": "P2215: a project names a program of its own folder (test_tools test_a_program_named_by_a_path_from_the_current_folder_is_refused_and_never_started)",
+  "find": "(os.path.basename(exe) == exe or os.path.isabs(exe))",
+  "replace": "True"
+ }
+]

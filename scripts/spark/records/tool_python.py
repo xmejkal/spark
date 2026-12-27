@@ -87,6 +87,20 @@ def _first_line_python(executable):
     return None
 
 
+def word_problem(entry):
+    """None, or what is wrong with the program or the address of `entry`, as the end of a sentence. A project can bring its own tools file, and
+    these words reach a command as they stand, so each must have the form that the command expects (P2215)."""
+    exe = entry.get("exe")
+    if exe and not (isinstance(exe, str) and (os.path.basename(exe) == exe or os.path.isabs(exe))):
+        return "its exe %r must be a program's name or a whole path" % (exe,)  # a path from the current folder is the project's own program
+    urls = [entry["url"]] if entry.get("kind") == "download" else []
+    urls += [build["url"] for build in (entry.get("fetch") or {}).get("platforms", {}).values()]
+    for url in urls:  # a word that starts with a dash is an option of the download command
+        if not isinstance(url, str) or not url.startswith(("https://", "file://")):  # file://: a build of the person's own
+            return "%r must be an address that starts with https:// or file://" % (url,)
+    return None
+
+
 class ToolPythonFinder:
     """Adapter: `find(entry)` gives the ToolPython of an entry that names an `exe` on the PATH, or None. A found answer is
     kept for the process, a not-found one never, so a tool installed while spark runs is found at the next ask. A tool
