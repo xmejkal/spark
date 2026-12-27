@@ -87,12 +87,23 @@ def _first_line_python(executable):
     return None
 
 
+def _name_or_whole_path(word):
+    """A path from the current folder is the project's own program, and the project must not start it."""
+    return isinstance(word, str) and (os.path.basename(word) == word or os.path.isabs(word))
+
+
 def word_problem(entry):
     """None, or what is wrong with the program or the address of `entry`, as the end of a sentence. A project can bring its own tools file, and
     these words reach a command as they stand, so each must have the form that the command expects (P2215)."""
     exe = entry.get("exe")
-    if exe and not (isinstance(exe, str) and (os.path.basename(exe) == exe or os.path.isabs(exe))):
-        return "its exe %r must be a program's name or a whole path" % (exe,)  # a path from the current folder is the project's own program
+    if exe and not _name_or_whole_path(exe):
+        return "its exe %r must be a program's name or a whole path" % (exe,)
+    also = entry.get("also") or []
+    if not isinstance(also, list) or not all(isinstance(path, str) and os.path.isabs(os.path.expanduser(path)) for path in also):
+        return "its also %r must be a list of whole paths" % (also,)
+    command = (entry.get("mcp") or {}).get("command")
+    if command and not _name_or_whole_path(command):
+        return "its mcp command %r must be a program's name or a whole path" % (command,)
     urls = [entry["url"]] if entry.get("kind") == "download" else []
     urls += [build["url"] for build in (entry.get("fetch") or {}).get("platforms", {}).values()]
     for url in urls:  # a word that starts with a dash is an option of the download command

@@ -8,8 +8,8 @@
  {
   "file": "screens/src/tool_screen.ts",
   "name": "P1689: load runs on an answer that is not ok (tool_screen.test, the load test)",
-  "find": "    if (answer.status === \"ok\") {\n      const redraw",
-  "replace": "    if (true) {\n      const redraw"
+  "find": "    if (answer.status === \"ok\") {\n      if (outcome === \"ran\") {",
+  "replace": "    if (true) {\n      if (outcome === \"ran\") {"
  },
  {
   "file": "screens/src/tool_screen.ts",

@@ -1,6 +1,6 @@
-"""spark's stdio server and its page (`--web --project P`) on the platform's `serve_app`, the one start of every app there, beside `python -m spark_mcp`:
+"""spark's stdio server, its page (`--web --project P`) and its way online (`--http` and `--online`, each with `--project P`) on the platform's `serve_app`, the one start of every app there, beside `python -m spark_mcp`:
 the same tools and the same answers (`spark_calls`), and the platform's own jobs such as `--map` and `--docs`. It needs the whole platform-base package,
-which `servers/mcp/setup.sh` installs. The servers over HTTP stay with `python -m spark_mcp`."""
+which `servers/mcp/setup.sh` installs."""
 
 import argparse
 import dataclasses
@@ -16,7 +16,7 @@ from spark.records import store
 from spark_mcp import CHECKOUT
 from spark_mcp import __main__ as today
 from spark_mcp import spark_calls as calls
-from spark_mcp.start_rules import OneProject
+from spark_mcp.start_rules import OneProject, StartSettings
 
 try:
     from platform_base.server.calls import Tools
@@ -32,8 +32,12 @@ COMMAND = "python -m spark_mcp.app"
 PRINTS = {"map", "docs", "skill", "agent_files", "short", "version"}
 #: The page's own flags here, beside `--project`, which is spark's and not the platform's.
 PAGE_FLAGS = {"web", "port", "url_file"}
-ELSEWHERE = "this start serves a chat, or the page of one project (--web --project P, with --port and --url-file), and not %s: --http, --online and their tokens belong to python -m spark_mcp"
-JOBS = "Jobs that print or write what spark can do, and end: --map, --docs, --skill FILE, --agent-files FOLDER, --version. --http, --online and their tokens belong to python -m spark_mcp."
+#: The flags of a start that another computer reaches through a tunnel. Its sign-in is the bearer token alone, and an --online run always has a time limit.
+AWAY_FLAGS = {"http", "online", "port", "host", "allow_host", "minutes", "tunnel"}
+#: The jobs beside them, on the same Keychain items and state file as `python -m spark_mcp`.
+KEY_JOBS = {"make_token", "revoke_token", "make_path", "online_stop", "online_status"}
+NOT_HERE = "this start takes no %s: see python -m spark_mcp.app --help"
+JOBS = "Jobs that print or write what spark can do, and end: --map, --docs, --skill FILE, --agent-files FOLDER, --version."
 
 
 class SparkTools(Tools):
@@ -83,13 +87,33 @@ def page_tools(web):
     return PageTools
 
 
+def away_tools(project):
+    """The tools of `--http` and `--online` on `project` alone (`calls.HttpPolicy`), with no `app-status`: it is about this computer."""
+    policy = calls.HttpPolicy(project)
+
+    class AwayTools(Tools):
+        in_order = True
+
+        def listed(self, app="spark"):
+            return calls.listed(policy)
+
+        def shown_result_of(self, name, given):
+            return calls.result_of(name, given, policy)
+
+    return AwayTools
+
+
 def refusal(arguments, given, project):
     """The one sentence that stops this start, or None. `given` is the --project of the command line, `project` its `OneProject`."""
-    usual, allowed = vars(arguments_of("spark", [])[1]), PAGE_FLAGS if arguments.web else PRINTS
+    away = arguments.http or arguments.online
+    usual, allowed = vars(arguments_of("spark", [])[1]), PAGE_FLAGS if arguments.web else AWAY_FLAGS if away else PRINTS | KEY_JOBS
     others = ["--" + name.replace("_", "-") for name, value in vars(arguments).items() if value != usual[name] and name not in allowed]
-    if others or (given is not None and not arguments.web):
-        return ELSEWHERE % ", ".join(others or ["--project without --web"])
-    if arguments.web and project.refusal():
+    if others or (given is not None and not (arguments.web or away)):
+        return NOT_HERE % ", ".join(others or ["--project without --web, --http or --online"])
+    wide = away and arguments.host is not None and StartSettings(host=arguments.host).refusal()
+    if wide:
+        return wide
+    if (arguments.web or away) and project.refusal():
         return project.refusal()
     if arguments.url_file is not None and store.inside_git(Path(arguments.url_file).resolve()):
         return today.URL_FILE_IN_GIT % arguments.url_file
@@ -98,12 +122,22 @@ def refusal(arguments, given, project):
 
 def own_flags(argv):
     """(the --project of `argv`, the words left for the platform's parser). `--help` ends here: the platform's names flags that this start refuses."""
-    own = argparse.ArgumentParser(prog=COMMAND, allow_abbrev=False, description="Serve spark to a chat on this computer over stdio, or with --web to a browser.", epilog=JOBS,
-                                  usage="%(prog)s [--web --project P [--port N] [--url-file PATH]]")
-    own.add_argument("--project", metavar="P", help="with --web: the folder of a spark project on the store's list. The page serves it alone")
+    own = argparse.ArgumentParser(prog=COMMAND, allow_abbrev=False, description="Serve spark to a chat on this computer over stdio, with --web to a browser, or with --online to claude.ai.", epilog=JOBS,
+                                  usage="%(prog)s [--web --project P [--port N] [--url-file PATH] | --online --project P [--minutes N] [--tunnel NAME] [--port N] | "
+                                        "--http --project P [--allow-host HOST] [--port N]]")
+    own.add_argument("--project", metavar="P", help="with --web, --online or --http: the folder of a spark project on the store's list. The start serves it alone")
     if {"-h", "--help"} & set(sys.argv[1:] if argv is None else argv):
         own.add_argument("--web", action="store_true", help="serve the page on 127.0.0.1, behind a token of this start")
-        own.add_argument("--port", type=int, help="with --web: the port (default: 3917)")
+        own.add_argument("--online", action="store_true", help="start a tunnel and serve one project behind it, for claude.ai, until the time limit or --online-stop. It needs a token")
+        own.add_argument("--minutes", type=int, help="with --online: how long it stays online (default: 60)")
+        own.add_argument("--tunnel", help="with --online: funnel (Tailscale, a host that stays) or localhost.run (free, a new host each time)")
+        own.add_argument("--online-status", action="store_true", help="say whether an --online run is on, and how to stop it")
+        own.add_argument("--online-stop", action="store_true", help="stop the --online run")
+        own.add_argument("--http", action="store_true", help="serve one project on 127.0.0.1 for a tunnel of your own, at a secret path and behind the token")
+        own.add_argument("--allow-host", metavar="HOST", help="with --http: the host of your own tunnel")
+        own.add_argument("--make-token", action="store_true", help="make the token of --online and --http, and keep it in the Keychain. --revoke-token removes it")
+        own.add_argument("--make-path", action="store_true", help="make a new secret path for --online")
+        own.add_argument("--port", type=int, help="the port of --web, --online and --http (default: 3917)")
         own.add_argument("--url-file", metavar="PATH", help="with --web: write the address with its token to PATH, readable by you alone, and open no browser")
     given, left = own.parse_known_args(argv)
     return given.project, left
@@ -112,7 +146,8 @@ def own_flags(argv):
 def main(argv=None):
     given, argv = own_flags(argv)
     built, arguments = arguments_of("spark", argv)
-    project = OneProject(given, "--web")
+    away = arguments.http or arguments.online
+    project = OneProject(given, "--online" if arguments.online else "--http" if arguments.http else "--web")
     refused = refusal(arguments, given, project)
     if refused:
         built.error(refused)
@@ -123,6 +158,10 @@ def main(argv=None):
                              store=store.home(), command=COMMAND, tools=page_tools(web), page=calls.APP_HTML)
         except OSError as stopped:  # the port is taken, or the --url-file cannot be written
             built.error("--web cannot serve: %s" % stopped)
+    if away:
+        project = str(project.folder)
+        return serve_app({op: operation_catalogue.CATALOGUE[op] for op in calls.ALLOW}, operation_catalogue.outside_builder_for, calls.policy(make_policy=calls.HttpPolicy(project)), "spark",
+                         argv=argv, store=store.home(), command=COMMAND, tools=away_tools(project), cards=[op for op in calls.ALLOW if op in calls.APP_FOR], page=calls.APP_HTML)
     today.quit_as_interrupt()
     serve_app({**{op: operation_catalogue.CATALOGUE[op] for op in calls.ALLOW}, **status()}, operation_catalogue.outside_builder_for, calls.policy(), "spark", argv=argv,
               store=store.home(), command=COMMAND, tools=SparkTools, cards=[op for op in calls.ALLOW if op in calls.APP_FOR], page=calls.APP_HTML)

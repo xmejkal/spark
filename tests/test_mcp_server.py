@@ -1441,6 +1441,10 @@ class HttpRoundTripTest(unittest.TestCase):
     """P1451, P1943: `python -m spark_mcp --http --project` in one process for the class, on loopback, and the one project's tools of stdio."""
 
     TUNNEL = "tunnel.example"
+    START, LOUD, LOCAL_URL = "spark_mcp", ("--log-level", "info"), r"Local URL: (\S+)"  # info prints uvicorn's access lines, if the access log were on
+    #: What this start says, where the platform's start has other words for the same refusal.
+    SAYS = {"no token": (2, "no token: run `python -m spark_mcp --make-token`"), "set": "(token: set)", "tunnel": "SPARK_MCP_TUNNEL names no tunnel: use one of funnel, localhost.run",
+            "online only": "are for --online only", "allow host": "--allow-host is for --http only", "project": "--project is refused unless --web, --http or --online"}
 
     @classmethod
     def setUpClass(cls):
@@ -1452,13 +1456,13 @@ class HttpRoundTripTest(unittest.TestCase):
         env = dict(os.environ, SPARK_HOME=cls.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"), SPARK_MCP_TOKEN=cls.token)
         cls.log = Path(cls.store.name) / "server.stderr"
         with open(cls.log, "w") as stderr:
-            cls.process = subprocess.Popen([str(VENV_PYTHON), "-m", "spark_mcp", "--http", "--project", str(cls.project), "--port", str(cls.port),
-                                            "--allow-host", cls.TUNNEL, "--log-level", "info"],  # info prints uvicorn's access lines, if the access log were on
+            cls.process = subprocess.Popen([str(VENV_PYTHON), "-m", cls.START, "--http", "--project", str(cls.project), "--port", str(cls.port),
+                                            "--allow-host", cls.TUNNEL, *cls.LOUD],
                                            stdout=stderr, stderr=stderr,  # uvicorn's access lines go to stdout
                                            text=True, env=env, cwd=str(ROOT))
         cls.wait_until_up()
         cls.start_lines = cls.log.read_text().splitlines()
-        match = re.search(r"Local URL: (\S+)", cls.start_lines[0]) if cls.start_lines else None
+        match = re.search(cls.LOCAL_URL, cls.start_lines[0]) if cls.start_lines else None
         if not match:
             cls.tearDownClass()
             raise AssertionError("no start line: %s" % cls.start_lines)
@@ -1605,7 +1609,7 @@ class HttpRoundTripTest(unittest.TestCase):
         self.assertEqual(self.raw_post("bearer " + self.token)[0], 200)
 
     def test_the_token_is_in_no_log_line_no_start_line_and_no_answer(self):
-        self.assertIn("(token: set)", self.start_lines[0])
+        self.assertIn(self.SAYS["set"], self.start_lines[0])
         client = HttpClient(self.url, token=self.token)
         client.start_legacy_session()
         answers = [client.request("tools/list"), client.request("tools/call", {"name": "show-layout", "arguments": {"project": str(GOLDEN)}}),
@@ -1626,14 +1630,14 @@ class HttpRoundTripTest(unittest.TestCase):
             env.update(extra or {})
             if token is not None:
                 env["SPARK_MCP_TOKEN"] = token
-            return subprocess.run([str(VENV_PYTHON), "-m", "spark_mcp", *flags], capture_output=True, text=True, timeout=20, env=env,
+            return subprocess.run([str(VENV_PYTHON), "-m", self.START, *flags], capture_output=True, text=True, timeout=20, env=env,
                                   cwd=str(ROOT), stdin=subprocess.DEVNULL)  # a server that starts anyway never exits: the timeout fails the test
 
     def test_with_no_token_or_a_short_one_the_server_refuses_to_start_before_any_bind(self):
         for token in (None, "", "a" * 31):
             said = self.run_without_a_token("--http", "--project", str(self.project), "--port", str(free_port()), token=token)
-            self.assertEqual(said.returncode, 2, token)
-            self.assertIn("no token: run `python -m spark_mcp --make-token`", said.stderr)
+            self.assertEqual(said.returncode, self.SAYS["no token"][0], token)
+            self.assertIn(self.SAYS["no token"][1], said.stderr)
 
     def test_http_make_token_and_revoke_token_are_one_job_each(self):
         for flags in (("--http", "--make-token"), ("--make-token", "--revoke-token"), ("--http", "--revoke-token")):
@@ -1645,7 +1649,7 @@ class HttpRoundTripTest(unittest.TestCase):
         """Swap "one call that serves an app": `--online` runs the platform's OnlineJob, and spark's refusal stays its parser's, exit 2."""
         said = self.run_without_a_token("--online", "--project", str(self.project), token="t" * 43, extra={"SPARK_MCP_TUNNEL": "no-such"})
         self.assertEqual(said.returncode, 2, said.stderr)
-        self.assertIn("SPARK_MCP_TUNNEL names no tunnel: use one of", said.stderr)
+        self.assertIn(self.SAYS["tunnel"], said.stderr)
 
     def test_online_is_one_job_and_its_flags_are_for_online_only(self):
         for flags in (("--online", "--web"), ("--online", "--http"), ("--online", "--online-stop"), ("--online", "--make-token"), ("--online", "--make-path")):
@@ -1655,13 +1659,13 @@ class HttpRoundTripTest(unittest.TestCase):
         for flags in (("--minutes", "5"), ("--http", "--tunnel", "localhost.run")):
             said = self.run_without_a_token(*flags)
             self.assertEqual(said.returncode, 2, flags)
-            self.assertIn("are for --online only", said.stderr)
+            self.assertIn(self.SAYS["online only"], said.stderr)
         self.assertIn("is not a whole number", self.run_without_a_token("--online", "--minutes", "0").stderr)
 
     def test_online_refuses_allow_host_because_it_reads_its_tunnel_s_host(self):
         said = self.run_without_a_token("--online", "--allow-host", "a.example")
         self.assertEqual(said.returncode, 2)
-        self.assertIn("--allow-host is for --http only", said.stderr)
+        self.assertIn(self.SAYS["allow host"], said.stderr)
 
     def test_http_and_online_need_a_listed_project_and_stdio_takes_none_P1943(self):
         for flag in ("--http", "--online"):
@@ -1679,13 +1683,12 @@ class HttpRoundTripTest(unittest.TestCase):
         self.assertNotIn("no token", said.stderr)
         said = self.run_without_a_token("--project", str(self.project))
         self.assertEqual(said.returncode, 2)
-        self.assertIn("--project is refused unless --web, --http or --online", said.stderr)
+        self.assertIn(self.SAYS["project"], said.stderr)
 
     def test_online_with_no_token_exits_2_and_starts_no_tunnel_and_with_a_token_but_no_ssh_exits_1(self):
         said = self.run_without_a_token("--online", "--project", str(self.project), "--port", str(free_port()))  # ssh is not on this PATH: a start that got past the token would exit 1
         self.assertEqual(said.returncode, 2)
-        self.assertIn("no token: run `python -m spark_mcp --make-token`", said.stderr)
-        self.assertIn("-m spark_mcp --make-token", said.stderr)
+        self.assertIn(self.SAYS["no token"][1], said.stderr)
         self.assertEqual(said.stdout, "")
         said = self.run_without_a_token("--online", "--project", str(self.project), "--port", str(free_port()), token=secrets.token_urlsafe(32))
         self.assertEqual(said.returncode, 1)
@@ -1702,7 +1705,7 @@ class HttpRoundTripTest(unittest.TestCase):
         self.assertIn("the tailscale command did not answer", said.stderr)  # the setting chooses funnel
         said = self.run_without_a_token("--online", "--project", str(self.project), "--port", port, token=secrets.token_urlsafe(32), extra={"SPARK_MCP_TUNNEL": "nope"})
         self.assertEqual(said.returncode, 2)
-        self.assertIn("SPARK_MCP_TUNNEL names no tunnel: use one of funnel, localhost.run", said.stderr)
+        self.assertIn(self.SAYS["tunnel"], said.stderr)
 
     def test_make_path_with_a_keychain_that_keeps_nothing_exits_1_and_shows_no_path(self):
         said = self.run_without_a_token("--make-path")

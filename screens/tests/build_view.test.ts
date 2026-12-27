@@ -366,9 +366,9 @@ test("a tick polls and a running answer redraws the chips in place, with the wor
   expect(p.root.find("build-strip")[0]).toBe(strip);
   expect(chipsOf(p).map((c) => c[1])).toEqual(["ok", "ok", "ok", "running", "not tried", "not tried", "not tried"]);
   const running = p.root.find("stages").flatMap((ul) => ul.children).find((c) => c.dataset.stageStatus === "running")!;
-  expect([running.has("working"), running.children[2].textContent]).toEqual([true, "running"]);
+  expect([running.has("working"), running.children[2].textContent]).toEqual([true, "now"]);
   const notTried = p.root.find("nt");
-  expect([notTried.length, notTried[0].children[2].textContent]).toEqual([3, "not tried"]);
+  expect([notTried.length, notTried[0].children[2]]).toEqual([3, undefined]);
 });
 
 test("a late running answer after the end is dropped, and one final poll draws the ended rows, then no call is made", async () => {
