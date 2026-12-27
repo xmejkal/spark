@@ -42,7 +42,7 @@ if ! PYTHONPATH="$here" "$venv/bin/python" -c 'import sys, spark_mcp; sys.exit("
   fi
 fi
 # The sandbox of that start's tool read_script, at the version of the platform's extra `code`. All else works without it.
-if "$venv/bin/python" -c 'import platform_base.code_mode' 2>/dev/null && ! "$venv/bin/python" -c 'import pydantic_monty' 2>/dev/null; then
+if "$venv/bin/python" -c 'import platform_base.code_mode' 2>/dev/null; then
   uv pip install --python "$venv/bin/python" pydantic-monty==1.7.0 >&2 || echo "The sandbox pydantic-monty is not installed (it needs uv and the internet): the tool read_script says so." >&2
 fi
 
