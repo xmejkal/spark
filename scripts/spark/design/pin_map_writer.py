@@ -40,8 +40,7 @@ def pin_module(board, assignments, source, pulled_up=(), directions=None):
              "# for the %s. Regenerate it; do not edit it." % one_line(board["name"]), ""]
     for entry in assignments:
         if not entry["signal"].isidentifier():
-            raise ImpossibleError("signal %r is not a Python name, so no firmware could import it"
-                             % entry["signal"], design_codes.SIGNAL_NAME_UNUSABLE)
+            raise ImpossibleError("signal %r is not a Python name, so no firmware could import it", entry["signal"], code=design_codes.SIGNAL_NAME_UNUSABLE)
         pad = board_pads.BoardPads.from_record(board).pad_of(entry["pin"])  # --- MVP --- (P512)
         said = ["pad %s" % pad, entry["why"]] + [role_note(board, role)
                                                           for role in entry["roles"]]
@@ -89,8 +88,7 @@ def onboard_lines(written, role, name, record):
     named += fact_lines(role, name, record)
     taken = sorted(written & {each for each, _ in named})
     if taken:
-        raise ImpossibleError("%s is a name pins.py gives a signal and the board's own %s: rename the signal, or the part whose name gives it"
-                         % (taken[0], role.replace("onboard_", "")), design_codes.SIGNAL_NAME_UNUSABLE)
+        raise ImpossibleError("%s is a name pins.py gives a signal and the board's own %s: rename the signal, or the part whose name gives it", taken[0], role.replace("onboard_", ""), code=design_codes.SIGNAL_NAME_UNUSABLE)
     return ["%s = %s" % each for each in named]
 
 

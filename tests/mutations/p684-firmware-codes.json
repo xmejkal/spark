@@ -26,8 +26,8 @@
  {
   "file": "scripts/spark/firmware/image_builder.py",
   "name": "the table's errors carry another code",
-  "find": "    code = firmware_codes.INTERPRETER_UNUSABLE\n",
-  "replace": "    code = firmware_codes.TOOL_MISSING\n"
+  "find": "*values, code=firmware_codes.INTERPRETER_UNUSABLE)",
+  "replace": "*values, code=firmware_codes.TOOL_MISSING)"
  },
  {
   "file": "scripts/spark/firmware/make_flash_image.py",
