@@ -20,7 +20,7 @@ def bundled(bundle):
 def notice(name):
     folder = HERE / "node_modules" / name
     package = json.loads((folder / "package.json").read_text())
-    files = sorted(p for p in folder.iterdir() if re.match(r"(?i)(licen[cs]e|copying)", p.name))
+    files = sorted(p for p in folder.iterdir() if p.is_file() and re.match(r"(?i)(licen[cs]e|copying)", p.name))
     if not files:
         raise SystemExit("%s's npm package holds no license text" % name)
     text, source = files[0].read_text(), "%s's npm package, file %s" % (name, files[0].name)

@@ -8,7 +8,7 @@
  {
   "file": "scripts/spark/design/pin_map_writer.py",
   "name": "a signal Python cannot spell is written anyway",
-  "find": "        if not entry[\"signal\"].isidentifier():",
+  "find": "        if not entry[\"signal\"].isidentifier() or keyword.iskeyword(entry[\"signal\"]):",
   "replace": "        if False:"
  },
  {
@@ -40,5 +40,11 @@
   "name": "--emit-pins writes nothing",
   "find": "            TextFileWriter().write(emit_pins, module)",
   "replace": "            pass"
+ },
+ {
+  "file": "scripts/spark/design/pin_map_writer.py",
+  "name": "a word of Python passes as a signal's name (test_assign_pins test_a_signal_named_with_a_word_of_python_is_refused)",
+  "find": " or keyword.iskeyword(entry[\"signal\"]):",
+  "replace": ":"
  }
 ]
