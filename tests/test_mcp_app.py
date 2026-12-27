@@ -162,7 +162,14 @@ class ThePageOnThePlatformTest(mcp.WebRoundTripTest):
     def test_the_page_takes_no_job_that_only_prints(self):
         said = self.run_web("--project", str(self.project), "--short")
         self.assertEqual(said.returncode, 2)
-        self.assertIn("not --short", said.stderr)
+        self.assertIn("takes no --short", said.stderr)
+
+
+@needs_platform
+class OnlineOnThePlatformTest(mcp.HttpRoundTripTest):
+    START, LOUD, LOCAL_URL = APP, (), r"spark: (\S+) "
+    SAYS = {"no token": (1, "no token: run `python -m spark_mcp.app --make-token`"), "set": "(with the token)", "tunnel": "the tunnel port has no adapter",
+            "online only": "is for --online only", "allow host": "--allow-host is for --http and --web only", "project": "this start takes no --project without --web, --http or --online"}
 
 
 @needs_platform
@@ -199,17 +206,27 @@ print(json.dumps([all(marks(calls.runner()) + marks(calls.runner(True)) + marks(
 
 @needs_platform
 class OneChatOnlyTest(unittest.TestCase):
-    def test_the_jobs_of_the_other_start_are_refused_with_its_name(self):
-        for job in ("--http", "--online", "--online-stop", "--online-status", "--make-token", "--sign-out-all", "--agent", "--port=1", "--project=."):
-            with self.subTest(job=job):
-                said = started("-m", APP, job)
+    def test_the_platform_s_other_jobs_and_sign_ins_are_refused(self):
+        """An --online run has a time limit and the bearer token, and it serves no page and no agent."""
+        for words in ("--sign-out-all", "--agent", "--port=1", "--project=.", "--online --no-limit", "--online --auth oauth --issuer https://a.example --tunnel funnel",
+                      "--http --role agent", "--web --keep-token"):
+            with self.subTest(words=words):
+                said = started("-m", APP, *words.split())
                 self.assertEqual(said.returncode, 2)
-                self.assertIn("python -m spark_mcp", said.stderr)
+                self.assertIn("this start takes no --", said.stderr)
+
+    def test_a_status_and_a_stop_with_nothing_online_say_so(self):
+        with tempfile.TemporaryDirectory() as home:
+            for job in ("--online-status", "--online-stop"):
+                with self.subTest(job=job):
+                    said = started_in(home, "-m", APP, job)
+                    self.assertEqual(said.returncode, 0, said.stderr)
+                    self.assertRegex(said.stdout + said.stderr, "(?i)not online|nothing")
 
     def test_the_help_names_what_this_start_takes_and_nothing_that_it_refuses(self):
         said = started("-m", APP, "--help")
         self.assertEqual(said.returncode, 0)
-        for flag in ("--web", "--project", "--port", "--url-file", "--map", "--docs"):
+        for flag in ("--web", "--project", "--port", "--url-file", "--online", "--online-stop", "--http", "--make-token", "--map", "--docs"):
             self.assertIn(flag, said.stdout)
         self.assertNotIn("--keep-token", said.stdout)
 
