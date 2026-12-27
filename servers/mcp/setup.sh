@@ -41,6 +41,10 @@ if ! PYTHONPATH="$here" "$venv/bin/python" -c 'import sys, spark_mcp; sys.exit("
     echo "The whole platform-base is not installed (it needs uv and a checkout beside this one with $commit): the server runs on spark's public part of it." >&2
   fi
 fi
+# The sandbox of that start's tool read_script, at the version of the platform's extra `code`. All else works without it.
+if "$venv/bin/python" -c 'import platform_base.code_mode' 2>/dev/null; then
+  uv pip install --python "$venv/bin/python" pydantic-monty==1.7.0 >&2 || echo "The sandbox pydantic-monty is not installed (it needs uv and the internet): the tool read_script says so." >&2
+fi
 
 echo "The venv is ready: $venv" >&2
 echo "Paste this into the mcpServers of Claude Desktop's config, then restart Claude Desktop:" >&2

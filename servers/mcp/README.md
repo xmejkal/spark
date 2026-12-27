@@ -37,7 +37,13 @@ Both starts use the same token, the same secret path and the same state file, so
 with no time limit are refused: a start that another computer reaches has the bearer token alone, one project and an end.
 What differs on the page: an answer comes as an event stream, and it has no `app-status`. A build that runs at a quit still ends its work, but the page hears no answer and
 says so. A wrong setting of the platform, such as `SPARK_TELEMETRY_USE`, stops this start with a sentence. What differs in a chat: a card asks the chat for no border and is named `viewer`, an unknown resource has other words, a `yes_to` that a model sends is ignored, where the other start refuses the call, a quit during a
-call ends with code 0, it answers a chat that asks for MCP Events, which spark does not use yet, and it has one tool more, `app-status`: which spark runs, whether its checkout knows newer code, and whether its store can be written.
+call ends with code 0, it answers a chat that asks for MCP Events, which spark does not use yet, and it has three tools more, all the platform's:
+
+- `app-status` says which spark runs, whether its checkout knows newer code, and whether its store can be written.
+- `events` says what happened to spark: each crash of a tool in a chat, and that a note to the team was kept, taken or closed. A crash is kept in `<store>/.crashes.json` with the tool, the class of
+  the error, its place in the code, the version and a count, and with no word or path of the person.
+- `read_script` runs one small Python script of the AI over the tools that only read, in a sandbox, and gives back its result alone. So a few facts out of a layout or a long drawer cost a chat a few lines. A script reaches no
+  preview, no tool that writes, runs a program or touches a board, no file and no internet. It is on trial. While it runs, the other calls of the chat wait. After 60 seconds it ends, once a read that is running is done.
 
 ### Keep every version of your projects
 
