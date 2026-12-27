@@ -68,8 +68,8 @@
  {
   "file": "screens/src/web_bridge.ts",
   "name": "P1687: WebBridge sends the MCP Apps version header (screens/tests/web_bridge.test.ts, no MCP-Protocol-Version)",
-  "find": "headers: this.signed({ \"Content-Type\": \"application/json\", Accept: ACCEPT }),",
-  "replace": "headers: this.signed({ \"Content-Type\": \"application/json\", Accept: ACCEPT, \"MCP-Protocol-Version\": \"2026-01-26\" }),"
+  "find": "headers: this.signed({ \"Content-Type\": \"application/json\", Accept: ACCEPT, ...extra.headers }),",
+  "replace": "headers: this.signed({ \"Content-Type\": \"application/json\", Accept: ACCEPT, ...extra.headers, \"MCP-Protocol-Version\": \"2026-01-26\" }),"
  },
  {
   "file": "screens/src/web_bridge.ts",

@@ -15,9 +15,9 @@ The App's one bundle also runs in a browser, served by `python -m spark_mcp --we
 
 ## The parts
 
-Fourteen files are copies from platform-base, which [`tools/platform_copy.json`](../tools/platform_copy.json) names:
+Twenty files are copies from platform-base, which [`tools/platform_copy.json`](../tools/platform_copy.json) names:
 `build_app.ts`, and in `src/` `mcp_app_bridge`, `host_bridge`, `web_bridge`, `tool_screen`, `board_view`, `yes_card`,
-`envelope_view`, `operation_form`, `operation_runner`, `keep`, `view_parts`, `context_sink` and `envelope`. Change them in
+`envelope_view`, `operation_form`, `operation_runner`, `keep`, `view_parts`, `context_sink`, `envelope`, `plain_words`, `changes`, `picker`, `safe_svg`, `svg_vocabulary` and `svg_marks`. Change them in
 platform-base, never here ([how](../docs/guide/platform-copy.md)). spark's halves sit beside them: `move_envelope.ts` and
 `pick_line.ts`; `maker_mode.ts` (the home tool, the maker's mode and `setView`, which `app.ts` hands to `ToolScreen` with
 `home` and `isRefused`); and `spark_web_bridge.ts` (`SparkWebBridge`: `?surface` opens the board, and `progress()` reads

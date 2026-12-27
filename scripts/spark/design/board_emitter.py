@@ -30,6 +30,7 @@ from spark.design import loader
 from spark.design import design_codes
 from spark.design import footprint_emitter
 
+from platform_base.core.errors import CodedMessageError
 from platform_base.core.outcomes import COULD_NOT_RUN
 from platform_base.core.result import Refusal
 from spark.design.board_components import (duplicate_component_names, parts_without_a_footprint,
@@ -55,7 +56,7 @@ class BoardInputs:
     assignments: list
 
 
-class RefusedInputError(Exception):
+class RefusedInputError(CodedMessageError):
     """
     Error: the input was refused at `stage` (`SCHEMATIC_STAGE` or `FOOTPRINT_STAGE`) for `why`. `str()` is the line each
     caller prints: the schematic words around `why`, or `why` alone for a footprint gap, which has its own sentence (P407).
@@ -63,10 +64,10 @@ class RefusedInputError(Exception):
     """
 
     def __init__(self, stage, why, code, status=COULD_NOT_RUN):
-        super().__init__(REFUSED_INPUT_MESSAGE % why if stage == SCHEMATIC_STAGE else why)
+        lines = str(why).split("\n")  # each line is a value, so the line breaks between them stay
+        super().__init__((REFUSED_INPUT_MESSAGE if stage == SCHEMATIC_STAGE else "%s").replace("%s", "\n".join(["%s"] * len(lines))), *lines, code=code)
         self.stage = stage
         self.why = why
-        self.code = code
         self.status = status
 
 
@@ -89,10 +90,10 @@ def read_inputs(path, project, board_id=None):
         # it used to happen above this `try`, and a malformed file was a traceback with exit 1 —
         # which reads as "problems found" to anything that knows three outcomes. The one exception is
         # an ImpossibleError, which carries its own status: the design was read and asks the impossible (P671).
-        raise RefusedInputError(SCHEMATIC_STAGE, str(broken), broken.code, broken.status) from broken
+        raise RefusedInputError(stage=SCHEMATIC_STAGE, why=str(broken), code=broken.code, status=broken.status) from broken
     no_footprint = footprint_emitter.why_no_footprint(board) or footprint_emitter.why_wrong_kind(board)  # --- MVP --- (P434): `place` does arithmetic on them
     if no_footprint:
-        raise RefusedInputError(FOOTPRINT_STAGE, no_footprint, no_footprint.code)
+        raise RefusedInputError(stage=FOOTPRINT_STAGE, why=no_footprint, code=no_footprint.code)
     return BoardInputs(design, assignments)
 
 

@@ -28,7 +28,8 @@ from platform_base.core.result import Finding, NextStep, OperationResult  # noqa
 PROBLEM = Finding(outcomes.PROBLEMS, "flash", "flash_differs", "the flash differs", "accept it")
 UNCHECKED = Finding(outcomes.COULD_NOT_RUN, None, "field_unknown", "flash unknown", "unknown is not a pass")
 #: P853: the modules that rebuild a value with `type(value)(...)`, each with why the value is no str that may hold a Code.
-TYPE_REBUILDS = {"scripts/spark/records/tool_finder.py": "rebuilds a ToolError with its own class, an exception, never a str"}
+TYPE_REBUILDS = {"scripts/platform_base/core/outside_text.py": "rebuilds a list or a tuple of an answer with its own class, never a str",
+                 "scripts/spark/records/tool_finder.py": "rebuilds a ToolError with its own class, an exception, never a str"}
 
 
 def rebuilds_with_its_type(call):

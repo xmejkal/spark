@@ -7,7 +7,6 @@
  * first, which is exactly the class of bug this tool exists to prevent.
  */
 
-import { cju } from "@tscircuit/circuit-json-util";
 import { getSourcePortConnectivityMapFromCircuitJson } from "circuit-json-to-connectivity-map";
 
 import { ConversionFailed, type Component, type Net, type Netlist, type Pin, type Problem } from "./types";
@@ -20,11 +19,10 @@ export interface NetlistResult {
 
 export function buildNetlist(circuitJson: any[]): NetlistResult {
   const problems: Problem[] = [];
-  const db = cju(circuitJson);
 
-  const components = readComponents(db, problems);
+  const components = readComponents(circuitJson, problems);
   const portOwner = indexPortsByComponent(components);
-  const nets = readNets(circuitJson, portOwner, db, problems);
+  const nets = readNets(circuitJson, portOwner, problems);
 
   carryOverDesignWarnings(circuitJson, problems);
 
@@ -76,10 +74,13 @@ export function addNetlist(base: Netlist, added: Netlist): Netlist {
   return { components, nets: [...base.nets, ...nets] };
 }
 
-function readComponents(db: any, problems: Problem[]): Component[] {
-  return db.source_component.list().map((sourceComponent: any) => {
-    const pins: Pin[] = db.source_port
-      .list({ source_component_id: sourceComponent.source_component_id })
+const elementsOf = (circuitJson: any[], type: string) => circuitJson.filter((element) => element.type === type);
+
+function readComponents(circuitJson: any[], problems: Problem[]): Component[] {
+  const ports = elementsOf(circuitJson, "source_port");
+  return elementsOf(circuitJson, "source_component").map((sourceComponent: any) => {
+    const pins: Pin[] = ports
+      .filter((port) => port.source_component_id === sourceComponent.source_component_id)
       .map((port: any) => ({
         name: pinNameOf(port),
         portId: port.source_port_id,
@@ -127,7 +128,6 @@ function indexPortsByComponent(components: Component[]) {
 function readNets(
   circuitJson: any[],
   portOwner: Map<string, { componentId: string; pinName: string }>,
-  db: any,
   problems: Problem[],
 ): Net[] {
   const connectivity = getSourcePortConnectivityMapFromCircuitJson(circuitJson);
@@ -144,22 +144,20 @@ function readNets(
       continue;
     }
 
-    nets.push({ id: netId, name: netNameOf(netId, portIds as string[], db), members });
+    nets.push({ id: netId, name: netNameOf(portIds as string[], circuitJson), members });
   }
 
   return nets.sort((a, b) => a.id.localeCompare(b.id));
 }
 
 /** Prefer the designer's own net name ("V33", "GND") over the generated connectivity key. */
-function netNameOf(netId: string, portIds: string[], db: any): string | undefined {
-  for (const net of db.source_net.list()) {
-    const trace = db.source_trace
-      .list()
-      .find(
-        (candidate: any) =>
-          candidate.connected_source_net_ids?.includes(net.source_net_id) &&
-          candidate.connected_source_port_ids?.some((portId: string) => portIds.includes(portId)),
-      );
+function netNameOf(portIds: string[], circuitJson: any[]): string | undefined {
+  for (const net of elementsOf(circuitJson, "source_net")) {
+    const trace = elementsOf(circuitJson, "source_trace").find(
+      (candidate) =>
+        candidate.connected_source_net_ids?.includes(net.source_net_id) &&
+        candidate.connected_source_port_ids?.some((portId: string) => portIds.includes(portId)),
+    );
     if (trace) return net.name;
   }
   return undefined;

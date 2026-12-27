@@ -58,19 +58,22 @@ in auto mode Claude can run a blocked command again outside it. Whether to try t
 
 ## The roster
 
+A name that starts with `factory:` is a shared agent of the factory, the PO's private plugin, and is not in this
+repository. [The team's rules](../.factory/rules/team.md) hold what spark adds to it.
+
 | member | why it is an agent | works on |
 | --- | --- | --- |
 | **`design-reviewer`** | isolation + restricted tools + fan-out | one design dimension per run, reading only the design |
 | **`parts-researcher`** | fan-out + context budget — pages of datasheet per part | part records, vendor truth, sourcing |
 | **`part-finder`** | restricted tools — searches and the maker's pages only; it writes nothing | the exact part for one commodity need: at most two candidates, each with the maker's datasheet URL |
 | **`mutation-tester`** | isolation + restricted tools: it mutates a copy, never a tree in use, and runs only `tools/mutate.py` | a sweep, never one pull request: the rows of the files a wave or an epic changed, at the end of it or on the PO's request, one call, *N planted, M caught* ([its file](../.claude/agents/mutation-tester.md), P208) |
-| **`refuter`** | isolation: it reads the change, not our reasoning. It is read-only (an experiment since P261, 2026-10-15, judged at the next retro) | the last seat of every council: it reproduces each claim and says CONFIRMED or REJECTED ([its file](../.claude/agents/refuter.md)) |
-| **`architect`** | isolation + context budget: the best model reads one brief and writes one answer, so Fable is spent on a bounded run and not on a whole session. It is read-only | the hard part of a design: a design, an epic's plan, a refactoring's stages, the synthesis of a discovery or a council. The architecture lens reviews a design, and the architect writes one ([its file](../.claude/agents/architect.md), P925) |
-| **`plan-writer`** | context budget: one story's plan, written from the card and the code on Opus, to a store path. It writes no file in the tree | a story's plan ([its file](../.claude/agents/plan-writer.md), P1090) |
-| **`builder`** | isolation: one worktree, one plan, a draft PR. Sonnet; the launch may raise it | a story or chore built from its plan ([its file](../.claude/agents/builder.md), P1090) |
-| **`lens`** | isolation + restricted tools: one question set, read-only | one reviewer of a plan or a PR ([its file](../.claude/agents/lens.md), P1090) |
+| **`factory:refuter`** | isolation: it reads the change, not our reasoning. It is read-only (an experiment since P261, 2026-10-15, judged at the next retro) | the last seat of every council: it reproduces each claim and says CONFIRMED or REJECTED |
+| **`factory:architect`** | isolation + context budget: a strong model at high effort reads one brief and writes one answer, so the effort is spent on a bounded run and not on a whole session. It is read-only | the hard part of a design: a design, an epic's plan, a refactoring's stages, the synthesis of a discovery or a council. The architecture lens reviews a design, and the architect writes one (P925) |
+| **`factory:plan-writer`** | context budget: one story's plan, written from the card and the code on Opus, to a store path. It writes no file in the tree | a story's plan (P1090) |
+| **`factory:builder`** | isolation: one worktree, one plan, a draft PR. Sonnet; the launch may raise it | a story or chore built from its plan (P1090) |
+| **`factory:lens`** | isolation + restricted tools: one question set, read-only | one reviewer of a plan or a PR (P1090) |
 | **`datasheet-reader`** | restricted tools + context budget — no web; a datasheet's pages per part | one part record from one kept datasheet, every fact cited to its page |
-| **the tech lead** | a role, played by the [`tech-lead`](../.claude/agents/tech-lead.md) agent (Opus, read-only) or by a lens the main session launches | technical feasibility and the technical vision: a seat in every spec council, plan council and final review (a PR's lens is the [`lens`](../.claude/agents/lens.md) agent); proposes technical slices and refactors; owns the technical lines of [`DECISIONS.md`](../DECISIONS.md); never decides value or order. The PO, 2026-10-06: *"a tech lead role, to represent the technical feasibility and vision etc."* He confirmed these duties on 2026-10-09, answering [Q1 on #80](https://github.com/xmejkal/spark/issues/80#issuecomment-6081214370) with *"Full duties (Recommended)"*. |
+| **the tech lead** | a role, played by the `factory:tech-lead` agent (Opus, read-only) or by a lens the main session launches | technical feasibility and the technical vision: a seat in every spec council, plan council and final review (a PR's lens is the `factory:lens` agent); proposes technical slices and refactors; owns the technical lines of [`DECISIONS.md`](../DECISIONS.md); never decides value or order. The PO, 2026-10-06: *"a tech lead role, to represent the technical feasibility and vision etc."* He confirmed these duties on 2026-10-09, answering [Q1 on #80](https://github.com/xmejkal/spark/issues/80#issuecomment-6081214370) with *"Full duties (Recommended)"*. |
 | **the PO assistant** | it is not one: a role, played by lenses the main session launches | drafts cards from the PO's words, proposes the Ready order and the slices, triages found work, keeps the day-close and the waits current; never decides value or order. The PO, 2026-10-06: *"the po agent role, like the po assistant, or so"*. He confirmed these duties on 2026-10-09, answering [Q1 on #80](https://github.com/xmejkal/spark/issues/80#issuecomment-6081214370) with *"Full duties (Recommended)"*. |
 
 Both role quotes are parts of one sentence of the PO's, 2026-10-06, as

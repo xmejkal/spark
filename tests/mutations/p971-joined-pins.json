@@ -8,8 +8,8 @@
  {
   "file": "scripts/spark/design/pin_assigner.py",
   "name": "the refusal names no group",
-  "find": "% (signal[\"name\"], label, gpio) + self.joined.said(label, self.assignments), design_codes.PIN_TAKEN)",
-  "replace": "% (signal[\"name\"], label, gpio), design_codes.PIN_TAKEN)"
+  "find": "                                  self.joined.said(label, self.assignments), code=design_codes.PIN_TAKEN)",
+  "replace": "                                  \"\", code=design_codes.PIN_TAKEN)"
  },
  {
   "file": "scripts/spark/design/pin_assigner.py",

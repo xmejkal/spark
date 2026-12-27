@@ -131,6 +131,7 @@ class ThePrintedDeployLineTest(unittest.TestCase):
         """(exit code, stderr) of `line` in sh with no SPARK_HOME and an empty home, as a person's new terminal window has."""
         env = golden_bench.child_env(self.store, "s3-flash-id-16mb.txt", "mpremote-devs-one.txt")
         del env["SPARK_HOME"]
+        env.pop("XDG_DATA_HOME", None)  # it would name the person's own store
         env["HOME"] = tempfile.mkdtemp(dir=self.folder)
         env["PYTHONUSERBASE"] = site.getuserbase()  # pip --user packages live under the real home, which this shell has not
         env["PATH"] = os.pathsep.join([str(Path(sys.executable).parent), env.get("PATH", "")])

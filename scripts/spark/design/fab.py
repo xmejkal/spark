@@ -25,7 +25,8 @@ import json
 import math
 from pathlib import Path
 
-from platform_base.core.text_guards import ValueMessageError
+from platform_base.core.errors import CodedMessageError
+from spark.design import design_codes
 
 FILE = Path(__file__).resolve().parents[3] / "data" / "fabrication.json"
 
@@ -49,7 +50,7 @@ WHOLE_FILE = "(top level)"
 NOT_AN_OBJECT, NOT_A_NUMBER, TOO_LOW, NOT_A_TEXT = "not-an-object", "not-a-number", "too-low", "not-a-text"
 
 
-class RulesError(ValueMessageError):
+class RulesError(CodedMessageError):
     """Error: a rules file cannot be read, or states a `fabrication` value that is no finite number or is below its lowest, or
     a `physics` part in the wrong shape (P732), and this is why."""
 
@@ -142,19 +143,19 @@ def read_rules(path):
     try:
         rules = json.loads(Path(path).read_text())
     except (OSError, ValueError, RecursionError) as broken:
-        raise RulesError("%s could not be read: %s", path, broken) from broken
+        raise RulesError("%s could not be read: %s", path, broken, code=design_codes.RULES_REFUSED) from broken
     problem = fabrication_problem(rules) or physics_problem(rules)
     if problem is None:
         return rules
     field, reason = problem
     if reason == NOT_AN_OBJECT:
-        raise RulesError("%s: %s is not an object", path, field)
+        raise RulesError("%s: %s is not an object", path, field, code=design_codes.RULES_REFUSED)
     if reason == NOT_A_TEXT:
-        raise RulesError("%s: %s is not text; write it in quotes, or remove the key", path, field)
+        raise RulesError("%s: %s is not text; write it in quotes, or remove the key", path, field, code=design_codes.RULES_REFUSED)
     if reason == NOT_A_NUMBER:
-        raise RulesError("%s: %s is not a finite number; write a number, or remove the key to use the default", path, field)
+        raise RulesError("%s: %s is not a finite number; write a number, or remove the key to use the default", path, field, code=design_codes.RULES_REFUSED)
     raise RulesError("%s: %s must be %s; write a larger number, or remove the key to use the default",
-                     path, field, lowest_words(field.rpartition(".")[2]))
+                     path, field, lowest_words(field.rpartition(".")[2]), code=design_codes.RULES_REFUSED)
 
 
 def part(name):
