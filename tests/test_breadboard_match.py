@@ -25,7 +25,6 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import breadboard  # noqa: E402
 
 from spark.breadboard import sheet  # noqa: E402
-from spark.breadboard import planned_layout  # noqa: E402
 from spark.breadboard import drawing_catalog  # noqa: E402
 from spark.breadboard import drawing  # noqa: E402
 from spark.breadboard import kept_moves  # noqa: E402
