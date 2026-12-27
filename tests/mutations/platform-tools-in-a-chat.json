@@ -1,0 +1,20 @@
+[
+ {
+  "file": "servers/mcp/spark_mcp/app.py",
+  "name": "a script reads a tool with no answer of spark's own (test_mcp_app test_a_script_gives_a_few_facts_out_of_spark_s_reads)",
+  "find": "class ScriptReads(Tools):",
+  "replace": "class ScriptReads(Tools):\n    result_of = Tools.result_of\n\n\nclass Unused:"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/app.py",
+  "name": "a script can call a tool that writes (test_mcp_app test_a_script_can_call_no_tool_that_writes_runs_or_touches_a_board)",
+  "find": "operation_catalogue.outside_builder_for, rules)\n        return tools",
+  "replace": "operation_catalogue.outside_builder_for, WebRunPolicy(CHECKOUT, read_effects=(\"reads\", \"writes\")))\n        return tools"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/app.py",
+  "name": "a crash in a chat is not kept (test_mcp_app test_a_crash_is_kept_with_no_word_of_the_person_and_events_says_it)",
+  "find": "calls.catalogue = crashes_kept(",
+  "replace": "crashes_kept("
+ }
+]
