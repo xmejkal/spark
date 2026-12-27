@@ -60,8 +60,10 @@ Reused, because someone maintains it better than we would:
 | Package | For |
 | --- | --- |
 | `circuit-json-to-connectivity-map` | nets — the one source of connectivity |
-| `@tscircuit/circuit-json-util` | element lookup (`cju`) and readable names |
 | `@wokwi/diagram-lint` | **twice**: as the offline pin-name oracle (`PartRegistry`, 137 parts with real pin lists) and as the validator of what we emit |
+
+Everything a package imports ships inside `dist/converter.mjs`. So a package enters only when it saves more than a few
+lines, and `tests/test_check_spine.py` names the packages that the bundle holds.
 
 Written here, because nothing upstream can know it:
 

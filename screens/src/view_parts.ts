@@ -9,6 +9,8 @@ export const wordOf = (words: Record<string, string | undefined>, key: string, p
 
 export const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 export const text = (v: unknown): string => (typeof v === "string" ? v : "");
+/** What a press says when a write got no answer. It may have run: no "try again", which would do it twice. */
+export const UNHEARD = "No answer came. Open this again to see whether it went through.";
 export const rowsOf = (answer: EnvelopeView | null, key: string): Obj[] => {
   const value = answer?.data.find((row) => row.key === key)?.value;
   return Array.isArray(value) ? value.filter(isObj) : [];
@@ -52,6 +54,7 @@ export const elFor = (doc: Document) => <K extends keyof HTMLElementTagNameMap>(
   const made = doc.createElement(tag);
   if (content !== undefined) made.textContent = content;
   if (cls) made.className = cls;
+  if (tag === "style") made.nonce = doc.querySelector<HTMLStyleElement>("style[nonce]")?.nonce ?? ""; // the page behind a sign-in takes only a style with its own word, and a package can put a style of its own first
   return made;
 };
 
@@ -90,6 +93,7 @@ export const refusalParts = (el: ReturnType<typeof elFor>, lines: readonly strin
 // ok is done; skipped is amber and is no pass; running is the working chip's look; not tried and waiting are quiet (the live build, P1700); anything else
 // (could-not-run, problems) is failed.
 const STAGE_CLASS: Record<string, string> = { ok: "done", skipped: "skipped", running: "working", "not tried": "nt", waiting: "nt" };
+const STAGE_WORD: Record<string, string> = { running: "now", "not tried": "", waiting: "" };
 export const stageClass = (status: string): string => STAGE_CLASS[status] ?? "failed";
 
 // One chip for each row of an answer's `stages` (P1692): its name and detail, and for a status that is not ok the status and the
@@ -100,7 +104,8 @@ export const stageChips = (el: ReturnType<typeof elFor>, rows: Obj[], chips: HTM
     const chip = el("li", undefined, "chip " + stageClass(status));
     chip.dataset.stageStatus = status;
     chip.append(el("span", text(stage.name), "name"), el("span", text(stage.detail), "detail"));
-    if (status !== "ok") chip.append(el("span", status, "status"), ...(text(stage.code) ? [el("span", text(stage.code), "code")] : []));
+    const said = STAGE_WORD[status] ?? status; // the person's word for a live stage; a failure keeps Python's
+    if (status !== "ok") chip.append(...(said ? [el("span", said, "status")] : []), ...(text(stage.code) ? [el("span", text(stage.code), "code")] : []));
     chips.append(chip);
   }
   return chips;
@@ -167,3 +172,83 @@ export const copyLine = (el: ReturnType<typeof elFor>, words: Record<string, str
   });
   return [code, copy];
 };
+
+// What a press may open outside the card: an https page, or a question in the Claude app, which fills it in and sends nothing. The same rule as
+// `opens` in platform_base/screens/check.py.
+export const opens = (url: string): boolean => url.startsWith("https://") || /^claude:\/\/claude\.ai\/new\?q=[!-"$%'-~]+$/.test(url);
+
+/** Tells the look what kind of thing the drawn screen shows, from the `kind` of its file: a scene of the design has a color for it. */
+export const showKind = (root: HTMLElement): void => {
+  const kind = root.querySelector?.<HTMLElement>("[data-kind]")?.dataset.kind ?? "";
+  root.style.setProperty?.("--kind-of", /^[a-z][a-z-]*$/.test(kind) ? `var(--look-kind-${kind})` : "");
+};
+
+// A field that a card keeps over a redraw loses its focus as it moves: this puts the focus and the caret back where they were. One that is made
+// again is known by its id, a field with none by its `aria-label` when no other has it, and a button or a fold by its words, while there are as many of them as before.
+export function caretOf(doc: Document, root: HTMLElement): () => void {
+  const field = doc.activeElement as HTMLElement | null, at = doc.getSelection?.();
+  const { anchorNode, anchorOffset = 0, focusNode, focusOffset = 0 } = at ?? {};
+  const words = (one: Element): string | null => one.getAttribute("aria-label") ?? one.textContent;
+  const named = field && !field.id && ["input", "textarea", "select"].includes(field.localName) ? field.getAttribute("aria-label") : null;
+  const same = field && ["button", "summary"].includes(field.localName) ? words(field) : named; // what it said before
+  const alike = (): HTMLElement[] => (same === null ? [] : [...root.querySelectorAll<HTMLElement>(field!.localName)].filter((one) => words(one) === same && (one as HTMLInputElement).type === (field as HTMLInputElement).type));
+  const before = alike(), nth = before.indexOf(field!);
+  const { selectionStart: from = null, selectionEnd: to = null } = (field ?? {}) as Partial<HTMLInputElement>;
+  return () => {
+    if (!field?.isConnected && (nth >= 0 || field?.id)) {
+      const again = alike(), byId = (one: HTMLElement): boolean => one.id === field!.id;
+      const now = (nth < 0 ? [...root.querySelectorAll<HTMLElement>(field!.localName)].find(byId)
+        : again.length === before.length && (named === null || again.length === 1) ? again[nth] : undefined) as HTMLInputElement | undefined; // else it can be another thing's
+      now?.focus({ preventScroll: true });
+      if (from !== null && now && now.selectionStart !== null) now.setSelectionRange(from, to); // a number or a date has no caret, and throws
+      return;
+    }
+    if (!field?.isConnected || field === doc.body || field === doc.activeElement) return;
+    field.focus({ preventScroll: true });
+    if (field.isContentEditable && anchorNode && focusNode && field.contains(anchorNode)) at?.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+  };
+}
+
+// An open field that a redraw wants again stays where it is: a move takes a phone's keyboard away. `staying` gives a mark for an element that is on the screen
+// already, and else the element itself, and `drawAround` draws everything around the element of a mark again.
+const marked = new WeakMap<Node, HTMLElement>();
+export function staying(el: (tag: "i") => HTMLElement, box: HTMLElement): HTMLElement {
+  if (!box.isConnected) return box;
+  const mark = el("i");
+  marked.set(mark, box);
+  return mark;
+}
+const marksIn = (node: Node): Node[] => (marked.has(node) ? [node] : [...((node as Element).children ?? [])].flatMap(marksIn));
+const became = new WeakMap<Node, HTMLElement>();
+/** The group that is on the screen for a drawn one: the old one where it stayed for a field in it. */
+export const onScreen = (box: HTMLElement): HTMLElement => became.get(box) ?? box;
+// A group around the field stays too, so it takes the class, the label and the look of the new one. What it listens to stays as it was at the first draw,
+// and a fold that the person opened stays open.
+function looksLike(old: HTMLElement, fresh: HTMLElement): void {
+  for (const name of old.getAttributeNames()) if (name !== "style" && name !== "open" && !fresh.hasAttribute(name)) old.removeAttribute(name);
+  for (const name of fresh.getAttributeNames()) if (name !== "style") old.setAttribute(name, fresh.getAttribute(name)!);
+  if (fresh.ontoggle) Object.assign(old, { open: (fresh as HTMLDetailsElement).open, ontoggle: fresh.ontoggle }); // it knows which folds of its answer are open
+  old.style.cssText = fresh.style.cssText; // a card's rules refuse a style that comes as an attribute
+  became.set(fresh, old);
+}
+/** Puts `fresh` in the place of all that `old` holds, but for the elements that stay and the groups around them. */
+export function drawAround(old: Element, fresh: Node[]): void {
+  if (!fresh.some((node) => marksIn(node).length)) return void old.replaceChildren(...fresh);
+  const taken = new Set<Node>(), stayed = new Map<Node, Node>(); // what was on the screen already, and the new group whose place it takes
+  const want = fresh.map((node) => {
+    const boxes = marksIn(node).map((mark) => marked.get(mark)!);
+    if (!boxes.length) return node;
+    const box = boxes[0]!, mine = marked.has(node);
+    const here = mine ? (box.parentNode === old ? box : undefined) : [...old.children].find((one) => !taken.has(one) && one !== box && one.localName === (node as Element).localName && one.contains(box));
+    if (here) return taken.add(here), mine || stayed.set(here, node), here;
+    if (!mine) marksIn(node).forEach((mark) => (mark as Element).replaceWith(marked.get(mark)!)); // no such group was here, so its fields move
+    return mine ? box : node;
+  });
+  for (const node of [...old.childNodes]) if (!taken.has(node)) node.remove();
+  // The one that the person is in never moves: the others go around it.
+  const active = old.ownerDocument?.activeElement ?? null, kept = want.filter((node) => taken.has(node)), pivot = Math.max(0, want.indexOf(kept.find((node) => node.contains(active)) ?? kept[0]!));
+  if (want[pivot]!.parentNode !== old) old.append(want[pivot]!);
+  for (let i = pivot; i--; ) if (want[i]!.nextSibling !== want[i + 1]) old.insertBefore(want[i]!, want[i + 1]!);
+  for (let i = pivot + 1; i < want.length; i++) if (want[i - 1]!.nextSibling !== want[i]) old.insertBefore(want[i]!, want[i - 1]!.nextSibling);
+  for (const [group, node] of stayed) looksLike(group as HTMLElement, node as HTMLElement), drawAround(group as Element, [...node.childNodes]);
+}

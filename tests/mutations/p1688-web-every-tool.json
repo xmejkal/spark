@@ -68,8 +68,8 @@
  {
   "file": "screens/src/tool_screen.ts",
   "name": "P1688: the yes card is skipped (screens/tests/tool_screen.test.ts, a write with no preview shows its yes card first)",
-  "find": "    if (state.press === \"yes\") return this.set({ stage: \"yes\",",
-  "replace": "    if (state.press === \"nothing\") return this.set({ stage: \"yes\","
+  "find": "    if (state.press === \"yes\") return this.ask(state.tool);",
+  "replace": "    if (state.press === \"nothing\") return this.ask(state.tool);"
  },
  {
   "file": "screens/src/tool_screen.ts",
