@@ -86,6 +86,9 @@ def shape_problem(entry):
     also = entry.get("also") or []
     if not isinstance(also, list) or not all(isinstance(path, str) and os.path.isabs(os.path.expanduser(path)) for path in also):
         return flat_line("its also %r must be a list of whole paths", also)
+    file = entry.get("file")
+    if entry.get("kind") == "bundled" and (not isinstance(file, str) or ".." in Path(file).parts):
+        return flat_line("its file %r must be a file of the app's own folder or a whole path", file)
     if not isinstance(server, dict) or not isinstance(server.get("command") or "", str) \
             or not (isinstance(server.get("args") or [], list) and all(isinstance(word, str) for word in server.get("args") or [])):
         return "its mcp block needs a command that is text and args that are a list of texts"

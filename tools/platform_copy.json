@@ -1,5 +1,5 @@
 {
-  "commit": "2e3cbc7ec082ee93cf30ea4751f8d21f58079c1e",
+  "commit": "ec2f34a391db6781451d1189140ca115e1f1f2c4",
   "held": {
     "scripts/platform_base/core/operation_help_table.py": "c12d5406345cd9eefc7673aaf219cdc61f09ea5d",
     "scripts/platform_base/memory/__init__.py": "c12d5406345cd9eefc7673aaf219cdc61f09ea5d"
@@ -59,7 +59,7 @@
     "scripts/platform_base/programs/program_codes.py": "82084e5be3816906921d51e523db7289e2740f815a02f09b1c2189e860d4661b",
     "scripts/platform_base/programs/program_errors.py": "0e580d1a97e09e086db84cad769c1758012fdeed381d1d8a78e26584a2f9003b",
     "scripts/platform_base/programs/program_install.py": "b0704facabe521257723f921ca159909559b5e2408938a1f01c81bce5e67d719",
-    "scripts/platform_base/programs/program_list.py": "1aea56d805667de96aacc11fc408b8b0b360f3954b5c8df36d24de221346436a",
+    "scripts/platform_base/programs/program_list.py": "eadc22f1099700ec80e4496d382bca0bcb683f5273cff991d10172e2c3b4e9a2",
     "scripts/platform_base/programs/python_holder.py": "39fbed9d42590565aa9c4d7b26d4d2cfd9e0eafd044da8e93da13f650a72703b",
     "scripts/platform_base/programs/release_numbers.py": "ead8d7de4cdc852c1b25c458b40f75b112aaf93d030b1434003c2583dada1a3b",
     "scripts/platform_base/programs/setup_picture.py": "b96569a5e9b1445f9a05916a429cfeb4ff7b8d7704c89d10f146e152d715ba12",

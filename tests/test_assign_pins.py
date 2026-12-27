@@ -867,6 +867,11 @@ class ThePinMapIsAFileTheFirmwareImportsTest(unittest.TestCase):
         assignments, _ = pin_assigner.assign(board(), self.SIGNALS)
         return assignments, pin_map_writer.pin_module(board(), assignments, "garden.requirements.json")
 
+    def test_a_signal_named_with_a_word_of_python_is_refused(self):
+        assignments, _ = pin_assigner.assign(board(), [{"name": "class", "needs": []}])
+        with self.assertRaises(pin_assigner.ImpossibleError):
+            pin_map_writer.pin_module(board(), assignments, "r.json")
+
     def test_every_signal_appears_exactly_once_as_its_gpio(self):
         assignments, text = self._module()
         names = {}

@@ -28,5 +28,17 @@
   "name": "P2215: a project names a program of its own folder under also (same test)",
   "find": "os.path.isabs(os.path.expanduser(path))",
   "replace": "True"
+ },
+ {
+  "file": "scripts/platform_base/programs/program_list.py",
+  "name": "P2215: a bundled file climbs out of spark's folder (same test)",
+  "find": "\"..\" in Path(file).parts",
+  "replace": "False"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/app.py",
+  "name": "a setting of the machine picks the sign-in of --http (test_mcp_app test_a_setting_of_the_machine_cannot_turn_the_sign_in_to_another_way)",
+  "find": "argv=[*argv, \"--auth\", \"bearer\"],",
+  "replace": "argv=argv,"
  }
 ]

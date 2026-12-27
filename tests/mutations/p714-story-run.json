@@ -110,7 +110,7 @@
  {
   "file": "tools/check_commit.py",
   "name": "the story run runs the whole suite",
-  "find": "what = [\"tests.%s\" % module for module in story.modules] if run == story_tests.RUN_STORY else [\"discover\", \"-s\", \"tests\"]",
+  "find": "what = [\"tests.%s\" % module for module in story.modules] if run == story_tests.RUN_STORY else []",
   "replace": "what = [\"discover\", \"-s\", \"tests\"]"
  },
  {

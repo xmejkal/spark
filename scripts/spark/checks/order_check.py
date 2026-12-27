@@ -42,6 +42,7 @@ import zlib
 from pathlib import Path
 
 from spark.checks import check_codes
+from platform_base.core.errors import CodedMessageError
 from platform_base.core.result import Refusal
 from platform_base.core.text_guards import printable
 
@@ -52,12 +53,8 @@ FATAL_AT_FAB = ("supplier_footprint_mismatch_warning",)
 
 
 # --- MVP --- (P693)
-class PackageError(Exception):
+class PackageError(CodedMessageError):
     """Error: a fab package this check cannot read an order from. `code` (check_codes) says why."""
-
-    def __init__(self, message, code):
-        super().__init__(message)
-        self.code = code
 
 
 def read_bom(package: Path):
@@ -67,10 +64,10 @@ def read_bom(package: Path):
         with zipfile.ZipFile(package) as archive:
             names = [n for n in archive.namelist() if n.endswith(BOM_NAME)]
             if not names:
-                raise PackageError("no %s in %s" % (BOM_NAME, package.name), check_codes.NO_BOM_IN_PACKAGE)
+                raise PackageError("no %s in %s", BOM_NAME, package.name, code=check_codes.NO_BOM_IN_PACKAGE)
             text = archive.read(names[0]).decode()
     except (zipfile.BadZipFile, zlib.error, UnicodeDecodeError) as broken:
-        raise PackageError("%s cannot be read as a fab package: %s" % (package.name, broken), check_codes.PACKAGE_UNREADABLE) from broken
+        raise PackageError("%s cannot be read as a fab package: %s", package.name, broken, code=check_codes.PACKAGE_UNREADABLE) from broken
     return list(csv.DictReader(io.StringIO(text)))
 
 
