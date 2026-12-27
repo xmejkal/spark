@@ -114,7 +114,7 @@ class InitProject(Operation):
     Operation: set a project up, as /spark:init does: the rules and the brief, the package file, the AI files, spark's
     section of the .gitignore, the projects list and, with --board, the selection. It asks git on every run, and with
     --answers commits the brief, so it runs a program. A refusal before any write writes nothing; a board nobody has is
-    refused after the files, as before. Every value it cannot know stays null, and the unanswered fields are its data.
+    refused after the files, as before, but with --new before the folder is made. Every value it cannot know stays null, and the unanswered fields are its data.
     A dry run only reads and asks git: its data names the files a run writes, and its next is that run.
     """
 
@@ -164,6 +164,8 @@ class InitProject(Operation):
         """(the Refusal, or None, and the parsed answers or None): the checks before anything is written."""
         if (refused := why_project_refused(project, new=given.get("new"))):
             return refused, None
+        if given.get("new") and given.get("board") and (refused := why_board_refused(given["board"], project)):
+            return refused, None  # before the folder is made, so a refused start leaves no project (#3189)
         answers = answers_in(Path(given["answers"]), project / ".spark" / "project.json") if given.get("answers") else None
         if isinstance(answers, Refusal):  # before the projects list, so a refused run changes nothing
             return answers, None

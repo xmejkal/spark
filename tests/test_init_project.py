@@ -1222,6 +1222,12 @@ class TheGoalAndTheNewFolderTest(unittest.TestCase):
         self.assertIn("--goal=-light", envelope["next"][0]["argv"])
         self.assertIn("--goal=-light", envelope["unchecked"][0]["fix"])
 
+    def test_new_with_a_board_nobody_has_makes_and_lists_nothing(self):
+        code, _, err = self._cli("--project", str(self.folder / "light"), "--new", "--board", "no-such-board")
+        self.assertEqual(code, 2)
+        self.assertIn("no board called 'no-such-board'", err)
+        self.assertEqual((list(self.folder.iterdir()), list(self.home.rglob("projects.json"))), ([], []))
+
     def test_new_makes_no_folder_in_a_folder_that_is_missing(self):
         code, _, err = self._cli("--project", str(self.folder / "a" / "b"), "--new")
         self.assertEqual(code, 2)
