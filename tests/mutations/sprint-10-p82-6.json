@@ -2,8 +2,8 @@
  {
   "file": "scripts/platform_base/programs/program_install.py",
   "name": "a command with sudo is run",
-  "find": "        if \"sudo\" in argv:\n                step[\"problem\"] =",
-  "replace": "        if False:\n                step[\"problem\"] ="
+  "find": "        if elevates(argv):\n            return {\"problem\"",
+  "replace": "        if False:\n            return {\"problem\""
  },
  {
   "file": "scripts/platform_base/programs/program_install.py",
@@ -50,8 +50,8 @@
  {
   "file": "scripts/platform_base/programs/program_install.py",
   "name": "a wokwi server is registered by a bare name off the PATH",
-  "find": "                command = self.locate(lists[\"tools\"][command], project)[0]\n",
-  "replace": ""
+  "find": "            command = (self.locate(tools[command], project) or [command])[0]\n",
+  "replace": "            pass\n"
  },
  {
   "file": "scripts/platform_base/programs/setup_picture.py",

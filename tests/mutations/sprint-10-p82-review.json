@@ -26,8 +26,8 @@
  {
   "file": "scripts/platform_base/programs/program_install.py",
   "name": "I7: a download lands under its own name before it is checked",
-  "find": "                step[\"argv\"] = [\"curl\", \"-fsSL\", \"-o\", str(self.downloads / (fetch[0] + \".part\")), fetch[1]]",
-  "replace": "                step[\"argv\"] = [\"curl\", \"-fsSL\", \"-o\", str(self.downloads / fetch[0]), fetch[1]]"
+  "find": "\"-o\", str(self.downloads / (fetch[0] + \".part\"))",
+  "replace": "\"-o\", str(self.downloads / fetch[0])"
  },
  {
   "file": "scripts/platform_base/programs/program_install.py",
@@ -74,8 +74,8 @@
  {
   "file": "scripts/platform_base/programs/program_install.py",
   "name": "I5: a tool at another version than its pin counts as installed",
-  "find": "            if here is not None and not self.pin_differences(entry, here):",
-  "replace": "            if here is not None:"
+  "find": "if here is not None and not self.pin_differences(entry, here):",
+  "replace": "if here is not None:"
  },
  {
   "file": "scripts/platform_base/programs/setup_picture.py",
