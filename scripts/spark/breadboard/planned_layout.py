@@ -219,7 +219,8 @@ PlannedLayout = collections.namedtuple("PlannedLayout", "layout stopped not_kept
 
 def plan_once(read, earlier_path=None, record=None, part_edits=(), join_edits=()):
     """The board laid in the one of its `ways` that keeps the most of what the person wired and changed (each jumper of `record`, each move
-    and each edit), then the one whose fresh layout has the shortest wires, so an edit alone picks no other way. A way with no room is left out."""
+    and each edit), then the one whose fresh layout has the shortest wires. So on a board with no record yet, an edit that holds a jumper on the other rail can move
+    the other jumpers with it. A way with no room is left out."""
     edits = tuple(part_edits), tuple(join_edits)
     try:
         plans = [_plan_way(way, read, earlier_path, record, edits) for way in ways(read)]
