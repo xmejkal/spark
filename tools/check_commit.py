@@ -335,7 +335,10 @@ def lend_node_modules(tree, root=None):
             installed = main / package / "node_modules"
         else:
             continue
-        (borrower / "node_modules").symlink_to(installed)
+        if package == "screens":  # a copy, 45 MB in 0.7 s: through a link the viewer's build names a package twice, and its bytes differ
+            shutil.copytree(installed, borrower / "node_modules", symlinks=True)
+        else:
+            (borrower / "node_modules").symlink_to(installed)
 
 
 def code_lines(source):

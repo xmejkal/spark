@@ -8,9 +8,9 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
+import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools"))
 import side_by_side  # noqa: E402
-import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
 from suite_lines import red_tests  # noqa: E402
 
 GREEN = "import unittest\nclass T(unittest.TestCase):\n    def test_a(self): pass\n    @unittest.skip('slow: later')\n    def test_b(self): pass\n"
