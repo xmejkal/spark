@@ -21,7 +21,7 @@ def release_tuple(version):
         parts.append(int(digits))
         if digits != part:
             break
-    while parts and parts[-1] == 0:
+    while len(parts) > 1 and parts[-1] == 0:
         parts.pop()
     return tuple(parts) or None
 

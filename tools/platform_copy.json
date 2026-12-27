@@ -1,5 +1,5 @@
 {
-  "commit": "ec2f34a391db6781451d1189140ca115e1f1f2c4",
+  "commit": "2343ccff67a14f49d4e66d1f55b18c732445e6a7",
   "held": {
     "scripts/platform_base/core/operation_help_table.py": "c12d5406345cd9eefc7673aaf219cdc61f09ea5d",
     "scripts/platform_base/memory/__init__.py": "c12d5406345cd9eefc7673aaf219cdc61f09ea5d"
@@ -58,11 +58,11 @@
     "scripts/platform_base/programs/__init__.py": "07382b97c420eaf2782b1d0c1975c25f69e283e3252400bde79b1652f1f7f6c6",
     "scripts/platform_base/programs/program_codes.py": "82084e5be3816906921d51e523db7289e2740f815a02f09b1c2189e860d4661b",
     "scripts/platform_base/programs/program_errors.py": "0e580d1a97e09e086db84cad769c1758012fdeed381d1d8a78e26584a2f9003b",
-    "scripts/platform_base/programs/program_install.py": "b0704facabe521257723f921ca159909559b5e2408938a1f01c81bce5e67d719",
-    "scripts/platform_base/programs/program_list.py": "eadc22f1099700ec80e4496d382bca0bcb683f5273cff991d10172e2c3b4e9a2",
+    "scripts/platform_base/programs/program_install.py": "9b5ce0072c71acc9870750306810c74571cd12fd3f86b862ecc7f7cffeb3303b",
+    "scripts/platform_base/programs/program_list.py": "e3066b4b10cc11399f328e89d26c0f10c7f69f36740739524b469ec16f6cc8ca",
     "scripts/platform_base/programs/python_holder.py": "39fbed9d42590565aa9c4d7b26d4d2cfd9e0eafd044da8e93da13f650a72703b",
-    "scripts/platform_base/programs/release_numbers.py": "ead8d7de4cdc852c1b25c458b40f75b112aaf93d030b1434003c2583dada1a3b",
-    "scripts/platform_base/programs/setup_picture.py": "b96569a5e9b1445f9a05916a429cfeb4ff7b8d7704c89d10f146e152d715ba12",
+    "scripts/platform_base/programs/release_numbers.py": "4f7fe4155cceefb19e08d7ea9a39ba5e4c39ac55dab4c5ed25c895b28a66d6f0",
+    "scripts/platform_base/programs/setup_picture.py": "6fd184c3ec19da2f1f57a0f3fdfb84b5263d3e9004039a7b410b0cdc289a2a46",
     "screens/src/mcp_app_bridge.ts": "b5f0598911230721c4b2820e8c69b2a48042a8c1abfe9f35aaea2e20f201159a",
     "screens/src/yes_card.ts": "b527bd234d813da2c4b03dbab610abbeeed3a5eecb1506912eeb7a2a3f667b1e",
     "screens/src/envelope_view.ts": "c81bcc9727bc76932705551280fdbb4c70d56b9ee515ebf4e33e145e8869cff9",

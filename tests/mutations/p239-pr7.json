@@ -123,7 +123,7 @@
  {
   "file": "scripts/platform_base/programs/release_numbers.py",
   "name": "trailing zeros stay, so 5.0 is newer than 5",
-  "find": "    while parts and parts[-1] == 0:\n        parts.pop()\n",
+  "find": "    while len(parts) > 1 and parts[-1] == 0:\n        parts.pop()\n",
   "replace": ""
  },
  {

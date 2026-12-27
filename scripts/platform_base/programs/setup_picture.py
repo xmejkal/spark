@@ -34,8 +34,8 @@ def status(programs, project=None, personal=None):
                     try:
                         programs.find(need, project, personal)
                     except ProgramError as inner:
-                        raise ProgramError("%s needs %s: %s", name, need, inner, code=inner.code)
-                rows.append(("ok", label, "%s (MCP%s)" % (name, ", %s's own" % programs.app if entry.get("owner") == programs.app else "")))
+                        raise ProgramError("%s needs %s: %s", picked or name, need, inner, code=inner.code)
+                rows.append(("ok", label, "%s (MCP%s)" % (picked or name, ", %s's own" % programs.app if entry.get("owner") == programs.app else "")))
             else:
                 found = programs.find(picked or label, project, personal)
                 notes = "".join("; %s %s here, the list pins %s — %s installs the pinned one"

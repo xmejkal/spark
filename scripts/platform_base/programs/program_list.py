@@ -181,7 +181,10 @@ class ProgramList:
                 lists["tools"].setdefault(key, {}).update({field: given for field, given in value.items() if layer < 2 or field not in PERSON_ONLY_FIELDS})
             if not isinstance(data.get("roles") or {}, dict):
                 raise ProgramError("%s: `roles` is not an object — it maps a job to a tool, e.g. {\"pdf-text\": \"pdftotext\"}", path, code=self.codes.list_broken)
-            lists["roles"].update(data.get("roles") or {})
+            for role, given in (data.get("roles") or {}).items():
+                if not isinstance(given, str):
+                    raise ProgramError("%s: the role %r must name one program, as a text", path, role, code=self.codes.list_broken)
+                lists["roles"][role] = given
             if path == self.defaults:
                 lists["contracts"].update(data.get("contracts") or {})
         return lists

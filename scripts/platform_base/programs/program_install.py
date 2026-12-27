@@ -66,10 +66,16 @@ class ProgramInstaller(ProgramList):
         lists = self.merged(project, personal)
         project_file = self._read(Path(project) / self.project_file) if project else {}
         order = []
+
+        def put(name, above):
+            for need in lists["tools"].get(name, {}).get("needs") or []:
+                if need not in above:  # a loop ends here; the look for the program says it in words
+                    put(need, (*above, need))
+            if name not in order:
+                order.append(name)
+
         for name in names:
-            for wanted in list(lists["tools"].get(name, {}).get("needs") or []) + [name]:
-                if wanted not in order:
-                    order.append(wanted)
+            put(name, (name,))
         steps = []
         for name in order:
             step = {"name": name, "argv": None, "problem": None, "fetch": None, "here": None, "from_project": name in project_file}

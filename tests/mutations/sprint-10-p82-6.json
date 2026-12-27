@@ -32,8 +32,8 @@
  {
   "file": "scripts/platform_base/programs/program_install.py",
   "name": "a server's need is not installed first",
-  "find": "        for wanted in list(lists[\"tools\"].get(name, {}).get(\"needs\") or []) + [name]:",
-  "replace": "        for wanted in [name]:"
+  "find": "            for need in lists[\"tools\"].get(name, {}).get(\"needs\") or []:",
+  "replace": "            for need in []:"
  },
  {
   "file": "scripts/platform_base/programs/program_install.py",
