@@ -1204,7 +1204,8 @@ class TheGoalAndTheNewFolderTest(unittest.TestCase):
         self.assertEqual(self._goal(root), "a light")
         answers = self.folder / "answers.json"
         answers.write_text(json.dumps({"goal": "other", "must": ["small"]}))
-        self._cli("--project", str(root), "--answers", str(answers), "--goal", "a lamp")
+        _, out, _ = self._cli("--project", str(root), "--answers", str(answers), "--goal", "a lamp")
+        self.assertIn("from answers.json and --goal", out)
         self.assertEqual(self._goal(root), "a lamp")
 
     def test_the_same_goal_again_is_ok_as_the_same_answers_are(self):

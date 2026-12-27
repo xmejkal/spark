@@ -219,7 +219,7 @@ class InitProject(Operation):
             notes.append(PastedLine(ambiguous))
         unstated, written = [], []
         source = given.get("answers") or given.get("replies")
-        source = Path(source).name if source else GOAL_FLAG
+        source = " and ".join(([Path(source).name] if source else []) + ([GOAL_FLAG] if given.get("goal") else []))
         for path, payload, brief, merge in ((project / ".spark" / "rules.json", rules_for(nets, part_list), False, unstated),
                                             (project / ".spark" / "project.json", PROJECT_TEMPLATE, True, None)):
             did, note = (write_brief(path, answers, source, dry_run) if brief and answers is not None

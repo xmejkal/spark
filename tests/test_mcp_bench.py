@@ -218,9 +218,10 @@ class AChatStartsANewProjectTest(ScratchHome):
     def test_a_new_folder_inside_a_git_repository_stays_refused(self):
         for name in (".git", "HEAD"):  # a work tree, a bare repository
             with self.subTest(name=name):
-                (self.folder / name).write_text("")
-                self.assert_refused_and_unlisted(new=True)
-                (self.folder / name).unlink()
+                repository = self.folder / ("in a repository by %s" % name)
+                repository.mkdir()
+                (repository / name).write_text("")
+                self.assert_refused_and_unlisted(new=True, project=str(repository / "new"))
 
     def test_a_link_to_a_folder_that_holds_a_file_and_a_missing_parent_stay_refused(self):
         (self.folder / "full").mkdir()
