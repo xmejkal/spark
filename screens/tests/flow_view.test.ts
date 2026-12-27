@@ -227,13 +227,13 @@ test("in an answer's steps, an op with no view of its own is a line card in the 
   maker.screen.open("make-picture", true);
   await settle();
   expect(maker.root.find("line-card").length).toBe(1);
-  expect(maker.root.all().some((e) => e.name === "dl")).toBe(false);
+  expect(maker.root.find("rows").length).toBe(0);
   const dev = home({ "make-picture": answer }, false);
   dev.screen.open("make-picture", true);
   await settle();
   expect(dev.root.find("line-card").length).toBe(0);
   expect(dev.root.all().filter((e) => e.name === "button" && e.textContent === "Pick a part").length).toBe(1);
-  expect(dev.root.all().some((e) => e.name === "dl")).toBe(true);
+  expect(dev.root.find("rows").length).toBe(1);
 });
 
 test("a step that needs the person is a button when the server says it is pressable, and its values open the tool (P1738)", async () => {

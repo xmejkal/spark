@@ -886,8 +886,15 @@ class TheFinalReviewOfP82Test(unittest.TestCase):
                 step, = tool_finder.plan(["odd"], None, layer({"odd": {"kind": "python", "exe": exe, "module": "p2215_no_module"}}))
                 self.assertIsNone(step["argv"])
                 self.assertIn("must be a program's name or a whole path", step["problem"])
+        for entry in ({"exe": "p2215nothing", "also": ["bin/tool"]}, {"exe": "p2215nothing", "also": "/bin/sh"},
+                      {"kind": "mcp", "mcp": {"command": "bin/tool"}}):
+            with self.subTest(entry=entry):
+                self.assertIn("whole path", tool_finder.entry_problem(entry) or "")
+                with self.assertRaises(tool_finder.ToolError):
+                    tool_finder.find("odd", None, layer({"odd": entry}))
         self.assertFalse((folder / "started").exists())
-        self.assertIsNone(tool_finder.entry_problem({"exe": "/opt/sim/bin/sim"}))
+        for entry in ({"exe": "/opt/sim/bin/sim"}, {"exe": "sim", "also": ["~/bin/sim"]}, {"kind": "mcp", "mcp": {"command": "npx"}}):
+            self.assertIsNone(tool_finder.entry_problem(entry))
 
     def test_a_needs_loop_an_unknown_placeholder_and_roles_that_are_not_an_object_are_sentences(self):
         loop = layer({"a": {"kind": "path", "exe": "a", "needs": ["b"]}, "b": {"kind": "path", "exe": "b", "needs": ["a"]}})
