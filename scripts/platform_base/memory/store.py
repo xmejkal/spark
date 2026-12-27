@@ -41,6 +41,8 @@ STORE_NEWER = Code("store_newer", "the store's data was written by a newer versi
                    "start the newer version of the app; to stay on this one, let the newer version run store go-back to a save from before it, or bring that save back into a new, empty store")
 STORE_STAMP_BROKEN = Code("store_stamp_broken", "the store's stamp, which says how new the code must be that reads the data, is no number, so no version reads or writes",
                           "bring back a save into a new, empty store, or write into the stamp the `back_to` of the newest release that ran on this store")
+STORE_MOVED = Code("store_moved", "the home of the data moved to another computer, so nothing is read or written here",
+                   "open the app from its new home; a save of all of it is in the folder .saves here; to make this computer the home again, run store move --back --apply, and know that what was changed at the new home since is not here")
 STORE_HELD = Code("store_held", "another program still holds the store after the set time, so this run wrote nothing and gives no answer",
                   "wait until the other program is done, such as a save, or stop it; then run again")
 #: The seconds that an update and a go-back wait for the store (`Store.locked`): they hold the app's release lock meanwhile.
@@ -75,9 +77,11 @@ MADE_AGAIN = (("pyvenv.cfg", re.compile(rb"^home *=", re.M)), ("CACHEDIR.TAG", r
 def is_made_again(folder):
     """Whether a program makes the files of `folder` again. What its mark says counts, never the name alone: `pyvenv.cfg` can be a key of an app."""
     for name, says in MADE_AGAIN:
-        with contextlib.suppress(OSError), open(os.path.join(folder, name), "rb") as mark:
-            if says.search(mark.read(4096)):
-                return True
+        path = os.path.join(folder, name)
+        if os.path.isfile(path):  # a pipe would wait for ever
+            with contextlib.suppress(OSError), open(path, "rb") as mark:
+                if says.search(mark.read(4096)):
+                    return True
     return False
 
 
@@ -97,6 +101,10 @@ def stamp_number(held):
     if held is not None and not re.fullmatch(rb"[1-9][0-9]{0,99}\n?", held):
         raise ValueError("a stamp is a whole number from 1")
     return 1 if held is None else int(held)
+
+
+#: The stamp of a store whose data moved out: the day, and the number that it had. It is no number, so a platform from before this shuts the store too.
+MOVED = re.compile(rb"moved (\d{4}-\d\d-\d\d) ([1-9][0-9]{0,99})\n?")
 
 
 def _number(held):
@@ -141,6 +149,8 @@ class Store(Adapter):
       no number shuts every version out (`store_stamp_broken`). Each adapter gives the bytes of its stamp to `admitted`: in a change under the
       lock, and in a read or a list after the value, because a newer program raises the stamp before its first value. A store whose value and
       stamp are two files looks before the value too, because `store go-back` can change the folder between them.
+    - `move_out(day)` shuts the store for every version, in one step under the lock: from then on each call is a SparkError `store_moved`, and so is
+      `stamp`. `move_back()` opens it again with the stamp that it had. Both change no value.
     - A change (a write, or a delete of a key that is there) raises the stamp to `form.back_to`, before the value or in one step
       with it. A read never raises it, and neither does a change that the store refuses. Nothing lowers it. Known limit: a store that
       cannot do both in one step can keep a raised stamp when the disk fails at the very change of the value."""
@@ -189,8 +199,38 @@ class Store(Adapter):
         an update can ask it; a stamp that is no number is a SparkError `store_stamp_broken`."""
         raise NotImplementedError
 
+    def held_stamp(self):
+        """The bytes of the stamp as the store holds them, or None. An adapter's own, for this base."""
+        raise NotImplementedError
+
+    def keep_stamp(self, data):
+        """`data` as the bytes of the stamp, on the disk when this returns. An adapter's own, called under the lock."""
+        raise NotImplementedError
+
+    def move_out(self, day):
+        """The home of the data is another computer since `day` (text, `2026-12-27`): from now on nothing here is read or written."""
+        with self.locked():
+            stamp = self.admitted(self.held_stamp())
+            self.change_begins()
+            self.keep_stamp(b"moved %s %d\n" % (day.encode("ascii"), stamp))
+
+    def move_back(self):
+        """This is the home of the data again. False when it is already."""
+        with self.locked():
+            held = self.held_stamp()
+            moved = MOVED.fullmatch(held or b"")
+            if moved is None:
+                self.numbered(held)
+                return False
+            self.change_begins()
+            self.keep_stamp(stamp_bytes(int(moved[2])))
+            return True
+
     def numbered(self, held):
-        """The number of the stamp `held` (bytes, None for no stamp), or the refusal `store_stamp_broken`."""
+        """The number of the stamp `held` (bytes, None for no stamp), or the refusal `store_stamp_broken` or `store_moved`."""
+        moved = MOVED.fullmatch(held or b"")
+        if moved:
+            raise self.error("the data of %s moved to another computer on %s, and this is no longer its home", self.app, moved[1].decode("ascii"), code=STORE_MOVED)
         try:
             return stamp_number(held)
         except ValueError:
@@ -214,8 +254,14 @@ class Store(Adapter):
     def probe(self):
         """(status, observed): whether the store's folder can be written and this code can read its data. It writes nothing and names no path."""
         status, observed = store_probe(self)()
-        if status == "pass" and self.form.version < self.stamp():
-            return "fail", "written by a newer version"
+        if status == "pass":
+            try:
+                if self.form.version < self.stamp():
+                    return "fail", "written by a newer version"
+            except SparkError as moved:
+                if moved.code != STORE_MOVED:
+                    raise
+                return "fail", "moved to another computer"
         return status, observed
 
     def counts(self):
@@ -394,13 +440,19 @@ class MemoryStore(Store):
         """The lowest version whose code can read what the store holds."""
         return self.numbered(self._bytes(self.home / DATA_STAMP))
 
+    def held_stamp(self):
+        return self._bytes(self.home / DATA_STAMP)
+
     def _raise_stamp(self, stamp):
         """Before a change of a value, under the lock: the stamp, now `stamp`, to this code's `back_to`. A cut after it leaves the old value
         under a stamp that may be too high, never a new value under one that is too low."""
         self.change_begins()
         if self.form.back_to <= stamp:
             return
-        self.write_own(self.home / DATA_STAMP, stamp_bytes(self.form.back_to))
+        self.keep_stamp(stamp_bytes(self.form.back_to))
+
+    def keep_stamp(self, data):
+        self.write_own(self.home / DATA_STAMP, data)
         with contextlib.suppress(OSError):  # some disks cannot sync a folder
             folder = os.open(self.home, os.O_RDONLY)
             try:

@@ -21,6 +21,7 @@ from platform_base.core.errors import CodedMessageError, SparkError, permission_
 from platform_base.core.events import Reporter, TerminalReporter
 from platform_base.core.operation import JSON_DEST, JSON_FLAG, READS, TERMINAL_DEST, WRITES, own_argument
 from platform_base.core.operation_help import next_line
+from platform_base.core.outside_text import marked
 from platform_base.core.privacy import MaskingReporter, Privacy
 from platform_base.core.project_lock import ProjectWriteLock
 from platform_base.core.renderers import NoScriptTableError, PlainPainter, TextReport, import_rich, paint_or_plain, painter_for  # noqa: F401  (test_core reads TextReport here)
@@ -99,7 +100,7 @@ def run_operation(operation, values, outside=None, build_outside=None, options=D
         written = _written_project(operation, values) if WRITES in effects else (None, None)
         with ProjectWriteLock(written[0]).held(operation.name, operation.own_lock(effects)) if written[0] else contextlib.nullcontext():  # P1724: one writer at a time
             guarded = lambda: _guarded_result(operation, values, lambda: outside or build_outside(effects, options.reporter), crashes)
-            result = operation.consistent_read(guarded) if set(effects) <= {READS} else guarded()
+            result = marked(operation, effects, operation.consistent_read(guarded) if set(effects) <= {READS} else guarded())
             result = _followed(operation, values, result, options.follow_up, written)  # P1909: inside the lock, a refused run never gets here
     except SparkError as refused:  # the lock's refusal or effects_of's: the build's views print no finding, so stderr says it (P1724)
         result = _refused_result(refused)._replace(diagnostics=[refusal_line(refused)])

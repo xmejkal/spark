@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
@@ -39,6 +40,12 @@ app.main([])"""
 def started(*words, **options):
     env = dict(os.environ, PYTHONPATH=str(mcp.ROOT / "servers" / "mcp"))
     return subprocess.run([str(mcp.VENV_PYTHON), *words], capture_output=True, text=True, timeout=60, env=env, **options)
+
+
+def started_in(home, *words):
+    """`started` on the store in the folder `home`."""
+    env = dict(os.environ, SPARK_HOME=str(home), PYTHONPATH=str(mcp.ROOT / "servers" / "mcp"))
+    return subprocess.run([str(mcp.VENV_PYTHON), *words], capture_output=True, text=True, timeout=60, env=env)
 
 
 def seen(path, seconds):
@@ -95,8 +102,8 @@ class BothStartsTest(mcp.ScratchStore):
         self.assertFalse(answer["isError"])
         said = json.loads(answer["content"][0]["text"])["data"]
         self.assertEqual(next(iter(said)), "outside_text")  # it names the newest changes by their titles
-        commit = subprocess.run(["git", "-C", str(mcp.ROOT), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
-        self.assertEqual((said["app"], said["version"], said["release"].split("+")[0]), ("spark", version(mcp.ROOT), commit))
+        commit = subprocess.run(["git", "-C", str(mcp.ROOT), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()  # none in the push's archive
+        self.assertEqual((said["app"], said["version"], (said["release"] or "").split("+")[0]), ("spark", version(mcp.ROOT), commit))
         self.assertIn("pass", [check["status"] for check in said["checks"] if check["name"].startswith("store")])
         self.assertNotIn(self.store.name, json.dumps(said))
         self.assertEqual(os.listdir(self.store.name), [])
@@ -156,7 +163,21 @@ class ThePageOnThePlatformTest(mcp.WebRoundTripTest):
     def test_the_page_takes_no_job_that_only_prints(self):
         said = self.run_web("--project", str(self.project), "--short")
         self.assertEqual(said.returncode, 2)
-        self.assertIn("not --short", said.stderr)
+        self.assertIn("takes no --short", said.stderr)
+
+
+@needs_platform
+class OnlineOnThePlatformTest(mcp.HttpRoundTripTest):
+    START, LOUD, LOCAL_URL = APP, (), r"spark: (\S+) "
+    SAYS = {"no token": (1, "no token: run `python -m spark_mcp.app --make-token`"), "set": "(with the token)", "tunnel": "the tunnel port has no adapter",
+            "online only": "is for --online only", "allow host": "--allow-host is for --http and --web only", "project": "this start takes no --project without --web, --http or --online"}
+
+
+    def test_a_setting_of_the_machine_cannot_turn_the_sign_in_to_another_way(self):
+        """The platform reads SPARK_SIGN_IN_USE and the store's .settings.json, and with oauth there it would ask for no token."""
+        with mock.patch.dict(os.environ, {"SPARK_SIGN_IN_USE": "oauth", "SPARK_SIGN_IN_ISSUER": "https://a.example", "SPARK_TUNNEL_USE": "funnel"}):
+            said = self.run_without_a_token("--http", "--project", str(self.project), "--port", str(mcp.free_port()), token=None)
+        self.assertIn(self.SAYS["no token"][1], said.stderr)
 
 
 @needs_platform
@@ -193,17 +214,27 @@ print(json.dumps([all(marks(calls.runner()) + marks(calls.runner(True)) + marks(
 
 @needs_platform
 class OneChatOnlyTest(unittest.TestCase):
-    def test_the_jobs_of_the_other_start_are_refused_with_its_name(self):
-        for job in ("--http", "--online", "--online-stop", "--online-status", "--make-token", "--sign-out-all", "--agent", "--port=1", "--project=."):
-            with self.subTest(job=job):
-                said = started("-m", APP, job)
+    def test_the_platform_s_other_jobs_and_sign_ins_are_refused(self):
+        """An --online run has a time limit and the bearer token, and it serves no page and no agent."""
+        for words in ("--sign-out-all", "--agent", "--port=1", "--project=.", "--online --no-limit", "--online --auth oauth --issuer https://a.example --tunnel funnel",
+                      "--http --role agent", "--web --keep-token"):
+            with self.subTest(words=words):
+                said = started("-m", APP, *words.split())
                 self.assertEqual(said.returncode, 2)
-                self.assertIn("python -m spark_mcp", said.stderr)
+                self.assertIn("this start takes no --", said.stderr)
+
+    def test_a_status_and_a_stop_with_nothing_online_say_so(self):
+        with tempfile.TemporaryDirectory() as home:
+            for job in ("--online-status", "--online-stop"):
+                with self.subTest(job=job):
+                    said = started_in(home, "-m", APP, job)
+                    self.assertEqual(said.returncode, 0, said.stderr)
+                    self.assertRegex(said.stdout + said.stderr, "(?i)not online|nothing")
 
     def test_the_help_names_what_this_start_takes_and_nothing_that_it_refuses(self):
         said = started("-m", APP, "--help")
         self.assertEqual(said.returncode, 0)
-        for flag in ("--web", "--project", "--port", "--url-file", "--map", "--docs"):
+        for flag in ("--web", "--project", "--port", "--url-file", "--online", "--online-stop", "--http", "--make-token", "--map", "--docs"):
             self.assertIn(flag, said.stdout)
         self.assertNotIn("--keep-token", said.stdout)
 

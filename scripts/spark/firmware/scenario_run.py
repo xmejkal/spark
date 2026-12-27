@@ -14,9 +14,10 @@ from collections import namedtuple
 from pathlib import Path
 
 from platform_base.core import outcomes, zone_time
+from platform_base.core.errors import CodedMessageError
 from platform_base.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
 from platform_base.core.result import Refusal
-from platform_base.core.text_guards import ValueMessageError, flat_line
+from platform_base.core.text_guards import flat_line
 from spark.firmware import image_builder, sim_project
 from platform_base.core.operation import READS, RUNS, WRITES
 from platform_base.core.result import NextStep
@@ -85,11 +86,13 @@ def with_ready_wait(scenario):
     return "\n".join(lines) + "\n"
 
 
-class FirmwareLineError(ValueMessageError, ValueError):
+class FirmwareLineError(CodedMessageError, ValueError):
     """Error: the firmware line of wokwi.toml cannot be read, the deploy's `firmware_line_bad` for the same cause (P689), each
     value on one line (P1320). The run's own refusals (no line to name the image in, a read-only file) stay plain ValueErrors,
     `run_input_unusable`: their text is constant."""
-    code = FIRMWARE_LINE_BAD
+
+    def __init__(self, template, *values):
+        super().__init__(template, *values, code=FIRMWARE_LINE_BAD)
 
 
 def image_in(toml):

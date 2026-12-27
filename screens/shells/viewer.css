@@ -140,8 +140,16 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .yes-card, #journey .removal { padding: 10px 12px; border: 1px solid #E4E1D8; border-radius: 10px; background: #FBFAF7; }
 #journey ul.steps { list-style: none; padding: 0; }
 #journey .steps li { display: flex; gap: 8px; align-items: center; margin: 4px 0; }
-#journey .data dd { margin: 0 0 8px; white-space: pre-wrap; font: 12px ui-monospace, monospace; max-height: 16em; overflow: auto; }
-#journey .data dt { font-weight: 600; }
+/* An answer and the values of a yes card in words, a row for each (tool_screen.ts, from platform-base); the exact answer stays under Details. */
+#journey ul.rows { list-style: none; margin: 8px 0 12px; padding: 0; }
+#journey .rows > li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid #E4E1D8; }
+#journey .row-label { flex: none; max-width: 45%; color: #5B616C; }
+#journey .row-text { font-weight: 500; text-align: right; overflow-wrap: anywhere; white-space: pre-wrap; }
+#journey .row-list { list-style: none; margin: 0; padding: 0; min-width: 0; text-align: right; font-weight: 500; overflow-wrap: anywhere; }
+#journey .yes-about { font-weight: 600; overflow-wrap: anywhere; }
+#journey .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+#journey details.details summary, #journey details.again > summary { cursor: pointer; min-height: 44px; line-height: 44px; }
+#journey .details .raw { display: block; white-space: pre-wrap; font: 12px ui-monospace, monospace; max-height: 16em; overflow: auto; }
 
 /* The move preview's change list and its looking at one change (P1705). */
 #changes { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: baseline; margin: 10px 0 0; padding: 10px 12px; border: 1px solid #E4E1D8; border-radius: 10px; background: #FBFAF7; }

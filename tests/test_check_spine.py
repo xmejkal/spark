@@ -3004,6 +3004,12 @@ class TheConverterShipsAsOneFileTest(unittest.TestCase):
             self.assertIn('"%s@%s"' % (name, version), locked, "the notice's version is the one bun.lock installs")
             self.assertGreater(len(text.strip()), 100, "%s's notice holds its license text" % name)
 
+    def test_the_bundle_holds_only_the_packages_the_converter_uses(self):
+        import re
+        held = set(re.findall(r"^// node_modules/((?:@[^/\n]+/)?[^/\n]+)/", self.BUNDLE.read_text(), re.MULTILINE))
+        self.assertEqual(held, {"@wokwi/diagram-lint", "circuit-json-to-connectivity-map"},
+                         "a package entered or left what spark ships: change this list only on purpose")
+
     def test_the_bundle_runs_on_node_with_no_node_modules(self):
         import shutil
         import subprocess

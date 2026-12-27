@@ -26,8 +26,8 @@
  {
   "file": "scripts/spark/design/board_emitter.py",
   "name": "the refused input drops the error's status (test_emit_board, test_check_spine)",
-  "find": "broken.code, broken.status) from broken",
-  "replace": "broken.code) from broken"
+  "find": "code=broken.code, status=broken.status) from broken",
+  "replace": "code=broken.code) from broken"
  },
  {
   "file": "scripts/spark/design/pin_assignment.py",
