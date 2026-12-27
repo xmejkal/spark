@@ -41,6 +41,12 @@ def started(*words, **options):
     return subprocess.run([str(mcp.VENV_PYTHON), *words], capture_output=True, text=True, timeout=60, env=env, **options)
 
 
+def started_in(home, *words):
+    """`started` on the store in the folder `home`."""
+    env = dict(os.environ, SPARK_HOME=str(home), PYTHONPATH=str(mcp.ROOT / "servers" / "mcp"))
+    return subprocess.run([str(mcp.VENV_PYTHON), *words], capture_output=True, text=True, timeout=60, env=env)
+
+
 def seen(path, seconds):
     """Whether the file is there within that time."""
     end = time.monotonic() + seconds
