@@ -11,6 +11,7 @@ import sys
 import tempfile
 import time
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
@@ -170,6 +171,13 @@ class OnlineOnThePlatformTest(mcp.HttpRoundTripTest):
     START, LOUD, LOCAL_URL = APP, (), r"spark: (\S+) "
     SAYS = {"no token": (1, "no token: run `python -m spark_mcp.app --make-token`"), "set": "(with the token)", "tunnel": "the tunnel port has no adapter",
             "online only": "is for --online only", "allow host": "--allow-host is for --http and --web only", "project": "this start takes no --project without --web, --http or --online"}
+
+
+    def test_a_setting_of_the_machine_cannot_turn_the_sign_in_to_another_way(self):
+        """The platform reads SPARK_SIGN_IN_USE and the store's .settings.json, and with oauth there it would ask for no token."""
+        with mock.patch.dict(os.environ, {"SPARK_SIGN_IN_USE": "oauth", "SPARK_SIGN_IN_ISSUER": "https://a.example", "SPARK_TUNNEL_USE": "funnel"}):
+            said = self.run_without_a_token("--http", "--project", str(self.project), "--port", str(mcp.free_port()), token=None)
+        self.assertIn(self.SAYS["no token"][1], said.stderr)
 
 
 @needs_platform

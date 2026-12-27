@@ -887,7 +887,7 @@ class TheFinalReviewOfP82Test(unittest.TestCase):
                 self.assertIsNone(step["argv"])
                 self.assertIn("must be a program's name or a whole path", step["problem"])
         for entry in ({"exe": "p2215nothing", "also": ["bin/tool"]}, {"exe": "p2215nothing", "also": "/bin/sh"},
-                      {"kind": "mcp", "mcp": {"command": "bin/tool"}}):
+                      {"kind": "bundled", "file": "../../bin/tool"}, {"kind": "bundled", "file": 7}, {"kind": "mcp", "mcp": {"command": "bin/tool"}}):
             with self.subTest(entry=entry):
                 self.assertIn("whole path", tool_finder.entry_problem(entry) or "")
                 with self.assertRaises(tool_finder.ToolError):

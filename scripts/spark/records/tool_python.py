@@ -101,6 +101,9 @@ def word_problem(entry):
     also = entry.get("also") or []
     if not isinstance(also, list) or not all(isinstance(path, str) and os.path.isabs(os.path.expanduser(path)) for path in also):
         return "its also %r must be a list of whole paths" % (also,)
+    file = entry.get("file")
+    if entry.get("kind") == "bundled" and (not isinstance(file, str) or ".." in Path(file).parts):
+        return "its file %r must be a file of spark's own folder or a whole path" % (file,)
     command = (entry.get("mcp") or {}).get("command")
     if command and not _name_or_whole_path(command):
         return "its mcp command %r must be a program's name or a whole path" % (command,)

@@ -161,7 +161,8 @@ def main(argv=None):
     if away:
         project = str(project.folder)
         return serve_app({op: operation_catalogue.CATALOGUE[op] for op in calls.ALLOW}, operation_catalogue.outside_builder_for, calls.policy(make_policy=calls.HttpPolicy(project)), "spark",
-                         argv=argv, store=store.home(), command=COMMAND, tools=away_tools(project), cards=[op for op in calls.ALLOW if op in calls.APP_FOR], page=calls.APP_HTML)
+                         argv=[*argv, "--auth", "bearer"],  # typed, so no setting of this machine picks another sign-in
+                         store=store.home(), command=COMMAND, tools=away_tools(project), cards=[op for op in calls.ALLOW if op in calls.APP_FOR], page=calls.APP_HTML)
     today.quit_as_interrupt()
     serve_app({**{op: operation_catalogue.CATALOGUE[op] for op in calls.ALLOW}, **status()}, operation_catalogue.outside_builder_for, calls.policy(), "spark", argv=argv,
               store=store.home(), command=COMMAND, tools=SparkTools, cards=[op for op in calls.ALLOW if op in calls.APP_FOR], page=calls.APP_HTML)

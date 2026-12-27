@@ -24,16 +24,17 @@ def parts_of(tree, names):
     if names:
         files = {name: tree / (name.replace(".", "/") + ".py") for name in names}
         return [[name] for name in sorted(files, key=lambda name: -files[name].stat().st_size if files[name].is_file() else 0)]
-    return [["discover", "-s", "tests", "-p", each.name] for each in sorted((tree / "tests").glob("test*.py"), key=lambda each: -each.stat().st_size)]
+    sizes = {each.name: each.stat().st_size for each in (tree / "tests").rglob("test*.py")}  # by name: `-p` finds it in each package below too
+    return [["discover", "-s", "tests", "-p", name] for name in sorted(sizes, key=lambda name: (-sizes[name], name))]
 
 
 def run(tree, names, env, at_once=AT_ONCE):
-    """The `CompletedProcess` of these modules (with no `names`, of every test file). A run of one part, or of none, is unittest's own."""
+    """The `CompletedProcess` of these modules (with no `names`, of every test file). A run of no part is unittest's own."""
     def one(part):
         return subprocess.run([sys.executable, "-m", "unittest", *part, "-v"], cwd=str(tree), capture_output=True, text=True, errors="replace", env=env)
     parts = parts_of(tree, names)
-    if len(parts) < 2:
-        return one(parts[0] if parts else ["discover", "-s", "tests"])
+    if not parts:
+        return one(["discover", "-s", "tests"])
     began = time.monotonic()
     with ThreadPoolExecutor(at_once) as pool:
         done = list(pool.map(one, parts))

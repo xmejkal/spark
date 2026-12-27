@@ -33,6 +33,7 @@ class SideBySideTest(unittest.TestCase):
         tree = Path(tempfile.mkdtemp())
         (tree / "tests").mkdir()
         for name, text in files.items():
+            (tree / "tests" / (name + ".py")).parent.mkdir(exist_ok=True)
             (tree / "tests" / (name + ".py")).write_text(text)
         return side_by_side.run(tree, list(names), dict(os.environ))
 
@@ -56,6 +57,15 @@ class SideBySideTest(unittest.TestCase):
         done = self.run_files(test_a="import os\nos._exit(0)\n", test_b=GREEN)
         self.assertEqual(done.returncode, 1)
         self.assertIn("FAILED (skipped=1, stopped with no verdict: test_a.py)", done.stderr)
+
+    def test_one_named_module_that_ends_with_no_verdict_is_red_too(self):
+        done = self.run_files(["tests.test_a"], test_a="import os\nos._exit(0)\n")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("stopped with no verdict: tests.test_a", done.stderr)
+
+    def test_a_test_file_in_a_package_below_runs_once(self):
+        done = self.run_files(**{"test_a": GREEN, "below/__init__": "", "below/test_b": RED})
+        self.assertRegex(done.stderr, r"Ran 3 tests in [\d.]+s\n\nFAILED \(failures=1, skipped=1\)\n$")
 
     def test_no_test_file_is_a_run_of_no_test(self):
         self.assertIn("Ran 0 tests", self.run_files().stderr)
