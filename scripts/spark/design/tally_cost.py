@@ -4,9 +4,9 @@ design because it reads `needs`, which sourcing may not import (P721). The picks
 many you own, and what the project's steps cost (C-2, C-16). It writes nothing.
 """
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
-from spark.core.outcomes import step
-from spark.core.text_guards import flat_line
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
+from platform_base.core.outcomes import step
+from platform_base.core.text_guards import flat_line
 from spark.records import store
 from spark.records.answer_operation import AnswerOperation
 from spark.records.record_kind import Answer, _cannot

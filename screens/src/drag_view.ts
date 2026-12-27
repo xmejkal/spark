@@ -7,7 +7,8 @@ import { DragSession, DryRuns, HoleSnap, type Mover, type Pad, type Pt, trailLin
 import { padsIn } from "./faces";
 import type { OperationRunner } from "./operation_runner";
 import type { Box, Preview } from "./move_envelope";
-import { boxOfElement, build, INK, type Mark, marksOf, OUTLINE, RANK_OWN, safeGroup, strippedCopy } from "./preview_marks";
+import { INK, marksOf, OUTLINE, RANK_OWN } from "./preview_marks";
+import { boxOfElement, build, type Mark, safeGroup, strippedCopy } from "./svg_marks";
 import type { Hole, Scene } from "./scene";
 import { type Trail, TrailMover } from "./trail_mover";
 import { SVG_NAMESPACE } from "./svg_vocabulary";

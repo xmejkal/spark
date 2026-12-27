@@ -10,7 +10,7 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.core import outcomes  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
 from spark.records.record_kind import (Answer, RecordKind, Validation, _cannot, _problem, feature_problems,  # noqa: E402
                                       picture_problems, type_problems)
 

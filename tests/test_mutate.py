@@ -520,14 +520,14 @@ class RetargetTest(unittest.TestCase):
 
 
 def tiny_package(root):
-    """Under `scripts/spark/core/`: `sibling.py` and `leaf.py`, which reads `sibling` from its package, as every module of the core does."""
-    core = root / "scripts" / "spark" / "core"
+    """Under `scripts/platform_base/core/`: `sibling.py` and `leaf.py`, which reads `sibling` from its package, as every module of the core does."""
+    core = root / "scripts" / "platform_base" / "core"
     core.mkdir(parents=True)
-    for folder in (root / "scripts" / "spark", core):
+    for folder in (root / "scripts" / "platform_base", core):
         (folder / "__init__.py").write_text('"""A package."""\n')
     (core / "sibling.py").write_text("ONE = 1\n")
-    (core / "leaf.py").write_text("from spark.core import sibling\n\n\ndef one():\n    return sibling.ONE\n")
-    write_test(root, "test_leaf.py", "sys.path.insert(0, %r)" % str(root / "scripts"), "from spark.core import leaf",
+    (core / "leaf.py").write_text("from platform_base.core import sibling\n\n\ndef one():\n    return sibling.ONE\n")
+    write_test(root, "test_leaf.py", "sys.path.insert(0, %r)" % str(root / "scripts"), "from platform_base.core import leaf",
                "class T(unittest.TestCase):", "    def test_one(self): self.assertEqual(leaf.one(), 1)")
 
 
@@ -536,21 +536,21 @@ class APackageModuleTest(unittest.TestCase):
 
     def test_a_package_module_s_near_tests_are_the_ones_that_import_its_dotted_name(self):
         root = tiny_project()
-        (root / "scripts" / "spark" / "core").mkdir(parents=True)
-        for folder in (root / "scripts" / "spark", root / "scripts" / "spark" / "core"):
+        (root / "scripts" / "platform_base" / "core").mkdir(parents=True)
+        for folder in (root / "scripts" / "platform_base", root / "scripts" / "platform_base" / "core"):
             (folder / "__init__.py").write_text("")
-        for name, line in (("test_from_package.py", "from spark.core import outcomes"),
-                           ("test_dotted.py", "import spark.core.outcomes"),
-                           ("test_from_module.py", "from spark.core.outcomes import ONE"),
-                           ("test_among_names.py", "from spark.core import other, outcomes as o"),
+        for name, line in (("test_from_package.py", "from platform_base.core import outcomes"),
+                           ("test_dotted.py", "import platform_base.core.outcomes"),
+                           ("test_from_module.py", "from platform_base.core.outcomes import ONE"),
+                           ("test_among_names.py", "from platform_base.core import other, outcomes as o"),
                            ("test_flat.py", "import outcomes"),
-                           ("test_look_alike.py", "from spark.core import outcomes_extra\nimport spark.core.outcomes_extra"),
+                           ("test_look_alike.py", "from platform_base.core import outcomes_extra\nimport platform_base.core.outcomes_extra"),
                            ("test_other_package.py", "from spark.edge import outcomes")):
             write_test(root, name, line)
-        self.assertEqual(mutate.near_tests(root, "tests", "scripts/spark/core/outcomes.py"),
+        self.assertEqual(mutate.near_tests(root, "tests", "scripts/platform_base/core/outcomes.py"),
                          ["test_among_names", "test_dotted", "test_from_module", "test_from_package"])
         self.assertEqual(mutate.near_tests(root, "tests", "scripts/outcomes.py"), ["test_flat"])
-        self.assertEqual(mutate.near_tests(root, "tests", "scripts/spark/core/__init__.py"),
+        self.assertEqual(mutate.near_tests(root, "tests", "scripts/platform_base/core/__init__.py"),
                          ["test_among_names", "test_dotted", "test_from_module", "test_from_package", "test_look_alike"])
 
     def test_a_script_in_a_folder_without_an_init_is_near_the_tests_that_import_its_stem(self):
@@ -577,10 +577,10 @@ class APackageModuleTest(unittest.TestCase):
     def test_a_package_module_s_import_is_checked_by_its_dotted_name(self):
         root = tiny_project()
         tiny_package(root)
-        self.assertEqual([mutate._import_error(root, file) for file in ("scripts/spark/core/leaf.py", "scripts/spark/__init__.py")],
+        self.assertEqual([mutate._import_error(root, file) for file in ("scripts/platform_base/core/leaf.py", "scripts/platform_base/__init__.py")],
                          [None, None])
-        broken = {"file": "scripts/spark/core/leaf.py", "name": "the package has no such module",
-                  "find": "from spark.core import sibling", "replace": "from spark.core import sibling_xyz"}
+        broken = {"file": "scripts/platform_base/core/leaf.py", "name": "the package has no such module",
+                  "find": "from platform_base.core import sibling", "replace": "from platform_base.core import sibling_xyz"}
         results, restored = mutate.run(root, "tests", [broken])
         self.assertEqual((results[0]["status"], restored), (mutate.REFUSED, True))
         self.assertIn("does not import", results[0]["detail"])

@@ -10,9 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@tscircuit/circuit-json-util": "0.0.116",
     "@wokwi/diagram-lint": "0.1.1",
-    "circuit-json": "0.0.500",
     "circuit-json-to-connectivity-map": "0.0.31"
   },
   "devDependencies": {

@@ -19,10 +19,10 @@ import json
 from collections.abc import Mapping
 from pathlib import Path
 
-from spark.core.errors import SparkError
-from spark.core.outcomes import PROBLEMS
-from spark.core.result import Finding
-from spark.core.text_guards import flat_line, printable
+from platform_base.core.errors import SparkError
+from platform_base.core.outcomes import PROBLEMS
+from platform_base.core.result import Finding
+from platform_base.core.text_guards import flat_line, printable
 from spark.layout.footprint import TURNS
 from spark.layout.layout_codes import (EDIT_NOT_KEPT_MESSAGE, ON_PAGE, JOIN_NOT_IN_PLAN, LAST_WORDS, REDO_LAST_WORDS, join_subject, HOLE_UNKNOWN, LAYOUT_RECORD_KEY_UNKNOWN,
                                        LAYOUT_RECORD_NEWER, LAYOUT_RECORD_UNREADABLE, PART_NOT_IN_PLAN, PIN_UNKNOWN, label_words)

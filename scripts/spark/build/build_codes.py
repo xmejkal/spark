@@ -2,10 +2,10 @@
 The reasons a build stops or an init cannot finish, each a Code with its meaning and its fix (P701, W6-U2, P935):
 check_spine.py and init_project.py.
 
-A leaf: it imports nothing of spark but `spark.core.codes`. Each refusal names its code, so an agent decides on the code
+A leaf: it imports nothing of spark but `platform_base.core.codes`. Each refusal names its code, so an agent decides on the code
 and never on the English sentence (no magic strings, P260). Each stage of the build that does not end ok carries its `code`
 (a `StageEnding` of stages.BUILD_STAGES), a skip too (P936), the design's own when a design error stopped it
-(design_codes); init's library returns a `Refusal` (`spark.core.result`), which `project_init.InitProject` answers as
+(design_codes); init's library returns a `Refusal` (`platform_base.core.result`), which `project_init.InitProject` answers as
 one Finding (P1419). check_spine.py --json writes a stage's code in its
 entry of `stages` (P936), and the breadboard sheet's `not written` entry's in `kept`. A `Finding.of` takes the fix from
 its code.
@@ -17,7 +17,7 @@ leaf's fix too (a test pins each pair); NO_PROJECT_FOLDER, TOOL_MISSING, FILE_RE
 build's own fix, because the build's step says more (row 12 of docs/observations/rows/p935-build.md).
 """
 
-from spark.core.codes import Code
+from platform_base.core.codes import Code
 
 # --- MVP ---
 #: BuildService: the requirements and the parts.

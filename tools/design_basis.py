@@ -58,9 +58,9 @@ def spark_modules():
     """The spark modules this page reads, imported when it runs, so a test that swaps a list in a module is seen."""
     if str(ROOT / "scripts") not in sys.path:
         sys.path.insert(0, str(ROOT / "scripts"))
-    names = ("flow.flow_codes", "flow.phase_readers", "flow.run_request", "flow.offer_steps", "operation_catalogue",
-             "core.describe_operations", "flow.page_words", "flow.flow_reading")
-    return [importlib.import_module("spark." + name) for name in names]
+    names = ("spark.flow.flow_codes", "spark.flow.phase_readers", "spark.flow.run_request", "spark.flow.offer_steps",
+             "spark.operation_catalogue", "platform_base.core.describe_operations", "spark.flow.page_words", "spark.flow.flow_reading")
+    return [importlib.import_module(name) for name in names]
 
 
 def slug(name):

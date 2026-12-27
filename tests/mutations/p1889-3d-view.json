@@ -32,8 +32,8 @@
  {
   "file": "screens/build_app.ts",
   "name": "P1889: the bundle is not minified (test_screens_contract: a rebuild gives the committed bytes)",
-  "find": "target: \"browser\", minify: true });",
-  "replace": "target: \"browser\" });"
+  "find": "target: \"browser\", minify: true, metafile: true });",
+  "replace": "target: \"browser\", metafile: true });"
  },
  {
   "file": "tools/check_commit.py",

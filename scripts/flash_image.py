@@ -16,10 +16,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from spark.core.cli import run_cli  # noqa: E402
+from platform_base.core.cli import run_cli  # noqa: E402
 
 from spark.records.spark_app import HelpText  # noqa: E402
-from spark.core.outcomes import EXIT_OK, EXIT_COULD_NOT_RUN  # noqa: E402,F401  (the exit names the tests read)
+from platform_base.core.outcomes import EXIT_OK, EXIT_COULD_NOT_RUN  # noqa: E402,F401  (the exit names the tests read)
 from spark.firmware.make_flash_image import MakeFlashImage  # noqa: E402
 from spark.records.tool_finder import build_tool_outside_world  # noqa: E402
 

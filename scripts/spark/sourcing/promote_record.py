@@ -4,8 +4,8 @@ Operation on the core (P726 PR 2). It was `part_handlers._op_promote`; `part_fac
 target and copies nothing.
 """
 
-from spark.core import codes
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
+from platform_base.core import codes
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
 from spark.records.answer_operation import ANSWER_ARGUMENTS, BAD_ARGUMENT_FIX
 from spark.records.record_kind import Answer, _cannot
 from spark.sourcing.part_facts import promote

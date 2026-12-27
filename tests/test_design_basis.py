@@ -17,7 +17,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import design_basis  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
-from spark.core import describe_operations  # noqa: E402
+from platform_base.core import describe_operations  # noqa: E402
 from spark.flow import flow_codes, flow_page, run_request  # noqa: E402
 
 STALE = "docs/guide/design-basis.json and .md are stale: run python3 tools/design_basis.py --write"

@@ -381,7 +381,7 @@ class TheCheckStatesHaveWordsTest(unittest.TestCase):
     """P1691: each `state` that check-firmware can answer without counts has a `data-check-state-*` word in the shell, for the page's blocks."""
 
     def test_each_state_of_firmware_check_has_a_word(self):
-        from spark.core import outcomes
+        from platform_base.core import outcomes
         html = (ROOT / "screens" / "shells" / "app.html").read_text()
         for state in (outcomes.NONE_RECORDED, outcomes.NOT_CHECKED):
             with self.subTest(state=state):
@@ -394,7 +394,7 @@ class TheStatusWordIsTheCoresTest(unittest.TestCase):
     """P1758: the outcome line says `could not run` in words, never the code word; the shell's word is the core's `guide.word_of`."""
 
     def test_the_shells_word_of_could_not_run_is_the_guides(self):
-        from spark.core import outcomes
+        from platform_base.core import outcomes
         from spark.flow import guide
         html = (ROOT / "screens" / "shells" / "app.html").read_text()
         found = __import__("re").search(r'data-status-could-not-run="([^"]*)"', html)

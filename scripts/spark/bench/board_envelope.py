@@ -16,10 +16,10 @@ from spark.bench import download_mode
 from spark.records import board_records
 from spark.records.spark_app import TABLE
 from spark.bench.deploy_stages import DeployPhase, stage_rows
-from spark.core import codes, outcomes
-from spark.core.follow_up import step_line
-from spark.core.result import Finding, Headline, NextStep, OperationResult
-from spark.core.text_guards import printable
+from platform_base.core import codes, outcomes
+from platform_base.core.follow_up import step_line
+from platform_base.core.result import Finding, Headline, NextStep, OperationResult
+from platform_base.core.text_guards import printable
 from spark.bench import ready_probe
 from spark.records import store
 from spark.bench.deploy_gate import NEXT_LOOK, NEXT_DEPLOY

@@ -48,7 +48,7 @@
   "replace": "PIN_NOT_IN_WOKWI_PART_ENDING = StageEnding(build_codes.PIN_NOT_IN_WOKWI_PART, COULD_NOT_RUN, \"%s\")"
  },
  {
-  "file": "scripts/spark/build/build_board.py",
+  "file": "scripts/spark/flow/build_board.py",
   "name": "P999: every_part_skipped's closing line says its code's meaning, not its own line (test_check_spine.AnAllSkippedSimulationKeepsTheBuildTest keep-their-words test)",
   "find": "    meaning = None if skipped[0] == build_codes.EVERY_PART_SKIPPED else build_codes.CODES.get(skipped[0])",
   "replace": "    meaning = build_codes.CODES.get(skipped[0])"
@@ -72,7 +72,7 @@
   "replace": " or "
  },
  {
-  "file": "scripts/spark/build/build_board.py",
+  "file": "scripts/spark/flow/build_board.py",
   "name": "P999: the closing line of a pin the Wokwi part lacks opens with the pass phrase again (test_check_spine.AnAllSkippedSimulationKeepsTheBuildTest not-simulated-first test)",
   "find": "MEANING_FIRST = (build_codes.PIN_NOT_IN_WOKWI_PART,)",
   "replace": "MEANING_FIRST = ()"

@@ -8,11 +8,11 @@ is `loader` (the design) and `pin_assigner` (the pins, and why it spends the sca
 
 from pathlib import Path
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument, Operation
-from spark.core.outcomes import COULD_NOT_RUN
-from spark.core.replies import TextFileWriter
-from spark.core.renderers import JsonDocument, JsonEnvelope
-from spark.core.result import Finding, OperationResult
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument, Operation
+from platform_base.core.outcomes import COULD_NOT_RUN
+from platform_base.core.replies import TextFileWriter
+from platform_base.core.renderers import JsonDocument, JsonEnvelope
+from platform_base.core.result import Finding, OperationResult
 from spark.design import design_codes, loader
 from spark.design.pin_assigner import ImpossibleError, assign
 from spark.design.pin_map_writer import pin_module_of_design

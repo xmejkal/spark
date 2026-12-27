@@ -28,7 +28,7 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.core.outcomes import EXIT_PROBLEMS  # noqa: E402
+from platform_base.core.outcomes import EXIT_PROBLEMS  # noqa: E402
 from spark.design import pin_assigner  # noqa: E402
 from spark.design import copper  # noqa: E402
 from spark.design import loader  # noqa: E402

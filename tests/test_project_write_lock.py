@@ -24,14 +24,14 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 
 import breadboard  # noqa: E402
-from spark.core.cli import DEFAULT_RUN, run_operation  # noqa: E402
-from spark.core.codes import WRITE_RUNNING  # noqa: E402
-from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Operation  # noqa: E402
-from spark.core.result import OperationResult  # noqa: E402
+from platform_base.core.cli import DEFAULT_RUN, run_operation  # noqa: E402
+from platform_base.core.codes import WRITE_RUNNING  # noqa: E402
+from platform_base.core.operation import COMMON_ARGUMENTS, READS, WRITES, Operation  # noqa: E402
+from platform_base.core.result import OperationResult  # noqa: E402
 from spark.flow.now_follow_up import FlowFollowUp  # noqa: E402
 
 GOLDEN = ROOT / "tests" / "data" / "breadboard" / "button-light-xiao"
-HOLDER = ("import sys; from spark.core.project_lock import ProjectWriteLock as L; l = L(sys.argv[1]); assert l.take(); "
+HOLDER = ("import sys; from platform_base.core.project_lock import ProjectWriteLock as L; l = L(sys.argv[1]); assert l.take(); "
           "print('held', flush=True); sys.stdin.read()")
 
 

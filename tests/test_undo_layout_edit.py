@@ -332,7 +332,7 @@ class TheSeenGuardTest(unittest.TestCase):
 
     def test_a_board_with_a_finding_gives_no_fingerprint_on_a_write_or_a_dry_run(self):
         from spark.breadboard.breadboard_kind import BreadboardSurfaceKind
-        from spark.core.result import Finding
+        from platform_base.core.result import Finding
 
         class FindingKind(BreadboardSurfaceKind):
             def findings(self, plan):
@@ -346,7 +346,7 @@ class TheSeenGuardTest(unittest.TestCase):
 
     def test_a_dry_run_gives_a_fingerprint_when_the_plan_before_has_a_finding_and_the_plan_after_has_none(self):
         from spark.breadboard.breadboard_kind import BreadboardSurfaceKind
-        from spark.core.result import Finding
+        from platform_base.core.result import Finding
 
         class BeforeOnly(BreadboardSurfaceKind):
             after = None  # the first plan asked is the plan after (why_not_standing asks it); any other plan is the plan before
@@ -434,7 +434,7 @@ class TheUndrawnJumperIsSaidTest(unittest.TestCase):
 
     def test_a_step_to_a_plan_with_no_problem_keeps_the_plain_tell_though_the_plan_before_has_one(self):
         from spark.breadboard.breadboard_kind import BreadboardSurfaceKind
-        from spark.core.result import Finding
+        from platform_base.core.result import Finding
 
         class BeforeOnly(BreadboardSurfaceKind):
             after = None  # the first plan asked is the plan after (why_not_standing asks it); any other plan is the plan before

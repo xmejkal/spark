@@ -7,7 +7,7 @@ It downloads first, outside the store's lock (`before_lock`, P1817), then keeps 
 
 import json
 
-from spark.core.operation import COMMON_ARGUMENTS, FETCHES, JSON_DEST, READS, WRITES, Argument
+from platform_base.core.operation import COMMON_ARGUMENTS, FETCHES, JSON_DEST, READS, WRITES, Argument
 from spark.records import records_codes
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.records.record_kind import Answer, _problem

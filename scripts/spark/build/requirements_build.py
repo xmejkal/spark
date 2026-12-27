@@ -17,8 +17,8 @@ from spark.build.board_engine import modules_for, timed_out_sentence  # noqa: F4
 from spark.build.build_service import BuildInputs, BuildService, vouches_for_a_build
 from spark.build.kept_files import design_handed_to
 from spark.build.stages import BUILD, CHECK_SPINE, CHECK_SPINE_CRASHED_ENDING, REQUIREMENTS, TIMED_OUT_ENDING
-from spark.core.events import Event, Reporter
-from spark.core.outcomes import NOT_CHECKED
+from platform_base.core.events import Event, Reporter
+from platform_base.core.outcomes import NOT_CHECKED
 from spark.design import loader
 from spark.firmware import sim_project
 from spark.records import store

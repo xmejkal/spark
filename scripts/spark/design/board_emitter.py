@@ -30,8 +30,8 @@ from spark.design import loader
 from spark.design import design_codes
 from spark.design import footprint_emitter
 
-from spark.core.outcomes import COULD_NOT_RUN
-from spark.core.result import Refusal
+from platform_base.core.outcomes import COULD_NOT_RUN
+from platform_base.core.result import Refusal
 from spark.design.board_components import (duplicate_component_names, parts_without_a_footprint,
                                            parts_without_a_pinout, parts_without_an_outline, place)
 from spark.design.board_sections import emit

@@ -22,10 +22,10 @@ from fakes import FakeReporter, FakeToolFinder, patch_environ  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.core.cli import run_cli, run_operation  # noqa: E402
+from platform_base.core.cli import run_cli, run_operation  # noqa: E402
 from spark.records.spark_app import HelpText  # noqa: E402
-from spark.core.errors import SparkError  # noqa: E402
-from spark.core.outside import build_outside_world  # noqa: E402
+from platform_base.core.errors import SparkError  # noqa: E402
+from platform_base.core.outside import build_outside_world  # noqa: E402
 from spark.firmware import sim_project  # noqa: E402
 from spark.firmware.firmware_scenario import RunScenario  # noqa: E402
 from spark.firmware.scenario_run import paid_run_step  # noqa: E402

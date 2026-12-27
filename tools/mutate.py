@@ -50,7 +50,7 @@ A COPY (--copy) holds what a commit could hold: the files git ignores stay out, 
 untracked file git does not ignore goes in (P807). It is deleted after the run, so the run does not run the whole suite
 again to prove the files restored: that check cost 207 s on 2026-10-28 (P424), and a copy has nothing to restore. `--retarget OLD NEW` edits the text of the
 tables and moves no other row; run `--anchors` after it. It exits 2 when no row names OLD, and runs alone. Both `near_tests` and the import check name a module under
-`scripts/` by its dotted name when every folder on the way has an `__init__.py`, so a package module (`spark.core.outcomes`)
+`scripts/` by its dotted name when every folder on the way has an `__init__.py`, so a package module (`platform_base.core.outcomes`)
 meets the tests that import it; `scripts/spark/firmware/stand_in/machine.py` stays `machine`. Rows do not run
 in parallel: `--jobs 4` saved 24 s on 8 rows (rows file of P440), under the minute that would pay for the flag.
 
@@ -161,7 +161,7 @@ from suite_lines import RED_LINE  # noqa: E402  (P797) stdlib only: shared with 
 sys.path.append(str(SCRIPTS.parent / "tests"))  # after the rest, as check_commit does: only suite_runs is wanted
 from suite_runs import GATE_TREE  # noqa: E402  (P797) the gate's archive marker, never passed to a mutation run
 
-from spark.core.outcomes import EXIT_OK, EXIT_COULD_NOT_RUN, EXIT_PROBLEMS as EXIT_ESCAPED, COULD_NOT_RUN, OK  # noqa: E402
+from platform_base.core.outcomes import EXIT_OK, EXIT_COULD_NOT_RUN, EXIT_PROBLEMS as EXIT_ESCAPED, COULD_NOT_RUN, OK  # noqa: E402
 
 CAUGHT, ESCAPED, REFUSED = "caught", "escaped", "refused"
 #: The names of the three kinds of folder a run makes in the temp folder; the sweep at the next start removes old ones (P435).
@@ -258,7 +258,7 @@ def suite_is_green(root, tests, only=(), failfast=False):
 def import_spec(root, file):
     """
     Where to import the module at `file` from and by what name, as (folder for sys.path, dotted name) (P440). A path under
-    `scripts/` is imported by its path below it (`scripts/spark/core/outcomes.py` is `spark.core.outcomes`, an `__init__.py`
+    `scripts/` is imported by its path below it (`scripts/platform_base/core/outcomes.py` is `platform_base.core.outcomes`, an `__init__.py`
     is its package) only when every folder between `scripts/` and the file has an `__init__.py`. Any other path, such as
     `scripts/spark/firmware/stand_in/machine.py`, is imported by its stem from its own folder.
     """
@@ -279,8 +279,8 @@ def near_tests(root, tests, mutated_file):
     costs a second, not the whole suite — and only what they miss goes to the whole suite, so an escape is
     never reported on their word. Empty: the whole suite decides alone.
 
-    A module in a package is imported by its dotted name (P440): `import spark.core.outcomes`, `from spark.core.outcomes
-    import X` and `from spark.core import outcomes` all name it.
+    A module in a package is imported by its dotted name (P440): `import platform_base.core.outcomes`, `from platform_base.core.outcomes
+    import X` and `from platform_base.core import outcomes` all name it.
     """
     target = Path(mutated_file)
     if target.suffix != ".py":

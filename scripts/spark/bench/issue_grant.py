@@ -22,14 +22,14 @@ from spark.bench.firmware_platform import MicroPythonPlatform
 from spark.bench.image_evidence import NO_SIMULATION_FLAG
 from spark.bench import bench_privacy
 from spark.bench.stops import stop_result
-from spark.core import outcomes
-from spark.core.errors import SparkError
-from spark.core.renderers import FlatJsonLine
-from spark.core.events import Event
-from spark.core.operation import ASKS, BOARD, COMMON_ARGUMENTS, READS, RUNS, Argument, Operation
-from spark.core.privacy import PastedLine
-from spark.core.result import Finding, OperationResult
-from spark.core.text_guards import flat_line, guard_lines, guard_sentence, printable
+from platform_base.core import outcomes
+from platform_base.core.errors import SparkError
+from platform_base.core.renderers import FlatJsonLine
+from platform_base.core.events import Event
+from platform_base.core.operation import ASKS, BOARD, COMMON_ARGUMENTS, READS, RUNS, Argument, Operation
+from platform_base.core.privacy import PastedLine
+from platform_base.core.result import Finding, OperationResult
+from platform_base.core.text_guards import flat_line, guard_lines, guard_sentence, printable
 
 # --- MVP ---
 #: The lines of a refusal name the script that printed them before the core, so they read the same from every frontend.

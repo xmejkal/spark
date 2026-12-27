@@ -16,8 +16,8 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.core.codes import Code  # noqa: E402
-from spark.core.disjoint_sets import DisjointSets  # noqa: E402
+from platform_base.core.codes import Code  # noqa: E402
+from platform_base.core.disjoint_sets import DisjointSets  # noqa: E402
 from spark.layout.connected import ConnectedGroups, DifferenceResult  # noqa: E402
 from spark.layout.joins import KINDS, Join  # noqa: E402
 from spark.layout.layout_codes import (ADD_CODES, CHANGED_CODES, CODES, EDIT_CODES, HISTORY_CODES, JOIN_EDIT_CODES, JOINED_TO_OTHER, JOINED_TO_UNUSED, NOT_JOINED,  # noqa: E402
@@ -50,10 +50,10 @@ class TheDisjointSetsTest(unittest.TestCase):
         self.assertNotIn("('perfboard-2', '12t')", sets)
         self.assertNotIn(("breadboard", "12t"), sets)
 
-    def test_the_one_union_find_in_scripts_spark_is_here(self):
-        found = sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / "scripts" / "spark").rglob("*.py")
+    def test_the_one_union_find_in_scripts_is_here(self):
+        found = sorted(path.relative_to(ROOT).as_posix() for path in (ROOT / "scripts").rglob("*.py")
                        if re.search(r"parent\[", path.read_text()))
-        self.assertEqual(found, ["scripts/spark/core/disjoint_sets.py"])
+        self.assertEqual(found, ["scripts/platform_base/core/disjoint_sets.py"])
 
 
 class TheConnectedGroupsTest(unittest.TestCase):

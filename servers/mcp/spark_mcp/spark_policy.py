@@ -15,22 +15,22 @@ from pathlib import Path
 from typing import Optional
 
 from spark.bench.deploy_gate import RelayedConsentStrategy
-from spark.core.replies import PAGE_YES_ONLY_FIX, REPLIES_PLACEHOLDER, OneQuestionReplyStrategy
+from platform_base.core.replies import PAGE_YES_ONLY_FIX, REPLIES_PLACEHOLDER, OneQuestionReplyStrategy
 from spark import operation_catalogue
-from spark.core import cli, codes, outcomes
-from spark.core.catalogue_runner import RunPolicy
-from spark.core.operation import PROJECT_DEST, resolves_inside, takes_many
-from spark.core.stage_progress import progress_rows
-from spark.core.host_words import on_page
+from platform_base.core import cli, codes, outcomes
+from platform_base.core.catalogue_runner import RunPolicy
+from platform_base.core.operation import PROJECT_DEST, resolves_inside, takes_many
+from platform_base.core.stage_progress import progress_rows
+from platform_base.core.host_words import on_page
 from spark.flow.list_projects import existing_projects, named_values
 from spark.flow.page_words import label_of
-from spark.core.privacy import PROJECT_PLACEHOLDER, STORE_PLACEHOLDER, forms_of, is_open_placeholder
-from spark.core.renderers import copy_line, shell_word
-from spark.core.result import Finding, NextStep
+from platform_base.core.privacy import PROJECT_PLACEHOLDER, STORE_PLACEHOLDER, forms_of, is_open_placeholder
+from platform_base.core.renderers import copy_line, shell_word
+from platform_base.core.result import Finding, NextStep
 from spark.records import board_records, project_view, store
 from spark.records.spark_app import TABLE
 
-from spark_mcp import policy as platform_policy
+from platform_base.server import policy as platform_policy
 
 #: The `--web` page's call key, the platform's (swap 59): the key of the question that the person pressed Yes to (P1727), or the
 #: pressed tool's own name, which `spark_calls.result_of` takes as the press itself (swap 58).

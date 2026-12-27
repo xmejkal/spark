@@ -14,7 +14,7 @@
  {
   "file": "screens/src/picker.ts",
   "name": "P1460: leaving the picture keeps the hover line (picker.test)",
-  "find": "    hooks.hovered?.(null);\n",
+  "find": "svg.addEventListener(\"pointerleave\", () => hover(null, \"mouse\"));",
   "replace": ""
  },
  {

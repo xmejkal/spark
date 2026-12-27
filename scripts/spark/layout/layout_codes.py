@@ -3,7 +3,7 @@ every reader can use it."""
 
 import re
 
-from spark.core.codes import Code
+from platform_base.core.codes import Code
 
 PLANNER_FAULT = "planner_fault"
 

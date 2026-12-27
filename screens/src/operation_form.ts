@@ -9,16 +9,17 @@ export type Prop = {
   const?: unknown;
   default?: unknown;
   items?: Prop;
+  contentMediaType?: string; // a whole text (`About(long=True)`), not one line
   prefixItems?: Prop[];
   metavar?: string | string[];
 };
 export type InputSchema = { properties?: Record<string, Prop>; required?: string[] };
 
-// select: an enum; checkbox: a boolean; number: an integer; lines: a list of strings, one per line; json: an object, a list of
+// select: an enum; checkbox: a boolean; number: an integer; long: a whole text, sent as the person wrote it; lines: a list of strings, one per line; json: an object, a list of
 // several kinds or `prefixItems` (`wrap`: the one item of a list, so the text is the item and the list is built here). `item` names what a
 // list's line holds, by its schema alone, the same rule for every list: a string item's `metavar` (such as ID=VALUE); a payload item
 // (an object or a list) is JSON, never its CLI metavar FILE, and gets null (the screen says JSON).
-export type FieldKind = "text" | "number" | "checkbox" | "select" | "lines" | "json";
+export type FieldKind = "text" | "long" | "number" | "checkbox" | "select" | "lines" | "json";
 export interface Field {
   name: string;
   label: string;
@@ -47,7 +48,7 @@ function kindOf(prop: Prop): { kind: FieldKind; wrap: boolean } {
   if (types.length === 1 && (types[0] === "integer" || types[0] === "number")) return { kind: "number", wrap: false };
   if (types.length === 1 && types[0] === "array" && prop.prefixItems) return { kind: "json", wrap: prop.prefixItems.length === 1 };
   if (types.length === 1 && types[0] === "array" && typesOf(prop.items ?? {}).join() === "string") return { kind: "lines", wrap: false };
-  if (types.length === 1 && types[0] === "string") return { kind: "text", wrap: false };
+  if (types.length === 1 && types[0] === "string") return { kind: prop.contentMediaType === "text/plain" ? "long" : "text", wrap: false };
   return { kind: "json", wrap: false };
 }
 
@@ -74,7 +75,8 @@ export function valuesOf(schema: InputSchema, raw: Record<string, string | boole
     }
     const text = typeof given === "string" ? given.trim() : "";
     if (text === "") continue;
-    if (field.kind === "number") values[field.name] = Number.isFinite(Number(text)) ? Number(text) : text; // not a number: Python refuses it
+    if (field.kind === "long") values[field.name] = given;
+    else if (field.kind === "number") values[field.name] = Number.isFinite(Number(text)) ? Number(text) : text; // not a number: Python refuses it
     else if (field.kind === "lines") values[field.name] = text.split("\n").map((line) => line.trim()).filter((line) => line !== "");
     else if (field.kind === "json") {
       let parsed: unknown;

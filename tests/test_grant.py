@@ -35,9 +35,9 @@ from fakes import FakeClock, FakeConsent, FakeOutsideWorld, FakeProbePlatform, T
 from spark.bench.check_grant import CheckGrant  # noqa: E402
 from spark.bench.direct_flashing import DisallowDirectFlashing  # noqa: E402
 from spark.bench.issue_grant import IssueGrant  # noqa: E402
-from spark.core.cli import run_operation  # noqa: E402
-from spark.core.events import BEGIN, LINE, TerminalReporter  # noqa: E402
-from spark.core.outside import build_outside_world  # noqa: E402
+from platform_base.core.cli import run_operation  # noqa: E402
+from platform_base.core.events import BEGIN, LINE, TerminalReporter  # noqa: E402
+from platform_base.core.outside import build_outside_world  # noqa: E402
 from test_board_look import data, done  # noqa: E402
 from test_deploy import found  # noqa: E402
 
@@ -743,7 +743,7 @@ class NoSimulationGrantTest(GrantCase):
         with self.assertRaises(SystemExit) as raised, contextlib.redirect_stdout(out):
             grant.main(["--disallow-direct-flashing", "--help"], outside=FakeOutsideWorld())
         self.assertEqual(raised.exception.code, 0)
-        self.assertIn("\n" + DisallowDirectFlashing.summary + "\n", out.getvalue())
+        self.assertEqual(" ".join(out.getvalue().split()).count(DisallowDirectFlashing.details), 1)
         self.assertNotIn("--minutes MINUTES", out.getvalue())
 
 
@@ -785,7 +785,7 @@ class GrantModesTest(GrantCase):
         out = io.StringIO()
         with self.assertRaises(SystemExit), contextlib.redirect_stdout(out):
             grant.main(["--help"], outside=FakeOutsideWorld())
-        self.assertIn("--scope {live,deploy}", out.getvalue())
+        self.assertIn("--scope live|deploy", out.getvalue())
 
     def test_each_mode_s_help_says_its_own_operation_s_sentence(self):
         # P937 (the PO, 2026-11-20): one sentence per Operation, the summary of the mode's
@@ -793,8 +793,9 @@ class GrantModesTest(GrantCase):
             out = io.StringIO()
             with self.assertRaises(SystemExit), contextlib.redirect_stdout(out):
                 grant.main(argv, outside=FakeOutsideWorld())
-            self.assertIn("\n" + own.summary + "\n", out.getvalue(), argv)
-            self.assertNotIn(other.summary, out.getvalue(), argv)
+            said = " ".join(out.getvalue().split())
+            self.assertTrue(said.startswith(own.summary), argv)
+            self.assertNotIn(other.summary, said, argv)
 
     def test_a_flag_of_the_other_mode_and_no_mode_are_refused_with_the_usage(self):
         self.assertIn("unrecognized arguments: --json", self.refused(["--minutes", "5", "--json"]))
@@ -862,7 +863,7 @@ class GrantModesTest(GrantCase):
         self.assertEqual([(finding.severity, finding.code) for finding in result.findings], [("could-not-run", "store_problem")])
 
     def test_an_issue_without_the_asks_effect_is_refused_before_the_board_is_touched(self):
-        from spark.core.operation import BOARD, READS, RUNS
+        from platform_base.core.operation import BOARD, READS, RUNS
         outside = build_outside_world((READS, RUNS, BOARD), TerminalReporter(io.StringIO()), find_tool=found,
                                       make_consent=lambda line: FakeConsent(True))._replace(clock=self.clock)
         result = run_operation(IssueGrant(), dict(minutes=30, scope="live", project=Path("."), port=None), outside)

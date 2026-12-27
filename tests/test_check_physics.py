@@ -34,7 +34,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.checks import build_check, physics_check  # noqa: E402
 from spark.checks import physics_board  # noqa: E402
-from spark.core.outcomes import status_of  # noqa: E402
+from platform_base.core.outcomes import status_of  # noqa: E402
 import check_physics  # noqa: E402
 from spark.checks.physics_operation import CheckPhysics  # noqa: E402
 from spark.design import built_circuit  # noqa: E402

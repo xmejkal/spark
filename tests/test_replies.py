@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.bench.deploy_gate import ConsentStrategy  # noqa: E402
-from spark.core.replies import ASKED_OF, KINDS, page_yes_answers, CHOICE, Question, needs_reply_findings  # noqa: E402
+from platform_base.core.replies import ASKED_OF, KINDS, page_yes_answers, CHOICE, Question, needs_reply_findings  # noqa: E402
 
 class FixedConsent(ConsentStrategy):
     """A consent that says yes, as the page's relayed yes does."""

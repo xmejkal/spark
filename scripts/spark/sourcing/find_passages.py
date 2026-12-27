@@ -5,8 +5,8 @@ that is missing or older is could-not-run, with `index-passages` as the next ste
 searched", never "nothing exists".
 """
 
-from spark.core import codes, outcomes
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
+from platform_base.core import codes, outcomes
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
 from spark.records import store
 from spark.records.answer_operation import ANSWER_ARGUMENTS, BAD_ARGUMENT_FIX
 from spark.records import spark_store

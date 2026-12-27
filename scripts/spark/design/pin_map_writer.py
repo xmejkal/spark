@@ -8,7 +8,7 @@ facts it lacks. `pin_assigner` works out which pin each signal goes on; this wri
 from collections import namedtuple
 from pathlib import Path
 
-from spark.core.text_guards import one_line
+from platform_base.core.text_guards import one_line
 from spark.design import design_codes
 from spark.design import loader
 from spark.design.pin_assigner import ImpossibleError, assign

@@ -4,7 +4,7 @@ Operation on the core (P1415, #2032). `--dry-run` reads every record and says th
 is `parts.py --find-passages`.
 """
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.records import spark_store
 from spark.records.record_kind import Answer, _cannot

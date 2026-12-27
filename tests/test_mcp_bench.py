@@ -28,9 +28,9 @@ from test_mcp_server import GOLDEN, ROOT, ScratchStore, calls, tree_of  # noqa: 
 import golden_bench  # noqa: E402
 from spark import bench, operation_catalogue  # noqa: E402
 from spark.bench import deploy_gate, known_board  # noqa: E402
-from spark.core import outside  # noqa: E402
-from spark.core.events import TerminalReporter  # noqa: E402
-from spark.core.operation import ASKS, resolves_inside  # noqa: E402
+from platform_base.core import outside  # noqa: E402
+from platform_base.core.events import TerminalReporter  # noqa: E402
+from platform_base.core.operation import ASKS, resolves_inside  # noqa: E402
 from spark.records import store  # noqa: E402
 
 WRITE_HINTS = {"readOnlyHint": False, "destructiveHint": True, "openWorldHint": False}

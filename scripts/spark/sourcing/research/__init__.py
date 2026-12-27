@@ -6,9 +6,9 @@ ReplyStrategy from `--replies` and hands the store's `fetch` over, so the Operat
 (`TerminalReplyStrategy`) what the replies file left open; a `--json` run never builds a terminal, so its envelope stays clean.
 """
 
-from spark.core.operation import JSON_DEST
-from spark.core.outside import build_outside_world
-from spark.core.replies import Terminal, reply_strategy_for
+from platform_base.core.operation import JSON_DEST
+from platform_base.core.outside import build_outside_world
+from platform_base.core.replies import Terminal, reply_strategy_for
 from spark.records import store
 
 #: The code of a research run's Events, and the line `research_part.refusal` says.

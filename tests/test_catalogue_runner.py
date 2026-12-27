@@ -20,10 +20,10 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from fakes import FakeReporter  # noqa: E402
 from test_core import Toy, Writing  # noqa: E402
-from spark.core import outcomes  # noqa: E402
-from spark.core.catalogue_runner import CatalogueRunner, EnvelopeResult, RunPolicy  # noqa: E402
-from spark.core.renderers import full_envelope  # noqa: E402
-from spark.core.result import OperationResult  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
+from platform_base.core.catalogue_runner import CatalogueRunner, EnvelopeResult, RunPolicy  # noqa: E402
+from platform_base.core.renderers import full_envelope  # noqa: E402
+from platform_base.core.result import OperationResult  # noqa: E402
 
 #: The keys of the full envelope, which every answer of the runner holds, a refusal too.
 KEYS = sorted(full_envelope(OperationResult(), "t", "o"))
@@ -52,7 +52,7 @@ class TheRefusalsTest(unittest.TestCase):
         return envelope["unchecked"][0]
 
     def test_every_operation_s_own_argument_left_out_is_a_bad_argument_never_a_crash_is_P1822(self):
-        from spark.core.operation import own_argument
+        from platform_base.core.operation import own_argument
         from spark.operation_catalogue import CATALOGUE
         everything = runner(CATALOGUE)
         by_argparse = []

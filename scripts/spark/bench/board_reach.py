@@ -8,7 +8,7 @@ board answered, what it printed, whether the first try failed, and the Cure when
 from collections import namedtuple
 
 from spark.bench.board_console import PORT_BACK_S
-from spark.core.text_guards import flat_line
+from platform_base.core.text_guards import flat_line
 from spark.bench.board_connection import (PORT_NOT_OPENED, RAW_REPL_REFUSED, BoardCodeError, BoardUnreachableError,
                               RetryingBoardConnection)
 

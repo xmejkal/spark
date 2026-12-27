@@ -24,19 +24,19 @@
   "replace": "for stage in stages if stage.status == PROBLEMS]"
  },
  {
-  "file": "scripts/spark/build/build_board.py",
+  "file": "scripts/spark/flow/build_board.py",
   "name": "P804: a crash in the keep step leaves the work folder behind",
   "find": "        finally:\n            if built.workdir is not None:\n",
   "replace": "        except RuntimeError:\n            raise\n        if built.workdir is not None:\n"
  },
  {
-  "file": "scripts/spark/build/build_board.py",
+  "file": "scripts/spark/flow/build_board.py",
   "name": "P804: the verdict's text ends with a second newline",
   "find": "lines=text[:-1].split(\"\\n\")",
   "replace": "lines=text.split(\"\\n\")"
  },
  {
-  "file": "scripts/spark/build/build_board.py",
+  "file": "scripts/spark/flow/build_board.py",
   "name": "P804: the kept entries' lines never reach stderr",
   "find": "diagnostics=[\"  %s\" % entry[\"line\"] for entry in kept or []]",
   "replace": "diagnostics=[]"

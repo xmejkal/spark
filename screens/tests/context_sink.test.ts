@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { FakeContextSink } from "../src/context_sink";
-import { pickLine, readoutLine, tellPick, writeReadout } from "../src/pick_line";
+import { readoutLine, writeReadout } from "../src/pick_line";
+import { pickLine, tellPick } from "../src/picker";
 
 test("the pick's line is the shell's label then Python's words, and empty when nothing is picked", () => {
   expect(pickLine("Picked", "LedRed5mm · A in 18b.f")).toBe("Picked: LedRed5mm · A in 18b.f");

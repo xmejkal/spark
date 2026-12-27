@@ -90,7 +90,7 @@
   "replace": "[]"
  },
  {
-  "file": "scripts/spark/build/build_board.py",
+  "file": "scripts/spark/flow/build_board.py",
   "name": "P1732: the build sends no sentence for the needs left off the board (test_check_spine.TheVerdictSaysWhatIsNotOnTheBoardTest)",
   "find": "\"left_off\": left_off(requirements)}",
   "replace": "\"left_off\": []}"

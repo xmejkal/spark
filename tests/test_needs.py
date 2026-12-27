@@ -30,13 +30,15 @@ from spark.sourcing import drawer  # noqa: E402
 from spark.design import board_components  # noqa: E402
 from spark.design import needs  # noqa: E402
 from spark.design import match_needs  # noqa: E402
-from spark.core.host_words import on_page  # noqa: E402
+from platform_base.core.host_words import on_page  # noqa: E402
 from spark.design import need_requirements  # noqa: E402
 import parts  # noqa: E402
 from spark.records import record_kind  # noqa: E402
 from spark.records import store  # noqa: E402
-from spark.core.cli import run_operation  # noqa: E402
+from platform_base.core.cli import run_operation  # noqa: E402
 from spark.idea.drop_need import DropNeed  # noqa: E402
+from spark.flow import flow_codes  # noqa: E402
+from spark.idea import move_hold  # noqa: E402
 from flat_message import NASTY, assert_flat  # noqa: E402
 
 #: The fix of a drop that was not planned or written, as an agent reads it (P853 pins each fix of the idea area).
@@ -2610,6 +2612,7 @@ class TheMoveHoldTest(unittest.TestCase):
         (self.project / "requirements.json").write_text(json.dumps({"parts": [{"part": "x-soil"}]}))
         said, _ = self.move("chime=speaker")
         self.assertEqual([side["out_of_date"] for side in said["data"]["projects"]], [["requirements", "build", "breadboard"], []])
+        self.assertEqual(move_hold.STALE_PHASES, flow_codes.MAKES_STALE["pick"] + flow_codes.MAKES_STALE["requirements"])
         (self.other / "requirements.json").write_text(json.dumps({"parts": []}))
         said, _ = self.move("chime=speaker")
         self.assertEqual([side["out_of_date"] for side in said["data"]["projects"]], [["requirements", "build", "breadboard"]] * 2)
@@ -3392,7 +3395,7 @@ class TheRequirementsFileTest(unittest.TestCase):
         before = self.digest(project)
         said, code = run(["--requirements", str(project), "--replies", str(replies)])
         self.assertEqual((said["status"], code, said["unchecked"][0]["code"], self.digest(project)), ("could-not-run", 2, "bad_argument", before))
-        self.assertIn("so that spark can mark the reply as used", said["unchecked"][0]["fix"])
+        self.assertIn("so that the app can mark the reply as used", said["unchecked"][0]["fix"])
 
     def test_a_replies_file_that_cannot_be_read_says_how_to_write_one_and_not_the_research_template(self):
         project = self.repicked()

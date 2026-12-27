@@ -3,7 +3,7 @@
 It was `part_handlers._op_list`. It writes nothing.
 """
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
 from spark.records import record_kind, store
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.records.record_kind import Answer, _with_project

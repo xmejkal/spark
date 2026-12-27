@@ -4,9 +4,9 @@ CLI. The board file is `board_emitter`, which says what it is honest about: this
 stderr, as the build does in process (P706).
 """
 
-from spark.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation
-from spark.core.outcomes import COULD_NOT_RUN
-from spark.core.result import Finding, OperationResult
+from platform_base.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation
+from platform_base.core.outcomes import COULD_NOT_RUN
+from platform_base.core.result import Finding, OperationResult
 from spark.design import loader
 from spark.design.board_emitter import BoardEmitter, RefusedInputError
 

@@ -9,7 +9,7 @@ from pathlib import Path
 from spark.records import board_records, records_codes
 from spark.design import design_codes, loader
 from spark.checks import check_codes
-from spark.core.result import Refusal
+from platform_base.core.result import Refusal
 
 #: Each input is read in one of two roots (P319): the FOLDER `--project` names, where the build and the requirements
 #: are, or the PROJECT the build reads, where the records are.

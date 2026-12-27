@@ -10,8 +10,8 @@ is NOW's text of the design checks while no record is current (P1341), or the cu
 
 from spark.checks.check import WHAT_ON_PAGE
 from spark.bench import board_codes
-from spark.core.outcomes import COULD_NOT_RUN, NONE_RECORDED, NOT_CHECKED, OK, PROBLEMS, RECORDED
-from spark.core.zone_time import day_and_time
+from platform_base.core.outcomes import COULD_NOT_RUN, NONE_RECORDED, NOT_CHECKED, OK, PROBLEMS, RECORDED
+from platform_base.core.zone_time import day_and_time
 from spark.firmware.free_path import DESIGN_CHECK, FIRMWARE_CHECK
 from spark.firmware.pin_map_uses import PinMapUses
 from spark.firmware.project_secrets import is_secret_path

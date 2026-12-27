@@ -1,12 +1,12 @@
 [
  {
-  "file": "scripts/spark/base/programs/program_list.py",
+  "file": "scripts/platform_base/programs/program_list.py",
   "name": "a tool that is not installed is a plain ToolError again",
   "find": "raise ProgramMissingError(\"%s\", self.holders.on_path",
   "replace": "raise ProgramError(\"%s\", self.holders.on_path"
  },
  {
-  "file": "scripts/spark/base/programs/program_list.py",
+  "file": "scripts/platform_base/programs/program_list.py",
   "name": "a needs chain loses the inner error's class",
   "find": "raise type(inner)(\"%s needs %s: %s\", tool_name, need, inner, code=inner.code)",
   "replace": "raise ProgramError(\"%s needs %s: %s\", tool_name, need, inner, code=inner.code)"

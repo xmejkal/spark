@@ -23,7 +23,7 @@ from spark.records import tool_finder
 from spark.bench.board_console import KIND_BUSY, KIND_READ, LEAVE_CONSOLE, shows_boot
 from spark.bench.board_look import LookStopError, listed_devices, node_name
 from spark.bench.download_mode import DOWNLOAD_MODE
-from spark.core.text_guards import ValueMessageError, flat_line
+from platform_base.core.text_guards import ValueMessageError, flat_line
 
 #: The next steps, one code each. The sources are in MESSAGE_FOR's comments.
 NEXT_PLUG_IN, NEXT_CLOSE_OTHER, NEXT_PRESS_RESET = "plug_in", "close_other", "press_reset"

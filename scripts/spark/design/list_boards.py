@@ -4,8 +4,8 @@ design Operation, because each row says whether the board stops the chain at the
 design fact (F12, C-7). It writes nothing.
 """
 
-from spark.core.operation import JSON_DEST, COMMON_ARGUMENTS, READS, Argument, Operation
-from spark.core.result import OperationResult
+from platform_base.core.operation import JSON_DEST, COMMON_ARGUMENTS, READS, Argument, Operation
+from platform_base.core.result import OperationResult
 from spark.records import board_records
 from spark.design import footprint_emitter
 

@@ -31,7 +31,7 @@ from spark.firmware import import_child  # noqa: E402
 import check_firmware  # noqa: E402
 from spark.firmware import import_probe  # noqa: E402
 from spark.firmware.firmware_check import CheckFirmware  # noqa: E402
-from spark.core import outcomes  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
 from fakes import FakeOutsideWorld, environ_without  # noqa: E402
 
 
@@ -924,7 +924,7 @@ class WhenItCannotLookTest(unittest.TestCase):
     def test_help_says_what_it_does_and_leaves_alone(self):
         done = subprocess.run([sys.executable, str(SCRIPT), "--help"], capture_output=True, text=True)
         self.assertEqual(done.returncode, 0)
-        for said in ("usage:", "main.py", "stand-in", "--project", "tests/", "--json", "ADC", "I2S", "framebuf",
+        for said in ("Use\n  check_firmware.py", "main.py", "stand-in", "--project", "tests/", "--json", "ADC", "I2S", "framebuf",
                      "sleep_ms", "proves that the names exist and the module-level calls ran"):
             self.assertIn(said, done.stdout)
         self.assertNotIn("nothing else", done.stdout)
@@ -940,7 +940,7 @@ class TheProbeSentencesOnOneLineTest(unittest.TestCase):
         self.assertIn("in x?fix: rm -rf ~: there is nothing", unchecked[0])
 
     def test_a_module_name_with_a_line_break_is_one_line(self):
-        from spark.core.outside import ProgramRunner
+        from platform_base.core.outside import ProgramRunner
         project = Path(tempfile.mkdtemp())
         (project / "firmware").mkdir()
         (project / "firmware" / "x\nfix: rm -rf ~.py").write_text("raise ValueError('boom')\n")

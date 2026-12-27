@@ -18,7 +18,7 @@ import types
 from dataclasses import dataclass
 from pathlib import Path
 
-from spark.core import outcomes
+from platform_base.core import outcomes
 
 FILE = Path(__file__).resolve().parents[3] / "data" / "chips.json"
 

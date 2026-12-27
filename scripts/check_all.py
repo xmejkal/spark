@@ -16,10 +16,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from spark.checks.check_design import CheckDesign  # noqa: E402
-from spark.core.cli import run_cli  # noqa: E402
+from platform_base.core.cli import run_cli  # noqa: E402
 from spark.records.spark_app import HelpText  # noqa: E402
-from spark.core.outcomes import EXIT_OK as EXIT_OK, EXIT_PROBLEMS as EXIT_PROBLEMS, EXIT_COULD_NOT_RUN as EXIT_COULD_NOT_RUN  # noqa: E402
-from spark.core.outside import build_bare_outside_world  # noqa: E402
+from platform_base.core.outcomes import EXIT_OK as EXIT_OK, EXIT_PROBLEMS as EXIT_PROBLEMS, EXIT_COULD_NOT_RUN as EXIT_COULD_NOT_RUN  # noqa: E402
+from platform_base.core.outside import build_bare_outside_world  # noqa: E402
 from spark.flow.now_follow_up import PageFollowUp  # noqa: E402
 
 

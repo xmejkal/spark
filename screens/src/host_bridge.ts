@@ -27,6 +27,7 @@ export interface HostBridge extends ToolBridge, AppBridge, ContextBridge {
   onToolInputPartial?(handler: (args: Record<string, unknown>) => void): void;
   onToolCancelled?(handler: (reason: string) => void): void;
   onTeardown?(handler: () => void): void;
+  onSignedOut?: (says: string) => void; // the person ended the session of this browser, or it ran out
   provideTools?(tools: readonly AppTool[]): void;
   // The chat's theme and styles: only a card has them.
   onHostContext?(handler: (context: unknown) => void): void;

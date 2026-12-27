@@ -4,7 +4,7 @@
 (`datasheets.sources_resolve`), as the handler did, so it declares `fetches` and never calls `outside.fetch`.
 """
 
-from spark.core.operation import COMMON_ARGUMENTS, FETCHES, JSON_DEST, READS, Argument
+from platform_base.core.operation import COMMON_ARGUMENTS, FETCHES, JSON_DEST, READS, Argument
 from spark.records import records_codes
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.records.record_kind import Answer, _problem

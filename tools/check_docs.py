@@ -18,6 +18,7 @@ import tempfile
 from pathlib import Path
 
 from doc_blocks import END  # a page block's end marker, which names no command (P855)
+from measure import copied_files
 
 ROOT = Path(__file__).resolve().parent.parent
 OUTPUT_NOTE = re.compile(r"<!-- output: run \d{4}-\d{2}-\d{2}, spark \d+\.\d+\.\d+ -->$")
@@ -136,8 +137,9 @@ def unlisted(root=ROOT):
 
 # --- MVP ---
 def stale_doc_paths(root=ROOT):
-    """Every `docs/....md` path the code and the commands name that is not a file. A placeholder is not a path."""
-    said = []
+    """Every `docs/....md` path the code and the commands name that is not a file. A placeholder is not a path,
+    and a copy of the platform's names the platform's own pages."""
+    said, copied = [], copied_files(root)
     for folder in CITING_FOLDERS:
         for path in sorted((root / folder).rglob("*")):
             try:
@@ -146,7 +148,7 @@ def stale_doc_paths(root=ROOT):
                 continue
             said += ["%s names %s, which is not there" % (path.relative_to(root), cited)
                      for cited in sorted(set(DOC_PATH.findall(text)))
-                     if not set("<*{") & set(cited) and not (root / cited).is_file()]
+                     if path.relative_to(root).as_posix() not in copied and not set("<*{") & set(cited) and not (root / cited).is_file()]
     return said
 
 

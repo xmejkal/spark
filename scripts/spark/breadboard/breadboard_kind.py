@@ -13,11 +13,11 @@ from spark.breadboard.breadboard_json_scene import BREADBOARD, BreadboardJsonSce
 from spark.breadboard import wire_routing
 from spark.breadboard.breadboard_codes import JOIN_NO_WAY, join_no_way_words
 from spark.breadboard.spacing import BodyBox
-from spark.core.codes import BAD_ARGUMENT
+from platform_base.core.codes import BAD_ARGUMENT
 from spark.design import design_codes
-from spark.core.errors import SparkError
-from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
-from spark.core.result import Finding
+from platform_base.core.errors import SparkError
+from platform_base.core.outcomes import COULD_NOT_RUN, PROBLEMS
+from platform_base.core.result import Finding
 from spark.breadboard import sheet_reading
 from spark.records.next_steps import build_step
 from spark.layout.layout_codes import join_subject

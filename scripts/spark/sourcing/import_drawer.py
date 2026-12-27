@@ -4,7 +4,7 @@
 can tell what shrank. The CLI reads the file and hands the payload in (`Argument.payload`).
 """
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
 from spark.records import store
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.sourcing import drawer

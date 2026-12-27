@@ -24,7 +24,7 @@
   "replace": "says + [flow_codes.SIMULATION_SKIPPED_MESSAGE], offers)"
  },
  {
-  "file": "scripts/spark/build/build_board.py",
+  "file": "scripts/spark/flow/build_board.py",
   "name": "P1207, P999: a skipped code other than every_part_skipped says every part is skipped in the closing line (test_build_service closing-line test, test_check_spine.AnAllSkippedSimulationKeepsTheBuildTest not-simulated-first test); P999's row for the same defect is this one",
   "find": "    meaning = None if skipped[0] == build_codes.EVERY_PART_SKIPPED else build_codes.CODES.get(skipped[0])",
   "replace": "    meaning = None"

@@ -19,17 +19,17 @@ AGENT_FOLDER = ROOT / ".claude" / "agents"
 #: The pages that the structure block sends a reader to.
 LINKED_PAGES = ("scrum/VISION.md", "docs/guide/map.md", "docs/guide/how-it-works.md")
 BUDGET_HEADING = "## The token budget"
-#: The agents whose files the token budget's table links. A new row with a link joins this list on purpose.
-LINKED_AGENTS = ("architect", "builder", "lens", "mutation-tester", "plan-writer", "refuter", "tech-lead")
+#: The agents whose files the token budget's table links. The factory's shared agents have no file here. A new row with a link joins this list on purpose.
+LINKED_AGENTS = ("mutation-tester",)
 
-AREA = re.compile(r"scripts/spark/([a-z_]+)")
+AREA = re.compile(r"(?<=scripts/spark/)[a-z_]+|(?<=scripts/)platform_base")
 MODEL_WORD = re.compile(r"\b(fable|opus|sonnet|haiku)\b")
 AGENT_LINK = re.compile(r"\.claude/agents/([a-z-]+)\.md")
 MODEL_LINE = re.compile(r"^model:\s*(\S+)", re.MULTILINE)
 
 
 def named_areas(text):
-    """The sorted set of the areas that a text names as `scripts/spark/<area>`."""
+    """The sorted set of the areas that a text names as `scripts/spark/<area>`, and `platform_base` for the platform's library."""
     return sorted(set(AREA.findall(text)))
 
 
@@ -48,11 +48,11 @@ def agent_rows(text):
 
 class NamedAreasTest(unittest.TestCase):
     def test_each_area_is_given_once_and_in_order(self):
-        text = "`scripts/spark/core` holds the base, `scripts/spark/bench` the board, and `scripts/spark/core` again."
-        self.assertEqual(named_areas(text), ["bench", "core"])
+        text = "`scripts/platform_base/core` holds the base, `scripts/spark/bench` the board, and `scripts/platform_base/core` again."
+        self.assertEqual(named_areas(text), ["bench", "platform_base"])
 
     def test_a_text_that_lacks_an_area_does_not_equal_the_code(self):
-        self.assertNotEqual(named_areas("only `scripts/spark/core/` is here"), ["bench", "core"])
+        self.assertNotEqual(named_areas("only `scripts/platform_base/core/` is here"), ["bench", "platform_base"])
 
     def test_the_placeholder_is_no_area(self):
         self.assertEqual(named_areas("each area is `scripts/spark/<area>`"), [])

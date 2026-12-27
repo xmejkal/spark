@@ -12,9 +12,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from spark.core.cli import run_cli  # noqa: E402
+from platform_base.core.cli import run_cli  # noqa: E402
 from spark.records.spark_app import HelpText  # noqa: E402
-from spark.core.outside import build_bare_outside_world  # noqa: E402
+from platform_base.core.outside import build_bare_outside_world  # noqa: E402
 from spark.sourcing.show_run_cost import ShowRunCost  # noqa: E402
 
 

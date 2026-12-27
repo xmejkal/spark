@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import golden_bench  # noqa: E402
 from spark.bench import bench_privacy  # noqa: E402
-from spark.core.privacy import Pasted, Privacy  # noqa: E402
+from platform_base.core.privacy import Pasted, Privacy  # noqa: E402
 
 HOME = "/srv/person"
 PROJECT = HOME + "/gadgets/lamp"

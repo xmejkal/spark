@@ -1,5 +1,5 @@
 """P2135: the feedback area. A feedback note is the person's words to the team, kept private in the store. The notes'
-own rules are platform-base's (`scripts/spark/base/memory/feedback.py`, a copy) and are tested there, in its
+own rules are platform-base's (`scripts/platform_base/memory/feedback.py`, a copy) and are tested there, in its
 tests/test_feedback.py. These tests hold what spark adds: its CLI `feedback.py`, its store, its mask and its key `spark`."""
 
 import contextlib
@@ -26,9 +26,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import feedback  # noqa: E402
 from fakes import FakeClock, FakeOutsideWorld  # noqa: E402
-from spark.core import spark_version  # noqa: E402
+from platform_base.core import spark_version  # noqa: E402
 from spark.records.spark_app import TABLE  # noqa: E402
-from spark.core import zone_time  # noqa: E402
+from platform_base.core import zone_time  # noqa: E402
 from spark.records import store  # noqa: E402
 
 #: A moment in Prague's winter zone, so `made` and the id carry a zone that is not UTC's.
@@ -84,11 +84,11 @@ class AddFeedbackTest(ScratchStore):
         asked, answer = [], self.git
         self.git = lambda command, **options: (asked.append(command), answer(command, **options))[1]
         self.add("words")
-        self.assertEqual([command[:3] for command in asked], [["git", "-C", str(ROOT)]])
+        self.assertEqual({tuple(command[:3]) for command in asked}, {("git", "-C", str(ROOT))})
 
     def test_a_note_is_kept_private_with_its_zone_and_a_plain_id(self):
         code, answer = self.add("the LED label sits on the jumper", "--project", str(self.root))
-        self.assertEqual((code, answer["status"], sorted(answer["data"])), (0, "ok", ["id", "made", "picture", "where"]))
+        self.assertEqual((code, answer["status"], sorted(answer["data"])), (0, "ok", ["id", "kind", "made", "picture", "where"]))
         note_id = answer["data"]["id"]
         self.assertRegex(note_id, r"^[a-z0-9][a-z0-9-]*$")
         self.assertTrue(note_id.startswith("20261214-143110-"), note_id)

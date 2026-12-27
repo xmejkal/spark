@@ -48,8 +48,8 @@ import check_backlog  # noqa: E402
 from now import stamp_now  # noqa: E402
 import board_read  # noqa: E402
 from board_read import FAILURES, RATE, Unreadable, asked, cause, to_items, unread  # noqa: E402
-from spark.base import flow  # noqa: E402  (a copy from platform-base: the age, the seven-day mark and the pull)
-from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
+from platform_base import flow  # noqa: E402  (a copy from platform-base: the age, the seven-day mark and the pull)
+from platform_base.core.outcomes import COULD_NOT_RUN  # noqa: E402
 from spark.flow.flow_codes import PHASES  # noqa: E402  (the walk's phases: the product's one list)
 from spark.records import store  # noqa: E402
 

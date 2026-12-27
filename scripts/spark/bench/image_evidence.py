@@ -22,9 +22,9 @@ from spark.firmware import project_image
 from spark.firmware import sim_project
 from spark.records import onboard_parts
 from spark.firmware.project_image import BUILD_IMAGE_HINT, NO_SIMULATION_FLAG
-from spark.core import outcomes
-from spark.core import text_guards
-from spark.core.outside import ProgramRunner
+from platform_base.core import outcomes
+from platform_base.core import text_guards
+from platform_base.core.outside import ProgramRunner
 from spark.records import tool_finder
 from spark.firmware.scenario_steps import (NO_MAIN, ONE_RUN_MESSAGE, READY, SET_CONTROL, WHY_LOG_UNREADABLE, ScenarioSteps,
                                             file_hashes)

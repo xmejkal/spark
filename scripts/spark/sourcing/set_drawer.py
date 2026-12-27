@@ -4,7 +4,7 @@ Every write sets, never adds; with `--project`, an `is` may name a record in tha
 refused (§5.2). The CLI reads the file (or stdin for `-`) and hands the list in (`Argument.payload`).
 """
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.sourcing import drawer
 from spark.sourcing.part_operation import PartOperation

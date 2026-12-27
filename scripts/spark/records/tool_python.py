@@ -1,7 +1,7 @@
 """
 The tool's Python (P1264): the Python that holds a Python tool's module, when it is not the Python that runs spark.
 
-The code is the platform's `python_holder` (`spark.base.programs`, a copy). This module gives it spark's name for its sentences and the line that turns the
+The code is the platform's `python_holder` (`platform_base.programs`, a copy). This module gives it spark's name for its sentences and the line that turns the
 PATH lookup off (`tools.py --pin NAME.exe=`), and keeps the one finder `TOOL_PYTHONS`, which `tool_finder.programs` and `versions.installed_release` read.
 `ToolPythonFinder.find` looks for the entry's `exe` on the PATH, asks the Python that the executable's first line names, then the `python3` beside it (a
 pyenv shim), and keeps the answer. One child asks each Python, started as a run starts it, in the same folder and environment and without `-I`.
@@ -10,8 +10,8 @@ pyenv shim), and keeps the answer. One child asks each Python, started as a run 
 
 from pathlib import Path
 
-from spark.base.programs import python_holder
-from spark.base.programs.python_holder import PIP_USER_INSTALL, PROBE, PROBE_TIMEOUT_S  # noqa: F401  (a test reads them as `tool_python.PROBE`)
+from platform_base.programs import python_holder
+from platform_base.programs.python_holder import PIP_USER_INSTALL, PROBE, PROBE_TIMEOUT_S  # noqa: F401  (a test reads them as `tool_python.PROBE`)
 from spark.records import store
 
 #: The words that /spark:setup keys on: the tool is on the PATH, and no Python spark can use holds its module (P1264, C3).

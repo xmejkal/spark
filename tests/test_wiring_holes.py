@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from spark.breadboard import sheet, wiring_steps  # noqa: E402
 from spark.breadboard.breadboard_json_scene import BreadboardJsonScene  # noqa: E402
 from spark.flow import page_file, page_sections  # noqa: E402
-from spark.core import privacy  # noqa: E402
+from platform_base.core import privacy  # noqa: E402
 from spark.flow.flow_page import FlowPage  # noqa: E402
 from spark.flow.page_file import kept_pictures, kept_wiring, write_kept_page, write_page  # noqa: E402
 import test_breadboard_keep as keep  # noqa: E402

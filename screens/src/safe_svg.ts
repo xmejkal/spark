@@ -1,6 +1,6 @@
-// The one check of a picture's SVG (P1689, moved out of viewer.ts): spark's own vocabulary only, so the board's viewer and the
-// needs page both draw a picture the same safe way. `unsafeIn` is pure and tested in bun; `parseSvg` is its DOM step, checked in Chrome.
-import { ATTRIBUTES, ELEMENTS, HREFS, isSafeHref, NAMESPACE_ATTRIBUTES, SVG_NAMESPACE } from "./svg_vocabulary";
+// The one check of a picture's SVG: the vocabulary of svg_vocabulary.ts only, so every card draws a picture the same safe way.
+// `unsafeIn` is pure and tested in bun; `parseSvg` is its DOM step, checked in Chrome.
+import { ATTRIBUTES, DATA, ELEMENTS, HREFS, isSafeHref, NAMESPACE_ATTRIBUTES, SVG_NAMESPACE } from "./svg_vocabulary";
 
 // What unsafeIn reads of an element: tests pass plain objects.
 export interface Node_ {
@@ -17,9 +17,9 @@ const runsCode = (value: string): boolean => {
   return value.includes("\\") || bare.startsWith("javascript:") || /url\((?!#)/.test(bare);
 };
 
-// Whether a picture is not spark's own SVG vocabulary (svg_vocabulary.ts): every element must be an SVG-namespace element of the list,
+// Whether a picture is outside the vocabulary: every element must be an SVG-namespace element of the list,
 // every attribute one of the list (so no handler and no animation), no value may run code, and a link may only point inside the picture or
-// hold an embedded png, jpeg or gif. Anything else refuses the whole picture; the App holds the host's channel (the PO's D2 on #2139).
+// hold an embedded png, jpeg or gif. Anything else refuses the whole picture; a card holds the host's channel.
 export function unsafeIn(node: Node_): boolean {
   if (node.namespaceURI !== SVG_NAMESPACE || !ELEMENTS.includes(node.localName)) return true;
   for (const { name, value } of Array.from(node.attributes)) {
@@ -29,7 +29,7 @@ export function unsafeIn(node: Node_): boolean {
       if (NAMESPACE_ATTRIBUTES[key] !== value) return true;
     } else if (HREFS.includes(key)) {
       if (!isSafeHref(value)) return true;
-    } else if (!ATTRIBUTES.includes(key)) return true;
+    } else if (!ATTRIBUTES.includes(key) && !DATA.test(key)) return true;
   }
   return Array.from(node.children).some(unsafeIn);
 }
@@ -41,3 +41,6 @@ export function parseSvg(text: string): Element | "unparsed" | "unsafe" {
   if (doc.getElementsByTagName("parsererror").length > 0) return "unparsed";
   return unsafeIn(doc.documentElement as unknown as Node_) ? "unsafe" : doc.documentElement;
 }
+
+// What a caller throws, or shows in the picture's place, when a picture or a sign on it is not safe.
+export class UnsafeSvg extends Error {}

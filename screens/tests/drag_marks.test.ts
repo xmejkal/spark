@@ -3,9 +3,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { previewOf } from "../src/move_envelope";
 import { dragMarks, lift, mouseReach, oldPlace, REST_OPACITY, restMarksOf, withoutOwn } from "../src/drag_view";
-import { asNode, INK, marksOf, RANK_OWN, safeGroup, type Mark } from "../src/preview_marks";
-import { SceneError } from "../src/scene";
-import { unsafeIn } from "../src/safe_svg";
+import { INK, marksOf, RANK_OWN } from "../src/preview_marks";
+import { unsafeIn, UnsafeSvg } from "../src/safe_svg";
+import { asNode, type Mark, safeGroup } from "../src/svg_marks";
 
 const base = { pitch: 9.6, halo: null, band: null, ring: null, faint: null };
 
@@ -129,7 +129,7 @@ describe("the rest marks are built once, from Python's own ways (P1706 fix pass)
     const good: Mark[] = [{ name: "circle", attrs: { cx: "1", cy: "1", r: "2" } }];
     expect(safeGroup(doc, good, "unsafe").children).toHaveLength(1);
     const bad: Mark[] = [...good, { name: "g", attrs: { class: "rest" }, children: [{ name: "rect", attrs: { x: "0", onload: "x()" } }] }];
-    expect(() => safeGroup(doc, bad, "The picture holds a script.")).toThrow(SceneError);
+    expect(() => safeGroup(doc, bad, "The picture holds a script.")).toThrow(UnsafeSvg);
     expect(made.filter((n) => n === "circle")).toHaveLength(2); // built once for each call
   });
   test("L4: the viewer names rank 1 as a constant", () => {

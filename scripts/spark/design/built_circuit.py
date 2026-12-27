@@ -10,8 +10,8 @@ import json
 import re
 from pathlib import Path
 
-from spark.core.result import Refusal
-from spark.build import build_record
+from platform_base.core.result import Refusal
+from spark.records import build_record
 from spark.design import board_components
 from spark.design import circuit_ends
 from spark.design import design_codes

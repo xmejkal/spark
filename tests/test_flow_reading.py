@@ -31,7 +31,7 @@ from golden_checks import FIXTURE  # noqa: E402
 from test_flow import FlowTest, show, with_needs  # noqa: E402
 from test_flow_page import without_script  # noqa: E402
 from spark.breadboard.tabbed_page import page_title  # noqa: E402
-from spark.core.operation import READS  # noqa: E402
+from platform_base.core.operation import READS  # noqa: E402
 from spark.flow.show_flow import ShowFlow  # noqa: E402
 from spark.flow.flow_reading import reading_of  # noqa: E402
 

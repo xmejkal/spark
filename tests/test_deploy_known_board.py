@@ -17,8 +17,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from spark.bench import bench_privacy  # noqa: E402
 from spark.bench import board_doctor  # noqa: E402
 from spark.bench import known_board  # noqa: E402
-from spark.core.events import TerminalReporter  # noqa: E402
-from spark.core.privacy import MaskingReporter  # noqa: E402
+from platform_base.core.events import TerminalReporter  # noqa: E402
+from platform_base.core.privacy import MaskingReporter  # noqa: E402
 from fakes import FakeConsent, FakeConsoleProbe, FakeOutsideWorld, TypedReplies  # noqa: E402
 from test_board_look import C6_MAC, C6_PORT, data  # noqa: E402
 from test_deploy_gate import GateCase  # noqa: E402

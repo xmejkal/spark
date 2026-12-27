@@ -26,15 +26,15 @@ consequence against — a finding is only "bad" relative to something the projec
 import json
 from pathlib import Path
 
-from spark.core.operation import READS, RUNS, WRITES
-from spark.core.replies import TextFileWriter
+from platform_base.core.operation import READS, RUNS, WRITES
+from platform_base.core.replies import TextFileWriter
 from spark.build import build_codes
 from spark.records import project_commit, tool_finder
 from spark.records.brief import BRIEF_FILE  # the brief's place, as git and the commit message name it (P1027, slice 2)
 from spark.design import built_circuit
 from spark.design.loader import CIRCUIT_PATHS, one_board_message
 
-from spark.core.result import NextStep, Refusal
+from platform_base.core.result import NextStep, Refusal
 
 
 #: Where a built netlist usually is, so the rails can be named from the design rather than typed.

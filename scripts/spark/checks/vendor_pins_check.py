@@ -45,7 +45,7 @@ from pathlib import Path
 from spark.records import board_records  # the one project walk the scripts share (project_root), and spark's root
 from spark.checks import check_codes
 from spark.records import records_codes
-from spark.core.result import Refusal
+from platform_base.core.result import Refusal
 
 #: Where the vendor's own header lives. Only Espressif's Arduino core is understood today; a
 #: board from another vendor would need its own fetcher, which is why this is a named constant

@@ -5,8 +5,8 @@ is written here as text: importing build_board makes a cycle (build_board import
 flow_reading, which imports phase_readers). tests/test_flow.py pins each op, argv and effects against its Operation.
 """
 
-from spark.core.operation import READS, WRITES
-from spark.core.result import NextStep
+from platform_base.core.operation import READS, WRITES
+from platform_base.core.result import NextStep
 from spark.flow import flow_codes
 from spark.layout import layout_codes
 from spark.records import store

@@ -4,8 +4,8 @@ a name to a folder (`store.projects()`); this Operation shows that map, and `nam
 that project's own values, which the MCP policy calls, so a chat can say "button-light" and need no path. It reads and writes nothing.
 """
 
-from spark.base.memory import projects as platform_projects
-from spark.core.errors import SparkError
+from platform_base.memory import projects as platform_projects
+from platform_base.core.errors import SparkError
 from spark.records import project_view, store
 from spark.records import spark_store
 

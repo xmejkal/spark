@@ -6,8 +6,8 @@ owned, what holds the need's words comes first, then a record before a drawer en
 ranks with the shelf (P991). It writes nothing.
 """
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
-from spark.core.text_guards import flat_line, printable
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
+from platform_base.core.text_guards import flat_line, printable
 from spark.records import board_records, store
 from spark.records.answer_operation import ANSWER_ARGUMENTS, AnswerOperation
 from spark.records.record_kind import Answer, _cannot

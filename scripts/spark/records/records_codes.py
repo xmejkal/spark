@@ -2,7 +2,7 @@
 The reasons a record, a tool or the store refuses, each a Code with its meaning and its fix (P716, W6-R2, P935):
 board_records' BoardError, tool_finder's ToolError and store's StoreError, wherever they are raised.
 
-A leaf: it imports nothing of spark but `spark.core.codes`. Each refusal names its code, so an agent decides on the code
+A leaf: it imports nothing of spark but `platform_base.core.codes`. Each refusal names its code, so an agent decides on the code
 and never on the English sentence (no magic strings, P260). The three errors are `errors.CodedMessageError`s, so a raise
 cannot leave its code out; a SparkError and `Finding.of` take the fix from the code. A variant is another Code of its
 parent's word and meaning, named after it, with a fix of its own.
@@ -12,7 +12,7 @@ build_codes', MISSING_FACT is board_codes', so `missing_facts` reads no bench le
 are build_codes', for the engine lookup's tools file (P1058).
 """
 
-from spark.core.codes import Code
+from platform_base.core.codes import Code
 
 # --- MVP ---
 #: board_records: the project, the board selection and the board definitions.

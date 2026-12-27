@@ -12,7 +12,7 @@ import shlex
 import subprocess
 from pathlib import Path
 
-from spark.core.outside import ProgramRunner
+from platform_base.core.outside import ProgramRunner
 from spark.records import board_records
 from spark.build.stages import (CONVERTER_LACKS_PART_ENDING, CONVERTER_MISSING_ENDING, NO_DIAGRAM_ENDING, SIMULATION,
                                 TIMED_OUT_ENDING)

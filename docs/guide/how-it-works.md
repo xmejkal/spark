@@ -114,7 +114,7 @@ Each by its name in check_all's answer:
 
 - `check_spine.py`: the one thing that has to work, a module list in and a board that builds out. Its libraries are in `spark/build/`.
 - `assign_pins.py`: which pin each signal should go on, and why. Scarce pins are spent last. `--emit-pins` writes the
-  map for the firmware. It is the Operation `pin_assignment.AssignPins` (op `assign-pins`, P1436) over `pin_assigner.py`, with `pin_map_writer.py` for `--emit-pins`.
+  map for the firmware. It is the Operation `pin_assignment.AssignPins` (op `assign-pins`, P1436) over `pin_assigner.py` (its `assign` refuses unknown needs, sorts the signals, and a `PinPlacementService` places the named ones, then the rest, P2011), with `pin_map_writer.py` for `--emit-pins`.
 - `emit_board.py`: a pin map and a module list, as a board file you can build (here, `board.tsx`). Its library is `spark/design/board_emitter.py` with `board_sections.py`, `power_rails.py` and `board_components.py`.
 - `emit_footprint.py`: a board definition, turned into the footprint module its design imports.
 - `flash_image.py`: a flash image with MicroPython and the project's files, for a headless simulation. It is the Operation `MakeFlashImage` (op `flash-image`) on the core, with `--json` (P1419).
@@ -147,7 +147,7 @@ Imported by the scripts above, and not run on their own:
 - `spark/design/netlist.py`: the built design, as connectivity;
 - `spark/design/copper.py`: how much current a piece of copper carries;
 - `spark/design/fab.py`: what a board house can make;
-- `spark/core/outcomes.py`: the exit codes and the three outcomes, defined once;
+- `platform_base/core/outcomes.py`: the exit codes and the three outcomes, defined once;
 - `spark/records/store.py`: where spark keeps what it keeps;
 - `spark/sourcing/`: the drawer (what you own), the part facts, the datasheets and the part Operations `parts.py` runs on the core;
 - `spark/design/needs.py`: what a goal needs, and what the store offers for each (the Operations `find_offers.py`, `list_needs.py`, `match_needs.py`, `show_offer.py`, `write_requirements.py` and `tally_cost.py` answer `parts.py`'s goal flags); `need_requirements.py` beside it builds the requirements file from the picks;
@@ -262,8 +262,8 @@ What each job is:
 | ts-runtime | bun: runs tscircuit's `tsci`, which starts with `#!/usr/bin/env bun`, and a project's own converter |
 | wokwi-mcp | Wokwi's MCP server, off unless you turn it on |
 
-**MCP servers.** spark declares two in [`.mcp.json`](../../.mcp.json), both started with `npx -y` and no pinned version
-([P112](https://github.com/xmejkal/spark/issues/46)):
+**MCP servers.** spark declares two in [`.mcp.json`](../../.mcp.json), both started with `npx -y` in one exact
+version ([docs/mcp.md](../mcp.md)):
 
 - **jlcpcb** (`@jlcpcb/mcp`, an unofficial community package), part search for `part-finder`;
 - **espressif-docs** (`mcp-remote` to Espressif's hosted server), Espressif's own documentation for

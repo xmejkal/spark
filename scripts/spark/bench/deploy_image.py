@@ -30,15 +30,15 @@ from spark.firmware.image_builder import image_step
 from spark.firmware.project_image import DeployError
 from spark.bench import bench_privacy
 from spark.bench.stops import reason_of
-from spark.core import codes, outcomes
-from spark.core.cli import CRASH_MESSAGE, CRASHED_MESSAGE, traceback_lines
-from spark.core.errors import SparkError
-from spark.core.events import BEGIN, Event, Reporter
-from spark.core.operation import ASKS, BOARD, COMMON_ARGUMENTS, DELETES, READS, RUNS, WRITES, Argument, Operation
-from spark.core.outcomes import EXIT_COULD_NOT_RUN, EXIT_OK, EXIT_PROBLEMS
-from spark.core.renderers import StatusLine
-from spark.core.result import Finding, Headline, NextStep, OperationResult
-from spark.core.text_guards import flat_line
+from platform_base.core import codes, outcomes
+from platform_base.core.cli import CRASH_MESSAGE, CRASHED_MESSAGE, traceback_lines
+from platform_base.core.errors import SparkError
+from platform_base.core.events import BEGIN, Event, Reporter
+from platform_base.core.operation import ASKS, BOARD, COMMON_ARGUMENTS, DELETES, READS, RUNS, WRITES, Argument, Operation
+from platform_base.core.outcomes import EXIT_COULD_NOT_RUN, EXIT_OK, EXIT_PROBLEMS
+from platform_base.core.renderers import StatusLine
+from platform_base.core.result import Finding, Headline, NextStep, OperationResult
+from platform_base.core.text_guards import flat_line
 
 # --- MVP ---
 #: The lines of a refusal name the script that printed them before the core, so they read the same from every frontend.

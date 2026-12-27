@@ -13,7 +13,7 @@
  },
  {
   "file": "tools/measure.py",
-  "name": "U1 lets a leaf import any module of spark.core",
+  "name": "U1 lets a leaf import any module of platform_base.core",
   "find": "module.rpartition(\".\")[0] == LEAF_PACKAGE and module.rpartition(\".\")[2] in LEAVES for module in modules)",
   "replace": "module.rpartition(\".\")[0] == LEAF_PACKAGE for module in modules)"
  },

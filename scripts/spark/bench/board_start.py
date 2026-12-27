@@ -16,7 +16,7 @@ from spark.bench.deploy_stages import RESET_WAIT_MESSAGE, DeployPhase
 from spark.bench import board_look
 from spark.bench import download_mode
 from spark.bench.known_board import comparable_key as _key  # the name this module's mutation rows anchor on
-from spark.core.events import Event
+from platform_base.core.events import Event
 
 #: How long the port may take to be listed after the write, in seconds. One bench observation: after esptool's restart
 #: command started, the FireBeetle 2 was listed again after at most 7 s, in both tries (bench.log 23:29:16 to 23:29:23,

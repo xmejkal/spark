@@ -5,10 +5,10 @@ draws the reading that `flow.py show` prints (`flow_reading.reading_of`, P1060) 
 writing of the page (#2670). A build with --keep writes the same page through `page_file.write_kept_page`, with the three pictures it drew.
 """
 
-from spark.core import codes
-from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation
-from spark.core.outcomes import COULD_NOT_RUN
-from spark.core.result import Finding, OperationResult
+from platform_base.core import codes
+from platform_base.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation
+from platform_base.core.outcomes import COULD_NOT_RUN
+from platform_base.core.result import Finding, OperationResult
 from spark.flow import flow_codes
 from spark.flow.flow_page import FlowHtmlPage
 from spark.flow.flow_reading import privacy_for

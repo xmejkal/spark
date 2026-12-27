@@ -31,9 +31,8 @@ firmware, PCB and 3D.
 
 The scripts in `scripts/` are the CLIs. A thin one only parses arguments and prints, and the others get there as
 each area moves onto the core ([#94](https://github.com/xmejkal/spark/issues/94)). The code is in areas, here in
-the journey's order. `scripts/spark/core` holds the contract that every area and frontend shares. `scripts/spark/base` holds
-platform-base's own modules that spark takes as copies, such as the store and the feedback notes
-([the copies](docs/guide/platform-copy.md)). An Operation is
+the journey's order. `scripts/platform_base` is platform-base as a library, with its own names, and spark never edits it
+([the copies](docs/guide/platform-copy.md)). Its `core` holds the contract that every area and frontend shares. An Operation is
 one job that a frontend runs through the core. The CLI is the frontend of every Operation, and the MCP server
 (`servers/mcp`, [P1302](https://github.com/xmejkal/spark/issues/1872)) is the second, for one screen, which `python -m spark_mcp --web` also serves to a browser ([P1687](https://github.com/xmejkal/spark/issues/2409)). `scripts/spark/records`
 holds the JSON records and the person's store. `scripts/spark/idea` holds a project's needs.
@@ -45,9 +44,11 @@ joins and which groups they connect, and `show-layout`, which shows a planned la
 `scripts/spark/perfboard` holds the perfboard as a board of holes: its pads and the kind that `show-layout` reads it by ([P1500](https://github.com/xmejkal/spark/issues/2134)).
 `scripts/spark/breadboard` holds the sheet that a person wires from. `scripts/spark/firmware` holds the flash
 image, the import check and a scenario's run. `scripts/spark/bench` holds the Operations on a board on USB.
-`scripts/spark/flow` says where a project stands. `scripts/spark/feedback` binds platform-base's feedback notes (`scripts/spark/base/memory`, a copy) to spark's store: the person's notes to the team ([P2135](https://github.com/xmejkal/spark/issues/3033)). The module `spark.operation_catalogue`, beside the areas and
+`scripts/spark/flow` says where a project stands. `scripts/spark/feedback` binds platform-base's feedback notes (`scripts/platform_base/memory`, a copy) to spark's store: the person's notes to the team ([P2135](https://github.com/xmejkal/spark/issues/3033)). The module `spark.operation_catalogue`, beside the areas and
 outside the core, lists every Operation of every area and each area's outside builder: `--describe`, the docs and
-the MCP server read this one list. Beside `scripts/`, `screens/` holds the viewer (TypeScript, which reads the scene
+the MCP server read this one list. The areas make six modules, and each imports only the ones before it: parts and facts
+(`records`, `sourcing`), needs and design (`idea`, `design`), wiring boards (`layout`, `breadboard`, `perfboard`), firmware and bench, build and
+checks, and the journey (`flow`). `feedback` stands beside them, on parts and facts alone. `MODULES` in `tests/test_architecture.py` holds the borders. Beside `scripts/`, `screens/` holds the viewer (TypeScript, which reads the scene
 that `show-layout` writes and writes no sentence), and `servers/mcp` holds spark's MCP server and the App that shows
 the viewer in Claude Desktop ([its README](servers/mcp/README.md)). See [the map](docs/guide/map.md) and [how it works](docs/guide/how-it-works.md).
 
@@ -88,7 +89,7 @@ These are the PO's standing rules for work on spark itself. Where a decision is 
 - Free, few and local. Use only free tools, one tool per job, and a local CLI before a web service or an MCP server.
   A spark setting lets a person switch a tool to its MCP version. A user installs nothing heavy, so KiCad stays
   optional. Name any cost and ask first.
-- Spark is public, under PolyForm Noncommercial 1.0.0. Never commit a vendor file, because installing spark copies the whole repository.
+- Spark is public to read, with all rights reserved ([LICENSE](LICENSE), the PO, 2026-12-26). Never commit a vendor file, because installing spark copies the whole repository.
   Never commit a home path or a photo with GPS data. Cite a source by its URL, printed version, page and sha256
   ([keeping sources](docs/archive/2026-10-01-keeping-sources.md)).
 - Spark is the product. A spark change does not update the demo projects or regenerate the examples. Offer that to

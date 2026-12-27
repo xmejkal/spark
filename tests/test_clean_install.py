@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import browser_walk  # noqa: E402
 import clean_install  # noqa: E402
-from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
+from platform_base.core.outcomes import COULD_NOT_RUN  # noqa: E402
 
 USR_BIN = "/usr/bin/python3"
 SETUP_LINE = "  9 to install: pdftotext wokwi-cli bun tscircuit node littlefs-python micropython-esp32s3 esptool mpremote\n"

@@ -47,19 +47,20 @@ def script_files():
 
 
 def package_files():
-    """Each `__init__.py` under scripts/spark: not a script to route, but its imports count (spark.bench imports its Operations, P442)."""
-    return sorted((ROOT / "scripts" / "spark").rglob("__init__.py"))
+    """Each `__init__.py` under scripts/, and spark's MCP server: no script to route, but their imports count (spark.bench
+    imports its Operations, P442; the server imports `platform_base.server`)."""
+    return sorted((ROOT / "scripts").rglob("__init__.py")) + sorted((ROOT / "servers" / "mcp" / "spark_mcp").rglob("*.py"))
 
 
 def imports_in(scripts):
-    """Every module name another script imports: the last word of a module, and the names a `from spark...` brings in."""
+    """Every module name another script imports: the last word of a module, and the names a `from spark...` or a `from platform_base...` brings in."""
     named = set()
     for path in scripts:
         for line in path.read_text().splitlines():
             match = re.match(r"\s*(?:import|from)\s+([a-z_][a-z_.]*)(?:\s+import\s+(.*))?", line.split("#", 1)[0])
             if match:
                 named.add(match.group(1).split(".")[-1])
-                if match.group(1).startswith("spark."):
+                if match.group(1).startswith(("spark.", "platform_base.")):
                     named.update(re.findall(r"[A-Za-z_]\w*", match.group(2) or ""))
     return named
 
@@ -68,8 +69,8 @@ class NothingShipsUnusedTest(unittest.TestCase):
     def test_an_import_line_names_its_module_and_a_spark_import_its_names_but_a_comment_names_nothing(self):
         with tempfile.TemporaryDirectory() as folder:
             one = Path(folder) / "one.py"
-            one.write_text("from spark.core import outcomes\nfrom other import moved  # grant, times\n"
-                           "from spark.core.zone_time import stamp  # the times\nimport plain\n")
+            one.write_text("from platform_base.core import outcomes\nfrom other import moved  # grant, times\n"
+                           "from platform_base.core.zone_time import stamp  # the times\nimport plain\n")
             self.assertEqual(imports_in([one]), {"core", "outcomes", "other", "zone_time", "stamp", "plain"})
 
     def test_every_script_is_routed_to_or_imported(self):

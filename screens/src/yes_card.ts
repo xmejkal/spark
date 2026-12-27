@@ -20,12 +20,22 @@ export const SUMMARY_ON_PAGE_META = "spark/summary_on_page"; // the Operation's 
 export const WORKING_ON_PAGE_META = "spark/working_on_page"; // the Operation's `working_on_page` (P2146): what runs, said while it does
 export const FILLS_META = "spark/fills"; // each path the server fills beyond the project, relative to it (P1691)
 
+export const THING_META = "platform/names_thing"; // the server can say what this write would change (calls.THING_META)
+
+// The name of the thing in the server's refusal of a write with an empty yes, or undefined.
+export function aboutOf(envelope: Record<string, unknown> | undefined): string | undefined {
+  const found = Array.isArray(envelope?.unchecked) ? (envelope.unchecked as Array<{ about?: unknown }>) : [];
+  const about = found.map((item) => item?.about).find((said) => typeof said === "string" && said !== "");
+  return about as string | undefined;
+}
+
 export interface YesCard {
   tool: string;
   effects: string[];
   project: string;
   fills: Array<{ dest: string; path: string }>; // in the server's order
   values: string;
+  about?: string; // the thing that the write changes, by its name, as the server says it
 }
 
 export function yesCardOf(tool: ListedTool, values: Record<string, unknown>): YesCard {
@@ -66,6 +76,6 @@ export function yesButtons(doc: Document, words: Record<string, string | undefin
     return made;
   };
   const fills = fillsList(doc, words, card);
-  return [el("p", yesWords(words, card), "yes-says"), ...(fills !== null ? [fills] : []),
+  return [...(card.about ? [el("p", card.about, "yes-about")] : []), el("p", yesWords(words, card), "yes-says"), ...(fills !== null ? [fills] : []),
     button(run.label, run.key, run.cls, () => void screen.yes()), button(words.cancel ?? "Cancel", cancel.key, cancel.cls, () => screen.cancel())];
 }

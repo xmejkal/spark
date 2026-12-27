@@ -1,8 +1,8 @@
 """Who may run a tool, by an Operation's effects, as plain data: no SDK here, so the spark side tests without it. The
-effect words are the core's own (`spark.core.operation`), never defined again. The MCP annotations are in the copy
-`spark_mcp.hints`."""
+effect words are the core's own (`platform_base.core.operation`), never defined again. The MCP annotations are in the copy
+`platform_base.server.hints`."""
 
-from spark.core.operation import READS
+from platform_base.core.operation import READS
 
 
 def visibility_of(effects):

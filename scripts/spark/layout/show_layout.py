@@ -6,11 +6,11 @@ build, plans as the next build does and writes the scene. It reads and never wri
 
 import collections
 
-from spark.core import outcomes
-from spark.core.errors import SparkError
-from spark.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation
-from spark.core.result import Finding, Headline, OperationResult
-from spark.core.text_guards import printable
+from platform_base.core import outcomes
+from platform_base.core.errors import SparkError
+from platform_base.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation
+from platform_base.core.result import Finding, Headline, OperationResult
+from platform_base.core.text_guards import printable
 from spark.layout import kind_for as kind_for_module
 from spark.layout import surface_kind
 from spark.layout.json_scene import pin_list

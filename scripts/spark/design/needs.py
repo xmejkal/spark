@@ -18,7 +18,7 @@ from spark.sourcing import drawer, matching, offers
 from spark.sourcing.part_records import broken_problems, limits_of_part
 from spark.records import board_records, onboard_parts, records_codes, store
 from spark.records.record_kind import _problem, _shape_problems, owes, VERBS
-from spark.core.text_guards import clean, kept_reason, printable
+from platform_base.core.text_guards import clean, kept_reason, printable
 
 #: How a need stands against the store (§3).
 MARKS = ("have", "have-unknown", "know", "gap")

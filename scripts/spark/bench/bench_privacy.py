@@ -9,7 +9,7 @@ bench Operation declares it as the six do:
     class NewBenchOp(Operation):
         privacy_for = staticmethod(bench_privacy.privacy_for)
 
-How to mark a raw place is in `spark.core.privacy`'s docstring.
+How to mark a raw place is in `platform_base.core.privacy`'s docstring.
 """
 
 import os
@@ -18,7 +18,7 @@ from spark.bench import board_codes
 from spark.bench import board_envelope
 from spark.records import spark_store
 from spark.records import tool_finder
-from spark.core.privacy import MIN_SECRET, Pasted
+from platform_base.core.privacy import MIN_SECRET, Pasted
 
 # --- MVP ---
 

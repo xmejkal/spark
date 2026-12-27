@@ -13,8 +13,8 @@ import re
 from collections import namedtuple
 from urllib.parse import quote, urlsplit
 
-from spark.core.errors import SparkError
-from spark.core.replies import EITHER, VALUE, Question
+from platform_base.core.errors import SparkError
+from platform_base.core.replies import EITHER, VALUE, Question
 from spark.records import records_codes, store
 from spark.records.store import StoreError
 from spark.sourcing import part_facts

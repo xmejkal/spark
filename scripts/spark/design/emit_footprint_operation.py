@@ -7,10 +7,10 @@ refuses to guess.
 import json
 from pathlib import Path
 
-from spark.core.operation import READS, WRITES, Argument, Operation
-from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
-from spark.core.renderers import JsonDocument
-from spark.core.result import Finding, OperationResult
+from platform_base.core.operation import READS, WRITES, Argument, Operation
+from platform_base.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
+from platform_base.core.renderers import JsonDocument
+from platform_base.core.result import Finding, OperationResult
 from spark.records import store
 from spark.design.footprint_emitter import (board_to_draw, hole_diameter_mm, pads, render, why_header_disagrees,
                                             why_no_footprint)

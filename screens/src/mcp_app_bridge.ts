@@ -38,7 +38,10 @@ export interface SizedDocument {
 type ObserverCtor = new (callback: () => void) => { observe(target: Element): void };
 
 // The answer of one callTool: the tool's own result, or the host's refusal of this call (its words are for the log, never the person's).
-export type ToolCall = { answered: true; result: ToolResult } | { answered: false; refusal: string };
+// `says`: the refusal in words for the person, when there are some. `why`, when the page knows it: nobody answered, or the server no longer lets this page in.
+export type NoReply = "no answer" | "signed out";
+class Unheard extends Error {} // the host said nothing in time: what was asked may have run
+export type ToolCall = { answered: true; result: ToolResult } | { answered: false; refusal: string; says?: string; why?: NoReply };
 
 // What an app takes from its host: the tool call that opened it, and its result.
 export interface AppBridge {
@@ -196,7 +199,8 @@ export class McpAppBridge {
     if (!this.connected) return { answered: false, refusal: "not connected" };
     if (!this.hostCan("serverTools")) return { answered: false, refusal: "the host announced no serverTools" };
     const sent = await this.safe("tools/call", { name, arguments: args }, this.callMs);
-    return sent.ok ? { answered: true, result: (sent.result ?? {}) as ToolResult } : { answered: false, refusal: sent.error.message };
+    if (sent.ok) return { answered: true, result: (sent.result ?? {}) as ToolResult };
+    return { answered: false, refusal: sent.error.message, ...(sent.error instanceof Unheard && { why: "no answer" as const }) };
   }
 
   // A host that turns a message down may answer with isError and no error.
@@ -223,7 +227,7 @@ export class McpAppBridge {
     return new Promise((resolve, reject) => {
       const timer = timeoutMs === null ? undefined : setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error(method + ": no answer in " + timeoutMs + " ms"));
+        reject(new Unheard(method + ": no answer in " + timeoutMs + " ms"));
       }, timeoutMs);
       this.pending.set(id, { resolve, reject, timer });
       this.send({ jsonrpc: "2.0", id, method, params });

@@ -33,9 +33,9 @@ from fakes import FakeOutsideWorld  # noqa: E402
 from test_flow import (FlowTest, LOGGED_AT, SEEN_SENTENCE, a_board_log, a_built_project,  # noqa: E402
                        a_built_project_with_a_sheet_from, a_deploy_project, lines_of, offer_of, says, show, statuses, with_needs)
 from test_run_request import BUTTON_LIGHT, ID, FakeStep  # noqa: E402
-from spark.core import zone_time  # noqa: E402
-from spark.core.cli import HelpText, run_cli  # noqa: E402
-from spark.core.outside import build_bare_outside_world  # noqa: E402
+from platform_base.core import zone_time  # noqa: E402
+from platform_base.core.cli import HelpText, run_cli  # noqa: E402
+from platform_base.core.outside import build_bare_outside_world  # noqa: E402
 from spark.flow import checks_reading, parts_reader, phase_readers, wired_board  # noqa: E402
 from spark.firmware.firmware_check import INPUTS  # noqa: E402
 from spark.records.check_record import CheckRecordStore  # noqa: E402

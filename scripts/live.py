@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from spark.bench import build_project_outside_world
 from spark.bench.run_live_code import RunLiveCode
-from spark.core.cli import run_cli
+from platform_base.core.cli import run_cli
 from spark.records.spark_app import HelpText
 
 #: The CLI's own text in `--help`, after RunLiveCode's details (P855): its --json and its exit codes.

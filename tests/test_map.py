@@ -45,6 +45,12 @@ def tree(root, documented=True):
     (area / "one.py").write_text(MODULE_WITH_AN_OPERATION)
     (area / "two.py").write_text("X = 1\n")
     (area / "three.py").write_text("Y = 1\n")
+    core = root / "scripts" / "platform_base" / "core"
+    core.mkdir(parents=True)
+    (core.parent / "__init__.py").write_text('"""The library."""\n')
+    for file in (core / "__init__.py", core / "deep.py", core.parent / "flat.py"):
+        file.write_text("Z = 1\n")
+    (root / "tests" / "test_deep.py").write_text("from platform_base import flat\nfrom platform_base.core.deep import Z\n")
     (root / "scripts" / "demo_cli.py").write_text("from spark.demo.one import Thing, Other\n")
     (root / "scripts" / "ghost_cli.py").write_text("from spark.demo.ghost import Thing\n")  # no such module: no crash
     (root / "scripts" / "p678_registry.py").write_text('ONLY = (("lonely", 1),)\n')
@@ -75,6 +81,12 @@ class TheMapTest(unittest.TestCase):
         self.assertEqual(area_map.first_line(ast.parse('"""A heading (P442,\nW3-3): it does a thing. More."""')),
                          "A heading (P442, W3-3): it does a thing.")
 
+    def test_the_platform_s_library_has_one_page_with_each_module_by_its_path_in_it(self):
+        self.assertIn("- [platform_base](map/platform_base.md): The library.", self.pages[area_map.PAGE])
+        page = self.pages["docs/guide/map/platform_base.md"]
+        self.assertIn("| `core/deep.py` | (no docstring) | `tests/test_deep.py` |", page)
+        self.assertIn("| `flat.py` | (no docstring) | `tests/test_deep.py` |", page)
+
     def test_an_area_shows_its_own_first_docstring_line(self):
         self.assertIn("## spark/demo: The demo area.", self.text)
 
@@ -95,6 +107,21 @@ class TheMapTest(unittest.TestCase):
         (self.root / "scripts" / "bound_cli.py").write_text("from spark.demo.bound import Keep, Other\n")
         text = "".join(area_map.AreaMap.of(self.root, ()).pages().values())
         self.assertIn("| `bound_cli.py` | `keep` (`spark.demo.bound.Keep`) |", text)
+
+    def test_a_cli_lists_an_operation_whose_base_with_no_name_is_imported_by_its_own_name(self):
+        demo = self.root / "scripts" / "spark" / "demo"
+        (demo / "shared.py").write_text("class Operation:\n    pass\n\n\nclass Shared(Operation):\n    pass\n")
+        (demo / "kept.py").write_text("from spark.demo.shared import Shared\n\n\nclass Keep(Shared):\n    name = \"keep\"\n")
+        (self.root / "scripts" / "kept_cli.py").write_text("from spark.demo.kept import Keep\nfrom spark.demo.shared import Shared\n")
+        text = "".join(area_map.AreaMap.of(self.root, ()).pages().values())
+        self.assertIn("| `kept_cli.py` | `keep` (`spark.demo.kept.Keep`) |", text)
+
+    def test_a_cli_names_a_module_once_and_its_next_class_alone(self):
+        demo = self.root / "scripts" / "spark" / "demo"
+        (demo / "pair.py").write_text("class Operation:\n    pass\n\n\nclass A(Operation):\n    name = \"a\"\n\n\nclass B(Operation):\n    name = \"b\"\n")
+        (self.root / "scripts" / "pair_cli.py").write_text("from spark.demo.pair import A, B\n")
+        text = "".join(area_map.AreaMap.of(self.root, ()).pages().values())
+        self.assertIn("| `pair_cli.py` | `a` (`spark.demo.pair.A`), `b` (`.B`) |", text)
 
     def test_a_registry_with_one_key_renders_one_row(self):
         self.assertIn("- `ONLY`: lonely\n", self.text)

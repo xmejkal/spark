@@ -8,9 +8,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from spark.core.cli import run_cli
+from platform_base.core.cli import run_cli
 from spark.records.spark_app import HelpText
-from spark.core.outside import build_bare_outside_world
+from platform_base.core.outside import build_bare_outside_world
 from spark.layout.add_surface import AddSurface
 from spark.layout.edit_layout import EditLayout
 from spark.layout.undo_redo import RedoLayoutEdit, UndoLayoutEdit

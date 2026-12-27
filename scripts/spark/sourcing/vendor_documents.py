@@ -10,7 +10,7 @@ import collections
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 
-from spark.breadboard.picture_makers import Decline, MakerUses
+from spark.sourcing.maker_answers import Decline, MakerUses
 from spark.sourcing.datasheets import URL, keepable_url
 from spark.sourcing.research.research_source import DfrobotWikiSource, dfrobot_wiki_page
 

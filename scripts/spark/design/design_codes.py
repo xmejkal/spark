@@ -2,9 +2,9 @@
 The reasons a design cannot be loaded, placed or emitted, each a Code with its meaning and its fix (P700, W6-D2, P935): loader.load,
 pin_assigner, pin_map_writer, board_emitter and footprint_emitter, `built_circuit.read_built`, and the design's own Operations.
 
-A leaf: it imports nothing of spark but `spark.core.codes`. Each refusal names its code, so an agent decides on the code and never
+A leaf: it imports nothing of spark but `platform_base.core.codes`. Each refusal names its code, so an agent decides on the code and never
 on the English sentence (no magic strings, P260). A refusal that raises gives its error a `code` (DesignError, ImpossibleError,
-RefusedInputError); one that returns a sentence returns a `Refusal` (`spark.core.result`), a str with a `code`, so every text and
+RefusedInputError); one that returns a sentence returns a `Refusal` (`platform_base.core.result`), a str with a `code`, so every text and
 JSON stays byte-equal. A SparkError and `Finding.of` take the fix from the code. A variant is another Code of its parent's word and
 meaning, named after it, with a fix of its own; its parent may be the core's (BAD_ARGUMENT_PICK_PAIRS) or another leaf's
 (RECORD_FILE_BROKEN_AUDIT, an equal literal of records_codes' word and meaning).
@@ -12,7 +12,7 @@ meaning, named after it, with a fix of its own; its parent may be the core's (BA
 RULES_REFUSED is also check_codes' word, an equal literal in two leaves, with the same meaning.
 """
 
-from spark.core import codes
+from platform_base.core import codes
 
 # --- MVP ---
 #: design.load: the requirements file, the project, and the records it names.

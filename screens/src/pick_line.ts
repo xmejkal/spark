@@ -1,11 +1,5 @@
-// spark's half of what the App tells Claude, beside context_sink.ts (a copy from platform-base): the pick's line, the readout and the board line.
-import type { ContextSink } from "./context_sink";
-
-// The pick as one line, the readout's and the context's alike: the shell's label (it holds "Picked"), then Python's words for
-// the part; "" when nothing is picked.
-export function pickLine(label: string, words: string | null): string {
-  return words === null ? "" : `${label}: ${words}`;
-}
+// spark's half of what the App tells Claude, beside context_sink.ts and picker.ts (copies from platform-base): the readout and the board line.
+import { pickLine } from "./picker";
 
 // What the readout shows: the words under the pointer (the shell's hover label, P1460), or the pick's line when none is under it.
 // Only the pick's line goes to Claude, Tell Claude and Copy.
@@ -33,9 +27,4 @@ export function writeReadout(el: ReadoutEl, pick: string, hover: string | null, 
 // The board line (which board the viewer shows, P1592) and the pick line, as one context: an empty line is left out.
 export function contextLine(board: string, pick: string): string {
   return [board, pick].filter((line) => line !== "").join("\n");
-}
-
-// A pick changed (or was cleared): tell the sink its line, once.
-export function tellPick(sink: ContextSink, label: string, words: string | null): void {
-  sink.tell(pickLine(label, words));
 }

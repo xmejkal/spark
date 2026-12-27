@@ -7,12 +7,12 @@ the developers' own tools.)
 
 from pathlib import Path
 
-from spark.core import codes
-from spark.core.errors import CodedMessageError, SparkError
-from spark.core.operation import READS, RUNS, WRITES, Argument, Operation
-from spark.core.outcomes import COULD_NOT_RUN
-from spark.core.result import Finding, OperationResult
-from spark.core.text_guards import flat_line
+from platform_base.core import codes
+from platform_base.core.errors import CodedMessageError, SparkError
+from platform_base.core.operation import READS, RUNS, WRITES, Argument, Operation
+from platform_base.core.outcomes import COULD_NOT_RUN
+from platform_base.core.result import Finding, OperationResult
+from platform_base.core.text_guards import flat_line
 from spark.records import records_codes
 from spark.records.setup_report import status, to_install
 from spark.records.tool_choices import choice_file, is_mcp_server, turn_off, turn_on, write_new_tool

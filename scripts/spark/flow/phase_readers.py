@@ -10,7 +10,7 @@ from collections import namedtuple
 from pathlib import Path
 
 from spark.build import project_setup
-from spark.build.build_record import BUILD_RECORD_FILE, BuildRecordStore, earlier_dist, sha256_of
+from spark.records.build_record import BUILD_RECORD_FILE, BuildRecordStore, earlier_dist, sha256_of
 from spark.build.stages import BUILD, SIMULATION
 from spark.breadboard import sheet, sheet_reading
 from spark.design import built_circuit, design_codes, entry_origin, need_requirements, needs, needs_basis
@@ -21,9 +21,9 @@ from spark.flow.no_model import skipped_simulation_line, stops_only_for_no_model
 from spark.records import record_kind, records_codes, store
 from spark.records.brief import Brief
 from spark.records.next_steps import REQUIREMENTS_FILE, build_step
-from spark.core.errors import CodedMessageError
-from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS, SKIPPED
-from spark.core.zone_time import stamp
+from platform_base.core.errors import CodedMessageError
+from platform_base.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS, SKIPPED
+from platform_base.core.zone_time import stamp
 
 # --- MVP ---
 #: The firmware Claude writes, as `/spark:build`'s next step names it.

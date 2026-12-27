@@ -17,8 +17,8 @@ from spark.bench import build_project_outside_world
 from spark.breadboard.breadboard_operations import OPERATIONS as BREADBOARD
 from spark.build.build_operations import OPERATIONS as BUILD
 from spark.checks.checks_operations import OPERATIONS as CHECKS
-from spark.core.operation import FETCHES
-from spark.core.outside import build_bare_outside_world
+from platform_base.core.operation import FETCHES
+from platform_base.core.outside import build_bare_outside_world
 from spark.design.design_operations import OPERATIONS as DESIGN
 from spark.feedback.feedback_operations import OPERATIONS as FEEDBACK
 from spark.firmware.firmware_operations import OPERATIONS as FIRMWARE

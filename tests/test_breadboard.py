@@ -28,7 +28,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import breadboard  # noqa: E402
 
-from spark.core.errors import SparkError  # noqa: E402
+from platform_base.core.errors import SparkError  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
 from spark.breadboard import wiring_steps  # noqa: E402
 from spark.design import loader  # noqa: E402

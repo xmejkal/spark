@@ -9,6 +9,7 @@ import contextlib
 import io
 import re
 import sys
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -20,16 +21,16 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import check_spine  # noqa: E402
 from spark.build import build_codes, stages as stage_table  # noqa: E402
-from spark.build.build_board import BuildBoard  # noqa: E402
+from spark.flow.build_board import BuildBoard  # noqa: E402
 from spark.build.stage_help_table import StageHelpTable, StageMarkdownTable  # noqa: E402
 from spark.build.stages import (BOARD, BUILD_STAGES, DESIGN_ERROR, DESIGN_PROBLEM, FOOTPRINT, NO_PARTS_ENDING, PARTS, SCHEMATIC,  # noqa: E402
                                 STAGE_NAMED, StageDefinition, StageEnding)
-from spark.core.events import Event  # noqa: E402
-from spark.core.operation import names_that_begin  # noqa: E402
-from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS, SKIPPED  # noqa: E402
+from platform_base.core.events import Event  # noqa: E402
+from platform_base.core.operation import names_that_begin  # noqa: E402
+from platform_base.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS, SKIPPED  # noqa: E402
 from spark.design import board_emitter  # noqa: E402
-from spark.core.renderers import PlainPainter  # noqa: E402
-from spark.core.view_reporter import TextViewReporter  # noqa: E402
+from platform_base.core.renderers import PlainPainter  # noqa: E402
+from platform_base.core.view_reporter import TextViewReporter  # noqa: E402
 from spark.design.loader import DesignError  # noqa: E402
 
 #: Every ending of the table, once, with a stage that has it.
@@ -184,7 +185,7 @@ class TheHelpListsTheTableTest(unittest.TestCase):
         printed = io.StringIO()
         with contextlib.redirect_stdout(printed), self.assertRaises(SystemExit):
             check_spine.main(["--help"])
-        self.assertIn(StageHelpTable.render(BUILD_STAGES), printed.getvalue())
+        self.assertIn(textwrap.indent(StageHelpTable.render(BUILD_STAGES), "  "), printed.getvalue())
         said = " ".join(printed.getvalue().split())  # argparse wraps nothing here, the table wraps at 120
         for definition in BUILD_STAGES:
             self.assertIn("%s %s" % (definition.name, definition.summary), said)

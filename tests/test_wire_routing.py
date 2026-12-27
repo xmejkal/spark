@@ -64,7 +64,7 @@ class Unrouted(wire_routing.TrackRouting):
     """A routing that takes no search: its grid, rings and no_cross, with no wire taken."""
 
     def __init__(self, layout, obstacles):
-        super().__init__(layout, obstacles, NoTries())
+        super().__init__(layout, obstacles, wire_routing.RoutingOptions(NoTries()))
 
 
 def pieces(points):
@@ -325,7 +325,7 @@ class TheWeightsTest(unittest.TestCase):
         cls.obstacles = _obstacles(cls.layout, bodies)
 
     def routing(self, weights):
-        return wire_routing.TrackRouting(self.layout, self.obstacles, weights)
+        return wire_routing.TrackRouting(self.layout, self.obstacles, wire_routing.RoutingOptions(weights))
 
     def test_each_default_is_today_s_number(self):
         self.assertEqual(wire_routing.TrackWeights()._asdict(),
@@ -739,7 +739,7 @@ class TheRailCrossingTest(unittest.TestCase):
             one = next(hole for hole in layout.geometry.surface.holes if hole.name == "bp.7")
             other = next(hole for hole in layout.geometry.surface.holes if hole.name == "1t.a")
             layout = layout._replace(jumpers=layout.jumpers + [layout.jumpers[0]._replace(one=one, other=other, step=99)])
-        routing = wire_routing.TrackRouting(layout, _obstacles(layout, bodies), NoTries(), rail_crossing=rail_crossing)
+        routing = wire_routing.TrackRouting(layout, _obstacles(layout, bodies), wire_routing.RoutingOptions(NoTries(), rail_crossing))
         jumper = next(one for one in layout.jumpers if one.step == 8)
         over = routing.grid.cell(*next((hole.x, hole.y) for hole in layout.geometry.surface.holes if hole.name == "bp.7"))
         return routing, over, routing._of(jumper, 4, False)
@@ -928,8 +928,8 @@ class TheBusCostsTest(unittest.TestCase):
         obstacles = _obstacles(layout, bodies)
         cls.finder = wire_routing.SamePartsBusFinder()
         cls.layout = layout
-        cls.base = wire_routing.TrackRouting(layout, obstacles, NoTries(), True, cls.finder)
-        cls.together = wire_routing.TrackRouting(layout, obstacles, NoTries(**cls.BUS_WEIGHTS), True, cls.finder)
+        cls.base = wire_routing.TrackRouting(layout, obstacles, wire_routing.RoutingOptions(NoTries(), True, cls.finder))
+        cls.together = wire_routing.TrackRouting(layout, obstacles, wire_routing.RoutingOptions(NoTries(**cls.BUS_WEIGHTS), True, cls.finder))
         cls.bus = cls.together.bus_of[5]
         cls.box = cls.together.boxes[cls.bus]
         by_step = {jumper.step: jumper for jumper in layout.jumpers}
@@ -1048,14 +1048,14 @@ class TheBusCostsTest(unittest.TestCase):
 
     def test_with_both_weights_0_a_bus_routing_costs_what_no_finder_costs(self):
         plain = wire_routing.TrackRouting(self.layout, _obstacles(self.layout, [BodyBox.of(part, self.layout.geometry.part(part.type))
-                                                                                for part in self.layout.parts]), NoTries(), True)
+                                                                                for part in self.layout.parts]), wire_routing.RoutingOptions(NoTries(), True))
         state, _ = self.free_run(HORIZONTAL)
         self.assertEqual(list(self.base._moves(state, self.signal)), list(plain._moves(state, self.signal)))
 
     def test_a_taken_wire_of_a_bus_is_a_mate_for_the_next(self):
         routing = wire_routing.TrackRouting(self.layout, _obstacles(self.layout, [BodyBox.of(part, self.layout.geometry.part(part.type))
                                                                                   for part in self.layout.parts]),
-                                            wire_routing.BUS_TOGETHER_WEIGHTS, True, self.finder)
+                                            wire_routing.RoutingOptions(wire_routing.BUS_TOGETHER_WEIGHTS, True, self.finder))
         self.assertEqual(sorted(routing.bus_cells), [self.bus])
         self.assertEqual(sorted(routing.bus_of), [5, 6, 7, 8, 11, 12])
 
@@ -1071,6 +1071,19 @@ class CountingRouter(wire_routing.TrackJumperRouter):
         self.routings += 1
         self.alone.append(alone)
         return super().routing(layout, obstacles, first, alone)
+
+
+class StatesCountingRouter(CountingRouter):
+    """The counting router, with the states that each of its routings took (`expanded`), in order."""
+
+    def __init__(self, rail_crossing=False):
+        super().__init__(rail_crossing)
+        self.states = []
+
+    def routing(self, layout, obstacles, first=(), alone=False):
+        routing = super().routing(layout, obstacles, first, alone)
+        self.states.append(routing.expanded)
+        return routing
 
 
 class TheRetryTest(unittest.TestCase):
@@ -1097,6 +1110,16 @@ class TheRetryTest(unittest.TestCase):
             with self.subTest(rail_crossing=rail_crossing):
                 self.assertEqual(self.undrawn(router.routing(self.layout, self.obstacles).paths), [self.step_of_sck()])
                 self.assertEqual(self.undrawn(router.route(self.layout, self.obstacles)), [])
+
+    @slow("routes the e-paper on the C6 seven times with its set-up, 16.0 s on 2026-12-19")
+    def test_the_e_paper_s_retry_takes_three_routings_and_these_states(self):
+        """P2011 (N3): the worst real retry is the first routing, the precheck of the undrawn jumper alone (475 states) and
+        the retry itself, about two routings' states in all. `bus-together` draws it at once and routes once."""
+        for rail_crossing, states in ((False, [203274, 475, 205728]), (True, [203963, 475, 206563])):
+            router = StatesCountingRouter(rail_crossing)
+            with self.subTest(rail_crossing=rail_crossing):
+                self.assertEqual(self.undrawn(router.route(self.layout, self.obstacles)), [])
+                self.assertEqual((router.routings, router.states), (3, states))
 
     def test_a_retry_routes_the_undrawn_steps_first(self):
         router, step = wire_routing.TrackJumperRouter(), self.step_of_sck()

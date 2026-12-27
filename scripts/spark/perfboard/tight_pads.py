@@ -6,7 +6,7 @@ them: the scene, the plan's note and the tests all read it. It imports the core 
 
 import collections
 
-from spark.core.disjoint_sets import DisjointSets
+from platform_base.core.disjoint_sets import DisjointSets
 from spark.perfboard.pad_lattice_rules import NEIGHBOURS
 
 # --- MVP ---

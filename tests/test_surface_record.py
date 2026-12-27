@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import board_marks, breadboard_kind, label_measure, planned_layout, sheet, wire_routing  # noqa: E402
-from spark.core.errors import SparkError  # noqa: E402
+from platform_base.core.errors import SparkError  # noqa: E402
 from spark.layout import surface_record  # noqa: E402
 from spark.sourcing import part_records  # noqa: E402
 

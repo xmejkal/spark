@@ -27,8 +27,8 @@ from spark.breadboard.breadboard_kind import BreadboardSurfaceKind, NoWayJumpers
 from spark.breadboard.spacing import BodyBox  # noqa: E402
 from spark.breadboard.breadboard_codes import JOIN_NO_WAY, join_no_way_words  # noqa: E402
 from spark.breadboard.breadboard_json_scene import BreadboardJsonScene  # noqa: E402
-from spark.core import outcomes  # noqa: E402
-from spark.core.errors import SparkError  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
+from platform_base.core.errors import SparkError  # noqa: E402
 from spark.layout import surface_kind  # noqa: E402
 from spark.layout.layout_codes import NOT_JOINED  # noqa: E402
 from spark.layout.layout_edits import LayoutEdits, PartEdit  # noqa: E402

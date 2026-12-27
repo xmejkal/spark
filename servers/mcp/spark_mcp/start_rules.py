@@ -1,6 +1,6 @@
 """spark's own rules of a start of its MCP server on one project, over `http_settings` (a copy from platform-base): the loopback
-refusal, the address of `--web` (P1687, P1819) and the one project of `--web`, `--http` and `--online` (`OneProject`, P1943). They
-stay spark's until its server takes the platform's `serve_app`."""
+refusal, the address of `--web` (P1687, P1819) and the one project of `--web`, `--http` and `--online` (`OneProject`, P1943). The
+start on the platform's `serve_app` (`app.py`) reads `OneProject` too."""
 
 import os
 import shlex
@@ -10,8 +10,8 @@ from spark.records import store
 from spark.records.brief import has_brief
 
 from spark_mcp import CHECKOUT
-from spark_mcp.http_settings import LOOPBACK, HttpTransportSettings, netloc
-from spark_mcp.online import STATE_FILE, OnlineState
+from platform_base.server.http_settings import LOOPBACK, HttpTransportSettings, netloc
+from platform_base.server.online import STATE_FILE, OnlineState
 from spark_mcp.spark_policy import is_project
 
 #: A start on one project (`--web`, `--http`, `--online`) with no `--project` (P1687, P1943): the start's flag, twice.

@@ -29,7 +29,7 @@ import flash_image  # noqa: E402
 from spark.firmware import image_builder  # noqa: E402
 from spark.records import tool_finder  # noqa: E402
 from fakes import FakeToolFinder  # noqa: E402
-from spark.core.outside import ProgramRunner  # noqa: E402
+from platform_base.core.outside import ProgramRunner  # noqa: E402
 from spark.bench.image_evidence import ImageEvidence, NoSimulationEvidence, PassedRunEvidence  # noqa: E402
 from spark.firmware.scenario_steps import ScenarioSteps  # noqa: E402
 from spark.firmware.project_image import DeployError, ProjectImage  # noqa: E402

@@ -26,7 +26,7 @@ from test_kept_model import record_for  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.core.operation import READS, WRITES  # noqa: E402
+from platform_base.core.operation import READS, WRITES  # noqa: E402
 from spark.sourcing.show_model import ShowModel  # noqa: E402
 
 BASE64_RUN = re.compile(r"[A-Za-z0-9+/=]{1000,}")

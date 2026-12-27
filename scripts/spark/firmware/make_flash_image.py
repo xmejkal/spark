@@ -6,11 +6,11 @@ It touches no board. `flash_image.py` is its CLI.
 
 from pathlib import Path
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument, Operation, resolves_inside
-from spark.core.outcomes import COULD_NOT_RUN
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument, Operation, resolves_inside
+from platform_base.core.outcomes import COULD_NOT_RUN
 from spark.bench.board_envelope import look_step
 from spark.bench.image_evidence import evidence_for
-from spark.core.result import Finding, NextStep, OperationResult
+from platform_base.core.result import Finding, NextStep, OperationResult
 from spark.firmware import firmware_codes
 from spark.firmware.image_builder import FILESYSTEM_OFFSET, ImageFile, make_image
 from spark.firmware.scenario_run import image_in_sim

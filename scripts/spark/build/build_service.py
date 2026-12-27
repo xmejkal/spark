@@ -35,10 +35,10 @@ from spark.build import board_alone_input
 from spark.firmware import sim_project
 from spark.records import tool_finder
 
-from spark.core.outcomes import EXIT_FOR, EXIT_OK, COULD_NOT_RUN, PROBLEMS, RECORDED, SKIPPED, status_of
-from spark.core.events import Event, Reporter
-from spark.core.result import Finding
-from spark.core.text_guards import clean
+from platform_base.core.outcomes import EXIT_FOR, EXIT_OK, COULD_NOT_RUN, PROBLEMS, RECORDED, SKIPPED, status_of
+from platform_base.core.events import Event, Reporter
+from platform_base.core.result import Finding
+from platform_base.core.text_guards import clean
 
 
 #: Wokwi's serial monitor, as a diagram names it: its two wires are the board's own, never a design's (P190).

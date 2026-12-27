@@ -92,7 +92,7 @@
  {
   "file": "screens/src/screen.ts",
   "name": "P1646: R1's pick line keeps the Enter hint (breadboard_drag.test.ts)",
-  "find": "p.id === picked && p.moves_with !== undefined",
+  "find": "p.id === id && p.moves_with !== undefined",
   "replace": "false"
  },
  {
@@ -104,7 +104,7 @@
  {
   "file": "screens/src/picker.ts",
   "name": "P1646: a hover on R1's pin dot shows no words (picker.test.ts)",
-  "find": "return part !== undefined && movesWith.has(part) && radios.has(part) ? part : null;",
+  "find": "return id !== undefined && radios.has(id) && hooks.dots?.(id) ? id : null;",
   "replace": "return null;"
  },
  {

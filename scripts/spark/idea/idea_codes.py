@@ -1,11 +1,11 @@
 """
 The reasons a need cannot be dropped, or a held part cannot be moved to another project (P1124), each a Code with its meaning
-and its fix (P514, P853). A leaf: it imports nothing of spark but `spark.core.codes`. The Operation names its code in a Finding or a SparkError, which takes the fix from it, and
+and its fix (P514, P853). A leaf: it imports nothing of spark but `platform_base.core.codes`. The Operation names its code in a Finding or a SparkError, which takes the fix from it, and
 `CODES` says in one sentence what each means. The codes every Operation can write are the core's.
 """
 
-from spark.core import codes
-from spark.core.codes import Code
+from platform_base.core import codes
+from platform_base.core.codes import Code
 
 # --- MVP ---
 NEED_UNKNOWN = Code("need_unknown", "the project has no need of that id: it never had one, or it is already dropped",

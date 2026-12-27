@@ -2,13 +2,13 @@
 Version numbers compared: a pin against the release installed (P214), and an installed release against the oldest one
 spark runs (P471, #642).
 
-The compare is the platform's `release_numbers` (`spark.base.programs`, a copy). Reads only the metadata of an installed module, here or in the tool's Python.
+The compare is the platform's `release_numbers` (`platform_base.programs`, a copy). Reads only the metadata of an installed module, here or in the tool's Python.
 """
 
 import importlib.metadata  # noqa: F401  (a test replaces `versions.importlib.metadata.version`)
 import importlib.util  # noqa: F401
 
-from spark.base.programs import release_numbers
+from platform_base.programs import release_numbers
 from spark.records import tool_python
 
 release, release_tuple, is_older = release_numbers.release, release_numbers.release_tuple, release_numbers.is_older

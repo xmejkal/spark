@@ -30,6 +30,7 @@ branch alone, so the other flags load no design module.
 
 | Module | Holds |
 |---|---|
+| `records/build_record.py` | the Store `BuildRecordStore` of a project's last build, `.spark/build.json` (P825): its status, its stages, the requirements file and its sha256, and the time. `kept_files.keep_build_record` writes it when `--keep` names a project folder with a requirements file, and `flow.py show` reads it |
 | `records/store.py` | the store's folder, `write_file`, `fetch`, events, `keep`, moved from `scripts/store.py` in W6-R3a (P718) |
 | `records/record_folders.py` | `RecordFolders`: the library, store and project folders, built once |
 | `records/record_finder.py` | `RecordFinder`: one record kind read across the three folders, the nearest wins |

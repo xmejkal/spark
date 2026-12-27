@@ -19,8 +19,8 @@ from spark.bench.record_deploy import RecordDeploy
 from spark.bench.register_project import RegisterProject
 from spark.bench.run_live_code import RunLiveCode
 from spark.bench.show_bench import ShowBench
-from spark.core.operation import JSON_DEST, TERMINAL_DEST
-from spark.core.replies import Terminal, reply_strategy_for
+from platform_base.core.operation import JSON_DEST, TERMINAL_DEST
+from platform_base.core.replies import Terminal, reply_strategy_for
 
 # --- MVP ---
 OPERATIONS = {operation.name: operation for operation in (LookAtBoard, DeployImage, IssueGrant, CheckGrant, RunLiveCode, ReachBoard,

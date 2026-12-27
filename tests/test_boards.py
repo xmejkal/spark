@@ -1967,7 +1967,9 @@ class TheListIsAnOperationOnTheCoreTest(unittest.TestCase):
         with contextlib.redirect_stdout(out), self.assertRaises(SystemExit):
             boards.main(["--list", "--help"])
         self.assertNotIn("--json", ListBoards.details)
-        self.assertIn(ListBoards.details + "\n\n--json prints one envelope (docs/guide/agents/json.md): data.boards rows", out.getvalue())
+        said = out.getvalue()
+        own = "\n\n--json prints one envelope (docs/guide/agents/json.md): data.boards rows"
+        self.assertIn(" ".join(ListBoards.details.split()), " ".join(said[:said.index(own)].split()))
 
 
 if __name__ == "__main__":

@@ -14,7 +14,7 @@ from spark.bench import build_project_outside_world
 from spark.bench.check_grant import CheckGrant
 from spark.bench.direct_flashing import DISALLOW_FLAG, DisallowDirectFlashing
 from spark.bench.issue_grant import IssueGrant
-from spark.core.cli import run_cli
+from platform_base.core.cli import run_cli
 from spark.records.spark_app import HelpText
 
 #: The flag that picks the check. argparse takes a prefix of it too (`--ch`), so `operation_for` does.

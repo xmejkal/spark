@@ -6,7 +6,7 @@ data/tools.json, the person's in ~/.local/share/spark/tools.json, the project's 
 entry and field by field, the project winning. Every script asks `find`; nothing else names a tool. A Python tool is
 found in the running Python, else in the Python that its `exe` on the PATH runs (`tool_python`, P1264).
 
-The finding, the checking and the installing are the platform's (`spark.base.programs`, a copy: docs/guide/platform-copy.md).
+The finding, the checking and the installing are the platform's (`platform_base.programs`, a copy: docs/guide/platform-copy.md).
 This module binds them to spark: its words (`/spark:setup`), its codes, its paths, and what only spark knows, which is the
 board's MicroPython build and the flash offset of an entry. Each function below keeps its old name and calls the platform's
 `ProgramInstaller`, built when it is called, so what a test replaces here (`PERSONAL`, `DEFAULTS`, `DOWNLOADS`, `PLUGIN`, `platform_key`,
@@ -26,9 +26,9 @@ import shutil  # noqa: F401  (a test replaces `tool_finder.shutil.which`)
 import subprocess  # noqa: F401  (a test reads `tool_finder.subprocess`)
 from pathlib import Path
 
-from spark.base.programs import program_codes, program_install, program_list
-from spark.base.programs.program_errors import ProgramError, ProgramMissingError
-from spark.core.outside import build_outside_world
+from platform_base.core.outside import build_outside_world
+from platform_base.programs import program_codes, program_install, program_list
+from platform_base.programs.program_errors import ProgramError, ProgramMissingError
 from spark.records import board_records, records_codes, store, tool_python, versions  # noqa: F401  (a test reads `tool_finder.versions`)
 
 #: What spark says of a tool whose `--version` said nothing; check_spine writes it, and both modules read it.
@@ -70,8 +70,8 @@ def programs(**given):
             "no_build": records_codes.NO_BUILD_FOR_PLATFORM, "install_failed": records_codes.INSTALL_FAILED, "pin_refused": records_codes.PIN_REFUSED}
     keywords = {"holders": tool_python.TOOL_PYTHONS, "entry_check": lambda entry: flash_offset_problem(entry),
                 "platform_key": lambda: platform_key(), "locked_for": lambda where: store.locked_for(where), **given}
-    return program_install.ProgramInstaller("spark", "/spark:setup", "/spark:init", DEFAULTS, PERSONAL, PROJECT_FILE, DOWNLOADS, PLUGIN,
-                                            codes=program_codes.ProgramCodes(**mine), **keywords)
+    return program_install.ProgramInstaller(program_list.AppPrograms("spark", "/spark:setup", "/spark:init", DEFAULTS, PERSONAL, PROJECT_FILE,
+                                                                     DOWNLOADS, PLUGIN, codes=program_codes.ProgramCodes(**mine), **keywords))
 
 
 class ToolFinder:
@@ -245,7 +245,6 @@ def build_entry(project):
     return build, build_holder(build, merged(project))
 
 
-# --- MVP ---
 # --- MVP ---
 def flash_offset_problem(entry):
     """

@@ -11,8 +11,8 @@ import copy
 import json
 from pathlib import Path
 
-from spark.core.errors import SparkError
-from spark.core.outcomes import COULD_NOT_RUN
+from platform_base.core.errors import SparkError
+from platform_base.core.outcomes import COULD_NOT_RUN
 from spark.design import built_circuit
 from spark.design import loader
 from spark.layout import layout_edits, surface_record

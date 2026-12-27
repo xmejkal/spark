@@ -29,6 +29,19 @@ if ! "$venv/bin/python" -c "import mcp, littlefs, esptool, mpremote" 2>/dev/null
   fi
 fi
 
+# The platform's parts that are not public, from a platform-base checkout beside this one, at the commit of spark's public part
+# (tools/platform_copy.json). Only the start `python -m spark_mcp.app` needs them: without them the server runs on the public part. `import spark_mcp` loads
+# platform_base only from a package at that commit, so a venv that has it is left alone.
+if ! PYTHONPATH="$here" "$venv/bin/python" -c 'import sys, spark_mcp; sys.exit("platform_base" not in sys.modules)'; then
+  platform="$here/../../../platform-base"
+  commit=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["commit"])' "$here/../../tools/platform_copy.json")
+  # uv alone: pip's partial clone of a folder starts git without end when no branch of that folder holds the commit
+  if ! { git -C "$platform" cat-file -e "$commit^{commit}" 2>/dev/null && command -v uv &&
+         uv pip install --python "$venv/bin/python" --no-deps --reinstall-package platform-base "platform-base @ git+file://$(cd "$platform" && pwd)@$commit"; } >&2; then
+    echo "The whole platform-base is not installed (it needs uv and a checkout beside this one with $commit): the server runs on spark's public part of it." >&2
+  fi
+fi
+
 echo "The venv is ready: $venv" >&2
 echo "Paste this into the mcpServers of Claude Desktop's config, then restart Claude Desktop:" >&2
 cat <<EOF

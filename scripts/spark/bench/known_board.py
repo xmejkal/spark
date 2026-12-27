@@ -32,11 +32,11 @@ from pathlib import Path
 
 from spark.bench import board_codes
 from spark.bench.board_look import NO_SERIAL, board_token, node_name
-from spark.core import codes, outcomes
-from spark.core.errors import SparkError
-from spark.core.replies import PERSON, YES_NO, Question, page_words
-from spark.core.result import Finding
-from spark.core.text_guards import flat_line, printable
+from platform_base.core import codes, outcomes
+from platform_base.core.errors import SparkError
+from platform_base.core.replies import PERSON, YES_NO, Question, page_words
+from platform_base.core.result import Finding
+from platform_base.core.text_guards import flat_line, printable
 from spark.records import deploy_record_store
 from spark.records import store
 

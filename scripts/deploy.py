@@ -39,9 +39,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from spark.bench import build_project_outside_world
 from spark.bench.deploy_image import DeployImage
-from spark.core.cli import run_cli
+from platform_base.core.cli import run_cli
 from spark.records.spark_app import HelpText
-from spark.core.outcomes import EXIT_COULD_NOT_RUN, EXIT_OK  # noqa: F401  (the tests read deploy's exit codes here)
+from platform_base.core.outcomes import EXIT_COULD_NOT_RUN, EXIT_OK  # noqa: F401  (the tests read deploy's exit codes here)
 from spark.flow.now_follow_up import PageFollowUp
 
 #: The CLI's own text in `--help`, after DeployImage's details (P855): its --json and its exit codes.

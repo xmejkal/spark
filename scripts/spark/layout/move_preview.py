@@ -27,7 +27,7 @@ import math
 import re
 from xml.sax.saxutils import escape
 
-from spark.core.outcomes import PREVIEW_REST_STAYS
+from platform_base.core.outcomes import PREVIEW_REST_STAYS
 from spark.layout import layout_codes as words
 from spark.layout.label_placer import Box, Label, LabelPlacer, polyline_boxes
 

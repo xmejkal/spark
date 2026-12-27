@@ -6,7 +6,7 @@
   "replace": "template % values + \" — %s\", fix or"
  },
  {
-  "file": "scripts/spark/base/programs/program_list.py",
+  "file": "scripts/platform_base/programs/program_list.py",
   "name": "the tools file path enters its sentence raw",
   "find": "fix it or delete it\", path, broken, code=self.codes.list_broken)",
   "replace": "fix it or delete it\" % (path, broken), code=self.codes.list_broken)"
@@ -68,7 +68,7 @@
  {
   "file": "tools/measure.py",
   "name": "V1 lets any file hand a bare template on",
-  "find": "handing_on = source.file.endswith(\"spark/core/text_guards.py\")",
+  "find": "handing_on = source.file.endswith(\"platform_base/core/text_guards.py\")",
   "replace": "handing_on = True"
  },
  {

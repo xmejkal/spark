@@ -8,7 +8,7 @@ role whose contract is a MicroPython build, the tool is the one that holds the b
 (`board_tool`), never the role's default when the board names another.
 """
 
-from spark.base.programs import setup_picture
+from platform_base.programs import setup_picture
 from spark.records import tool_finder, tool_python
 from spark.records.tool_finder import ToolError
 

@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from spark.core.cli import run_cli
+from platform_base.core.cli import run_cli
 from spark.records.spark_app import HelpText
 from spark.sourcing.research import build_research_outside_world
 from spark.sourcing.research.research_part import ResearchPart
