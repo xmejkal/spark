@@ -4,6 +4,7 @@ which `servers/mcp/setup.sh` installs."""
 
 import argparse
 import functools
+import json
 import sys
 from pathlib import Path
 
@@ -43,10 +44,11 @@ JOBS = "Jobs that print or write what spark can do, and end: --map, --docs, --sk
 
 
 class ScriptReads(Tools):
-    """What a script of `read_script` can call: the Operations of a chat that only read, each with spark's own answer to that chat. No preview, and none of the platform's own."""
+    """What a script of `read_script` can call: the Operations of a chat that only read, each with the words of spark's own answer to that chat, without its picture. No preview, and none of the platform's own."""
 
     def result_of(self, name, given):
-        return calls.result_of(name, given)
+        texts, envelope, is_error = calls.result_of(name, given)
+        return texts, json.loads(texts[-1]) if name in calls.APP_FOR else envelope, is_error
 
 
 class SparkTools(Tools):
@@ -69,10 +71,13 @@ class SparkTools(Tools):
         return calls.listed() + self.of_platform.listed(app)
 
     def shown_result_of(self, name, given):
-        """One call. `calling` tells `today.on_quit` that a SIGTERM interrupts it (P1661)."""
+        """One call. `calling` tells `today.on_quit` that a SIGTERM interrupts it (P1661). The platform's own only read, so a SIGTERM ends them at once: the
+        sandbox of a script would take the interrupt for an error of the script."""
+        if name in self.of_platform.ops:
+            return self.of_platform.result_of(name, given)
         today.calling = True
         try:
-            return (self.of_platform if name in self.of_platform.ops else calls).result_of(name, given)
+            return calls.result_of(name, given)
         finally:
             today.calling = False
 

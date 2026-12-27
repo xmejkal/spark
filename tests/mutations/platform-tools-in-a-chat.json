@@ -16,5 +16,11 @@
   "name": "a crash in a chat is not kept (test_mcp_app test_a_crash_is_kept_with_no_word_of_the_person_and_events_says_it)",
   "find": "calls.catalogue = crashes_kept(",
   "replace": "crashes_kept("
+ },
+ {
+  "file": "servers/mcp/spark_mcp/app.py",
+  "name": "a quit during a script is an error of the script (test_mcp_app test_a_quit_during_a_script_ends_the_server_at_once)",
+  "find": "        if name in self.of_platform.ops:\n",
+  "replace": "        today.calling = name in self.of_platform.ops\n        if name in self.of_platform.ops:\n"
  }
 ]

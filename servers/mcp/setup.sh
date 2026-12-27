@@ -35,13 +35,15 @@ fi
 if ! PYTHONPATH="$here" "$venv/bin/python" -c 'import sys, spark_mcp; sys.exit("platform_base" not in sys.modules)'; then
   platform="$here/../../../platform-base"
   commit=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["commit"])' "$here/../../tools/platform_copy.json")
-  # pydantic-monty is the sandbox of the tool read_script, at the version of the platform's extra `code`.
   # uv alone: pip's partial clone of a folder starts git without end when no branch of that folder holds the commit
   if ! { git -C "$platform" cat-file -e "$commit^{commit}" 2>/dev/null && command -v uv &&
-         uv pip install --python "$venv/bin/python" pydantic-monty==1.7.0 &&
          uv pip install --python "$venv/bin/python" --no-deps --reinstall-package platform-base "platform-base @ git+file://$(cd "$platform" && pwd)@$commit"; } >&2; then
     echo "The whole platform-base is not installed (it needs uv and a checkout beside this one with $commit): the server runs on spark's public part of it." >&2
   fi
+fi
+# The sandbox of that start's tool read_script, at the version of the platform's extra `code`. All else works without it.
+if "$venv/bin/python" -c 'import platform_base.code_mode' 2>/dev/null && ! "$venv/bin/python" -c 'import pydantic_monty' 2>/dev/null; then
+  uv pip install --python "$venv/bin/python" pydantic-monty==1.7.0 >&2 || echo "The sandbox pydantic-monty is not installed (it needs uv and the internet): the tool read_script says so." >&2
 fi
 
 echo "The venv is ready: $venv" >&2

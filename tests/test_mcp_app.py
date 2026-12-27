@@ -116,9 +116,8 @@ class BothStartsTest(mcp.ScratchStore):
         self.assertEqual(os.listdir(self.store.name), [])
 
     def test_a_script_gives_a_few_facts_out_of_spark_s_reads(self):
-        said = self.script("layout = read('show-layout', project=%r)\n[len(layout['parts']), read('show-flow', project=%r)['outside_text'][:9]]" % ((str(mcp.GOLDEN),) * 2))
-        self.assertEqual((said["status"], said["data"]["result"], said["data"]["reads"]), ("ok", [4, "The names"], ["show-layout", "show-flow"]))
-        self.assertNotIn("<svg", json.dumps(said))
+        said = self.script("layout = read('show-layout', project=%r)\n[len(layout['parts']), 'svg' in layout, read('show-flow', project=%r)['outside_text'][:9]]" % ((str(mcp.GOLDEN),) * 2))
+        self.assertEqual((said["status"], said["data"]["result"], said["data"]["reads"]), ("ok", [4, False, "The names"], ["show-layout", "show-flow"]))
         self.assertEqual(os.listdir(self.store.name), [])
 
     def test_a_script_can_call_no_tool_that_writes_runs_or_touches_a_board(self):
@@ -175,6 +174,22 @@ class BothStartsTest(mcp.ScratchStore):
         for number in sent:
             client.send({"jsonrpc": "2.0", "id": number, "method": "tools/call", "params": {"name": "show-flow", "arguments": {"project": str(folder)}}})
         self.assertEqual([json.loads(client.process.stdout.readline())["id"] for _ in sent], list(sent))
+
+    def test_a_quit_during_a_script_ends_the_server_at_once(self):
+        """The sandbox would turn an interrupt into an error of the script, and the server would live on."""
+        folder = Path(self.store.name)
+        process = subprocess.Popen([str(mcp.VENV_PYTHON), "-c", SLOW, str(folder)], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                   text=True, env=dict(os.environ, PYTHONPATH=str(mcp.ROOT / "servers" / "mcp")))
+        self.addCleanup(process.communicate)
+        self.addCleanup(process.kill)
+        for message in ({"id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}},
+                        {"method": "notifications/initialized"},
+                        {"id": 2, "method": "tools/call", "params": {"name": "read_script", "arguments": {"why": "a test", "code": "read('list-projects')"}}}):
+            process.stdin.write(json.dumps({"jsonrpc": "2.0", **message}) + "\n")
+        process.stdin.flush()
+        self.assertTrue(seen(folder / "runs", 20))
+        process.send_signal(signal.SIGTERM)
+        self.assertEqual(process.wait(timeout=10), -signal.SIGTERM)
 
     def test_a_quit_during_a_call_interrupts_the_call(self):
         """P1661: Claude Desktop's quit is a SIGTERM. A deploy that it cuts writes "flash not finished", so it must reach the call."""
