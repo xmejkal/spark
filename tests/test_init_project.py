@@ -1181,6 +1181,64 @@ class TheInitOperationTest(unittest.TestCase):
         self.assertEqual(err, "no directory at %s\n" % gone.resolve())
 
 
+class TheGoalAndTheNewFolderTest(unittest.TestCase):
+    """#3189: --goal writes the goal with no answers file, and --new makes a missing folder."""
+
+    def setUp(self):
+        self.home, self.folder = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp())
+
+    def _cli(self, *arguments):
+        out, err = io.StringIO(), io.StringIO()
+        with mock.patch.dict(os.environ, dict(isolated_env(), SPARK_HOME=str(self.home))), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = init_project.main(list(arguments))
+        return code, out.getvalue(), err.getvalue()
+
+    def _goal(self, root):
+        return json.loads((root / ".spark" / "project.json").read_text())["goal"]
+
+    def test_new_makes_the_folder_and_goal_is_kept_and_wins_over_the_answers(self):
+        root = self.folder / "light"
+        code, out, _ = self._cli("--project", str(root), "--new", "--goal", " a light ")
+        self.assertEqual(code, 0)
+        self.assertIn("wrote goal into project.json from --goal", out)
+        self.assertEqual(self._goal(root), "a light")
+        answers = self.folder / "answers.json"
+        answers.write_text(json.dumps({"goal": "other", "must": ["small"]}))
+        self._cli("--project", str(root), "--answers", str(answers), "--goal", "a lamp")
+        self.assertEqual(self._goal(root), "a lamp")
+
+    def test_the_same_goal_again_is_ok_as_the_same_answers_are(self):
+        for _ in range(2):
+            self.assertEqual(self._cli("--project", str(self.folder), "--goal", "a light")[0], 0)
+
+    def test_the_next_steps_keep_a_goal_that_starts_with_a_dash(self):
+        root = str(self.folder.resolve())
+        _, out, _ = self._cli("--project", root, "--goal=-light", "--dry-run", "--json")
+        code, _, err = self._cli(*json.loads(out)["next"][0]["argv"], "--dry-run")
+        self.assertEqual(code, 0, err)
+        _, out, _ = self._cli("--project", root, "--goal=-light", "--ask-name", "--json")
+        envelope = json.loads(out)
+        self.assertIn("--goal=-light", envelope["next"][0]["argv"])
+        self.assertIn("--goal=-light", envelope["unchecked"][0]["fix"])
+
+    def test_new_makes_no_folder_in_a_folder_that_is_missing(self):
+        code, _, err = self._cli("--project", str(self.folder / "a" / "b"), "--new")
+        self.assertEqual(code, 2)
+        self.assertIn("no directory at", err)
+        self.assertFalse((self.folder / "a").exists())
+
+    def test_a_goal_with_no_words_or_a_brief_that_cannot_be_read_writes_nothing(self):
+        code, _, err = self._cli("--project", str(self.folder), "--goal", " ")
+        self.assertEqual((code, list(self.folder.iterdir())), (2, []))
+        self.assertIn("--goal holds no words", err)
+        brief = self.folder / ".spark" / "project.json"
+        brief.parent.mkdir()
+        brief.write_text("{not json")
+        code, _, err = self._cli("--project", str(self.folder), "--goal", "a light")
+        self.assertEqual((code, brief.read_text()), (2, "{not json"))
+        self.assertIn("could not be read as the brief", err)
+
+
 class TheDryRunTest(unittest.TestCase):
     """P1419 (P1143 #1678): `--dry-run` says what init is going to write and writes nothing: no file, no link, no line in
     .git/info/exclude, no projects list, no commit. Its next is the same run without --dry-run, on the person's yes."""

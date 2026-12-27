@@ -159,6 +159,94 @@ class TheProjectToolsOverMcpTest(ScratchHome):
         self.assertEqual(tree_of(Path(self.store.name)), before)
 
 
+class AChatStartsANewProjectTest(ScratchHome):
+    """#3189: over MCP, init-project starts a project in a new folder (missing or empty, outside git) and keeps the goal. Any other
+    folder that is not on the list stays refused (P1939), and its line for the terminal keeps the goal."""
+
+    GOAL = "a small light that turns on by itself when it gets dark"
+
+    def setUp(self):
+        super().setUp()
+        self.folder = Path(self.store.name) / "work"
+        self.folder.mkdir()
+        self.project = self.folder / "night light"
+
+    def init(self, **given):
+        _, structured, is_error = calls.result_of("init-project", dict({"project": str(self.project), "goal": self.GOAL}, **given))
+        return structured, is_error
+
+    def assert_refused_and_unlisted(self, **given):
+        before = tree_of(self.folder)
+        structured, is_error = self.init(**given)
+        self.assertTrue(is_error)
+        self.assertIn("'--goal=%s'" % self.GOAL, structured["unchecked"][0]["fix"])
+        self.assertIsNone(store.find_listed_name(self.project))
+        self.assertEqual(tree_of(self.folder), before)
+
+    def test_a_missing_folder_is_made_listed_and_holds_the_goal(self):
+        structured, is_error = self.init(new=True)
+        self.assertFalse(is_error, structured.get("unchecked"))
+        self.assertEqual(json.loads((self.project / ".spark" / "project.json").read_text())["goal"], self.GOAL)
+        self.assertEqual(store.find_listed_name(self.project), "night light")
+
+    def test_an_empty_folder_is_set_up_also_when_the_finder_has_shown_it(self):
+        self.project.mkdir()
+        (self.project / ".DS_Store").write_bytes(b"")
+        structured, is_error = self.init()
+        self.assertFalse(is_error, structured.get("unchecked"))
+        self.assertEqual(store.find_listed_name(self.project), "night light")
+
+    def test_a_dry_run_on_a_missing_folder_writes_nothing_and_its_next_step_keeps_the_goal(self):
+        structured, is_error = self.init(new=True, dry_run=True)
+        self.assertFalse(is_error, structured.get("unchecked"))
+        self.assertIn(".spark/project.json", structured["data"]["would_write"])
+        self.assertEqual(structured["next"][0]["argv"][-2:], ["--new", "--goal=" + self.GOAL])
+        self.assertFalse(self.project.exists())
+        self.assertIsNone(store.find_listed_name(self.project))
+
+    def test_a_missing_folder_without_new_is_not_made_and_the_fix_names_new(self):
+        self.assert_refused_and_unlisted()
+        fix = self.init()[0]["unchecked"][0]["fix"]
+        self.assertIn("--new '--goal=", fix)
+        self.assertIn("`new` true makes it", fix)
+
+    def test_a_folder_that_holds_a_file_stays_refused(self):
+        self.project.mkdir()
+        (self.project / "main.py").write_text("print('mine')\n")
+        self.assert_refused_and_unlisted(new=True)
+
+    def test_a_new_folder_inside_a_git_repository_stays_refused(self):
+        for name in (".git", "HEAD"):  # a work tree, a bare repository
+            with self.subTest(name=name):
+                (self.folder / name).write_text("")
+                self.assert_refused_and_unlisted(new=True)
+                (self.folder / name).unlink()
+
+    def test_a_link_to_a_folder_that_holds_a_file_and_a_missing_parent_stay_refused(self):
+        (self.folder / "full").mkdir()
+        (self.folder / "full" / "main.py").write_text("")
+        self.project.symlink_to(self.folder / "full")
+        self.assert_refused_and_unlisted(new=True)
+        self.project.unlink()
+        self.assert_refused_and_unlisted(new=True, project=str(self.folder / "no" / "such"))
+
+    def test_a_link_to_an_empty_folder_inside_a_repository_stays_refused(self):
+        (self.folder / "repository" / ".git").mkdir(parents=True)
+        (self.folder / "repository" / "empty").mkdir()
+        self.project.symlink_to(self.folder / "repository" / "empty")
+        self.assert_refused_and_unlisted()
+
+    def test_a_run_that_would_ask_for_the_name_stays_refused(self):
+        self.assert_refused_and_unlisted(new=True, ask_name=True)
+        self.assert_refused_and_unlisted(new=True, replies=str(self.folder / "replies.json"))
+
+    def test_every_other_operation_stays_refused_on_a_new_folder_and_names_the_way(self):
+        self.project.mkdir()
+        _, structured, is_error = calls.result_of("check-firmware", {"project": str(self.project)})
+        self.assertTrue(is_error)
+        self.assertIn("call init-project", structured["unchecked"][0]["fix"])
+
+
 class TheInsideRuleTest(ScratchHome):
     """`resolves_inside(root, path, pattern)`: the core's one test of a path against a glob relative to a root."""
 

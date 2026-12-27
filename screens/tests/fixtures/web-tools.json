@@ -1292,6 +1292,16 @@
       "description": "a JSON object with the brief's answers in the person's words — name, goal, must, prefer, sellers, decided — merged into project.json: what it states wins (a list replaces the list, so give the whole list; an empty list is a statement), what it leaves out or states as null is kept; when project.json already says it, exit 0. When git holds project.json with no other change, on a branch, the write is one commit, and git revert --no-edit <sha> takes it back (newest first)",
       "metavar": "FILE"
      },
+     "goal": {
+      "type": "string",
+      "description": "the project's goal in the person's words, written as the brief's goal; it wins over a goal in --answers",
+      "metavar": "TEXT"
+     },
+     "new": {
+      "type": "boolean",
+      "description": "make the project folder when it is missing; the folder it goes in must exist",
+      "default": false
+     },
      "dry_run": {
       "type": "boolean",
       "description": "say what init is going to write, and write nothing",

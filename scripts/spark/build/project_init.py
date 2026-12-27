@@ -11,12 +11,13 @@ no commit. Each writer has a dry mode that says what a run changes; `would_say` 
 next is the same run without --dry-run, which needs the person's yes.
 """
 
+import shlex
 from collections import namedtuple
 from pathlib import Path
 
 from spark.build import ai_files, build_codes, ignore_list
 from spark.build.project_refusals import NOTHING_TO_DO, board_differs, boards_offered, why_board_refused, why_project_refused
-from spark.build.project_setup import INIT_PROJECT, PROJECT_TEMPLATE, answers_in, design_in, find_circuit, nets_in, package_file, rules_for, stale_unseeded, unanswered_fields, write, write_brief
+from spark.build.project_setup import GOAL_FLAG, INIT_PROJECT, PROJECT_TEMPLATE, answers_in, design_in, find_circuit, goal_in, nets_in, package_file, rules_for, stale_unseeded, unanswered_fields, write, write_brief
 from platform_base.core.errors import SparkError, refusal_line
 from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, RUNS, WRITES, Argument, Operation
 from platform_base.core.outcomes import COULD_NOT_RUN, PROBLEMS
@@ -43,6 +44,9 @@ ANSWERS_HELP = ("a JSON object with the brief's answers in the person's words â€
                 "statement), what it leaves out or states as null is kept; when project.json already says it, exit 0. When git "
                 "holds project.json with no other change, on a branch, the write is one commit, and git revert --no-edit <sha> "
                 "takes it back (newest first)")
+#: The --goal and --new helps (#3189): what a chat with no file and no terminal needs to start a project.
+GOAL_HELP = ("the project's goal in the person's words, written as the brief's goal; it wins over a goal in --answers")
+NEW_HELP = "make the project folder when it is missing; the folder it goes in must exist"
 #: The project's name is asked once, never guessed (P1616): its question and its replies' help (the key is `brief.NAME_KEY`).
 NAME_QUESTION = Question(NAME_KEY, "What do you call this project? Its name is the page's title, after Breadboard.", VALUE, EITHER,
                          answer_form="a short name in your words", example="<the project's name>")
@@ -100,6 +104,8 @@ def yes_argv(project, given):
     argv = ["--project", str(project)] + (["--board", given["board"]] if given.get("board") else [])
     argv += ["--circuit", str(Path(given["circuit"]).resolve())] if given.get("circuit") else []
     argv += ["--force"] if given.get("force") else []
+    argv += ["--new"] if given.get("new") else []
+    argv += ["%s=%s" % (GOAL_FLAG, given["goal"])] if given.get("goal") else []  # one token: a goal may start with a dash
     return argv + (["--answers", str(Path(given["answers"]).resolve())] if given.get("answers") else [])
 
 
@@ -120,6 +126,8 @@ class InitProject(Operation):
                  Argument(("--circuit",), "circuit", Path, "a built netlist to name the rails from"),
                  Argument(("--force",), "force", bool, FORCE_HELP),
                  Argument(("--answers",), "answers", Path, ANSWERS_HELP, metavar="FILE"),
+                 Argument((GOAL_FLAG,), "goal", str, GOAL_HELP, metavar="TEXT"),
+                 Argument(("--new",), "new", bool, NEW_HELP),
                  Argument(("--dry-run",), "dry_run", bool, "say what init is going to write, and write nothing"),
                  Argument(("--ask-name",), "ask_name", bool, ASK_NAME_HELP),
                  COMMON_ARGUMENTS["replies"]._replace(help=REPLIES_HELP),
@@ -138,6 +146,11 @@ class InitProject(Operation):
         refusal, answers = self._before(project, given)
         if refusal:
             return refused_answer(refusal)
+        if given.get("new") and not given.get("dry_run"):
+            try:
+                project.mkdir(exist_ok=True)
+            except OSError as why:
+                return refused_answer(Refusal("%s cannot be made: %s" % (project, why.strerror or why), build_codes.NO_PROJECT_FOLDER))
         asked = self._name(project, given, answers)
         if isinstance(asked, OperationResult):
             return asked
@@ -149,11 +162,15 @@ class InitProject(Operation):
 
     def _before(self, project, given):
         """(the Refusal, or None, and the parsed answers or None): the checks before anything is written."""
-        if (refused := why_project_refused(project)):
+        if (refused := why_project_refused(project, new=given.get("new"))):
             return refused, None
         answers = answers_in(Path(given["answers"]), project / ".spark" / "project.json") if given.get("answers") else None
         if isinstance(answers, Refusal):  # before the projects list, so a refused run changes nothing
             return answers, None
+        if given.get("goal") is not None:
+            answers = goal_in(given["goal"], answers, project / ".spark" / "project.json")
+            if isinstance(answers, Refusal):
+                return answers, None
         return None, answers
 
     def _name(self, project, given, answers):
@@ -174,6 +191,7 @@ class InitProject(Operation):
         RepliesStore(path).dump([NAME_QUESTION])
         argv = yes_argv(project, given) + ["--replies", str(path)]  # the next step keeps --answers, --board, --circuit and --force
         line = "init_project.py --project %s" % project
+        line += " " + shlex.quote("%s=%s" % (GOAL_FLAG, given["goal"])) if given.get("goal") else ""
         data = {"project": str(project), "board": given.get("board"), "rails": [], "unanswered": [], "written": [], "would_write": [],
                 "dry_run": False, "open": [NAME_QUESTION.to_dict()]}
         findings = needs_reply_findings([NAME_QUESTION], path, line)
@@ -200,9 +218,11 @@ class InitProject(Operation):
         if ambiguous:
             notes.append(PastedLine(ambiguous))
         unstated, written = [], []
+        source = given.get("answers") or given.get("replies")
+        source = Path(source).name if source else GOAL_FLAG
         for path, payload, brief, merge in ((project / ".spark" / "rules.json", rules_for(nets, part_list), False, unstated),
                                             (project / ".spark" / "project.json", PROJECT_TEMPLATE, True, None)):
-            did, note = (write_brief(path, answers, Path(given.get("answers") or given["replies"]).name, dry_run) if brief and answers is not None
+            did, note = (write_brief(path, answers, source, dry_run) if brief and answers is not None
                          else write(path, payload, given.get("force"), brief=brief, merge=merge, dry_run=dry_run))
             notes += [note] if isinstance(note, str) else note
             written += [path] if did else []
@@ -246,11 +266,11 @@ class InitProject(Operation):
         data = {"project": str(project), "board": board, "rails": list(files.nets),
                 "unanswered": [{"file": name, "field": field} for name, field in files.unanswered],
                 "written": [] if dry_run else files.would, "would_write": files.would if dry_run else [], "dry_run": dry_run, "open": []}
-        nothing = not written and not board and not ai_did and not ignore_did and answers is None
+        nothing = not written and not board and not ai_did and not ignore_did and answers is None and given.get("goal") is None
         steps = []
         # W1: the rails are unseeded and the status says so, though everything else was written; it stays first when nothing is new (P2133)
         findings = [Finding.of(COULD_NOT_RUN, None, ambiguous.code, str(ambiguous).split("\n", 1)[0])] if ambiguous else []
-        if nothing:  # with --answers the brief says it: done
+        if nothing:  # with --answers or --goal the brief says it: done
             lines.append(NOTHING_TO_DO)
             findings.append(Finding.of(PROBLEMS, None, build_codes.NOTHING_TO_DO, NOTHING_TO_DO.strip()))
         if dry_run and not nothing:
