@@ -101,8 +101,8 @@ class BothStartsTest(mcp.ScratchStore):
         self.assertFalse(answer["isError"])
         said = json.loads(answer["content"][0]["text"])["data"]
         self.assertEqual(next(iter(said)), "outside_text")  # it names the newest changes by their titles
-        commit = subprocess.run(["git", "-C", str(mcp.ROOT), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
-        self.assertEqual((said["app"], said["version"], said["release"].split("+")[0]), ("spark", version(mcp.ROOT), commit))
+        commit = subprocess.run(["git", "-C", str(mcp.ROOT), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()  # none in the push's archive
+        self.assertEqual((said["app"], said["version"], (said["release"] or "").split("+")[0]), ("spark", version(mcp.ROOT), commit))
         self.assertIn("pass", [check["status"] for check in said["checks"] if check["name"].startswith("store")])
         self.assertNotIn(self.store.name, json.dumps(said))
         self.assertEqual(os.listdir(self.store.name), [])
