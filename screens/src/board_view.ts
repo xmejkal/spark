@@ -4,7 +4,7 @@
 // board is of. `plain` says that the items are no numbered cards that somebody takes, such as the stories of the notes: each is its title alone.
 // An item with `opens` ({tool, values}) is a button that goes to the answer of that tool. Card titles and names go in by `textContent`.
 import { viewOf, type EnvelopeView } from "./envelope_view";
-import { YES_TO_KEY, type OperationRunner } from "./operation_runner";
+import { ended, YES_TO_KEY, type OperationRunner } from "./operation_runner";
 import { elFor, isObj, objOf, rowsOf, text, valueOf, type Obj } from "./view_parts";
 
 export const POLL_MS = 3000;
@@ -17,7 +17,7 @@ export interface Card { id: string; title: string; waiting: boolean; done: boole
 export type Open = (tool: string, values: Obj) => Promise<string | null>; // the sentence of a refusal, or null
 export interface Column { stage: string; count: number; limit: number | null; over: boolean; split: boolean; queue: boolean; cards: Card[]; note: string; }
 export interface Board { columns: Column[]; notices: string[]; live: string | null; values: Obj; plain: boolean; }
-export interface Live { working: Record<string, Run>; events: Obj[]; lost: boolean; board: Board | null; }
+export interface Live { working: Record<string, Run>; events: Obj[]; lost: boolean; board: Board | null; ended?: string; }
 
 // What the page has heard since an answer was drawn, by that answer.
 export const LIVE = new WeakMap<EnvelopeView, Live>();
@@ -73,6 +73,7 @@ export function paintBoard(doc: Document, answer: EnvelopeView, first: Board, op
   const live = LIVE.get(answer);
   const board = live?.board ?? first;
   const root = el("div", undefined, "board-view");
+  if (live?.ended) root.append(el("p", live.ended, "outcome could-not-run"));
   for (const notice of board.notices) root.append(el("p", notice, "board-notice"));
   if (live?.lost) root.append(el("p", "Live updates stopped. Reload the page.", "outcome could-not-run"));
   if (live && live.events.length > 0) {
@@ -157,11 +158,13 @@ export async function follow(tool: string, answer: EnvelopeView, runner: Operati
       if (turn !== turns || !isCurrent()) return;
       if (again.ok) next.board = boardOf(viewOf(again.structured, [])) ?? next.board;
     }
+    next.ended = ended(ran) ?? undefined;
     if (JSON.stringify(next) !== JSON.stringify(heard)) {
       heard = next;
       LIVE.set(answer, heard);
       redraw();
     }
+    if (next.ended) return;
     await sleep();
   }
 }

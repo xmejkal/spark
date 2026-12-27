@@ -83,6 +83,14 @@ class SqliteStore(Store):
         with self._opened() as held:
             return self.numbered(None if held is None else self._stamp_in(held))
 
+    def held_stamp(self):
+        with self._opened() as held:
+            return None if held is None else self._stamp_in(held)
+
+    def keep_stamp(self, data):
+        with self._opened(making=True) as held:
+            self._put(held, DATA_STAMP, data)
+
     def _stamp_in(self, held):
         """The bytes of the stamp's row, or None when there is none."""
         row = held.execute("SELECT CAST(value AS BLOB) FROM kv WHERE key = ?", (DATA_STAMP,)).fetchone()

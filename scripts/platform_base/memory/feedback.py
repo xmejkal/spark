@@ -370,6 +370,7 @@ class ListFeedback(_FeedbackOperation):
                  COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS,)
     data_keys = ("outside_text", "feedback")
+    outside_text = OUTSIDE_TEXT
 
     def run(self, *, outside, all_notes=False, since=None, closed_since=None, note_id=None):
         refused = owner_only(self.name)  # the notes and their project folders are the owner's
@@ -396,7 +397,7 @@ class ListFeedback(_FeedbackOperation):
                 notes.sort(key=lambda note: zone_time.parsed(note.closed["made"]), reverse=True)
         notes.sort(key=lambda note: note.closed is not None)  # stable: open first, each part newest first
         listed = [dict(note.as_kept(self.note_key), picture=pictures[note.id], project_name=project_name(note)) for note in notes]
-        return OperationResult({"outside_text": OUTSIDE_TEXT, "feedback": listed}, findings, lines=[_row(note) for note in notes] or [NONE_LINE])
+        return OperationResult({"feedback": listed}, findings, lines=[_row(note) for note in notes] or [NONE_LINE])
 
 
 def kept_ids(store):

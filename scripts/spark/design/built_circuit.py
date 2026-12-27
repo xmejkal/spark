@@ -10,6 +10,7 @@ import json
 import re
 from pathlib import Path
 
+from platform_base.core.errors import CodedMessageError
 from platform_base.core.result import Refusal
 from spark.records import build_record
 from spark.design import board_components
@@ -49,12 +50,8 @@ REFUSED_HELP = ("A circuit in `dist/<board>/` beside a requirements.json is refu
 LAYER_WORDS = {"": "the project copy ", "store:": "the shelf's record ", "spark:": "spark's record "}
 
 
-class NotBuiltError(Exception):
+class NotBuiltError(CodedMessageError):
     """Error: there is no built circuit to read, or it is not this design's. `code` (design_codes) says which."""
-
-    def __init__(self, message, code):
-        super().__init__(message)
-        self.code = code
 
 
 def _current_records(project, requirements):
@@ -124,7 +121,7 @@ def record_refusal(project, built_from, subject):
     differing = differing_records(project, built_from)
     if differing is None:
         message = RECORDS_UNREADABLE_MESSAGE if RECORDS_SHA256 in built_from else RECORDS_UNKNOWN_MESSAGE
-        return NotBuiltError(message % subject, design_codes.BUILT_FROM_UNKNOWN_RECORDS)
+        return NotBuiltError("%s", message % subject, code=design_codes.BUILT_FROM_UNKNOWN_RECORDS)
     if not differing:
         return None
     kinds = {record.kind for record in differing}
@@ -133,7 +130,7 @@ def record_refusal(project, built_from, subject):
     listed = named[0] if len(named) == 1 else ", ".join(named[:-1]) + " and " + named[-1]
     lead = "the %s record%s " % (kinds.pop(), "s" if len(named) > 1 else "") if len(kinds) == 1 else ""
     verb, which = ("differs", "one") if len(named) == 1 else ("differ", "ones")
-    return NotBuiltError(RECORDS_DIFFER_MESSAGE % (lead + listed + " " + verb, which, subject), design_codes.BUILT_FROM_OTHER_RECORDS)
+    return NotBuiltError("%s", RECORDS_DIFFER_MESSAGE % (lead + listed + " " + verb, which, subject), code=design_codes.BUILT_FROM_OTHER_RECORDS)
 
 
 def _check_fresh(circuit, design_parts, circuit_path, requirements_path, project):
@@ -142,34 +139,28 @@ def _check_fresh(circuit, design_parts, circuit_path, requirements_path, project
     again = "build again: `check_spine.py %s --keep .`" % requirements_path.name
     built_from = circuit_path.parent / BUILT_FROM.name
     if not built_from.is_file():
-        raise NotBuiltError("%s records no finished build (no %s beside it): %s" % (circuit_path, BUILT_FROM.name, again),
-                            design_codes.NOT_BUILT)
+        raise NotBuiltError("%s records no finished build (no %s beside it): %s", circuit_path, BUILT_FROM.name, again, code=design_codes.NOT_BUILT)
     try:
         kept = json.loads(built_from.read_text())
         recorded = kept.get("requirements")
         current = json.loads(requirements_path.read_text())
     except (ValueError, AttributeError) as broken:
-        raise NotBuiltError("%s cannot be read (%s): %s" % (built_from, broken, again),
-                            design_codes.BUILD_UNREADABLE) from broken
+        raise NotBuiltError("%s cannot be read (%s): %s", built_from, broken, again, code=design_codes.BUILD_UNREADABLE) from broken
     if recorded != current:
-        raise NotBuiltError("%s was built from other requirements than %s: %s" % (circuit_path, requirements_path.name, again),
-                            design_codes.BUILT_FROM_OTHER_REQUIREMENTS)
+        raise NotBuiltError("%s was built from other requirements than %s: %s", circuit_path, requirements_path.name, again, code=design_codes.BUILT_FROM_OTHER_REQUIREMENTS)
     if refusal := record_refusal(project, kept, CIRCUIT.as_posix()):
         raise refusal
     if not isinstance(circuit, list) or not all(isinstance(element, dict) for element in circuit):
-        raise NotBuiltError("%s is not a built circuit: %s" % (circuit_path, again), design_codes.BUILD_UNREADABLE)
+        raise NotBuiltError("%s is not a built circuit: %s", circuit_path, again, code=design_codes.BUILD_UNREADABLE)
     failed = sorted({e["type"] for e in circuit if re.fullmatch(r"source_\w+_error", e.get("type") or "")})
     if failed:
-        raise NotBuiltError("the last build failed (%s): %s" % (", ".join(failed), again), design_codes.BUILD_FAILED)
+        raise NotBuiltError("the last build failed (%s): %s", ", ".join(failed), again, code=design_codes.BUILD_FAILED)
     wanted = ({BOARD_COMPONENT} | {board_components.component_name(part) for part in design_parts}
               | set(circuit_ends.passives(design_parts)))
     built = {e["name"] for e in circuit if e.get("type") == "source_component"
              and e.get("ftype") in ("simple_chip", "simple_resistor")}
     if wanted != built:
-        raise NotBuiltError("%s was built from other requirements (in the build only: %s; in the file only: %s): %s"
-                            % (circuit_path, ", ".join(sorted(built - wanted)) or "nothing",
-                               ", ".join(sorted(wanted - built)) or "nothing", again),
-                            design_codes.BUILT_FROM_OTHER_REQUIREMENTS)
+        raise NotBuiltError("%s was built from other requirements (in the build only: %s; in the file only: %s): %s", circuit_path, ", ".join(sorted(built - wanted)) or "nothing", ", ".join(sorted(wanted - built)) or "nothing", again, code=design_codes.BUILT_FROM_OTHER_REQUIREMENTS)
 
 
 def read_built(requirements_path, circuit_path=None):
@@ -178,13 +169,12 @@ def read_built(requirements_path, circuit_path=None):
     requirements_path = Path(requirements_path)
     circuit_path = Path(circuit_path) if circuit_path else requirements_path.resolve().parent / CIRCUIT
     if not circuit_path.is_file():
-        raise NotBuiltError("nothing is built at %s yet: run `check_spine.py %s --keep .` first"
-                            % (circuit_path, requirements_path.name), design_codes.NOT_BUILT)
+        raise NotBuiltError("nothing is built at %s yet: run `check_spine.py %s --keep .` first", circuit_path, requirements_path.name, code=design_codes.NOT_BUILT)
     design = loader.load(requirements_path)
     try:
         circuit = json.loads(circuit_path.read_text())
     except ValueError as broken:
-        raise NotBuiltError("%s is not JSON (%s): build again" % (circuit_path, broken), design_codes.BUILD_UNREADABLE) from broken
+        raise NotBuiltError("%s is not JSON (%s): build again", circuit_path, broken, code=design_codes.BUILD_UNREADABLE) from broken
     _check_fresh(circuit, design.parts, circuit_path, requirements_path, design.project)
     return BuiltCircuit(design, circuit, circuit_ends.resistors_of(circuit, design.parts))
 

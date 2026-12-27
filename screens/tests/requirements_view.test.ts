@@ -283,7 +283,7 @@ test("P1798: the maker sees no step of the removal question", async () => {
 test("P1798: the developer's page keeps the form with replies and the tool's description under its name", async () => {
   const p = await shown();
   expect(formParts(p.root)).toEqual(["form", "replies"]);
-  expect(p.root.children.find((e) => e.name === "h2")?.textContent).toBe("requirements");
+  expect(p.root.children.find((e) => e.name === "h2")?.textContent).toBe("Write the parts list");
   expect(p.root.find("description")[0].textContent).toBe(tools.find((tool) => tool.name === "requirements")!.description!);
   expect(p.root.find("page-sentence")).toEqual([]);
   expect([...p.root.find("home-dev"), ...p.root.find("preview")]).toEqual([]);
