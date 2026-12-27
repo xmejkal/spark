@@ -29,13 +29,21 @@ the address of `--web` and where `--online` keeps its state.
 
 ### The start that every app of the platform has
 
-`<store>/venvs/mcp/bin/python -m spark_mcp.app` is a second start, beside `python -m spark_mcp`, on the platform's `serve_app`. It serves a chat on this computer, and with
-`--web --project P` the page of one project (with `--port` and `--url-file`): the same tools, the same answers, and in a chat the same end at a quit (`tests/test_mcp_app.py` asks both). It adds the platform's own jobs, such as `--map` (what spark can do, as data), `--docs` and `--version`.
+`<store>/venvs/mcp/bin/python -m spark_mcp.app` is a second start, beside `python -m spark_mcp`, on the platform's `serve_app`. It serves a chat on this computer, with
+`--web --project P` the page of one project (with `--port` and `--url-file`), and with `--online --project P` or `--http --project P` the one project behind a tunnel: the same tools, the same answers, and in a chat the same end at a quit (`tests/test_mcp_app.py` asks both). It adds the platform's own jobs, such as `--map` (what spark can do, as data), `--docs` and `--version`.
 `spark_mcp/app.py` hands the platform spark's catalogue, its `McpRunPolicy`, and `SparkTools`, which keeps spark's own list and answers. It needs the whole platform-base package
-([Set up](#set-up)) and says so without it. `--http` and `--online` stay with `python -m spark_mcp`, and so does the entry that setup prints.
+([Set up](#set-up)) and says so without it. The entry that setup prints and `serve.sh`, which `/spark:online` runs, still use `python -m spark_mcp`.
+Both starts use the same token, the same secret path and the same state file, so `--online-stop` of one ends a run of the other. `--online-status` says whether a run is on. The platform's OAuth sign-in, its page online, its agent and a run
+with no time limit are refused: a start that another computer reaches has the bearer token alone, one project and an end.
 What differs on the page: an answer comes as an event stream, and it has no `app-status`. A build that runs at a quit still ends its work, but the page hears no answer and
 says so. A wrong setting of the platform, such as `SPARK_TELEMETRY_USE`, stops this start with a sentence. What differs in a chat: a card asks the chat for no border and is named `viewer`, an unknown resource has other words, a `yes_to` that a model sends is ignored, where the other start refuses the call, a quit during a
 call ends with code 0, it answers a chat that asks for MCP Events, which spark does not use yet, and it has one tool more, `app-status`: which spark runs, whether its checkout knows newer code, and whether its store can be written.
+
+### Keep every version of your projects
+
+`<store>/venvs/mcp/bin/python -m spark_mcp.saves`, run in `servers/mcp`, saves the text files of each project on your list, and its records in `.spark`, in a private Git repository beside the store's folder
+(`~/.local/share/spark-text`). Each run that finds a change is one version (`--why "the lamp works"`), and your projects stay as they are. The answer names each file that it leaves out, such as a photo or
+`secrets.py`. Names with a dot in front and what programs make again, such as `node_modules`, stay out too. It sends nothing, and it is no copy on another disk. It uses the platform's `store save-text`, so it needs the whole platform-base package too (`tests/test_mcp_saves.py`).
 
 ## Set up
 

@@ -31,6 +31,7 @@ was never actually satisfiable.
 from collections import namedtuple
 from dataclasses import dataclass
 
+from platform_base.core.errors import CodedMessageError
 from platform_base.core.outcomes import PROBLEMS
 from spark.records import board_pads, board_records
 from spark.design import design_codes
@@ -103,13 +104,9 @@ CONFLICTING_ROLES = (board_records.CONSOLE_UART, board_records.ONBOARD_BUTTON, b
 CAPABILITY_COST = 8
 
 
-class ImpossibleError(Exception):
+class ImpossibleError(CodedMessageError):
     """Error: a requirement no pin on this board can satisfy, with the reason. `code` (design_codes) says which (P700)."""
     status = PROBLEMS  # a design read and found to ask the impossible: problems, exit 1, in every script that says it (P671)
-
-    def __init__(self, message, code):
-        super().__init__(message)
-        self.code = code
 
 
 def capability_of(board, gpio):
@@ -228,14 +225,10 @@ def bus_line(signal):
     """
     lines = BUS_LINES.get(signal["bus"])
     if lines is None:
-        raise ImpossibleError("%s is on bus %r, which is not a bus this knows: %s"
-                         % (signal["name"], signal["bus"], ", ".join(BUS_LINES)), design_codes.UNKNOWN_BUS)
+        raise ImpossibleError("%s is on bus %r, which is not a bus this knows: %s", signal["name"], signal["bus"], ", ".join(BUS_LINES), code=design_codes.UNKNOWN_BUS)
     line = part_rules.bus_line_of(signal["bus"], signal.get("line") or signal["name"])
     if line is None:
-        raise ImpossibleError("%s is on the %s bus but %r is not one of its lines: %s"
-                         % (signal["name"], signal["bus"].upper(), signal.get("line") or signal["name"],
-                            ", ".join("%s (%s)" % (line_name, "/".join(names)) for line_name, names in lines.items())),
-                         design_codes.NOT_A_BUS_LINE)
+        raise ImpossibleError("%s is on the %s bus but %r is not one of its lines: %s", signal["name"], signal["bus"].upper(), signal.get("line") or signal["name"], ", ".join("%s (%s)" % (line_name, "/".join(names)) for line_name, names in lines.items()), code=design_codes.NOT_A_BUS_LINE)
     return line
 
 
@@ -277,8 +270,7 @@ def _refuse_unknown_needs(signals):
     for signal in signals:
         unknown = set(signal.get("needs", [])) - set(CAPABILITIES)
         if unknown:
-            raise ImpossibleError("%s asks for %s, which is not something a pin can be asked for. Known: %s"
-                             % (signal["name"], ", ".join(sorted(unknown)), ", ".join(CAPABILITIES)), design_codes.UNKNOWN_NEED)
+            raise ImpossibleError("%s asks for %s, which is not something a pin can be asked for. Known: %s", signal["name"], ", ".join(sorted(unknown)), ", ".join(CAPABILITIES), code=design_codes.UNKNOWN_NEED)
 
 
 def _split_named(board, signals):
@@ -303,8 +295,7 @@ def _split_named(board, signals):
             to_place.append(dict(signal, line=line))
         else:
             raise ImpossibleError("%s needs the %s bus's %s line and this board labels no %s pin — "
-                             "add it to the board file's pins, or use another board"
-                             % (signal["name"], signal["bus"].upper(), line, line), design_codes.BUS_LINE_NOT_ON_BOARD)
+                             "add it to the board file's pins, or use another board", signal["name"], signal["bus"].upper(), line, line, code=design_codes.BUS_LINE_NOT_ON_BOARD)
     return placed_by_name, to_place
 
 
@@ -329,8 +320,7 @@ class PinPlacementService:
         """A signal that names its own pin is honoured first and without argument."""
         label = signal["pin"]
         if label not in self.board["pins"]:
-            raise ImpossibleError("%s asks for pin %r, which this board does not bring out"
-                             % (signal["name"], label), design_codes.NO_SUCH_PIN)
+            raise ImpossibleError("%s asks for pin %r, which this board does not bring out", signal["name"], label, code=design_codes.NO_SUCH_PIN)
         gpio = self.board["pins"][label]
         roles = roles_of(self.board, gpio)
         self._refuse_unsuitable(signal, label, gpio, roles)
@@ -355,12 +345,10 @@ class PinPlacementService:
         # while the same signals without `pin` landed right (close audit C4).
         blocked = [role for role in roles if role in UNAVAILABLE_ROLES]
         if blocked:
-            raise ImpossibleError(NAMED_STRAP_REFUSAL % (signal["name"], label, gpio, ", ".join(blocked)),
-                             design_codes.NAMED_PIN_UNSUITABLE)
+            raise ImpossibleError("%s", NAMED_STRAP_REFUSAL % (signal["name"], label, gpio, ", ".join(blocked)), code=design_codes.NAMED_PIN_UNSUITABLE)
         cannot = set(signal.get("needs", [])) - capability_of(self.board, gpio)
         if cannot:
-            raise ImpossibleError("%s asks for %s by name and needs %s, which GPIO%d cannot do%s" % (signal["name"], label, ", ".join(
-                sorted(cannot)), gpio, _why_not_adc(cannot, roles, self.board, gpio)), design_codes.NAMED_PIN_UNSUITABLE)
+            raise ImpossibleError("%s asks for %s by name and needs %s, which GPIO%d cannot do%s", signal["name"], label, ", ".join(sorted(cannot)), gpio, _why_not_adc(cannot, roles, self.board, gpio), code=design_codes.NAMED_PIN_UNSUITABLE)
 
     def _share_or_defer(self, signal, label, gpio, line, roles):
         """A named signal whose GPIO is taken: a shared line of the same bus shares it, a select goes anywhere, else refused."""
@@ -374,8 +362,8 @@ class PinPlacementService:
             # Every SPI device has its own select; the first took SS, this one goes anywhere.
             self.deferred.append(dict(signal, pin=None))
         else:
-            raise ImpossibleError("%s asks for %s (GPIO%d), which is already taken"
-                             % (signal["name"], label, gpio) + self.joined.said(label, self.assignments), design_codes.PIN_TAKEN)
+            raise ImpossibleError("%s asks for %s (GPIO%d), which is already taken%s", signal["name"], label, gpio,
+                                  self.joined.said(label, self.assignments), code=design_codes.PIN_TAKEN)
 
     def place_rest(self, to_place):
         """The rest: hardest to place first, so a scarce pin is never spent on a signal that could have used any pin at all."""
@@ -392,7 +380,7 @@ class PinPlacementService:
         usable = {label: pin for label, pin in self.available.items()
                   if pin["gpio"] not in self.taken_gpio and needs <= pin["can"]}
         if not usable:
-            raise ImpossibleError(_why_not(self.board, signal, needs, self.available, self.taken_gpio), design_codes.NO_PIN_LEFT)
+            raise ImpossibleError("%s", _why_not(self.board, signal, needs, self.available, self.taken_gpio), code=design_codes.NO_PIN_LEFT)
 
         # The least capable, least encumbered pin that still does the job, a bus pad after the plain ones (PAD_ORDER,
         # P1010) — so abilities stay available for the signals that need them, and pins with another job stay free for

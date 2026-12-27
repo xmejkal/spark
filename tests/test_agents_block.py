@@ -19,8 +19,8 @@ AGENT_FOLDER = ROOT / ".claude" / "agents"
 #: The pages that the structure block sends a reader to.
 LINKED_PAGES = ("scrum/VISION.md", "docs/guide/map.md", "docs/guide/how-it-works.md")
 BUDGET_HEADING = "## The token budget"
-#: The agents whose files the token budget's table links. A new row with a link joins this list on purpose.
-LINKED_AGENTS = ("architect", "builder", "lens", "mutation-tester", "plan-writer", "refuter", "tech-lead")
+#: The agents whose files the token budget's table links. The factory's shared agents have no file here. A new row with a link joins this list on purpose.
+LINKED_AGENTS = ("mutation-tester",)
 
 AREA = re.compile(r"(?<=scripts/spark/)[a-z_]+|(?<=scripts/)platform_base")
 MODEL_WORD = re.compile(r"\b(fable|opus|sonnet|haiku)\b")
