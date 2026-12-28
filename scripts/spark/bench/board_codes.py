@@ -3,13 +3,13 @@ The reasons a look or a deploy stops, or cannot check something, each a code wit
 
 A leaf: it imports only `Code` from `platform_base.core.codes`, a leaf of the core (U1). `look.py --json` and `deploy.py --json` write a code in every `problems` and
 `unchecked` item, so an agent decides on the code and never on the English sentence (no magic strings, P260). A raise
-site names its code in `reason`, and `CODES` says in one sentence what each code means.
+site names its code in `code`, and `CODES` says in one sentence what each code means.
 
-    the look's stops       a LookStopError's `reason`: the look could not go on
+    the look's stops       a LookStopError's `code`: the look could not go on
     the look's findings    a Stop's code, and the code of a warning or an unchecked item of a LookReport
-    the gate's refusals    a GateClosedError's `reason`: the deploy gate stays shut
-    the grant's refusals   a GrantRefusedError's `reason`, from its WHY_ word (board_grant.CODE_FOR_WHY)
-    deploy's own           a DeployError's `reason`, and what deploy.py reports when the flash or the board's start fails;
+    the gate's refusals    a GateClosedError's `code`: the deploy gate stays shut
+    the grant's refusals   a GrantRefusedError's `code`, from its WHY_ word (board_grant.CODE_FOR_WHY)
+    deploy's own           a DeployError's `code`, and what deploy.py reports when the flash or the board's start fails;
                            INTERRUPTED is only a board log's reason (P1096)
 
 The codes every Operation can write (`bad_argument`, `crash`) are the core's, in `platform_base.core.codes` (P442).

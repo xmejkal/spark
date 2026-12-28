@@ -352,7 +352,7 @@ class TheSheetTest(unittest.TestCase):
 
     def test_no_scene_is_made_when_no_drawing_is_drawn(self):
         router = CountingTrackJumperRouter()
-        stopped = sheet.PlannedLayout(None, drawing.NotDrawnError("no room", drawing.NO_HOLE_LEFT), [])
+        stopped = sheet.PlannedLayout(None, drawing.NotDrawnError("no room", code=drawing.NO_HOLE_LEFT), [])
         self.assertEqual(sheet._texts([], [], stopped, breadboard_scene.BreadboardSceneMaker(router=router)), (None, []))
         self.assertEqual(router.calls, 0)
 

@@ -105,7 +105,7 @@ class WhatTheBoardSaysTest(unittest.TestCase):
 
     def test_a_board_gone_after_the_hashes_is_unknown_and_keeps_both_outputs(self):
         hashes = "file %s /main.py\n" % MAIN["/main.py"]
-        verdict, _, log = board_ready_probe(FakeBoardConnection(hashes, board_connection.BoardUnreachableError("could not enter raw repl", "x")))
+        verdict, _, log = board_ready_probe(FakeBoardConnection(hashes, board_connection.BoardUnreachableError("could not enter raw repl", output="x")))
         self.assertEqual((verdict, log), ("ready unknown", hashes + "x"))
 
     def test_a_facts_copy_that_raises_on_the_board_is_said_not_raised(self):
@@ -115,7 +115,7 @@ class WhatTheBoardSaysTest(unittest.TestCase):
 
     def test_a_facts_copy_that_fails_once_after_the_reset_is_copied_again_after_two_seconds(self):
         waited = []
-        cannot = board_connection.BoardUnreachableError("could not enter raw repl", "")
+        cannot = board_connection.BoardUnreachableError("could not enter raw repl", output="")
         facts = board_facts.ReadingFile(FakeBoardConnection(board_facts.facts_text({"a": 1}), copy_raises=[cannot, None]),
                                       sleep=waited.append)
         self.assertIsNone(facts.write({"a": 1}))
@@ -123,20 +123,20 @@ class WhatTheBoardSaysTest(unittest.TestCase):
 
     def test_a_facts_copy_that_fails_twice_says_the_second_reason_and_waits_once(self):
         waited = []
-        refused = board_connection.BoardUnreachableError("could not enter raw repl", "")
+        refused = board_connection.BoardUnreachableError("could not enter raw repl", output="")
         facts = board_facts.ReadingFile(FakeBoardConnection(copy_raises=[refused, refused]), sleep=waited.append)
         self.assertEqual((facts.write({"a": 1}), waited), ("mpremote could not copy it: could not enter raw repl (the first try: "
                                                            "mpremote could not copy it: could not enter raw repl)", [2]))
 
     def test_a_retry_that_reads_back_different_names_the_first_try_too(self):
-        refused = board_connection.BoardUnreachableError("could not enter raw repl", "")
+        refused = board_connection.BoardUnreachableError("could not enter raw repl", output="")
         facts = board_facts.ReadingFile(FakeBoardConnection("garbled", copy_raises=[refused, None]), sleep=lambda seconds: None)
         self.assertEqual(facts.write({"a": 1}), "it read back different from what was copied (the first try: mpremote "
                                                 "could not copy it: could not enter raw repl)")
 
     def test_only_a_refused_raw_repl_is_retried(self):
-        for cannot in (board_connection.BoardUnreachableError("no answer in 20 s", ""),
-                       board_connection.BoardUnreachableError("OSError: [Errno 28] ENOSPC", ""),
+        for cannot in (board_connection.BoardUnreachableError("no answer in 20 s", output=""),
+                       board_connection.BoardUnreachableError("OSError: [Errno 28] ENOSPC", output=""),
                        board_connection.BoardCodeError("Traceback\nOSError: 28\n", 1)):
             with self.subTest(cannot=str(cannot)):
                 waited = []
@@ -147,21 +147,21 @@ class WhatTheBoardSaysTest(unittest.TestCase):
     def test_a_read_back_the_board_refused_after_a_good_copy_is_retried_with_its_copy(self):
         waited = []
         text = board_facts.facts_text({"a": 1})
-        connection = FakeBoardConnection(board_connection.BoardUnreachableError("could not enter raw repl", ""), text)
+        connection = FakeBoardConnection(board_connection.BoardUnreachableError("could not enter raw repl", output=""), text)
         facts = board_facts.ReadingFile(connection, sleep=waited.append)
         self.assertIsNone(facts.write({"a": 1}))
         self.assertEqual((waited, len(connection.copied)), ([2], 2))
 
     def test_a_refused_copy_keeps_what_mpremote_printed_on_each_try_settle_note_and_all(self):
         # P1022: the 13:19 deploy dropped this output and kept one line of it
-        refused = board_connection.BoardUnreachableError("could not enter raw repl", SETTLE_OUTPUT)
+        refused = board_connection.BoardUnreachableError("could not enter raw repl", output=SETTLE_OUTPUT)
         facts = board_facts.ReadingFile(FakeBoardConnection(copy_raises=[refused, refused]), sleep=lambda seconds: None)
         self.assertTrue(facts.write({"a": 1}))
         self.assertEqual(facts.heard, "the facts copy, the first try: mpremote printed:\n" + SETTLE_OUTPUT
                                       + "the facts copy, the retry: mpremote printed:\n" + SETTLE_OUTPUT)
 
     def test_a_retry_that_writes_keeps_the_first_try_s_output(self):
-        refused = board_connection.BoardUnreachableError("could not enter raw repl", "spark: the 2.5 s settle heard b''")
+        refused = board_connection.BoardUnreachableError("could not enter raw repl", output="spark: the 2.5 s settle heard b''")
         facts = board_facts.ReadingFile(FakeBoardConnection(board_facts.facts_text({"a": 1}), copy_raises=[refused, None]),
                                         sleep=lambda seconds: None)
         self.assertIsNone(facts.write({"a": 1}))
@@ -189,7 +189,7 @@ class WhatTheBoardSaysTest(unittest.TestCase):
 
     def test_a_ready_result_says_whether_the_board_printed_its_files_hashes(self):
         # P1022: the fix says what spark read, from this fact and never from the sentence's words
-        refused = board_connection.BoardUnreachableError("could not enter raw repl", "")
+        refused = board_connection.BoardUnreachableError("could not enter raw repl", output="")
         unread, not_started = board_ready_probe(FakeBoardConnection(refused)), board_ready_probe(FakeBoardConnection(HASHES, refused))
         self.assertEqual((unread.verdict, unread.files_read), ("ready unknown", False))
         self.assertEqual((not_started.verdict, not_started.files_read), ("ready unknown", True))
@@ -208,7 +208,7 @@ SLEEPS = ("firmware/main.py:189",)
 
 
 def lost(output=SLEEPER_OUTPUT):
-    return board_connection.BoardUnreachableError("OSError: [Errno 6] Device not configured", output)
+    return board_connection.BoardUnreachableError("OSError: [Errno 6] Device not configured", output=output)
 
 
 class ReadyThenTheBoardWasLostTest(unittest.TestCase):
@@ -269,7 +269,7 @@ class TheCodeOfEachReturnTest(unittest.TestCase):
         for name, expected, answers, sleeps, code in (
                 ("no files named", {}, (), (), "no_files_named"),
                 ("files unread", MAIN, (board_connection.BoardCodeError("Traceback\n", 1),), (), "files_unread"),
-                ("not started", MAIN, (HASHES, board_connection.BoardUnreachableError("could not enter raw repl", "")), (),
+                ("not started", MAIN, (HASHES, board_connection.BoardUnreachableError("could not enter raw repl", output="")), (),
                  "firmware_not_started"),
                 ("files differ", MAIN, (differ, "ready\n"), (), "files_differ"),
                 ("firmware error", MAIN, (HASHES, board_connection.BoardCodeError("Traceback\nValueError: x\n", 1)), (),

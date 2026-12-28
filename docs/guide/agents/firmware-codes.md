@@ -16,7 +16,7 @@ or `unchecked` of a run that failed or was refused ([its envelope](#run_scenario
 | `flash_image.py` | `tool_missing`, `no_interpreter`, `files_not_folder`, `config_not_json`, `interpreter_unusable` (damaged, too large, or not the build for the board's chip), `files_not_written`: all in `--json` |
 | `check_firmware.py` | `import_failed`, `import_timeout`, `nothing_to_import`, `no_firmware_folder`, `own_test_failed` (a test failed or raised; its `subject` is its id), `own_tests_not_run` (no count in time, or no test ran: an empty `tests/` or every test skipped): all in `--json` |
 | `check_firmware.py`, the pin names | `pin_map_name_missing`, `pin_map_not_read` ([the pin map](#the-pin-map)): in `--json` |
-| the image a deploy reads | `no_sim_toml`, `firmware_line_bad`, `no_image`, `log_unreadable`: a `DeployError`'s `reason` |
+| the image a deploy reads | `no_sim_toml`, `firmware_line_bad`, `no_image`, `log_unreadable`: a `DeployError`'s `code` |
 
 On the `--web` page, `files_not_folder` of `flash_image.py` reads `No firmware yet.` and `tool_missing` says that a tool is not ready, with no tool's name and no command (P1854).
 

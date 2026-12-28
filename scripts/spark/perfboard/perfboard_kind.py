@@ -19,10 +19,11 @@ from platform_base.core.errors import SparkError
 from platform_base.core.outcomes import COULD_NOT_RUN, PROBLEMS
 from platform_base.core.result import Finding
 from spark.layout.json_scene import JsonScene
-from spark.layout.layout_codes import UNKNOWN_SURFACE, LayoutError
+from spark.layout.layout_codes import UNKNOWN_SURFACE
 from spark.layout.layout_edits import EditKeepingJoinRouter, read_layout_edits, refused_findings
 from spark.layout.joins import JUMPER
 from spark.layout.label_placer import LightBox
+from spark.layout.surface import LayoutError
 from spark.layout.surface_kind import Setting, SurfaceKind
 from spark.perfboard import perfboard_codes as words
 from spark.perfboard.kept_trails import PerfboardJoinEditRules

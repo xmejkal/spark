@@ -26,7 +26,7 @@ import layout  # noqa: E402
 from spark.breadboard import planned_layout  # noqa: E402
 from spark.breadboard.wiring_steps import StepPoint  # noqa: E402
 from spark.layout.edit_layout import save  # noqa: E402
-from spark.layout.layout_codes import LayoutError  # noqa: E402
+from spark.layout.surface import LayoutError  # noqa: E402
 from spark.layout.layout_edits import LayoutEdits, SurfaceEdits  # noqa: E402
 from spark.breadboard.drawing_match import DrawnNets  # noqa: E402
 from spark.perfboard.perfboard_planner import PerfboardPlanner  # noqa: E402

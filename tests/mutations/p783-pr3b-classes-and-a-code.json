@@ -12,9 +12,9 @@
   "replace": "PinMap = namedtuple(\"PinMap\", \"leftover assignments\")"
  },
  {
-  "file": "scripts/spark/layout/layout_codes.py",
+  "file": "scripts/spark/layout/surface.py",
   "name": "P783: a NotDrawnError may be made without a code again",
-  "find": "    def __init__(self, message, code, subject=None, record=None):",
-  "replace": "    def __init__(self, message, code=None, subject=None, record=None):"
+  "find": "def __init__(self, template, *values, code, subject=None",
+  "replace": "def __init__(self, template, *values, code=None, subject=None"
  }
 ]

@@ -33,9 +33,9 @@ def deploy_fact(project, logged):
     try:
         image = ProjectImage(Path(project), default_without_toml=True)
     except DeployError as missing:
-        if missing.reason == firmware_codes.NO_IMAGE:
+        if missing.code == firmware_codes.NO_IMAGE:
             return flow_codes.DEPLOY_NO_IMAGE
-        raise CodedMessageError("%s", missing, code=missing.reason)
+        raise
     if image.find_newer_files():
         return flow_codes.FIRMWARE_NEWER
     return flow_codes.IMAGE_DIFFERS if image.sha256 != logged.image else flow_codes.DEPLOY_CURRENT

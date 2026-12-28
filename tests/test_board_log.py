@@ -60,7 +60,7 @@ class TheCauseOfASentenceTest(unittest.TestCase):
 
     def test_each_fixed_start_is_the_start_of_the_sentence_the_bench_makes_for_its_code(self):
         made = {"files_unread": probe(board_connection.BoardCodeError("Traceback\n", 1)).sentence,
-                "firmware_not_started": probe(HASHES, board_connection.BoardUnreachableError("could not enter raw repl", "")).sentence,
+                "firmware_not_started": probe(HASHES, board_connection.BoardUnreachableError("could not enter raw repl", output="")).sentence,
                 "no_files_named": probe(expected={}).sentence,
                 "firmware_error": probe(HASHES, board_connection.BoardCodeError("Traceback\nValueError: x\n", 1)).sentence,
                 "no_ready_line": probe(HASHES, "nothing\n").sentence,
@@ -76,7 +76,7 @@ class TheCauseOfASentenceTest(unittest.TestCase):
 
     def test_a_lost_board_has_its_own_start_and_files_that_differ_have_none(self):
         # the review of #1579: the lost board's sentence holds mpremote's text before its first colon, so its start is its own
-        lost = board_connection.BoardUnreachableError("OSError: [Errno 6] Device not configured", "ready\n")
+        lost = board_connection.BoardUnreachableError("OSError: [Errno 6] Device not configured", output="ready\n")
         self.assertEqual(board_log.cause_of(probe(HASHES, lost).sentence), "board_lost")
         self.assertIsNone(board_log.cause_of(probe("file %s /main.py\n" % ("0" * 64), "ready\n").sentence))
 

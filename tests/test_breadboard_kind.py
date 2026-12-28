@@ -238,7 +238,7 @@ class TheBodyTest(unittest.TestCase):
         kind = BreadboardSurfaceKind()
         with in_store():
             read = kind.read(copied("button-light"), BREADBOARD_REF)
-        scene = kind.scene(read, planned_layout.PlannedLayout(None, drawing.NotDrawnError("no room", drawing.NO_HOLE_LEFT, "R1"), []), False, True)
+        scene = kind.scene(read, planned_layout.PlannedLayout(None, drawing.NotDrawnError("no room", code=drawing.NO_HOLE_LEFT, subject="R1"), []), False, True)
         self.assertEqual((scene["parts"], scene["body_notes"], scene["flat_note"]), (None, None, None))
 
 
@@ -262,7 +262,7 @@ class TheFindingsTest(unittest.TestCase):
 
     def test_no_hole_left_is_a_problem_and_its_layout_keys_are_null(self):
         kind = BreadboardSurfaceKind()
-        read, plan = self.planned(stopped=drawing.NotDrawnError("no room", drawing.NO_HOLE_LEFT, "R1"))
+        read, plan = self.planned(stopped=drawing.NotDrawnError("no room", code=drawing.NO_HOLE_LEFT, subject="R1"))
         self.assertEqual([(found.severity, found.code, found.subject) for found in kind.findings(plan)],
                          [(outcomes.PROBLEMS, drawing.NO_HOLE_LEFT, "R1")])
         scene = kind.scene(read, plan, False, True)
@@ -270,8 +270,8 @@ class TheFindingsTest(unittest.TestCase):
 
     def test_another_stop_could_not_run_and_a_missing_drawing_fact_names_its_record(self):
         kind = BreadboardSurfaceKind()
-        _, plan = self.planned(stopped=drawing.NotDrawnError("no facts", drawing.NO_DRAWING_FACT, "Motor", "dc-motor"))
-        _, bare = self.planned(stopped=drawing.NotDrawnError("no facts", drawing.NO_DRAWING_FACT, "Motor"))
+        _, plan = self.planned(stopped=drawing.NotDrawnError("no facts", code=drawing.NO_DRAWING_FACT, subject="Motor", record="dc-motor"))
+        _, bare = self.planned(stopped=drawing.NotDrawnError("no facts", code=drawing.NO_DRAWING_FACT, subject="Motor"))
         self.assertEqual([(found.severity, found.code, found.fix) for found in kind.findings(plan)],
                          [(outcomes.COULD_NOT_RUN, drawing.NO_DRAWING_FACT, drawing.NO_DRAWING_FACT.fix % "dc-motor")])
         self.assertEqual([found.fix for found in kind.findings(bare)], ["wire from the steps in breadboard.md: spark draws no layout of this circuit"])
@@ -438,7 +438,7 @@ class TheJoinWaysTest(unittest.TestCase):
         self.assertTrue(all(before[step] for step in before))
 
     def test_a_stopped_plan_has_no_ways(self):
-        stopped = planned_layout.PlannedLayout(None, drawing.NotDrawnError("no room", drawing.NO_HOLE_LEFT, "R1"), [])
+        stopped = planned_layout.PlannedLayout(None, drawing.NotDrawnError("no room", code=drawing.NO_HOLE_LEFT, subject="R1"), [])
         self.assertEqual(self.kind.join_ways(stopped), {})
 
     def test_the_default_kind_has_no_ways(self):

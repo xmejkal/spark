@@ -98,7 +98,7 @@ class IssueGrant(Operation):
         except GateClosedError as closed:
             # P430: the closed gate's sentence holds the rerun line: the project path and the port, quoted as that line quotes them
             said = guard_sentence("%s: %s" % (SCRIPT, closed), shlex.quote(str(project.resolve())), shlex.quote(port) if port else None)
-            return OperationResult(None, [Finding(outcomes.STATUS_FOR[closed.code], None, closed.reason, str(closed), "")], diagnostics=[said])
+            return OperationResult(None, [Finding(outcomes.STATUS_FOR[closed.exit_code], None, closed.code, str(closed), "")], diagnostics=[said])
         except (tool_finder.ToolError, board_look.LookStopError,
                 store.StoreError) as cannot:  # P499: a store that refuses
             return stop_result(cannot, SCRIPT, project, port, lambda stop: board_doctor.stop_answer(SCRIPT, stop, platform, outside.run))

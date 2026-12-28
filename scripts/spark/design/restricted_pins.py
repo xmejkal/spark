@@ -15,17 +15,18 @@ numbers only: code that harms the board another way, such as a register write, i
 
 import ast
 
+from platform_base.core.errors import CodedMessageError
+from spark.design import design_codes
+
 #: The pin roles whose numbers a live try refuses (D14). Each is one of board_records.PIN_ROLES.
 REFUSED_ROLES = ("usb", "flash")
-#: The sentence for a record whose restricted role is not a list of whole GPIO numbers with a note.
-BROKEN_ROLE = "the record {board} has a pin_roles.{role} that is not a list of whole GPIO numbers with a note"
 #: The sentence for code that Python's parser cannot read.
 DOES_NOT_PARSE = "the code does not parse as Python, so spark cannot tell which pins it names"
 #: The sentence for a restricted number: the number, the GPIO, its role and the record's note with its sources.
 WRITES_A_RESTRICTED_PIN = "it writes the number {gpio} (any number, not only a pin), and GPIO{gpio} is this board's {role} pin: {note}"
 
 
-class BrokenRecordError(ValueError):
+class BrokenRecordError(CodedMessageError, ValueError):
     """Error: the record's restricted role is not a list of whole GPIO numbers with a note."""
 
 
@@ -59,7 +60,8 @@ class RestrictedPins:
             gpios = spec.get("gpio") if isinstance(spec, dict) else None
             note = spec.get("note") if isinstance(spec, dict) else None
             if not isinstance(gpios, list) or not all(type(gpio) is int for gpio in gpios) or not (isinstance(note, str) and note.strip()):
-                raise BrokenRecordError(BROKEN_ROLE.format(board=board.get("id", "this board"), role=role))
+                raise BrokenRecordError("the record %s has a pin_roles.%s that is not a list of whole GPIO numbers with a note",
+                                        board.get("id", "this board"), role, code=design_codes.BOARD_UNUSABLE)
             for gpio in gpios:
                 found.setdefault(gpio, (role, note))
         return cls(found)

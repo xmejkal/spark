@@ -8,8 +8,8 @@
  {
   "file": "scripts/spark/firmware/free_path.py",
   "name": "P1854: a project with no sim files names a step (test_check_firmware.TheNextStepTest.test_with_no_sim_files_there_is_no_next_step)",
-  "find": "if missing.reason != firmware_codes.NO_IMAGE:",
-  "replace": "if missing.reason == firmware_codes.LOG_UNREADABLE:"
+  "find": "if missing.code != firmware_codes.NO_IMAGE:",
+  "replace": "if missing.code == firmware_codes.LOG_UNREADABLE:"
  },
  {
   "file": "scripts/spark/firmware/free_path.py",

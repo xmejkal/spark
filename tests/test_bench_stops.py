@@ -47,7 +47,7 @@ class AStopKeepsEachTypedValueOnOneLineTest(unittest.TestCase):
 
     def test_a_newline_in_the_port_of_the_doctor_s_lines_fakes_no_line(self):
         port = "/dev/x\nGRANTED"
-        stop = board_look.LookStopError("esptool could not read the board", reason="esptool_failed")
+        stop = board_look.LookStopError("esptool could not read the board", code="esptool_failed")
         doctor_for = lambda cannot: (["grant.py: esptool could not read the board on %s" % port], None)  # noqa: E731
         said = stop_result(stop, "grant.py", self.project, port, doctor_for)
         self.assertEqual((said.diagnostics, self.faked_lines(said)),
@@ -67,7 +67,7 @@ class AStopOfAFirmwareThatSleepsSaysTheAsleepFixTest(unittest.TestCase):
         self.project = Path(tempfile.mkdtemp())
         (self.project / "firmware").mkdir()
         (self.project / "firmware" / "main.py").write_text("import machine\nmachine.deepsleep(1)\n")
-        self.no_port = board_look.LookStopError(NO_BOARD, reason="no_port")
+        self.no_port = board_look.LookStopError(NO_BOARD, code="no_port")
 
     def test_no_port_gives_no_board_found_then_the_asleep_fix(self):
         said = stop_result(self.no_port, "grant.py", self.project, None, stops.undoctored("grant.py"))
@@ -80,7 +80,7 @@ class AStopOfAFirmwareThatSleepsSaysTheAsleepFixTest(unittest.TestCase):
         self.assertEqual((found.code, found.sentence, found.fix), ("no_port", "no board found.", fix))
 
     def test_a_named_port_not_listed_keeps_its_sentence_and_the_fix_opens_with_that_port(self):
-        stop = board_look.LookStopError("no board on %s: mpremote devs does not list it.", "/dev/cu.usbmodem9", reason="port_not_listed")
+        stop = board_look.LookStopError("no board on %s: mpremote devs does not list it.", "/dev/cu.usbmodem9", code="port_not_listed")
         said = stop_result(stop, "grant.py", self.project, "/dev/cu.usbmodem9", stops.undoctored("grant.py"))
         self.assertEqual(len(said.diagnostics), 2, said.diagnostics)
         self.assertEqual(said.diagnostics[0], "grant.py: no board on /dev/cu.usbmodem9: mpremote devs does not list it.")

@@ -12,10 +12,9 @@ from spark.breadboard.part_footprint import BreadboardFootprints
 from spark.breadboard.spacing import BodyBox, covered_px, rotate
 from spark.breadboard.wiring_steps import THE_BOARD
 from spark.layout.json_scene import SceneLayout
-from spark.layout.layout_codes import LayoutError
 from spark.layout.layout_edits import EditKeepingPartPlacement, NamedFootprints, PartEditRules, PlanFootprints
 from spark.layout.placement import NotHereResult, PartPlacement, Place, PlaceRules, claim_place, legal_places
-from spark.layout.surface import HoleLedger
+from spark.layout.surface import HoleLedger, LayoutError
 from spark.perfboard import perfboard_codes as words
 from spark.perfboard.perfboard_surface import PITCH_PX
 from spark.perfboard.point_pads import PointPadsBuilder
@@ -106,7 +105,7 @@ class PerfboardFirstFitPartPlacement(PartPlacement):
         footprint = self.footprints.of(drawn.type).named(drawn.pins)
         found = next(legal_places(footprint, places, ledger, check), None)
         if found is None:
-            raise LayoutError("%s does not fit on the perfboard" % part_id, words.PART_DOES_NOT_FIT, part_id)
+            raise LayoutError("%s does not fit on the perfboard", part_id, code=words.PART_DOES_NOT_FIT, subject=part_id)
         claim_place(ledger, part_id, found, footprint)
         part = placed_part(part_id, drawn, part_px, found)
         self.bodies.append(BodyBox.of(part, part_px))
@@ -185,8 +184,8 @@ class PerfboardPlanner:
             drawn_part(component, catalog)  # raises: nothing says how to draw it, and no part is placed before it is known
         for point in points:
             if point.supply:
-                raise LayoutError("the %s supply comes from off the board, and a supply is not drawn yet" % point.supply,
-                                  NOT_DRAWN_YET, point.supply)
+                raise LayoutError("the %s supply comes from off the board, and a supply is not drawn yet", point.supply,
+                                  code=NOT_DRAWN_YET, subject=point.supply)
         ledger, placed = HoleLedger(surface), []
         placement = (placement_for or first_fit_placement)(surface, geometry)
         placement.reserve_first(ledger)

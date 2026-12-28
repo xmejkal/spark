@@ -130,9 +130,9 @@ def image_fact(project, default_without_toml=False):
             return ImageFact(flow_codes.IMAGE_OLDER, None)
         return ImageFact(flow_codes.IMAGE_TESTED if image.find_passed_logs() else flow_codes.IMAGE_UNTESTED, None)
     except DeployError as missing:
-        if missing.reason == firmware_codes.NO_SIM_TOML:
+        if missing.code == firmware_codes.NO_SIM_TOML:
             return ImageFact(flow_codes.NO_SIM_FILES, None)
-        return UNREADABLE_FACT if missing.reason == firmware_codes.LOG_UNREADABLE else NO_IMAGE_FACT
+        return UNREADABLE_FACT if missing.code == firmware_codes.LOG_UNREADABLE else NO_IMAGE_FACT
     except OSError:
         return NO_IMAGE_FACT
 

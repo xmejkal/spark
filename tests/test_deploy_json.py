@@ -483,7 +483,7 @@ class DeployJsonTest(JsonCase, GateCase):
                 if case.slept:  # the erase's retry wait: sim/wokwi.toml now names an image outside sim/
                     toml = case.project / "sim" / "wokwi.toml"
                     toml.write_text(re.sub(r'firmware = "[^"]*"', 'firmware = "../outside.bin"', toml.read_text()))
-                    raise deploy_gate.GateClosedError("the deploy grant ended before the erase. not flashed.", reason="grant_ended")
+                    raise deploy_gate.GateClosedError("the deploy grant ended before the erase. not flashed.", code="grant_ended")
 
         self.run_the_scenario()
         code, said, err = self.go("--token", self.token(), consent=EndsAndMovesTheImage(True), fails=1)
@@ -503,7 +503,7 @@ class DeployJsonTest(JsonCase, GateCase):
             def require_ready(self):
                 if case.slept:  # the erase's retry wait: the image is deleted, then the yes ends
                     case.image.unlink()
-                    raise deploy_gate.GateClosedError("the deploy grant ended before the erase. not flashed.", reason="grant_ended")
+                    raise deploy_gate.GateClosedError("the deploy grant ended before the erase. not flashed.", code="grant_ended")
 
         self.run_the_scenario()
         code, said, err = self.go("--token", self.token(), consent=EndsAndDeletesTheImage(True), fails=1)

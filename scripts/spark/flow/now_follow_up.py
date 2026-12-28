@@ -12,10 +12,12 @@ import os
 import stat
 from pathlib import Path
 
+from platform_base.core.errors import CodedMessageError
 from platform_base.core.follow_up import FollowUp
 from spark.flow.flow_page import FlowHtmlPage
 from spark.flow.flow_reading import NEEDS_YOU, flow_and_guide, guide_now_line, needs_you, now_steps, privacy_for
 from spark.flow.page_file import write_page
+from spark.records import records_codes
 from spark.records.spark_app import TABLE
 
 # --- MVP ---
@@ -23,7 +25,7 @@ from spark.records.spark_app import TABLE
 REFRESHED = "wrote %s again: /spark:page publishes it" % FlowHtmlPage.FILE_NAME
 
 
-class PageNotRegularError(OSError):
+class PageNotRegularError(CodedMessageError):
     """Error: the project's page.html is a folder, a FIFO or a link, so the refresh writes no page through it (P1035 PR 2)."""
 
 
@@ -56,7 +58,7 @@ class FlowFollowUp(FollowUp):
         if kept_its_page(result) or not os.path.lexists(page):
             return None
         if not stat.S_ISREG(page.lstat().st_mode):
-            raise PageNotRegularError("%s is no regular file" % self.refreshes)
+            raise PageNotRegularError("%s is no regular file", self.refreshes, code=records_codes.FILE_REFUSED)
         write_page(project, renderer=self.renderer, store=self.store)
         return REFRESHED
 

@@ -58,7 +58,7 @@
  {
   "file": "scripts/spark/bench/deploy_gate.py",
   "name": "the relayed refusal comes before the token checks",
-  "find": "    if not consent.opens_erase:  # P675: after the token checks, so the line to rerun holds a token that passes them\n        raise GateClosedError(\"%s\", RELAYED_REFUSED, next_op=NEXT_DEPLOY, reason=board_codes.RELAYED_YES_REFUSED)\n",
+  "find": "    if not consent.opens_erase:  # P675: after the token checks, so the line to rerun holds a token that passes them\n        raise GateClosedError(\"%s\", RELAYED_REFUSED, next_op=NEXT_DEPLOY, code=board_codes.RELAYED_YES_REFUSED)\n",
   "replace": ""
  }
 ]

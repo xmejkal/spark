@@ -26,8 +26,8 @@
  {
 "file": "scripts/spark/breadboard/drawing.py",
 "name": "the last refusal loses its code",
-"find": "raise NotDrawnError(\"%s does not fit on the breadboard\" % part_id, NO_HOLE_LEFT, part_id)",
-"replace": "raise NotDrawnError(\"%s does not fit on the breadboard\" % part_id, None, part_id)"
+"find": "\"%s does not fit on the breadboard\", part_id, code=NO_HOLE_LEFT,",
+"replace": "\"%s does not fit on the breadboard\", part_id, code=None,"
 },
  {
 "file": "scripts/spark/breadboard/part_shape.py",
@@ -152,8 +152,8 @@
  {
 "file": "scripts/spark/breadboard/part_shape.py",
 "name": "the subject of a missing fact is lost",
-"find": "drawing.NO_HEADER_FACT, missing[0][0])",
-"replace": "drawing.NO_HEADER_FACT)"
+"find": "code=drawing.NO_HEADER_FACT, subject=missing[0][0])",
+"replace": "code=drawing.NO_HEADER_FACT)"
 },
  {
 "file": "scripts/spark/breadboard/part_shape.py",

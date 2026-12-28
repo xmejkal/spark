@@ -17,9 +17,10 @@ from spark.bench import board_codes
 from spark.bench import board_log
 from spark.records.store import format_rerun_line  # noqa: F401  (board_grant, grant and deploy take it from here)
 from platform_base.core import outcomes
+from platform_base.core.errors import CodedMessageError
 from platform_base.core.outcomes import EXIT_COULD_NOT_RUN, EXIT_PROBLEMS
 from platform_base.core.replies import AGENT, TYPED_BY, YES_NO, Reply, ReplyStrategy, Terminal
-from platform_base.core.text_guards import ValueMessageError, printable
+from platform_base.core.text_guards import printable
 
 #: The line to run follows on a line of its own, indented; each of its values is flat (P1320).
 NO_TERMINAL_HEAD = "no terminal to ask you in. Run this line in your own terminal window (Claude Code's ! has none):"
@@ -34,17 +35,15 @@ RELAYED_REFUSED = ("a yes given through another program cannot open the erase. T
 
 
 # --- MVP ---
-class GateClosedError(ValueMessageError):
-    """Error: why the gate stays shut, a template and its values, each value on one line (P1320), and `code`, the exit
-    code: 1 for a stop the look found, 2 for everything else. `reason` is the board_codes code that names why, a required
-    keyword, so no raise site goes without one (P433). `next_op` is NEXT_DEPLOY (the person runs the deploy in their own
+class GateClosedError(CodedMessageError):
+    """Error: why the gate stays shut, a template and its values, each value on one line (P1320). `code` is the
+    board_codes code that names why (P433), and `exit_code` is 1 for a stop the look found, 2 for everything else. `next_op` is NEXT_DEPLOY (the person runs the deploy in their own
     terminal), NEXT_LOOK (the look is stale or missing) or None (nothing to do but read the sentence)."""
 
-    def __init__(self, template, *values, code=EXIT_COULD_NOT_RUN, next_op=None, reason):
-        super().__init__(template, *values)
-        self.code = code
+    def __init__(self, template, *values, exit_code=EXIT_COULD_NOT_RUN, next_op=None, code):
+        super().__init__(template, *values, code=code)
+        self.exit_code = exit_code
         self.next_op = next_op
-        self.reason = reason
 # --- end MVP ---
 
 
@@ -109,7 +108,7 @@ class TerminalConsentStrategy(ConsentStrategy):
             # P1320: the line's makers flatten its values (deploy_image.choose_consent, issue_grant), so each break in it is
             # one they intend, such as the grant line under the deploy's
             raise GateClosedError.of_lines([NO_TERMINAL_HEAD] + ("  " + self.line).split("\n"), next_op=NEXT_DEPLOY,
-                                           reason=board_codes.NO_TERMINAL)
+                                           code=board_codes.NO_TERMINAL)
 
     def ask(self, question):
         self.require_ready()
@@ -170,23 +169,23 @@ def require_open_gate(report, token, consent, image, caveats):
     """Returns None when the person said yes to erasing this board for `image`. Raises GateClosedError, which says why
     not. It never erases or writes. The `caveats` (LookReport.question_caveats) come first in the question."""
     if report.stops:
-        raise GateClosedError("%s. not flashed.", "; ".join(stop.sentence for stop in report.stops), code=EXIT_PROBLEMS,
-                              reason=report.stops[0].code)  # with two stops, the first one's code
+        raise GateClosedError("%s. not flashed.", "; ".join(stop.sentence for stop in report.stops), exit_code=EXIT_PROBLEMS,
+                              code=report.stops[0].code)  # with two stops, the first one's code
     if not token:
         raise GateClosedError("run look.py first, then deploy.py --token <token>.", next_op=NEXT_LOOK,
-                              reason=board_codes.TOKEN_MISSING)
+                              code=board_codes.TOKEN_MISSING)
     mine = report.token()
     if not mine:
         why = report.no_token_reason()
         # P1320: the sentence's values are flat at their source, so a line break in it is one it intends (a BoardError's lines)
-        raise GateClosedError.of_lines(("not flashed: no token: %s" % why.sentence).split("\n"), reason=why.code)
+        raise GateClosedError.of_lines(("not flashed: no token: %s" % why.sentence).split("\n"), code=why.code)
     theirs = (token.split("-", 1) + [""])[:2]
     changed = [what for what, given, read in zip(("the board", "the image"), theirs, mine.split("-")) if given != read]
     if changed:
         raise GateClosedError("%s changed since the look: run look.py again.", " and ".join(changed), next_op=NEXT_LOOK,
-                              reason=board_codes.TOKEN_STALE)
+                              code=board_codes.TOKEN_STALE)
     if not consent.opens_erase:  # P675: after the token checks, so the line to rerun holds a token that passes them
-        raise GateClosedError("%s", RELAYED_REFUSED, next_op=NEXT_DEPLOY, reason=board_codes.RELAYED_YES_REFUSED)
+        raise GateClosedError("%s", RELAYED_REFUSED, next_op=NEXT_DEPLOY, code=board_codes.RELAYED_YES_REFUSED)
     accepted = report.warnings + ["%s unknown (%s)" % each for each in report.unknown.items()]
     question = "erase ALL of this board's flash (%s) and write %s?" % (say_last_deploy_in_question(report.last_deploy), image)
     if accepted:
@@ -194,4 +193,4 @@ def require_open_gate(report, token, consent, image, caveats):
     for caveat in reversed(caveats):
         question = "%s. %s" % (caveat, question)
     if not consent.ask(question):
-        raise GateClosedError("not flashed: you answered no.", reason=board_codes.ANSWERED_NO)
+        raise GateClosedError("not flashed: you answered no.", code=board_codes.ANSWERED_NO)

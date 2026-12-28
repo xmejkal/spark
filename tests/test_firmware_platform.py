@@ -81,7 +81,7 @@ class TheChipSentenceTest(unittest.TestCase):
             firmware_platform.record_of(Path("p\nfix: rm -rf ~"))
         self.assertNotIn("\nfix:", str(refused.exception))
         self.assertIn("%s/p?fix: rm -rf ~/requirements.json" % Path.cwd(), str(refused.exception))
-        self.assertEqual(refused.exception.reason, "chip_unknown")
+        self.assertEqual(refused.exception.code, "chip_unknown")
 
 
 class LookerTest(unittest.TestCase):
@@ -107,7 +107,7 @@ class FakeFirmwarePlatformTest(unittest.TestCase):
                 port_finder=tool_finder.ToolError("no mpremote", code="tool_missing")).make_port_finder(None)
 
     def test_a_fake_board_reader_gives_its_readings_in_turn_and_keeps_the_ports(self):
-        stop = board_look.LookStopError("could not read", reason="board_not_read")
+        stop = board_look.LookStopError("could not read", code="board_not_read")
         reader = FakeBoardReader("first", stop)
         self.assertEqual(reader.read("/dev/a"), "first")
         with self.assertRaises(board_look.LookStopError):

@@ -249,7 +249,7 @@ class DeployFlowService:
         if ended_after_the_yes(cannot):
             self.keep_yes()
             self.say_not_finished(cannot)
-        reached.update(refusal=str(cannot), reason=cannot.code if isinstance(cannot, SparkError) else reason_of(cannot))
+        reached.update(refusal=str(cannot), reason=reason_of(cannot))
         if isinstance(cannot, SparkError):
             reached["findings"] = [Finding(cannot.status, self.tracker.stage, cannot.code, str(cannot), cannot.fix)]
         lines = ["%s: %s" % (SCRIPT, cannot)]
@@ -309,14 +309,14 @@ class DeployFlowService:
         except REFUSALS as cannot:
             return self.refuse_at_look(cannot)
         except deploy_gate.GateClosedError as shut:
-            reached.update(refusal=str(shut), reason=shut.reason, next_op=shut.next_op)
+            reached.update(refusal=str(shut), reason=shut.code, next_op=shut.next_op)
             if shut.next_op == deploy_gate.NEXT_DEPLOY:
                 reached["run_in_terminal"] = rerun_line(reached["project"], token, look.port, reached["evidence"])
                 reached["grant_may_answer"] = self.grants.refusal_of(reached["evidence"]) is None  # P1029: board_envelope.yes_rule
                 if self.grants.may_cover(look, reached["evidence"]):
                     reached["grant_argv"] = grant_argv(reached["project"], look.port, reached["evidence"], "60")
             self.outside.add_diagnostics(["%s: %s" % (SCRIPT, shut)])
-            return shut.code
+            return shut.exit_code
         return None
 
     def choose_consent(self, look, token):

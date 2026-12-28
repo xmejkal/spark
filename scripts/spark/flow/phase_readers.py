@@ -426,15 +426,12 @@ class SimulateReader(PhaseReader):
         try:
             image = ProjectImage(project)
         except DeployError as missing:
-            if missing.reason in NOT_SIMULATED_SAYS:
-                return self.phase(flow_codes.NOT_STARTED, NOT_SIMULATED_SAYS[missing.reason])
+            if missing.code in NOT_SIMULATED_SAYS:
+                return self.phase(flow_codes.NOT_STARTED, NOT_SIMULATED_SAYS[missing.code])
             return self.phase(PROBLEMS, [str(missing), flow_codes.SCENARIO_HINT])
-        try:
-            says = [image.why_untested() or flow_codes.TESTED_MESSAGE]
-            if says != [flow_codes.TESTED_MESSAGE] and not image.failed_runs():
-                says = [flow_codes.IMAGE_UNTESTED_MESSAGE]  # keyed on the fact: no run named this image
-        except DeployError as unread:
-            raise CodedMessageError("%s", unread, code=unread.reason)
+        says = [image.why_untested() or flow_codes.TESTED_MESSAGE]
+        if says != [flow_codes.TESTED_MESSAGE] and not image.failed_runs():
+            says = [flow_codes.IMAGE_UNTESTED_MESSAGE]  # keyed on the fact: no run named this image
         newer = image.find_newer_files()
         says += [flow_codes.NEWER_MESSAGE % ", ".join(newer)] if newer else []
         return self.phase(None, says + [flow_codes.SCENARIO_HINT])

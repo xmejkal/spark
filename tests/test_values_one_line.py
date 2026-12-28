@@ -92,7 +92,7 @@ class TheSentencesTest(unittest.TestCase):
 
     def test_the_gate_s_error_is_a_value_message_error(self):
         self.assertTrue(issubclass(GateClosedError, ValueMessageError))
-        self.assertEqual(str(GateClosedError("no token: %s", "a\nb", reason="x")), "no token: a?b")
+        self.assertEqual(str(GateClosedError("no token: %s", "a\nb", code="x")), "no token: a?b")
 
     def test_an_import_that_died_with_a_line_break_in_its_last_line_is_one_line(self):
         # the last line of stderr is cut at every break `splitlines` knows, so no break is left in the Refusal (pinned here)

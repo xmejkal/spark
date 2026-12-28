@@ -214,7 +214,7 @@ class AnEngineBuildPastItsLimitKeepsTheStagesBeforeItTest(unittest.TestCase):
 
     class LateEngine(FakeTscircuitEngine):
         def build(self, workdir):
-            raise board_engine.TimedOutError("`tsci build` did not finish in 900s")
+            raise board_engine.TimedOutError("`tsci build` did not finish in 900s", code="stage_timed_out")
 
     def test_the_stages_before_the_build_stand_and_the_build_names_the_limit(self):
         _, stages = a_build(engine=self.LateEngine())

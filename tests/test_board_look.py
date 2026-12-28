@@ -141,18 +141,18 @@ class PortFinderTest(LookCase):
         with self.assertRaises(board_look.LookStopError) as stop:
             board_look.PortFinder(FOUND["board-shell"], lambda argv, **kw: failed).nodes()
         self.assertEqual(str(stop.exception), "could not list the boards on USB: mpremote: no such command")
-        self.assertEqual(stop.exception.reason, "list_failed")
+        self.assertEqual(stop.exception.code, "list_failed")
 
     def test_an_mpremote_that_cannot_start_stops_the_listing_and_an_unlisted_port_stops_the_look(self):
         def cannot_start(argv, **kw):
             raise OSError("no such file")
         with self.assertRaises(board_look.LookStopError) as stop:
             board_look.PortFinder(FOUND["board-shell"], cannot_start).nodes()
-        self.assertEqual(stop.exception.reason, "list_failed")
+        self.assertEqual(stop.exception.code, "list_failed")
         listing = board_look.PortFinder(FOUND["board-shell"], lambda argv, **kw: done(data("mpremote-devs-one.txt")))
         with self.assertRaises(board_look.LookStopError) as stop:
             listing.require_one_board("look.py", "/dev/cu.not-listed")
-        self.assertEqual((str(stop.exception), stop.exception.reason),
+        self.assertEqual((str(stop.exception), stop.exception.code),
                          ("no board on /dev/cu.not-listed: mpremote devs does not list it (it lists: /dev/cu.usbmodem101).", "port_not_listed"))
 
     def test_one_port_is_required_and_the_stop_names_the_script_that_asked(self):
@@ -160,12 +160,12 @@ class PortFinderTest(LookCase):
         with self.assertRaises(board_look.LookStopError) as stop:
             none.require_one_port("reach.py")
         self.assertTrue(str(stop.exception).startswith("no board found."))
-        self.assertEqual(stop.exception.reason, "no_port")
+        self.assertEqual(stop.exception.code, "no_port")
         two = board_look.PortFinder(FOUND["board-shell"], lambda argv, **kw: done(data("mpremote-devs-two.txt")))
         with self.assertRaises(board_look.LookStopError) as stop:
             two.require_one_port("reach.py")
         self.assertIn("2 boards on USB:", str(stop.exception))
-        self.assertEqual(stop.exception.reason, "two_boards")
+        self.assertEqual(stop.exception.code, "two_boards")
         self.assertIn("reach.py --port %s  (unplug one" % C6_PORT, str(stop.exception))
         one = board_look.PortFinder(FOUND["board-shell"], lambda argv, **kw: done(data("mpremote-devs-with-bluetooth.txt")))
         self.assertEqual(one.require_one_port("reach.py"), C6_PORT)
@@ -183,7 +183,7 @@ class PortFinderTest(LookCase):
                              (lambda: board_look.EsptoolReader(FOUND["flasher"], stalled).read(C6_PORT), "read_timeout")):
             with self.assertRaises(board_look.LookStopError) as stop:
                 call()
-            self.assertEqual(stop.exception.reason, reason)
+            self.assertEqual(stop.exception.code, reason)
             self.assertIn("took more than", str(stop.exception))
             self.assertIn("BOOT", str(stop.exception))
 
@@ -287,14 +287,14 @@ class EsptoolReaderTest(unittest.TestCase):
             self.read("wrong-chip.txt", code=2)
         self.assertIn("could not read the board on %s" % C6_PORT, str(stop.exception))
         self.assertIn("BOOT", str(stop.exception))
-        self.assertEqual(stop.exception.reason, "board_not_read")
+        self.assertEqual(stop.exception.code, "board_not_read")
 
     def test_an_esptool_that_cannot_start_stops_the_read(self):
         def cannot_start(argv, **kw):
             raise OSError("no such file")
         with self.assertRaises(board_look.LookStopError) as stop:
             board_look.EsptoolReader(FOUND["flasher"], cannot_start).read(C6_PORT)
-        self.assertEqual((stop.exception.port, stop.exception.reason), (C6_PORT, "board_not_read"))
+        self.assertEqual((stop.exception.port, stop.exception.code), (C6_PORT, "board_not_read"))
 
     def test_a_failed_read_keeps_the_port_and_esptool_s_own_line_not_its_url(self):
         stderr = ("ERROR: A fatal error occurred: Failed to connect to Espressif device: No serial data received.\n"
@@ -340,7 +340,7 @@ class EsptoolReaderTest(unittest.TestCase):
         with self.assertRaises(board_look.LookStopError) as stop:
             board_look.EsptoolReader(other, lambda argv, **kw: done("")).read(C6_PORT)
         self.assertIn("the look reads only esptool", str(stop.exception))
-        self.assertEqual(stop.exception.reason, "flasher_not_esptool")
+        self.assertEqual(stop.exception.code, "flasher_not_esptool")
 
 
 class CompareTest(unittest.TestCase):
@@ -553,7 +553,7 @@ class LookTest(LookCase):
         for _ in range(2):
             with self.assertRaises(board_look.LookStopError) as stop:
                 self.look()
-            self.assertEqual((str(stop.exception), stop.exception.reason), ("requirements.json names no board", "no_board_named"))
+            self.assertEqual((str(stop.exception), stop.exception.code), ("requirements.json names no board", "no_board_named"))
             (self.project / "requirements.json").unlink(missing_ok=True)
 
     def test_a_board_with_no_record_stops_and_points_to_p230(self):
@@ -561,14 +561,14 @@ class LookTest(LookCase):
         with self.assertRaises(board_look.LookStopError) as stop:
             self.look()
         self.assertIn("no board record for no-such-board: P230 will research one.", str(stop.exception))
-        self.assertEqual(stop.exception.reason, "no_board_record")
+        self.assertEqual(stop.exception.code, "no_board_record")
 
     def test_a_tool_that_cannot_be_used_stops_the_look_with_its_sentence(self):
         platform = FakeFirmwarePlatform(
             self.project, port_finder=tool_finder.ToolError("mpremote is not installed", code="tool_missing"))
         with self.assertRaises(board_look.LookStopError) as stop:
             board_look.looker(platform)
-        self.assertEqual((str(stop.exception), stop.exception.reason), ("mpremote is not installed", "tool_missing"))
+        self.assertEqual((str(stop.exception), stop.exception.code), ("mpremote is not installed", "tool_missing"))
 
     def test_another_flasher_stops_the_look(self):
         other = tool_finder.Tool("probe-rs", "flasher", {"kind": "binary"}, ["/opt/probe-rs"])
@@ -835,7 +835,7 @@ class TheLookStatesTheSimulationTest(LookCase):
 
     def test_a_log_that_cannot_be_read_gives_no_simulation_and_no_caveat(self):
         self.run_the_scenario()
-        with mock.patch.object(project_image.ProjectImage, "read_run_logs", side_effect=project_image.DeployError("cannot read", reason="log_unreadable")):
+        with mock.patch.object(project_image.ProjectImage, "read_run_logs", side_effect=project_image.DeployError("cannot read", code="log_unreadable")):
             report = self.look()
         self.assertEqual((report.simulation, report.caveats), (None, []))
 

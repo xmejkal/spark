@@ -224,7 +224,7 @@ class TheNoTerminalTest(ScratchHome):
         for values in ({"json": True, "terminal": False}, {"json": True}):
             with self.subTest(values=values), self.assertRaises(deploy_gate.GateClosedError) as closed:
                 self.consent(values).require_ready()
-            self.assertEqual(closed.exception.reason, "no_terminal")
+            self.assertEqual(closed.exception.code, "no_terminal")
             self.assertIn("deploy.py --token T", str(closed.exception))
 
     def test_a_terminal_still_asks_a_person_who_typed_json_in_it(self):

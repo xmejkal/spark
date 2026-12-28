@@ -81,7 +81,7 @@ def step_after_check(project):
         if not older and image.find_passed_logs():
             return []
     except DeployError as missing:
-        if missing.reason != firmware_codes.NO_IMAGE:
+        if missing.code != firmware_codes.NO_IMAGE:
             return []
         older = False  # no image yet: the step makes it
     except OSError:

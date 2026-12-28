@@ -274,7 +274,7 @@ class ConsentForDeployTest(unittest.TestCase):
             with self.assertRaises(deploy_gate.GateClosedError) as shut:
                 step()
             self.assertIn("deploy grant ended before the erase", str(shut.exception))
-            self.assertEqual(shut.exception.code, 2)
+            self.assertEqual(shut.exception.exit_code, 2)
 
     def test_the_standing_yes_works_with_the_real_clock(self):
         board_grant.GrantStore().save(a_grant(since=board_console.SystemClock().now().replace(microsecond=0)))
