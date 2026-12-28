@@ -188,7 +188,7 @@ test("app.html holds every data-home label that FlowView and the Home bar read",
     ...readFileSync(join(import.meta.dir, "..", "src", "flow_view.ts"), "utf8").matchAll(/words\.(home[A-Za-z]*)/g),
     ...readFileSync(join(import.meta.dir, "..", "src", "maker_mode.ts"), "utf8").matchAll(/words\.(home)\b/g),
   ].map((m) => m[1]));
-  expect([...read].sort()).toEqual(["home", "homeDev", "homeDrawer", "homeNext", "homeStations"]);
+  expect([...read].sort()).toEqual(["home", "homeDev", "homeDrawer", "homeNext", "homeProjects", "homeStations"]);
   expect(html).toMatch(/data-home="Home" data-home-next="NEXT" data-home-stations="Where the project stands" data-home-dev="For developers"/);
 });
 

@@ -45,6 +45,10 @@ call ends with code 0, it answers a chat that asks for MCP Events, which spark d
 - `read_script` runs one small Python script of the AI over the tools that only read, in a sandbox, and gives back its result alone. So a few facts out of a layout or a long drawer cost a chat a few lines. A script reaches no
   preview, no tool that writes, runs a program or touches a board, no file and no internet. It is on trial. While it runs, the other calls of the chat wait. After 60 seconds it ends, once a read that is running is done.
 
+### Spark in a window of its own
+
+`spark_mcp/window.py` gives the packed program its tools: it starts on the list of projects, and `open-project` shows one. [servers/desktop](../desktop/README.md) says how to make the program.
+
 ### Keep every version of your projects
 
 `<store>/venvs/mcp/bin/python -m spark_mcp.saves`, run in `servers/mcp`, saves the text files of each project on your list, and its records in `.spark`, in a private Git repository beside the store's folder

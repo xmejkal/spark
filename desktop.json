@@ -1,0 +1,6 @@
+{
+  "title": "Spark",
+  "id": "app.spark",
+  "files": [".claude-plugin", "boards", "chips", "data", "parts", "screens/app", "scripts", "servers/mcp", "tools/circuit-to-wokwi/dist", "tools/platform_copy.json"],
+  "window": {"width": 1100, "height": 820}
+}

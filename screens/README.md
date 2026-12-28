@@ -24,6 +24,8 @@ platform-base, never here ([how](../docs/guide/platform-copy.md)). spark's halve
 `/progress` with the platform's `getJson`). The builder's name, folder and stylesheets are `package.json`'s `"build"`.
 
 
+- `src/projects_view.ts`: the first page of [spark's own window](../servers/desktop/README.md), a button for each project, and `readOnChange`, which reads the shown home again when the server tells of a change
+  (`changes.ts`). The page has both only where the server lists `open-project` or marks a tool with `platform/told`, so the page of `--web` and the App stay as they are.
 - `src/scene.ts`: `sceneOf(answer)` and `readScene(data)` read a scene of schema 1 and refuse any other.
 - `src/player.ts`: pure functions with no DOM. `firstStep`, `lastStep`, `stepFrom`, `partsAt`, `isShown`, `joinsAt` and `wordsAt`. A part shows once its step and the step of each of its pins are at most n, and
   those are the scene's own `step` fields, never the SVG's `data-step`. A pin dot (`data-pin`) shows from its pin's step (`isShown`); the rest of a part, from the step of its last pin.

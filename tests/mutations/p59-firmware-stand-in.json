@@ -38,8 +38,8 @@
  {
   "file": "scripts/spark/firmware/isolated_python.py",
   "name": "P59: bytecode is written into the person's firmware folder",
-  "find": "\"-I\", \"-B\", str(script)]",
-  "replace": "\"-I\", str(script)]"
+  "find": "= child_python() + [str(script)]",
+  "replace": "= child_python()[:2] + [str(script)]"
  },
  {
   "file": "scripts/spark/firmware/import_probe.py",
