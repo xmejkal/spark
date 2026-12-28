@@ -65,6 +65,10 @@ describe("TrailMover", () => {
     expect(mover.start(t)).toBe("c11");
     expect(mover.anchors(t)).toEqual([at("a12"), at("d10")]);
   });
+  test("an arrow key goes a pitch on the even grid, never to the nearest pad that way", () => {
+    const snap = new PlaceSnap(pads), mover = new TrailMover(scene.joins!, snap, subjects), [trail] = mover.all();
+    for (const pad of snap.places) for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) expect(mover.step?.(trail, pad, dx, dy, 1)).toBe(snap.step(pad, dx, dy, 1));
+  });
   test("the faint path is the answer's own trail, by its ends", () => {
     const t = mover.all()[2];
     const envelope = { data: { scene: { joins: [{ kind: "bare-wire", ends: t.ends, holes: ["a12", "a11", "e9"], step: 8 }] } } };

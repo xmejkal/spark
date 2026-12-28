@@ -70,5 +70,11 @@
   "name": "P1746 review: free holes with a gap are said as a range (test_breadboard_kept_edits, the run and gaps test)",
   "find": "        run = len(letters) > 2 and all(ord(b) - ord(a) == 1 for a, b in zip(letters, letters[1:]))",
   "replace": "        run = len(letters) > 2"
+ },
+ {
+  "file": "screens/src/trail_mover.ts",
+  "name": "P1636: a trail's arrow key goes to the nearest pad that way, not a pitch (trail_mover.test.ts)",
+  "find": "  step = (_t: Trail,",
+  "replace": "  unused = (_t: Trail,"
  }
 ]

@@ -86,7 +86,7 @@
  {
   "file": "screens/src/viewer_3d.ts",
   "name": "P1949: the outline does not follow the step (switch_3d.test.ts: viewer_3d.ts sets the outlined meshes on each step)",
-  "find": "    this.stage.outline(outlined(board, view.step).map((object) => object.userData.part as string)); // P1949: the step's own parts; this draws\n",
+  "find": "    this.stage.outline(outlined(board, view.step).flatMap((object) => (object.userData.part as string | undefined) ?? [])); // P1949: the step's own parts; this draws\n",
   "replace": ""
  },
  {

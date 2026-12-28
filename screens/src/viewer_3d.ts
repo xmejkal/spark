@@ -249,7 +249,7 @@ export class ThreeBoardRenderer implements Renderer3d {
     top.needsUpdate = true;
     light(board, view.step, view.dim);
     this.canvas.setAttribute("aria-label", labelOf(this.label, view.line));
-    this.stage.outline(outlined(board, view.step).map((object) => object.userData.part as string)); // P1949: the step's own parts; this draws
+    this.stage.outline(outlined(board, view.step).flatMap((object) => (object.userData.part as string | undefined) ?? [])); // P1949: the step's own parts; this draws
   }
 
   // Turn the board by `degrees` about the up axis through its middle (a positive turn is to the left).

@@ -178,5 +178,17 @@
   "name": "P2037: a stopped plan's notes are [] (test_breadboard_kind: a stopped plan writes no body and no note)",
   "find": "part_bodies.body_notes(data[\"parts\"]) if scene else None",
   "replace": "part_bodies.body_notes(data[\"parts\"] or [])"
+ },
+ {
+  "file": "screens/src/stage3d.ts",
+  "name": "P2037: no cap at rest (viewer_3d.test.ts reads the stage's ratio line)",
+  "find": "devicePixelRatio ?? 1, this.turning ? 1 : MOST_RATIO)",
+  "replace": "devicePixelRatio ?? 1, this.turning ? 1 : 9)"
+ },
+ {
+  "file": "screens/src/stage3d.ts",
+  "name": "P2037: no drop while a drag turns the board (viewer_3d.test.ts)",
+  "find": "devicePixelRatio ?? 1, this.turning ? 1 : MOST_RATIO)",
+  "replace": "devicePixelRatio ?? 1, MOST_RATIO)"
  }
 ]

@@ -279,6 +279,14 @@ test("P1891: the board is one plane, so the camera stays above it (no turn shows
   expect(readFileSync(join(import.meta.dir, "..", "src", "stage3d.ts"), "utf8")).toContain("this.controls.maxPolarAngle = Math.PI / 2;");
 });
 
+test("P2037: the stage caps the pixel ratio, and at 1 while a drag turns; spark lets a drag turn and pan", () => {
+  const source = (file: string) => readFileSync(join(import.meta.dir, "..", "src", file), "utf8");
+  expect(source("stage3d.ts")).toContain("devicePixelRatio ?? 1, this.turning ? 1 : MOST_RATIO)");
+  expect(source("stage3d.ts")).toContain("const MOST_RATIO = 2;");
+  expect(source("viewer_3d.ts")).toContain('this.canvas.style.touchAction = "none";');
+  expect(source("viewer_3d.ts")).toContain("this.stage.controls.enablePan = true;");
+});
+
 describe("hitPart (P1953)", () => {
   // A real Raycaster straight down at a point (mm from the plate's corner), on the board and its parts: no WebGL is needed.
   const world = (of = board): Group => {
