@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6h7OGNYZdPmoLQivHl8MpJ7SobTyyjr/5yjJ1rxCgS4='; style-src 'unsafe-inline'; img-src 'self' data:; media-src data:; font-src data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9TWCEHaTAtTUhbvFOlFMuxpsUVkyjN78iw3aF5oZW1c='; style-src 'unsafe-inline'; img-src 'self' data:; media-src data:; font-src data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>spark layout</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -487,7 +487,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
       <button type="button" id="above3d">From above</button>
       <button type="button" id="reset3d">Reset view</button>
     </div>
-    <p id="caption3d" data-turn="Drag to turn it, scroll or use Zoom in and Zoom out to zoom." data-assumed="Assumed, as the 2D sheet says: the family of {parts}." data-flat-board="The board lies flat: its size is not known." data-flat-wires="The wires lie flat, as on the 2D sheet: their thickness is not known."></p>
+    <p id="caption3d" data-turn="Drag to turn it. To zoom, pinch, hold Ctrl and scroll, or use Zoom in and Zoom out." data-assumed="Assumed, as the 2D sheet says: the family of {parts}." data-flat-board="The board lies flat: its size is not known." data-flat-wires="The wires lie flat, as on the 2D sheet: their thickness is not known."></p>
   </div>
   <div id="no3d" role="status" hidden>
     <p>3D is not available here. This window cannot draw it. The 2D view shows the same layout.</p>
@@ -519,29 +519,6 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
   <span id="redo-why" hidden data-none="Nothing to redo." data-proof="Redo is not available here: spark reports a problem with this board, so it cannot tell whether the layout changed." data-listing="Redo is not available in this view: it lists every hole of the board, and a step is planned on the board itself."></span>
 </div>
 <script>
-/*! three 0.179.1, MIT License:
-The MIT License
-
-Copyright © 2010-2025 three.js authors
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in
-all copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-THE SOFTWARE.
-*/
 /*! three 0.179.1, MIT License:
 The MIT License
 
