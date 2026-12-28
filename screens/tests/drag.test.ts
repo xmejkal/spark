@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { type Clock, DragSession, DryRuns, HoleSnap, OPERATION, REST_MS, trailLine } from "../src/drag";
+import { boardAnswer, OPERATION } from "../src/board_drag";
+import { type Clock, DragSession, DryRuns, PlaceSnap, REST_MS, thingLine } from "../src/drag";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
 import { TrailMover } from "../src/trail_mover";
 import { pads, scene, subjects } from "./perfboard_fixture";
 
-const snap = new HoleSnap(pads);
+const snap = new PlaceSnap(pads);
 const mover = new TrailMover(scene.joins ?? [], snap, subjects);
 const at = (name: string) => snap.get(name)!.at;
 const trail8 = mover.all()[2]; // TactileButton A to board D3: a12 a11 b11 c11 d11 d10
@@ -52,7 +53,7 @@ class FakeClock implements Clock {
   }
 }
 const settle = () => new Promise((r) => setTimeout(r, 0));
-const LABELS = { grab: "Drag to lay this trail through another pad.", enter: "Enter to move.", checking: "Through {pad}, checking", failed: "Could not check this pad: the chat did not pass the call to spark." };
+const LABELS = { grab: "Drag to lay this trail through another pad.", enter: "Enter to move.", checking: "Through {place}, checking", failed: "Could not check this pad: the chat did not pass the call to spark." };
 
 function setup(answer: (pad: string) => RunResult | null, acted?: () => void) {
   const runner = new ScriptedRunner(answer);
@@ -60,9 +61,10 @@ function setup(answer: (pad: string) => RunResult | null, acted?: () => void) {
   const shown: Record<string, unknown>[] = [];
   const valuesShown: Record<string, unknown>[] = [];
   const session = new DragSession({
+    read: boardAnswer,
     mover,
     snap,
-    runs: new DryRuns(runner, clock, 150),
+    runs: new DryRuns(runner, OPERATION, clock, 150),
     base: () => ({ project: "p", surface: "perfboard" }),
     labels: LABELS,
     radius: 12,
@@ -225,7 +227,7 @@ describe("a pointer drag", () => {
 
 describe("the snap's edge", () => {
   test("a point exactly half a pitch from a pad is on it", () => {
-    const edge = new HoleSnap([{ name: "a", at: [0, 0] }, { name: "b", at: [10, 0] }]);
+    const edge = new PlaceSnap([{ name: "a", at: [0, 0] }, { name: "b", at: [10, 0] }]);
     expect(edge.pitch).toBe(10);
     expect(edge.nearest(5, 0)).not.toBeNull();
     expect(edge.nearest(5.01, 0)?.name).toBe("b");
@@ -327,7 +329,7 @@ describe("the dry runs", () => {
   test("an answer that comes after a cancel is not told to the asker", async () => {
     const runner = new ScriptedRunner(() => null);
     const clock = new FakeClock();
-    const runs = new DryRuns(runner, clock, 150);
+    const runs = new DryRuns(runner, OPERATION, clock, 150);
     const told: RunResult[] = [];
     runs.ask("k", { through: "e9" }, (r) => told.push(r));
     clock.tick();
@@ -396,7 +398,7 @@ describe("a keyboard drag", () => {
     const { session } = setup(() => null);
     key(session, "ArrowDown");
     key(session, "Enter");
-    expect(session.words).toBe(trailLine("TactileButton B to board GND", LABELS.grab));
+    expect(session.words).toBe(thingLine("TactileButton B to board GND", LABELS.grab));
     key(session, "ArrowRight");
     key(session, "ArrowDown"); // off the trail's own pads
     key(session, "ArrowDown");
@@ -405,11 +407,11 @@ describe("a keyboard drag", () => {
     key(session, "ArrowUp");
     key(session, "ArrowLeft"); // back onto the trail's own pad: no check runs there, the grab line stays
     expect(mover.own(session.grab!)).toContain(session.pad!.name);
-    expect(session.words).toBe(trailLine("TactileButton B to board GND", LABELS.grab));
+    expect(session.words).toBe(thingLine("TactileButton B to board GND", LABELS.grab));
   });
 
   test("the hover line of a trail is its words with a stop, then the grab label, with no key hint", () => {
-    expect(trailLine("A to B", LABELS.grab)).toBe("A to B. Drag to lay this trail through another pad.");
+    expect(thingLine("A to B", LABELS.grab)).toBe("A to B. Drag to lay this trail through another pad.");
   });
 
   test("Enter on the trail's own pad runs nothing", async () => {
@@ -472,7 +474,7 @@ describe("no dry run stays waiting (P1649)", () => {
   test("a run that never settles, then a cancel: the next pad is still heard and answered", async () => {
     const runner = new ScriptedRunner((pad) => (pad === "a" ? null : ok(`Through ${pad}.`)));
     const clock = new FakeClock();
-    const runs = new DryRuns(runner, clock, 150);
+    const runs = new DryRuns(runner, OPERATION, clock, 150);
     const heard: string[] = [];
     runs.ask("a", { through: "a" }, () => heard.push("a"));
     clock.tick(); // the run of "a" is out and never settles
@@ -489,7 +491,7 @@ describe("no dry run stays waiting (P1649)", () => {
   test("an old run that settles after a cancel frees nothing: the newer run out keeps its place", async () => {
     const runner = new ScriptedRunner(() => null);
     const clock = new FakeClock();
-    const runs = new DryRuns(runner, clock, 150);
+    const runs = new DryRuns(runner, OPERATION, clock, 150);
     runs.ask("a", { through: "a" }, () => {});
     clock.tick();
     runs.cancel();
@@ -521,7 +523,7 @@ describe("a run that throws leaves nothing waiting (P1649)", () => {
       return run(op, values);
     };
     const clock = new FakeClock();
-    const runs = new DryRuns(runner, clock, 150);
+    const runs = new DryRuns(runner, OPERATION, clock, 150);
     const heard: string[] = [];
     runs.ask("a", { through: "a" }, () => heard.push("a"));
     clock.tick();
@@ -542,7 +544,7 @@ describe("P1637: what Claude is told after a perfboard drop", () => {
     };
     for (const pad of ["e9", "a20"]) {
       const runner = new ScriptedRunner((p) => answers[p]);
-      const session = new DragSession({ mover, snap, runs: new DryRuns(runner, new FakeClock(), 150), base: () => ({}), labels: LABELS, radius: 12, preview: () => {}, told: (w) => told.push(w), render: () => {} });
+      const session = new DragSession({ read: boardAnswer, mover, snap, runs: new DryRuns(runner, OPERATION, new FakeClock(), 150), base: () => ({}), labels: LABELS, radius: 12, preview: () => {}, told: (w) => told.push(w), render: () => {} });
       pick(session);
       session.up(...at(pad));
       await settle();
@@ -556,7 +558,7 @@ describe("the rest preview (P1706)", () => {
   test("the pointer rests REST_MS (250 ms) before a run is asked: the pause is the default and nothing runs before it", () => {
     const delays: number[] = [];
     const clock: Clock = { set: (fn, ms) => (delays.push(ms), fn, 0), clear: () => {} };
-    new DryRuns(new ScriptedRunner(), clock).ask("k", {}, () => {});
+    new DryRuns(new ScriptedRunner(), OPERATION, clock).ask("k", {}, () => {});
     expect(REST_MS).toBe(250);
     expect(delays).toEqual([250]);
     const { session, runner } = setup(() => null);
@@ -567,7 +569,7 @@ describe("the rest preview (P1706)", () => {
   test("started is called when the rest timer fires, never before it", () => {
     const clock = new FakeClock();
     const log: string[] = [];
-    new DryRuns(new ScriptedRunner(() => null), clock, 250).ask("k", {}, () => {}, () => log.push("started"));
+    new DryRuns(new ScriptedRunner(() => null), OPERATION, clock, 250).ask("k", {}, () => {}, () => log.push("started"));
     expect(log).toEqual([]);
     clock.tick();
     expect(log).toEqual(["started"]);
@@ -628,7 +630,7 @@ describe("the rest preview (P1706)", () => {
     let told: ((r: RunResult) => void) | null = null;
     let began: (() => void) | null = null;
     const runs = { ask: (_k: string, _v: unknown, done: (r: RunResult) => void, started?: () => void) => ((told = done), (began = started ?? null)), supersede: () => {}, cancel: () => {}, cached: () => null } as unknown as DryRuns;
-    const session = new DragSession({ mover, snap, runs, base: () => ({}), labels: LABELS, radius: 12, preview: () => {}, render: () => {} });
+    const session = new DragSession({ read: boardAnswer, mover, snap, runs, base: () => ({}), labels: LABELS, radius: 12, preview: () => {}, render: () => {} });
     pick(session);
     over(session, "e9");
     const [oldTold, oldBegan] = [told!, began!];

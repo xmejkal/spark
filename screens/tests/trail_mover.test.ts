@@ -1,13 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { HoleSnap } from "../src/drag";
+import { PlaceSnap } from "../src/drag";
 import { TrailMover } from "../src/trail_mover";
 import { pads, scene, subjects } from "./perfboard_fixture";
 
-const snap = new HoleSnap(pads);
+const snap = new PlaceSnap(pads);
 const mover = new TrailMover(scene.joins ?? [], snap, subjects);
 const at = (name: string) => snap.get(name)!.at;
 
-describe("HoleSnap", () => {
+describe("PlaceSnap", () => {
   test("reads the pitch from the pads", () => {
     expect(snap.pitch).toBeCloseTo(9.6, 1);
   });

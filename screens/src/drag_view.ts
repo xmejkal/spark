@@ -3,7 +3,9 @@
 // It writes no sentence: the words are the session's (spark's) or the shell's labels. Checked in Chrome, as `mount` and the marks are; the data half
 // (`dragMarks`) is pure and tested by bun.
 import { BreadboardMover, type Grab } from "./breadboard_mover";
-import { DragSession, DryRuns, HoleSnap, type Mover, type Pad, type Pt, trailLine, type Verdict } from "./drag";
+import { type BoardMover, boardAnswer, OPERATION } from "./board_drag";
+import { DragSession, DryRuns, PlaceSnap, type Pt, thingLine, type Verdict } from "./drag";
+import type { Pad } from "./faces";
 import { padsIn } from "./faces";
 import type { OperationRunner } from "./operation_runner";
 import type { Box, Preview } from "./move_envelope";
@@ -117,8 +119,8 @@ export function tellDrag(w: Pick<DragWire, "say" | "strip">, text: string, dropp
 
 // What a kind of board gives the one drag: the holes it snaps to, its Mover, when it is on, how a held thing is shown, and what says it is not on.
 interface Kit<G> {
-  snap: HoleSnap;
-  mover: Mover<G>;
+  snap: PlaceSnap;
+  mover: BoardMover<G>;
   active(face: string): boolean;
   ghost(grab: G | null, by: Pt | null): void; // the held thing shown moved by `by`, or put back when `grab` is null
   hint: string; // the picture's things that say, when the drag is not on, where to go to move them
@@ -137,7 +139,7 @@ function perfboardKit(w: DragWire): Kit<Trail> | null {
   if (pads.length === 0) return null;
   const subjects = new Map<number, string>();
   for (const g of svg.querySelectorAll<SVGGElement>('g[data-face="back"] g.trail[data-ends]')) subjects.set(Number(g.dataset.step), g.dataset.ends as string);
-  const snap = new HoleSnap(pads);
+  const snap = new PlaceSnap(pads);
   let held: SVGGElement | null = null;
   return {
     snap,
@@ -179,8 +181,8 @@ export function oldPlace(el: Element): Element | null {
 // picture's own elements moved with a translate put in front of their own transform (so a turn is kept) and put back after; a held jumper is dimmed.
 export function breadboardKit(w: DragWire): Kit<Grab> | null {
   const pad = (h: Hole): Pad => ({ name: h.name, at: h.at, group: h.group });
-  const snap = new HoleSnap((w.scene.holes ?? []).map(pad));
-  if (snap.pads.length === 0 && !w.host.holes) return null; // P1708: a scene with no holes drags once the host's every hole arrives
+  const snap = new PlaceSnap((w.scene.holes ?? []).map(pad));
+  if (snap.places.length === 0 && !w.host.holes) return null; // P1708: a scene with no holes drags once the host's every hole arrives
   void w.host.holes?.(w.scene).then((all) => snap.set(all.map(pad)), () => {});
   const mover = new BreadboardMover(w.scene, snap);
   const lifted = new Map<Element, string | null>();
@@ -265,7 +267,8 @@ function wire<G>(w: DragWire, kit: Kit<G>): { face(name: string): void; stepped(
   const session = new DragSession<G>({
     mover,
     snap,
-    runs: new DryRuns(w.runner),
+    runs: new DryRuns(w.runner, OPERATION),
+    read: boardAnswer,
     base: () => ({ project: w.host.project(), surface: w.scene.surface.id, ...w.host.settings() }),
     labels: { grab: w.shell.grab, enter: w.shell.enter, checking: w.shell.checking, failed: w.shell.failed, holding: w.shell.holding },
     radius: MOUSE_REACH_PX,
@@ -288,7 +291,7 @@ function wire<G>(w: DragWire, kit: Kit<G>): { face(name: string): void; stepped(
   // The rest preview's marks, made once for each answer; none once a build of them was refused.
   let made: { from: Preview; marks: Mark[] | null } | null = null;
   function restMarks(): Mark[] | null {
-    const from = session.rest;
+    const from = session.rest as Preview | null;
     if (!from) return null;
     if (made?.from !== from) made = { from, marks: restMarksOf(from) };
     return made.marks;
@@ -387,7 +390,7 @@ function wire<G>(w: DragWire, kit: Kit<G>): { face(name: string): void; stepped(
     if (!on() || e.pointerType === "touch" || session.state !== "idle") return;
     const over = mover.grabAt(at[0], at[1], reachOf(e));
     if (over !== hover) {
-      if (over || hover) w.say(over ? trailLine(mover.label(over), w.shell.grab) : null, false, false); // a mouse on a trail reads its grab line
+      if (over || hover) w.say(over ? thingLine(mover.label(over), w.shell.grab) : null, false, false); // a mouse on a trail reads its grab line
       hover = over;
       draw();
     }

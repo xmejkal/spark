@@ -31,7 +31,7 @@ for (const name of ["app.html", "page.html"]) {
     expect(html).toMatch(/<div id="sheet"[^>]*data-grab-label="Drag to lay this trail through another pad\."/);
     expect(html).toMatch(/<div id="sheet"[^>]*data-back-label="Show the back face to move a trail\."/);
     expect(html).toMatch(/<div id="sheet"[^>]*data-enter-label="Enter to move\."/);
-    expect(html).toMatch(/<div id="sheet"[^>]*data-checking-label="Through \{pad\}, checking"/);
+    expect(html).toMatch(/<div id="sheet"[^>]*data-checking-label="Through \{place\}, checking"/);
     expect(html).toMatch(/<div id="sheet"[^>]*data-failed-label="Could not check this pad: the chat did not pass the call to spark\."/);
     expect(html).toMatch(/#readout\.refused \{ color: #B00020; \}/);
   });
@@ -41,7 +41,7 @@ for (const name of ["app.html", "page.html"]) {
     expect(html).toMatch(/<div id="sheet"[^>]*data-hole-last-label="Go to the last step to move a part\."/);
     expect(html).toMatch(/<div id="sheet"[^>]*data-hole-again-label="A new move replaces the one shown\."/);
     expect(html).toMatch(/<div id="sheet"[^>]*data-hole-holding-label="Holding \{part\} by pin \{pin\}\. Over \{hole\}: checking\. Arrows move it, Enter drops it, Esc puts it back\."/);
-    expect(html).toMatch(/<div id="sheet"[^>]*data-hole-checking-label="Hole \{pad\}, checking"/);
+    expect(html).toMatch(/<div id="sheet"[^>]*data-hole-checking-label="Hole \{place\}, checking"/);
     expect(html).toMatch(/<div id="sheet"[^>]*data-hole-failed-label="Could not check this hole: /);
   });
   test(`${name}: the step line stands above the words, in 17 px bold, and nothing is clamped`, () => {
