@@ -38,8 +38,8 @@
  {
   "file": "screens/src/drag.ts",
   "name": "P1746: a grab does not clear the old refusal (drag.test, the next-action test)",
-  "find": "    if (grab === null) return false;\n    this.d.acted?.();\n",
-  "replace": "    if (grab === null) return false;\n"
+  "find": "    this.d.acted?.();\n    this.grab = g;\n    this.state = \"held\";\n",
+  "replace": "    this.grab = g;\n    this.state = \"held\";\n"
  },
  {
   "file": "screens/src/drag.ts",
@@ -62,7 +62,7 @@
  {
   "file": "screens/src/drag.ts",
   "name": "P1746 review: a pick by the arrow keys leaves an old refusal in the strip (drag.test, the arrow keys test)",
-  "find": "    this.d.acted?.(); // a pick by the arrow keys is the person's next action (the P1746 review)\n",
+  "find": "    this.d.acted?.(); // a pick by the arrow keys is the person's next action\n",
   "replace": ""
  },
  {

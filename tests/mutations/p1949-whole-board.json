@@ -86,13 +86,13 @@
  {
   "file": "screens/src/viewer_3d.ts",
   "name": "P1949: the outline does not follow the step (switch_3d.test.ts: viewer_3d.ts sets the outlined meshes on each step)",
-  "find": "    this.outline.selectedObjects = outlined(board, view.step);\n",
+  "find": "    this.stage.outline(outlined(board, view.step).map((object) => object.userData.part as string)); // P1949: the step's own parts; this draws\n",
   "replace": ""
  },
  {
-  "file": "screens/src/viewer_3d.ts",
+  "file": "screens/src/stage3d.ts",
   "name": "P1949: a cleared board keeps its old outline (switch_3d.test.ts: clear() empties the outlined meshes)",
-  "find": "    this.outline.selectedObjects = [];\n",
+  "find": "    this.ring.selectedObjects = [];\n",
   "replace": ""
  }
 ]
