@@ -13,6 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import suite_temp  # noqa: E402,F401
 
+from plug_towards_parts import setUpModule, tearDownModule  # noqa: E402,F401  the XIAO sheet these tests were written for
 import test_breadboard_keep as base  # noqa: E402
 from test_breadboard_keep import (BUTTON_ONLY, FULL, LED_ONLY, PITCH_PX, build, change_requirements, codes,  # noqa: E402
                                   diagram, edit, move, new_project, part, place_of)

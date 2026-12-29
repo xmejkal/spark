@@ -78,7 +78,7 @@ describe("the parts' looks (P1889 step 6)", () => {
     const { sha256, part_id } = part.body!.model!;
     expect(part_id).not.toBe(part.id); // the scene's part id ("board") is no record
     expect(part.family).toBeUndefined(); // no family: the family maker's look would be null
-    expect(lookOf(part)).toEqual({ kind: "stored", partId: part_id, sha256, seat: { turn_deg: 90, lift_mm: 0 } });
+    expect(lookOf(part)).toEqual({ kind: "stored", partId: part_id, sha256, seat: { turn_deg: 270, lift_mm: 0 } });
     expect(board3dOf(model)!.parts.find((one) => one.id === "board")!.look).toEqual(lookOf(part));
     expect(lookOf({ ...part, body: { made_by: "stored", declines: [] } })).toBeNull(); // a stored body without its model or seat lies flat, never a throw
   });

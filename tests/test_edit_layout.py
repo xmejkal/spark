@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import layout  # noqa: E402
+from plug_towards_parts import setUpModule, tearDownModule  # noqa: E402,F401  the XIAO sheet these tests were written for
 from spark import operation_catalogue  # noqa: E402
 from platform_base.core.cli import values_of  # noqa: E402
 from spark.layout import layout_operations  # noqa: E402

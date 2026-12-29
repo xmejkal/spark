@@ -23,6 +23,7 @@ import suite_temp  # noqa: E402,F401
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import plug_towards_parts  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
 from spark.breadboard import planned_layout  # noqa: E402
 from spark.breadboard import drawing_catalog  # noqa: E402
@@ -440,7 +441,7 @@ class TheXiaoLayoutTest(unittest.TestCase):
 
     def test_the_board_straddles_the_gap_turned(self):
         board = self.layout.parts[0]
-        self.assertEqual((board.id, board.rotate), ("board", 90))
+        self.assertEqual((board.id, board.rotate), ("board", 270))  # the USB plug looks left, away from the parts
         self.assertEqual({hole.group[-1] for hole in board.holes.values()}, {"t", "b"})
 
     def test_no_row_holds_the_ends_of_two_points(self):
@@ -487,6 +488,12 @@ class TheXiaoLayoutTest(unittest.TestCase):
         once = wokwi_diagram.WokwiBreadboardDiagram().text(BreadboardSceneMaker().make(self.layout))
         self.assertEqual(once, wokwi_diagram.WokwiBreadboardDiagram().text(BreadboardSceneMaker().make(sheet._plan_layout(xiao_read()))))
 
+    def test_only_a_board_whose_drawing_has_the_usb_end_at_the_top_turns_the_other_way(self):
+        turns = (0, 180, 90, 270)
+        self.assertEqual([place_rules.turns_plug_away({"frame_turn": turn}, turns) for turn in (180, 0, None)], [(180, 0, 270, 90), turns, turns])
+        self.assertEqual(place_rules.turns_plug_away({}, turns), turns)
+
+    @plug_towards_parts.PATCH
     def test_the_drawing_keeps_the_bytes_wokwi_showed(self):
         # docs/discovery/2026-10-16-p267-wokwi-holes/button-light-xiao-6mm.png shows exactly these bytes in Wokwi (P1240,
         # 2026-11-27). The first screenshot of P267 (PR #303) showed an older layout.
@@ -1007,10 +1014,10 @@ class TheRailSeatingTest(unittest.TestCase):
         layout = drawing.BreadboardPlanner(GEOMETRY, catalog).plan(steps)
         r1 = next(part for part in layout.parts if part.id == "R1")
         jumper = next(jumper for jumper in layout.jumpers if jumper.step == 10)
-        self.assertEqual((r1.holes["2"].group, jumper.one.group, jumper.other.group), ("27b", "27b", "bn"))
+        self.assertEqual((r1.holes["2"].group, jumper.one.group, jumper.other.group), ("27b", "27b", "tn"))
         self.assertEqual((jumper.role, jumper.pill_words), ("ground", "R1 end 2 to - rail"))
         self.assertEqual(drawing_match.DrawnNets(layout.parts, layout.jumpers, layout.geometry).differences(steps.points, catalog), [])
-        self.assertEqual(drawing.StepHoles.of(layout, steps).get(10), "f27, then from g27 to bottom - rail, hole 22")
+        self.assertEqual(drawing.StepHoles.of(layout, steps).get(10), "f27, then from g27 to top - rail, hole 22")
         # the Wokwi diagram has one wire per jumper
         wokwi = json.loads(wokwi_diagram.WokwiBreadboardDiagram().text(sheet.SCENE_MAKER.make(layout)))
         self.assertEqual((len(wokwi["connections"]), len(layout.jumpers)), (6, 6))

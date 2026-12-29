@@ -118,6 +118,12 @@ def turns_far_leg_right(part_px, anchor, turns):
     return tuple(flat + standing)
 
 
+def turns_plug_away(part_px, turns):
+    """`turns`, and for a board whose drawing has the USB end at the top (`frame_turn` 180) each pair the other way round, so that its plug
+    looks away from the parts that go right of it. A board drawn in spark's own frame does so already."""
+    return tuple((turn + 180) % 360 for turn in turns) if part_px.get("frame_turn") == 180 else turns
+
+
 def breadboard_places(anchor, surface, turns):
     """Each Place of pin `anchor`: the turns in order, and in each the terminal holes nearest the gap first (`by_gap`)."""
     for turn in turns:

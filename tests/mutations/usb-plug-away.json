@@ -1,0 +1,14 @@
+[
+ {
+  "file": "scripts/spark/breadboard/place_rules.py",
+  "name": "the USB plug looks at the parts again (test_breadboard_layout, test_golden_breadboard)",
+  "find": "if part_px.get(\"frame_turn\") == 180 else turns",
+  "replace": "if False else turns"
+ },
+ {
+  "file": "scripts/spark/breadboard/place_rules.py",
+  "name": "a board drawn in spark's own frame is turned too (test_breadboard_layout)",
+  "find": "if part_px.get(\"frame_turn\") == 180 else turns",
+  "replace": "if True else turns"
+ }
+]
