@@ -680,7 +680,7 @@ class TheRecordsAreaTest(unittest.TestCase):
     `boards.py` and `tools.py`."""
     RECORDS = ROOT / "scripts" / "spark" / "records"
     #: The modules of the area so far, by the names of its page (`areas/records.md`).
-    MODULES = ["answer_operation", "board_pads", "board_records", "board_rules", "brief", "build_record", "check_record", "chip_table", "deploy_record_store",
+    MODULES = ["answer_operation", "board_pads", "board_records", "board_rules", "brief", "build_record", "check_record", "child_python", "chip_table", "deploy_record_store",
                "fact_needs", "folder_walk", "kept_document", "launcher", "manage_tools", "missing_facts", "next_steps", "onboard_parts", "project_commit",
                "project_view", "provenance", "record_kind", "records_codes", "records_operations", "registered_project_store", "setup_report", "spark_app",
                "spark_store", "storage", "store", "tool_choices", "tool_finder", "tool_python", "versions"]

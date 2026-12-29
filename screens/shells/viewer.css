@@ -3,6 +3,12 @@ body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background:
 #journey { --bg: #FFFFFF; --ink: #15181D; --muted: #5B6270; --edge: #8A8F99; --focus: #0F766E; --red-ink: #B00020; --radius-button: 8px; --border-button: #C9C3B6; --now-bg: #15181D; --now-ink: #F6F5F1; --now-halo: #5EEAD4; --space-s: 8px; --space-l: 16px; --radius-frame: 12px; --size-heading: 20px; }
 #journey a { color: var(--ink); text-decoration-color: var(--muted); text-underline-offset: 3px; font: 600 14px system-ui, sans-serif; }
 #journey .home-dev { margin-left: var(--space-l); }
+#journey .home-step + .home-drawer, #journey .home-projects { margin-left: var(--space-s); }
+#journey .refusal:empty { display: none; }
+#journey .projects { list-style: none; margin: var(--space-l) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: var(--space-s); }
+#journey .projects button { width: 100%; height: 100%; padding: 12px var(--space-l); text-align: left; }
+#journey .projects span { display: block; overflow-wrap: anywhere; }
+#journey .projects .folder { margin-top: 4px; font: 13px/1.4 system-ui, sans-serif; color: var(--muted); }
 #journey input[type="text"], #journey input[type="number"], #journey input[type="search"], #journey select, #journey textarea { min-height: 36px; padding: 6px 10px; border: 1px solid var(--edge); border-radius: var(--radius-button); background: var(--bg); color: var(--ink); font: 14px system-ui, sans-serif; }
 #journey :is(a, button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 #journey form > button[type="submit"], #journey .keep, #journey .yes-card button:first-of-type:not(:last-of-type):not(.image-run), #journey .removal button:first-of-type { background: var(--ink); border-color: var(--ink); color: #FFFFFF; }
