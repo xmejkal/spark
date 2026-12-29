@@ -251,6 +251,7 @@ class EditLayout(Operation):
     """
 
     name = "edit-layout"
+    serves = ("story-move-parts-on-the-board",)
     summary = ("move or turn one part, or move one join to two other holes (a perfboard's solder trail through one pad), on the project's breadboard or a perfboard, "
                "or put a part or join back in spark's place, through the one place check: run with --dry-run first, its next is "
                "the exact write (P1237)")

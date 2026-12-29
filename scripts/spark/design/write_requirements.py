@@ -72,6 +72,7 @@ class WriteRequirements(AnswerOperation):
     what the picks leave off the board, owe, or shelve; a refusal writes nothing (`needs.match`'s problems)."""
 
     name = "requirements"
+    serves = ("story-keep-my-picks-on-the-page",)
     summary_on_page = ("spark writes requirements.json from the parts you picked, with the board. Press Preview to see what it would "
                        "write. Nothing is written until you press Keep.")
     data_keys = ('path', 'requirements', 'shelved', 'unplaced', 'kept', 'board_was', 'placeholder_outline', 'no_simulation_stance', 'unserved', 'no_supply',

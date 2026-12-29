@@ -55,6 +55,7 @@ class MakeFlashImage(Operation):
     """
 
     name = "flash-image"
+    serves = ("story-flash-after-my-yes",)
     summary = "Make the flash image of MicroPython and the project's files. It touches no board."
     arguments = (Argument(("--micropython",), "micropython", Path, MICROPYTHON_HELP),
                  Argument(("--project",), "project", Path, PROJECT_HELP),

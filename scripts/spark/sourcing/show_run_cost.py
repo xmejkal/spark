@@ -34,6 +34,7 @@ class ShowRunCost(Operation):
     """
 
     name = "show-run-cost"
+    serves = ("story-research-a-missing-part",)
     summary = "What one run cost, read from its transcript (a research agent's, for instance)."
     arguments = (Argument(("transcript",), "transcript", Path, "the run's transcript, a .jsonl file", nargs="?"), COMMON_ARGUMENTS["json"])
     effects = (READS,)

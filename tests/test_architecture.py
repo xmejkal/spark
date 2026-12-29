@@ -510,7 +510,7 @@ class TheBreadboardAreaTest(unittest.TestCase):
                "breadboard_scene", "drawing", "drawing_catalog", "drawing_match", "family_drawings", "feature_check", "feature_measure", "features_picture",
                "keep_picture", "kept_edits", "kept_moves", "label_measure", "make_picture", "part_bodies", "part_captions", "part_footprint", "part_pictures",
                "part_shape", "picture_check", "picture_frame", "picture_makers", "picture_transform", "pixels", "place_rules", "planned_layout", "rails",
-               "set_features", "sheet", "sheet_operation", "sheet_reading", "spacing", "svg_diagram", "svg_part", "tabbed_page", "wire_pills", "wire_routing",
+               "set_features", "sheet", "sheet_operation", "sheet_reading", "short_wires", "spacing", "svg_diagram", "svg_part", "tabbed_page", "wire_pills", "wire_routing",
                "wiring_steps", "wokwi_diagram"]
 
     def test_scripts_holds_the_cli_and_no_breadboard_library_module(self):

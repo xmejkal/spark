@@ -29,6 +29,7 @@ class ReadDatasheet(PartOperation):
     `--label FACT=WORD|WORD` adds the maker's own words for a fact, once per flag."""
 
     name = "read"
+    serves = ("story-research-a-missing-part",)
     data_keys = ('facts', 'pages_read')
     arguments = (Argument(("--read",), "datasheet", str, "read a datasheet page by page and stop where every --want fact is on a table row",
                           metavar="PDF", path_token=0),

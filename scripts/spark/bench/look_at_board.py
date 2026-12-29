@@ -141,6 +141,7 @@ class LookAtBoard(Operation):
     """
 
     name = "look"
+    serves = ("story-flash-after-my-yes",)
     # P1692: the board restarts in a look, so the summary says it by the one sentence the look's own answer carries (RESTART_NOTICE)
     summary = ("Read the board on USB, compare it with the project's board record, and print a token for the deploy. "
                + board_look.RESTART_NOTICE[0].upper() + board_look.RESTART_NOTICE[1:]

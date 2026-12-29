@@ -70,6 +70,7 @@ class AddSurface(Operation):
     """
 
     name = "add-surface"
+    serves = ("story-solder-on-a-perfboard",)
     summary = ("add a board of holes to the project's layout record as a surface, from the id of its part record: run with "
                "--dry-run first, its next is the exact write (P1500)")
     details = """--record is the id of the board's part record (the project's parts/ folder, then your shelf, then spark's library); with

@@ -92,6 +92,7 @@ class RunScenario(Operation):
     """
 
     name = RUN_SCENARIO
+    serves = ("story-simulate-first",)
     summary = "Run one scenario in Wokwi. A run spends Wokwi CI minutes."
     details = DETAILS
     arguments = (Argument(("scenario",), "scenario", str, "the scenario file, relative to the project: sim/scenarios/<name>.scenario.yaml",

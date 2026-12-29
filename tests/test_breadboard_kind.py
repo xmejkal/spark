@@ -22,6 +22,7 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+from older_sheet import setUpModule, tearDownModule  # noqa: E402,F401  the sheets these tests were written for
 from spark.breadboard import drawing, drawing_match, planned_layout, wiring_steps  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind, NoWayJumpers  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402

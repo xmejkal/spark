@@ -11,8 +11,8 @@ class RailSeating:
     """
     Service: the rail each signed mark takes, built for one plan. A point's side is the side of the board (t or b, the
     last letter of a row's group) that holds most of its ends, on a tie its first end's side. The first mark of a sign
-    takes that side's rail of the sign (+ is a "p" rail, - an "n" rail), a second the other side's, and a third gets
-    none. No bridge joins the two sides' rails: the steps would have to say it.
+    takes the rail of the sign (+ is a "p" rail, - an "n" rail) with the shortest wires (`run_to`, `short_wires.rail_run`), on a tie that side's, a second
+    the other one, and a third gets none. No bridge joins the two sides' rails: the steps would have to say it.
     """
 
     #: The last letter of a rail of each sign.
@@ -22,13 +22,13 @@ class RailSeating:
         self.rails = list(surface.rails)
         self.used = []
 
-    def group(self, mark, sign, sides):
-        """The rail group `mark` takes, `sides` the side of each of its ends in step order; None when its sign has no
-        free rail left."""
+    def group(self, mark, sign, sides, run_to=lambda rail: 0):
+        """The rail group `mark` takes, `sides` the side of each of its ends in step order and
+        `run_to(rail)` how long its wires to a rail are; None when its sign has no free rail left."""
         counts = collections.Counter(sides)
         side = max(counts, key=lambda one: (counts[one], one == sides[0]))
         others = [rail[0] for rail in self.rails if rail[0] != side]
-        for rail in [side + self.LETTERS.get(sign, "")] + [one + self.LETTERS.get(sign, "") for one in others]:
+        for rail in sorted((one + self.LETTERS.get(sign, "") for one in [side] + others), key=run_to):
             if rail in self.rails and rail not in self.used:
                 self.used.append(rail)
                 return rail

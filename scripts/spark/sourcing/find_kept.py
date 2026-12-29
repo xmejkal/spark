@@ -16,6 +16,7 @@ class FindKept(PartOperation):
     """Operation: `kept` as parts.py answers it: the kept documents every word fits, or that nothing does."""
 
     name = "kept"
+    serves = ("story-research-a-missing-part",)
     data_keys = ('found',)
     arguments = (Argument(("--kept",), "words", str, "find a kept document by every word, with no network, and every fact resting on it",
                           nargs="+", metavar="WORD"),

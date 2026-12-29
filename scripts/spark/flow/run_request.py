@@ -161,6 +161,7 @@ class RunRequest(Operation):
     """
 
     name = "run-request"
+    serves = ("story-see-what-comes-next",)
     summary = ("Run the step the page asked for in .spark/page-request.json, a pick or several picks, the parts list or the "
                "build, only when spark can run it now and the project has not changed since the page was read (P829, P1067).")
     #: The one text of the request's shape and its refusals (P1067): `--help` prints it, and the docs link to it.
