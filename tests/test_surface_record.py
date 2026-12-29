@@ -18,7 +18,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import suite_temp  # noqa: E402,F401
-from plug_towards_parts import setUpModule, tearDownModule  # noqa: E402,F401  the XIAO sheet these tests were written for
+from older_sheet import setUpModule, tearDownModule  # noqa: E402,F401  the sheets these tests were written for
 import test_wire_routing  # noqa: E402
 from test_edit_layout import copied  # noqa: E402
 from test_hole_and_step import edit_pin_a  # noqa: E402

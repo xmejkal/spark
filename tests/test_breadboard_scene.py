@@ -26,7 +26,7 @@ import suite_temp  # noqa: E402,F401
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from plug_towards_parts import setUpModule, tearDownModule  # noqa: E402,F401  the XIAO sheet these tests were written for
+from older_sheet import setUpModule, tearDownModule  # noqa: E402,F401  the sheets these tests were written for
 from spark.breadboard import board_marks, breadboard_scene, drawing, label_measure, part_pictures, planned_layout, sheet, svg_diagram, wire_routing, wiring_steps, wokwi_diagram  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
 
