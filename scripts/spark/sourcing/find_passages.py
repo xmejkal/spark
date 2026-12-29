@@ -37,6 +37,7 @@ class FindPassages(PartOperation):
     """Operation: `find-passages`, a search of the passage index by one Retriever, each hit cited."""
 
     name = "find-passages"
+    serves = ("story-research-a-missing-part",)
     data_keys = ("words", "retriever", "passages", "searched")
     arguments = (Argument(("--find-passages",), "words", str, HELP, nargs="+", metavar="WORD"),
                  Argument(("--limit",), "limit", int, "with --find-passages: show at most N passages", 10, metavar="N"),

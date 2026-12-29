@@ -29,6 +29,7 @@ class CompareDesign(Operation):
     """
 
     name = "compare-design"
+    serves = ("story-check-my-own-design",)
     summary = "Compare written rules against the design that was built."
     details = DETAILS
     arguments = (Argument(("circuit",), "circuit", str, "the built netlist, usually dist/board/circuit.json. " + built_circuit.REFUSED_HELP, path_token=0, required=True),

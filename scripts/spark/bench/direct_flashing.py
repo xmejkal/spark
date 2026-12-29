@@ -34,6 +34,7 @@ class DisallowDirectFlashing(Operation):
     """
 
     name = "disallow-direct-flashing"
+    serves = ("story-run-code-live",)
     summary = ("Disallow direct flashing: no deploy grant answers a deploy.py --no-simulation deploy while the file this "
                "writes is in your store (P1029).")
     details = "While that file is there, no deploy grant answers a deploy.py --no-simulation deploy (P1029)."  # its --help starts with the flag's own words

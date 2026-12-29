@@ -121,6 +121,7 @@ class ShowBench(Operation):
     """
 
     name = "show-bench"
+    serves = ("story-run-code-live",)
     summary = "each board on USB with its deploys, the projects that keep it and its grants, from spark's store; it opens no port"
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the folder whose tools list names mpremote (default: here; any folder runs)"),
                  COMMON_ARGUMENTS["json"])

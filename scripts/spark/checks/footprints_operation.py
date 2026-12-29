@@ -33,6 +33,7 @@ class CheckFootprints(Operation):
     """
 
     name = "check-footprints"
+    serves = ("story-check-the-design",)
     summary = "Check that a board can actually be built and populated."
     arguments = (Argument(("circuit",), "circuit", str, "the built netlist, usually dist/board/circuit.json. " + built_circuit.REFUSED_HELP, path_token=0, required=True),
                  Argument(("--rules",), "rules", str, "the project's .spark/rules.json, whose `fabrication` section says what ITS board house can make "

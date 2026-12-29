@@ -73,6 +73,7 @@ class AssignPins(Operation):
     """
 
     name = "assign-pins"
+    serves = ("story-build-the-design",)
     summary = "Work out which pin each signal should go on, and say why."
     arguments = (Argument(("requirements",), "requirements", str, "the requirements file (a board and a list of parts)", required=True, path_token=0),
                  Argument(("--board",), "board", str, "board id (default: the requirements file's board, else boards.py --id's)"),

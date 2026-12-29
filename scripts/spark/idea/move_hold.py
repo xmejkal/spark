@@ -138,6 +138,7 @@ class MoveHold(Operation):
     """
 
     name = "move-hold"
+    serves = ("story-change-in-the-middle",)
     lists_project = True
     details = MOVE_DETAILS
     data_keys = ("from_project", "to_project", "need", "pick", "released", "written", "projects")
