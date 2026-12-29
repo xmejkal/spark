@@ -17,14 +17,10 @@ POUR_SHORT_PHRASE = re.compile(r"Copper pour (\S+) \(.*\) shorts to .* \((\S+)\)
 DROPPED_SHORT_MESSAGE = "a pour short tsci reported is dropped: %s and %s on %s are %.4f mm apart, at least the board's clearance of %g mm"
 
 
-class UnmeasurableError(Exception):
-    """Error: a piece of the circuit spark does not read, so the error it would measure stays; never leaves this module."""
-
-
 def number(value):
-    """A finite number, or UnmeasurableError: never a bool, a text or a NaN."""
+    """A finite number, or ValueError: never a bool, a text or a NaN."""
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
-        raise UnmeasurableError(value)
+        raise ValueError(value)
     return float(value)
 
 
@@ -59,7 +55,7 @@ class PourContact:
         """The board's `min_trace_to_pad_edge_clearance` in mm; None when it is no number above 0."""
         try:
             bar = number(self.one("pcb_board", "type", "pcb_board").get("min_trace_to_pad_edge_clearance"))
-        except UnmeasurableError:
+        except ValueError:
             return None
         return bar if bar > 0 else None
 
@@ -80,25 +76,25 @@ class PourContact:
             if trace.get("route_thickness_mode", "constant") != "constant":
                 return None  # an interpolated trace tapers from one point's width to the next's, which `pieces` does not draw
             return gap_between(rings_of(pour), pieces(trace.get("route"), layer))
-        except (UnmeasurableError, AttributeError, KeyError, TypeError):
+        except (ValueError, AttributeError, KeyError, TypeError):
             return None
 
     def one(self, kind, key, value):
-        """The one element of type `kind` whose `key` is `value`; UnmeasurableError when there is none or more than one."""
+        """The one element of type `kind` whose `key` is `value`; ValueError when there is none or more than one."""
         found = [element for element in self.circuit if element.get("type") == kind and element.get(key) == value]
         if len(found) != 1:
-            raise UnmeasurableError(value)
+            raise ValueError(value)
         return found[0]
 
 
 def rings_of(pour):
     """The pour's outer ring and its holes, each a list of (x, y). A vertex with any key but x and y (a bulge, an arc) is
-    no straight edge, and a ring of fewer than 3 vertices is no ring, so UnmeasurableError."""
+    no straight edge, and a ring of fewer than 3 vertices is no ring, so ValueError."""
     shape = pour["brep_shape"]
     rings = []
     for ring in [shape["outer_ring"]] + list(shape.get("inner_rings") or []):
         if len(ring["vertices"]) < 3 or any(set(vertex) != {"x", "y"} for vertex in ring["vertices"]):
-            raise UnmeasurableError(ring)
+            raise ValueError(ring)
         rings.append([xy(vertex) for vertex in ring["vertices"]])
     return rings
 
@@ -116,7 +112,7 @@ def pieces(route, layer):
         elif kind == "through_pad":
             found.append((xy(point["start"]), xy(point["end"]), number(point.get("width")) / 2))
         elif kind != "wire" or not point.get("layer"):
-            raise UnmeasurableError(kind)
+            raise ValueError(kind)
     for a, b in zip(route, route[1:]):
         if any(end.get("route_type") == "wire" and end.get("layer") != layer for end in (a, b)):
             continue
@@ -129,7 +125,7 @@ def pieces(route, layer):
 def gap_between(rings, copper):
     """The smallest distance from any piece's edge to the pour's edge; at most 0 when a piece's end lies inside the pour."""
     if not copper:
-        raise UnmeasurableError(copper)
+        raise ValueError(copper)
     edges = [(ring[i - 1], ring[i]) for ring in rings for i in range(len(ring))]
     nearest = min(segment_distance(start, end, a, b) - radius for start, end, radius in copper for a, b in edges)
     if any(inside(point, rings) for start, end, _ in copper for point in (start, end)):

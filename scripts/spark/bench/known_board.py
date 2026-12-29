@@ -33,7 +33,7 @@ from pathlib import Path
 from spark.bench import board_codes
 from spark.bench.board_look import NO_SERIAL, board_token, node_name
 from platform_base.core import codes, outcomes
-from platform_base.core.errors import SparkError
+from platform_base.core.errors import CodedMessageError, SparkError
 from platform_base.core.replies import PERSON, YES_NO, Question, page_words
 from platform_base.core.result import Finding
 from platform_base.core.text_guards import flat_line, printable
@@ -356,20 +356,15 @@ class KnownBoardService:
         return judged
 
 
-class BoardQuestionError(Exception):
+class BoardQuestionError(CodedMessageError):
     """Error: a stop of the board question before a touch (P892 part 2). `findings` are its Findings, `data` the open question,
     the port, the product and the kept board (KnownBoardResult.data, None after a read), and `more` the lines a person reads
     after each Finding's sentence and fix: the question's why. It is no board_look.LookStopError and names no port to open,
-    so no board doctor runs for it."""
+    so no board doctor runs for it. `code` is its last Finding's."""
 
     def __init__(self, findings, data, more=()):
-        super().__init__(findings[-1].sentence)
+        super().__init__("%s", findings[-1].sentence, code=findings[-1].code)
         self.findings, self.data, self.more = findings, data, list(more)
-
-    @property
-    def code(self):
-        """The code of the stop: its last Finding's."""
-        return self.findings[-1].code
 
     @classmethod
     def of(cls, judged, touch, port):
@@ -389,7 +384,7 @@ class ComparingBoardReader:
         reading = self.reader.read(port)
         found = other_after(self.known_store.read(self.project), port, reading.mac, self.touch.after_fix)
         if found:
-            raise BoardQuestionError([found], None)
+            raise BoardQuestionError(findings=[found], data=None)
         return reading
 # --- end MVP ---
 

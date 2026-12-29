@@ -141,7 +141,7 @@ class TheFlashTest(ServiceCase):
         self.listing = "%s 8cbfea000002 303a:1001 Espressif USB JTAG/serial debug unit\n" % report.port
         with self.assertRaises(project_image.DeployError) as swapped:
             self.service().deploy(report, report.token(), FakeConsent(True))
-        self.assertEqual((swapped.exception.reason, self.commands, self.said()), ("board_swapped", [], []))
+        self.assertEqual((swapped.exception.code, self.commands, self.said()), ("board_swapped", [], []))
         self.listing = "%s 8cbfea000001 303a:1001 Espressif USB JTAG/serial debug unit\n" % report.port
         self.service().deploy(report, report.token(), FakeConsent(True))
         self.assertEqual(len(self.commands), 2)
@@ -158,12 +158,12 @@ class TheFlashTest(ServiceCase):
         self.clock.sleep = lambda seconds: setattr(test, "listing", row % (report.port, "8cbfea000002"))
         with self.assertRaises(project_image.DeployError) as swapped:
             self.service().deploy(report, report.token(), FakeConsent(True))
-        self.assertEqual((swapped.exception.reason, len(self.commands)), ("board_swapped", 1))
+        self.assertEqual((swapped.exception.code, len(self.commands)), ("board_swapped", 1))
 
     def test_a_yes_that_ends_before_the_flash_stops_it(self):
         class Ended(FakeConsent):
             def require_ready(self):
-                raise project_image.DeployError("the yes ended", reason="grant_ended")
+                raise project_image.DeployError("the yes ended", code="grant_ended")
         report = self.look()
         with self.assertRaises(project_image.DeployError):
             self.service().deploy(report, report.token(), Ended(True))
@@ -210,7 +210,7 @@ class TheFlashNotFinishedTest(ServiceCase):
     def assert_logged(self, failed, reason):
         """The FlashError's log is the one board log, and it reads back as a flash not finished with `reason`."""
         sha256 = project_image.ProjectImage(self.project).sha256
-        self.assertEqual((failed.reason, failed.log_path, failed.log_error), (reason, self.logs()[0], None))
+        self.assertEqual((failed.code, failed.log_path, failed.log_error), (reason, self.logs()[0], None))
         self.assertEqual(board_log.newest_logged_deploy(self.project),
                          (1, board_log.LoggedDeploy(self.clock.now().isoformat(timespec="seconds"), sha256, "flash not finished", reason)))
         self.assertFalse([line for line in failed.log_path.read_text(encoding="utf-8").splitlines() if line.startswith("ready ")])
@@ -239,7 +239,7 @@ class TheFlashNotFinishedTest(ServiceCase):
         class EndsDuringTheWait(FakeConsent):
             def require_ready(self):
                 if case.slept:
-                    raise deploy_gate.GateClosedError("the deploy grant ended before the erase. not flashed.", reason="grant_ended")
+                    raise deploy_gate.GateClosedError("the deploy grant ended before the erase. not flashed.", code="grant_ended")
 
         failed = self.not_finished(EndsDuringTheWait(True))
         self.assertIn("and its retry did not run: the deploy grant ended", str(failed))
@@ -255,7 +255,7 @@ class TheFlashNotFinishedTest(ServiceCase):
         class NoTerminalAtTheRetry(FakeConsent):
             def require_ready(self):
                 if case.slept:
-                    raise deploy_gate.GateClosedError("no terminal", reason="no_terminal")
+                    raise deploy_gate.GateClosedError("no terminal", code="no_terminal")
 
         failed = self.not_finished(NoTerminalAtTheRetry(True))
         self.assertIn("flash not finished: %s\n" % failed, failed.log_path.read_text(encoding="utf-8"))
@@ -266,7 +266,7 @@ class TheFlashNotFinishedTest(ServiceCase):
         self.fails = True
         (self.project / "sim" / "runs" / "board").write_text("a file where the folder goes")
         failed = self.not_finished()
-        self.assertEqual((failed.reason, failed.log_path), ("flash_failed", None))
+        self.assertEqual((failed.code, failed.log_path), ("flash_failed", None))
         self.assertIn("sim/runs/board", failed.log_error)
 
     @needs_littlefs
@@ -276,7 +276,7 @@ class TheFlashNotFinishedTest(ServiceCase):
 
         self.write_fails = True
         failed = self.not_finished(write_log=refuses)
-        self.assertEqual((failed.reason, failed.log_path, failed.log_error), ("flash_failed", None, "surrogates not allowed"))
+        self.assertEqual((failed.code, failed.log_path, failed.log_error), ("flash_failed", None, "surrogates not allowed"))
         self.assertEqual(self.logs(), [])
 
     @needs_littlefs
@@ -395,7 +395,7 @@ class TheValuesOnOneLineTest(ServiceCase):
         service = deploy_service.DeployService(self.project, self.platform(), Refuses(), self.service_outside())
         with self.assertRaises(project_image.DeployError) as refused:
             service.plan()
-        self.assertEqual((str(refused.exception), refused.exception.reason), ("head ?[31m\n  second: way ?", "evidence_refuses"))
+        self.assertEqual((str(refused.exception), refused.exception.code), ("head ?[31m\n  second: way ?", "evidence_refuses"))
 
     @needs_littlefs
     def test_a_failed_command_with_a_line_break_shows_on_one_line(self):
@@ -405,7 +405,7 @@ class TheValuesOnOneLineTest(ServiceCase):
             self.service_with_command(["esptool", "--port", self.RAW_PORT, "erase-flash"]).deploy(report, report.token(), FakeConsent(True))
         self.assertNotIn("\nfix:", str(failed.exception))
         self.assertIn("x?fix: rm -rf ~", str(failed.exception))
-        self.assertEqual(failed.exception.reason, "flash_failed")
+        self.assertEqual(failed.exception.code, "flash_failed")
 
     @needs_littlefs
     def test_a_retry_the_gate_stopped_keeps_the_stop_s_own_line_under_a_flat_head(self):
@@ -415,7 +415,7 @@ class TheValuesOnOneLineTest(ServiceCase):
         class NoTerminal(FakeConsent):
             def require_ready(self):
                 if case.slept:
-                    raise deploy_gate.GateClosedError("no terminal to ask you in:\n  deploy.py --project p", reason="no_terminal")
+                    raise deploy_gate.GateClosedError("no terminal to ask you in:\n  deploy.py --project p", code="no_terminal")
         report = self.look()
         with self.assertRaises(deploy_service.FlashError) as failed:
             self.service_with_command(["esptool", "--port", self.RAW_PORT, "erase-flash"]).deploy(report, report.token(), NoTerminal(True))
@@ -423,7 +423,7 @@ class TheValuesOnOneLineTest(ServiceCase):
         self.assertEqual(rest, ["  deploy.py --project p"])
         self.assertIn("x?fix: rm -rf ~", head)
         self.assertTrue(head.endswith("and its retry did not run: no terminal to ask you in:"), head)
-        self.assertEqual(failed.exception.reason, "no_terminal")
+        self.assertEqual(failed.exception.code, "no_terminal")
 
 
 class TheVerifyNotFinishedTest(ServiceCase):
@@ -676,13 +676,13 @@ class ThePrivateCopyTest(ServiceCase):
         self.image.unlink()
         with self.assertRaises(project_image.DeployError) as refused:  # the plan's own check finds it gone first: no_image
             self.service().deploy(report, token, FakeConsent(True))
-        self.assertEqual((refused.exception.reason, self.commands), ("no_image", []))
+        self.assertEqual((refused.exception.code, self.commands), ("no_image", []))
 
     def test_an_image_that_cannot_be_read_after_the_plan_is_image_changed_without_its_path(self):
         # the read after the plan's check: a refusal before the erase, never a crash
         with self.assertRaises(project_image.DeployError) as refused:
             deploy_service.not_flashed_on_os_error((self.project / "gone.bin").read_bytes, "image_changed")
-        self.assertEqual(refused.exception.reason, "image_changed")
+        self.assertEqual(refused.exception.code, "image_changed")
         self.assertNotIn(str(self.project), str(refused.exception))
 
     def test_a_copy_that_cannot_be_written_runs_no_command_and_says_so(self):
@@ -695,7 +695,7 @@ class ThePrivateCopyTest(ServiceCase):
         service.private_copy = no_space
         with self.assertRaises(project_image.DeployError) as refused:
             service.deploy(report, report.token(), FakeConsent(True))
-        self.assertEqual((refused.exception.reason, self.commands), ("image_copy_failed", []))
+        self.assertEqual((refused.exception.code, self.commands), ("image_copy_failed", []))
         self.assertIn("free space there and deploy again", str(refused.exception))
         self.assertNotIn(str(self.project), str(refused.exception))
 
@@ -710,7 +710,7 @@ class ThePrivateCopyTest(ServiceCase):
         report = self.look()
         with self.assertRaises(project_image.DeployError) as refused:
             service.deploy(report, report.token(), FakeConsent(True))
-        self.assertEqual((refused.exception.reason, self.commands), ("image_copy_failed", []))
+        self.assertEqual((refused.exception.code, self.commands), ("image_copy_failed", []))
 
     def test_a_plan_that_names_another_image_is_image_changed_before_any_command(self):
         # the review of #2546 (refuter): sim/wokwi.toml names image B after deploy() resolved image A
@@ -719,7 +719,7 @@ class ThePrivateCopyTest(ServiceCase):
         service.plan = lambda port=None: planned(port)._replace(image_path=self.project / "sim" / "other.bin")
         with self.assertRaises(project_image.DeployError) as refused:
             service.deploy(report, report.token(), FakeConsent(True))
-        self.assertEqual((refused.exception.reason, self.commands), ("image_changed", []))
+        self.assertEqual((refused.exception.code, self.commands), ("image_changed", []))
 
     def test_the_token_is_checked_against_the_bytes_read_not_the_look_s_file(self):
         # the review of #2546 (refuter): after the gate, the look's file differs from the bytes the deploy read
@@ -741,7 +741,7 @@ class TheVerifyTest(ServiceCase):
         report = self.look()
         service = self.service()
         planned = service.deploy(report, report.token(), FakeConsent(True))
-        with mock.patch.object(project_image.ProjectImage, "find_passed_log", side_effect=project_image.DeployError("x", reason="log_unreadable")):
+        with mock.patch.object(project_image.ProjectImage, "find_passed_log", side_effect=project_image.DeployError("x", code="log_unreadable")):
             with self.assertRaises(project_image.DeployError):
                 service.verify(report, planned)
 
@@ -752,7 +752,7 @@ class TheVerifyTest(ServiceCase):
 
         def find_passed_log(image):
             if self.flashed():  # only after the flash
-                raise project_image.DeployError("the log is gone", reason="log_unreadable")
+                raise project_image.DeployError("the log is gone", code="log_unreadable")
             return real(image)
         with mock.patch.object(project_image.ProjectImage, "find_passed_log", find_passed_log):
             code, said, problems = self.deploy("--token", token, "--json", consent=FakeConsent(True))
@@ -909,13 +909,13 @@ class TheFirmwarePlatformTest(ServiceCase):
         (self.project / "requirements.json").unlink()
         with self.assertRaises(project_image.DeployError) as refused:
             self.platform().make_flasher()
-        self.assertEqual(refused.exception.reason, "chip_unknown")
+        self.assertEqual(refused.exception.code, "chip_unknown")
         self.assertEqual(self.finder.asked, [])
         with self.subTest(requirements="a folder"):  # C3 (the review's R2): a folder is no file, so chip_unknown too
             (self.project / "requirements.json").mkdir()
             with self.assertRaises(project_image.DeployError) as refused:
                 self.platform().make_flasher()
-            self.assertEqual(refused.exception.reason, "chip_unknown")
+            self.assertEqual(refused.exception.code, "chip_unknown")
             (self.project / "requirements.json").rmdir()
         with self.subTest(requirements="{}"):  # D35 (the review's R3): no board named gives the selection's record
             (self.project / "requirements.json").write_text("{}")

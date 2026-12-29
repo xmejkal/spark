@@ -374,7 +374,7 @@ class TheBenchCodesTableTest(unittest.TestCase):
         def spying(original):
             def init(error, *args, **kwargs):
                 original(error, *args, **kwargs)
-                raised.add(error.reason)
+                raised.add(error.code)
             return init
 
         suite = unittest.TestSuite()
@@ -410,7 +410,7 @@ class TheBenchCodesTableTest(unittest.TestCase):
                                   ("relayed yes", "relayed_yes_refused", 1),
                                   ("direct flashing disallowed", "direct_flashing_disallowed", 1)):
             refusal = board_grant.GrantRefusedError(why)
-            self.assertEqual((refusal.reason, refusal.code, reason in board_codes.CODES), (reason, code, True), why)
+            self.assertEqual((refusal.code, refusal.exit_code, reason in board_codes.CODES), (reason, code, True), why)
 
 
 #: P853: each area whose codes are Codes, with its table. An area joins when its codes take their fix (P935).

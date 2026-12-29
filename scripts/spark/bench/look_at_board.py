@@ -296,7 +296,7 @@ class LookAtBoard(Operation):
         # the port and the button words, each on one line (P430); a tool problem's path is flat already (P444)
         said = guard_sentence("\n".join(lines), port, places.boot, places.reset, places.orientation)
         return OperationResult({"doctor": board_doctor.as_dict(doctor)} if doctor else None,
-                               [Finding(outcomes.COULD_NOT_RUN, None, stop.reason, sentence, fix)],
+                               [Finding(outcomes.COULD_NOT_RUN, None, stop.code, sentence, fix)],
                                next=board_envelope.asleep_next(fix, platform.project.resolve(), picked), diagnostics=said.split("\n"))
 
 

@@ -74,7 +74,7 @@ class BoardStartTest(unittest.TestCase):
 
     def test_a_failed_list_is_asked_once_more_for_the_usb_id(self):
         # P1007: a None would give the C6 plain mpremote, which leaves it deaf
-        service = self.service(board_look.LookStopError("devs failed", reason="x"), [ROM])
+        service = self.service(board_look.LookStopError("devs failed", code="x"), [ROM])
         self.assertEqual(service.usb_of(ROM.device), "303a:1001")
 
     def test_a_port_that_is_not_listed_in_the_wait_is_none_after_it(self):
@@ -131,7 +131,7 @@ class BoardStartTest(unittest.TestCase):
         self.assertEqual((start.code, start.port, self.asked), ("download_mode_stayed", ROM.device, []))
 
     def test_a_failed_list_between_two_listings_is_no_restart(self):
-        failed = board_look.LookStopError("could not list", reason="list_failed")
+        failed = board_look.LookStopError("could not list", code="list_failed")
         service = self.service([ROM], failed, [ROM])
         read = self.answers_after(99)
         start = service.wait_for_start(ROM.device, read, self.report, timeout_s=3, usb=ROM.usb)

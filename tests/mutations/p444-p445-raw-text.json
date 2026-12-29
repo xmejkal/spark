@@ -26,8 +26,8 @@
  {
   "file": "scripts/spark/bench/board_look.py",
   "name": "the board name enters the look's stop raw",
-  "find": "P230 will research one.\", name, reason",
-  "replace": "P230 will research one.\" % name, reason"
+  "find": "P230 will research one.\", name, code",
+  "replace": "P230 will research one.\" % name, code"
  },
  {
   "file": "scripts/spark/records/board_records.py",

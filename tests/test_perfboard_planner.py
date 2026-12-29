@@ -21,10 +21,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import drawing, drawing_match, planned_layout  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
-from spark.layout.layout_codes import LayoutError  # noqa: E402
 from spark.layout.placement import NotHereResult, PartPlacement, Place, PlaceHoles  # noqa: E402
 from spark.perfboard.perfboard_steps import PartPlaceWords, PerfboardSteps, name_pads, pad_runs, pad_words, resistor_values  # noqa: E402
-from spark.layout.surface import HoleLedger  # noqa: E402
+from spark.layout.surface import HoleLedger, LayoutError  # noqa: E402
 from spark.perfboard.perfboard_planner import (BODY_GAP_PX, BodiesApart, BodyOnBoard, PerfboardFirstFitPartPlacement,  # noqa: E402
                                                PerfboardPlanner)
 from spark.perfboard.perfboard_surface import PITCH_PX, PerfboardSurfaceMaker  # noqa: E402

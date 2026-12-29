@@ -81,7 +81,7 @@ VERIFY_NOT_FINISHED_LOG = NotFinishedLog(ready_probe.UNKNOWN, VERIFY_NOT_FINISHE
 
 
 class FlashError(DeployError):
-    """Error: a flash command failed, so the board may be erased and not written. Its `reason` is flash_failed, or the
+    """Error: a flash command failed, so the board may be erased and not written. Its `code` is flash_failed, or the
     gate's grant_ended when the yes ended before the retry. `log_path` is the board log that DeployService.deploy wrote
     for it (P1092), or None with `log_error` saying why none was written; `image_sha256` is the image the flash was given,
     and `moment` the board log's, `verdict` its verdict (P1112). The handler sets the same on a crash and a Ctrl-C in the flash
@@ -94,7 +94,7 @@ def not_finished_reason(ended):
     """The board log's reason of a flash that `ended` ended (P1096): a FlashError's own, interrupted for a Ctrl-C, else
     the core's crash."""
     if isinstance(ended, FlashError):
-        return ended.reason
+        return ended.code
     return board_codes.INTERRUPTED if isinstance(ended, KeyboardInterrupt) else codes.CRASH
 
 
@@ -126,8 +126,8 @@ def not_flashed_on_os_error(step, reason):
         why = cannot.strerror or type(cannot).__name__
         if reason == board_codes.IMAGE_COPY_FAILED:
             raise DeployError("the private copy of the image cannot be written in the temp folder (%s): free space there "
-                              "and deploy again. not flashed.", why, reason=reason) from cannot
-        raise DeployError("the image cannot be read now (%s): run look.py again. not flashed.", why, reason=reason) from cannot
+                              "and deploy again. not flashed.", why, code=reason) from cannot
+        raise DeployError("the image cannot be read now (%s): run look.py again. not flashed.", why, code=reason) from cannot
 
 
 def flashed_image(image, planned):
@@ -171,14 +171,14 @@ class DeployService:
         image = image_evidence.image_of(self.project, self.evidence)
         why = self.evidence.why_not_ready(image)
         if why:
-            raise DeployError.of_lines((why + self.evidence.way_out(image)).split("\n"), reason=board_codes.EVIDENCE_REFUSES)
+            raise DeployError.of_lines((why + self.evidence.way_out(image)).split("\n"), code=board_codes.EVIDENCE_REFUSES)
         project_flasher = self.platform.make_flasher()
         shell_command = self.platform.make_shell_command()
         notes = self.evidence.notes(image)
         commands = project_flasher.build_commands(image.path, port)
         if not any(str(image.path) in command for command in commands):  # P1723: deploy puts the private copy there
             raise DeployError("the flasher's commands do not name the image as one argument, so spark cannot give it the "
-                              "private copy it checked. not flashed.", reason=board_codes.IMAGE_COPY_FAILED)
+                              "private copy it checked. not flashed.", code=board_codes.IMAGE_COPY_FAILED)
         return DeployPlan(project_flasher, commands, shell_command, notes, image_path=image.path)
 
     def find_row(self, port=None):
@@ -208,7 +208,7 @@ class DeployService:
         planned = self.plan(look.port)
         data = not_flashed_on_os_error(image.path.read_bytes, board_codes.IMAGE_CHANGED)  # P1723: the one read
         if look.token(data) != token or planned.image_path != image.path:  # AT116; P1723: the plan named another image
-            raise DeployError("the image changed after your yes: run look.py again. not flashed.", reason=board_codes.IMAGE_CHANGED)
+            raise DeployError("the image changed after your yes: run look.py again. not flashed.", code=board_codes.IMAGE_CHANGED)
         consent.require_ready()  # a deploy grant can end while the plan reads the image
         image_sha256 = hashlib.sha256(data).hexdigest()  # the image the flash commands are given
         with contextlib.ExitStack() as held:  # the copy is removed after the flash, also after an error or a Ctrl-C
@@ -229,7 +229,7 @@ class DeployService:
             except (OSError, subprocess.CalledProcessError) as failed:
                 hint = planned.flasher.boot_hint
                 raise FlashError("`%s` failed (%s)%s", shlex.join(command), failed, ": " + hint if hint else "",
-                                 reason=board_codes.FLASH_FAILED)
+                                 code=board_codes.FLASH_FAILED)
 
     def require_same_board(self, look):
         """P1638: list the ports again, and raise a DeployError (board_swapped, nothing erased) when the board on the look's
@@ -240,7 +240,7 @@ class DeployService:
         shown = row and known_board.mac_part_of(row)
         if shown and known_board.comparable_key(shown) != known_board.comparable_key(look.reading.mac):
             raise DeployError("the board on %s is not the one the look read (MAC ends %s, the look read %s). not flashed: run look.py again.",
-                              look.port, known_board.mac_ends(shown), known_board.mac_ends(look.reading.mac), reason=board_codes.BOARD_SWAPPED)
+                              look.port, known_board.mac_ends(shown), known_board.mac_ends(look.reading.mac), code=board_codes.BOARD_SWAPPED)
 
     @contextlib.contextmanager
     def logs_what_ends(self, look, image_sha256, logged):
@@ -291,7 +291,7 @@ class DeployService:
             except deploy_gate.GateClosedError as shut:  # the first try ran: the board may be erased
                 first, *more = str(shut).split("\n")  # P1320: a stop such as NO_TERMINAL keeps its own line under the head
                 raise FlashError.of_lines([flat_line("`%s` failed (%s), and its retry did not run: %s", shlex.join(command), failed, first)]
-                                          + more, reason=shut.reason)  # the yes ended: grant_ended
+                                          + more, code=shut.code)  # the yes ended: grant_ended
             self.require_same_board(look)  # P1638: the wait is when a board is swapped in; the flash's handler logs the refusal as a flash not finished
             self.run(command, check=True)
 

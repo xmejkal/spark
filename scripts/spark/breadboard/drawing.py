@@ -23,9 +23,9 @@ from platform_base.core import codes
 from spark.layout.hole_runs import ACROSS, find_runs
 from spark.layout.footprint import record_names
 from spark.layout.joins import JUMPER, JoinRouter
-from spark.layout.layout_codes import PLANNER_FAULT, LayoutError
+from spark.layout.layout_codes import PLANNER_FAULT
 from spark.layout.placement import PartPlacement, claim_place, legal_places
-from spark.layout.surface import Hole, HoleLedger, Surface
+from spark.layout.surface import Hole, HoleLedger, LayoutError, Surface
 from spark.sourcing import part_facts
 
 WOKWI_GEOMETRY_FILE = Path(__file__).resolve().parents[3] / "data" / "wokwi-geometry.json"
@@ -244,7 +244,7 @@ class WokwiGeometry:
         """{center, covers_holes, pins} of one Wokwi type, or NotDrawnError naming it."""
         found = self.data["parts"].get(wokwi_type)
         if found is None:
-            raise NotDrawnError("no Wokwi pin positions for %s in data/wokwi-geometry.json" % wokwi_type, NO_PIN_POSITION, wokwi_type)
+            raise NotDrawnError("no Wokwi pin positions for %s in data/wokwi-geometry.json", wokwi_type, code=NO_PIN_POSITION, subject=wokwi_type)
         return found
 
     def hole_at(self, x, y):
@@ -275,7 +275,7 @@ class BreadboardHoleLedger(HoleLedger):
         passed over for one it can, and taken only when every free hole is walled in."""
         free = [hole for hole in self.surface.holes if hole.group == group and self.is_free(hole)]
         if not free:
-            raise NotDrawnError("row %s has no free hole for %s" % (group, by), ROW_FULL, group)
+            raise NotDrawnError("row %s has no free hole for %s", group, by, code=ROW_FULL, subject=group)
         free = [hole for hole in free if not self.walled(hole)] or free
         hole = free[0] if x is None else min(free, key=lambda one: abs(one.x - x))
         self.claim(hole, by)
@@ -288,7 +288,7 @@ class BreadboardHoleLedger(HoleLedger):
             if hole.column > after and self.group_is_free(hole.group):
                 self.claim(hole, by)
                 return hole
-        raise NotDrawnError("the breadboard has no free row left for %s" % by, NO_HOLE_LEFT, by)
+        raise NotDrawnError("the breadboard has no free row left for %s", by, code=NO_HOLE_LEFT, subject=by)
 
 
 def refuse_unknown_pins(drawn, part_px):
@@ -296,7 +296,7 @@ def refuse_unknown_pins(drawn, part_px):
     every other surface's planner stop on it, so no part is placed by a pin the geometry does not know."""
     wanted = [pin for pin in drawn.pins.values() if pin not in part_px["pins"]]
     if wanted:
-        raise NotDrawnError("data/wokwi-geometry.json has no pin %s on %s" % (wanted[0], drawn.type), NO_PIN_POSITION, drawn.type)
+        raise NotDrawnError("data/wokwi-geometry.json has no pin %s on %s", wanted[0], drawn.type, code=NO_PIN_POSITION, subject=drawn.type)
 
 
 def placed_part(part_id, drawn, part_px, holes):
@@ -344,7 +344,7 @@ class FirstFitPartPlacement(PartPlacement):
         footprint = self.footprints.of(drawn.type).named(drawn.pins)
         found = next(legal_places(footprint, places, ledger, check), None)
         if found is None:
-            raise NotDrawnError("%s does not fit on the breadboard" % part_id, NO_HOLE_LEFT, part_id)
+            raise NotDrawnError("%s does not fit on the breadboard", part_id, code=NO_HOLE_LEFT, subject=part_id)
         claim_place(ledger, part_id, found, footprint)
         return placed_part(part_id, drawn, part_px, found)
 
@@ -410,10 +410,10 @@ class BreadboardPlanner:
             seat = step.anchor.seat() if step.act != wiring_steps.PLACE else None
             if seat and seat.kind == wiring_steps.RAIL and not (seat.sign and self.geometry.surface.rails):
                 why = "this breadboard has no rails" if seat.sign else "a rail with no sign is not drawn yet"
-                raise NotDrawnError("%s goes on a rail, and %s" % (seat.mark, why), NOT_DRAWN_YET, seat.mark)
+                raise NotDrawnError("%s goes on a rail, and %s", seat.mark, why, code=NOT_DRAWN_YET, subject=seat.mark)
             if step.act == wiring_steps.SUPPLY:
-                raise NotDrawnError("the %s supply comes from off the board, and a supply is not drawn yet" % step.subject,
-                               NOT_DRAWN_YET, step.subject)
+                raise NotDrawnError("the %s supply comes from off the board, and a supply is not drawn yet", step.subject,
+                               code=NOT_DRAWN_YET, subject=step.subject)
 
     def _claim_rail_holes_under_bodies(self, placed, ledger):
         """Claim each free rail hole that a placed part's body covers (`rails.rail_holes_under`), and add it to the
@@ -438,7 +438,7 @@ class BreadboardPlanner:
             mark, sign = anchor.seat().mark, anchor.seat().sign
             seated_rails[anchor] = seating.group(mark, sign, [self._group_of(end, placed, {})[-1] for end in found])
             if seated_rails[anchor] is None:
-                raise NotDrawnError("%s goes on a free %s rail, and none is left" % (mark, sign), NOT_DRAWN_YET, mark)
+                raise NotDrawnError("%s goes on a free %s rail, and none is left", mark, sign, code=NOT_DRAWN_YET, subject=mark)
         return seated_rails
 
     def _place_apart(self, spacing, part_id, ledger, pinned=None, joins=None):
@@ -470,11 +470,11 @@ class BreadboardPlanner:
             ready = [(component, pinned) for component, pinned in waiting
                      if all(anchor.component in placed for _, anchor in pinned)]
             if not ready:
-                raise NotDrawnError("%s joins a row that is never placed" % waiting[0][0], PLANNER_FAULT, waiting[0][0])
+                raise NotDrawnError("%s joins a row that is never placed", waiting[0][0], code=PLANNER_FAULT, subject=waiting[0][0])
             for component, pinned in ready:
                 if len(pinned) > 1:
-                    raise NotDrawnError("both ends of %s join other rows, and a drawn resistor has a fixed length"
-                                   % component, NOT_DRAWN_YET, component)
+                    raise NotDrawnError("both ends of %s join other rows, and a drawn resistor has a fixed length",
+                                   component, code=NOT_DRAWN_YET, subject=component)
                 joined = [(self._pin(end), self._group_of(anchor, placed, {})) for end, anchor in pinned]
                 joins = pinned[0][1].component if joined else None
                 placed[component] = self._place_apart(spacing, component, ledger, joined[0] if joined else None, joins)._replace(moves_with=joins)
@@ -498,7 +498,7 @@ def drawn_part(component, catalog):
     """What the catalog draws for one component, or NotDrawnError naming it and the record the catalog knows it by."""
     drawn = catalog.get(component)
     if drawn is None:
-        raise NotDrawnError(NO_DRAWING_MESSAGE % component, NO_DRAWING_FACT, component,
+        raise NotDrawnError(NO_DRAWING_MESSAGE, component, code=NO_DRAWING_FACT, subject=component,
                             record=getattr(catalog, "undrawn", {}).get(component))
     return drawn
 
@@ -507,7 +507,7 @@ def end_pin(end, catalog):
     """The Wokwi pin of one end, or NotDrawnError naming it."""
     pin = drawn_part(end.component, catalog).pins.get(end.pin)
     if pin is None:
-        raise NotDrawnError("which Wokwi pin is %s is not known" % end.name, NO_WOKWI_PIN, end.name)
+        raise NotDrawnError("which Wokwi pin is %s is not known", end.name, code=NO_WOKWI_PIN, subject=end.name)
     return pin
 
 
@@ -523,7 +523,7 @@ def end_hole(end, placed, catalog):
     """The hole of an end's pin on its placed part, or NotDrawnError naming the end when its part is not placed. A breadboard
     reads its group (`end_group`), a perfboard its pad (P1501)."""
     if end.component not in placed:
-        raise NotDrawnError("%s is joined before it is placed" % end.name, PLANNER_FAULT, end.name)
+        raise NotDrawnError("%s is joined before it is placed", end.name, code=PLANNER_FAULT, subject=end.name)
     return placed[end.component].holes[end_pin(end, catalog)]
 
 

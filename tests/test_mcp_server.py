@@ -697,7 +697,7 @@ class SparkSideTest(ScratchStore):
         self.assertEqual(json.loads(texts[1])["status"], "ok")
 
     def test_a_stopped_plan_has_no_picture_so_its_call_gets_no_sentence(self):
-        stopped = planned_layout.PlannedLayout(None, drawing.NotDrawnError("no room", drawing.NO_HOLE_LEFT, "R1"), [])
+        stopped = planned_layout.PlannedLayout(None, drawing.NotDrawnError("no room", code=drawing.NO_HOLE_LEFT, subject="R1"), [])
         self.addCleanup(setattr, BreadboardSurfaceKind, "plan", BreadboardSurfaceKind.plan)
         BreadboardSurfaceKind.plan = lambda kind, project, read, edits=None: stopped
         texts, structured, _ = calls.result_of("show-layout", {"project": str(GOLDEN)})

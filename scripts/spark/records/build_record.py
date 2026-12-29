@@ -5,7 +5,6 @@ the flow area, and the staged copy of a folder (P1088).
 """
 
 import contextlib
-import errno
 import hashlib
 import json
 import os
@@ -13,6 +12,7 @@ import shutil
 from pathlib import Path
 
 from spark.records import records_codes, store
+from platform_base.core.errors import CodedMessageError
 from platform_base.core.clock import SystemClock
 from platform_base.core.replies import TextFileWriter
 from platform_base.core.zone_time import stamp
@@ -105,11 +105,15 @@ def earlier_dist(project):
     return None
 
 
-class StageTakenError(FileExistsError):
+class StageTakenError(CodedMessageError, FileExistsError):
     """Error: a stage's name is already taken by a file, a link or a folder; `filename` is the stage's path, and it says so."""
 
-    def __str__(self):
-        return STAGE_IN_THE_WAY % self.filename
+    def __init__(self, staged, *, code):
+        super().__init__(STAGE_IN_THE_WAY, staged, code=code)
+        self.filename = str(staged)
+
+    def __str__(self):  # OSError's own would say the errno and the name
+        return self.args[0]
 
 
 class StagedFile:
@@ -132,8 +136,8 @@ class StagedFile:
         """Create the stage and copy the bytes of the source into it. OSError when the name is taken or the copy fails."""
         try:
             descriptor = os.open(self.staged, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)  # O_EXCL also refuses a link at the name
-        except FileExistsError as taken:
-            raise StageTakenError(taken.errno, taken.strerror, str(self.staged)) from None
+        except FileExistsError:
+            raise StageTakenError(staged=self.staged, code=records_codes.FILE_REFUSED) from None
         self.made = True
         with os.fdopen(descriptor, "wb") as out:
             out.write(self.source.read_bytes() if self.data is None else self.data)
@@ -214,7 +218,7 @@ def replace_whole(source, target, rename=os.rename):
         raise OSError("%s is a link, so spark does not replace it" % target)
     for name in (staged, aside):
         if name.exists() or name.is_symlink():
-            raise StageTakenError(errno.EEXIST, "File exists", str(name))
+            raise StageTakenError(staged=name, code=records_codes.FILE_REFUSED)
     moved = False
     try:
         shutil.copytree(source, staged)

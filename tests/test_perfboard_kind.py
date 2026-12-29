@@ -37,9 +37,10 @@ from spark.layout.edit_layout import EditLayout, save, why_not_standing  # noqa:
 from spark.layout.show_layout import ShowLayout  # noqa: E402
 from spark.layout.kind_for import SURFACE_KINDS, surface_of  # noqa: E402
 from spark.layout.layout_edits import JoinEdit, LayoutEdits, PartEdit, SurfaceEdits, scene_join_edits  # noqa: E402
+from spark.layout.surface import LayoutError  # noqa: E402
 from spark.layout.surface_kind import SurfaceRef  # noqa: E402
 from platform_base.core.outcomes import COULD_NOT_RUN  # noqa: E402
-from spark.layout.layout_codes import HOLE_TAKEN, NO_TRAIL_THROUGH, LayoutError  # noqa: E402
+from spark.layout.layout_codes import HOLE_TAKEN, NO_TRAIL_THROUGH  # noqa: E402
 from spark.layout.placement import NotHereResult  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
 from spark.perfboard.part_labels import PartLabels  # noqa: E402
@@ -118,7 +119,7 @@ class TheColourAssumptionTest(unittest.TestCase):
         kind = PerfboardSurfaceKind()
         project = project_with_a_perfboard()
         read = kind.read(project, SurfaceRef("perfboard", "perfboard", RECORD_ID))
-        stopped = PerfboardPlan(read, (), None, LayoutError("no room", "part_does_not_fit", "R1"), None)
+        stopped = PerfboardPlan(read, (), None, LayoutError("no room", code="part_does_not_fit", subject="R1"), None)
         self.assertEqual(len(kind.assumptions(stopped)), 6)
         no_colour = read._replace(board=read.board.__class__(read.board.holes, read.board.record, read.board.name, read.board.grid, read.board.body))
         self.assertEqual(len(kind.assumptions(stopped._replace(read=no_colour))), 7)
@@ -513,13 +514,13 @@ class TheStoppedPlanTest(unittest.TestCase):
         self.assertEqual([step["number"] for step in data["steps"]], [1])
 
     def test_a_part_with_no_drawing_is_could_not_run_with_the_record_to_research(self):
-        stopped = LayoutError("nothing says how to draw Mystery", drawing.NO_DRAWING_FACT, "Mystery", record="mystery-part")
+        stopped = LayoutError("nothing says how to draw Mystery", code=drawing.NO_DRAWING_FACT, subject="Mystery", record="mystery-part")
         found, = PerfboardSurfaceKind().findings(PerfboardPlan(None, (), None, stopped, None))
         self.assertEqual((found.severity, found.code, found.subject), (COULD_NOT_RUN, "no_drawing_fact", "Mystery"))
         self.assertIn("mystery-part", found.fix)
 
     def test_any_other_stop_is_could_not_run_with_the_steps_as_the_fix(self):
-        stopped = LayoutError("no pin", "no_pin_position", "wokwi-x")
+        stopped = LayoutError("no pin", code="no_pin_position", subject="wokwi-x")
         found, = PerfboardSurfaceKind().findings(PerfboardPlan(None, (), None, stopped, None))
         self.assertEqual((found.severity, found.code), (COULD_NOT_RUN, "no_pin_position"))
         self.assertIn("breadboard.md", found.fix)
@@ -658,7 +659,7 @@ class TheKeptEditsTest(unittest.TestCase):
         self.assertEqual(envelope["data"]["edits"][0]["kept"], None)
 
     def test_a_stop_that_no_kept_edit_is_behind_names_no_kept_part(self):
-        stopped = LayoutError("board does not fit", "part_does_not_fit", "board")
+        stopped = LayoutError("board does not fit", code="part_does_not_fit", subject="board")
         refused = {"R1": NotHereResult(HOLE_TAKEN, {"hole": "a1", "by": "x"})}
         found, = PerfboardSurfaceKind().findings(PerfboardPlan(None, (PartEdit("R1", "1", "a1", 0),), None, stopped, None, refused=refused))
         self.assertNotIn("kept", found.fix)
@@ -799,7 +800,7 @@ class TheJoinEditOnAPerfboardTest(unittest.TestCase):
         self.assertNotIn("%(", found.fix)
 
     def test_a_stopped_plan_never_runs_the_router_so_a_join_edit_has_no_refusal_of_its_own_and_is_not_kept(self):
-        stopped = LayoutError("no room", "part_does_not_fit", "R1")
+        stopped = LayoutError("no room", code="part_does_not_fit", subject="R1")
         plan = PerfboardPlan(None, (), None, stopped, None, joins=(self.JOIN,))
         kind = PerfboardSurfaceKind()
         self.assertEqual(kind.refused_edits(plan), {})
@@ -807,7 +808,7 @@ class TheJoinEditOnAPerfboardTest(unittest.TestCase):
         self.assertEqual(scene_join_edits(plan.joins, plan.refused, plan.stopped), [{"ends": list(self.JOIN.ends), "holes": ["e11"], "kept": None}])
 
     def test_a_stopped_plan_with_a_join_edit_keeps_the_part_fix_and_never_reads_the_join_as_a_part(self):
-        stopped = LayoutError("no room", "part_does_not_fit", "R1")
+        stopped = LayoutError("no room", code="part_does_not_fit", subject="R1")
         found, = PerfboardSurfaceKind().findings(PerfboardPlan(None, (PartEdit("R1", "1", "a1", 0),), None, stopped, None, joins=(self.JOIN,)))
         self.assertEqual(found.code, "part_does_not_fit")
         self.assertIn("R1", found.fix)

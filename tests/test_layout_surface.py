@@ -16,21 +16,20 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import drawing, part_shape  # noqa: E402
-from spark.layout import layout_codes  # noqa: E402
-from spark.layout.surface import Hole, HoleLedger, Surface  # noqa: E402
+from spark.layout.surface import Hole, HoleLedger, LayoutError, Surface  # noqa: E402
 
 
 class TheLayoutErrorTest(unittest.TestCase):
     def test_the_old_name_is_the_same_class(self):
-        self.assertIs(drawing.NotDrawnError, layout_codes.LayoutError)
-        self.assertIs(part_shape.NotDrawnError, layout_codes.LayoutError)
+        self.assertIs(drawing.NotDrawnError, LayoutError)
+        self.assertIs(part_shape.NotDrawnError, LayoutError)
 
     def test_a_layout_error_made_without_its_code_is_a_type_error(self):
         with self.assertRaises(TypeError):
-            layout_codes.LayoutError("no room")
+            LayoutError("no room")
 
     def test_a_layout_error_keeps_its_code_subject_and_record(self):
-        error = layout_codes.LayoutError("no room", "planner_fault", "1t.a", "rec")
+        error = LayoutError("no room", code="planner_fault", subject="1t.a", record="rec")
         self.assertEqual((str(error), error.code, error.subject, error.record),
                          ("no room", "planner_fault", "1t.a", "rec"))
 
@@ -106,7 +105,7 @@ class TheCellIndexTest(unittest.TestCase):
         self.assertEqual((surface.pin_holes, surface.pin_hole_at((0, 1))), ([self.row, self.rail], self.rail))
 
     def test_two_holes_on_one_cell_are_a_planner_fault(self):
-        with self.assertRaises(layout_codes.LayoutError) as raised:
+        with self.assertRaises(LayoutError) as raised:
             Surface([self.row, self.rail._replace(cell=(0, 0))])
         self.assertEqual((raised.exception.code, raised.exception.subject), ("planner_fault", "tp.1"))
 

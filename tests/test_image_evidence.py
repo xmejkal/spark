@@ -130,7 +130,7 @@ class PassedRunEvidenceTest(unittest.TestCase):
 
     def test_a_log_that_cannot_be_read_is_a_deploy_error(self):
         write_log(self.project, "a.log", "passed")
-        with mock.patch.object(ProjectImage, "read_run_logs", side_effect=DeployError("cannot read a.log", reason="log_unreadable")), \
+        with mock.patch.object(ProjectImage, "read_run_logs", side_effect=DeployError("cannot read a.log", code="log_unreadable")), \
                 self.assertRaises(DeployError):
             PassedRunEvidence().why_not_ready(self.image)
 
@@ -516,7 +516,7 @@ class NoSimulationEvidenceTest(unittest.TestCase):
         self.assertIsNone(NoSimulationEvidence(self.project).why_not_ready(image))
         with self.assertRaises(DeployError) as said:
             image_evidence.image_of(self.project, PassedRunEvidence(self.project))
-        self.assertEqual(said.exception.reason, "no_sim_toml")
+        self.assertEqual(said.exception.code, "no_sim_toml")
 
     def test_firmware_that_uses_pwm_and_an_image_of_it_are_ready_with_no_run_log(self):
         self.assertIsNone(self.why())

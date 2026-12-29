@@ -18,7 +18,7 @@ from platform_base.core.result import Finding, OperationResult
 from platform_base.core.text_guards import guard_sentence
 
 # --- MVP ---
-#: The refusals that carry no `reason` of their own, by class, with the code each gets.
+#: The refusals that get the bench's code in place of their own, by class.
 CODE_OF_CLASS = ((tool_finder.ToolError, board_codes.TOOL_MISSING), (store.StoreError, board_codes.STORE_PROBLEM),
                  (board_records.BoardError, board_codes.BOARD_RECORD_UNUSABLE),
                  (BrokenRecordError, board_codes.BOARD_RECORD_UNUSABLE))
@@ -28,13 +28,12 @@ TOOLS_FILE_CODES = (records_codes.FILE_REFUSED, records_codes.TOOLS_LIST_BROKEN)
 
 
 def reason_of(refusal):
-    """The board_codes code for a refusal that a bench Operation catches: the code of its class in CODE_OF_CLASS, the `code`
-    of a SparkError (the kept board's record, P892), else the `reason` of a LookStopError, a GateClosedError or a DeployError
-    (a FlashError too) (P433, P657)."""
+    """The board_codes code for a refusal that a bench Operation catches: the code of its class in CODE_OF_CLASS, else the
+    `code` that each error on the one base carries (P433, P657, P1864)."""
     for kind, code in CODE_OF_CLASS:
         if isinstance(refusal, kind):
             return code
-    return refusal.code if isinstance(refusal, SparkError) else refusal.reason
+    return refusal.code
 
 
 def stop_result(cannot, script, project, port, doctor_for=None):

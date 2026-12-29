@@ -2,7 +2,21 @@
 
 import collections
 
-from spark.layout.layout_codes import PLANNER_FAULT, LayoutError
+from platform_base.core.errors import CodedMessageError
+from spark.layout.layout_codes import PLANNER_FAULT
+
+
+class LayoutError(CodedMessageError):
+    """Error: the steps cannot be laid out: a fact the layout needs is missing, or the board has no room. `code` (one of
+    the codes of the board's kind, required) and `subject` say which, so a caller never reads the message. `record` is
+    the id of the part record that lacks the fact, None when no record is known. `drawing.NotDrawnError` is its old
+    name, the same class, until N-K."""
+
+    def __init__(self, template, *values, code, subject=None, record=None):
+        super().__init__(template, *values, code=code)
+        self.subject = subject
+        self.record = record
+
 
 #: Value: one hole, its name on its board (12t.a, tp.3), its center in px, its group (the holes joined with it inside the
 #: board: a breadboard row such as 12t, or a rail such as tp), its column (from 1; a rail hole has none, 0) and its cell,
@@ -25,8 +39,8 @@ class Surface:
         self.cells = {}
         for hole in self.holes:
             if hole.cell is not None and hole.cell in self.cells:
-                raise LayoutError("holes %s and %s lie on one cell %s" % (self.cells[hole.cell].name, hole.name, hole.cell),
-                                  PLANNER_FAULT, hole.name)
+                raise LayoutError("holes %s and %s lie on one cell %s", self.cells[hole.cell].name, hole.name, hole.cell,
+                                  code=PLANNER_FAULT, subject=hole.name)
             if hole.cell is not None:
                 self.cells[hole.cell] = hole
         self._takes_a_pin = {hole.name for hole in self.pin_holes}
@@ -53,8 +67,8 @@ class HoleLedger:
 
     def claim(self, hole, by):
         if hole.name in self.taken:
-            raise LayoutError("hole %s is taken by %s, and %s needs it too" % (hole.name, self.taken[hole.name], by),
-                           PLANNER_FAULT, hole.name)
+            raise LayoutError("hole %s is taken by %s, and %s needs it too", hole.name, self.taken[hole.name], by,
+                           code=PLANNER_FAULT, subject=hole.name)
         self.taken[hole.name] = by
 
     def is_free(self, hole):

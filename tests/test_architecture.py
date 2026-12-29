@@ -73,6 +73,9 @@ class ArchitectureRules(unittest.TestCase):
     def test_v1_has_no_baseline_entry_so_a_new_raw_site_cannot_be_hidden_in_it(self):
         self.assertEqual([key for key in self.baseline if key.startswith("V1:")], [])
 
+    def test_c5_has_no_baseline_entry_so_every_error_stays_on_the_one_tree(self):
+        self.assertEqual([key for key in self.baseline if key.startswith("C5:")], [])
+
     def test_u1_every_module_that_calls_itself_a_leaf_is_one_of_the_leaves(self):
         # P802: idea_codes said "A leaf:" and U1 never checked it, because LEAVES did not list it
         said = {path.stem for path in (ROOT / "scripts").rglob("*.py")

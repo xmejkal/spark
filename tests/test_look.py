@@ -685,7 +685,7 @@ class WhatStopsTheLookTest(LookScriptCase):
         # P1057 PR 2 (D3, the council's S4): the port spark found and that left USB gets the fix with its own opening,
         # so it gets the look step too, where P1049's D2 gave it none
         self.sleeper("import machine\nmachine.deepsleep(1)\n")
-        stop = board_look.LookStopError("no board on %s: mpremote devs does not list it.", "/dev/x", reason="port_not_listed")
+        stop = board_look.LookStopError("no board on %s: mpremote devs does not list it.", "/dev/x", code="port_not_listed")
         _, _, fix = board_envelope.stop_said("look.py", stop, (["look.py: " + str(stop)], None), None, self.project)
         self.assertTrue(fix.startswith("What spark knows: the port that spark found on USB is not on USB any more, and"), fix)
         (step,) = board_envelope.asleep_next(fix, self.project)
@@ -711,7 +711,7 @@ class WhatStopsTheLookTest(LookScriptCase):
         fix = board_envelope.asleep_fix(self.project, "port_not_listed", places, "/dev/x")
         self.assertTrue(fix.startswith("What spark knows: the port you named is not on USB, and"), fix)
         self.assertNotIn("no board is on USB", fix)
-        stop = board_look.LookStopError("no board on %s: mpremote devs does not list it.", "/dev/x", reason="port_not_listed")
+        stop = board_look.LookStopError("no board on %s: mpremote devs does not list it.", "/dev/x", code="port_not_listed")
         self.assertEqual(board_envelope.asleep_stop(stop, "/dev/x", self.project, places), ("no board on /dev/x: mpremote devs does not list it.", fix))
         self.assertEqual(board_envelope.asleep_fix(self.project, "two_boards", places, "/dev/x"), "")
         # P1057 PR 2 (D2): a port that the person did not name gets the unnamed opening, and no_port keeps its own
@@ -797,7 +797,7 @@ class WhatStopsTheLookTest(LookScriptCase):
         # P1049 (Round 1 C, Round 2 H): stop_said says "the port you named" only of the port the person named; P1057 PR 2
         # (D2): the port spark found gets the fix with its own opening
         self.sleeper("import machine\nmachine.deepsleep(1)\n")
-        stop = board_look.LookStopError("no board on %s: mpremote devs does not list it.", "/dev/x", reason="port_not_listed")
+        stop = board_look.LookStopError("no board on %s: mpremote devs does not list it.", "/dev/x", code="port_not_listed")
         answer = (["look.py: no board on /dev/x: mpremote devs does not list it."], None)
         lines, sentence, fix = board_envelope.stop_said("look.py", stop, answer, None, self.project)
         self.assertTrue(fix.startswith("What spark knows: the port that spark found on USB is not on USB any more"), fix)

@@ -37,8 +37,9 @@ from spark.firmware import image_builder
 from spark.firmware import project_image
 from spark.firmware import sim_project
 from spark.records import tool_finder
+from platform_base.core.errors import CodedMessageError
 from platform_base.core.events import INDENT
-from platform_base.core.text_guards import ValueMessageError, flat_line, guard_lines, printable
+from platform_base.core.text_guards import flat_line, guard_lines, printable
 
 #: mpremote devs lists these for Bluetooth and the debug console, and they are no board.
 NOT_A_BOARD = "0000:0000"
@@ -85,14 +86,13 @@ ESPTOOL_ERROR = "ERROR: "
 
 
 # --- MVP ---
-class LookStopError(ValueMessageError):
-    """Error: the look cannot go on. The message is the whole sentence, its values flattened (P444). `reason` is the board_codes code that names why, a
-    required keyword, so no raise site goes without one (P433). When esptool could not read the board, `port` is its
+class LookStopError(CodedMessageError):
+    """Error: the look cannot go on. The message is the whole sentence, its values flattened (P444). `code` is the board_codes code that names why (P433). When esptool could not read the board, `port` is its
     port and `tool_said` esptool's own line of the failure, shown to the person and never decided on (P282)."""
 
-    def __init__(self, template, *values, port=None, tool_said=None, reason):
-        super().__init__(template, *values)
-        self.port, self.tool_said, self.reason = port, tool_said, reason
+    def __init__(self, template, *values, port=None, tool_said=None, code):
+        super().__init__(template, *values, code=code)
+        self.port, self.tool_said = port, tool_said
 
 
 #: Value. One thing the look found that deploy.py will refuse: its board_codes code and the sentence a person reads.
@@ -136,15 +136,15 @@ class PortFinder:
         try:
             done = self.run(self.command, capture_output=True, text=True, timeout=LIST_TIMEOUT_S)
         except OSError as cannot:
-            raise LookStopError("could not list the boards on USB: %s", cannot, reason=board_codes.LIST_FAILED)
+            raise LookStopError("could not list the boards on USB: %s", cannot, code=board_codes.LIST_FAILED)
         except subprocess.TimeoutExpired:
             raise LookStopError("could not list the boards on USB: mpremote took more than %d s. %s",
                            LIST_TIMEOUT_S, flasher.EsptoolFlasher.boot_hint_for(board_records.ButtonPlaces.EMPTY),
-                           reason=board_codes.LIST_TIMEOUT)
+                           code=board_codes.LIST_TIMEOUT)
         if done.returncode:
             lines = (done.stderr or "").strip().splitlines()
             raise LookStopError("could not list the boards on USB: %s", lines[-1] if lines else "mpremote exited with %d" % done.returncode,
-                           reason=board_codes.LIST_FAILED)
+                           code=board_codes.LIST_FAILED)
         rows = [line.split(None, 3) for line in done.stdout.splitlines()]
         return [Port(*(row + [""])[:4]) for row in rows if len(row) >= 3 and row[2] != NOT_A_BOARD]
 
@@ -178,17 +178,17 @@ class PortFinder:
             named = [each for each in found if node_name(each.device) == node_name(port)]
             if not named:
                 raise LookStopError("no board on %s: mpremote devs does not list it (it lists: %s).", port, listed_devices(found),
-                                reason=board_codes.PORT_NOT_LISTED)
+                                code=board_codes.PORT_NOT_LISTED)
             return named[0]
         on_usb = boards_of(found)
         if not on_usb:
             raise LookStopError("no board found. No USB port is listed (mpremote devs). Plug it straight into the computer with a data cable, not a hub that gives power only. "
-                           "If the plug is USB-C, turn it around, or use a USB-A to USB-C cable.", reason=board_codes.NO_PORT)
+                           "If the plug is USB-C, turn it around, or use a USB-A to USB-C cable.", code=board_codes.NO_PORT)
         if len(on_usb) > 1:
             lines = [_listed(board) for board in on_usb]
             raise LookStopError.of_lines(["%d boards on USB:" % len(on_usb)] + lines
                                      + ["%s --port %s  (unplug one to tell them apart)" % (script, port_of(on_usb[0]).device)],
-                                     reason=board_codes.TWO_BOARDS)
+                                     code=board_codes.TWO_BOARDS)
         return port_of(on_usb[0])
 
 
@@ -242,18 +242,18 @@ class EsptoolReader(BoardReader):
     def read(self, port):
         if self.flasher_tool.name != "esptool":
             raise LookStopError("could not read: the look reads only esptool, and the flasher is %s", self.flasher_tool.name,
-                           reason=board_codes.FLASHER_NOT_ESPTOOL)
+                           code=board_codes.FLASHER_NOT_ESPTOOL)
         command = flasher.build_esptool_prefix(self.flasher_tool, port) + self.RESETS + ["flash-id"]
         try:
             done = self.run(command, capture_output=True, text=True, timeout=READ_TIMEOUT_S)
         except OSError as cannot:
-            raise LookStopError("could not read the board on %s: %s", port, cannot, port=port, reason=board_codes.BOARD_NOT_READ)
+            raise LookStopError("could not read the board on %s: %s", port, cannot, port=port, code=board_codes.BOARD_NOT_READ)
         except subprocess.TimeoutExpired:
             raise LookStopError("could not read the board on %s: esptool took more than %d s. %s",
-                           port, READ_TIMEOUT_S, self.boot_hint, port=port, reason=board_codes.READ_TIMEOUT)
+                           port, READ_TIMEOUT_S, self.boot_hint, port=port, code=board_codes.READ_TIMEOUT)
         if done.returncode:
             raise LookStopError("could not read the board on %s. %s", port, self.boot_hint, port=port,
-                           tool_said=esptool_said(done.stderr), reason=board_codes.BOARD_NOT_READ)
+                           tool_said=esptool_said(done.stderr), code=board_codes.BOARD_NOT_READ)
         return self.parse(done.stdout)
 
     @staticmethod
@@ -534,7 +534,7 @@ class LookService:
                 caveats += unnamed.caveats
                 gaps = RunGaps(evidence.simulation, tuple(caveats), tuple(evidence.find_limits(found)), tuple(unnamed.lines))
         except project_image.DeployError as cannot:
-            why, code = str(cannot), cannot.reason  # image stays set when only the logs could not be read: the fit check needs it
+            why, code = str(cannot), cannot.code  # image stays set when only the logs could not be read: the fit check needs it
         # --- MVP --- P436: the image check needs a tool that is missing; image stays set, there is no token
         except tool_finder.ToolError as cannot:
             why, code = str(cannot), board_codes.TOOL_MISSING
@@ -564,11 +564,11 @@ class LookService:
         except (OSError, ValueError, AttributeError):
             name = None
         if not name:
-            raise LookStopError("requirements.json names no board", reason=board_codes.NO_BOARD_NAMED)
+            raise LookStopError("requirements.json names no board", code=board_codes.NO_BOARD_NAMED)
         try:
             return board_records.load(project, name)
         except board_records.BoardError:
-            raise LookStopError("no board record for %s: P230 will research one.", name, reason=board_codes.NO_BOARD_RECORD)
+            raise LookStopError("no board record for %s: P230 will research one.", name, code=board_codes.NO_BOARD_RECORD)
 
 
 def looker(platform, run=subprocess.run, records=None):
@@ -579,4 +579,4 @@ def looker(platform, run=subprocess.run, records=None):
         return LookService(platform.make_port_finder(run), platform.make_board_reader(run, hint),
                            records or deploy_record_store.DeployRecordStore())
     except tool_finder.ToolError as cannot:
-        raise LookStopError("%s", cannot, reason=board_codes.TOOL_MISSING)
+        raise LookStopError("%s", cannot, code=board_codes.TOOL_MISSING)

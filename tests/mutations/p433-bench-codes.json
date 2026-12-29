@@ -2,38 +2,38 @@
  {
   "file": "scripts/spark/bench/board_look.py",
   "name": "two boards are told as no board",
-  "find": "reason=board_codes.TWO_BOARDS)",
-  "replace": "reason=board_codes.NO_PORT)"
+  "find": "code=board_codes.TWO_BOARDS)",
+  "replace": "code=board_codes.NO_PORT)"
  },
  {
   "file": "scripts/spark/bench/board_look.py",
   "name": "an unlisted port is told as no board",
-  "find": "reason=board_codes.PORT_NOT_LISTED)",
-  "replace": "reason=board_codes.NO_PORT)"
+  "find": "code=board_codes.PORT_NOT_LISTED)",
+  "replace": "code=board_codes.NO_PORT)"
  },
  {
   "file": "scripts/spark/bench/board_look.py",
   "name": "a read timeout is told as a failed read",
-  "find": "port, reason=board_codes.READ_TIMEOUT)",
-  "replace": "port, reason=board_codes.BOARD_NOT_READ)"
+  "find": "port, code=board_codes.READ_TIMEOUT)",
+  "replace": "port, code=board_codes.BOARD_NOT_READ)"
  },
  {
   "file": "scripts/spark/bench/board_look.py",
   "name": "another flasher is told as a failed read",
-  "find": "reason=board_codes.FLASHER_NOT_ESPTOOL)",
-  "replace": "reason=board_codes.BOARD_NOT_READ)"
+  "find": "code=board_codes.FLASHER_NOT_ESPTOOL)",
+  "replace": "code=board_codes.BOARD_NOT_READ)"
  },
  {
   "file": "scripts/spark/bench/board_look.py",
   "name": "a missing board record is told as a missing name",
-  "find": "reason=board_codes.NO_BOARD_RECORD)",
-  "replace": "reason=board_codes.NO_BOARD_NAMED)"
+  "find": "code=board_codes.NO_BOARD_RECORD)",
+  "replace": "code=board_codes.NO_BOARD_NAMED)"
  },
  {
   "file": "scripts/spark/bench/board_look.py",
   "name": "a missing tool is told as a failed listing",
-  "find": "reason=board_codes.TOOL_MISSING)",
-  "replace": "reason=board_codes.LIST_FAILED)"
+  "find": "code=board_codes.TOOL_MISSING)",
+  "replace": "code=board_codes.LIST_FAILED)"
  },
  {
   "file": "scripts/spark/bench/board_look.py",
@@ -44,32 +44,32 @@
  {
   "file": "scripts/spark/bench/deploy_gate.py",
   "name": "the gate drops the stop's code",
-  "find": "reason=report.stops[0].code)",
-  "replace": "reason=board_codes.TOKEN_MISSING)"
+  "find": "code=report.stops[0].code)",
+  "replace": "code=board_codes.TOKEN_MISSING)"
  },
  {
   "file": "scripts/spark/bench/deploy_gate.py",
   "name": "a stale token is told as a missing token",
-  "find": "reason=board_codes.TOKEN_STALE)",
-  "replace": "reason=board_codes.TOKEN_MISSING)"
+  "find": "code=board_codes.TOKEN_STALE)",
+  "replace": "code=board_codes.TOKEN_MISSING)"
  },
  {
   "file": "scripts/spark/bench/deploy_gate.py",
   "name": "a no is told as a missing token",
-  "find": "reason=board_codes.ANSWERED_NO)",
-  "replace": "reason=board_codes.TOKEN_MISSING)"
+  "find": "code=board_codes.ANSWERED_NO)",
+  "replace": "code=board_codes.TOKEN_MISSING)"
  },
  {
   "file": "scripts/spark/bench/deploy_gate.py",
   "name": "no terminal is told as a no",
-  "find": "reason=board_codes.NO_TERMINAL)",
-  "replace": "reason=board_codes.ANSWERED_NO)"
+  "find": "code=board_codes.NO_TERMINAL)",
+  "replace": "code=board_codes.ANSWERED_NO)"
  },
  {
   "file": "scripts/spark/bench/board_grant.py",
   "name": "an ended grant is told as a no",
-  "find": "reason=board_codes.GRANT_ENDED)",
-  "replace": "reason=board_codes.ANSWERED_NO)"
+  "find": "code=board_codes.GRANT_ENDED)",
+  "replace": "code=board_codes.ANSWERED_NO)"
  },
  {
   "file": "scripts/spark/bench/board_grant.py",
@@ -98,7 +98,7 @@
  {
   "file": "scripts/spark/bench/look_at_board.py",
   "name": "a look that could not run drops its stop's reason",
-  "find": "None, stop.reason, sentence",
+  "find": "None, stop.code, sentence",
   "replace": "None, board_codes.TOOL_MISSING, sentence"
  },
  {
@@ -122,19 +122,19 @@
  {
   "file": "scripts/spark/bench/deploy_service.py",
   "name": "a failed flash is told as a changed image",
-  "find": "reason=board_codes.FLASH_FAILED)",
-  "replace": "reason=board_codes.IMAGE_CHANGED)"
+  "find": "code=board_codes.FLASH_FAILED)",
+  "replace": "code=board_codes.IMAGE_CHANGED)"
  },
  {
   "file": "scripts/spark/bench/stops.py",
   "name": "a refusal loses its own reason in deploy",
-  "find": "    return refusal.code if isinstance(refusal, SparkError) else refusal.reason",
-  "replace": "    return board_codes.TOOL_MISSING"
+  "find": "    return refusal.code\n",
+  "replace": "    return board_codes.TOOL_MISSING\n"
  },
  {
   "file": "scripts/spark/bench/deploy_image.py",
   "name": "the gate's reason does not reach the envelope",
-  "find": "reason=shut.reason, next_op",
+  "find": "reason=shut.code, next_op",
   "replace": "reason=board_codes.NO_TERMINAL, next_op"
  },
  {
@@ -146,44 +146,44 @@
  {
   "file": "scripts/spark/firmware/project_image.py",
   "name": "a missing toml is told as a missing image",
-  "find": "reason=firmware_codes.NO_SIM_TOML)",
-  "replace": "reason=firmware_codes.NO_IMAGE)"
+  "find": "code=firmware_codes.NO_SIM_TOML)",
+  "replace": "code=firmware_codes.NO_IMAGE)"
  },
  {
   "file": "scripts/spark/firmware/project_image.py",
   "name": "a missing image is told as a missing toml",
-  "find": "reason=firmware_codes.NO_IMAGE)",
-  "replace": "reason=firmware_codes.NO_SIM_TOML)"
+  "find": "code=firmware_codes.NO_IMAGE)",
+  "replace": "code=firmware_codes.NO_SIM_TOML)"
  },
  {
   "file": "scripts/spark/firmware/project_image.py",
   "name": "an unreadable log is told as an unreadable firmware line",
-  "find": "reason=firmware_codes.LOG_UNREADABLE)",
-  "replace": "reason=firmware_codes.FIRMWARE_LINE_BAD)"
+  "find": "code=firmware_codes.LOG_UNREADABLE)",
+  "replace": "code=firmware_codes.FIRMWARE_LINE_BAD)"
  },
  {
   "file": "scripts/spark/bench/firmware_platform.py",
   "name": "an unreadable chip is told as an unknown evidence",
-  "find": "reason=board_codes.CHIP_UNKNOWN)",
-  "replace": "reason=board_codes.EVIDENCE_REFUSES)"
+  "find": "code=board_codes.CHIP_UNKNOWN)",
+  "replace": "code=board_codes.EVIDENCE_REFUSES)"
  },
  {
   "file": "scripts/spark/bench/deploy_service.py",
   "name": "a refused image is told as a changed image",
-  "find": "reason=board_codes.EVIDENCE_REFUSES)",
-  "replace": "reason=board_codes.IMAGE_CHANGED)"
+  "find": "code=board_codes.EVIDENCE_REFUSES)",
+  "replace": "code=board_codes.IMAGE_CHANGED)"
  },
  {
   "file": "scripts/spark/bench/deploy_service.py",
   "name": "a changed image is told as a refused image",
-  "find": "not flashed.\", reason=board_codes.IMAGE_CHANGED)",
-  "replace": "not flashed.\", reason=board_codes.EVIDENCE_REFUSES)"
+  "find": "not flashed.\", code=board_codes.IMAGE_CHANGED)",
+  "replace": "not flashed.\", code=board_codes.EVIDENCE_REFUSES)"
  },
  {
   "file": "scripts/spark/bench/deploy_service.py",
   "name": "the retry that did not run loses the gate's reason",
-  "find": "reason=shut.reason)",
-  "replace": "reason=board_codes.FLASH_FAILED)"
+  "find": "code=shut.code)",
+  "replace": "code=board_codes.FLASH_FAILED)"
  },
  {
   "file": "scripts/spark/bench/board_look.py",
@@ -194,13 +194,13 @@
  {
   "file": "scripts/spark/bench/board_look.py",
   "name": "a log that cannot be read is told as a refused image",
-  "find": "why, code = str(cannot), cannot.reason",
+  "find": "why, code = str(cannot), cannot.code",
   "replace": "why, code = str(cannot), board_codes.EVIDENCE_REFUSES"
  },
  {
   "file": "scripts/spark/bench/deploy_gate.py",
   "name": "the gate drops the look's reason for no token",
-  "find": "reason=why.code)",
-  "replace": "reason=board_codes.TOKEN_STALE)"
+  "find": "code=why.code)",
+  "replace": "code=board_codes.TOKEN_STALE)"
  }
 ]

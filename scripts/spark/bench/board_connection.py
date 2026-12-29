@@ -10,6 +10,8 @@ changes one class.
 
 import subprocess
 
+from platform_base.core.errors import CodedMessageError
+from spark.bench import board_codes
 from spark.firmware.scenario_steps import printed_text
 
 #: How MicroPython starts the report of an exception that the board's code raised. mpremote 1.29.0 prints that report
@@ -83,20 +85,20 @@ def _last_line(text):
     return next((line.strip() for line in reversed(text.splitlines()) if line.strip()), "")
 
 
-class BoardUnreachableError(Exception):
+class BoardUnreachableError(CodedMessageError):
     """Error: mpremote could not talk to the board. The message is mpremote's last line, `output` all it printed."""
 
-    def __init__(self, why, output=""):
-        super().__init__(why)
+    def __init__(self, template, *values, output=""):
+        super().__init__(template, *values, code=board_codes.NOT_REACHED)
         self.output = output
 
 
-class BoardCodeError(Exception):
+class BoardCodeError(CodedMessageError):
     """Error: the board answered, and the code raised there. The message is the board's last line, `output` all it
     printed."""
 
     def __init__(self, output, exit_code):
-        super().__init__(_last_line(output) or "exit %d" % exit_code)
+        super().__init__("%s", _last_line(output) or "exit %d" % exit_code, code=board_codes.RAISED)
         self.output = output
 
 
@@ -119,7 +121,7 @@ class BoardConnection:
         except subprocess.TimeoutExpired as going:
             if keep_running_for:
                 return printed_text(going.stdout)
-            raise BoardUnreachableError("no answer in %d s" % self.timeout_s, printed_text(going.stdout)) from None
+            raise BoardUnreachableError("no answer in %d s", self.timeout_s, output=printed_text(going.stdout)) from None
 
     def copy_to_board(self, local, remote):
         """Copy the file at `local` to `remote` on the board's filesystem."""
@@ -144,15 +146,15 @@ class BoardConnection:
         except subprocess.CalledProcessError as failed:
             out, err = printed_text(failed.stdout), printed_text(failed.stderr)
             if ran_code and not err.strip() and BOARD_TRACEBACK in out:
-                raise BoardCodeError(out, failed.returncode) from None
-            raise BoardUnreachableError(_last_line(err) or _last_line(out) or "exit %d" % failed.returncode,
-                                   out + err) from None
+                raise BoardCodeError(output=out, exit_code=failed.returncode) from None
+            raise BoardUnreachableError("%s", _last_line(err) or _last_line(out) or "exit %d" % failed.returncode,
+                                   output=out + err) from None
         except subprocess.TimeoutExpired:
             if ran_code:
                 raise
-            raise BoardUnreachableError("no answer in %d s" % timeout_s) from None
+            raise BoardUnreachableError("no answer in %d s", timeout_s) from None
         except OSError as cannot:
-            raise BoardUnreachableError(str(cannot)) from None
+            raise BoardUnreachableError("%s", cannot) from None
         return printed_text(done.stdout)
 
 

@@ -536,7 +536,7 @@ class DeployGrantTest(GrantCase):
         with self.assertRaises(board_grant.GrantRefusedError) as refused:
             service.issue(None, 5, FakeConsent(True), scope="bogus")
         self.assertEqual(refused.exception.why, "bad scope")
-        self.assertEqual(refused.exception.code, 2)
+        self.assertEqual(refused.exception.exit_code, 2)
         self.assertFalse((self.home / "grants").exists())
 
     def test_no_terminal_gives_the_deploy_line_with_its_scope(self):

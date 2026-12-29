@@ -180,7 +180,7 @@ class GrantRefusedError(GateClosedError):
     def __init__(self, why):
         said = MESSAGE_FOR[why] + (ALLOW_AGAIN % shlex.quote(printable(str(GrantStore.disallowed_path())))
                                    if why == WHY_DIRECT_FLASHING_DISALLOWED else "")
-        super().__init__("%s", said, code=EXIT_COULD_NOT_RUN if why in COULD_NOT_RUN_WHYS else EXIT_PROBLEMS, reason=CODE_FOR_WHY[why])
+        super().__init__("%s", said, exit_code=EXIT_COULD_NOT_RUN if why in COULD_NOT_RUN_WHYS else EXIT_PROBLEMS, code=CODE_FOR_WHY[why])
         self.why = why
 
 
@@ -262,7 +262,7 @@ class StandingConsentStrategy(ConsentStrategy):
     def require_ready(self):
         if self.grant.why_not_valid(self.now()):
             raise GateClosedError("the deploy grant ended before the erase. not flashed. The person runs %s again",
-                                  DEPLOY_GRANT_COMMAND, reason=board_codes.GRANT_ENDED)
+                                  DEPLOY_GRANT_COMMAND, code=board_codes.GRANT_ENDED)
 
     def ask(self, question):
         self.require_ready()

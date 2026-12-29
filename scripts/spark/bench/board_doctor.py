@@ -19,11 +19,13 @@ the project can change in their own layers): esptool needs download mode, mpremo
 from collections import namedtuple
 
 from spark.records import board_records
+from spark.records import records_codes
 from spark.records import tool_finder
 from spark.bench.board_console import KIND_BUSY, KIND_READ, LEAVE_CONSOLE, shows_boot
 from spark.bench.board_look import LookStopError, listed_devices, node_name
 from spark.bench.download_mode import DOWNLOAD_MODE
-from platform_base.core.text_guards import ValueMessageError, flat_line
+from platform_base.core.errors import CodedMessageError
+from platform_base.core.text_guards import flat_line
 
 #: The next steps, one code each. The sources are in MESSAGE_FOR's comments.
 NEXT_PLUG_IN, NEXT_CLOSE_OTHER, NEXT_PRESS_RESET = "plug_in", "close_other", "press_reset"
@@ -62,7 +64,7 @@ CheckResult = namedtuple("CheckResult", "name passed fact next_step")
 DoctorProbeResult = namedtuple("DoctorProbeResult", "checks tool_said next_step if_not_helped")
 
 
-class UnknownStepError(ValueMessageError, ValueError):
+class UnknownStepError(CodedMessageError, ValueError):
     """Error: a tools list names a `silent_step` that is none of STEP_CODES, each value on one line (P1320)."""
 
 
@@ -72,7 +74,7 @@ def silent_step_of(tool):
     step = tool.entry.get("silent_step")
     if step is not None and step not in STEP_CODES:
         raise UnknownStepError("the tools list gives %s the silent_step %r, and it must be one of %s",
-                               tool.name, step, ", ".join(STEP_CODES))
+                               tool.name, step, ", ".join(STEP_CODES), code=records_codes.TOOL_ENTRY_BROKEN)
     return step
 
 

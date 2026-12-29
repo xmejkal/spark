@@ -12,8 +12,10 @@ import shlex
 import subprocess
 from pathlib import Path
 
+from platform_base.core.errors import CodedMessageError
 from platform_base.core.outside import ProgramRunner
 from spark.records import board_records
+from spark.build import build_codes
 from spark.build.stages import (CONVERTER_LACKS_PART_ENDING, CONVERTER_MISSING_ENDING, NO_DIAGRAM_ENDING, SIMULATION,
                                 TIMED_OUT_ENDING)
 from spark.firmware import sim_project
@@ -76,7 +78,7 @@ def timed_out_sentence(late):
     last = " | ".join(said.strip()[-LAST_WORDS_CAP:].splitlines()[-3:])
     return "`%s` did not finish in %ss%s" % (" ".join(cmd), late.timeout, "; its last words: " + last if last else "")
 
-class TimedOutError(Exception):
+class TimedOutError(CodedMessageError):
     """Error: a tool the build ran did not finish in its limit (P664), with the sentence `timed_out_sentence` made of it,
     so the build names the late stage and keeps the stages before it, and no module above this one names `subprocess`."""
 
@@ -94,7 +96,7 @@ class LimitedRun:
         try:
             return (self._runner or subprocess.run)(command, **named)
         except subprocess.TimeoutExpired as late:
-            raise TimedOutError(timed_out_sentence(late)) from late
+            raise TimedOutError("%s", timed_out_sentence(late), code=build_codes.STAGE_TIMED_OUT) from late
 
 
 #: The smallest board that should build anywhere: what the preflight asks of a toolchain that
@@ -161,7 +163,7 @@ class TscircuitEngine:
             result = LimitedRun(self._runner)([str(self.toolchain), "build", "board.tsx"], cwd=str(probe),
                                               capture_output=True, text=True, timeout=PROBE_TIMEOUT_S)
         except TimedOutError as late:  # said apart from the build's own run, which has the same command
-            raise TimedOutError("the probe on a trivial board: %s" % late) from late
+            raise TimedOutError("the probe on a trivial board: %s", late, code=build_codes.STAGE_TIMED_OUT) from late
         return (probe / "dist" / "board" / "circuit.json").is_file(), result.stderr.strip()[-400:]
 
 

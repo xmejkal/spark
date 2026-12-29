@@ -111,7 +111,7 @@ class RecordShapeSource(ShapeSource):
 
     @staticmethod
     def _disagrees(field, said):
-        return NotDrawnError(footprint_emitter.DISAGREES_MESSAGE % said, drawing.HEADER_DISAGREES, field)
+        return NotDrawnError(footprint_emitter.DISAGREES_MESSAGE, said, code=drawing.HEADER_DISAGREES, subject=field)
 
     def _refuse_odd_header(self, physical):
         """What `footprint_emitter.pads` would place wrongly or place twice: more than two rows, a row count that disagrees with
@@ -146,8 +146,8 @@ class RecordShapeSource(ShapeSource):
         """The PartShape of this board's record, or NotDrawnError with a code and a subject."""
         missing = footprint_emitter.geometry_missing(board)
         if missing:
-            raise NotDrawnError("the board file lacks %s" % ", ".join(footprint_emitter.geometry_gaps(board)),
-                           drawing.NO_HEADER_FACT, missing[0][0])
+            raise NotDrawnError("the board file lacks %s", ", ".join(footprint_emitter.geometry_gaps(board)),
+                           code=drawing.NO_HEADER_FACT, subject=missing[0][0])
         physical = board["physical"]
         wrong = footprint_emitter.kind_problem(physical)
         if wrong:
@@ -162,7 +162,7 @@ class RecordShapeSource(ShapeSource):
         pins = {}
         for label, x, y in placed:
             if label in pins:
-                raise NotDrawnError("two pads of the board file are called %s" % label, drawing.DUPLICATE_PAD_LABEL, label)
+                raise NotDrawnError("two pads of the board file are called %s", label, code=drawing.DUPLICATE_PAD_LABEL, subject=label)
             pins[label] = (round(x + width / 2, 4), round(height / 2 - y, 4))
         if len(set(pins.values())) != len(pins):
             along = len({x for _, x, _ in placed}) == len({pins[label][0] for label in pins})  # one row's pads meet: the pitch
@@ -170,13 +170,13 @@ class RecordShapeSource(ShapeSource):
         doubtful = physical["header"].get("doubtful_pads")
         if not isinstance(doubtful, list):
             raise NotDrawnError("the board file does not say which pads are doubtful: physical.header.doubtful_pads "
-                                "(write [] when none is doubtful, after checking)", drawing.NO_DOUBTFUL_PAD_FACT)
+                                "(write [] when none is doubtful, after checking)", code=drawing.NO_DOUBTFUL_PAD_FACT)
         # GND is the first ground pad of power_pads that is not doubtful: every ground pad the record names is one net (P955).
         grounds = [name for name, pad in (board.get("power_pads") or {}).items()
                    if isinstance(pad, dict) and pad.get("rail") == "ground" and name not in doubtful]
         if not grounds or any(name not in pins for name in grounds):
-            raise NotDrawnError("no ground pad is left once the doubtful ones are out, or a ground pad is no pad of the header: %s"
-                                % (", ".join(grounds) or "none"), drawing.GROUND_NOT_ONE, ", ".join(grounds) or None)
+            raise NotDrawnError("no ground pad is left once the doubtful ones are out, or a ground pad is no pad of the header: %s",
+                                ", ".join(grounds) or "none", code=drawing.GROUND_NOT_ONE, subject=", ".join(grounds) or None)
         return PartShape((width, height), pins, grounds[0], self._with_row_side(self._groups(len(pins), doubtful), physical))
 
     def _with_row_side(self, groups, physical):
@@ -289,7 +289,7 @@ class ModuleShapeSource(ShapeSource):
 
     @staticmethod
     def _disagrees(field, said):
-        return NotDrawnError(footprint_emitter.DISAGREES_MESSAGE % said, drawing.HEADER_DISAGREES, field)
+        return NotDrawnError(footprint_emitter.DISAGREES_MESSAGE, said, code=drawing.HEADER_DISAGREES, subject=field)
 
     @staticmethod
     def printed_labels(record):
@@ -318,14 +318,14 @@ class ModuleShapeSource(ShapeSource):
             return None
         missing = next((field for field in self.NEEDED if self._field(record, field) is None), None)
         if missing:
-            raise NotDrawnError("the part record lacks %s" % missing, drawing.NO_HEADER_FACT, missing)
+            raise NotDrawnError("the part record lacks %s", missing, code=drawing.NO_HEADER_FACT, subject=missing)
         if None in record["pin_order"]:  # a pad with nothing on it has no label to draw: P947 may name one
-            raise NotDrawnError("the part record's pin_order holds a pad with no pin", drawing.NO_HEADER_FACT, "pin_order")
+            raise NotDrawnError("the part record's pin_order holds a pad with no pin", code=drawing.NO_HEADER_FACT, subject="pin_order")
         header, size = record["physical"]["header"], (record["body_mm"]["width"], record["body_mm"]["height"])
         labels = list(self.printed_labels(record).values())
         if len(set(labels)) != len(labels):
             label = next(label for label in labels if labels.count(label) > 1)
-            raise NotDrawnError("two pads of the part record are called %s" % label, drawing.DUPLICATE_PAD_LABEL, label)
+            raise NotDrawnError("two pads of the part record are called %s", label, code=drawing.DUPLICATE_PAD_LABEL, subject=label)
         self._refuse_odd(record, header, labels)
         pins = {}
         for label, x, y in self.placer.place(header, size, labels):
@@ -375,7 +375,7 @@ def find_source(board, sources=SHAPE_SOURCES):
     for source in sources:
         if source.describe_part(board) is not None:
             return source
-    raise NotDrawnError("nothing says how to draw the board %s" % board.get("id"), drawing.NO_DRAWING_FACT, board.get("id"))
+    raise NotDrawnError("nothing says how to draw the board %s", board.get("id"), code=drawing.NO_DRAWING_FACT, subject=board.get("id"))
 
 
 def frame_turn(board):

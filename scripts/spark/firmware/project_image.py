@@ -9,7 +9,8 @@ import functools
 import hashlib
 
 from platform_base.core import outcomes
-from platform_base.core.text_guards import ValueMessageError, flat_line
+from platform_base.core.errors import CodedMessageError
+from platform_base.core.text_guards import flat_line
 from spark.records import folder_walk
 from spark.firmware import firmware_codes, image_builder, scenario_steps, sim_project
 
@@ -22,14 +23,9 @@ NO_SIMULATION_HINT = "or, with no simulation, the board is the test: run look.py
 
 
 # --- MVP ---
-class DeployError(ValueMessageError):
-    """Error: why the image cannot go on the board yet, a template and its values, each value on one line (P1320). `reason`
-    is the code that names the cause, firmware_codes' here and board_codes' in the bench, a required keyword, so no raise
-    site goes without one (P433). A sentence of a masked code names the project absolute, so Privacy masks it."""
-
-    def __init__(self, template, *values, reason):
-        super().__init__(template, *values)
-        self.reason = reason
+class DeployError(CodedMessageError):
+    """Error: why the image cannot go on the board yet, a template and its values, each value on one line (P1320). `code`
+    names the cause, firmware_codes' here and board_codes' in the bench (P433). A sentence of a masked code names the project absolute, so Privacy masks it."""
 # --- end MVP ---
 
 
@@ -47,20 +43,20 @@ class ProjectImage:
         if toml.is_file():
             named = sim_project.firmware_in(toml)
             if named.state == outcomes.NOT_CHECKED:
-                raise DeployError("sim/wokwi.toml %s%s", named.why, named.fix(), reason=firmware_codes.FIRMWARE_LINE_BAD)
+                raise DeployError("sim/wokwi.toml %s%s", named.why, named.fix(), code=firmware_codes.FIRMWARE_LINE_BAD)
             self.path = toml.parent / (named.name or sim_project.DEFAULT_IMAGE)
             outside = sim_project.why_outside_sim(toml.parent, self.path, absolute=True)  # P1320: masked as <project>
             if outside:
-                raise DeployError("%s", outside, reason=firmware_codes.FIRMWARE_LINE_BAD)
+                raise DeployError("%s", outside, code=firmware_codes.FIRMWARE_LINE_BAD)
         elif default_without_toml:
             self.path = toml.parent / sim_project.DEFAULT_IMAGE
         else:
             raise DeployError("no sim/wokwi.toml in %s: build with /spark:build --keep . first", project.absolute(),
-                              reason=firmware_codes.NO_SIM_TOML)
+                              code=firmware_codes.NO_SIM_TOML)
         if not self.path.is_file():
             raise DeployError("no %s yet: run a scenario first (run_scenario.py), which writes the image and tests it, or, with no "
                               "simulation, the board is the test: build it with this line:\n  %s\nthen run look.py --no-simulation",
-                              self.path, image_builder.build_command(project, self.path), reason=firmware_codes.NO_IMAGE)
+                              self.path, image_builder.build_command(project, self.path), code=firmware_codes.NO_IMAGE)
         self.project = project
         #: run_scenario.py writes every log here, in whichever sub-folder of sim/ the image is
         self.runs = project / "sim" / "runs"
@@ -82,7 +78,7 @@ class ProjectImage:
             try:
                 records.append((log,) + scenario_steps.run_record(log))
             except OSError as cannot:
-                raise DeployError("cannot read %s: %s", log.absolute(), cannot, reason=firmware_codes.LOG_UNREADABLE)
+                raise DeployError("cannot read %s: %s", log.absolute(), cannot, code=firmware_codes.LOG_UNREADABLE)
         return records
 
     def why_untested(self):

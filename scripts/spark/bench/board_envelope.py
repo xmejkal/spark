@@ -161,8 +161,8 @@ def asleep_stop(stop, named, project, places):
     """(the sentence, the fix) of a LookStopError that no doctor answered: the asleep fix (`named` the port the person
     named or None), and beside it on a no_port stop only NO_BOARD, because the fix holds the cable check as its last
     step. Else the stop's own sentence."""
-    fix = asleep_fix(project, stop.reason, places, named)
-    no_board = stop.reason == board_codes.NO_PORT and fix.startswith(ASLEEP_KNOWS)
+    fix = asleep_fix(project, stop.code, places, named)
+    no_board = stop.code == board_codes.NO_PORT and fix.startswith(ASLEEP_KNOWS)
     return (board_look.NO_BOARD if no_board else str(stop)), fix
 
 
