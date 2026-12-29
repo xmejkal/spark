@@ -870,7 +870,7 @@ class TheFinalReviewOfP82Test(unittest.TestCase):
                 with self.subTest(url=url, kind=entry["kind"]):
                     step, = tool_finder.plan(["odd"], None, layer({"odd": entry}))
                     self.assertEqual((step["argv"], step["fetch"]), (None, None))
-                    self.assertIn("must be an address that starts with https:// or file://", step["problem"])
+                    self.assertIn("must start with https:// or file://", step["problem"])
 
     def test_a_program_named_by_a_path_from_the_current_folder_is_refused_and_never_started(self):
         """A look for a Python tool starts the Python beside its `exe`, so a project must not name one of its own folder."""

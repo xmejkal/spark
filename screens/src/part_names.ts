@@ -8,7 +8,7 @@ interface Named {
 }
 interface Button {
   setAttribute(name: string, value: string): void;
-  hidden: boolean;
+  hidden: boolean | string;
   onclick: ((ev: never) => unknown) | null; // `never`, so a real HTMLButtonElement fits and a plain object does too (switch_3d.ts)
 }
 export const NAMES = ".caption, .label, .leader"; // a breadboard's captions; a perfboard's label pills and the lines to their parts

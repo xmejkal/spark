@@ -2,7 +2,7 @@
 // `g.trail`, as plain data (no DOM). Shared by drag.test.ts and trail_mover.test.ts.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Pad } from "../src/drag";
+import type { Pad } from "../src/faces";
 import { sceneOf } from "../src/scene";
 
 export const scene = sceneOf(JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light.perfboard.scene.json"), "utf8")));

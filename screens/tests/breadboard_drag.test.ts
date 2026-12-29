@@ -5,7 +5,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { AppDrawer } from "../src/app_draw";
 import { BreadboardMover, type Grab } from "../src/breadboard_mover";
-import { type Clock, DragSession, DryRuns, HoleSnap, type Pad } from "../src/drag";
+import { boardAnswer, OPERATION } from "../src/board_drag";
+import { type Clock, DragSession, DryRuns, PlaceSnap } from "../src/drag";
+import type { Pad } from "../src/faces";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
 import { breadboardKit, type DragWire, tellDrag } from "../src/drag_view";
 import { atRest, dragShell, enterFor, refuseStrip, restHint } from "../src/screen";
@@ -16,7 +18,7 @@ const scene = sceneOf(read("button-light.scene.json"));
 const every: Pad[] = sceneOf(read("button-light.holes.scene.json")).holes!.map((h) => ({ name: h.name, at: h.at, group: h.group }));
 const answers = { led: read("button-light.move-led-a.answer.json"), end: read("button-light.move-jumper-end.answer.json"), r1: read("button-light.move-r1.answer.json") };
 
-const snap = new HoleSnap(every);
+const snap = new PlaceSnap(every);
 const mover = new BreadboardMover(scene, snap);
 // P1646: the scene gives R1 a `moves_with`, so the mover offers no grab on it. A scene without the key still holds R1's pins: the tests that need the
 // grab Python refuses (resistor_not_editable) build it by hand from that scene, as an older scene or a host that hands one over would.
@@ -27,9 +29,9 @@ const at = (hole: string) => snap.get(hole)!.at;
 const pin = (part: string, name: string) => mover.all().find((g) => g.kind === "pin" && g.part === part && g.pin === name)!;
 const end = (hole: string) => mover.all().find((g) => g.kind === "end" && g.hole === hole)!;
 
-describe("HoleSnap on a breadboard", () => {
+describe("PlaceSnap on a breadboard", () => {
   test("P1708: a mover built before the holes arrive has no grab, and every grab once the snap knows the holes", () => {
-    const late = new HoleSnap([]);
+    const late = new PlaceSnap([]);
     const waiting = new BreadboardMover(scene, late);
     expect(waiting.all()).toEqual([]);
     late.set(every);
@@ -59,7 +61,7 @@ describe("HoleSnap on a breadboard", () => {
   });
   test("a hit lands on the nearest hole within the mouse's reach when that is more than half a pitch (6.8 px is under 12 px)", () => {
     const [x, y] = at("20t.e");
-    const own = new HoleSnap(every);
+    const own = new PlaceSnap(every);
     expect(own.nearest(x, y + 6)).toBeNull(); // 6 units into the trench is more than half the 9.6 pitch
     own.reach = 8.5;
     expect(own.nearest(x, y + 6)?.name).toBe("20t.e");
@@ -147,7 +149,7 @@ class Clock0 implements Clock {
   }
 }
 const settle = () => new Promise((r) => setTimeout(r, 0));
-const LABELS = { grab: "Drag a pin or a jumper's end to a hole.", enter: "Enter to move the picked part.", checking: "Hole {pad}, checking", failed: "Could not check this hole.", holding: "Holding {part} by pin {pin}. Over {hole}: checking. Arrows." };
+const LABELS = { grab: "Drag a pin or a jumper's end to a hole.", enter: "Enter to move the picked part.", checking: "Hole {place}, checking", failed: "Could not check this hole.", holding: "Holding {part} by pin {pin}. Over {hole}: checking. Arrows." };
 
 function setup(grabs: BreadboardMover = mover) {
   const runner = new Runner();
@@ -155,9 +157,10 @@ function setup(grabs: BreadboardMover = mover) {
   const shown: unknown[] = [];
   const told: string[] = [];
   const session = new DragSession<Grab>({
+    read: boardAnswer,
     mover: grabs,
     snap,
-    runs: new DryRuns(runner, clock, 150),
+    runs: new DryRuns(runner, OPERATION, clock, 150),
     base: () => ({ project: "p", surface: "breadboard" }),
     labels: LABELS,
     radius: 12,
@@ -240,7 +243,8 @@ describe("a drag on a breadboard", () => {
   test("a run that could not run tells Claude nothing: the shell's failed label is the App's sentence, never Claude's", async () => {
     const told: string[] = [];
     const session = new DragSession<Grab>({
-      mover, snap, runs: new DryRuns({ available: () => true, onChanged: () => {}, run: async () => ({ ok: false, refused: true, finding: null }) }, new Clock0(), 150),
+    read: boardAnswer,
+      mover, snap, runs: new DryRuns({ available: () => true, onChanged: () => {}, run: async () => ({ ok: false, refused: true, finding: null }) }, OPERATION, new Clock0(), 150),
       base: () => ({}), labels: LABELS, radius: 12, preview: () => {}, told: (w) => told.push(w), render: () => {},
     });
     session.down(...at("39b.f"));
@@ -392,13 +396,13 @@ describe("the shell's words of the breadboard drag", () => {
       holeEnterLabel: "Enter.",
       holeLastLabel: "Go to the last step to move a part.",
       holeAgainLabel: "A new move replaces the one shown.",
-      holeCheckingLabel: "Hole {pad}, checking",
+      holeCheckingLabel: "Hole {place}, checking",
       holeFailedLabel: "No.",
       holeHoldingLabel: "Holding {part}.",
     },
   } as unknown as HTMLElement;
   test("a breadboard reads its own `hole` labels, and a shown move adds that a new one replaces it", () => {
-    expect(dragShell(sheet, true, false)).toEqual({ grab: "Drag a pin.", enter: "Enter.", back: "Go to the last step to move a part.", checking: "Hole {pad}, checking", failed: "No.", holding: "Holding {part}." });
+    expect(dragShell(sheet, true, false)).toEqual({ grab: "Drag a pin.", enter: "Enter.", back: "Go to the last step to move a part.", checking: "Hole {place}, checking", failed: "No.", holding: "Holding {part}." });
     expect(dragShell(sheet, true, true).grab).toBe("Drag a pin. A new move replaces the one shown.");
   });
   test("the hint at rest is the grab label and the enter label, as the PO approved it", () => {

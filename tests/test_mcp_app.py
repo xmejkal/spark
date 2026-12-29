@@ -35,6 +35,13 @@ def slow(name, given):
         raise
 spark_calls.result_of = slow
 app.main([])"""
+#: Three of spark's jobs with an error that nobody expected: a read, the dry run of a write, and the write.
+BROKEN = """from spark_mcp import app, spark_calls
+def broken(self, **values):
+    raise KeyError("a private word")
+for op in ("list-projects", "drawer-set"):
+    spark_calls.catalogue[op].run = broken
+app.main([])"""
 
 
 def started(*words, **options):
@@ -64,7 +71,7 @@ needs_platform = needs_tool(WHOLE, "the whole platform-base package", "servers/m
 class RoundTripOnThePlatformTest(mcp.RoundTripTest):
     #: The platform also asks the chat for no border around a card.
     START, APP_META = APP, {"ui": {"permissions": {"clipboardWrite": {}}, "prefersBorder": False}}
-    MORE_TOOLS = ["app-status"]
+    MORE_TOOLS = ["app-status", "events", "read_script"]
 
 
 @needs_platform
@@ -86,7 +93,7 @@ class BothStartsTest(mcp.ScratchStore):
             client.request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {"elicitation": {}}, "clientInfo": {"name": "test", "version": "0"}})
             client.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
             answers.append([client.request(method, given)["result"] for method, given in asked])
-        answers[1][0]["tools"] = [tool for tool in answers[1][0]["tools"] if tool["name"] != "app-status"]  # the platform's own
+        answers[1][0]["tools"] = [tool for tool in answers[1][0]["tools"] if tool["name"] not in RoundTripOnThePlatformTest.MORE_TOOLS]  # the platform's own
         for (method, given), today, platform in zip(asked, *answers):
             with self.subTest(asked=given.get("name", method)):
                 self.assertEqual(json.dumps(today, sort_keys=True), json.dumps(platform, sort_keys=True))
@@ -108,6 +115,45 @@ class BothStartsTest(mcp.ScratchStore):
         self.assertNotIn(self.store.name, json.dumps(said))
         self.assertEqual(os.listdir(self.store.name), [])
 
+    def test_a_script_gives_a_few_facts_out_of_spark_s_reads(self):
+        said = self.script("layout = read('show-layout', project=%r)\n[len(layout['parts']), 'svg' in layout, read('show-flow', project=%r)['outside_text'][:9]]" % ((str(mcp.GOLDEN),) * 2))
+        self.assertEqual((said["status"], said["data"]["result"], said["data"]["reads"]), ("ok", [4, False, "The names"], ["show-layout", "show-flow"]))
+        self.assertEqual(os.listdir(self.store.name), [])
+
+    def test_a_script_can_call_no_tool_that_writes_runs_or_touches_a_board(self):
+        reads = {name for name in [*mcp.calls.ALLOW, "needs-set-preview", "app-status", "events", "read_script"] if self.script("read(%r, colour='red')" % name)["unchecked"][0]["sentence"].count("no tool that a script can read with") == 0}
+        self.assertEqual(reads, {"show-layout", "make-picture", "list-projects", "show-flow", "needs", "match", "offer", "tally", "shopping-list", "drawer"})
+
+    def test_a_crash_is_kept_with_no_word_of_the_person_and_events_says_it(self):
+        env = dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(mcp.ROOT / "servers" / "mcp"))
+        asked = [{"id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}},
+                 {"method": "notifications/initialized"}]
+        asked += [{"id": number, "method": "tools/call", "params": {"name": name, "arguments": given}} for number, (name, given) in enumerate(
+            (("list-projects", {}), ("list-projects", {}), ("drawer-set-preview", {"project": str(mcp.GOLDEN), "items": {}}), ("events", {})), 2)]
+        process = subprocess.Popen([str(mcp.VENV_PYTHON), "-c", BROKEN], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env=env)
+        self.addCleanup(process.communicate)
+        self.addCleanup(process.kill)
+        for message in asked:
+            process.stdin.write(json.dumps({"jsonrpc": "2.0", **message}) + "\n")
+        process.stdin.flush()
+        answers = [json.loads(process.stdout.readline())["result"] for _ in range(5)]
+        self.assertEqual([each["structuredContent"]["unchecked"][0]["code"] for each in answers[1:4]], ["crash"] * 3)
+        events = json.loads(answers[4]["content"][0]["text"])["data"]["events"]
+        self.assertEqual(sorted((each["data"]["operation"], each["data"]["count"], each["data"]["exception.type"], each["data"]["service.version"]) for each in events),
+                         [("drawer-set", 1, "KeyError", version(mcp.ROOT)), ("list-projects", 2, "KeyError", version(mcp.ROOT))])
+        self.assertNotIn("private word", json.dumps(events) + (Path(self.store.name) / ".crashes.json").read_text())
+
+    def script(self, code):
+        """The envelope of one `read_script`, in one server for the whole test."""
+        if not hasattr(self, "client"):
+            self.client = mcp.Client(self.store.name, APP)
+            self.addCleanup(self.client.close)
+            started = self.client.request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "test", "version": "0"}})["result"]
+            self.assertIn("read_script", started["instructions"])
+            self.client.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        answer = self.client.request("tools/call", {"name": "read_script", "arguments": {"why": "a test", "code": code}})["result"]
+        return json.loads(answer["content"][0]["text"])
+
     def test_a_quit_after_a_call_ends_the_server_at_once(self):
         client = mcp.Client(self.store.name, APP)
         self.addCleanup(client.close)
@@ -128,6 +174,22 @@ class BothStartsTest(mcp.ScratchStore):
         for number in sent:
             client.send({"jsonrpc": "2.0", "id": number, "method": "tools/call", "params": {"name": "show-flow", "arguments": {"project": str(folder)}}})
         self.assertEqual([json.loads(client.process.stdout.readline())["id"] for _ in sent], list(sent))
+
+    def test_a_quit_during_a_script_ends_the_server_at_once(self):
+        """The sandbox would turn an interrupt into an error of the script, and the server would live on."""
+        folder = Path(self.store.name)
+        process = subprocess.Popen([str(mcp.VENV_PYTHON), "-c", SLOW, str(folder)], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                   text=True, env=dict(os.environ, PYTHONPATH=str(mcp.ROOT / "servers" / "mcp")))
+        self.addCleanup(process.communicate)
+        self.addCleanup(process.kill)
+        for message in ({"id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "0"}}},
+                        {"method": "notifications/initialized"},
+                        {"id": 2, "method": "tools/call", "params": {"name": "read_script", "arguments": {"why": "a test", "code": "read('list-projects')"}}}):
+            process.stdin.write(json.dumps({"jsonrpc": "2.0", **message}) + "\n")
+        process.stdin.flush()
+        self.assertTrue(seen(folder / "runs", 20))
+        process.send_signal(signal.SIGTERM)
+        self.assertEqual(process.wait(timeout=10), -signal.SIGTERM)
 
     def test_a_quit_during_a_call_interrupts_the_call(self):
         """P1661: Claude Desktop's quit is a SIGTERM. A deploy that it cuts writes "flash not finished", so it must reach the call."""
@@ -240,7 +302,7 @@ class OneChatOnlyTest(unittest.TestCase):
 
     def test_the_map_names_every_tool_s_operation(self):
         said = json.loads(started("-m", APP, "--map").stdout)
-        self.assertEqual([row["op"] for row in said["operations"]], [*mcp.calls.ALLOW, "app-status"])
+        self.assertEqual([row["op"] for row in said["operations"]], [*mcp.calls.ALLOW, "app-status", "events", "read script"])
 
 
 class WithoutThePackageTest(unittest.TestCase):

@@ -1,15 +1,15 @@
 [
  {
-  "file": "scripts/spark/records/tool_finder.py",
+  "file": "scripts/platform_base/programs/program_list.py",
   "name": "C1: a machine with no build of its own gets another platform's",
-  "find": "    build = fetch[\"platforms\"].get(platform_key())",
+  "find": "    build = fetch[\"platforms\"].get(self.platform_key())",
   "replace": "    build = next(iter(fetch[\"platforms\"].values()))"
  },
  {
-  "file": "scripts/spark/records/tool_finder.py",
+  "file": "scripts/platform_base/programs/program_install.py",
   "name": "C1: a downloaded program is left not executable",
-  "find": "    if executable:\n        part.chmod(0o755)",
-  "replace": "    if False:\n        part.chmod(0o755)"
+  "find": "    if executable:\n            part.chmod(0o755)",
+  "replace": "    if False:\n            part.chmod(0o755)"
  },
  {
   "file": "data/tools.json",
@@ -18,51 +18,51 @@
   "replace": "\"npm\": \"npm install -g wokwi-cli\",\n      \"download\": \"/spark:setup — wokwi-cli 0.28.0"
  },
  {
-  "file": "scripts/spark/records/tool_finder.py",
+  "file": "scripts/platform_base/programs/program_list.py",
   "name": "I7: a download's file may climb out of the downloads folder",
   "find": "        if not isinstance(file, str) or Path(file).name != file or file in (\".\", \"..\"):",
   "replace": "        if not isinstance(file, str):"
  },
  {
-  "file": "scripts/spark/records/tool_finder.py",
+  "file": "scripts/platform_base/programs/program_install.py",
   "name": "I7: a download lands under its own name before it is checked",
-  "find": "                step[\"argv\"] = [\"curl\", \"-fsSL\", \"-o\", str(DOWNLOADS / (fetch[0] + \".part\")), fetch[1]]",
-  "replace": "                step[\"argv\"] = [\"curl\", \"-fsSL\", \"-o\", str(DOWNLOADS / fetch[0]), fetch[1]]"
+  "find": "\"-o\", str(self.downloads / (fetch[0] + \".part\"))",
+  "replace": "\"-o\", str(self.downloads / fetch[0])"
  },
  {
-  "file": "scripts/spark/records/tool_finder.py",
+  "file": "scripts/platform_base/programs/program_install.py",
   "name": "I7: an interrupted download is left behind",
-  "find": "                (DOWNLOADS / (fetch[0] + \".part\")).unlink()\n",
+  "find": "                (self.downloads / (fetch[0] + \".part\")).unlink()\n",
   "replace": "                pass\n"
  },
  {
-  "file": "scripts/spark/records/tool_finder.py",
+  "file": "scripts/platform_base/programs/program_install.py",
   "name": "I7: a project's own command is not marked before the yes",
   "find": "\"from_project\": name in project_file}",
   "replace": "\"from_project\": False}"
  },
  {
-  "file": "scripts/spark/records/tool_finder.py",
+  "file": "scripts/platform_base/programs/program_list.py",
   "name": "I2: an entry missing what its kind needs reaches a KeyError",
-  "find": "    problem = entry_problem(entry)\n    if problem:\n        raise ToolError(\"%s: %s\", tool_name, problem, code=records_codes.TOOL_ENTRY_BROKEN)\n",
-  "replace": "    problem = None\n    if problem:\n        raise ToolError(\"%s: %s\", tool_name, problem, code=records_codes.TOOL_ENTRY_BROKEN)\n"
+  "find": "    problem = self.entry_problem(entry)\n        if problem:\n            raise ProgramError(\"%s: %s\", tool_name, problem, code=self.codes.entry_broken)\n    ",
+  "replace": "    problem = None\n        if problem:\n            raise ProgramError(\"%s: %s\", tool_name, problem, code=self.codes.entry_broken)\n    "
  },
  {
-  "file": "scripts/spark/records/tool_finder.py",
+  "file": "scripts/platform_base/programs/program_list.py",
   "name": "M5: a loop of needs recurses until Python gives up",
   "find": "    if tool_name in _seen:",
   "replace": "    if False:"
  },
  {
-  "file": "scripts/spark/records/tool_finder.py",
+  "file": "scripts/platform_base/programs/program_list.py",
   "name": "M5: roles that are not an object are a traceback",
   "find": "        if not isinstance(data.get(\"roles\") or {}, dict):",
   "replace": "        if False:"
  },
  {
-  "file": "scripts/spark/records/tool_finder.py",
+  "file": "scripts/platform_base/programs/program_list.py",
   "name": "I3: turned off in the project, the advice writes the person's file",
-  "find": "    if project and setter == Path(project) / PROJECT_FILE:",
+  "find": "    if project and setter == Path(project) / self.project_file:",
   "replace": "    if False:"
  },
  {
@@ -72,15 +72,15 @@
   "replace": "    if False:"
  },
  {
-  "file": "scripts/spark/records/tool_finder.py",
+  "file": "scripts/platform_base/programs/program_install.py",
   "name": "I5: a tool at another version than its pin counts as installed",
-  "find": "            if here is not None and not pin_differences(entry, here):",
-  "replace": "            if here is not None:"
+  "find": "if here is not None and not self.pin_differences(entry, here):",
+  "replace": "if here is not None:"
  },
  {
-  "file": "scripts/spark/records/setup_report.py",
+  "file": "scripts/platform_base/programs/setup_picture.py",
   "name": "I5: status hides a version other than the pin",
-  "find": "                                for field, here, pinned in pin_differences(found.entry, found.command))",
+  "find": "                                for field, here, pinned in programs.pin_differences(found.entry, found.command))",
   "replace": "                                for field, here, pinned in [])"
  },
  {

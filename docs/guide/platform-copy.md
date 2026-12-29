@@ -4,7 +4,7 @@
 that code and docs of the platform hold here as they stand. `core` is the contract of every Operation. `checks` is the architecture checker, which
 `tools/measure.py` runs. `flow.py` holds the flow rules that `tools/board.py` calls: an item's age in days, the seven-day mark and the pull. `memory` holds the
 feedback notes and the store's mask of a run's paths, which `scripts/spark/records/spark_store.py` binds to spark's store. `server` is what spark's MCP server shares
-with every app: sign-in, tokens and the way online. The files of `screens/src` that [`tools/platform_copy.json`](../../tools/platform_copy.json) names
+with every app: sign-in, tokens and the way online. `programs` is the list of the outside programs an app depends on: it finds them, checks them and installs them after the person's yes; `scripts/spark/records/tool_finder.py` binds it to spark. The files of `screens/src` that [`tools/platform_copy.json`](../../tools/platform_copy.json) names
 are copies too. The manifest holds the platform commit and each file's sha256. Spark is never pip-installed and a plugin install copies the repository, so they are committed.
 [`tools/platform_copy.py`](../../tools/platform_copy.py) alone writes them. Never edit one here: `tests/test_platform_copy.py` refuses it
 in every story run. Change it in platform-base, then run `python3 tools/platform_copy.py --commit <new commit>`

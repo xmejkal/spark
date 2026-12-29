@@ -1,7 +1,8 @@
 // The Mover of a perfboard trail (P1636): what a person grabs on the back face is a trail, and a drop is its one through-pad. The trails are the
 // picture's own `g.trail[data-ends]` (a jumper is a `g.jumper` and never grabbed), each matched by its step to the scene's join, whose holes
 // are placed by the back face's pads. The words of a trail are its `data-ends`, as Python wrote them.
-import { type HoleSnap, type Mover, type Pt } from "./drag";
+import type { BoardMover } from "./board_drag";
+import type { Place, PlaceSnap, Pt } from "./drag";
 import { type Join } from "./scene";
 
 export interface Trail {
@@ -19,12 +20,12 @@ const segment = (p: Pt, a: Pt, b: Pt): number => {
   return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy));
 };
 
-export class TrailMover implements Mover<Trail> {
+export class TrailMover implements BoardMover<Trail> {
   readonly trails: Trail[];
 
   // `subjects` maps a step to the data-ends of the picture's `g.trail` of that step: a join with no entry is no trail. `shown` says whether a
   // trail's step is on screen now: a trail the step has not drawn yet is not there to grab.
-  constructor(joins: Join[], private snap: HoleSnap, subjects: Map<number, string>, private shown: (step: number) => boolean = () => true) {
+  constructor(joins: Join[], private snap: PlaceSnap, subjects: Map<number, string>, private shown: (step: number) => boolean = () => true) {
     this.trails = joins.flatMap((j) => {
       const subject = subjects.get(j.step);
       const points = j.holes.map((h) => snap.get(h)?.at).filter((p): p is Pt => p !== undefined);
@@ -60,6 +61,9 @@ export class TrailMover implements Mover<Trail> {
   own = (t: Trail): string[] => t.holes;
   start = (t: Trail): string => t.holes[Math.floor(t.holes.length / 2)];
   values = (t: Trail, hole: string): Record<string, unknown> => ({ join: t.ends, through: hole });
+
+  // The back face is one even grid, so a key goes a pitch and not to the nearest pad that way.
+  step = (_t: Trail, from: Place, dx: number, dy: number, n: number): Place => this.snap.step(from, dx, dy, n);
 
   // The faint path: the answer's scene holds the same trail (the same ends) with its holes after the move.
   after(t: Trail, envelope: Record<string, unknown>): Pt[] | null {
