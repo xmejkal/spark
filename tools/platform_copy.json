@@ -2,7 +2,9 @@
   "commit": "20c7147af7ce037fdd341c30c6831bb54f6d4e6c",
   "held": {
     "scripts/platform_base/core/operation_help_table.py": "c12d5406345cd9eefc7673aaf219cdc61f09ea5d",
-    "scripts/platform_base/memory/__init__.py": "c12d5406345cd9eefc7673aaf219cdc61f09ea5d"
+    "scripts/platform_base/memory/__init__.py": "c12d5406345cd9eefc7673aaf219cdc61f09ea5d",
+    "screens/src/drag.ts": "75aa3944c7a18ff4c1785db417f7418a9854e1d2",
+    "screens/src/stage3d.ts": "75aa3944c7a18ff4c1785db417f7418a9854e1d2"
   },
   "folders": {
     "screens/src": "screens/src",
@@ -105,6 +107,8 @@
     "scripts/platform_base/server/__init__.py": "e5ff780051be499cf5a9ca83cfdff53b94a58099b3459a0b69971a9e0a658764",
     "scripts/platform_base/core/outside_text.py": "59b5d678e83a6e46b19e7e4116903be6dcb779cafeddb2ec917b7f7b3fea300f",
     "screens/src/plain_words.ts": "d0f83860f0beb00797a370dadb80913eaad689965e3f76cb40e4d68d139f8da1",
-    "screens/src/changes.ts": "03fd66f4b243859a22fc4822b47ce4e7db94b5f69b9b3937229b8038649433c3"
+    "screens/src/changes.ts": "03fd66f4b243859a22fc4822b47ce4e7db94b5f69b9b3937229b8038649433c3",
+    "screens/src/drag.ts": "b7af325722b7dcc55b0b568945eb359717d5811f4ec77af022604ce798730d8f",
+    "screens/src/stage3d.ts": "9ee913118ce5c275d4e6097e3e2de0d5632a935f6439949fe4405daf8dac411b"
   }
 }

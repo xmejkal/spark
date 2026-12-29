@@ -8,7 +8,7 @@
  {
   "file": "screens/src/drag_view.ts",
   "name": "P1708: a scene with no holes has no kit again, even when the host fetches every hole (breadboard_drag.test, the kit test)",
-  "find": "  if (snap.pads.length === 0 && !w.host.holes) return null;",
-  "replace": "  if (snap.pads.length === 0) return null;"
+  "find": "  if (snap.places.length === 0 && !w.host.holes) return null;",
+  "replace": "  if (snap.places.length === 0) return null;"
  }
 ]

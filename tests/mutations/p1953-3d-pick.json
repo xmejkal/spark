@@ -102,7 +102,7 @@
   "replace": "!onLast ? pick :"
  },
  {
-  "file": "screens/src/viewer_3d.ts",
+  "file": "screens/src/stage3d.ts",
   "name": "P1953: partOf stops at the mesh, not its group (viewer_3d.test: the LED's group gives the LED)",
   "find": "for (let at = object; at; at = at.parent) if (typeof at.userData.part",
   "replace": "for (let at = object; at; at = null as never) if (typeof at.userData.part"

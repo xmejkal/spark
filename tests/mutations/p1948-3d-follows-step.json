@@ -98,8 +98,8 @@
  {
   "file": "screens/src/viewer_3d.ts",
   "name": "P1948 review: a show of the same board size resets the camera (no bun test: needs WebGL; the browser look)",
-  "find": "    if (!same) {",
-  "replace": "    if (true) {"
+  "find": "    if (look) {",
+  "replace": "    if (false as boolean) {"
  },
  {
   "file": "screens/src/viewer_3d.ts",
