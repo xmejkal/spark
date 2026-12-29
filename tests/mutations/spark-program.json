@@ -1,0 +1,32 @@
+[
+ {
+  "file": "servers/mcp/spark_mcp/window.py",
+  "name": "a project whose folder is gone, or that is not listed, opens (test_spark_program test_a_project_that_is_not_listed_or_gone_is_not_opened)",
+  "find": "        if refused:\n",
+  "replace": "        if False:\n"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/window.py",
+  "name": "a changed file is no change (test_spark_program test_the_page_hears_when_a_file_of_the_project_changes)",
+  "find": "        return count, seen\n",
+  "replace": "        return 0, 0\n"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/window.py",
+  "name": "the way back to the list stays on the project (test_spark_program test_it_starts_on_the_list_and_a_picked_project_brings_its_own_tools)",
+  "find": "            self.window.web = None\n",
+  "replace": "            pass\n"
+ },
+ {
+  "file": "scripts/spark/records/child_python.py",
+  "name": "a packed program looks for a Python that it does not have (test_spark_program test_a_packed_program_starts_itself_for_a_child)",
+  "find": "PACKED if packed else ALONE",
+  "replace": "ALONE"
+ },
+ {
+  "file": "servers/desktop/spark_program.py",
+  "name": "the window looks for no program of the person's terminal (test_spark_program test_the_window_finds_the_programs_of_the_person_s_terminal)",
+  "find": "[*theirs, ",
+  "replace": "["
+ }
+]
