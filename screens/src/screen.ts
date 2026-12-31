@@ -14,7 +14,7 @@ import { type ContextSink } from "./context_sink";
 import { writeReadout } from "./pick_line";
 import type { OperationRunner } from "./operation_runner";
 import { inRadiogroup, type Part, pickLine, tellPick, wirePicker } from "./picker";
-import { type Target3d, wirePick3d } from "./pick_3d";
+import { wirePick3d } from "./pick3d";
 import { type ChangeFocus, escapeLooks, wireChangeList } from "./change_list";
 import { drawMarks } from "./preview_marks";
 import { drawVeil } from "./step_veil";
@@ -289,7 +289,7 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   picked();
   control.onclick = () => picker.refresh(); // a face change hides parts from a screen reader
   if (switch3d) {
-    wirePick3d(byId(doc, "canvas3d") as unknown as Target3d, renderer.partAt, picker);
+    wirePick3d(byId(doc, "canvas3d"), renderer.partAt, picker.choose, picker.hover);
     switched = () => {
       picker.refresh(); // a pick made in 3D gets its ring in 2D
       writeReadout(readout, shownLine(), null);

@@ -1,4 +1,4 @@
-// bun screens/build_app.ts [outdir [entry]]: bundle src/app.ts, or an app's own entry, into ONE file, outdir/NAME.html (default
+// bun screens/build_app.ts [outdir [entry [shell]]]: bundle src/app.ts, or an app's own entry, into ONE file, outdir/NAME.html (default
 // platform_base/page/app.html), with the script inline, and write NAME.sources.json beside it: the bun version, the sha256 of each
 // source and of the bundle, and each bundled package, so a check can tell a stale bundle without bun.
 // With an outdir, both files go there (the test that rebuilds into a temp folder).
@@ -24,6 +24,7 @@ const name = settings.name ?? "app";
 const styles = settings.styles ?? ["shells/design.css", "shells/app.css"];
 const out = resolve(process.argv[2] ?? join(here, settings.out ?? "../platform_base/page"));
 const entry = process.argv[3] ? resolve(process.argv[3]) : join(here, "src/app.ts");
+const shellFile = process.argv[4] ? relative(here, resolve(process.argv[4])) : "shells/app.html"; // a page of its own, such as the made-up chat
 const started = process.cwd();
 process.chdir(here); // the bundle names each source by its path from the cwd, so the bytes must not depend on it
 const sha = (path: string): string => createHash("sha256").update(readFileSync(join(here, path))).digest("hex");
@@ -45,7 +46,7 @@ const packages = [...folders].map((folder) => {
 const notices = packages.map((one) => `/*! ${one.name} ${one.version}, ${one.license} License:\n${one.notice.replace(/\*\//g, "* /")}*/\n`);
 // A "</script" inside the code would end the tag.
 const code = (notices.join("") + (await built.outputs[0].text())).replace(/<\/script/gi, "<\\/script");
-const shell = readFileSync(join(here, "shells/app.html"), "utf8");
+const shell = readFileSync(join(here, shellFile), "utf8");
 const css = styles.map((path) => readFileSync(join(here, path), "utf8")).join("");
 mkdirSync(out, { recursive: true });
 // The second layer under what the page draws (P1575): a CSP in the page itself. The host's own default (MCP Apps 2026-01-26) is
@@ -63,7 +64,7 @@ writeFileSync(
     .replace("<!--APP_SCRIPT-->", () => "<script>" + script + "</script>"),
 );
 
-const sources = [...readdirSync(join(here, "src")).sort().map((file) => "src/" + file), "shells/app.html", ...styles, "build_app.ts", "package.json"];
+const sources = [...readdirSync(join(here, "src")).sort().map((file) => "src/" + file), shellFile, ...styles, "build_app.ts", "package.json"];
 if (existsSync(join(here, "bun.lock"))) sources.push("bun.lock");
 // All else that the bundle holds is a source too, such as an app's own entry, its other files and its saved screens, so its check sees a stale bundle.
 // Each is named as if this checkout stood in a folder of the app's repository, so the committed list names no folder of the computer that built it.

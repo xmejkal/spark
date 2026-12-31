@@ -1780,6 +1780,30 @@ class SetupTest(unittest.TestCase):
             self.assertIn("the server runs on spark's public part of it", said.stderr)
             self.assertEqual(list(json.loads("{" + said.stdout + "}")), ["spark"])
 
+    def test_a_package_at_another_version_is_installed_again_and_one_at_its_pin_is_left(self):
+        pins = [line.split("==") for line in (ROOT / "servers" / "mcp" / "requirements.txt").read_text().split() if "==" in line]
+        for held, installs in (({}, 0), ({"mcp": "0.0.1"}, 1)):
+            with self.subTest(held=held), tempfile.TemporaryDirectory() as data:
+                site, tools, python = Path(data) / "site", Path(data) / "tools", Path(data) / "spark" / "venvs" / "mcp" / "bin" / "python"
+                for name, pinned in pins:
+                    info = site / ("%s-%s.dist-info" % (name.replace("-", "_"), pinned))
+                    info.mkdir(parents=True)
+                    (info / "METADATA").write_text("Metadata-Version: 2.1\nName: %s\nVersion: %s\n" % (name, held.get(name, pinned)))
+                for module in ("mcp", "littlefs", "esptool", "mpremote"):
+                    (site / (module + ".py")).write_text("")
+                python.parent.mkdir(parents=True)
+                python.write_text('#!/bin/sh\nPYTHONPATH="%s" exec "%s" -S "$@"\n' % (site, sys.executable))
+                tools.mkdir()
+                (tools / "uv").write_text('#!/bin/sh\necho "$@" >> "%s/asked"\n' % data)
+                for tool in (python, tools / "uv"):
+                    tool.chmod(0o755)
+                said = subprocess.run(["sh", str(ROOT / "servers" / "mcp" / "setup.sh")], capture_output=True, text=True, timeout=60,
+                                      env=dict(os.environ, XDG_DATA_HOME=data, HOME=data, PATH="%s:%s" % (tools, os.environ["PATH"])))
+                self.assertEqual(said.returncode, 0, said.stderr)
+                asked = Path(data) / "asked"
+                lines = asked.read_text().splitlines() if asked.is_file() else []
+                self.assertEqual(sum("requirements.txt" in line for line in lines), installs, lines)
+
 
 #: A run of the venv's Python: the server's SIGTERM handler, then a SIGTERM to itself, with a call running or not (argv[1]).
 QUIT_PROBE = """import os, signal, sys, time
