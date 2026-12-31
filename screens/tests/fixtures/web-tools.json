@@ -1607,6 +1607,11 @@
       ],
       "description": "a JSON file a screen hands in: picture_png_base64, marks and state; - reads stdin",
       "metavar": "FILE"
+     },
+     "log": {
+      "type": "string",
+      "description": "the lines of `problem-log`, as the person saw them",
+      "metavar": "TEXT"
      }
     },
     "additionalProperties": false,
