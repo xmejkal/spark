@@ -125,6 +125,7 @@ class BreadboardJsonScene:
             data["surface"]["relief"] = self._relief(scene.marks) if box else None
             data["svg"] = self.picture.text(scene) if scene else None
             data["undrawn"] = scene.undrawn_words() if scene else None  # P1717: the line under the picture; the sentence is Python's
+            data["picture_note"] = scene.note_words() if scene else None  # P2037: the note painted under the picture, for the 3D view's caption
             data["body_notes"] = part_bodies.body_notes(data["parts"]) if scene else None  # P2037: the 3D caption's flat parts
             data["flat_note"] = part_bodies.FLAT_NOTE if scene else None  # P2037: and its words for a model that is not shown
         return data

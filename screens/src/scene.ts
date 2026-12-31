@@ -129,6 +129,7 @@ export interface Scene {
   view_box: [number, number, number, number] | null;
   svg: string | null;
   undrawn: string | null; // P1717: with the picture, Python's one sentence for the jumpers not drawn, or null
+  picture_note: string | null; // P2037: with the picture, the note painted under a breadboard in one sentence, for the 3D view, whose table is plain
   body_notes: BodyNote[] | null; // P2037: with the picture, the flat parts' words; null on a perfboard or with no picture
   flat_note: string | null; // P2037: with the picture, the words for a part whose model this screen does not show, with `{parts}` once; null on a perfboard or with no picture
   fingerprint: string | null; // show-layout's sha256 of what the scene is drawn from (P1579); null in an edit-layout's scene
@@ -222,6 +223,8 @@ export function readScene(value: unknown): Scene {
   if (svg !== null && svg !== undefined && !isStr(svg)) throw new SceneError("The scene's svg is not text.");
   const undrawn = value.undrawn;
   if (undrawn !== null && undrawn !== undefined && !isStr(undrawn)) throw new SceneError("The scene's undrawn is not text.");
+  const pictureNote = value.picture_note;
+  if (pictureNote !== null && pictureNote !== undefined && !isStr(pictureNote)) throw new SceneError("The scene's picture_note is not text.");
   const finished = value.finished_words;
   if (finished !== null && finished !== undefined && !isStr(finished)) throw new SceneError("The scene's finished_words is not text.");
   const fingerprint = value.fingerprint;
@@ -247,6 +250,7 @@ export function readScene(value: unknown): Scene {
     view_box: (viewBox ?? null) as Scene["view_box"],
     svg: (svg ?? null) as string | null,
     undrawn: (undrawn ?? null) as string | null,
+    picture_note: (value.picture_note ?? null) as string | null,
     body_notes: value.body_notes == null ? null : list<BodyNote>("body_notes", value.body_notes, okBodyNote, false),
     flat_note: (value.flat_note ?? null) as string | null,
     fingerprint: (fingerprint ?? null) as string | null,

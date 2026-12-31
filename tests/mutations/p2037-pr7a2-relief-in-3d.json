@@ -20,8 +20,8 @@
  {
   "file": "screens/src/switch_3d.ts",
   "name": "P2037 PR 7a-2: 4 the caption keeps quiet on the sizes nobody verified (switch_3d.test.ts: a board drawn with its relief says the core's words)",
-  "find": "words.flatBoard : board.relief?.words",
-  "replace": "words.flatBoard : undefined"
+  "find": "[board.relief.words, board.note]",
+  "replace": "[board.note]"
  },
  {
   "file": "screens/src/board_relief_3d.ts",
@@ -88,5 +88,23 @@
   "name": "P2037 PR 7a-2: 15 a channel mouth as wide as the body's height passes (test_breadboard_relief: a channel mouth not less than the body's height is refused)",
   "find": "if not size[\"channel_mouth_mm\"] < body[\"height\"]:",
   "replace": "if not size[\"channel_mouth_mm\"] <= body[\"height\"]:"
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P2037 PR 7a-2: 16 the sheet's note is lost in 3D (switch_3d.test.ts: a board drawn with its relief says the core's words)",
+  "find": "[board.relief.words, board.note]",
+  "replace": "[board.relief.words]"
+ },
+ {
+  "file": "screens/src/board_relief_3d.ts",
+  "name": "P2037 PR 7a-2: 17 the table lies at the board's face (viewer_3d.test.ts: the table is plain, round the body and at its foot)",
+  "find": "ground.position.set(table[0] + table[2] / 2, -thickness,",
+  "replace": "ground.position.set(table[0] + table[2] / 2, 0,"
+ },
+ {
+  "file": "scripts/spark/breadboard/breadboard_json_scene.py",
+  "name": "P2037 PR 7a-2: 18 the scene leaves the note out (test_breadboard_kind: the picture's note comes as one sentence)",
+  "find": "scene.note_words() if scene else None",
+  "replace": "None"
  }
 ]

@@ -37,6 +37,7 @@ export interface Board3d {
   parts: Part3d[];
   relief: Relief3d | null; // the body's channel, holes and corners (P2037 PR 7a-2), null for a record with none
   notes: BodyNote[]; // P2037: the core's words for the parts that lie flat, each with `{parts}` (the scene's body_notes)
+  note: string | null; // P2037: the core's sentence of the note that the sheet paints under the board (the scene's picture_note)
   flatNote: string | null; // P2037: the core's words, with `{parts}`, for a part that has a body whose model this screen does not show (the scene's flat_note)
 }
 
@@ -112,7 +113,7 @@ export function board3dOf(scene: Scene): Board3d | null {
     made: !!part.body?.made_by,
   }));
   const { outline: body, relief } = scene.surface;
-  return { size: [w / PX_PER_MM, h / PX_PER_MM], origin: [x, y], thickness: scene.surface.thickness_mm, parts, outline: body && outlineMm(body, x, y), relief: relief && reliefMm(relief, x, y), notes: scene.body_notes ?? [], flatNote: scene.flat_note };
+  return { size: [w / PX_PER_MM, h / PX_PER_MM], origin: [x, y], thickness: scene.surface.thickness_mm, parts, outline: body && outlineMm(body, x, y), relief: relief && reliefMm(relief, x, y), notes: scene.body_notes ?? [], note: scene.picture_note, flatNote: scene.flat_note };
 }
 
 // Half a hole pitch: how far from its pins' box a point still hits a flat part. A reach for a pointer, not a size.

@@ -747,6 +747,12 @@
         "null"
       ]
     },
+    "picture_note": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "body_notes": {
       "type": [
         "array",

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { Box3, BoxGeometry, Color, Group, Mesh, MeshStandardMaterial, type Object3D, PlaneGeometry, Raycaster, SphereGeometry, Vector3 } from "three";
 import { board3dOf, flatPartAt, type Lengths, PX_PER_MM, step3dAt } from "../src/board_3d";
 import { button, led, resistor } from "../src/part_shapes_3d";
+import { tableOf } from "../src/board_relief_3d";
 import { sceneOf } from "../src/scene";
 import { VEIL } from "../src/step_veil";
 import { buildBoard, buildParts, DIM_3D, hitPart, labelOf, layerOf, light, outlined, trimPlate } from "../src/viewer_3d";
@@ -310,13 +311,24 @@ describe("the board's relief (P2037 PR 7a-2)", () => {
     expect([corner(0), corner(2)]).toEqual([1, 0]);
   });
   test("the face shows the plate where the plate has it, with the plate's own material", () => {
-    const [table, face] = built.children as Mesh[];
-    expect(face.material).toBe(table.material);
+    const face = built.children[1] as Mesh;
+    expect(face.material).toBe(built.userData.top);
     const at = face.geometry.getAttribute("position"), uv = face.geometry.getAttribute("uv");
     for (let i = 0; i < at.count; i += 97) {
       expect(uv.getX(i)).toBeCloseTo(at.getX(i) / board.size[0], 5);
       expect(uv.getY(i)).toBeCloseTo(1 - at.getZ(i) / board.size[1], 5);
     }
+  });
+  test("the table is plain, round the body and at its foot, with no picture and no material of the plate's", () => {
+    const table = built.children[0] as Mesh;
+    expect(table.material).not.toBe(built.userData.top);
+    const { min, max } = new Box3().setFromObject(table);
+    const [left, top, wide, deep] = board.outline!;
+    for (const y of [min.y, max.y]) expect(y).toBeCloseTo(-board.thickness!, 5);
+    expect(left - min.x).toBeCloseTo(max.x - (left + wide), 5);
+    expect(top - min.z).toBeCloseTo(max.z - (top + deep), 5);
+    expect(left - min.x).toBeGreaterThan(0);
+    expect(tableOf(plain)).toBeNull();
   });
   test("a clear plane for the wires lies just over the face, the size of the plate, and is not drawn before its picture", () => {
     const over = buildBoard(board, null).children[3] as Mesh;

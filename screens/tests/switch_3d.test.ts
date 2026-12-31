@@ -332,8 +332,11 @@ describe("the caption says what lies flat (P1891)", () => {
       wire(parts, { ...breadboard, surface: { ...breadboard.surface, ...surface } }, null, fake().renderer);
       return parts.caption.textContent;
     };
-    expect(said({})).toBe(`Turn. Assumed: R1. ${relief.words} Wires flat.`);
-    expect(said({ relief: { ...relief, words: null } })).toBe("Turn. Assumed: R1. Wires flat.");
+    const note = breadboard.picture_note!; // the table is plain, so the sheet's note is said here
+    expect(note).toStartWith("The sheet's note: ");
+    expect(said({})).toBe(`Turn. Assumed: R1. ${relief.words} ${note} Wires flat.`);
+    expect(said({ relief: { ...relief, words: null } })).toBe(`Turn. Assumed: R1. ${note} Wires flat.`);
+    expect(said({ relief: null })).toBe("Turn. Assumed: R1. Wires flat."); // the plain slab lies on the plate, which holds the note
     expect(said({ thickness_mm: null })).toBe("Turn. Assumed: R1. Board flat. Wires flat.");
   });
 

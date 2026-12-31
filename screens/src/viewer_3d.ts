@@ -4,7 +4,7 @@
 // checked in Chrome, as viewer.ts's mount is.
 import { BoxGeometry, CanvasTexture, Color, Group, type Intersection, Mesh, MeshStandardMaterial, type Object3D, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, type Texture, Vector3 } from "three";
 import { type Board3d, board3dOf, flatPartAt, type Part3d, type Step3d } from "./board_3d";
-import { type Relief, reliefOf } from "./board_relief_3d";
+import { type Relief, reliefOf, tableOf } from "./board_relief_3d";
 import { arrived, type ModelLoad } from "./model_3d";
 import { shapeOf } from "./part_shapes_3d";
 import type { Scene } from "./scene";
@@ -55,12 +55,15 @@ export interface Renderer3d {
 // The board's meshes: one flat plane, face up, that carries the plate (its own material, the plate set later with none). The group's corner is the scene's view_box corner.
 // P1892: a board with a thickness and an outline (its record's) stands on a slab of them, its top at y 0 under the parts; the plane is then the table, the thickness
 // below, with the margin and what lies off the board. One material and one texture serve both, so step() sets the plate once. P2037 PR 7a-2: with a relief too, the body with its holes and its
-// channel (board_relief_3d.ts) stands in the slab's place, and `userData.relief` is its answer, whose two materials step() sets.
+// channel (board_relief_3d.ts) stands on a plain table in the place of both, and `userData.relief` is its answer, whose two materials step() sets.
 export function buildBoard(board: Board3d, plate: Texture | null): Group {
   const group = new Group();
   const [w, d] = board.size;
   const top = new MeshStandardMaterial({ color: plate ? 0xffffff : SIDES, map: plate, roughness: 0.6 });
   group.userData.top = top;
+  const relief = reliefOf(board, top, SIDES);
+  group.userData.relief = relief;
+  if (relief) return group.add(...relief.meshes);
   // a plane faces +z with its uv up the sheet; turned about x it faces up and its uv runs up the sheet toward -z, as the picture does
   const table = new Mesh(new PlaneGeometry(w, d).rotateX(-Math.PI / 2), top);
   table.position.set(w / 2, 0, d / 2);
@@ -68,9 +71,7 @@ export function buildBoard(board: Board3d, plate: Texture | null): Group {
   group.add(table);
   if (board.thickness !== null && board.outline !== null) {
     table.position.y = -board.thickness;
-    const relief = reliefOf(board, top, SIDES);
-    group.userData.relief = relief;
-    group.add(...(relief?.meshes ?? [slabOf(board.outline, board.thickness, [w, d], top)]));
+    group.add(slabOf(board.outline, board.thickness, [w, d], top));
   }
   return group;
 }
@@ -210,7 +211,7 @@ export class ThreeBoardRenderer implements Renderer3d {
   private readonly canvas: HTMLCanvasElement;
   private board: Group | null = null;
   private board3d: Board3d | null = null; // what the board was built from: partAt's flat parts
-  private size: [number, number] | null = null; // the board's size in mm: a show of the same size keeps the camera
+  private size: [number, number] | null = null; // the framed size in mm: a show of the same size keeps the camera
   private box: number[] = [0, 0, 1, 1]; // the scene's view_box: the plate's size
   private bodyWidth = 0; // the board's body in px, which finds the channel's painted band
   private shaped: string[] = []; // the parts drawn as shapes or as a model, which the plate leaves out
@@ -231,7 +232,7 @@ export class ThreeBoardRenderer implements Renderer3d {
     const board = board3dOf(scene);
     if (!board) throw new Error("The 3D view draws a breadboard only.");
     this.shown++;
-    const [w, d] = board.size;
+    const [left, far, w, d] = tableOf(board) ?? [0, 0, ...board.size]; // what the camera frames
     const same = this.size !== null && this.size[0] === w && this.size[1] === d; // an Undo or a redraw: the person's look stays
     const { controls } = this.stage, camera = controls.object as PerspectiveCamera;
     const look = same ? [camera.position.clone(), controls.target.clone()] : null;
@@ -251,8 +252,8 @@ export class ThreeBoardRenderer implements Renderer3d {
       controls.target.copy(look[1]);
       controls.update();
     } else {
-      controls.target.set(w / 2, 0, d / 2);
-      camera.position.set(w / 2, 0, d / 2).add(this.firstLook(camera, w, d)); // from the front, above: the sheet's way up stays far
+      controls.target.set(left + w / 2, 0, far + d / 2);
+      camera.position.copy(controls.target).add(this.firstLook(camera, w, d)); // from the front, above: the sheet's way up stays far
       controls.update();
       controls.saveState();
     }
@@ -292,7 +293,7 @@ export class ThreeBoardRenderer implements Renderer3d {
       material.visible = true;
       material.needsUpdate = true;
     });
-    relief?.body.color.copy(relief.body.userData.base).lerp(VEIL_COLOUR, veiled ? DIM_3D : 0); // the holes and the channel dim with the face
+    for (const material of relief?.dims ?? []) material.color.copy(material.userData.base).lerp(VEIL_COLOUR, veiled ? DIM_3D : 0); // the holes, the channel and the table dim with the face
     light(board, view.step, view.dim);
     this.canvas.setAttribute("aria-label", labelOf(this.label, view.line));
     this.stage.outline(outlined(board, view.step).flatMap((object) => (object.userData.part as string | undefined) ?? [])); // P1949: the step's own parts; this draws

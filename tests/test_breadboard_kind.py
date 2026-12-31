@@ -9,6 +9,7 @@ with `--svg` the view box and the sheet's own picture.
 
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -235,6 +236,15 @@ class TheBodyTest(unittest.TestCase):
     def test_the_notes_come_with_svg_only_and_name_no_board(self):
         self.assertNotIn("body_notes", self.plain)
         self.assertEqual(self.drawn["body_notes"], [])
+
+    def test_the_picture_s_note_comes_as_one_sentence_with_svg_only(self):
+        self.assertNotIn("picture_note", self.plain)
+        painted = re.findall(r'<text [^>]*class="note"[^>]*>([^<]*)</text>', self.drawn["svg"])
+        self.assertTrue(painted)
+        said = self.drawn["picture_note"]
+        self.assertTrue(said.startswith("The sheet's note: ") and said.endswith("."), said)
+        for line in painted:
+            self.assertIn(line, said)
 
     def test_the_flat_note_is_the_core_s_words_with_the_parts_named_once_and_comes_with_svg_only(self):
         self.assertNotIn("flat_note", self.plain)

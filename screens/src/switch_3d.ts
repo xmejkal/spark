@@ -56,7 +56,8 @@ export function captionOf(board: Board3d, words: CaptionWords, wires: boolean): 
   const unloaded = board.parts.filter((part) => part.made && !part.look).map((part) => part.id); // the core gave a body, this screen has no look: its own notes would lie
   const flat = [...board.notes.map((note) => listed(note.words, named(note.parts.filter((id) => !unloaded.includes(id))))), listed(board.flatNote ?? undefined, named(unloaded))];
   const assumed = board.parts.filter((part) => part.look && part.assumed).map((part) => part.name);
-  return [words.turn, ...flat, listed(words.assumed, assumed), board.thickness === null || board.outline === null ? words.flatBoard : board.relief?.words, wires ? words.flatWires : undefined].filter(Boolean).join(" ");
+  const ofBoard = board.thickness === null || board.outline === null ? [words.flatBoard] : board.relief ? [board.relief.words, board.note] : []; // the table under a real body is plain, so the sheet's note is said here
+  return [words.turn, ...flat, listed(words.assumed, assumed), ...ofBoard, wires ? words.flatWires : undefined].filter(Boolean).join(" ");
 }
 
 const pressed = (b: Button): boolean => b.getAttribute("aria-pressed") === "true";

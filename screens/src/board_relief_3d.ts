@@ -1,12 +1,14 @@
 // The breadboard's real body in 3D (P2037 PR 7a-2): its face with a square well at every hole, the channel between its two halves and its corners, from the
 // scene's `surface.relief`. Every length comes from there; what is this file's own is a look: the channel's edge and a hole's funnel are flat slopes, the channel's at
 // 45 degrees as the drawing's end view shows it, and the shades (a well is darker the deeper it goes). No DOM, no WebGL: bun checks it.
-import { BufferGeometry, Color, Float32BufferAttribute, Mesh, MeshStandardMaterial, PlaneGeometry, Shape, ShapeGeometry, Path, Vector2, Vector3 } from "three";
+import { BufferGeometry, Float32BufferAttribute, Mesh, MeshStandardMaterial, PlaneGeometry, Shape, ShapeGeometry, Path, Vector2, Vector3 } from "three";
 import type { Board3d, Relief3d } from "./board_3d";
 
 type Point = [number, number, number];
 const ARC_STEPS = 8; // the straight runs that draw one round corner
 const SHADE = { face: 1, edge: 0.9, wall: 0.72, floor: 0.6, funnel: 0.5, well: 0.12 }; // how much of the plastic's colour is left at each place
+const ROUND_MM = 5; // how much plain table shows round the body: a look
+const TABLE = 0xf3f2ee; // the table's colour: a look
 const OVER_MM = 0.02; // the wires' plane lies this much over the face, so the two never flicker
 
 // Flat four-cornered faces in one mesh, each with its own shade at its first two and its last two corners.
@@ -91,25 +93,36 @@ function bodyOf(edges: [number, number][][], thickness: number, [left, , width]:
   return quads.geometry();
 }
 
-// The body's meshes: the face with the plate's material `top`, the plastic under it, and over both a clear plane for what lies on the board (the
+// The plain table round the body, [left, top, width, height]: what the camera frames too. Null for a board with no relief, which lies on the plate's picture.
+export function tableOf({ relief, thickness, outline }: Board3d): [number, number, number, number] | null {
+  if (!relief || thickness === null || outline === null) return null;
+  const [left, top, width, height] = outline;
+  return [left - ROUND_MM, top - ROUND_MM, width + 2 * ROUND_MM, height + 2 * ROUND_MM];
+}
+
+// The body's meshes on their plain table: the face with the plate's material `top`, the plastic under it, and over both a clear plane for what lies on the board (the
 // wires and the flat parts), so a painted wire bridges the channel and the holes at the face's height. Null where the scene gives no relief, thickness or outline.
 export interface Relief {
   meshes: Mesh[];
   over: MeshStandardMaterial; // the clear plane's, its picture set at each step
-  body: MeshStandardMaterial; // the plastic's, which dims with the step's veil
+  dims: MeshStandardMaterial[]; // the plastic's and the table's, which dim with the step's veil
 }
 export function reliefOf(board: Board3d, top: MeshStandardMaterial, colour: number): Relief | null {
   const { relief, thickness, outline, size } = board;
-  if (!relief || thickness === null || outline === null) return null;
+  const table = tableOf(board);
+  if (!table || !relief || thickness === null || outline === null) return null;
   const edges = [-1, 1].map((side) => edgeOf(outline, relief, side));
   const body = new MeshStandardMaterial({ color: colour, roughness: 0.7, vertexColors: true });
-  body.userData.base = new Color(colour);
+  const plain = new MeshStandardMaterial({ color: TABLE, roughness: 0.9 });
+  for (const material of [body, plain]) material.userData.base = material.color.clone();
+  const ground = new Mesh(new PlaneGeometry(table[2], table[3]).rotateX(-Math.PI / 2), plain);
+  ground.position.set(table[0] + table[2] / 2, -thickness, table[1] + table[3] / 2);
   const over = new MeshStandardMaterial({ roughness: 0.6, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   over.visible = false; // until its picture is drawn
   const [face, under] = [new Mesh(faceOf(edges, relief, size), top), new Mesh(bodyOf(edges, thickness, outline, relief), body)];
   const wires = new Mesh(new PlaneGeometry(...size).rotateX(-Math.PI / 2), over);
   wires.position.set(size[0] / 2, OVER_MM, size[1] / 2);
   wires.renderOrder = -1; // the first of what is clear: the LED's lens is drawn over it
-  face.receiveShadow = under.receiveShadow = under.castShadow = wires.receiveShadow = true;
-  return { meshes: [face, under, wires], over, body };
+  ground.receiveShadow = face.receiveShadow = under.receiveShadow = under.castShadow = wires.receiveShadow = true;
+  return { meshes: [ground, face, under, wires], over, dims: [body, plain] };
 }
