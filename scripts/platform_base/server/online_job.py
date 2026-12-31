@@ -8,7 +8,7 @@ from platform_base import ports
 from platform_base.server import sign_in
 from platform_base.server.online import OAuthOnline, OnlineService, OnlineStopper, chosen_tunnel, kept_log, not_for_online, tunnel_of
 from platform_base.server.token_commands import TokenMaker, make_path
-from platform_base.server.token_store import PATH_ACCOUNT, WEB_ACCOUNT, KeychainToken
+from platform_base.server.token_store import PATH_ACCOUNT, KeychainToken, web_keeper
 
 
 def keychain_job(arguments, names, out, kept_web_token=True):
@@ -21,11 +21,14 @@ def keychain_job(arguments, names, out, kept_web_token=True):
             sys.exit(maker.make(out))
         left = False
         if kept_web_token:
-            web_token = KeychainToken(names.service, account=WEB_ACCOUNT)  # one that --keep-token kept ends too
-            web_token.delete()
-            left = web_token.read() is not None
+            web_token = web_keeper(names)  # one that --keep-token kept ends too
+            try:
+                web_token.delete()
+                left = web_token.read() is not None
+            except OSError:
+                left = True
             if left:
-                print("The web page's token is still in the macOS Keychain: `security` did not remove it.", file=out)
+                print("The web page's token is still kept: it could not be removed.", file=out)
         sys.exit(maker.revoke(out) or int(left))
     if arguments.make_path:
         sys.exit(make_path(names, KeychainToken(names.service, account=PATH_ACCOUNT), out))

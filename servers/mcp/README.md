@@ -36,7 +36,7 @@ the address of `--web` and where `--online` keeps its state.
 Both starts use the same token, the same secret path and the same state file, so `--online-stop` of one ends a run of the other. `--online-status` says whether a run is on. The platform's OAuth sign-in, its page online, its agent and a run
 with no time limit are refused: a start that another computer reaches has the bearer token alone, one project and an end.
 What differs on the page: an answer comes as an event stream, and it has no `app-status`. A build that runs at a quit still ends its work, but the page hears no answer and
-says so. A wrong setting of the platform, such as `SPARK_TELEMETRY_USE`, stops this start with a sentence. What differs in a chat: a card asks the chat for no border and is named `viewer`, an unknown resource has other words, a `yes_to` that a model sends is ignored, where the other start refuses the call, a quit during a
+says so. A wrong setting of the platform, such as `SPARK_TELEMETRY_USE`, stops this start with a sentence. What differs in a chat: a card asks the chat for no border and is named `viewer`, each answer says when it was made (`platform/at`), an unknown resource has other words, a `yes_to` that a model sends is ignored, where the other start refuses the call, a quit during a
 call ends with code 0, it answers a chat that asks for MCP Events, which spark does not use yet, and it has three tools more, all the platform's:
 
 - `app-status` says which spark runs, whether its checkout knows newer code, and whether its store can be written.
@@ -64,7 +64,7 @@ sh servers/mcp/setup.sh
 ```
 
 It makes the venv `<store>/venvs/mcp` if it is missing (the default store: `XDG_DATA_HOME/spark`, else
-`~/.local/share/spark`; `uv` or `python3.12`), installs `requirements.txt` into it when the venv cannot import one of its packages (`mcp==2.3.0`, and what
+`~/.local/share/spark`; `uv` or `python3.12`), installs `requirements.txt` into it when the venv lacks one of its packages or holds another version (`mcp==2.4.1`, and what
 the bench tools import in the server's process: `littlefs-python` for `flash-image`, `esptool` and `mpremote` for `look` and
 `deploy`, at `data/tools.json`'s versions; P1661). A venv made before P1661 lacks the bench tools, so they answer
 `tool_missing`: run `sh servers/mcp/setup.sh` again. When a platform-base

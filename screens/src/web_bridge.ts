@@ -1,9 +1,9 @@
 // The browser's host (P1687): the server's `--web` serves the built page at `/` and its tools at /mcp, stateless and JSON. The bridge
 // speaks MCP tools/call with one fetch per call (the answer is an event stream, a run's progress notes first), with the token of that start, which arrives in the address's fragment: kept in
 // sessionStorage (a reload keeps it), and the fragment cleared. The page draws its screens from the server's own tool list (`listTools`).
-// It tells Claude nothing: there is no Claude in a browser.
+// It tells Claude nothing, because there is no Claude in a browser. Only a page that is the whole app can ask one (`askClaude`) and say what "this" is (`tellClaude`).
 import { ChangeLine, TOLD_META, type Heard } from "./changes";
-import type { NoReply, ToolCall, ToolResult } from "./mcp_app_bridge";
+import type { NoReply, Picture, ToolCall, ToolResult } from "./mcp_app_bridge";
 import type { ListedTool } from "./tool_screen";
 
 export const TOKEN_KEY = "spark-token";
@@ -78,6 +78,8 @@ export interface WebWin {
   location: { hash: string; search: string; pathname: string };
   document?: { body?: { dataset?: Record<string, string | undefined> } | null };
   history: { replaceState(data: unknown, unused: string, url: string): void };
+  askClaude?(words: string): Promise<boolean>; // a page that is the whole app asks the person's Claude itself (platform_base/in_page/boot.js)
+  tellClaude?(text: string): void; // and lets it know what "this" is, as a chat does
   sessionStorage: Kept;
   localStorage?: Kept;
   navigator?: { serviceWorker?: { register(path: string): Promise<unknown> } };
@@ -96,10 +98,12 @@ export class WebBridge {
   private inputHandler: (args: Record<string, unknown>) => void = () => {};
   onError: (error: Error) => void = () => {};
   onSignedOut: (says: string) => void = () => {};
+  sendMessage?: (words: string) => Promise<boolean>; // only where a page can ask Claude
 
   // `win` is protected so that an app's own bridge, which extends this one, reads its address and its server through it.
   constructor(protected win: WebWin) {
     this.store = win.sessionStorage;
+    if (win.askClaude) this.sendMessage = (words) => win.askClaude!(words);
   }
 
   onToolResult(handler: (result: ToolResult) => void): void {
@@ -235,10 +239,12 @@ export class WebBridge {
     }
   }
 
-  updateContext(_text: string): Promise<boolean> {
-    return Promise.resolve(false);
+  updateContext(text: string, picture?: Picture): Promise<boolean> {
+    if (picture || !this.win.tellClaude) return Promise.resolve(false); // as in a card whose host takes no picture: nothing is sent
+    this.win.tellClaude(text);
+    return Promise.resolve(true);
   }
 
   // A page in its own tab sizes itself.
-  reportSize(): void {}
+  reportSize(): () => void { return () => {}; }
 }
