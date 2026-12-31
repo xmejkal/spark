@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { AppDrawer } from "../src/app_draw";
-import { BoardNotes } from "../src/board_notes";
+import { BoardNotes, notesIn } from "../src/board_notes";
 import { FakeOperationRunner, type RunResult } from "../src/operation_runner";
 import { SceneRevalidator } from "../src/revalidator";
 import { doc, El } from "./fake_dom";
@@ -17,10 +17,10 @@ const REFUSED = { envelope: 1, op: "show-layout", status: "could-not-run", data:
 const SAYS = "Build the project {project} again.";
 
 function box(send?: (text: string) => Promise<boolean>) {
-  const els = { box: new El("section"), list: new El("ul"), ask: new El("button"), told: new El("span") };
+  const els = { box: new El("section"), list: new El("div"), ask: new El("button"), told: new El("span") };
   Object.assign(els.ask.dataset, { says: SAYS, failed: "NOT-SENT", sent: "SENT" });
   const notes = new BoardNotes(doc, els as any, send);
-  const shown = () => ({ box: !(els.box as any).hidden, lines: els.list.children.map((li) => li.textContent), ask: !(els.ask as any).hidden, told: els.told.textContent });
+  const shown = () => ({ box: !(els.box as any).hidden, lines: els.list.children.map((line) => line.textContent), ask: !(els.ask as any).hidden, told: els.told.textContent });
   return { notes, els, shown, press: () => (els.ask as any).onclick() as Promise<void> };
 }
 
@@ -74,6 +74,28 @@ test("with no project from the host yet the press sends nothing and says so", as
   late = "/home/p/lamp"; // the host's tool input came after its result
   await press();
   expect([sent, shown().told]).toEqual([["Build the project lamp again."], "SENT"]);
+});
+
+test("a second press while the first is out sends nothing more, and a press after it does", async () => {
+  const sent: string[] = [];
+  const answers: Array<(took: boolean) => void> = [];
+  const { notes, press } = box((text) => (sent.push(text), new Promise((resolve) => answers.push(resolve))));
+  notes.show(STALE_SHOW, () => "/home/p/lamp");
+  const first = press();
+  await press();
+  expect(sent.length).toBe(1);
+  answers[0](true);
+  await first;
+  void press();
+  expect(sent.length).toBe(2);
+});
+
+test("only a host with Claude gets the notes: a browser's page, whose host lists the tools, and a shell with no place for them get none", () => {
+  const els: Record<string, El> = Object.fromEntries(["notes", "notes-list", "ask-build", "asked"].map((id) => [id, new El(id)]));
+  const page = (found: Record<string, El>) => ({ ...doc, getElementById: (id: string) => found[id] ?? null }) as unknown as Document;
+  expect(notesIn(page(els), {})).toBeInstanceOf(BoardNotes);
+  expect(notesIn(page(els), { listTools: async () => [] })).toBeNull();
+  expect(notesIn(page({}), {})).toBeNull();
 });
 
 test("a send that ends after a newer answer writes nothing under it", async () => {
@@ -137,11 +159,23 @@ test("a re-check that spark refuses hands the refusal on, so the build it offers
   expect(shown).toEqual([[REFUSED, "/p"], [REFUSED, "/p"]]);
 });
 
+test("a board with a finding has no fingerprint, so the re-check draws nothing, but its notes are the answer's: after the build the note goes", async () => {
+  const { d, shown } = drawer();
+  const built = { ...SHOW, status: "problems", data: { ...SHOW.data, fingerprint: undefined } };
+  const drawn: unknown[] = [];
+  const revalidator = new SceneRevalidator(new FakeOperationRunner({ "show-layout": { ok: true, structured: built, text: "" } }), (envelope) => drawn.push(envelope), () => {}, (envelope) => d.still(envelope));
+  revalidator.use({ project: "/p" });
+  revalidator.track(null);
+  await revalidator.revalidate();
+  expect([drawn, shown]).toEqual([[], [[built, "/p"]]]);
+});
+
 test("the App's shell holds the notes under the words (a refusal's words come before its button) and over the board, hidden, with the button's words", () => {
   const html = readFileSync(join(import.meta.dir, "..", "shells", "app.html"), "utf8");
   expect(html).toMatch(/<section id="notes" aria-label="Notes" hidden>/);
   expect(html.indexOf('id="words"')).toBeLessThan(html.indexOf('id="notes"'));
   expect(html.indexOf('id="notes"')).toBeLessThan(html.indexOf('id="sheet"'));
+  expect(html).toMatch(/<div id="notes-list" role="status"><\/div>/);
   expect(html).toMatch(/<button id="ask-build" type="button" data-says="[^"]*\{project\}[^"]*" data-sent="[^"]+" data-failed="[^"]+" hidden>Ask Claude to build the board<\/button>/);
   expect(html).toMatch(/<span id="asked" role="status"><\/span>/);
 });

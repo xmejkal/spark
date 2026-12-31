@@ -355,6 +355,11 @@ export class AppDrawer {
     this.d.afterDraw();
   }
 
+  // A re-check of a board with a finding draws nothing new, but its notes are the newest (P1980): after a build the sheet's note goes.
+  still(envelope: unknown): void {
+    this.d.notes?.show(envelope, () => this.args.project);
+  }
+
   // The words of a revalidation that could not run: shown as any refusal is. The revalidator keeps asking (it dropped the fingerprint itself).
   // Its envelope can offer the build (P1980), which the notes show as a button.
   refusal(words: string, envelope?: unknown): void {

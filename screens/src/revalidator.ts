@@ -32,7 +32,7 @@ export class SceneRevalidator implements Tracker {
   private epoch = 0; // changes with what is on screen, so a run that began before the change draws nothing
   private busy = false;
 
-  constructor(private runner: OperationRunner, private redraw: (envelope: Obj) => void, private refuse: (words: string, envelope?: Obj) => void = () => {}) {}
+  constructor(private runner: OperationRunner, private redraw: (envelope: Obj) => void, private refuse: (words: string, envelope?: Obj) => void = () => {}, private still: (envelope: Obj) => void = () => {}) {}
 
   // The arguments of the call that opened the App (the host's tool-input).
   use(args: Obj): void {
@@ -76,7 +76,7 @@ export class SceneRevalidator implements Tracker {
     if (isCurrent(ran.structured)) return;
     const data = ran.structured.data;
     if (!isObj(data)) return this.stop(findingWords(ran.structured), ran.structured);
-    if (seen === null && typeof data.fingerprint !== "string") return; // still has its finding: nothing new to draw
+    if (seen === null && typeof data.fingerprint !== "string") return this.still(ran.structured); // still has its finding: nothing new to draw
     this.redraw(ran.structured);
   }
 
