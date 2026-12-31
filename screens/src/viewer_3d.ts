@@ -92,15 +92,17 @@ function slabOf([ox, oz, ow, od]: [number, number, number, number], thickness: n
   return slab;
 }
 
-// How far a redrawn board lies from where the last one lay (x and z, mm), so that the person's look moves with it, or null where the framed size changed
-// and the camera frames the board anew (P2037: an edit moves the picture's corner, and the board with it).
+// How far a redrawn board lies from where the last one lay (x and z, mm), so that the person's look moves with it, or null where the board's size changed
+// and the camera frames it anew (P2037: an edit moves the picture's corner, and the board with it).
 export function shiftOf(before: Frame | null, now: Frame): [number, number] | null {
   return before && before.size[0] === now.size[0] && before.size[1] === now.size[1] ? [now.corner[0] - before.corner[0], now.corner[1] - before.corner[1]] : null;
 }
 export interface Frame {
-  size: [number, number]; // what the camera frames, mm
+  size: [number, number]; // the body's, mm (the whole picture's with no record): what hangs past the body may change and the look stays
   corner: [number, number]; // the body's corner, mm from the plate's
 }
+
+export const frameOf = ({ outline, size }: Board3d): Frame => (outline ? { size: [outline[2], outline[3]], corner: [outline[0], outline[1]] } : { size, corner: [0, 0] });
 
 // The parts that have a shape (P1889 step 6, part_shapes_3d.ts), each at its pins; a part with none lies flat in the plate.
 export function buildParts(board: Board3d): Group {
@@ -243,7 +245,7 @@ export class ThreeBoardRenderer implements Renderer3d {
     if (!board) throw new Error("The 3D view draws a breadboard only.");
     this.shown++;
     const [left, far, w, d] = tableOf(board) ?? [0, 0, ...board.size]; // what the camera frames
-    const frame: Frame = { size: [w, d], corner: board.outline ? [board.outline[0], board.outline[1]] : [0, 0] };
+    const frame = frameOf(board);
     const shift = shiftOf(this.frame, frame); // an Undo or a redraw: the person's look stays
     const { controls } = this.stage, camera = controls.object as PerspectiveCamera;
     const look = shift && [camera.position.clone(), controls.target.clone()].map((point) => point.add(new Vector3(shift[0], 0, shift[1])));

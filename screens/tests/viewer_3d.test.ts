@@ -7,7 +7,7 @@ import { button, led, resistor } from "../src/part_shapes_3d";
 import { tableOf } from "../src/board_relief_3d";
 import { sceneOf } from "../src/scene";
 import { VEIL } from "../src/step_veil";
-import { buildBoard, buildParts, DIM_3D, hitPart, labelOf, layerOf, light, outlined, shiftOf, trimPlate } from "../src/viewer_3d";
+import { buildBoard, buildParts, DIM_3D, frameOf, hitPart, labelOf, layerOf, light, outlined, shiftOf, trimPlate } from "../src/viewer_3d";
 
 const scene = sceneOf(JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light-xiao.scene.json"), "utf8")));
 const board = board3dOf(scene)!;
@@ -352,6 +352,11 @@ test("shiftOf: the look moves with the board that an edit moved, and a new size 
   expect(shiftOf(frame(90, 60, 5, 5), frame(91, 60, 5, 5))).toBeNull();
   expect(shiftOf(frame(90, 60, 5, 5), frame(90, 61, 5, 5))).toBeNull();
   expect(shiftOf(null, frame(90, 60, 5, 5))).toBeNull();
+  // the frame is the body's, so an edit that changes only what hangs past it keeps the look
+  const [left, top, wide, deep] = board.outline!;
+  const wider = { ...board, size: [board.size[0] + 9, board.size[1]] as [number, number], outline: [left + 9, top, wide, deep] as [number, number, number, number] };
+  expect(shiftOf(frameOf(board), frameOf(wider))![0]).toBeCloseTo(9, 6);
+  expect(frameOf(flat)).toEqual({ size: flat.size, corner: [0, 0] });
 });
 
 describe("layerOf (P2037 PR 7a-2)", () => {
