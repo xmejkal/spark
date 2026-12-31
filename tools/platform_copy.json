@@ -110,6 +110,7 @@
     "scripts/platform_base/server/authenticator.py": "48a1c1396445ec749b1b5df4078b68fc1adab7caf8ee26511fdeaa45073015dc",
     "screens/src/safe_svg.ts": "78487cf29f26a0feca7fbbcd579c23713703feaf83ca2c28bebb8e9d59a57549",
     "screens/src/svg_vocabulary.ts": "81d81ef2d2af21c1158645ab98cba7161a3128f48db108cf61e482fe6e4183c5",
+    "screens/src/pick3d.ts": "c3c78305fa2ed63fd241dc2a11e9aa01337df4b1ca6fe6ed80b3ecc4d3f883a6",
     "screens/src/picker.ts": "5fcaa13b7750dd8fd706311fc8d56025a17456ace8de5a1da4612f9a61f01632",
     "screens/src/svg_marks.ts": "6f9f92322defdcf23db0dd230e3f28265fbf7ab40ed6e7e610e9c00daf8aaae8",
     "scripts/platform_base/server/__init__.py": "e5ff780051be499cf5a9ca83cfdff53b94a58099b3459a0b69971a9e0a658764",
