@@ -1,5 +1,6 @@
 // P1637: the breadboard's drag, with no DOM: its Mover over the golden button-light scene and every hole of its surface, one session over it,
 // the holes the App asks for once, and the shell's words of this kind of board.
+// story: story-move-parts-on-the-board
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

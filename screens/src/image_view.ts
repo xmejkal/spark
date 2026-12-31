@@ -3,6 +3,7 @@
 // `flex-grow` is its file's `bytes`, so the page does no arithmetic. The press is the yes card's, which names the paths the server fills. A refusal
 // paints its findings first, keeps the slot dashed and draws no bar. The labels are the shell's `data-image-*`, the slot's words before a press too
 // (P1758): they say what is true with an image on disk and with none. The step that follows an answer is drawn by `paintScreen`; this view marks its list `image-next`.
+// story: story-flash-after-my-yes
 import { HeldCall } from "./held_call";
 import { paintScreen, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
 import { yesButtons } from "./yes_card";

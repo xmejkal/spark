@@ -2,6 +2,7 @@
 // step 1, and the pick of a part (picker.ts). Every step's words and every part's words are the scene's; a shell writes
 // none of its own. A shell holds the ids sheet (with its data-pick-label), words, step, readout (with its data-label),
 // back and next, and the faces control (the top row's #faces with its three buttons).
+// story: story-wire-from-the-sheet
 import type { Preview } from "./move_envelope";
 import { wireFaces } from "./faces";
 import { type DragHost, type DragShell, wireDrag } from "./drag_view";

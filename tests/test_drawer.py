@@ -1,4 +1,5 @@
 """P95: the drawer — what the person owns, written by setting, linked by exact part number (docs/2026-10-04-store-design.md §5.2, §5.5, §8 D)."""
+# story: story-say-what-i-own
 
 import contextlib
 import io

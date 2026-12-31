@@ -314,7 +314,7 @@ class CheckDesign(Operation):
     """
 
     name = DESIGN_CHECK
-    serves = ("story-check-the-design", "story-check-my-own-design", "story-refuse-a-wrong-board")
+    serves = ("story-check-the-design", "story-check-my-own-design")
     summary = "Run every deterministic check and answer once."
     details = DETAILS
     arguments = (Argument(("--project",), "project", str,

@@ -1,3 +1,4 @@
+# story: story-refuse-a-wrong-board
 import copy
 import os
 import re

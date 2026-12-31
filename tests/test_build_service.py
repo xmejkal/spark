@@ -4,6 +4,7 @@ P706: `BuildService` runs the six stages over the engine and the emitter it is g
 crashes. The goldens of `test_golden_design` hold the CLI's bytes; here the stop rule, the crash sentences, the notes
 and the engine's runner. The codes and the limit are literals here, as in test_check_spine.
 """
+# story: story-build-the-design
 
 import json
 import os

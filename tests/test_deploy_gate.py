@@ -1,5 +1,6 @@
 """P219 step 4 (#201): deploy.py erases a board only after the look agrees, the token is this board's and this image's,
 and the person types yes in their own terminal."""
+# story: story-flash-after-my-yes
 
 import contextlib
 import datetime

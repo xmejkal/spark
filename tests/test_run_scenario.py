@@ -1,4 +1,5 @@
 """P130: the harness that runs a built project's scenario in Wokwi. A fake wokwi-cli stands in, so no CI minute is spent."""
+# story: story-simulate-first
 
 import hashlib
 import io

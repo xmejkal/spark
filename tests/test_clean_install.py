@@ -1,5 +1,6 @@
 """P1870: the clean-install walk (tools/clean_install.py): its clean env, its judges and its stop at the first failed step,
 all with a fake `run`. Two slow tests run the walk itself in a child process, on this tree, with no network."""
+# story: story-install-and-start
 
 import json
 import os

@@ -15,6 +15,7 @@ not from zero. That is asserted here so it cannot drift back.
 
     python3 -m unittest discover -s tests
 """
+# story: story-check-the-design
 
 import contextlib
 import io

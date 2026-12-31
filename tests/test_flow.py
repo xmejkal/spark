@@ -8,6 +8,8 @@ build record `build_record`.
 
     python3 -m unittest tests.test_flow
 """
+# story: story-agent-reads-the-same-state
+# story: story-see-what-comes-next
 
 import contextlib
 import datetime

@@ -1,4 +1,5 @@
 """P192 (#144): deploy.py puts the flash image that passed the simulation onto the board, and no other image."""
+# story: story-flash-after-my-yes
 
 import contextlib
 import io
