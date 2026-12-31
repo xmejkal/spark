@@ -29,9 +29,12 @@ NOTHING_TO_DO = Refusal("\nnothing to do — everything already exists. --force 
                         "keeps your answers.", build_codes.NOTHING_TO_DO)
 
 
-def why_project_refused(project):
+def why_project_refused(project, new=False):
     """Value: why `project` cannot be set up, said before anything is written: no folder, a tools file that cannot be read,
-    or a selection that cannot be opened (P1099). A Refusal, or None when it can."""
+    or a selection that cannot be opened (P1099). A Refusal, or None when it can. With `new`, a folder that is missing is
+    no reason when the folder it goes in is there (#3189)."""
+    if new and not os.path.lexists(project) and project.parent.is_dir():
+        return None
     if not project.is_dir():
         return Refusal("no directory at %s" % project, build_codes.NO_PROJECT_FOLDER)
     try:

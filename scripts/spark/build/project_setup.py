@@ -349,6 +349,10 @@ def object_in(path):
     return data
 
 
+#: The flag that holds the goal itself, for a chat that cannot write an answers file (#3189).
+GOAL_FLAG = "--goal"
+
+
 def answers_in(answers_path, brief_path):
     """
     The brief's answers in `answers_path`, a JSON object whose keys are the brief's own fields (PROJECT_TEMPLATE's, the `//`
@@ -378,13 +382,26 @@ def answers_in(answers_path, brief_path):
     wrong = [(key, shapes[key][0]) for key, value in answers.items() if value is not None and not shapes[key][1](value)]
     if wrong:
         return Refusal("%s: %s" % (name, ", ".join("%s is not %s" % each for each in wrong)), build_codes.ANSWERS_UNUSABLE)
+    return why_brief_unread(brief_path, name) or answers
+
+
+def goal_in(goal, answers, brief_path):
+    """`answers` (a dict, or None) with `goal`, the person's words of --goal, as their goal; or a Refusal with
+    build_codes.ANSWERS_UNUSABLE when it holds no words or the brief at `brief_path` cannot be read (#3189)."""
+    if not goal.strip():
+        return Refusal("%s holds no words: give the goal as the person said it" % GOAL_FLAG, build_codes.ANSWERS_UNUSABLE)
+    return why_brief_unread(brief_path, GOAL_FLAG) or dict(answers or {}, goal=goal.strip())
+
+
+def why_brief_unread(brief_path, name):
+    """The Refusal of a brief that exists and is no JSON object, so what `name` holds cannot be merged into it, or None."""
     if Path(brief_path).exists():
         try:
             object_in(brief_path)
         except (OSError, ValueError) as why:
             return Refusal("%s could not be read as the brief, so %s was not merged into it: %s. Fix that file, or move it away"
                            % (Path(brief_path).name, name, why), build_codes.ANSWERS_UNUSABLE)
-    return answers
+    return None
 
 
 #: The line after a brief write: its commit and the way back, or why there is no commit (`project_commit`'s reasons).
