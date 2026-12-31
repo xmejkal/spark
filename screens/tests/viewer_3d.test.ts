@@ -7,7 +7,7 @@ import { button, led, resistor } from "../src/part_shapes_3d";
 import { tableOf } from "../src/board_relief_3d";
 import { sceneOf } from "../src/scene";
 import { VEIL } from "../src/step_veil";
-import { buildBoard, buildParts, DIM_3D, hitPart, labelOf, layerOf, light, outlined, trimPlate } from "../src/viewer_3d";
+import { buildBoard, buildParts, DIM_3D, hitPart, labelOf, layerOf, light, outlined, shiftOf, trimPlate } from "../src/viewer_3d";
 
 const scene = sceneOf(JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light-xiao.scene.json"), "utf8")));
 const board = board3dOf(scene)!;
@@ -323,11 +323,11 @@ describe("the board's relief (P2037 PR 7a-2)", () => {
     const table = built.children[0] as Mesh;
     expect(table.material).not.toBe(built.userData.top);
     const { min, max } = new Box3().setFromObject(table);
-    const [left, top, wide, deep] = board.outline!;
     for (const y of [min.y, max.y]) expect(y).toBeCloseTo(-board.thickness!, 5);
-    expect(left - min.x).toBeCloseTo(max.x - (left + wide), 5);
-    expect(top - min.z).toBeCloseTo(max.z - (top + deep), 5);
-    expect(left - min.x).toBeGreaterThan(0);
+    const [left, top, wide, deep] = relief.table;
+    [[min.x, left], [min.z, top], [max.x, left + wide], [max.z, top + deep]].forEach(([is, wanted]) => expect(is).toBeCloseTo(wanted, 4));
+    expect(wide).toBeCloseTo(board.size[0], 5);
+    expect(deep).toBeLessThan(board.size[1]); // the note's room is gone
     expect(tableOf(plain)).toBeNull();
   });
   test("a clear plane for the wires lies just over the face, the size of the plate, and is not drawn before its picture", () => {
@@ -343,6 +343,15 @@ describe("the board's relief (P2037 PR 7a-2)", () => {
     expect(low(board)).toBeCloseTo(-relief.holes.funnel, 1);
     expect(low(plain)).toBeGreaterThan(-0.05); // the round lead's end is a hair off level
   });
+});
+
+test("shiftOf: the look moves with the board that an edit moved, and a new size frames anew (P2037 PR 7a-2)", () => {
+  const frame = (w: number, d: number, x: number, z: number) => ({ size: [w, d] as [number, number], corner: [x, z] as [number, number] });
+  expect(shiftOf(frame(90, 60, 36, 5), frame(90, 60, 5, 7))).toEqual([-31, 2]);
+  expect(shiftOf(frame(90, 60, 5, 5), frame(90, 60, 5, 5))).toEqual([0, 0]);
+  expect(shiftOf(frame(90, 60, 5, 5), frame(91, 60, 5, 5))).toBeNull();
+  expect(shiftOf(frame(90, 60, 5, 5), frame(90, 61, 5, 5))).toBeNull();
+  expect(shiftOf(null, frame(90, 60, 5, 5))).toBeNull();
 });
 
 describe("layerOf (P2037 PR 7a-2)", () => {

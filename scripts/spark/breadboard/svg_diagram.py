@@ -157,10 +157,17 @@ class SvgBreadboardDiagram:
         """(left, top, width, height) of the canvas, rounded, the picture's viewBox in the px of its holes: the scene's
         extent, with MARGIN_PX round it, and NOTE_PX a line of the scene's note (`scene.notes()`) under it, so it is
         taller than the holes. show-layout's `--svg` answers it as `view_box` (P1237)."""
+        return self._box(scene, self.NOTE_PX * len(self.note_lines(scene)))
+
+    def drawn_box(self, scene):
+        """The `view_box` without the note's room: all that is drawn, with MARGIN_PX round it, what the 3D view frames (P2037)."""
+        return self._box(scene, 0)
+
+    def _box(self, scene, under):
         extent = scene.grid.extent
         left, top = extent.left - self.MARGIN_PX, extent.top - self.MARGIN_PX
         width = round_px(extent.right + self.MARGIN_PX - left)
-        height = round_px(extent.bottom + self.MARGIN_PX - top + self.NOTE_PX * len(self.note_lines(scene)))
+        height = round_px(extent.bottom + self.MARGIN_PX - top + under)
         return round_px(left), round_px(top), width, height
 
     def _words(self, root, scene, notes, corner):

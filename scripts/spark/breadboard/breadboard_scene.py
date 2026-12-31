@@ -210,7 +210,7 @@ class BreadboardScene(collections.namedtuple("BreadboardScene", "layout marks pa
 
     def note_words(self):
         """The note in one sentence for the 3D view, whose table carries no text (P2037), or None with no note."""
-        lines = self.notes()
+        lines = [line.removesuffix(".") for line in self.notes()]
         return "%s: %s." % (self.NOTE_LABEL, "; ".join(lines)) if lines else None
 
 

@@ -26,6 +26,7 @@ export interface Part3d {
 export interface Relief3d {
   channel: { z: number; width: number; mouth: number; depth: number };
   holes: { at: [number, number][]; mouth: number; inside: number; funnel: number; depth: number };
+  table: [number, number, number, number]; // [left, top, width, height]: round all that is drawn
   corner: number;
   words: string | null; // the core's words for the sizes that nobody verified
 }
@@ -86,9 +87,10 @@ const captionsOf = (svg: string): Map<string, string> =>
 const outlineMm = ([ox, oy, ow, oh]: [number, number, number, number], x: number, y: number): [number, number, number, number] =>
   [(ox - x) / PX_PER_MM, (oy - y) / PX_PER_MM, ow / PX_PER_MM, oh / PX_PER_MM];
 
-const reliefMm = ({ channel, holes, corner_radius_mm, words }: SurfaceRelief, x: number, y: number): Relief3d => ({
+const reliefMm = ({ channel, holes, table, corner_radius_mm, words }: SurfaceRelief, x: number, y: number): Relief3d => ({
   channel: { z: (channel.y - y) / PX_PER_MM, width: channel.width_mm, mouth: channel.mouth_mm, depth: channel.depth_mm },
   holes: { at: holes.at.map(([hx, hy]) => [(hx - x) / PX_PER_MM, (hy - y) / PX_PER_MM]), mouth: holes.mouth_mm, inside: holes.inside_mm, funnel: holes.funnel_mm, depth: holes.depth_mm },
+  table: outlineMm(table, x, y),
   corner: corner_radius_mm,
   words,
 });

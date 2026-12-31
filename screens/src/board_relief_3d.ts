@@ -7,7 +7,6 @@ import type { Board3d, Relief3d } from "./board_3d";
 type Point = [number, number, number];
 const ARC_STEPS = 8; // the straight runs that draw one round corner
 const SHADE = { face: 1, edge: 0.9, wall: 0.72, floor: 0.6, funnel: 0.5, well: 0.12 }; // how much of the plastic's colour is left at each place
-const ROUND_MM = 5; // how much plain table shows round the body: a look
 const TABLE = 0xf3f2ee; // the table's colour: a look
 const OVER_MM = 0.02; // the wires' plane lies this much over the face, so the two never flicker
 
@@ -93,11 +92,9 @@ function bodyOf(edges: [number, number][][], thickness: number, [left, , width]:
   return quads.geometry();
 }
 
-// The plain table round the body, [left, top, width, height]: what the camera frames too. Null for a board with no relief, which lies on the plate's picture.
+// The plain table under all that is drawn (a module or a wire may hang past the body), [left, top, width, height]: what the camera frames too. Null for a board with no relief, which lies on the plate's picture.
 export function tableOf({ relief, thickness, outline }: Board3d): [number, number, number, number] | null {
-  if (!relief || thickness === null || outline === null) return null;
-  const [left, top, width, height] = outline;
-  return [left - ROUND_MM, top - ROUND_MM, width + 2 * ROUND_MM, height + 2 * ROUND_MM];
+  return relief && thickness !== null && outline !== null ? relief.table : null;
 }
 
 // The body's meshes on their plain table: the face with the plate's material `top`, the plastic under it, and over both a clear plane for what lies on the board (the

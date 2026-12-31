@@ -172,12 +172,12 @@ _BODY = {"type": "object", "required": ["made_by", "declines"], "properties": { 
     "not_verified": {"type": "array", "items": {"type": "object", "required": ["name", "words", "value", "origin"], "properties": {
         "name": _STRING, "words": _STRING, "origin": _STRING}}}}}
 _MM, _MM_OR_0 = {"type": "number", "exclusiveMinimum": 0}, {"type": "number", "minimum": 0}
-_RELIEF = {"type": ["object", "null"], "required": ["channel", "holes", "corner_radius_mm", "words"], "properties": {  # P2037 PR 7a-2: the 3D board's channel, holes and corners
+_RELIEF = {"type": ["object", "null"], "required": ["channel", "holes", "table", "corner_radius_mm", "words"], "properties": {  # P2037 PR 7a-2: the 3D board's channel, holes and corners
     "channel": {"type": "object", "required": ["y", "width_mm", "mouth_mm", "depth_mm"], "properties": {
         "y": {"type": "number"}, "width_mm": _MM, "mouth_mm": _MM, "depth_mm": _MM}},
     "holes": {"type": "object", "required": ["at", "mouth_mm", "inside_mm", "funnel_mm", "depth_mm"], "properties": {
         "at": {"type": "array", "items": dict(_NUMBERS, minItems=2, maxItems=2)}, "mouth_mm": _MM, "inside_mm": _MM, "funnel_mm": _MM_OR_0, "depth_mm": _MM}},
-    "corner_radius_mm": _MM_OR_0, "words": {"type": ["string", "null"]}}}
+    "table": dict(_NUMBERS, minItems=4, maxItems=4), "corner_radius_mm": _MM_OR_0, "words": {"type": ["string", "null"]}}}
 _PART = {"type": "object", "required": ["id", "step", "turn", "pins"], "properties": {
     "id": _STRING, "step": {"type": ["integer", "null"]}, "turn": {"type": "integer"},
     "words": _STRING, "moves_with": _STRING, "family": _FAMILY, "body": _BODY, "picture": _PICTURE, "links": {"type": "array", "items": _LINK}, "label": _LABEL, "pins": {"type": "array", "items": {"type": "object", "required": ["pin", "hole", "step"],

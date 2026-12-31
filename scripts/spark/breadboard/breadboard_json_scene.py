@@ -76,10 +76,10 @@ class BreadboardJsonScene:
             join["allowed_holes"] = [BreadboardJoinEditRules.allowed_holes(end, layout.geometry.surface.holes, lambda hole: hole.name not in taken)
                                      for end in (jumper.one, jumper.other)]
 
-    @staticmethod
-    def _relief(marks):
+    def _relief(self, scene):
         """P2037 PR 7a-2: the board's relief for the 3D view, None for a record with none: the sizes of its channel, holes and corners
-        in mm, the channel's middle and every hole (taken or not) in px, and the words for what nobody verified (None when all is)."""
+        in mm, the channel's middle, every hole (taken or not) and the box of all that is drawn (the table) in px, and the words for what nobody verified (None when all is)."""
+        marks = scene.marks
         relief = marks.surface.record.relief
         if relief is None:
             return None
@@ -89,6 +89,7 @@ class BreadboardJsonScene:
                             "depth_mm": relief.channel_depth_mm},
                 "holes": {"at": [[round_px(hole.x), round_px(hole.y)] for hole in marks.surface.holes], "mouth_mm": relief.hole_mouth_mm,
                           "inside_mm": relief.hole_inside_mm, "funnel_mm": relief.hole_funnel_mm, "depth_mm": relief.hole_depth_mm},
+                "table": list(self.picture.drawn_box(scene)),
                 "corner_radius_mm": relief.corner_radius_mm,
                 "words": breadboard_relief.NOT_VERIFIED_WORDS % part_captions.listed(words) if words else None}
 
@@ -122,7 +123,7 @@ class BreadboardJsonScene:
             data["view_box"] = list(self.picture.view_box(scene)) if scene else None
             box = scene.marks.box() if scene and record else None  # P1892: the body as drawn, [left, top, width, height] in px
             data["surface"]["outline"] = [round_px(box.left), round_px(box.top), round_px(box.right - box.left), round_px(box.bottom - box.top)] if box else None
-            data["surface"]["relief"] = self._relief(scene.marks) if box else None
+            data["surface"]["relief"] = self._relief(scene) if box else None
             data["svg"] = self.picture.text(scene) if scene else None
             data["undrawn"] = scene.undrawn_words() if scene else None  # P1717: the line under the picture; the sentence is Python's
             data["picture_note"] = scene.note_words() if scene else None  # P2037: the note painted under the picture, for the 3D view's caption

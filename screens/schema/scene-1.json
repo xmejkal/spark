@@ -67,6 +67,7 @@
           "required": [
             "channel",
             "holes",
+            "table",
             "corner_radius_mm",
             "words"
           ],
@@ -135,6 +136,14 @@
                   "exclusiveMinimum": 0
                 }
               }
+            },
+            "table": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 4,
+              "maxItems": 4
             },
             "corner_radius_mm": {
               "type": "number",

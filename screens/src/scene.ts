@@ -112,6 +112,7 @@ export interface BeforePower {
 export interface SurfaceRelief {
   channel: { y: number; width_mm: number; mouth_mm: number; depth_mm: number };
   holes: { at: [number, number][]; mouth_mm: number; inside_mm: number; funnel_mm: number; depth_mm: number };
+  table: [number, number, number, number]; // px: all that is drawn, without the note's room
   corner_radius_mm: number;
   words: string | null;
 }
@@ -199,7 +200,7 @@ const okRelief = (x: unknown): boolean =>
   isObj(x) && isObj(x.channel) && Number.isFinite(x.channel.y) && [x.channel.width_mm, x.channel.mouth_mm, x.channel.depth_mm].every(above0) &&
   isObj(x.holes) && [x.holes.mouth_mm, x.holes.inside_mm, x.holes.depth_mm].every(above0) && from0(x.holes.funnel_mm) &&
   Array.isArray(x.holes.at) && x.holes.at.every((at) => Array.isArray(at) && at.length === 2 && at.every(Number.isFinite)) &&
-  from0(x.corner_radius_mm) && (x.words === null || isStr(x.words));
+  okOutline(x.table) && from0(x.corner_radius_mm) && (x.words === null || isStr(x.words));
 
 // Read a scene of schema 1, or throw a SceneError that says what does not fit.
 export function readScene(value: unknown): Scene {

@@ -106,5 +106,17 @@
   "name": "P2037 PR 7a-2: 18 the scene leaves the note out (test_breadboard_kind: the picture's note comes as one sentence)",
   "find": "scene.note_words() if scene else None",
   "replace": "None"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P2037 PR 7a-2: 19 the look stays where the board was (viewer_3d.test.ts: shiftOf)",
+  "find": "[now.corner[0] - before.corner[0], now.corner[1] - before.corner[1]]",
+  "replace": "[0, 0]"
+ },
+ {
+  "file": "scripts/spark/breadboard/svg_diagram.py",
+  "name": "P2037 PR 7a-2: 20 the table keeps the note's room (test_breadboard_kind: the table is the picture without the note's room)",
+  "find": "        return self._box(scene, 0)",
+  "replace": "        return self.view_box(scene)"
  }
 ]

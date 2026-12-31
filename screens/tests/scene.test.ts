@@ -126,7 +126,7 @@ describe("the board's relief (P2037 PR 7a-2)", () => {
     const hole = (holes: object) => ({ ...relief, holes: { ...relief.holes, ...holes } });
     const channel = (values: object) => ({ ...relief, channel: { ...relief.channel, ...values } });
     for (const wrong of ["x", {}, { ...relief, channel: null }, { ...relief, holes: null }, channel({ y: null }), channel({ width_mm: 0 }), channel({ depth_mm: -1 }), channel({ mouth_mm: "3" }), hole({ mouth_mm: 0 }), hole({ inside_mm: null }),
-      hole({ depth_mm: 0 }), hole({ funnel_mm: -1 }), hole({ at: null }), hole({ at: [[1]] }), hole({ at: [["1", 2]] }), { ...relief, corner_radius_mm: -1 }, { ...relief, words: 3 }]) expect(() => withRelief(wrong)).toThrow(SceneError);
+      hole({ depth_mm: 0 }), hole({ funnel_mm: -1 }), hole({ at: null }), hole({ at: [[1]] }), hole({ at: [["1", 2]] }), { ...relief, table: null }, { ...relief, table: [0, 0, 0, 1] }, { ...relief, corner_radius_mm: -1 }, { ...relief, words: 3 }]) expect(() => withRelief(wrong)).toThrow(SceneError);
     expect(withRelief({ ...hole({ funnel_mm: 0 }), corner_radius_mm: 2, words: null })).toMatchObject({ corner_radius_mm: 2, words: null });
   });
 });

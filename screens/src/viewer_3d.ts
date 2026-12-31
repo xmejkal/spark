@@ -92,6 +92,16 @@ function slabOf([ox, oz, ow, od]: [number, number, number, number], thickness: n
   return slab;
 }
 
+// How far a redrawn board lies from where the last one lay (x and z, mm), so that the person's look moves with it, or null where the framed size changed
+// and the camera frames the board anew (P2037: an edit moves the picture's corner, and the board with it).
+export function shiftOf(before: Frame | null, now: Frame): [number, number] | null {
+  return before && before.size[0] === now.size[0] && before.size[1] === now.size[1] ? [now.corner[0] - before.corner[0], now.corner[1] - before.corner[1]] : null;
+}
+export interface Frame {
+  size: [number, number]; // what the camera frames, mm
+  corner: [number, number]; // the body's corner, mm from the plate's
+}
+
 // The parts that have a shape (P1889 step 6, part_shapes_3d.ts), each at its pins; a part with none lies flat in the plate.
 export function buildParts(board: Board3d): Group {
   const group = new Group();
@@ -211,7 +221,7 @@ export class ThreeBoardRenderer implements Renderer3d {
   private readonly canvas: HTMLCanvasElement;
   private board: Group | null = null;
   private board3d: Board3d | null = null; // what the board was built from: partAt's flat parts
-  private size: [number, number] | null = null; // the framed size in mm: a show of the same size keeps the camera
+  private frame: Frame | null = null; // a show of the same size keeps the camera
   private box: number[] = [0, 0, 1, 1]; // the scene's view_box: the plate's size
   private bodyWidth = 0; // the board's body in px, which finds the channel's painted band
   private shaped: string[] = []; // the parts drawn as shapes or as a model, which the plate leaves out
@@ -233,9 +243,10 @@ export class ThreeBoardRenderer implements Renderer3d {
     if (!board) throw new Error("The 3D view draws a breadboard only.");
     this.shown++;
     const [left, far, w, d] = tableOf(board) ?? [0, 0, ...board.size]; // what the camera frames
-    const same = this.size !== null && this.size[0] === w && this.size[1] === d; // an Undo or a redraw: the person's look stays
+    const frame: Frame = { size: [w, d], corner: board.outline ? [board.outline[0], board.outline[1]] : [0, 0] };
+    const shift = shiftOf(this.frame, frame); // an Undo or a redraw: the person's look stays
     const { controls } = this.stage, camera = controls.object as PerspectiveCamera;
-    const look = same ? [camera.position.clone(), controls.target.clone()] : null;
+    const look = shift && [camera.position.clone(), controls.target.clone()].map((point) => point.add(new Vector3(shift[0], 0, shift[1])));
     this.lastView = null;
     this.box = scene.view_box ?? this.box;
     this.bodyWidth = scene.surface.outline?.[2] ?? 0;
@@ -244,18 +255,17 @@ export class ThreeBoardRenderer implements Renderer3d {
     const built = (this.board = buildBoard(board, null));
     built.add(buildParts(board));
     this.stage.showObject(built); // it drops and frees the board before
-    this.size = [w, d];
+    this.frame = frame;
     controls.minDistance = NEAREST_MM; // the stage's own limits are of the whole thing's size, too far to read one part
     controls.maxDistance = FARTHEST_MM;
+    controls.target.set(left + w / 2, 0, far + d / 2);
+    camera.position.copy(controls.target).add(this.firstLook(camera, w, d)); // from the front, above: the sheet's way up stays far
+    controls.update();
+    controls.saveState(); // Reset view goes here, also where the look is kept
     if (look) {
       camera.position.copy(look[0]);
       controls.target.copy(look[1]);
       controls.update();
-    } else {
-      controls.target.set(left + w / 2, 0, far + d / 2);
-      camera.position.copy(controls.target).add(this.firstLook(camera, w, d)); // from the front, above: the sheet's way up stays far
-      controls.update();
-      controls.saveState();
     }
     for (const part of board.parts) if (part.look?.kind === "stored") void this.addBody(built, part, models, failed);
   }
@@ -326,7 +336,7 @@ export class ThreeBoardRenderer implements Renderer3d {
     this.stage.showObject(new Group());
     this.lastView = null;
     this.board = null;
-    this.size = null;
+    this.frame = null;
     this.board3d = null;
   }
 
