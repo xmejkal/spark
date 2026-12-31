@@ -167,8 +167,7 @@ class AChatStartsANewProjectTest(ScratchHome):
 
     def setUp(self):
         super().setUp()
-        self.folder = Path(self.store.name) / "work"
-        self.folder.mkdir()
+        self.folder = Path(tempfile.mkdtemp()).resolve()  # outside the scratch store, which holds no project
         self.project = self.folder / "night light"
 
     def init(self, **given):
@@ -236,6 +235,18 @@ class AChatStartsANewProjectTest(ScratchHome):
         (self.folder / "repository" / "empty").mkdir()
         self.project.symlink_to(self.folder / "repository" / "empty")
         self.assert_refused_and_unlisted()
+
+    def test_a_folder_in_spark_s_store_stays_refused(self):
+        for folder in (store.home(), store.home() / "parts"):
+            with self.subTest(folder=folder.name):
+                self.assert_refused_and_unlisted(new=True, project=str(folder))
+                self.assertIsNone(store.find_listed_name(folder))
+                self.assertFalse((folder / "AGENTS.md").exists())
+
+    def test_a_name_that_is_no_project_yet_is_told_how_to_start_one(self):
+        structured, is_error = self.init(project="night light")
+        self.assertTrue(is_error)
+        self.assertIn("For a new project, call init-project with the absolute path", structured["unchecked"][0]["fix"])
 
     def test_a_run_that_would_ask_for_the_name_stays_refused(self):
         self.assert_refused_and_unlisted(new=True, ask_name=True)

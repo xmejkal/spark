@@ -74,8 +74,10 @@ NOT_SERVED_SENTENCE = "%s: this server does not take `%s`"
 NOT_SERVED_FIX = "call again without `%s`; the person answers on spark's page or in the terminal"
 #: What this server says of an Operation that runs a project's own code on a folder that is not on the store's list (P1675).
 UNLISTED_SENTENCE = "%s: it runs the project's own code or puts the folder on the person's list, and this server does that only for a project already on the list (the folder `%s` is not on it)"
-UNLISTED_FIX = ("the person lists the folder in their own terminal: %s, then calls again. For a new project, call init-project with a "
-                "folder that is missing (`new` true makes it) or empty, outside any git repository, with `goal` in the person's words and no `ask_name` or `replies`")
+#: The way to start a new project from a chat (#3189), the end of a refusal that such a chat meets.
+NEW_PROJECT_FIX = (". For a new project, call init-project with the absolute path of a folder that is missing (`new` true makes it) or empty, "
+                   "outside any git repository and spark's store, with `goal` in the person's words and no `ask_name` or `replies`")
+UNLISTED_FIX = "the person lists the folder in their own terminal: %s, then calls again" + NEW_PROJECT_FIX
 #: What an empty folder may hold: the file that the Finder writes into a folder it has shown.
 FINDER_FILE = ".DS_Store"
 
@@ -110,8 +112,10 @@ def is_project(folder):
 
 def is_new_folder(folder, make):
     """Whether `folder` can start a project from a chat (#3189): it is missing in a folder that exists and the call may `make` it, or it is empty, and no folder
-    above it is a git repository, so it holds no code and git reads no config but the person's own."""
+    above it is a git repository, so it holds no code and git reads no config but the person's own. Spark's store holds no project."""
     folder = Path(folder).resolve()
+    if store.home().resolve() in (folder, *folder.parents):
+        return False
     try:
         if folder.exists():
             empty = folder.is_dir() and {entry.name for entry in folder.iterdir()} <= {FINDER_FILE}
@@ -169,7 +173,10 @@ class McpRunPolicy(RunPolicy):
     def _refusal(self, operation, dest, value):
         """The could-not-run Finding of a path `dest` that is missing or not absolute: the project's own words for `project`."""
         if dest == PROJECT_DEST:
-            return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, NO_PROJECT_SENTENCE % operation.name, self._fix_for(value))
+            fix = self._fix_for(value)
+            if operation.name == "init-project" and dest not in self.hidden(operation):  # a start on one project starts no other
+                fix = fix.rstrip(".") + NEW_PROJECT_FIX
+            return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, NO_PROJECT_SENTENCE % operation.name, fix)
         return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, NOT_ABSOLUTE_SENTENCE % (operation.name, dest), NOT_ABSOLUTE_FIX % dest)
 
     def _unlisted_refusal(self, operation, folder, goal=None):
