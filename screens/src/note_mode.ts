@@ -1,7 +1,7 @@
 // Note mode (P2135 #3033): the person draws a circle, a line or an arrow over any screen of spark, writes what is wrong or missing, and Save keeps it as a
 // feedback note through `add-feedback`, with what lies under each mark and what the screen showed. Save is the yes (the PO, 2026-12-14), so there is no preview.
 // It works beside the board and the journey and changes nothing on them: the layer lies over the page only while a drawing tool is on.
-// The words are the shell's (`#note`'s data-*) or a finding of Python's. The note holds no picture yet (PR 3b).
+// The words are the shell's (`#note`'s data-*) or a finding of Python's.
 import { findingWords } from "./envelope";
 import type { OperationRunner } from "./operation_runner";
 import { isObj, type Obj, text } from "./view_parts";

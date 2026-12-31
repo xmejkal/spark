@@ -6,6 +6,7 @@ const MAX_BYTES = 2 * 1024 * 1024; // PICTURE_MAX_BYTES in scripts/platform_base
 const MOST_SIDE = 8192; // px of a canvas's side, and of its area: a phone's browser draws no larger one
 const MOST_AREA = 16_000_000;
 const PATIENCE_MS = 8000;
+const STILL = "\n*, *::before, *::after { animation: none !important; transition: none !important }"; // the copy would start each one again, and a move's tags start unseen
 
 // The scales to try, the sharpest first: the device's own up to 2, smaller for a page too large for a canvas, then halves.
 export function scalesOf(width: number, height: number, ratio: number): number[] {
@@ -47,7 +48,13 @@ function pageSvg(doc: Document, width: number, height: number, windowHeight: num
     if (getComputedStyle(one).position === "sticky") Object.assign(copies[i].style, { position: "relative", bottom: "auto", top: `${stuckBy(one)}px` });
   });
   [...doc.body.querySelectorAll("select")].forEach((menu, i) => {
-    [...body.querySelectorAll("select")[i].options].forEach((option, at) => option.toggleAttribute("selected", at === menu.selectedIndex));
+    [...body.querySelectorAll("select")[i].options].forEach((option, at) => option.toggleAttribute("selected", menu.options[at].selected));
+  });
+  const fields = [...doc.body.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>("input, textarea")];
+  [...body.querySelectorAll("input, textarea")].forEach((copy, i) => { // blank, also of what the page itself wrote into the field
+    copy.removeAttribute("value");
+    copy.textContent = "";
+    if (fields[i].value !== "") copy.removeAttribute("placeholder"); // the person did not see it
   });
   const drawn = [...doc.body.querySelectorAll("canvas")];
   [...body.querySelectorAll("canvas")].forEach((copy, i) => {
@@ -61,7 +68,7 @@ function pageSvg(doc: Document, width: number, height: number, windowHeight: num
   body.querySelector<HTMLElement>("#note")?.style.setProperty("visibility", "hidden");
   const root = doc.documentElement.cloneNode(false) as HTMLElement; // its theme and its style's variables
   const style = doc.createElement("style");
-  style.textContent = stylesFor([...doc.querySelectorAll("style")].map((one) => one.textContent).join("\n"), windowHeight);
+  style.textContent = stylesFor([...doc.querySelectorAll("style")].map((one) => one.textContent).join("\n"), windowHeight) + STILL;
   root.append(style, body);
   return `<svg xmlns="${xmlns}" width="${width}" height="${height}"><foreignObject width="100%" height="100%">${xmlSafe(new XMLSerializer().serializeToString(root))}</foreignObject></svg>`;
 }
