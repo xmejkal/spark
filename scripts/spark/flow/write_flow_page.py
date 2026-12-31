@@ -49,6 +49,7 @@ class WriteFlowPage(Operation):
     """
 
     name = "write-flow-page"
+    serves = ("story-see-what-comes-next",)
     summary = "Write page.html in the project: each phase of the flow with a status word and a mark, and the project's pictures (P827)."
     details = """flow.py page writes page.html in the project from the one reading that flow.py show prints (P1060): the station line
 (each phase's place from data.guide.stations, a ring on now, a note's words under its name, then Perfboard, PCB and

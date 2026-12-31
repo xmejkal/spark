@@ -190,6 +190,9 @@ class Operation:
     #: True for a run that waits long for the outside, such as a search on the web, and that takes its store's own lock (`Store.locked`) from the read
     #: to the write of each change. Such a run holds up no other write, and only another run of its own name waits for it (`own_lock`).
     locks_itself = False
+    #: One or two sentences that a server tells the AI of a chat before its first call (the `instructions` of MCP), for an Operation that it would else find
+    #: too late, or None. Claude Code then also shows it the tool from the start, where it looks up the other tools by a search. Few Operations need it.
+    at_start = None
     #: The role that this server acts for, or None for the app itself: `run` can put first what that role needs. The server sets it.
     role = None
     #: The long text of what the Operation does, the paragraphs after the arguments in `--help` (P481), or None. The

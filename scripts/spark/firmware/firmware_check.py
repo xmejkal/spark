@@ -96,6 +96,7 @@ class CheckFirmware(Operation):
     """
 
     name = FIRMWARE_CHECK
+    serves = ("story-firmware-uses-the-pin-map",)
     summary = "Check the firmware for free: its imports, the project's own tests and the pin names against firmware/pins.py, with no sim/ and no board."
     details = DETAILS
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder with firmware/ and tests/ (default: here)"),

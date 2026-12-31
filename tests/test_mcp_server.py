@@ -330,7 +330,7 @@ class SparkSideTest(ScratchStore):
     def test_an_undo_over_mcp_writes_and_its_next_is_served_and_a_relative_project_is_refused(self):
         copy = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, copy)
-        move = {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"}
+        move = {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19t.e"}
         calls.result_of("edit-layout", move)
         _, structured, is_error = calls.result_of("undo-layout-edit", {"project": str(copy), "dry_run": True})
         self.assertFalse(is_error)
@@ -363,7 +363,7 @@ class SparkSideTest(ScratchStore):
         self.assertTrue(calls.policy().values_for(operation_catalogue.CATALOGUE["undo-layout-edit"], {"project": "/p"})["svg"])
         copy = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, copy)
-        calls.result_of("edit-layout", {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"})
+        calls.result_of("edit-layout", {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19t.e"})
         before = (copy / ".spark" / "layout-edits.json").read_text()
         texts, structured, is_error = calls.result_of("undo-layout-edit", {"project": str(copy), "seen": "0" * 64})
         self.assertEqual((is_error, structured["status"], structured["problems"][0]["code"]), (False, "problems", "scene_changed"))
@@ -378,7 +378,7 @@ class SparkSideTest(ScratchStore):
     def test_a_dry_run_of_an_undo_is_not_told_as_drawn(self):
         copy = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, copy)
-        calls.result_of("edit-layout", {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"})
+        calls.result_of("edit-layout", {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19t.e"})
         texts, _, _ = calls.result_of("undo-layout-edit", {"project": str(copy), "dry_run": True})
         self.assertNotIn(calls.APP_SAYS["undo-layout-edit"], texts)
         texts, _, _ = calls.result_of("undo-layout-edit", {"project": str(copy)})
@@ -528,7 +528,7 @@ class SparkSideTest(ScratchStore):
     def _move(self, **more):
         copy = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, copy)  # the golden folder is never written
-        return dict({"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"}, **more)
+        return dict({"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19t.e"}, **more)
 
     def test_the_marks_of_a_move_go_to_the_app_and_never_to_claude_s_text_P1504(self):
         given = self._move()
@@ -606,7 +606,7 @@ class SparkSideTest(ScratchStore):
         _, structured, _ = calls.result_of("edit-layout-preview", given)
         with tempfile.TemporaryDirectory() as store:
             said = subprocess.run([sys.executable, "scripts/layout.py", "edit", "--project", given["project"], "--part", "LedRed5mm", "--pin", "A",
-                                   "--hole", "19b.f", "--dry-run", "--svg", "--json"], cwd=str(ROOT), capture_output=True, text=True,
+                                   "--hole", "19t.e", "--dry-run", "--svg", "--json"], cwd=str(ROOT), capture_output=True, text=True,
                                   timeout=120, env=dict(os.environ, SPARK_HOME=store))
         cli = json.loads(said.stdout)
 
@@ -644,7 +644,7 @@ class SparkSideTest(ScratchStore):
         self.assertEqual([step["op"] for step in structured["next"]], ["show-layout", "build-board"])
         self.assertTrue(all(step["op"] in calls.ALLOW for step in structured["next"]))  # P1508, P1534: every next is served here, the build too
         record = json.loads((Path(given["project"]) / ".spark" / "layout-edits.json").read_text(encoding="utf-8"))
-        self.assertEqual(record["surfaces"]["breadboard"]["parts"][0], {"part": "LedRed5mm", "pin": "A", "hole": "19b.f", "turn": 0})
+        self.assertEqual(record["surfaces"]["breadboard"]["parts"][0], {"part": "LedRed5mm", "pin": "A", "hole": "19t.e", "turn": 180})
         _, shown, _ = calls.result_of("show-layout", {"project": given["project"]})
         self.assertTrue(shown["data"]["edits"][0]["kept"])
 
@@ -666,7 +666,7 @@ class SparkSideTest(ScratchStore):
         here = os.getcwd()
         os.chdir(str(GOLDEN.parent))  # a folder of that name holds a project here, so a write that ran would leave a file in it
         self.addCleanup(os.chdir, here)
-        _, structured, is_error = calls.result_of("edit-layout", {"project": "button-light-xiao", "part": "LedRed5mm", "pin": "A", "hole": "19b.f"})
+        _, structured, is_error = calls.result_of("edit-layout", {"project": "button-light-xiao", "part": "LedRed5mm", "pin": "A", "hole": "19t.e"})
         self.assertTrue(is_error)
         self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
         self.assertEqual(structured["unchecked"][0]["sentence"], NO_PROJECT_SENTENCE % "edit-layout")
@@ -1365,7 +1365,7 @@ class TheBuildOverMcpTest(ScratchStore):
         """End to end, with the real engine: it fails where the engine is missing, and accepts no could-not-run as a pass."""
         moved = Path(self.store.name) / "moved"
         shutil.copytree(GOLDEN, moved)
-        edit = calls.result_of("edit-layout", {"project": str(moved), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"})[1]
+        edit = calls.result_of("edit-layout", {"project": str(moved), "part": "LedRed5mm", "pin": "A", "hole": "19t.e"})[1]
         self.assertEqual((edit["status"], edit["data"]["written"]), ("ok", True))
         for project in (self.project, moved):
             _, built, is_error = calls.result_of("build-board", {"requirements": str(project / "requirements.json"), "keep": str(project)})
@@ -2259,7 +2259,7 @@ class RoundTripTest(ScratchStore):
     def test_tools_call_edit_layout_dry_run_gives_the_envelope_as_text_and_structured_content(self):
         copy = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, copy)
-        arguments = {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f", "dry_run": True}
+        arguments = {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19t.e", "dry_run": True}
         result = self.client.request("tools/call", {"name": "edit-layout", "arguments": arguments})["result"]
         self.assertFalse(result["isError"])
         self.assertEqual(len(result["content"]), 2)  # P1504: the viewer's sentence, then the envelope without its picture and its marks
@@ -2274,7 +2274,7 @@ class RoundTripTest(ScratchStore):
     def test_tools_call_edit_layout_preview_keeps_the_picture_out_of_the_text_and_writes_nothing(self):
         copy = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, copy)
-        arguments = {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"}
+        arguments = {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19t.e"}
         result = self.client.request("tools/call", {"name": "edit-layout-preview", "arguments": arguments})["result"]
         self.assertFalse(result["isError"])
         self.assertEqual(result["structuredContent"]["op"], "edit-layout")
@@ -2890,7 +2890,7 @@ class WebRunPolicyTest(ScratchStore):
         self.assertIn("`keep` is missing or is not an absolute path", refusal.sentence)
 
     def test_keep_and_undo_through_the_web_policy_write_and_step_back(self):
-        move = {"project": "", "part": "LedRed5mm", "pin": "A", "hole": "19b.f"}
+        move = {"project": "", "part": "LedRed5mm", "pin": "A", "hole": "19t.e"}
         _, structured, is_error = calls.result_of("edit-layout", move, self.web)
         self.assertEqual((is_error, structured["data"]["written"]), (False, True))
         _, structured, _ = calls.result_of("undo-layout-edit", {"project": ""}, self.web)
@@ -2943,7 +2943,7 @@ class HttpOneProjectTest(ScratchStore):
 
     def test_a_write_to_another_listed_project_is_refused_and_its_tree_stays(self):
         before = {each: each.read_bytes() for each in self.other.rglob("*") if each.is_file()}
-        refused = self.refusal("edit-layout", {"project": str(self.other), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"})
+        refused = self.refusal("edit-layout", {"project": str(self.other), "part": "LedRed5mm", "pin": "A", "hole": "19t.e"})
         self.assertEqual(refused["sentence"], self.OTHER % "edit-layout")
         self.refusal("needs-set", {"project_and_items": [str(self.other), [{"id": "soil", "does": "sense", "what": "soil-moisture"}]]})  # token 0 is the server's
         self.assertEqual({each: each.read_bytes() for each in self.other.rglob("*") if each.is_file()}, before)
@@ -3461,7 +3461,7 @@ class WebRoundTripTest(unittest.TestCase):
         shown = client.call("show-layout", {"project": ""})
         self.assertFalse(shown["isError"])
         self.assertIn("<svg", shown["structuredContent"]["data"]["svg"])
-        kept = client.call("edit-layout", {"project": "", "part": "LedRed5mm", "pin": "A", "hole": "19b.f"})
+        kept = client.call("edit-layout", {"project": "", "part": "LedRed5mm", "pin": "A", "hole": "19t.e"})
         self.assertEqual((kept["isError"], kept["structuredContent"]["data"]["written"]), (False, True))
         undone = client.call("undo-layout-edit", {"project": ""})
         self.assertEqual((undone["structuredContent"]["data"]["written"], undone["structuredContent"]["data"]["history"]["redo"]), (True, 1))

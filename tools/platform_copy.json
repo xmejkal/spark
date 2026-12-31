@@ -1,8 +1,10 @@
 {
-  "commit": "2343ccff67a14f49d4e66d1f55b18c732445e6a7",
+  "commit": "20c7147af7ce037fdd341c30c6831bb54f6d4e6c",
   "held": {
     "scripts/platform_base/core/operation_help_table.py": "c12d5406345cd9eefc7673aaf219cdc61f09ea5d",
-    "scripts/platform_base/memory/__init__.py": "c12d5406345cd9eefc7673aaf219cdc61f09ea5d"
+    "scripts/platform_base/memory/__init__.py": "c12d5406345cd9eefc7673aaf219cdc61f09ea5d",
+    "screens/src/drag.ts": "75aa3944c7a18ff4c1785db417f7418a9854e1d2",
+    "screens/src/stage3d.ts": "75aa3944c7a18ff4c1785db417f7418a9854e1d2"
   },
   "folders": {
     "screens/src": "screens/src",
@@ -18,7 +20,7 @@
     "scripts/platform_base/core/__init__.py": "aade78ae7613f27de95c847beb7649ed567f66ecfc67a20ff39f4ad48d5b0558",
     "scripts/platform_base/core/app_home.py": "71b93e73dea7720e57b2d6d88d4c034ead2a9eb640a8d9ae2039d7a08887c328",
     "scripts/platform_base/core/catalogue_runner.py": "e94337c5c0b4e4c8619d40de40ec6bc71c0f0cc936bad1480c1e587d65b7b79f",
-    "scripts/platform_base/core/cli.py": "c6d5e35c08630fbfa3b229017c7a9855a3e9e748857178d9efd5eeeeea8c26e1",
+    "scripts/platform_base/core/cli.py": "9382c1608424fe340ab5a9ecb0987327c9223228842ef7979bc92db7c80fb30a",
     "scripts/platform_base/core/clock.py": "9589e0d7c91800eb0e2934888bcdb1a509d5d1f22dd2ae0346b232ec73adc02d",
     "scripts/platform_base/core/codes.py": "5522612384fbf86fea729341c3392c775b85574a91a6791053f27c255e6d6dd0",
     "scripts/platform_base/core/describe_operations.py": "e6e067a84b6ac6983f0dedfc5905c3a36b0b735062610132490b77a5dd7c8bbf",
@@ -27,7 +29,7 @@
     "scripts/platform_base/core/events.py": "f59839cbf170c54ab04236d1760bbe9967e22b8e71bf7df936420026b95c93ef",
     "scripts/platform_base/core/follow_up.py": "541ac10b27368b22945046228151cd434b39e1412ff97ebee4eb9d1dd8403b1f",
     "scripts/platform_base/core/host_words.py": "858f54e41a4c4237704e42858bf53e3e6d80cf14c6997d0a8843469cf1f92745",
-    "scripts/platform_base/core/operation.py": "1b1cfbc7b55c6c81f9940d961391a43c6a1b5cecb073885123b82d8d25615d16",
+    "scripts/platform_base/core/operation.py": "0f5e2452e2ceedbf6f4209a057ca62749dc8186323a2bd2abb6e43b5b1dbb2de",
     "scripts/platform_base/core/operation_help.py": "9fb5ce4f6213f9638b69d915d25cc3c7a51a89bf1f7e552fa7ad52de6642ccb4",
     "scripts/platform_base/core/operation_help_table.py": "f2b6502ec87b7cccb1bc46407aa73e210d60af03e6a0d27df8b5eff5f13cc3f5",
     "scripts/platform_base/core/outcomes.py": "4da2b7a0447272e9facba3ca70b822c9f0b1df76366c7a534d052a979ac2a899",
@@ -105,6 +107,8 @@
     "scripts/platform_base/server/__init__.py": "e5ff780051be499cf5a9ca83cfdff53b94a58099b3459a0b69971a9e0a658764",
     "scripts/platform_base/core/outside_text.py": "59b5d678e83a6e46b19e7e4116903be6dcb779cafeddb2ec917b7f7b3fea300f",
     "screens/src/plain_words.ts": "d0f83860f0beb00797a370dadb80913eaad689965e3f76cb40e4d68d139f8da1",
-    "screens/src/changes.ts": "03fd66f4b243859a22fc4822b47ce4e7db94b5f69b9b3937229b8038649433c3"
+    "screens/src/changes.ts": "03fd66f4b243859a22fc4822b47ce4e7db94b5f69b9b3937229b8038649433c3",
+    "screens/src/drag.ts": "b7af325722b7dcc55b0b568945eb359717d5811f4ec77af022604ce798730d8f",
+    "screens/src/stage3d.ts": "9ee913118ce5c275d4e6097e3e2de0d5632a935f6439949fe4405daf8dac411b"
   }
 }

@@ -21,6 +21,7 @@ import { drawVeil } from "./step_veil";
 import { cannot3d, leave3d, type Switch3d, wireSwitch3d } from "./switch_3d";
 import { type Renderer3d, ThreeBoardRenderer } from "./viewer_3d";
 import { mount, show } from "./viewer";
+import { wireNames } from "./part_names";
 import { type FocusParts, wireFocus } from "./view_focus";
 import { WordsBox } from "./words_box";
 
@@ -329,6 +330,8 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   const focusParts = partsFocus(doc);
   const focus = focusParts ? wireFocus(focusParts, storageOf(doc), () => paint()) : null;
   wholeBoard = () => focus?.whole() ?? false;
+  const names = doc.getElementById("names") as HTMLButtonElement | null;
+  if (names) wireNames(names, mounted.svg, storageOf(doc), () => paint());
   function paint(): void {
     const spotlight = veilAt(scene, n, preview !== null, last);
     drawVeil(mounted, scene.holes, spotlight, n, words.dataset.unsafe ?? "", !wholeBoard()); // P1549: the veil; a preview's marks show on the last step, which has none
@@ -397,9 +400,9 @@ export function refuse(doc: Document, text: string): void {
     switch3d.control.hidden = true;
     switch3d.reason.hidden = true;
   }
-  for (const id of ["focus", "reasonFocus"]) {
+  for (const id of ["focus", "reasonFocus", "names"]) {
     const part = doc.getElementById(id);
-    if (part) part.hidden = true; // P1949: the step view has no picture to act on
+    if (part) part.hidden = true; // P1949: the step view has no picture to act on, and no part to name
   }
   // P1621: the old walk stops, so Back, Next and the arrows draw no step's words over the refusal; a new answer's open() wires them again.
   // The pick and the keyboard drag stay (drag_view.ts, picker.ts own their keys). The focus leaves a Next that is disabled for the words.

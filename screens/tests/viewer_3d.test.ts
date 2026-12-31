@@ -6,7 +6,7 @@ import { board3dOf, flatPartAt, type Lengths, PX_PER_MM, step3dAt } from "../src
 import { button, led, resistor } from "../src/part_shapes_3d";
 import { sceneOf } from "../src/scene";
 import { VEIL } from "../src/step_veil";
-import { buildBoard, buildParts, DIM_3D, hitPart, labelOf, light, outlined, pixelRatioOf, trimPlate } from "../src/viewer_3d";
+import { buildBoard, buildParts, DIM_3D, hitPart, labelOf, light, outlined, trimPlate } from "../src/viewer_3d";
 
 const scene = sceneOf(JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light-xiao.scene.json"), "utf8")));
 const board = board3dOf(scene)!;
@@ -70,7 +70,7 @@ describe("buildBoard", () => {
   });
 
   test("the 3D sources fetch nothing and hold no loader (the PO's two conditions for three)", () => {
-    for (const name of ["board_3d.ts", "viewer_3d.ts"]) {
+    for (const name of ["board_3d.ts", "viewer_3d.ts", "stage3d.ts"]) {
       const source = readFileSync(join(import.meta.dir, "..", "src", name), "utf8");
       expect(source).not.toContain("fetch(");
       expect(source).not.toContain("Loader");
@@ -276,7 +276,15 @@ describe("trimPlate (P1948)", () => {
 });
 
 test("P1891: the board is one plane, so the camera stays above it (no turn shows its undrawn back)", () => {
-  expect(readFileSync(join(import.meta.dir, "..", "src", "viewer_3d.ts"), "utf8")).toContain("this.controls.maxPolarAngle = Math.PI / 2;");
+  expect(readFileSync(join(import.meta.dir, "..", "src", "stage3d.ts"), "utf8")).toContain("this.controls.maxPolarAngle = Math.PI / 2;");
+});
+
+test("P2037: the stage caps the pixel ratio, and at 1 while a drag turns; spark lets a drag turn and pan", () => {
+  const source = (file: string) => readFileSync(join(import.meta.dir, "..", "src", file), "utf8");
+  expect(source("stage3d.ts")).toContain("devicePixelRatio ?? 1, this.turning ? 1 : MOST_RATIO)");
+  expect(source("stage3d.ts")).toContain("const MOST_RATIO = 2;");
+  expect(source("viewer_3d.ts")).toContain('this.canvas.style.touchAction = "none";');
+  expect(source("viewer_3d.ts")).toContain("this.stage.controls.enablePan = true;");
 });
 
 describe("hitPart (P1953)", () => {
@@ -309,14 +317,5 @@ describe("hitPart (P1953)", () => {
   test("on the table beside the slab (the margin) and off the board it is null", () => {
     expect(down(world(), [1, 1])).toBeNull();
     expect(down(world(), [-20, 35])).toBeNull();
-  });
-});
-
-describe("pixelRatioOf (P2037)", () => {
-  test("at rest the ratio is the screen's, up to 2; while a drag turns the board it is 1 at most", () => {
-    expect(pixelRatioOf(3, false)).toBe(2);
-    expect(pixelRatioOf(1.5, false)).toBe(1.5);
-    expect(pixelRatioOf(3, true)).toBe(1);
-    expect(pixelRatioOf(0.5, true)).toBe(0.5);
   });
 });

@@ -469,6 +469,7 @@ class DeployImage(Operation):
     """
 
     name = "deploy"
+    serves = ("story-flash-after-my-yes",)
     summary = "Put the flash image onto the board: the image that a passed simulation run names, or the one built from firmware/ when no simulation tested it."
     details = DETAILS
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder with sim/ and requirements.json (default: here)"),

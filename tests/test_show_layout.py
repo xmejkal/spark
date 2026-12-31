@@ -461,7 +461,7 @@ class TheNotesStayInsideThePictureTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, project.parent, True)
         for moved in (False, True):
             if moved:
-                code = run_cli(["edit", "--project", str(project), "--part", "LedRed5mm", "--pin", "A", "--hole", "20b.f"])[0]
+                code = run_cli(["edit", "--project", str(project), "--part", "LedRed5mm", "--pin", "A", "--hole", "20t.e"])[0]
                 self.assertEqual(code, 0)
             texts, edge = self.drawn(project)
             self.assertTrue([one for one in texts if one.get("class") == "note"], moved)

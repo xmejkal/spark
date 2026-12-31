@@ -137,6 +137,7 @@ class ShowShoppingList(AnswerOperation):
     number and seller of the brief, and no price; a folder nobody listed is a could-not-run item with the tally's code."""
 
     name = "shopping-list"
+    serves = ("story-shopping-list",)
     data_keys = ('project', 'title', 'date', 'rows', 'sellers', 'unlinked', 'not_picked', 'not_on_list', 'line', 'remarks', 'arrival')
     arguments = (Argument(("--shopping-list",), "project", str, HELP, metavar="PROJECT", path_token=0), COMMON_ARGUMENTS[JSON_DEST])
 

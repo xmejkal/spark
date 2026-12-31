@@ -69,6 +69,19 @@ def record_parts(read, modules=MODULE_SOURCE):
     return found
 
 
+def ground_choices(board, geometry, catalog):
+    """[(geometry, catalog)], one per ground pin that a step to the board's GND may use, the drawn one first: each pad of the board's record on
+    the ground rail that has a pin in the drawing (a doubtful pad has none). A board with one ground pin has one choice, itself."""
+    drawn, power = catalog[wiring_steps.THE_BOARD], board.get("power_pads") or {}
+    part_px, first = geometry.part(drawn.type), drawn.pins.get("GND")
+    pads = [pad for pad in drawn.pins if pad not in ("GND", first) and (power.get(pad) or {}).get("rail") == "ground"]
+    found = [(geometry, catalog)]
+    for pad in pads:
+        other = drawing.Catalog({**catalog, wiring_steps.THE_BOARD: drawn._replace(pins=dict(drawn.pins, GND=pad))}, catalog.undrawn)
+        found.append((geometry.with_part(drawn.type, dict(part_px, ground=pad)), other))
+    return found
+
+
 def find_board_px(layout):
     """The part_px the layout drew its board from, {} when it drew none."""
     return next((layout.geometry.part(part.type) for part in layout.parts if part.id == wiring_steps.THE_BOARD), {})

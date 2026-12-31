@@ -1,13 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { HoleSnap } from "../src/drag";
+import { PlaceSnap } from "../src/drag";
 import { TrailMover } from "../src/trail_mover";
 import { pads, scene, subjects } from "./perfboard_fixture";
 
-const snap = new HoleSnap(pads);
+const snap = new PlaceSnap(pads);
 const mover = new TrailMover(scene.joins ?? [], snap, subjects);
 const at = (name: string) => snap.get(name)!.at;
 
-describe("HoleSnap", () => {
+describe("PlaceSnap", () => {
   test("reads the pitch from the pads", () => {
     expect(snap.pitch).toBeCloseTo(9.6, 1);
   });
@@ -64,6 +64,10 @@ describe("TrailMover", () => {
     expect(mover.own(t)).toEqual(["a12", "a11", "b11", "c11", "d11", "d10"]);
     expect(mover.start(t)).toBe("c11");
     expect(mover.anchors(t)).toEqual([at("a12"), at("d10")]);
+  });
+  test("an arrow key goes a pitch on the even grid, never to the nearest pad that way", () => {
+    const snap = new PlaceSnap(pads), mover = new TrailMover(scene.joins!, snap, subjects), [trail] = mover.all();
+    for (const pad of snap.places) for (const [dx, dy] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) expect(mover.step?.(trail, pad, dx, dy, 1)).toBe(snap.step(pad, dx, dy, 1));
   });
   test("the faint path is the answer's own trail, by its ends", () => {
     const t = mover.all()[2];

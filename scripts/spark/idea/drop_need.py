@@ -33,6 +33,7 @@ class DropNeed(Operation):
     """
 
     name = "needs-drop"
+    serves = ("story-change-in-the-middle",)
     summary = "Drop a need and its pick from .spark/needs.json, and release only the holds of the dropped pick."
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder with .spark/needs.json (default: here)"),
                  Argument(("--need",), "need", str, "the id of the need to drop"),

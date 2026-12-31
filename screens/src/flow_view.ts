@@ -5,9 +5,12 @@
 // and sends it at once (a station that holds a pressed step is a button too, P1770, and its last line is the step's label, P1831); any other step is a line card.
 import { elFor, isObj, lineCard, objOf, text, valueOf } from "./view_parts";
 import { stepOf } from "./envelope_view";
+import { loadPage, OPEN_TOOL, openProject } from "./projects_view";
 import { developerLink, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
 
 export class FlowView implements ToolView {
+  constructor(private reload = loadPage) {}
+
   paint(doc: Document, root: HTMLElement, state: ScreenState, screen: ToolScreen, tools: readonly ListedTool[]): void {
     const words = root.dataset;
     const el = elFor(doc);
@@ -96,6 +99,13 @@ export class FlowView implements ToolView {
     drawer.type = "button";
     drawer.addEventListener("click", () => screen.open("drawer", true));
     root.append(drawer);
+    if (listed.includes(OPEN_TOOL)) { // spark's own window: back to the list of projects
+      const all = el("button", words.homeProjects ?? "", "home-projects");
+      all.type = "button";
+      const said = el("p", undefined, "refusal");
+      all.addEventListener("click", () => void openProject(screen.runner, null, said, this.reload, screen.refused));
+      root.append(all, said);
+    }
     root.append(developerLink(doc, words.homeDev ?? ""));
   }
 }

@@ -62,6 +62,7 @@ class WriteBreadboardSheet(Operation):
     """
 
     name = "write-breadboard-sheet"
+    serves = ("story-wire-from-the-sheet",)
     summary = "The breadboard sheet: from the board that was built, what to put on a breadboard and how to wire it."
     details = DETAILS
     arguments = (Argument(("requirements",), "requirements", Path, "the project's requirements.json, after a build with --keep", required=True),

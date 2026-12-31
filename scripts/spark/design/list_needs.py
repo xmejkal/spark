@@ -33,6 +33,7 @@ class ListNeeds(AnswerOperation):
     """Operation: `needs` as parts.py answers it: one line per need, with its picks, or the one line that says there are none yet."""
 
     name = "needs"
+    serves = ("story-idea-to-needs",)
     data_keys = ('needs', 'paste_line')
     arguments = (Argument(("--needs",), "project", str, "a project's needs: what each does, its condition, its mark, its picks", metavar="PROJECT", path_token=0),
                  COMMON_ARGUMENTS[JSON_DEST])

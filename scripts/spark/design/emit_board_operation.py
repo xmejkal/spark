@@ -23,6 +23,7 @@ class EmitBoard(Operation):
     """
 
     name = "emit-board"
+    serves = ("story-build-the-design",)
     summary = "Turn a module list and a pin map into a board file."
     details = (EXIT_CODES + " The project, with its parts and its rules, is the one found up from the requirements file's own directory unless "
                "`--project` says otherwise: where the command is typed does not matter.")

@@ -56,8 +56,8 @@
  {
   "file": "scripts/spark/firmware/isolated_python.py",
   "name": "P443: the child runs without -I, so a firmware can import the helper",
-  "find": "[sys.executable, \"-I\", \"-B\", str(script)]",
-  "replace": "[sys.executable, \"-B\", str(script)]"
+  "find": "child_python() + [str(script)]",
+  "replace": "[child_python()[0], \"-B\", str(script)]"
  },
  {
   "file": "scripts/spark/firmware/stand_in/fallback/micropython.py",

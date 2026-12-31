@@ -65,6 +65,7 @@ class FindDocuments(PartOperation):
     are problems. `fetch` is the store's door (None: `store.fetch`), `finders` the finders in order (None: `FINDER_ORDER`)."""
 
     name = "find-documents"
+    serves = ("story-research-a-missing-part",)
     data_keys = ("record", "page", "top_view", "drawing", "declines", "fetched", "written")
     arguments = (Argument(("--find-documents",), "part_id", str, "find a DFRobot board's top view and dimension drawing on "
                           "the maker's wiki page by its sku, keep them in your store and list them in the board's documents; "

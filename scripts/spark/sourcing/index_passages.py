@@ -23,6 +23,7 @@ class IndexPassages(PartOperation):
     """Operation: `index-passages`, the passage index rebuilt whole from the records (`PassageIndexStore.build`)."""
 
     name = "index-passages"
+    serves = ("story-research-a-missing-part",)
     data_keys = ("retrievers", "sources", "passages", "not_indexed", "written")
     arguments = (Argument(("--index-passages",), "index_passages", bool, HELP), ANSWER_ARGUMENTS["project"],
                  ANSWER_ARGUMENTS["dry_run"], COMMON_ARGUMENTS[JSON_DEST])

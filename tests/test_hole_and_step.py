@@ -15,6 +15,7 @@ import suite_temp  # noqa: E402,F401
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+from older_sheet import setUpModule, tearDownModule  # noqa: E402,F401  the sheets these tests were written for
 from spark.breadboard.drawing import BreadboardHoleLedger, WokwiGeometry  # noqa: E402
 from spark.breadboard.spacing import BodyBox, LegsClear  # noqa: E402
 from spark.breadboard import bench_changes  # noqa: E402

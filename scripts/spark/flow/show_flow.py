@@ -115,6 +115,7 @@ class ShowFlow(Operation):
     """
 
     name = "show-flow"
+    serves = ("story-see-what-comes-next", "story-one-next-step", "story-agent-reads-the-same-state")
     summary = "Say where a project stands, phase by phase from the idea to the deploy, and what each phase offers next (P825)."
     details = """flow.py show reads the project's files and the store, and writes nothing. It says each phase in order: idea,
 needs, parts, requirements, build, breadboard, firmware, simulate and deploy. Each phase has a status (ok, problems,

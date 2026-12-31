@@ -23,6 +23,7 @@ class MarkStep(PartOperation):
     project listed when it was not; a word that is no step is a could-not-run item."""
 
     name = "step"
+    serves = ("story-say-what-i-own",)
     lists_project = True
     data_keys = ('step', 'written')
     arguments = (Argument(("--step",), "project_and_step", str,

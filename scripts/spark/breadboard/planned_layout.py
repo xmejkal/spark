@@ -28,6 +28,7 @@ from spark.breadboard import kept_edits
 from spark.breadboard import kept_moves
 from spark.breadboard import part_shape
 from spark.breadboard import picture_makers
+from spark.breadboard import short_wires
 from spark.breadboard import svg_diagram
 from spark.breadboard import wire_routing
 from spark.breadboard import wiring_steps
@@ -166,6 +167,23 @@ def load_drawing_inputs(read):
     return geometry.with_surface(surface), catalog
 
 
+class ShortWiresPlanner(drawing.BreadboardPlanner):
+    """Strategy: the same plan with the rules for short wires."""
+
+    short = True
+
+
+#: One way to lay a board: its geometry and catalog, and the planner that lays it.
+Way = collections.namedtuple("Way", "geometry catalog planner")
+
+
+def ways(read):
+    """[Way] to lay the board of `read`: first fit with the first ground pin, as boards were laid before the rules for short wires, then
+    those rules with each ground pin. `plan_once` picks one."""
+    geometry, catalog = load_drawing_inputs(read)
+    return [Way(geometry, catalog, drawing.BreadboardPlanner)] + [Way(*choice, ShortWiresPlanner) for choice in drawing_catalog.ground_choices(read.built.board, geometry, catalog)]
+
+
 def record_of(surface_type, project):
     """The SurfaceRecord that a breadboard surface of `surface_type` stands for (data/breadboards.json's `records`), loaded
     from the project's parts/, the shelf or the library; None for a type with no entry. A record that cannot be loaded or
@@ -182,8 +200,11 @@ def record_of(surface_type, project):
 
 
 def plan_layout(read):
-    geometry, catalog = load_drawing_inputs(read)
-    return drawing.BreadboardPlanner(geometry, catalog).plan(read.steps)
+    """The layout of a board that nobody has wired or changed; NotDrawnError when no way draws it."""
+    planned = plan_once(read)
+    if planned.stopped:
+        raise planned.stopped
+    return planned.layout
 
 
 #: One plan of the layout for a sheet and its drawings: the layout, or what stopped it (a NotDrawnError, with its code and
@@ -197,17 +218,34 @@ PlannedLayout = collections.namedtuple("PlannedLayout", "layout stopped not_kept
 
 
 def plan_once(read, earlier_path=None, record=None, part_edits=(), join_edits=()):
-    """The layout planned fresh; then planned again keeping the layout record's `part_edits` (PartEdits, first), its
+    """The board laid in the one of its `ways` that keeps the most of what the person wired and changed (each jumper of `record`, each move
+    and each edit), then the one whose fresh layout has the shortest wires. So on a board with no record yet, an edit that holds a jumper on the other rail can move
+    the other jumpers with it. A way with no room is left out."""
+    edits = tuple(part_edits), tuple(join_edits)
+    try:
+        plans = [_plan_way(way, read, earlier_path, record, edits) for way in ways(read)]
+    except drawing.NotDrawnError as stopped:  # a part has no drawing at all
+        plans = [PlannedLayout(None, stopped, [], edits=edits[0])]
+    wired = record.drawn_jumpers if record else set()
+
+    def cost(planned):
+        lies = {frozenset((jumper.one.name, jumper.other.name)) for jumper in planned.layout.jumpers}
+        return len(wired - lies) + len(planned.not_kept), short_wires.wire_px(planned.fresh)
+
+    return min((one for one in plans if one.layout), key=cost, default=plans[0])
+
+
+def _plan_way(way, read, earlier_path=None, record=None, edits=((), ())):
+    """One of the `ways`: the layout planned fresh; then planned again keeping `edits`, the layout record's `part_edits` (PartEdits, first), its
     `join_edits` (JoinEdits, held before every other jumper) and, when `earlier_path` is a diagram the person may have
     edited, the parts and jumpers they moved there, but the edited ones. The fresh plan's error stands. When the kept plan
     has no room, the fresh layout is used and the moved parts and each edit are named. `record` is the earlier wiring record (None when there is none or it cannot be read): it says which
     jumpers of the earlier file spark drew itself. The layout it returns is checked against the points (P279)."""
-    part_edits, join_edits = tuple(part_edits), tuple(join_edits)
+    (part_edits, join_edits), geometry, catalog = edits, way.geometry, way.catalog
     try:
-        fresh = plan_layout(read)
+        fresh = way.planner(geometry, catalog).plan(read.steps)
     except drawing.NotDrawnError as stopped:
         return PlannedLayout(None, stopped, [], edits=part_edits)
-    geometry, catalog = load_drawing_inputs(read)
 
     def checked(layout, not_kept):
         differs = drawing_match.DrawnNets(layout.parts, layout.jumpers, layout.geometry).differences(read.steps.points, catalog)
@@ -223,7 +261,7 @@ def plan_once(read, earlier_path=None, record=None, part_edits=(), join_edits=()
     jumpers = kept_moves.KeepMovesJoinRouter(earlier) if earlier else None
     router = _edit_keeping(jumpers, join_edits)
     try:
-        layout = drawing.BreadboardPlanner(geometry, catalog, placement, router).plan(read.steps)
+        layout = way.planner(geometry, catalog, placement, router).plan(read.steps)
         default = None
     except drawing.NotDrawnError:
         layout, default = fresh, kept_moves.NO_ROOM

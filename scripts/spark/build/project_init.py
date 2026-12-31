@@ -119,6 +119,7 @@ class InitProject(Operation):
     """
 
     name = INIT_PROJECT
+    serves = ("story-install-and-start",)
     summary = SUMMARY
     details = DETAILS
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project to set up (default: here)"),

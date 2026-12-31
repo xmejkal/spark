@@ -21,6 +21,7 @@ import suite_temp  # noqa: E402,F401
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+from older_sheet import setUpModule, tearDownModule  # noqa: E402,F401  the sheets these tests were written for
 from spark.breadboard import board_marks, label_measure, part_captions, planned_layout, sheet, wire_pills, wire_routing  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
 from spark.layout.label_placer import Box  # noqa: E402

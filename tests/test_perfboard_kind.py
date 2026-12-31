@@ -275,6 +275,8 @@ class TheShowTest(unittest.TestCase):
         self.assertEqual({(one.get("fill") if one.tag == svg + "rect" else None) for one in label} - {None}, {"#15181D"})
         self.assertEqual(sorted(one.get("data-part") for one in label if one.tag == svg + "rect"), ["LedRed5mm", "R1", "TactileButton", "board"])
         self.assertEqual({one.get("data-part") for one in root.iter() if one.get("class") == "leader"}, {"LedRed5mm", "TactileButton"})
+        self.assertEqual({(one.get("class"), one.get("opacity")) for one in root.iter() if one.get("class") in ("label", "leader")},
+                         {("label", "0"), ("leader", "0")})  # hidden until a viewer shows them
         self.assertFalse([one for one in root.iter() if one.tag == svg + "g" and one.get("class") in ("label", "leader")])  # no group: the picker takes g[data-part]
         self.assertFalse([one for one in label if one.get("data-step")])
 

@@ -529,7 +529,7 @@ def run_cli(text, operation, argv=None, *, outside_builder, outside=None):
     View's Reporter, which `run_operation` masks with the Operation's `privacy_for(project)` (P677, P1263), and the
     parsed values plus `json` (P737).
     It runs, finishes the Reporter, prints the View's rendering on stdout, flushed, then the diagnostics on stderr
-    through `guard_lines`, and returns the exit code of the result's status. Silence gets `_unsaid_refusals`, and a raised refusal is said also after other lines (`_with_refusals`). A text view with a step and no
+    through `guard_lines`, and returns the exit code of the result's status. Silence gets `_unsaid_refusals`, also under --json, and a raised refusal is said also after other lines (`_with_refusals`). A text view with a step and no
     `text.table` prints nothing on stdout, adds NO_TABLE_CRASH after the diagnostics and exits could-not-run: the run
     already wrote, so the CLI says it in one line and never in a traceback (#92). The one place in the core that prints (X2).
     """
@@ -550,7 +550,7 @@ def run_cli(text, operation, argv=None, *, outside_builder, outside=None):
     said, result, code = _text_of_answer(text, operation, result, view, as_json)
     if said:
         put(said, sys.stdout)  # P478: before the diagnostics, so a stop's lines come after the status line
-    if not as_json:
+    if not as_json or not said:  # `JsonDocument` has nothing to print for a refusal
         result = _with_refusals(result, said)
     if result.diagnostics:
         put(guard_lines("\n".join(result.diagnostics)), sys.stderr)

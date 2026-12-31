@@ -23,6 +23,7 @@ import suite_temp  # noqa: E402,F401
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+import older_sheet  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
 from spark.breadboard import planned_layout  # noqa: E402
 from spark.breadboard import drawing_catalog  # noqa: E402
@@ -440,7 +441,7 @@ class TheXiaoLayoutTest(unittest.TestCase):
 
     def test_the_board_straddles_the_gap_turned(self):
         board = self.layout.parts[0]
-        self.assertEqual((board.id, board.rotate), ("board", 90))
+        self.assertEqual((board.id, board.rotate), ("board", 270))  # the USB plug looks left, away from the parts
         self.assertEqual({hole.group[-1] for hole in board.holes.values()}, {"t", "b"})
 
     def test_no_row_holds_the_ends_of_two_points(self):
@@ -487,6 +488,12 @@ class TheXiaoLayoutTest(unittest.TestCase):
         once = wokwi_diagram.WokwiBreadboardDiagram().text(BreadboardSceneMaker().make(self.layout))
         self.assertEqual(once, wokwi_diagram.WokwiBreadboardDiagram().text(BreadboardSceneMaker().make(sheet._plan_layout(xiao_read()))))
 
+    def test_only_a_board_whose_drawing_has_the_usb_end_at_the_top_turns_the_other_way(self):
+        turns = (0, 180, 90, 270)
+        self.assertEqual([place_rules.turns_plug_away({"frame_turn": turn}, turns) for turn in (180, 0, None)], [(180, 0, 270, 90), turns, turns])
+        self.assertEqual(place_rules.turns_plug_away({}, turns), turns)
+
+    @older_sheet.PLUG
     def test_the_drawing_keeps_the_bytes_wokwi_showed(self):
         # docs/discovery/2026-10-16-p267-wokwi-holes/button-light-xiao-6mm.png shows exactly these bytes in Wokwi (P1240,
         # 2026-11-27). The first screenshot of P267 (PR #303) showed an older layout.
@@ -907,8 +914,8 @@ class TheSpaceBetweenPartsTest(unittest.TestCase):
 
 
 class TheRailSeatingTest(unittest.TestCase):
-    """P953: power and ground go through the rails. A point's mark takes the rail of its sign on the side that holds most
-    of its ends, and each of its ends runs a jumper to a free hole of that rail that no part's body lies over."""
+    """P953: power and ground go through the rails. A point's mark takes the rail of its sign with the shortest wires, on a tie the one on the
+    side that holds most of its ends, and each of its ends runs a jumper to a free hole of that rail that no part's body lies over."""
 
     #: Every fixture the planner draws.
     DRAWN = (WALK, XIAO, RECORD_BOARD, EPAPER, WAKE)
@@ -924,17 +931,15 @@ class TheRailSeatingTest(unittest.TestCase):
     def test_power_takes_the_plus_rail_of_the_side_of_most_ends(self):
         surface = drawing.BreadboardSurface.load_full()
         self.assertEqual(rails.RailSeating(surface).group("3V3", "+", ["b", "t", "b"]), "bp")
-        # the walk: board 3V3 in row j, 3V3_2 in row a, the e-paper's VCC in row j: all three to the bottom + rail
+        # the walk: board 3V3 in row j, 3V3_2 in row a, the e-paper's VCC in row j over the module's body: the top + rail is nearer
         walk = self.rail_jumpers("walk-c6")
         self.assertEqual({step: one.split(".")[0] for step, (_, one) in walk.items()},
-                         {3: "bp", 4: "bp", 5: "bp", 9: "bn", 10: "bn"})
+                         {3: "tp", 4: "tp", 5: "tp", 9: "tn", 10: "tn"})
 
     def test_a_tie_takes_the_first_end_s_side(self):
         surface = drawing.BreadboardSurface.load_full()
         self.assertEqual(rails.RailSeating(surface).group("3V3", "+", ["t", "b"]), "tp")
         self.assertEqual(rails.RailSeating(surface).group("GND", "-", ["b", "t"]), "bn")
-        # the e-paper fixture: board 3V3 in row j (P1334: the 14-pin row on the left), the e-paper's VCC in row f, so the bottom + rail
-        self.assertEqual({one.split(".")[0] for _, one in self.rail_jumpers("epaper").values()}, {"bp", "bn"})
 
     def test_a_second_power_mark_takes_the_other_side(self):
         seating = rails.RailSeating(drawing.BreadboardSurface.load_full())
@@ -969,8 +974,8 @@ class TheRailSeatingTest(unittest.TestCase):
                     under = [hole.name for hole in rails if box.left - half < hole.x < box.right + half
                              and box.top - half < hole.y < box.bottom + half]
                     self.assertEqual(under, [], part.id)
-        self.assertEqual(self.rail_jumpers("walk-c6"), {3: ("7b.j", "bp.5"), 4: ("11t.a", "bp.9"), 5: ("49b.f", "bp.23"),
-                                                        9: ("9b.j", "bn.7"), 10: ("48b.f", "bn.23")})
+        self.assertEqual(self.rail_jumpers("walk-c6"), {3: ("7b.j", "tp.5"), 4: ("11t.a", "tp.9"), 5: ("49b.f", "tp.40"),
+                                                        9: ("12t.a", "tn.10"), 10: ("48b.f", "tn.40")})
 
     def test_a_rail_hole_reads_top_plus_rail_hole_n(self):
         self.assertEqual(drawing.hole_label(drawing.Hole("tp.3", 0, 0, "tp", 0)), "top + rail, hole 3")
@@ -978,7 +983,7 @@ class TheRailSeatingTest(unittest.TestCase):
         with in_store():
             read = sheet._read_build(WALK / "requirements.json")
         holes = drawing.StepHoles.of(self.layouts["walk-c6"], read.steps)
-        self.assertEqual(holes.get(3), "from j7 to bottom + rail, hole 5")
+        self.assertEqual(holes.get(3), "from j7 to top + rail, hole 5")
 
     def test_a_pull_up_leg_goes_in_a_free_row_and_a_jumper_joins_it_to_the_plus_rail(self):
         # P960: the wake button's R1 end 1 sits in the row of WakeButton A, and its end 2 in a free row whose jumper
@@ -1007,10 +1012,10 @@ class TheRailSeatingTest(unittest.TestCase):
         layout = drawing.BreadboardPlanner(GEOMETRY, catalog).plan(steps)
         r1 = next(part for part in layout.parts if part.id == "R1")
         jumper = next(jumper for jumper in layout.jumpers if jumper.step == 10)
-        self.assertEqual((r1.holes["2"].group, jumper.one.group, jumper.other.group), ("27b", "27b", "bn"))
+        self.assertEqual((r1.holes["2"].group, jumper.one.group, jumper.other.group), ("27b", "27b", "tn"))
         self.assertEqual((jumper.role, jumper.pill_words), ("ground", "R1 end 2 to - rail"))
         self.assertEqual(drawing_match.DrawnNets(layout.parts, layout.jumpers, layout.geometry).differences(steps.points, catalog), [])
-        self.assertEqual(drawing.StepHoles.of(layout, steps).get(10), "f27, then from g27 to bottom - rail, hole 22")
+        self.assertEqual(drawing.StepHoles.of(layout, steps).get(10), "f27, then from g27 to top - rail, hole 22")
         # the Wokwi diagram has one wire per jumper
         wokwi = json.loads(wokwi_diagram.WokwiBreadboardDiagram().text(sheet.SCENE_MAKER.make(layout)))
         self.assertEqual((len(wokwi["connections"]), len(layout.jumpers)), (6, 6))
@@ -1238,7 +1243,7 @@ class OnePlanPerWriteTest(unittest.TestCase):
         import shutil
         project = Path(tempfile.mkdtemp()) / "xiao"
         shutil.copytree(XIAO, project)
-        with in_store(), mock.patch.object(planned_layout, "plan_layout", wraps=planned_layout.plan_layout) as planned:
+        with in_store(), mock.patch.object(planned_layout, "plan_once", wraps=planned_layout.plan_once) as planned:
             written = sheet.write(project / "requirements.json", project / "breadboard.md")
         self.assertEqual(planned.call_count, 1)
         self.assertEqual([path.name for path, _ in written.drawings],
@@ -1444,7 +1449,7 @@ class FollowerSideTest(unittest.TestCase):
         return r1["turn"], columns, int(re.match(r"\d+", hole).group())
 
     def test_the_far_leg_lies_right_of_the_followed_leg_on_the_half_board(self):
-        for hole in ("16b.f", "17b.f", "18b.f", "19b.f", "20b.f"):
+        for hole in ("16t.e", "17t.e", "18t.e", "19t.e", "20t.e"):
             with self.subTest(hole=hole):
                 turn, columns, led = self.follower_after("button-light-xiao", hole)
                 self.assertEqual((turn, columns), (180, [led, led + 6]))
@@ -1456,7 +1461,7 @@ class FollowerSideTest(unittest.TestCase):
                 self.assertEqual((turn, columns), (180, [led, led + 6]))
 
     def test_where_the_right_has_no_room_it_goes_left(self):
-        for hole in ("28b.f", "29b.f"):
+        for hole in ("28t.e", "29t.e"):
             with self.subTest(hole=hole):
                 turn, columns, led = self.follower_after("button-light-xiao", hole)
                 self.assertEqual((turn, columns), (0, [led - 6, led]))

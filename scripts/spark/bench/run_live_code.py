@@ -109,6 +109,7 @@ class RunLiveCode(Operation):
     """
 
     name = "live"
+    serves = ("story-run-code-live",)
     summary = "Run a short piece of code on the running board inside a grant, say whether the board ran it, and reset it (P247)."
     details = DETAILS
     arguments = (Argument(("--code",), "code", str, "the code to run on the board, e.g. 'print(1)'", required=True),

@@ -44,8 +44,8 @@
  {
   "file": "scripts/spark/perfboard/svg_perfboard.py",
   "name": "P1537: a label's pill carries no data-part, so the viewer cannot show it with its part (test_perfboard_kind.TheShowTest)",
-  "find": "fill=self.PILL_FILL, **{\"class\": \"label\", DATA_PART: part_id})",
-  "replace": "fill=self.PILL_FILL, **{\"class\": \"label\"})"
+  "find": "fill=self.PILL_FILL, opacity=0, **{\"class\": \"label\", DATA_PART: part_id})",
+  "replace": "fill=self.PILL_FILL, opacity=0, **{\"class\": \"label\"})"
  },
  {
   "file": "scripts/spark/layout/move_preview.py",

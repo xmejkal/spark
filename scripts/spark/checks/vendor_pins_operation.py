@@ -45,6 +45,7 @@ class CheckVendorPins(Operation):
     """
 
     name = "check-vendor-pins"
+    serves = ("story-check-the-design",)
     summary = "Compare a board definition against the vendor's own pin header: the Arduino core's pins_arduino.h for the variant its vendor.arduino_variant names."
     details = DETAILS
     arguments = (Argument(("boards",), "boards", str, "board definition files", nargs="+", path_token=0, required=True),  # shortcut: only the first board is marked a path, a list of paths waits for a path_token that takes all, when a frontend serves this
