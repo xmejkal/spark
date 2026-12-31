@@ -741,7 +741,7 @@ class TheSourcingAreaTest(unittest.TestCase):
     the one flag shape (P726 PR 3)."""
     SOURCING = ROOT / "scripts" / "spark" / "sourcing"
     #: The modules of the area, by the names of its page (`areas/sourcing.md`).
-    MODULES = ["brief_choices", "datasheets", "drawer", "fetch_documents", "find_documents", "find_kept", "find_passages", "import_drawer", "index_passages",
+    MODULES = ["breadboard_relief", "brief_choices", "datasheets", "drawer", "fetch_documents", "find_documents", "find_kept", "find_passages", "import_drawer", "index_passages",
                "keep_file", "kept_model", "list_catalog", "list_drawer", "list_parts", "list_signals", "list_unverified", "maker_answers", "mark_step", "matching",
                "offers", "part_facts", "part_families", "part_operation", "part_records", "part_rules", "passage_index", "passages", "promote_record",
                "read_datasheet", "record_home", "resolve_sources", "retriever", "run_cost", "seller_links", "set_drawer", "set_facts", "set_function", "show_model",

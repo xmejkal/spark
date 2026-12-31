@@ -3,6 +3,7 @@
 // revalidated redraw stays on the step the person is at and does not clear Claude's pick (telling Claude of a redraw is P1578's); `connectApp`
 // hands the host's tool-result to `draw` and the call's arguments to the revalidator. The seams (open, refuse) are injected for a test.
 import type { AppBridge } from "./mcp_app_bridge";
+import type { BoardNotes } from "./board_notes";
 import { contextLine } from "./pick_line";
 import type { DragHost } from "./drag_view";
 import { findingWords } from "./envelope";
@@ -33,6 +34,7 @@ export interface AppDrawerDeps {
   keep?: HTMLButtonElement | null; // Keep this move (P1577), in the same row; the dev page has none
   keepNote?: HTMLElement | null; // why Keep cannot run on this preview: the shell's sentence, shown when the preview has no fingerprint
   history?: HistoryLine | null; // Undo and Redo on a board as it stands (P1629); the dev page has none
+  notes?: Pick<BoardNotes, "show"> | null; // P1980: the answer's notes over the board (board_notes.ts); a page whose journey draws them has none
   onWritten?: (envelope: unknown) => void; // P1980: a write (Keep, Undo, Redo) stands: the journey takes its notes and steps, for the board's answer is the newest
 }
 
@@ -150,10 +152,12 @@ export class AppDrawer {
         this.board = kept.dataset.toldKept ?? "";
         if (sheet) sheet.style.minHeight = sheetHold(sheet.offsetHeight, true);
         this.stepNow = this.d.open(sceneOf(ran.structured), this.d.doc, this.host(), null, this.stepNow(), false, this.stepNow.walked?.());
+        this.d.notes?.show(ran.structured, () => this.args.project);
       } else {
         this.board = kept.dataset.toldMove ?? "";
         if (sheet) sheet.style.minHeight = sheetHold(0, false);
         this.stepNow = this.d.open(this.held.scene, this.d.doc, this.host(), this.held.preview, this.stepNow(), true, this.stepNow.walked?.());
+        this.d.notes?.show(this.held.envelope, () => this.args.project);
       }
       // the kept board has no strip: it keeps the move's strip space (hidden, not gone) so the row stays under the pointer
       const strip = kept.ownerDocument?.getElementById("strip");
@@ -304,6 +308,7 @@ export class AppDrawer {
     this.held = null;
     this.step = null;
     const envelope = result.structuredContent;
+    this.d.notes?.show(envelope, () => this.args.project);
     const kept = this.d.kept;
     const stripNow = this.d.doc.getElementById?.("strip");
     // P1579's re-check redraws the board it already shows (`revalidated`): a refusal in the strip and the focus on it survive that
@@ -358,8 +363,15 @@ export class AppDrawer {
     this.d.afterDraw();
   }
 
+  // A re-check of a board with a finding draws nothing new, but its notes are the newest (P1980): after a build the sheet's note goes.
+  still(envelope: unknown): void {
+    this.d.notes?.show(envelope, () => this.args.project);
+  }
+
   // The words of a revalidation that could not run: shown as any refusal is. The revalidator keeps asking (it dropped the fingerprint itself).
-  refusal(words: string): void {
+  // Its envelope can offer the build (P1980), which the notes show as a button.
+  refusal(words: string, envelope?: unknown): void {
+    this.d.notes?.show(envelope, () => this.args.project);
     this.d.refuse(this.d.doc, words);
   }
 }

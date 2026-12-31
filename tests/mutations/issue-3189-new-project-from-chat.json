@@ -1,0 +1,20 @@
+[
+ {
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
+  "name": "#3189: a folder that holds files counts as new (test_mcp_bench.AChatStartsANewProjectTest)",
+  "find": "<= {FINDER_FILE}",
+  "replace": ">= set()"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
+  "name": "#3189: a new folder inside a git repository is taken (test_mcp_bench.AChatStartsANewProjectTest)",
+  "find": "return empty and not any(",
+  "replace": "return empty or not any("
+ },
+ {
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
+  "name": "#3189: every Operation runs on a new folder that is not listed (test_mcp_bench.AChatStartsANewProjectTest)",
+  "find": "if operation.name != \"init-project\" or asks or",
+  "replace": "if asks or"
+ }
+]

@@ -11,7 +11,7 @@ source: "the GitHub milestone v0.11.2"
 ---
 When I move a part, the view says every time that the sheet is out of date.
 
-Read: built for the web page on 2026-12-15. The app inside Claude does not show it yet.
+Read: built for the web page on 2026-12-15, and for the app inside Claude on 2026-12-31.
 
 ---
 

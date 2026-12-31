@@ -68,7 +68,8 @@ what the file states wins (a list replaces the list, so give the whole list; an 
 out or states as null is kept. It prints `wrote goal into project.json from <file>` and exits 0, or `project.json already
 says what <file> says`, also exit 0: the brief holds what you asked. A key the brief lacks, a value of the wrong shape, a
 file that is not a JSON object, or a brief that cannot be read is refused: exit 2, nothing written, the project not listed
-([P777](https://github.com/xmejkal/spark/issues/1075)).
+([P777](https://github.com/xmejkal/spark/issues/1075)). `--goal` and `--new` are for a chat that reaches spark only
+through its MCP server and can write no file ([#3189](https://github.com/xmejkal/spark/issues/3189)): do not use them here.
 
 When git holds `.spark/project.json` as it is, with no other change, and HEAD is on a branch, a write that changes the
 brief is one commit of that file alone, `spark: <fields> in .spark/project.json`

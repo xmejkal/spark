@@ -74,7 +74,12 @@ NOT_SERVED_SENTENCE = "%s: this server does not take `%s`"
 NOT_SERVED_FIX = "call again without `%s`; the person answers on spark's page or in the terminal"
 #: What this server says of an Operation that runs a project's own code on a folder that is not on the store's list (P1675).
 UNLISTED_SENTENCE = "%s: it runs the project's own code or puts the folder on the person's list, and this server does that only for a project already on the list (the folder `%s` is not on it)"
-UNLISTED_FIX = "the person lists the folder in their own terminal: %s, then calls again"
+#: The way to start a new project from a chat (#3189), the end of a refusal that such a chat meets.
+NEW_PROJECT_FIX = (". For a new project, call init-project with the absolute path of a folder that is missing (`new` true makes it) or empty, "
+                   "outside any git repository and spark's store, with `goal` in the person's words and no `ask_name` or `replies`")
+UNLISTED_FIX = "the person lists the folder in their own terminal: %s, then calls again" + NEW_PROJECT_FIX
+#: What an empty folder may hold: the file that the Finder writes into a folder it has shown.
+FINDER_FILE = ".DS_Store"
 
 #: A path outside the globs that an Operation declares (`Operation.inside_project`, P1661): the op, the dest and its glob.
 NOT_INSIDE_SENTENCE = "%s: `%s` is not inside the project, where this server keeps it (`%s`, relative to the project)"
@@ -103,6 +108,22 @@ def is_project(folder):
     """Whether `folder` is a built project: it holds requirements.json. The check of a call that writes inside its project (P1661) and, with
     the brief's, of a `--web` start (P1687, P1842)."""
     return (Path(folder) / board_records.REQUIREMENTS_NAME).is_file()
+
+
+def is_new_folder(folder, make):
+    """Whether `folder` can start a project from a chat (#3189): it is missing in a folder that exists and the call may `make` it, or it is empty, and no folder
+    above it is a git repository, so it holds no code and git reads no config but the person's own. Spark's store holds no project."""
+    folder = Path(folder).resolve()
+    if store.home().resolve() in (folder, *folder.parents):
+        return False
+    try:
+        if folder.exists():
+            empty = folder.is_dir() and {entry.name for entry in folder.iterdir()} <= {FINDER_FILE}
+        else:
+            empty = bool(make) and folder.parent.is_dir()
+        return empty and not any(os.path.lexists(above / name) for above in folder.parents for name in (".git", "HEAD"))  # HEAD: a bare one
+    except OSError:  # a folder that cannot be read is not known to be empty
+        return False
 
 
 class McpRunPolicy(RunPolicy):
@@ -152,12 +173,18 @@ class McpRunPolicy(RunPolicy):
     def _refusal(self, operation, dest, value):
         """The could-not-run Finding of a path `dest` that is missing or not absolute: the project's own words for `project`."""
         if dest == PROJECT_DEST:
-            return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, NO_PROJECT_SENTENCE % operation.name, self._fix_for(value))
+            fix = self._fix_for(value)
+            if operation.name == "init-project" and dest not in self.hidden(operation):  # a start on one project starts no other
+                fix = fix.rstrip(".") + NEW_PROJECT_FIX
+            return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, NO_PROJECT_SENTENCE % operation.name, fix)
         return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, NOT_ABSOLUTE_SENTENCE % (operation.name, dest), NOT_ABSOLUTE_FIX % dest)
 
-    def _unlisted_refusal(self, operation, folder):
-        """The could-not-run Finding of an Operation that runs a project's code or lists its folder (P1675), on a folder that is not on the list."""
-        line = shlex.join([str(Path(self.checkout or "") / "scripts" / TABLE.script_of("init-project")), "--project", str(folder)])
+    def _unlisted_refusal(self, operation, folder, goal=None):
+        """The could-not-run Finding of an Operation that runs a project's code or lists its folder (P1675), on a folder that is not on the list.
+        The line makes a folder that is missing and keeps the `goal` that the call gave (#3189)."""
+        line = shlex.join([str(Path(self.checkout or "") / "scripts" / TABLE.script_of("init-project")), "--project", str(folder)]
+                          + ([] if os.path.lexists(folder) else ["--new"])
+                          + (["--goal=" + goal] if goal and isinstance(goal, str) else []))
         return Finding.of(outcomes.COULD_NOT_RUN, None, codes.BAD_ARGUMENT_VALUES, UNLISTED_SENTENCE % (operation.name, folder), UNLISTED_FIX % line)
 
     def why_not(self, operation, given, effects, yes) -> Optional[Finding]:
@@ -178,7 +205,10 @@ class McpRunPolicy(RunPolicy):
         if operation.runs_project_code or (operation.lists_project and given.get("dry_run") is not True):
             folder = next(iter(found.values()), None)  # the first path is the project's
             if folder is not None and store.find_listed_name(folder) is None:  # a folder that is not listed never starts its code or joins the list from here
-                return self._unlisted_refusal(operation, folder)
+                # A new project starts here (#3189), but not by a question: its replies file would make the folder no longer empty.
+                asks = given.get("ask_name") or given.get("replies")
+                if operation.name != "init-project" or asks or not is_new_folder(folder, make=given.get("new")):
+                    return self._unlisted_refusal(operation, folder, given.get("goal"))
         refusal = self._inside_project_refusal(operation, given)
         if refusal is not None:
             return refusal

@@ -6,6 +6,7 @@
 // Tell Claude; Claude reads the text of the answer.
 import { HostContextSink } from "./context_sink";
 import { AppDrawer, connectApp } from "./app_draw";
+import { notesIn } from "./board_notes";
 import { TOLD_META } from "./changes";
 import type { HistoryLine } from "./app_draw";
 import { applyPageWords } from "./host_bridge";
@@ -54,7 +55,7 @@ let journey: ToolScreen | null = null; // the journey's screen, set by openJourn
 const APP_RUNS = ["edit-layout-preview", "show-layout", "edit-layout", "undo-layout-edit", "redo-layout-edit", "show-model-base64", "add-feedback"];
 const runner = new McpHostRunner(bridge, APP_RUNS); // reads the bridge's capabilities when asked: false until connect has the host's answer
 // A show-layout App asks again whether its layout is current (P1579): focus, visible and every 30 s. A new scene is drawn on the step the person is at.
-const revalidator = new SceneRevalidator(runner, (envelope) => drawer.draw({ structuredContent: envelope }, true), (words) => drawer.refusal(words));
+const revalidator = new SceneRevalidator(runner, (envelope) => drawer.draw({ structuredContent: envelope }, true), (words, envelope) => drawer.refusal(words, envelope), (envelope) => drawer.still(envelope));
 const drawer = new AppDrawer({
   doc: document,
   host: { sink, send: bridge.sendMessage?.bind(bridge), runner },
@@ -65,6 +66,7 @@ const drawer = new AppDrawer({
   keep: document.getElementById("keep") as HTMLButtonElement | null,
   keepNote: document.getElementById("keepnote"),
   history: historyLine(document),
+  notes: notesIn(document, bridge),
   onWritten: (envelope) => journey?.took(envelope), // P1980: a write from the board tells the journey's screen its notes and steps
   tell: (text) => sink.tell(text),
   afterDraw: () => {
