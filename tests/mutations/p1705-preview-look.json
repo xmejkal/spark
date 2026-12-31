@@ -60,7 +60,7 @@
   "replace": ""
  },
  {
-  "file": "screens/src/envelope.ts",
+  "file": "screens/src/move_envelope.ts",
   "name": "P1705: a group may name a part the preview does not hold (envelope.test, the groups test)",
   "find": "parts.some((p) => p.id === m.part)",
   "replace": "true"

@@ -33,10 +33,10 @@ from spark.bench import board_codes
 from spark.bench import board_console
 from spark.bench import board_look
 from spark.records import store
-from spark.core.zone_time import say_in_local_zone, stamp  # the grant's times (P401 moved them out, to break an import cycle)
+from platform_base.core.zone_time import say_in_local_zone, stamp  # the grant's times (P401 moved them out, to break an import cycle)
 from spark.bench.deploy_gate import GRANT, ConsentStrategy, GateClosedError, format_rerun_line
-from spark.core.outcomes import EXIT_COULD_NOT_RUN, EXIT_PROBLEMS
-from spark.core.text_guards import printable
+from platform_base.core.outcomes import EXIT_COULD_NOT_RUN, EXIT_PROBLEMS
+from platform_base.core.text_guards import printable
 
 #: What a grant allows. A file with no `scope` (written before P242) is a live grant.
 SCOPE_LIVE, SCOPE_DEPLOY = "live", "deploy"

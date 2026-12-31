@@ -26,8 +26,8 @@
  {
   "file": "scripts/spark/firmware/image_builder.py",
   "name": "the table's errors carry another code",
-  "find": "    code = firmware_codes.INTERPRETER_UNUSABLE\n",
-  "replace": "    code = firmware_codes.TOOL_MISSING\n"
+  "find": "*values, code=firmware_codes.INTERPRETER_UNUSABLE)",
+  "replace": "*values, code=firmware_codes.TOOL_MISSING)"
  },
  {
   "file": "scripts/spark/firmware/make_flash_image.py",
@@ -40,12 +40,6 @@
   "name": "a refusal is a problem, so it exits 1, not 2",
   "find": "Finding.of(COULD_NOT_RUN, None, refusal.code",
   "replace": "Finding.of(\"problems\", None, refusal.code"
- },
- {
-  "file": "scripts/spark/core/result.py",
-  "name": "a Refusal drops its code",
-  "find": "        refusal.code = code\n",
-  "replace": "        refusal.code = None\n"
  },
  {
   "file": "scripts/spark/firmware/firmware_codes.py",

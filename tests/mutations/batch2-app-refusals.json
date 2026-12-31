@@ -84,12 +84,6 @@
   "replace": "return"
  },
  {
-  "file": "screens/src/envelope.ts",
-  "name": "P1656: a finding's sentence and fix run together again (envelope.test.ts)",
-  "find": "${stopped(sentence)} ",
-  "replace": "${sentence} "
- },
- {
   "file": "screens/src/revalidator.ts",
   "name": "P1621: the re-check asks with every argument of the opening call (revalidator.test.ts)",
   "find": ".filter(([key, value]) => ASKED.includes(key) && (key !== \"holes\" || typeof value === \"string\"))",
@@ -98,7 +92,7 @@
  {
   "file": "screens/src/screen.ts",
   "name": "P1646: R1's pick line keeps the Enter hint (breadboard_drag.test.ts)",
-  "find": "p.id === picked && p.moves_with !== undefined",
+  "find": "p.id === id && p.moves_with !== undefined",
   "replace": "false"
  },
  {
@@ -108,15 +102,9 @@
   "replace": "if False else words"
  },
  {
-  "file": "screens/src/envelope.ts",
-  "name": "P1656: the fix starts in lower case after the full stop (envelope.test.ts)",
-  "find": "fix.charAt(0).toUpperCase() + fix.slice(1)",
-  "replace": "fix"
- },
- {
   "file": "screens/src/picker.ts",
   "name": "P1646: a hover on R1's pin dot shows no words (picker.test.ts)",
-  "find": "return part !== undefined && movesWith.has(part) && radios.has(part) ? part : null;",
+  "find": "return id !== undefined && radios.has(id) && hooks.dots?.(id) ? id : null;",
   "replace": "return null;"
  },
  {

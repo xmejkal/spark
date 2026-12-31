@@ -24,12 +24,6 @@
   "replace": "n = to;"
  },
  {
-  "file": "screens/src/envelope.ts",
-  "name": "P1854: a finding's fix ends with no stop (screens/tests/envelope.test.ts)",
-  "find": "${stopped(fix.charAt(0).toUpperCase() + fix.slice(1))}",
-  "replace": "${fix.charAt(0).toUpperCase() + fix.slice(1)}"
- },
- {
   "file": "scripts/spark/layout/show_layout.py",
   "name": "P1854: a board with a finding is called complete (test_show_layout.TheFingerprintTest.test_a_board_with_a_finding_is_not_called_complete)",
   "find": "and not findings and not dropped:",

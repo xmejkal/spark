@@ -21,18 +21,22 @@ from mcp.server.transport_security import TransportSecuritySettings
 from starlette.responses import HTMLResponse, JSONResponse
 from starlette.routing import Route
 
-from spark.core.text_style import is_terminal
+from platform_base.server.authenticator import AuthMiddleware, BearerToken
+from platform_base.core.text_style import is_terminal
 from spark.records import store
-from spark_mcp import calls
-from spark_mcp.authenticator import AuthMiddleware, BearerToken
-from spark_mcp.http_settings import HttpTransportSettings, OneProject
-from spark_mcp.online import TUNNEL_SETTING, TUNNELS, OnlineService, OnlineState, OnlineStopper, chosen_tunnel
-from spark_mcp.token_commands import TokenMaker, make_path, ignored_variable_line, start_refusal
-from spark_mcp.token_store import PATH_ACCOUNT, KeychainToken, TokenStore
+from spark_mcp import spark_calls as calls
+from platform_base.server.http_settings import LOOPBACK_HOSTS, LOOPBACK_ORIGINS
+from spark_mcp.names import NAMES
+from platform_base.server.online import TUNNELS, OnlineStopper
+from platform_base.server.online_job import OnlineJob, keychain_job
+from spark_mcp.start_rules import OneProject, StartSettings, online_state
+from platform_base.server.token_commands import ignored_variable_line, start_refusal
+from platform_base.server.token_store import TokenStore
 
 
 #: MCP's code for a resource that is not there (the spec's "resource not found"), not the SDK's 0 for any other error.
 RESOURCE_NOT_FOUND = -32002
+URL_FILE_IN_GIT = "--url-file %s is inside a git work tree, where its token could be committed: name a path outside it"
 
 
 async def list_tools(ctx, params, make_policy=calls.McpRunPolicy):
@@ -116,7 +120,7 @@ def serve_http(settings, read_token, project, log_level="warning", announce=True
     The access log stays off, because it prints the path. The Authenticator is the seam: OAuth will replace `BearerToken` here.
     `--online` (P1752) passes `announce=False`, because it shows the connector URL itself and only to a terminal, and `graceful_seconds`, the
     time a stop waits for open connections (uvicorn's timeout_graceful_shutdown), because an open event stream would hold it for good."""
-    app = http_app(make_server(make_policy=calls.HttpPolicy(project)), settings, settings.allowed_hosts(), settings.allowed_origins(), streamable_http_path=settings.path)
+    app = http_app(make_server(make_policy=calls.HttpPolicy(project)), settings, LOOPBACK_HOSTS + list(settings.extra_hosts), list(LOOPBACK_ORIGINS), streamable_http_path=settings.path)
     if announce:
         print("spark MCP, Streamable HTTP. Local URL: %s (token: set)" % settings.local_url(), file=sys.stderr)
         for host in settings.extra_hosts:
@@ -213,24 +217,20 @@ def parser():
 
 def main(argv=None):
     arguments = parser().parse_args(argv)
-    tokens = TokenStore()
-    if arguments.make_token or arguments.revoke_token:
-        job = TokenMaker(KeychainToken(), os.environ)
-        sys.exit(job.make(sys.stderr) if arguments.make_token else job.revoke(sys.stderr))
-    if arguments.make_path:
-        sys.exit(make_path(KeychainToken(account=PATH_ACCOUNT), sys.stderr))
+    tokens = TokenStore.of(NAMES)
+    keychain_job(arguments, NAMES, sys.stderr, kept_web_token=False)  # the platform's (swap "one call"): spark keeps no page token
     if arguments.project is not None and not (arguments.web or arguments.http or arguments.online):
         parser().error("--project is refused unless --web, --http or --online")
     if arguments.url_file is not None and not arguments.web:
         parser().error("--url-file is for --web only")
     if arguments.online_stop:
-        sys.exit(OnlineStopper(OnlineState()).stop(sys.stderr))
+        sys.exit(OnlineStopper(online_state()).stop(sys.stderr))
     if (arguments.minutes is not None or arguments.tunnel is not None) and not arguments.online:
         parser().error("--minutes and --tunnel are for --online only")
     if not (arguments.http or arguments.web or arguments.online):
         anyio.run(serve_stdio)
         return
-    settings = HttpTransportSettings(host=arguments.host, port=arguments.port, allowed_hosts=arguments.allowed_hosts)
+    settings = StartSettings(host=arguments.host, port=arguments.port, allowed_hosts=arguments.allowed_hosts)
     if settings.refusal():
         parser().error(settings.refusal())
     if arguments.web:
@@ -243,20 +243,16 @@ def main(argv=None):
         parser().error(project.refusal())
     if arguments.web:
         if arguments.url_file is not None and store.inside_git(Path(arguments.url_file).resolve()):
-            parser().error("--url-file %s is inside a git work tree, where its token could be committed: name a path outside it" % arguments.url_file)
+            parser().error(URL_FILE_IN_GIT % arguments.url_file)
         serve_web(settings, str(project.folder), arguments.log_level, arguments.url_file)
         return
-    if ignored_variable_line(os.environ):
-        print(ignored_variable_line(os.environ), file=sys.stderr)
+    if ignored_variable_line(NAMES, os.environ):
+        print(ignored_variable_line(NAMES, os.environ), file=sys.stderr)
     if arguments.online:
-        stopper = OnlineStopper(OnlineState())
-        name = chosen_tunnel(arguments.tunnel, os.environ)
-        if name is None:
-            parser().error("%s names no tunnel: use one of %s" % (TUNNEL_SETTING, ", ".join(sorted(TUNNELS))))
-        service = OnlineService(TUNNELS[name](), tokens, functools.partial(serve_http, project=str(project.folder)), OnlineState(), stopper, path_keeper=KeychainToken(account=PATH_ACCOUNT))
-        sys.exit(service.run(settings, arguments.minutes or 60, sys.stderr))
-    if start_refusal(tokens):
-        parser().error(start_refusal(tokens))
+        serve = functools.partial(serve_http, project=str(project.folder), announce=False, graceful_seconds=5)
+        OnlineJob(NAMES, tokens, online_state(), sys.stderr).run(arguments, serve, settings, refuse=parser().error)
+    if start_refusal(tokens, NAMES):
+        parser().error(start_refusal(tokens, NAMES))
     serve_http(settings, tokens.read, str(project.folder), arguments.log_level)
 
 

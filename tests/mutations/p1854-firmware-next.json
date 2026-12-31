@@ -78,7 +78,7 @@
   "replace": "if False:"
  },
  {
-  "file": "scripts/spark/build/build_board.py",
+  "file": "scripts/spark/flow/build_board.py",
   "name": "P1854: an ok simulation row loses its notes (test_build_page_words.StageWordsTest.test_an_ok_simulation_row_keeps_its_notes_P1854)",
   "find": "+ \"\".join(\"; \" + note[1] for note in NOTE_LINE.finditer(stage.detail))",
   "replace": ""

@@ -1,0 +1,14 @@
+[
+ {
+  "file": "scripts/spark/breadboard/wire_pills.py",
+  "name": "P2124: the wider pass is never taken (test_wire_pills.ThePillsOffOtherRailsTest)",
+  "find": "pill = self._placed(jumper, paths, taken + other_rails, (mine, self.FAR), bounds)",
+  "replace": "pill = pill"
+ },
+ {
+  "file": "scripts/spark/breadboard/wire_pills.py",
+  "name": "P2124: the wider pass reaches only two pitches more (test_wire_pills.ThePillsOffOtherRailsTest)",
+  "find": "    FAR = 86.4",
+  "replace": "    FAR = 57.6"
+ }
+]

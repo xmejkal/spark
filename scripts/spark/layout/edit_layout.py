@@ -14,14 +14,14 @@ A kept edit also pushes a row of the history (`layout_edits.EditHistory`, P1485)
 import os
 from pathlib import Path
 
-from spark.core.codes import BAD_ARGUMENT
-from spark.core.errors import SparkError
-from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation
-from spark.core.outcomes import OK, PROBLEMS
-from spark.core.project_lock import locked_file
-from spark.core.result import Finding, Headline, NextStep, OperationResult
-from spark.core.text_guards import printable
-from spark.flow.offer_steps import build_step, whole
+from platform_base.core.codes import BAD_ARGUMENT
+from platform_base.core.errors import SparkError
+from platform_base.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation
+from platform_base.core.outcomes import OK, PROBLEMS
+from platform_base.core.project_lock import locked_file
+from platform_base.core.result import Finding, Headline, NextStep, OperationResult
+from platform_base.core.text_guards import printable
+from spark.records.next_steps import build_step, whole
 from spark.layout import kind_for as kind_for_module
 from spark.layout import layout_codes as words
 from spark.layout.footprint import TURNS
@@ -34,7 +34,7 @@ from spark.layout.show_layout import REFUSED_HEADLINE, View, plan_and_scene, rea
 from spark.records import store
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.records.check_record import stale_refusal
-from spark.records.paths_privacy import paths_privacy
+from spark.records import spark_store
 
 # --- MVP ---
 #: The one fix of a bad mix of the arguments (the core's bad_argument): its three forms. A join has one or two ends.
@@ -153,7 +153,7 @@ def written_result(project, kind, surface, chosen, answer):
     """The OperationResult of a write that stands: `answer` is (data, tell, headline, why). Its next steps are show-layout, with `why`
     (the picture is current now), and the build when the kind says a rebuild is owed."""
     data, tell, headline, why = answer
-    rebuild = kind.rebuild_notes()
+    rebuild = kind.rebuild_notes(project)
     show = NextStep(show_layout.ShowLayout.name, ["--project", str(whole(project)), "--surface", surface] + kind_for_module.setting_flags(chosen),
                     why, (READS,), False)
     return OperationResult(data, [], next=[show] + ([build_step(project)] if rebuild.notes else []), lines=[tell], notes=rebuild.notes,
@@ -251,6 +251,7 @@ class EditLayout(Operation):
     """
 
     name = "edit-layout"
+    serves = ("story-move-parts-on-the-board",)
     summary = ("move or turn one part, or move one join to two other holes (a perfboard's solder trail through one pad), on the project's breadboard or a perfboard, "
                "or put a part or join back in spark's place, through the one place check: run with --dry-run first, its next is "
                "the exact write (P1237)")
@@ -267,7 +268,7 @@ build draws the sheet from it (a perfboard has no sheet: show-layout is all that
 With --json, data holds scene (show-layout's, with the edit when it stands), edit, changed (each part and join whose
 holes move, each join by its ends, and with --svg each join whose way differs; a join row says moved: holes or way), tell (a sentence for Claude, with a second that names the other parts that move and counts the other joins, or null when nothing stands), written, ways_compared (true with --svg), history (what layout.py undo and redo hold after this run: last, undo, redo) and preview (the facts and words the viewer marks the move with on the finished board, or null: it needs --svg and a move that stands). Without --svg a rerouted wire with the same holes is not listed. A move stands when the
 place check keeps it, it adds no difference and it moves no other kept part or join; --clear always stands. --svg adds the picture to
-data.scene (20 to 124 KB), drawn from the plan after the edit, or as it stands when the place check refuses the edit (an edit refused before any plan has no picture); spark's MCP server sets it on the preview tool, never a model. To see the layout, run
+data.scene (20 to 141 KB), drawn from the plan after the edit, or as it stands when the place check refuses the edit (an edit refused before any plan has no picture); spark's MCP server sets it on the preview tool, never a model. To see the layout, run
 layout.py show."""
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder, built with check_spine.py --keep (default: here)"),
                  Argument(("--surface",), "surface", str, "the surface id (default: %s, the one a project has)"
@@ -290,7 +291,7 @@ layout.py show."""
                  COMMON_ARGUMENTS["json"])
     effects = (READS, WRITES)
     data_keys = ("scene", "edit", "changed", "tell", "written", "ways_compared", "preview", "history", "fingerprint")
-    privacy_for = staticmethod(paths_privacy)
+    privacy_for = staticmethod(spark_store.privacy_for)
 
     def __init__(self, kind_for=None):
         self.kind_for = kind_for or kind_for_module.kind_for

@@ -36,14 +36,14 @@ import check_all  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
 from spark.checks import build_check, check  # noqa: E402
 from spark.checks.check_design import CheckDesign, record_lines  # noqa: E402
-from spark.core import outcomes  # noqa: E402
-from spark.core.operation import READS, WRITES  # noqa: E402
-from spark.core.zone_time import stamp  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
+from platform_base.core.operation import READS, WRITES  # noqa: E402
+from platform_base.core.zone_time import stamp  # noqa: E402
 from spark.design import design_codes, power_rails  # noqa: E402
 from spark.flow import checks_reading  # noqa: E402
 from spark.records.check_record import CheckRecordStore  # noqa: E402
-from spark.core.cli import run_operation  # noqa: E402
-from spark.core.result import OperationResult  # noqa: E402
+from platform_base.core.cli import run_operation  # noqa: E402
+from platform_base.core.result import OperationResult  # noqa: E402
 from fakes import FakeClock, FakeOutsideWorld  # noqa: E402
 from spark.design import loader  # noqa: E402
 from flat_message import NASTY, assert_flat  # noqa: E402
@@ -1300,8 +1300,11 @@ class TheCheckListItselfTest(unittest.TestCase):
         #   check_codes — the leaf of the checks' refusal codes (P693): a table, not a check.
         #   physics_board — the netlist that `physics_check` reads (P708): a Value, not a check.
         #   check_design, checks_operations — check_all as an Operation on the core and its table (P804): the runner's frontend.
+        #   bom_operation, footprints_operation, physics_operation, vendor_pins_operation, lone_check — the four checks that run alone as
+        #   Operations on the core (P2064) and what they share: each is its script's frontend, and the runner calls the library check itself.
         # `check_spine` (it BUILDS a design) and `check_commit` (it measures a commit) are not in the area.
-        NOT_A_CHECK = {"__init__", "check", "check_codes", "checked_folder", "check_design", "checks_operations", "physics_board"}
+        NOT_A_CHECK = {"__init__", "check", "check_codes", "checked_folder", "check_design", "checks_operations", "physics_board",
+                       "bom_operation", "footprints_operation", "physics_operation", "vendor_pins_operation", "compare_operation", "lone_check"}
         on_disk = {path.stem for path in (ROOT / "scripts" / "spark" / "checks").glob("*.py")} - NOT_A_CHECK
 
         wired = set()
@@ -1527,7 +1530,7 @@ class AStaleBuildIsRefusedTest(unittest.TestCase):
 
     def test_the_page_form_of_each_refusal_names_no_command(self):
         from spark.checks.check_design import COMMAND_MARKS, line_on_page
-        from spark.core.result import Refusal
+        from platform_base.core.result import Refusal
         for code in self.CODES:
             with self.subTest(code=code):
                 page = line_on_page(Refusal("build again: `check_spine.py requirements.json --keep .`", code))

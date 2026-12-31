@@ -26,7 +26,7 @@ from test_kept_model import record_for  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.core.operation import READS, WRITES  # noqa: E402
+from platform_base.core.operation import READS, WRITES  # noqa: E402
 from spark.sourcing.show_model import ShowModel  # noqa: E402
 
 BASE64_RUN = re.compile(r"[A-Za-z0-9+/=]{1000,}")
@@ -127,7 +127,7 @@ class TheShowModelTest(unittest.TestCase):
 
     def test_the_mcp_policy_takes_a_glb_of_the_project_and_refuses_a_record_or_a_file_outside(self):
         sys.path.insert(0, str(ROOT / "servers" / "mcp"))
-        from spark_mcp.policy import McpRunPolicy
+        from spark_mcp.spark_policy import McpRunPolicy
         (self.project / "requirements.json").write_text("{}", encoding="utf-8")
         refused = [McpRunPolicy._inside_project_refusal(ShowModel(), {"project": str(self.project), "output": output})
                    for output in ("/tmp/out.glb", "requirements.json", "boards/xiao.json", "boards/xiao.glb", "../x.glb", "model.glb")]

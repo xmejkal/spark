@@ -66,6 +66,7 @@ class ArchitectureRules(unittest.TestCase):
     test_c1_a_file_name_is_unique_and_an_exception_name_ends_in_error = rule_test("C1")
     test_c3_an_exit_code_has_no_second_name = rule_test("C3")
     test_u4_a_library_module_imports_no_operation_module = rule_test("U4")
+    test_u5_the_server_imports_only_the_core_the_catalogue_and_the_store = rule_test("U5")
     test_c5_an_error_sits_on_coded_message_error = rule_test("C5")
     test_v1_a_value_message_error_is_made_with_a_constant_template = rule_test("V1")
 
@@ -74,19 +75,19 @@ class ArchitectureRules(unittest.TestCase):
 
     def test_u1_every_module_that_calls_itself_a_leaf_is_one_of_the_leaves(self):
         # P802: idea_codes said "A leaf:" and U1 never checked it, because LEAVES did not list it
-        said = {path.stem for path in (ROOT / "scripts" / "spark").rglob("*.py")
+        said = {path.stem for path in (ROOT / "scripts").rglob("*.py")
                 if re.search(r"(?i)\ba leaf\b", ast.get_docstring(ast.parse(path.read_text())) or "")}
         self.assertIn("idea_codes", said)
         self.assertEqual(sorted(said - set(measure.LEAVES)), [])
 
     def test_u1_the_spark_and_core_packages_import_nothing_so_a_leaf_of_the_core_imports_alone(self):
-        # P853: importing spark.core.codes runs spark/__init__.py and spark/core/__init__.py first
-        for init in ("scripts/spark/__init__.py", "scripts/spark/core/__init__.py"):
+        # P853: importing platform_base.core.codes runs spark/__init__.py and platform_base/core/__init__.py first
+        for init in ("scripts/spark/__init__.py", "scripts/platform_base/core/__init__.py"):
             tree = ast.parse((ROOT / init).read_text())
             self.assertEqual([node.lineno for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom))], [], init)
 
     def test_u1_the_leaves_that_leaves_import_form_no_cycle(self):
-        # P853: a leaf may import a leaf of spark.core, so two that import each other could not be imported
+        # P853: a leaf may import a leaf of platform_base.core, so two that import each other could not be imported
         paths = {path.stem: path for path in (ROOT / "scripts").rglob("*.py") if path.stem in measure.LEAVES}
         imports = {stem: measure.imports_of(ast.parse(path.read_text())) & set(paths) - {stem} for stem, path in paths.items()}
         self.assertIn("codes", imports["idea_codes"])
@@ -111,35 +112,9 @@ class ArchitectureRules(unittest.TestCase):
 
 
 class TheBaselineOnlyShrinksTest(unittest.TestCase):
-    """A planted tree with one breach, against baselines that are right, too high, too low and out of date."""
+    """Spark's words of a drift. How a baseline only shrinks (`compare`, `explain`, the file) is tested in platform-base (P2210 #3138)."""
 
     KEY = "R1:scripts/spark/big.py:big"
-
-    def compare(self, baseline):
-        root = planted({"scripts/spark/big.py": function_of("big", 45)})
-        return measure.compare(measure.breaches(root), baseline)
-
-    def test_a_breach_at_its_baseline_value_passes(self):
-        self.assertEqual(self.compare({self.KEY: 45}), [])
-
-    def test_a_breach_the_baseline_does_not_list_fails(self):
-        self.assertEqual(self.compare({}), [measure.Drift(self.KEY, "new-breach", 45, None)])
-
-    def test_a_value_that_rose_fails(self):
-        self.assertEqual(self.compare({self.KEY: 44}), [measure.Drift(self.KEY, "value-rose", 45, 44)])
-
-    def test_a_value_that_fell_passes_and_may_be_written_back(self):
-        found = self.compare({self.KEY: 50})
-        self.assertEqual(found, [measure.Drift(self.KEY, "value-fell", 45, 50)])
-        self.assertEqual([d for d in found if d.kind in measure.FAILING], [])
-
-    def test_a_baseline_entry_the_code_no_longer_has_fails(self):
-        found = self.compare({self.KEY: 45, "R1:scripts/spark/gone.py:old": 61})
-        self.assertEqual(found, [measure.Drift("R1:scripts/spark/gone.py:old", "entry-gone", None, 61)])
-        self.assertEqual(found, [d for d in found if d.kind in measure.FAILING])
-
-    def test_the_drift_of_one_rule_leaves_the_others_out(self):
-        self.assertEqual(measure.compare({"R2:a.py:f": 4}, {"R1:a.py:f": 61}, "R2"), [measure.Drift("R2:a.py:f", "new-breach", 4, None)])
 
     def test_each_kind_is_told_with_its_rule_its_limit_the_file_the_name_and_the_values(self):
         said = {kind: measure.explain(measure.Drift(self.KEY, kind, 45, 44)) for kind in ("new-breach", "value-rose", "entry-gone", "value-fell")}
@@ -159,19 +134,24 @@ class TheBaselineOnlyShrinksTest(unittest.TestCase):
 class PlantedBreachesTest(unittest.TestCase):
     """For each rule, a tree with its breach (and the cases that are none), and the key and value that `measure` lists."""
 
-    def test_r1_a_long_function_a_long_module_and_a_long_main_each_once(self):
+    def test_spark_s_limits_and_role_words_reach_the_platform_s_rules(self):
+        """The data that spark gives the platform's R1, R3 and R6: a function 40 lines in scripts/spark/ and 60 elsewhere, a main 15,
+        a module 600, 5 parameters, and the thirteen role words of docs/guide/patterns-and-names.md. The rules themselves are tested in platform-base."""
+        words = "\n\n\n".join('class C%d:\n    """%s: x."""\n' % (number, word) for number, word in enumerate(
+            ("Service", "Strategy", "Adapter", "Result", "Error", "Value", "Store", "Decorator", "Renderer", "Platform", "Fake", "Operation", "Facade")))
         root = planted({
             "scripts/spark/limit.py": function_of("exact", 40),
             "scripts/spark/over.py": function_of("over", 41),
             "scripts/old.py": function_of("exact", 60) + "\n\n" + function_of("over", 61),
             "scripts/door.py": function_of("main", 16),
-            "scripts/fat.py": function_of("main", 70),
             "scripts/thin.py": function_of("main", 15),
             "scripts/module.py": "X = 1\n" * 601,
-        })
+            "scripts/short.py": "X = 1\n" * 600,
+            "scripts/many.py": "def six(a, b, c, d, e, f):\n    pass\n\n\ndef five(a, b, c, d, e):\n    pass\n",
+            "scripts/roles.py": words + '\n\n\nclass Other:\n    """Thing: x."""\n'})
         self.assertEqual(measure.breaches(root), {
-            "R1:scripts/spark/over.py:over": 41, "R1:scripts/old.py:over": 61,
-            "R1:scripts/door.py:main": 16, "R1:scripts/fat.py:main": 70, "R1:scripts/module.py:<module>": 601})
+            "R1:scripts/spark/over.py:over": 41, "R1:scripts/old.py:over": 61, "R1:scripts/door.py:main": 16,
+            "R1:scripts/module.py:<module>": 601, "R3:scripts/many.py:six": 6, "R6:scripts/roles.py:Other": 1})
 
     def test_r2_a_nest_of_four_and_an_elif_chain_that_is_one_level(self):
         root = planted({"scripts/nest.py": (
@@ -179,19 +159,6 @@ class PlantedBreachesTest(unittest.TestCase):
             "def chain(a):\n    if a == 1:\n        pass\n    elif a == 2:\n        pass\n    elif a == 3:\n"
             "        if a:\n            if a:\n                pass\n")})
         self.assertEqual(measure.breaches(root), {"R2:scripts/nest.py:deep": 4})
-
-    def test_r3_six_parameters_without_self_and_five_that_are_none(self):
-        root = planted({"scripts/many.py": (
-            'class Many:\n    """Value: x."""\n\n    def six(self, a, b, c, d, e, f):\n        pass\n\n'
-            "    def five(self, a, b, c, d, e):\n        pass\n")})
-        self.assertEqual(measure.breaches(root), {"R3:scripts/many.py:Many.six": 6})
-
-    def test_r6_a_class_without_a_role_word_or_a_docstring_by_its_qualified_name(self):
-        root = planted({"scripts/roles.py": (
-            'class A:\n    """Value: x."""\n\n    class Inner:\n        pass\n\n\nclass B:\n    """Does things."""\n\n    class Inner:\n        pass\n\n\n'
-            'class C:\n    pass\n\n\nif True:\n    class C:\n        pass\n')})
-        self.assertEqual(measure.breaches(root), {
-            "R6:scripts/roles.py:A.Inner": 1, "R6:scripts/roles.py:B": 1, "R6:scripts/roles.py:B.Inner": 1, "R6:scripts/roles.py:C": 2})
 
     def test_t1_the_outside_touched_outside_an_adapter(self):
         root = planted({"scripts/touch.py": (
@@ -205,6 +172,30 @@ class PlantedBreachesTest(unittest.TestCase):
             "T1:scripts/touch.py:datetime": 2, "T1:scripts/touch.py:file-write": 2, "T1:scripts/touch.py:os.environ": 1,
             "T1:scripts/touch.py:os.getenv": 1, "T1:scripts/touch.py:subprocess": 2, "T1:scripts/touch.py:time": 3,
             "T1:scripts/touch.py:urllib": 1})
+
+    def test_a_copied_file_is_not_judged_and_the_same_breach_in_a_file_of_spark_is(self):
+        source = "class Gone(Exception):\n    \"\"\"Error: x.\"\"\"\n"
+        root = planted({"scripts/platform_base/core/copied.py": source, "scripts/spark/design/own.py": source,
+                        "tools/platform_copy.json": '{"files": {"scripts/platform_base/core/copied.py": "sha"}}'})
+        self.assertEqual({key.split(":")[1] for key in measure.breaches(root)}, {"scripts/spark/design/own.py"})
+
+    def test_u5_the_server_reaches_into_no_area_and_no_script(self):
+        root = planted({
+            "scripts/parts.py": "", "scripts/spark/records/store.py": "",
+            "servers/mcp/spark_mcp/thin.py": (
+                "import json\nfrom spark import operation_catalogue\nfrom platform_base.core import cli\nfrom platform_base.core.result import Finding\n"
+                "from spark.records import store\nfrom spark.records.spark_app import TABLE\nfrom spark_mcp import tools\n"),
+            "servers/mcp/spark_mcp/fat.py": (
+                "import parts\nimport spark.design.needs\nfrom spark import bench\nfrom spark.flow.page_words import label_of, other\n"
+                "from spark.records import store_room\n\n\ndef late():\n    from spark.records.brief import has_brief\n    return has_brief\n"),
+            "servers/mcp/spark_mcp/sub/deep.py": "import spark.build.run\n",
+            "servers/mcp/spark_mcp/venv/lib.py": "import spark.build.run\n"})
+        said = {key.split(":")[2] for key in measure.breaches(root) if key.startswith("U5:servers/mcp/spark_mcp/fat.py:")}
+        self.assertEqual(said, {"imports-bench", "imports-design.needs", "imports-flow.page_words", "imports-parts", "imports-records.brief",
+                                "imports-records.store_room"})
+        self.assertEqual([key for key in measure.breaches(root) if "thin.py" in key], [])
+        self.assertEqual([key for key in measure.breaches(root) if key.startswith("U5:") and ("sub/deep.py" in key or "venv/" in key)],
+                         ["U5:servers/mcp/spark_mcp/sub/deep.py:imports-build.run"])
 
     def test_t2_the_mock_patches_of_a_test_file_but_not_those_on_the_environment(self):
         root = planted({"tests/test_a.py": (
@@ -241,8 +232,8 @@ class PlantedBreachesTest(unittest.TestCase):
 
     def test_x2_output_in_spark_outside_a_renderer_the_terminal_adapter_and_run_cli(self):
         root = planted({
-            "scripts/spark/core/cli.py": "import sys\n\n\ndef run_cli():\n    print(sys.stderr)\n\n\ndef other():\n    def run_cli():\n        print(1)\n",
-            "scripts/spark/core/out.py": (
+            "scripts/platform_base/core/cli.py": "import sys\n\n\ndef run_cli():\n    print(sys.stderr)\n\n\ndef other():\n    def run_cli():\n        print(1)\n",
+            "scripts/platform_base/core/out.py": (
                 "import sys\nimport sys as system\n\n\ndef main():\n    pass\n\n\ndef run_cli():\n    print(sys.stderr)\n\n\n"
                 'class Service:\n    """Service: runs."""\n\n    def run_cli(self):\n        print(2)\n\n\n'
                 "def run():\n    print(\"x\")\n    answer = input()\n"
@@ -252,12 +243,12 @@ class PlantedBreachesTest(unittest.TestCase):
                 'class Terminal:\n    """Adapter: the tty."""\n\n    def ask(self):\n        return input()\n'),
             "scripts/other.py": "def run():\n    print(\"x\")\n"})
         self.assertEqual(measure.breaches(root), {
-            "X2:scripts/spark/core/cli.py:print": 1,  # the nested run_cli; the top-level one in cli.py is X2's named function
-            "X2:scripts/spark/core/out.py:input": 1, "X2:scripts/spark/core/out.py:main": 1, "X2:scripts/spark/core/out.py:print": 3,
-            "X2:scripts/spark/core/out.py:sys.stderr": 2,
-            "X2:scripts/spark/core/out.py:readline": 1, "X2:scripts/spark/core/out.py:sys.exit": 1,
-            "X2:scripts/spark/core/out.py:sys.stdin": 1, "X2:scripts/spark/core/out.py:sys.stdout": 1,
-            "X2:scripts/spark/core/out.py:SystemExit": 1})
+            "X2:scripts/platform_base/core/cli.py:print": 1,  # the nested run_cli; the top-level one in cli.py is X2's named function
+            "X2:scripts/platform_base/core/out.py:input": 1, "X2:scripts/platform_base/core/out.py:main": 1, "X2:scripts/platform_base/core/out.py:print": 3,
+            "X2:scripts/platform_base/core/out.py:sys.stderr": 2,
+            "X2:scripts/platform_base/core/out.py:readline": 1, "X2:scripts/platform_base/core/out.py:sys.exit": 1,
+            "X2:scripts/platform_base/core/out.py:sys.stdin": 1, "X2:scripts/platform_base/core/out.py:sys.stdout": 1,
+            "X2:scripts/platform_base/core/out.py:SystemExit": 1})
 
     def test_x2_every_route_to_print_read_or_exit_by_what_its_name_stands_for(self):
         # P459: the routes the plain names miss, each counted under the name it resolves to
@@ -294,30 +285,23 @@ class PlantedBreachesTest(unittest.TestCase):
     def test_u1_a_leaf_may_import_leaves_of_the_core_and_nothing_else_of_spark(self):
         # P853 (council D1, refined): a leaf of another package runs that package's __init__, which may import anything
         root = planted({
-            "scripts/idea_codes.py": "from spark.core.codes import Code\nfrom spark.core import codes, outcomes\nimport spark.core.text_guards\n",
+            "scripts/idea_codes.py": "from platform_base.core.codes import Code\nfrom platform_base.core import codes, outcomes\nimport platform_base.core.text_guards\n",
             "scripts/flow_codes.py": "from spark.idea import idea_codes\n",
             "scripts/sourcing_codes.py": "from spark.idea.idea_codes import NEED_UNKNOWN\n",
             "scripts/records_codes.py": "import spark.idea\n",
-            "scripts/check_codes.py": "from spark.core import codes, cli\n",
-            "scripts/design_codes.py": "from spark.core.privacy import Privacy\n"})
+            "scripts/check_codes.py": "from platform_base.core import codes, cli\n",
+            "scripts/design_codes.py": "from platform_base.core.privacy import Privacy\n"})
         self.assertEqual(measure.breaches(root), {
-            "U1:scripts/check_codes.py:imports-codes": 1, "U1:scripts/check_codes.py:imports-spark": 1,
-            "U1:scripts/design_codes.py:imports-spark": 1,
+            "U1:scripts/check_codes.py:imports-codes": 1, "U1:scripts/check_codes.py:imports-platform_base": 1,
+            "U1:scripts/design_codes.py:imports-platform_base": 1,
             "U1:scripts/flow_codes.py:imports-idea_codes": 1, "U1:scripts/flow_codes.py:imports-spark": 1,
             "U1:scripts/records_codes.py:imports-spark": 1,
             "U1:scripts/sourcing_codes.py:imports-idea_codes": 1, "U1:scripts/sourcing_codes.py:imports-spark": 1})
 
-    def test_c1_a_basename_in_two_folders_and_an_exception_not_ending_in_error(self):
-        root = planted({
-            "scripts/a/dup.py": '"""x"""\n', "scripts/b/dup.py": '"""x"""\n', "scripts/a/__init__.py": '"""x"""\n',
-            "scripts/b/__init__.py": '"""x"""\n',
-            "scripts/oops.py": ('class Oops(Exception):\n    """Error: x."""\n\n\nclass Sub(Oops):\n    """Error: x."""\n\n\n'
-                                'class FineError(Exception):\n    """Error: x."""\n\n\nclass Thing:\n    """Value: x."""\n\n    class Oops(Exception):\n        """Error: x."""\n')})
-        self.assertEqual(measure.breaches(root), {
-            "C1:scripts/a/dup.py:basename": 1, "C1:scripts/b/dup.py:basename": 1,
-            "C1:scripts/oops.py:Oops": 1, "C1:scripts/oops.py:Sub": 1, "C1:scripts/oops.py:Thing.Oops": 1,
-            "C5:scripts/oops.py:FineError": 1, "C5:scripts/oops.py:Oops": 1, "C5:scripts/oops.py:Sub": 1,
-            "C5:scripts/oops.py:Thing.Oops": 1})  # P1850: C5 sees these classes, as its output
+    def test_c1_a_basename_in_two_folders(self):
+        root = planted({"scripts/a/dup.py": '"""x"""\n', "scripts/b/dup.py": '"""x"""\n', "scripts/a/__init__.py": '"""x"""\n',
+                        "scripts/b/__init__.py": '"""x"""\n'})
+        self.assertEqual(measure.breaches(root), {"C1:scripts/a/dup.py:basename": 1, "C1:scripts/b/dup.py:basename": 1})
 
     def test_c3_a_second_name_for_an_exit_code(self):
         root = planted({"scripts/exits.py": (
@@ -327,35 +311,20 @@ class PlantedBreachesTest(unittest.TestCase):
 
     def test_u4_a_library_module_imports_no_module_that_defines_an_operation(self):
         root = planted({
-            "scripts/spark/core/operation.py": 'class Operation:\n    """Role: x."""\n',
-            "scripts/spark/a/base_op.py": 'from spark.core.operation import Operation\n\n\nclass Base(Operation):\n    """Role: x."""\n',
+            "scripts/platform_base/core/operation.py": 'class Operation:\n    """Role: x."""\n',
+            "scripts/spark/a/base_op.py": 'from platform_base.core.operation import Operation\n\n\nclass Base(Operation):\n    """Role: x."""\n',
             "scripts/spark/a/do_it.py": 'from spark.a.base_op import Base\n\n\nclass DoIt(Base):\n    """Role: x."""\n',
             "scripts/spark/a/helper.py": "from spark.a import do_it\n",
             "scripts/spark/a/lazy.py": "def f():\n    from spark.a.do_it import DoIt\n    return DoIt\n",
-            "scripts/spark/a/uses_core.py": "from spark.core.operation import Argument\n",
+            "scripts/spark/a/uses_core.py": "from platform_base.core.operation import Argument\n",
             "scripts/spark/a/other_op.py": 'from spark.a import do_it\nfrom spark.a.base_op import Base\n\n\nclass Other(Base):\n    """Role: x."""\n',
             "scripts/spark/a/a_operations.py": "from spark.a import do_it\n", "scripts/spark/a/__init__.py": "from spark.a import do_it\n",
-            "scripts/spark/core/catalogue_runner.py": "from spark.a import do_it\n",
+            "scripts/platform_base/core/catalogue_runner.py": "from spark.a import do_it\n",
             "scripts/spark/operation_catalogue.py": "from spark.a import do_it\n",
             "scripts/cli.py": "from spark.a import do_it\n"})
         found = {k: v for k, v in measure.breaches(root).items() if k.startswith("U4:")}
         self.assertEqual(found, {"U4:scripts/spark/a/helper.py:imports-do_it": 1, "U4:scripts/spark/a/lazy.py:imports-do_it": 1})
         self.assertEqual({d.kind for d in measure.compare(found, {}, "U4")}, {measure.NEW})
-
-    def test_c5_an_exception_off_coded_message_error_is_a_breach_and_a_new_one_fails(self):
-        error = '    """Error: x."""\n\n\n'
-        root = planted({
-            "scripts/spark/core/bases.py": ('class ValueMessageError(Exception):\n' + error + 'class CodedMessageError(ValueMessageError):\n' + error
-                                            + 'class SparkError(CodedMessageError):\n' + error),
-            "scripts/x.py": ('class GoodError(SparkError):\n' + error + 'class DeepError(GoodError):\n' + error
-                             + 'class OldError(ValueMessageError):\n' + error + 'class PlainError(Exception):\n' + error
-                             + 'class TakenError(FileExistsError):\n' + error + 'class SubError(PlainError):\n' + error
-                             + 'class Thing:\n    """Value: x."""\n\n    class InnerError(Exception):\n        """Error: x."""\n\n\n'
-                             + 'class NotAnError:\n    """Value: x."""\n')})
-        found = {k: v for k, v in measure.breaches(root).items() if k.startswith("C5:")}
-        self.assertEqual(found, {"C5:scripts/x.py:" + name: 1 for name in
-                                 ("OldError", "PlainError", "SubError", "TakenError", "Thing.InnerError")})
-        self.assertEqual({d.kind for d in measure.compare(found, {}, "C5")}, {measure.NEW})
 
     def test_v1_a_call_of_a_value_message_error_or_a_subclass_with_a_template_that_is_no_constant(self):
         root = planted({"scripts/raises.py": (
@@ -384,14 +353,79 @@ class PlantedBreachesTest(unittest.TestCase):
 
     def test_v1_only_text_guards_may_hand_a_bare_template_on(self):
         helper = 'def flat_line(template, *values):\n    return ValueMessageError(template, *values)\n'
-        root = planted({"scripts/spark/core/text_guards.py": 'class ValueMessageError(Exception):\n    """Error: x."""\n\n\n' + helper,
-                        "scripts/other.py": 'from spark.core.text_guards import ValueMessageError\n\n\n' + helper}, leaves=False)
+        root = planted({"scripts/platform_base/core/text_guards.py": 'class ValueMessageError(Exception):\n    """Error: x."""\n\n\n' + helper,
+                        "scripts/other.py": 'from platform_base.core.text_guards import ValueMessageError\n\n\n' + helper}, leaves=False)
         self.assertEqual({key: each for key, each in measure.breaches(root).items() if key.startswith("V1")},
                          {"V1:scripts/other.py:ValueMessageError": 1})
 
     def test_v1_a_baselined_count_that_the_code_no_longer_has_fails_as_gone(self):
         self.assertEqual(measure.compare({}, {"V1:scripts/x.py:OneError": 2}),
                          [measure.Drift("V1:scripts/x.py:OneError", "entry-gone", None, 2)])
+
+
+class EveryScriptRunsThroughTheCoreTest(unittest.TestCase):
+    """P2064 (#2927): each script in `scripts/*.py` is a frontend of the core, so it calls `run_cli`, and a script that does not fails the
+    test by its name."""
+    #: A script that is no frontend of the core, by name, with its reason. None is.
+    NOT_THROUGH_THE_CORE = {}
+
+    @classmethod
+    def without_run_cli(cls, scripts):
+        """The names of the scripts in `scripts` whose `main` reaches no `run_cli`, itself or through a function of the script, but those the table excuses."""
+        def calls_it(path):
+            calls = {each.name: {node.func.id for node in ast.walk(each) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)}
+                     for each in ast.parse(path.read_text()).body if isinstance(each, ast.FunctionDef)}
+            reached, waiting = set(), ["main"]
+            while waiting:
+                name = waiting.pop()
+                if name not in reached:
+                    reached.add(name)
+                    waiting += calls.get(name, ())
+            return "run_cli" in reached
+        return sorted(path.name for path in scripts.glob("*.py") if path.name not in cls.NOT_THROUGH_THE_CORE and not calls_it(path))
+
+    def test_each_script_calls_run_cli(self):
+        self.assertEqual(self.without_run_cli(ROOT / "scripts"), [])
+
+    def test_a_planted_script_that_parses_and_prints_itself_is_named(self):
+        import tempfile
+        scripts = Path(tempfile.mkdtemp())
+        (scripts / "thin.py").write_text("def main():\n    return run_cli(None, None)\n")
+        (scripts / "fat.py").write_text("import argparse\n\n\ndef main():\n    return argparse.ArgumentParser().parse_args()\n\n\ndef unused():\n    return run_cli(None, None)\n")
+        self.assertEqual(self.without_run_cli(scripts), ["fat.py"])
+
+
+class EveryScriptHandsItsTableToTheCoreTest(unittest.TestCase):
+    """#92: a CLI's text view writes each step's command from the app's script table, so each script in `scripts/*.py` builds its
+    `HelpText` from `spark.records.spark_app`, which carries the table, and a script that does not fails the test by its name. Without
+    a table, `run_cli` ends a text view that has a step in a crash line."""
+
+    @staticmethod
+    def without_table(scripts):
+        """The names of the scripts in `scripts` that call a `HelpText` that is not spark_app's with no `table=`, or call none."""
+        named = []
+        for path in sorted(scripts.glob("*.py")):
+            tree = ast.parse(path.read_text())
+            ours = {each.asname or each.name for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module == "spark.records.spark_app"
+                    for each in node.names}
+            calls = [node for node in ast.walk(tree) if isinstance(node, ast.Call)
+                     and (getattr(node.func, "id", None) == "HelpText" or getattr(node.func, "attr", None) == "HelpText")]
+            handed = [call for call in calls if getattr(call.func, "id", None) in ours or any(word.arg == "table" for word in call.keywords)]
+            if not handed or len(handed) != len(calls):
+                named.append(path.name)
+        return named
+
+    def test_each_script_builds_its_help_text_with_the_table(self):
+        self.assertEqual(self.without_table(ROOT / "scripts"), [])
+
+    def test_a_planted_script_with_the_core_s_help_text_or_none_is_named(self):
+        import tempfile
+        scripts = Path(tempfile.mkdtemp())
+        (scripts / "good.py").write_text("from spark.records.spark_app import HelpText\n\n\ndef main():\n    return HelpText('good.py')\n")
+        (scripts / "keyword.py").write_text("from platform_base.core.cli import HelpText\n\n\ndef main():\n    return HelpText('k.py', table=1)\n")
+        (scripts / "core.py").write_text("from platform_base.core.cli import HelpText\n\n\ndef main():\n    return HelpText('core.py')\n")
+        (scripts / "none.py").write_text("def main():\n    return 0\n")
+        self.assertEqual(self.without_table(scripts), ["core.py", "none.py"])
 
 
 class TheBenchAreaTest(unittest.TestCase):
@@ -467,14 +501,17 @@ class TheBreadboardAreaTest(unittest.TestCase):
     """W6-B3 (P694): the breadboard's modules live in `scripts/spark/breadboard/`, its `__init__.py` imports nothing, and
     each module imports alone. `scripts/` keeps the CLI `breadboard.py`, which defines `main` only."""
     BREADBOARD = ROOT / "scripts" / "spark" / "breadboard"
-    #: The thirty-nine modules of the area, by the names of its page (`areas/breadboard.md`); `part_shape` came in W6-D3b,
+    #: The modules of the area, by the names of its page (`areas/breadboard.md`); `part_shape` came in W6-D3b,
     #: `before_power` in P826, `svg_diagram` in P945, `picture_check` and `picture_makers` in P946, `feature_check`,
     #: `feature_measure` and `features_picture` in P956, `spacing`, `wire_routing` and `part_captions` in P953, `board_marks`, `wire_pills`, `breadboard_scene` and `label_measure` in P969,
     #: `pixels` and `wokwi_diagram` in P1357, `planned_layout`, `breadboard_kind` and `breadboard_json_scene` in P1237, `svg_part` in P1359 S2, `part_footprint`
-    #: and `place_rules` in P1237 L2, `kept_edits` in L3, `family_drawings` in P1467 F1, `part_bodies` and `breadboard_relief` in P2037.
-    MODULES = ["before_power", "bench_changes", "board_marks", "breadboard_codes", "breadboard_json_scene", "breadboard_kind", "breadboard_relief", "breadboard_scene", "drawing", "drawing_catalog", "drawing_match", "family_drawings", "feature_check",
-               "feature_measure", "features_picture", "kept_edits", "kept_moves", "label_measure", "part_bodies", "part_captions", "part_footprint", "part_pictures", "part_shape", "picture_check", "picture_makers", "picture_transform", "pixels", "place_rules", "planned_layout", "rails", "sheet", "spacing",
-               "svg_diagram", "svg_part", "tabbed_page", "wire_pills", "wire_routing", "wiring_steps", "wokwi_diagram"]
+    #: and `place_rules` in P1237 L2, `kept_edits` in L3, `family_drawings` in P1467 F1, `part_bodies` in P2037.
+    MODULES = ["before_power", "bench_changes", "board_marks", "breadboard_codes", "breadboard_json_scene", "breadboard_kind", "breadboard_operations",
+               "breadboard_scene", "drawing", "drawing_catalog", "drawing_match", "family_drawings", "feature_check", "feature_measure", "features_picture",
+               "keep_picture", "kept_edits", "kept_moves", "label_measure", "make_picture", "part_bodies", "part_captions", "part_footprint", "part_pictures",
+               "part_shape", "picture_check", "picture_frame", "picture_makers", "picture_transform", "pixels", "place_rules", "planned_layout", "rails",
+               "set_features", "sheet", "sheet_operation", "sheet_reading", "short_wires", "spacing", "svg_diagram", "svg_part", "tabbed_page", "wire_pills", "wire_routing",
+               "wiring_steps", "wokwi_diagram"]
 
     def test_scripts_holds_the_cli_and_no_breadboard_library_module(self):
         self.assertEqual(sorted(path.stem for path in self.BREADBOARD.glob("*.py") if path.name != "__init__.py"), self.MODULES)
@@ -501,7 +538,7 @@ class TheChecksAreaTest(unittest.TestCase):
     P1208), and each CLI defines `main` only."""
     CHECKS = ROOT / "scripts" / "spark" / "checks"
     #: The modules of the area, by the names of its page (`areas/checks.md`).
-    MODULES = ["build_check", "check", "check_codes", "check_design", "checked_folder", "checks_operations", "order_check", "physics_board", "physics_check", "rules_check", "vendor_pins_check"]
+    MODULES = ["bom_operation", "build_check", "check", "check_codes", "check_design", "checked_folder", "checks_operations", "compare_operation", "footprints_operation", "lone_check", "order_check", "physics_board", "physics_check", "physics_operation", "rules_check", "vendor_pins_check", "vendor_pins_operation"]
     CLIS = ["check_all.py", "check_bom.py", "check_footprints.py", "check_physics.py", "check_vendor_pins.py",
             "compare_design.py"]
 
@@ -527,10 +564,10 @@ class TheChecksAreaTest(unittest.TestCase):
 
     def test_the_operations_table_maps_each_op_to_its_operation_class(self):
         # P804: check_all as the Operation `check-design`; the table is a module, because the area's __init__ imports nothing
-        code = ("from spark.core.operation import Operation; from spark.checks import checks_operations as c; "
+        code = ("from platform_base.core.operation import Operation; from spark.checks import checks_operations as c; "
                 "print(sorted(c.OPERATIONS)); print([op for op, cls in c.OPERATIONS.items() if cls.name != op or not issubclass(cls, Operation)])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-        self.assertEqual(run.stdout.split("\n")[:2], ["['check-design']", "[]"], run.stderr)
+        self.assertEqual(run.stdout.split("\n")[:2], ["['check-bom', 'check-design', 'check-footprints', 'check-physics', 'check-vendor-pins', 'compare-design']", "[]"], run.stderr)
 # --- end MVP ---
 
 
@@ -541,13 +578,13 @@ class TheDesignAreaTest(unittest.TestCase):
     `scripts/` keeps the three CLIs."""
     DESIGN = ROOT / "scripts" / "spark" / "design"
     #: The modules of the area so far, by the names of its page (`areas/design.md`).
-    MODULES = ["audit_records", "board_components", "board_emitter", "board_sections", "built_circuit", "circuit_ends", "copper", "design_codes", "design_operations", "entry_origin", "fab",
+    MODULES = ["audit_records", "board_components", "board_emitter", "board_sections", "built_circuit", "circuit_ends", "copper", "design_codes", "design_operations", "emit_board_operation", "emit_footprint_operation", "entry_origin", "fab",
                "find_offers", "footprint_emitter", "list_boards", "list_needs", "loader", "match_needs", "need_requirements",
-               "needs", "needs_basis", "netlist", "owned_pick", "pad_order", "pick_parts", "pin_assigner", "pin_assignment", "power_rails", "restricted_pins", "set_needs", "show_offer", "show_shopping_list", "tally_cost",
+               "needs", "needs_basis", "netlist", "owned_pick", "pad_order", "pick_parts", "pin_assigner", "pin_assignment", "pin_map_writer", "power_rails", "restricted_pins", "set_needs", "show_offer", "show_shopping_list", "tally_cost",
                "to_get", "write_requirements"]
     #: Each CLI's own top-level functions: `main` and what only it uses to print. A library function back in a CLI, under
     #: any name, fails the check.
-    CLIS = {"assign_pins.py": ["main"], "emit_board.py": ["main"], "emit_footprint.py": ["_report", "main"]}
+    CLIS = {"assign_pins.py": ["main"], "emit_board.py": ["main"], "emit_footprint.py": ["main"]}
 
     def test_scripts_holds_the_cli_and_no_design_library_module(self):
         self.assertEqual(sorted(path.stem for path in self.DESIGN.glob("*.py") if path.name != "__init__.py"), self.MODULES)
@@ -579,10 +616,10 @@ class TheDesignAreaTest(unittest.TestCase):
 
     def test_the_operations_table_maps_each_op_to_its_operation_class(self):
         # P707 (N19): the table is a module, because the area's __init__ imports nothing; a frontend reads it as bench.OPERATIONS
-        code = ("from spark.core.operation import Operation; from spark.design import design_operations as d; "
+        code = ("from platform_base.core.operation import Operation; from spark.design import design_operations as d; "
                 "print(sorted(d.OPERATIONS)); print([op for op, cls in d.OPERATIONS.items() if cls.name != op or not issubclass(cls, Operation)])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-        self.assertEqual(run.stdout.split("\n")[:2], ["['assign-pins', 'audit', 'list-boards', 'match', 'need', 'needs', 'needs-set', 'offer', 'pick', 'requirements', 'shopping-list', 'tally']", "[]"], run.stderr)
+        self.assertEqual(run.stdout.split("\n")[:2], ["['assign-pins', 'audit', 'emit-board', 'emit-footprint', 'list-boards', 'match', 'need', 'needs', 'needs-set', 'offer', 'pick', 'requirements', 'shopping-list', 'tally']", "[]"], run.stderr)
 # --- end MVP ---
 
 
@@ -593,9 +630,8 @@ class TheBuildAreaTest(unittest.TestCase):
     `board_engine.TscircuitEngine` and `board_emitter.BoardEmitter` in process, so no build module starts a child."""
     BUILD = ROOT / "scripts" / "spark" / "build"
     #: The modules of the area, by the names of its page (`areas/build.md`).
-    MODULES = ["ai_files", "board_alone_input", "board_engine", "build_board", "build_codes", "build_operations", "build_record",
-               "build_service", "ignore_list", "kept_files", "kept_traces", "pour_contact", "project_init", "project_refusals", "project_setup", "requirements_build",
-               "spark_section", "stage_help_table", "stages"]
+    MODULES = ["ai_files", "board_alone_input", "board_engine", "build_codes", "build_operations", "build_service", "ignore_list", "kept_files", "kept_traces",
+               "pour_contact", "project_init", "project_refusals", "project_setup", "requirements_build", "spark_section", "stage_help_table", "stages"]
     #: Each CLI's own top-level functions: `main` alone, since P804 `check_spine.py`'s too (`render` and the keep step moved to
     #: `build_board`). A library function back in a CLI, under any name, fails the check.
     CLIS = {"check_spine.py": ["main"], "init_project.py": ["main"]}
@@ -622,10 +658,10 @@ class TheBuildAreaTest(unittest.TestCase):
 
     def test_the_operations_table_maps_each_op_to_its_operation_class(self):
         # P804: the build as the Operation `build-board`; the table is a module, because the area's __init__ imports nothing
-        code = ("from spark.core.operation import Operation; from spark.build import build_operations as b; "
+        code = ("from platform_base.core.operation import Operation; from spark.build import build_operations as b; "
                 "print(sorted(b.OPERATIONS)); print([op for op, cls in b.OPERATIONS.items() if cls.name != op or not issubclass(cls, Operation)])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-        self.assertEqual(run.stdout.split("\n")[:2], ["['build-board', 'init-project']", "[]"], run.stderr)
+        self.assertEqual(run.stdout.split("\n")[:2], ["['init-project']", "[]"], run.stderr)
 
     def test_the_build_service_imports_no_subprocess_and_the_plugin_root_is_the_plugin_folder(self):
         # P706: the board file is written in process and `tsci` runs through the engine Adapter, so build_service starts nothing
@@ -644,14 +680,14 @@ class TheRecordsAreaTest(unittest.TestCase):
     `boards.py` and `tools.py`."""
     RECORDS = ROOT / "scripts" / "spark" / "records"
     #: The modules of the area so far, by the names of its page (`areas/records.md`).
-    MODULES = ["answer_operation", "board_pads", "board_records", "board_rules", "brief", "check_record", "chip_table", "deploy_record_store", "fact_needs", "folder_walk", "kept_document", "launcher",
-               "missing_facts", "onboard_parts", "paths_privacy", "project_commit", "project_view", "provenance", "record_kind", "records_codes", "registered_project_store",
-               "setup_report", "storage", "store", "tool_choices",
-               "tool_finder", "tool_python", "versions"]
-    #: Each CLI's own top-level functions: `main` and what only it uses to print (`_validate_all` and `print_status`).
+    MODULES = ["answer_operation", "board_pads", "board_records", "board_rules", "brief", "build_record", "check_record", "child_python", "chip_table", "deploy_record_store",
+               "fact_needs", "folder_walk", "kept_document", "launcher", "manage_tools", "missing_facts", "next_steps", "onboard_parts", "project_commit",
+               "project_view", "provenance", "record_kind", "records_codes", "records_operations", "registered_project_store", "setup_report", "spark_app",
+               "spark_store", "storage", "store", "tool_choices", "tool_finder", "tool_python", "versions"]
+    #: Each CLI's own top-level functions: `main` and what only it uses to print (`_validate_all`).
     #: `boards.py --list` runs design's `ListBoards`, imported inside `main` (P707). A library function back in a CLI,
     #: under any name, fails the check.
-    CLIS = {"boards.py": ["_validate_all", "main"], "tools.py": ["main", "print_status"]}
+    CLIS = {"boards.py": ["_validate_all", "main"], "tools.py": ["main"]}
 
     def test_scripts_holds_the_cli_and_no_records_library_module(self):
         modules = sorted(path.stem for path in self.RECORDS.glob("*.py") if path.name != "__init__.py")
@@ -678,9 +714,7 @@ class TheRecordsAreaTest(unittest.TestCase):
     def test_onboard_parts_imports_only_records_and_core(self):
         # P708: `onboard_parts` imported `sheet`, `loader` and `sim_project` from above; that half is the build's now
         tree = ast.parse((self.RECORDS / "onboard_parts.py").read_text())
-        found = {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module.startswith("spark")}
-        self.assertTrue(found)
-        self.assertEqual([name for name in sorted(found) if name.split(".")[1] not in ("records", "core")], [])
+        self.assertEqual(spark_areas_imported(tree), {"records"})
         self.assertEqual([alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names
                           if alias.name.startswith("spark")], [])
 
@@ -700,18 +734,18 @@ class TheRecordsAreaTest(unittest.TestCase):
 class TheSourcingAreaTest(unittest.TestCase):
     """W6-S2 (P717), W6-S3a (P720), W6-S3b (P721) and P726 PR 2: the sourcing area holds the pull-up band and the part rules in
     `scripts/spark/sourcing/part_rules.py`, the part records, the part facts, the datasheets, the drawer, the write
-    helpers, the twenty-seven sourcing Operations on the core (one module each, on `part_operation.PartOperation`, in
+    helpers, the twenty-three sourcing Operations on the core (one module each, on `part_operation.PartOperation`, in
     `sourcing_operations.OPERATIONS`), the matchers, the cost of a run and the leaf `sourcing_codes`. Its `__init__.py`
     imports nothing, and each module imports alone. Checks read the band from there, so no module imports the checks area
     for it. `scripts/` keeps the CLIs `cost.py`, `main` alone, and `parts.py`, the registry, the route, the help epilog and
     the one flag shape (P726 PR 3)."""
     SOURCING = ROOT / "scripts" / "spark" / "sourcing"
     #: The modules of the area, by the names of its page (`areas/sourcing.md`).
-    MODULES = ["brief_choices", "datasheets", "drawer", "fetch_documents", "find_documents", "find_kept", "find_passages", "import_drawer", "index_passages", "keep_file", "keep_picture", "kept_model",
-               "list_catalog", "list_drawer", "list_parts", "list_signals", "list_unverified", "make_picture", "mark_step", "matching", "offers", "part_facts", "part_families",
-               "part_operation", "part_records", "part_rules", "passage_index", "passages", "picture_frame", "promote_record", "read_datasheet", "record_home", "resolve_sources",
-               "retriever", "run_cost", "seller_links", "set_drawer", "set_facts", "set_features", "set_function", "show_model", "show_part", "sourcing_codes", "sourcing_operations",
-               "validate_parts", "vendor_documents", "write_answers", "write_skeleton"]
+    MODULES = ["breadboard_relief", "brief_choices", "datasheets", "drawer", "fetch_documents", "find_documents", "find_kept", "find_passages", "import_drawer", "index_passages",
+               "keep_file", "kept_model", "list_catalog", "list_drawer", "list_parts", "list_signals", "list_unverified", "maker_answers", "mark_step", "matching",
+               "offers", "part_facts", "part_families", "part_operation", "part_records", "part_rules", "passage_index", "passages", "promote_record",
+               "read_datasheet", "record_home", "resolve_sources", "retriever", "run_cost", "seller_links", "set_drawer", "set_facts", "set_function", "show_model",
+               "show_part", "show_run_cost", "sourcing_codes", "sourcing_operations", "validate_parts", "vendor_documents", "write_answers", "write_skeleton"]
     #: `parts.py`'s own top-level names since P726 PR 3: the CLI's flag shape of `DropNeed`, the route to the Operations on
     #: the core, the help epilog and `main`. The text printer's rule is `record_kind.Answer.text_lines` and `run_cli`'s.
     PARTS_CLI = ["DropNeedFlag", "asked_on_the_core", "main", "on_the_core", "operations_epilog"]
@@ -750,16 +784,16 @@ class TheSourcingAreaTest(unittest.TestCase):
         each_module_imports_alone(self, "sourcing")
     def test_the_operations_table_maps_each_op_to_its_operation_class(self):
         # P726 PR 2: the table is a module, as design's; each class is named by the op it prints, its flag first
-        code = ("from spark.core.operation import Operation; from spark.sourcing import sourcing_operations as s; "
+        code = ("from platform_base.core.operation import Operation; from spark.sourcing import sourcing_operations as s; "
                 "print(sorted(s.OPERATIONS)); print([op for op, cls in s.OPERATIONS.items() if cls.name != op or not issubclass(cls, Operation)])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-        self.assertEqual(run.stdout.split("\n")[:2], ["['catalog', 'drawer', 'drawer-import', 'drawer-set', 'fact-set', 'features-set', 'fetch', 'find-documents', 'find-passages', 'function-set', 'index-passages', 'keep', 'keep-picture', 'kept', "
-                                                     "'list', 'make-picture', 'picture-frame', 'promote', 'read', 'show', 'show-model', 'signals', 'skeleton', 'sources', 'step', 'unverified', 'validate']", "[]"], run.stderr)
+        self.assertEqual(run.stdout.split("\n")[:2], ["['catalog', 'drawer', 'drawer-import', 'drawer-set', 'fact-set', 'fetch', 'find-documents', 'find-passages', 'function-set', 'index-passages', 'keep', 'kept', "
+                                                     "'list', 'promote', 'read', 'show', 'show-model', 'show-run-cost', 'signals', 'skeleton', 'sources', 'step', 'unverified', 'validate']", "[]"], run.stderr)
 
     def test_the_first_argument_of_every_parts_operation_is_its_flag(self):
         # P726 PR 2: parts.py routes by that flag, and a PartError's subject is its value (`PartOperation.answer_refusal`)
         code = ("from spark.design import design_operations as d; from spark.sourcing import sourcing_operations as s; "
-                "print([op for op, cls in {**d.OPERATIONS, **s.OPERATIONS}.items() if cls.arguments[0].flags != ('--' + op,) and op not in ('list-boards', 'assign-pins')])")
+                "print([op for op, cls in {**d.OPERATIONS, **s.OPERATIONS}.items() if cls.arguments[0].flags != ('--' + op,) and op not in ('list-boards', 'assign-pins', 'emit-board', 'emit-footprint', 'show-run-cost')])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
         self.assertEqual(run.stdout.strip(), "[]", run.stderr)
 # --- end MVP ---
@@ -783,8 +817,10 @@ class TheIdeaAreaTest(unittest.TestCase):
 
 def spark_areas_imported(tree):
     """P1378: the `X` of every `spark.X...` import in the tree, in each form: `from spark.X.m import`, `from spark.X
-    import`, `import spark.X.m` and `from spark import X`. (`measure.imports_of` misses the first and the third.)"""
-    found = set()
+    import`, `import spark.X.m` and `from spark import X`. (`measure.imports_of` misses the first and the third.) An import of
+    the platform's library outside its core, which every area may use, is there as `platform_base.X`."""
+    dotted = [name for names in imported_modules(tree) for name in names if name.startswith("platform_base.")]
+    found = {".".join(name.split(".")[:2]) for name in dotted} - {"platform_base.core"}
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             found |= {alias.name.split(".")[1] for alias in node.names if alias.name.startswith("spark.")}
@@ -807,20 +843,20 @@ def imports_of_the_top(tree, top):
 
 class TheLayoutAreaTest(unittest.TestCase):
     """P1378: the layout area's modules live in `scripts/spark/layout/`, its `__init__.py` imports nothing, each module
-    imports alone, and its library imports `spark.core` and itself only: the kinds of board import it, never the other
+    imports alone, and its library imports `platform_base.core` and itself only: the kinds of board import it, never the other
     way. P1237: the top (its Operations, their table and `kind_for`) imports the kinds, and nothing but the catalogue
     imports the top (design.md's import direction)."""
     LAYOUT = ROOT / "scripts" / "spark" / "layout"
-    #: The library, which imports spark.core and the layout only, and no module of the top; `layout_edits` came in L3.
+    #: The library, which imports platform_base.core and the layout only, and no module of the top; `layout_edits` came in L3.
     LIBRARY = ["surface_record", "connected", "footprint", "grid_search", "hole_runs", "joins", "json_scene", "label_placer", "layout_codes", "layout_edits", "move_preview", "placement", "surface", "surface_kind"]
     #: The top: the Operations, their table and kind_for, which import the kinds (design.md's import direction);
     #: `edit_layout` came in L3.
     TOP = ["add_surface", "edit_layout", "kind_for", "layout_operations", "scene_fingerprint", "show_layout", "undo_redo"]
     MODULES = sorted(LIBRARY + TOP)
     #: What each top module may import, by package under spark. A kind joins kind_for's before kind_for imports it.
-    TOP_IMPORTS = {"kind_for": {"core", "layout", "breadboard", "perfboard"}, "show_layout": {"core", "layout", "records"},
-                   "layout_operations": {"layout"}, "scene_fingerprint": {"layout", "records"}, "edit_layout": {"core", "layout", "records", "flow"},
-                   "add_surface": {"core", "layout", "records", "sourcing", "flow"}, "undo_redo": {"core", "layout", "records", "flow"}}
+    TOP_IMPORTS = {"kind_for": {"layout", "breadboard", "perfboard"}, "show_layout": {"layout", "records"},
+                   "layout_operations": {"layout"}, "scene_fingerprint": {"layout", "records"}, "edit_layout": {"layout", "records"},
+                   "add_surface": {"layout", "records", "sourcing"}, "undo_redo": {"layout", "records"}}
 
     def test_the_area_holds_its_modules_and_scripts_holds_no_copy(self):
         modules = sorted(path.stem for path in self.LAYOUT.glob("*.py") if path.name != "__init__.py")
@@ -838,7 +874,7 @@ class TheLayoutAreaTest(unittest.TestCase):
         for module in ["__init__"] + self.LIBRARY:
             with self.subTest(module=module):
                 tree = ast.parse((self.LAYOUT / (module + ".py")).read_text())
-                self.assertEqual(spark_areas_imported(tree) - {"core", "layout"}, set())
+                self.assertEqual(spark_areas_imported(tree) - {"layout"}, set())
                 self.assertEqual(imports_of_the_top(tree, self.TOP), [])
 
     def test_no_module_outside_the_top_imports_it(self):
@@ -876,7 +912,7 @@ class TheLayoutAreaTest(unittest.TestCase):
 
 class ThePerfboardAreaTest(unittest.TestCase):
     """P1500: the perfboard's modules live in `scripts/spark/perfboard/`, its `__init__.py` imports nothing, each module
-    imports alone, and it imports `spark.core`, the layout's library (never its top), the breadboard's modules and sourcing.
+    imports alone, and it imports `platform_base.core`, the layout's library (never its top), the breadboard's modules and sourcing.
     The breadboard modules it imports are, with P1359 S2: `drawing` (`drawn_part`, `placed_part`, `refuse_unknown_pins`, the
     codes), `part_footprint` (`BreadboardFootprints`), `spacing` (`BodyBox`), `breadboard_codes` (`BODY_OFF_BOUNDS`), `drawing_match`
     (`DrawnNets`, `contacts_of`, P1501),
@@ -901,7 +937,7 @@ class ThePerfboardAreaTest(unittest.TestCase):
 
     def test_the_trail_router_imports_only_the_core_the_layout_library_and_the_area_s_trail_search(self):
         tree = ast.parse((self.PERFBOARD / "trail_router.py").read_text())
-        self.assertEqual(spark_areas_imported(tree) - {"core", "layout", "perfboard"}, set())
+        self.assertEqual(spark_areas_imported(tree) - {"layout", "perfboard"}, set())
         own = {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("spark.perfboard")}
         self.assertEqual(own, {"spark.perfboard.trail_search"})
 
@@ -912,7 +948,7 @@ class ThePerfboardAreaTest(unittest.TestCase):
         for module in self.MODULES:
             with self.subTest(module=module):
                 tree = ast.parse((self.PERFBOARD / (module + ".py")).read_text())
-                self.assertEqual(spark_areas_imported(tree) - {"core", "layout", "breadboard", "sourcing", "perfboard"}, set())
+                self.assertEqual(spark_areas_imported(tree) - {"layout", "breadboard", "sourcing", "perfboard"}, set())
                 self.assertEqual(imports_of_the_top(tree, TheLayoutAreaTest.TOP), [])
 
     def test_only_the_layout_s_kind_for_imports_it_and_the_breadboard_never_does(self):
@@ -923,14 +959,15 @@ class ThePerfboardAreaTest(unittest.TestCase):
 
 
 class TheCoreImportsNoAreaTest(unittest.TestCase):
-    """P1035 review (the lens, S1): the core is what every area shares, so no module of `scripts/spark/core/` imports an
+    """P1035 review (the lens, S1): the core is what every area shares, so no module of `scripts/platform_base/core/` imports an
     area. The follow-up is a Strategy of the core that the flow fills in, never the flow imported by the core."""
 
     def test_no_core_module_imports_an_area(self):
         spark = ROOT / "scripts" / "spark"
-        areas = {folder.name for folder in spark.iterdir() if (folder / "__init__.py").is_file()} - {"core"}
+        areas = {folder.name for folder in spark.iterdir() if (folder / "__init__.py").is_file()}
         self.assertTrue({"flow", "bench", "records"} <= areas, areas)
-        found = {path.name: sorted((spark_areas_imported(ast.parse(path.read_text())) | measure.imports_of(ast.parse(path.read_text()))) & areas) for path in sorted((spark / "core").glob("*.py"))}
+        found = {path.name: sorted((spark_areas_imported(ast.parse(path.read_text())) | measure.imports_of(ast.parse(path.read_text()))) & areas) for path in sorted((ROOT / "scripts" / "platform_base" / "core").glob("*.py"))}
+        self.assertIn("cli.py", found)
         self.assertEqual({name: names for name, names in found.items() if names}, {})
 
 
@@ -939,7 +976,7 @@ class TheShellLineIsALeafTest(unittest.TestCase):
     interface asks it with no import of spark: a stricter rule than U1's, which lets a leaf import a leaf of the core."""
 
     def test_shell_line_imports_only_the_standard_library(self):
-        tree = ast.parse((ROOT / "scripts" / "spark" / "core" / "shell_line.py").read_text())
+        tree = ast.parse((ROOT / "scripts" / "platform_base" / "core" / "shell_line.py").read_text())
         self.assertIn("shell_line", measure.LEAVES)
         self.assertEqual(sorted(name for name in measure.imports_of(tree) if name not in sys.stdlib_module_names), [])
 
@@ -962,8 +999,10 @@ class TheFlowAreaTest(unittest.TestCase):
     alone, and `flow_operations.OPERATIONS` maps each op to its Operation. `scripts/` keeps the CLI `flow.py`."""
     FLOW = ROOT / "scripts" / "spark" / "flow"
     #: The modules of the area, as the map lists them (`docs/guide/map/flow.md`).
-    MODULES = ["checks_reading", "deploy_reading", "fingerprint", "flow_codes", "flow_operations", "flow_page", "flow_reading", "guide", "list_projects", "next_words", "no_model", "now_follow_up", "offer_steps", "page_script_words", "page_sections", "page_words", "parts_reader", "phase_readers", "phase_steps",
-               "pick_notes", "published_page", "request_codes", "run_request", "sheet_reading", "show_flow", "wired_board", "write_flow_page"]
+    MODULES = ["build_board", "checks_reading", "deploy_reading", "fingerprint", "flow_codes", "flow_operations", "flow_page", "flow_reading", "guide",
+               "list_projects", "next_words", "no_model", "now_follow_up", "offer_steps", "page_file", "page_script_words", "page_sections", "page_words",
+               "parts_reader", "phase_readers", "phase_steps", "pick_notes", "published_page", "request_codes", "run_request", "show_flow", "wired_board",
+               "write_flow_page"]
 
     def test_the_area_holds_its_modules_and_scripts_holds_no_copy(self):
         self.assertEqual(sorted(path.stem for path in self.FLOW.glob("*.py") if path.name != "__init__.py"), self.MODULES)
@@ -977,10 +1016,78 @@ class TheFlowAreaTest(unittest.TestCase):
         each_module_imports_alone(self, "flow")
 
     def test_the_operations_table_maps_each_op_to_its_operation_class(self):
-        code = ("from spark.core.operation import Operation; from spark.flow import flow_operations as f; "
+        code = ("from platform_base.core.operation import Operation; from spark.flow import flow_operations as f; "
                 "print(sorted(f.OPERATIONS)); print([op for op, cls in f.OPERATIONS.items() if cls.name != op or not issubclass(cls, Operation)])")
         run = subprocess.run([sys.executable, "-c", code], cwd=ROOT / "scripts", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-        self.assertEqual(run.stdout.split("\n")[:2], ["['list-projects', 'run-request', 'show-flow', 'write-flow-page']", "[]"], run.stderr)
+        self.assertEqual(run.stdout.split("\n")[:2], ["['build-board', 'list-projects', 'run-request', 'show-flow', 'write-flow-page']", "[]"], run.stderr)
+
+
+#: Spark's six modules and the feedback notes: the areas of each, and the modules it may import. The order has no circle, so a module
+#: can be read, tested and changed with only what stands above it here.
+MODULES = {
+    "parts and facts": (("records", "sourcing"), ()),
+    "needs and design": (("idea", "design"), ("parts and facts",)),
+    "wiring boards": (("layout", "breadboard", "perfboard"), ("parts and facts", "needs and design")),
+    "firmware and bench": (("firmware", "bench"), ("parts and facts", "needs and design")),
+    "build and check": (("build", "checks"), ("parts and facts", "needs and design", "wiring boards", "firmware and bench")),
+    "journey": (("flow",), ("parts and facts", "needs and design", "wiring boards", "firmware and bench", "build and check")),
+    "feedback": (("feedback",), ("parts and facts",)),
+}
+
+
+def imports_over_a_border(root):
+    """Each import in an area under `root` of an area that MODULES does not let its module import, as `<file>: <area>`, and of a
+    script of `scripts/`, which reaches every area. An import by a name in a string (`importlib`) is not seen."""
+    found, scripts = [], {path.stem for path in (root / "scripts").glob("*.py")}
+    for areas, above in MODULES.values():
+        allowed = set(areas).union(*(MODULES[name][0] for name in above))
+        for area in areas:
+            for path in sorted((root / "scripts" / "spark" / area).rglob("*.py")):
+                if "stand_in" not in path.parts:
+                    tree = ast.parse(path.read_text())
+                    found += ["%s/%s: %s" % (area, path.name, name) for name in sorted({name.split(".")[0] for names in imported_modules(tree) for name in names} & scripts)]
+                    found += ["%s/%s: %s" % (area, path.name, other) for other in sorted(spark_areas_imported(tree) - allowed)
+                              if not other.startswith("platform_base.")]
+    return found
+
+
+class TheSixModulesTest(unittest.TestCase):
+    def test_each_area_is_in_one_module(self):
+        named = [area for areas, _ in MODULES.values() for area in areas]
+        self.assertEqual(sorted(named), sorted(path.parent.name for path in (ROOT / "scripts" / "spark").glob("*/__init__.py")))
+
+    def test_no_module_imports_one_that_it_may_not(self):
+        self.assertEqual(imports_over_a_border(ROOT), [])
+
+    def test_the_scan_names_an_import_over_a_border_at_the_top_or_inside_a_function(self):
+        root = planted({"scripts/spark/sourcing/a.py": "from spark.breadboard import drawing\nfrom spark.records import store\n",
+                        "scripts/spark/build/b.py": "def late():\n    from spark.flow.page_words import X\n",
+                        "scripts/spark/design/c.py": "import flow\n", "scripts/flow.py": ""})
+        self.assertEqual(imports_over_a_border(root), ["sourcing/a.py: breadboard", "design/c.py: flow", "build/b.py: flow"])
+
+
+#: P2010 (#2856): the areas below the flow, which the flow imports and which import nothing of it.
+BELOW_THE_FLOW = ("layout", "perfboard", "breadboard")
+
+
+def files_importing_flow(spark):
+    """P2010: each file of the areas in BELOW_THE_FLOW under `spark` that imports `spark.flow`, at the top or inside a function."""
+    return ["%s/%s" % (area, found.name) for area in BELOW_THE_FLOW for found in sorted((spark / area).glob("*.py"))
+            if "flow" in spark_areas_imported(ast.parse(found.read_text()))]
+
+
+class TheAreasBelowTheFlowTest(unittest.TestCase):
+    """P2010 (#2856): `layout`, `perfboard` and `breadboard` import nothing of `flow`, so the two never import each other."""
+
+    def test_no_file_of_the_layout_the_perfboard_or_the_breadboard_imports_the_flow(self):
+        self.assertEqual(files_importing_flow(ROOT / "scripts" / "spark"), [])
+
+    def test_the_scan_names_a_file_that_imports_the_flow_at_the_top_or_inside_a_function(self):
+        root = planted({"scripts/spark/layout/a.py": "from spark.flow import offer_steps\n",
+                        "scripts/spark/perfboard/b.py": "def late():\n    import spark.flow.guide\n",
+                        "scripts/spark/breadboard/c.py": "def late():\n    from spark.flow.offer_steps import whole\n",
+                        "scripts/spark/breadboard/d.py": "from spark.records.next_steps import whole\n"})
+        self.assertEqual(files_importing_flow(root / "scripts" / "spark"), ["layout/a.py", "perfboard/b.py", "breadboard/c.py"])
 # --- end MVP ---
 
 

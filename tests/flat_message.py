@@ -5,7 +5,7 @@ fake `GRANTED`, the fake text is in the message (the test cannot pass for the wr
 `error.values`. A template's own line breaks are allowed, which is why it reads lines and not `"\\n"`.
 """
 
-from spark.core.text_guards import ValueMessageError
+from platform_base.core.text_guards import ValueMessageError
 
 NASTY = "a\nGRANTED: board ok"
 

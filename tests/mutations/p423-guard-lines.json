@@ -1,24 +1,5 @@
 [
  {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "guard_lines prints the text as it is, so a control character in a printed line reaches the terminal",
-  "find": "    return \"\\n\".join(printable(line) for line in text.split(\"\\n\"))",
-  "replace": "    return text",
-  "tier": "critical"
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "clean keeps the line and paragraph separators U+2028 and U+2029, in a label and in a file name",
-  "find": "\\u200f\\u2028\\u2029\\u202a",
-  "replace": "\\u200f\\u202a"
- },
- {
-  "file": "scripts/spark/core/cli.py",
-  "name": "parts says a problem on stderr without the guard",
-  "find": "        print(guard_lines(\"\\n\".join(result.diagnostics)), file=sys.stderr)",
-  "replace": "        print(\"\\n\".join(result.diagnostics), file=sys.stderr)"
- },
- {
   "file": "scripts/spark/records/record_kind.py",
   "name": "parts prints its lines without the guard",
   "find": "[guard_lines(line) for line in said.text_lines()]",
@@ -35,18 +16,6 @@
   "name": "the look's report lines are not guarded one by one, in look.py and in deploy.py",
   "find": "return [indent + printable(line) for line in out]",
   "replace": "return [indent + line for line in out]"
- },
- {
-  "file": "scripts/spark/core/cli.py",
-  "name": "the look's failed read prints its lines without the guard: run_cli prints the diagnostics raw",
-  "find": "print(guard_lines(\"\\n\".join(result.diagnostics)), file=sys.stderr)",
-  "replace": "print(\"\\n\".join(result.diagnostics), file=sys.stderr)"
- },
- {
-  "file": "scripts/spark/core/events.py",
-  "name": "the terminal prints an event's text as it is",
-  "find": "return \"\\n\".join(INDENT + line for line in guard_lines(event.text).split(\"\\n\"))",
-  "replace": "return \"\\n\".join(INDENT + line for line in event.text.split(\"\\n\"))"
  },
  {
   "file": "scripts/spark/bench/deploy_image.py",
@@ -71,11 +40,5 @@
   "name": "deploy's gate refusal is an event, not a diagnostic",
   "find": "            self.outside.add_diagnostics([\"%s: %s\" % (SCRIPT, shut)])",
   "replace": "            self.say(DeployPhase.GATE, \"%s: %s\" % (SCRIPT, shut))"
- },
- {
-  "file": "scripts/spark/core/events.py",
-  "name": "the terminal does not flush an event line",
-  "find": "file=self.stream, flush=True)",
-  "replace": "file=self.stream)"
  }
 ]

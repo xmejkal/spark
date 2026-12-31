@@ -40,32 +40,34 @@ sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 sys.path.insert(0, str(ROOT / "servers" / "mcp" / "spark_mcp"))  # `calls` by its stem, as tools/mutate.py imports it
 
-import calls  # noqa: E402
+import spark_calls as calls  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
 from spark_mcp.venv import venv_python  # noqa: E402  (the one owner of the venv path, which the gate imports too)
 from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
-from spark.core import outcomes, outside  # noqa: E402
-from spark.core.events import Event  # noqa: E402
-from fakes import FakeReporter  # noqa: E402
-from spark.core.describe_operations import summary_of  # noqa: E402
-from spark.core.renderers import script_of  # noqa: E402
-from spark.core.privacy import PROJECT_PLACEHOLDER  # noqa: E402
-from spark.core.errors import SparkError  # noqa: E402
-from spark.core.replies import AGENT, PERSON, YES_NO, Question, Reply  # noqa: E402
+from platform_base.core import outcomes, outside  # noqa: E402
+from platform_base.core.events import Event  # noqa: E402
+from fakes import FakeReporter, patch_environ  # noqa: E402
+from platform_base.core.describe_operations import summary_of  # noqa: E402
+from spark.records.spark_app import TABLE  # noqa: E402
+from platform_base.core.privacy import PROJECT_PLACEHOLDER  # noqa: E402
+from platform_base.core.errors import SparkError  # noqa: E402
+from platform_base.core.replies import AGENT, PERSON, YES_NO, Question, Reply  # noqa: E402
 from micropython_fakes import fake_interpreter  # noqa: E402
 from suite_runs import needs_littlefs, needs_tool  # noqa: E402
 from spark.records import store  # noqa: E402
-from spark.core.operation import ASKS, DELETES, FETCHES, READS, RUNS, WRITES  # noqa: E402
-from spark_mcp.http_settings import HttpTransportSettings  # noqa: E402
-from spark_mcp import CHECKOUT, policy  # noqa: E402
-from spark_mcp.policy import KNOWN_NAMES_FIX, NO_PROJECT_FIX, NO_PROJECT_SENTENCE, OTHER_PROJECT_SENTENCE  # noqa: E402
-from spark_mcp.tools import hints_of, visibility_of  # noqa: E402
+from platform_base.core.operation import ASKS, DELETES, FETCHES, READS, RUNS, WRITES  # noqa: E402
+from platform_base.server.http_settings import LOOPBACK  # noqa: E402
+from spark_mcp.start_rules import StartSettings  # noqa: E402
+from spark_mcp import CHECKOUT, spark_policy as policy  # noqa: E402
+from spark_mcp.spark_policy import KNOWN_NAMES_FIX, NO_PROJECT_FIX, NO_PROJECT_SENTENCE, OTHER_PROJECT_SENTENCE  # noqa: E402
+from platform_base.server.hints import hints_of  # noqa: E402
+from spark_mcp.tools import visibility_of  # noqa: E402
 from spark.layout.add_surface import AddSurface  # noqa: E402
 from spark.layout.undo_redo import RedoLayoutEdit, UndoLayoutEdit  # noqa: E402
 from spark.layout.edit_layout import EditLayout  # noqa: E402
 from spark.layout.show_layout import ShowLayout  # noqa: E402
-from spark.sourcing.make_picture import MakePicture  # noqa: E402
+from spark.breadboard.make_picture import MakePicture  # noqa: E402
 
 GOLDEN = ROOT / "tests" / "data" / "breadboard" / "button-light-xiao"
 #: The venv is in the default store: a test process runs with a scratch SPARK_HOME (store.py), never the person's.
@@ -83,57 +85,40 @@ def cli_envelope(project):
 
 
 def without_tool(envelope):
-    """The envelope without `tool` (this server's name, not the CLI's) and without the empty `notes` and `assumptions`, which
+    """The envelope without `tool` (this server's name, not the CLI's), without the sentence that a chat's answer starts with (`calls.OUTSIDE_TEXT`) and without the empty `notes` and `assumptions`, which
     `full_envelope` always holds and the CLI's `--json` leaves out (`renderers.full_envelope`). Nothing else differs."""
-    return {key: value for key, value in envelope.items() if key != "tool" and not (key in ("notes", "assumptions") and value == [])}
+    kept = {key: value for key, value in envelope.items() if key != "tool" and not (key in ("notes", "assumptions") and value == [])}
+    if isinstance(kept.get("data"), dict) and kept["data"].get("outside_text") == calls.OUTSIDE_TEXT:
+        kept["data"] = {key: value for key, value in kept["data"].items() if key != "outside_text"}
+    return kept
 
 
 class ScratchStore(unittest.TestCase):
     def setUp(self):
         self.store = tempfile.TemporaryDirectory()
         self.addCleanup(self.store.cleanup)
-        before = os.environ.get("SPARK_HOME")
-        os.environ["SPARK_HOME"] = self.store.name
-        self.addCleanup(lambda: os.environ.pop("SPARK_HOME", None) if before is None else os.environ.update(SPARK_HOME=before))
+        patch_environ(self, SPARK_HOME=self.store.name)
 
 
-class HttpTransportSettingsTest(unittest.TestCase):
-    """P1451: the rules of the HTTP transport, with no SDK."""
+class StartSettingsTest(unittest.TestCase):
+    """P1451: spark's rules of the HTTP transport, with no SDK. The address itself is tested in platform-base, which it is copied from."""
 
     def test_a_loopback_host_has_no_refusal_and_any_other_gets_the_sentence(self):
-        for host in HttpTransportSettings.LOOPBACK:
-            self.assertIsNone(HttpTransportSettings(host=host).refusal(), host)
+        for host in LOOPBACK:
+            self.assertIsNone(StartSettings(host=host).refusal(), host)
         for host in ("0.0.0.0", "192.168.1.10", "example.com"):
-            self.assertIn("binds only to 127.0.0.1", HttpTransportSettings(host=host).refusal(), host)
-
-    def test_two_settings_have_different_secret_paths_of_at_least_32_characters(self):
-        first, second = HttpTransportSettings(), HttpTransportSettings()
-        self.assertNotEqual(first.path, second.path)
-        self.assertTrue(first.path.startswith("/") and first.path.endswith("/mcp"))
-        self.assertGreaterEqual(len(first.path) - len("//mcp"), 32)
-
-    def test_a_given_secret_is_in_the_path(self):
-        self.assertEqual(HttpTransportSettings(secret="abc").path, "/abc/mcp")
-
-    def test_allowed_hosts_are_the_loopback_list_plus_the_given_hosts_in_order(self):
-        loopback = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
-        self.assertEqual(HttpTransportSettings().allowed_hosts(), loopback)
-        self.assertEqual(HttpTransportSettings(allowed_hosts=("a.example", "b.example")).allowed_hosts(), loopback + ["a.example", "b.example"])
-
-    def test_the_local_url_follows_the_host_with_brackets_for_ipv6(self):
-        self.assertEqual(HttpTransportSettings(host="::1", port=4000, secret="abc").local_url(), "http://[::1]:4000/abc/mcp")
-        self.assertEqual(HttpTransportSettings(host="localhost", port=4000, secret="abc").local_url(), "http://localhost:4000/abc/mcp")
+            self.assertIn("binds only to 127.0.0.1", StartSettings(host=host).refusal(), host)
 
     def test_a_web_start_lets_in_its_own_port_only_and_its_url_carries_the_token_in_the_fragment(self):
         """P1687: the page's Host and Origin are the start's own port; another loopback port is another site."""
-        settings = HttpTransportSettings(port=4000)
+        settings = StartSettings(port=4000)
         self.assertEqual(settings.web_hosts(), ["127.0.0.1:4000", "localhost:4000", "[::1]:4000"])
         self.assertEqual(settings.web_origins(), ["http://127.0.0.1:4000", "http://localhost:4000", "http://[::1]:4000"])
         self.assertEqual(settings.web_url("t" * 43), "http://127.0.0.1:4000/#" + "t" * 43)
-        self.assertEqual(HttpTransportSettings(host="::1", port=4000).web_url("t"), "http://[::1]:4000/#t")
+        self.assertEqual(StartSettings(host="::1", port=4000).web_url("t"), "http://[::1]:4000/#t")
 
     def test_the_web_start_line_shows_the_token_only_to_a_terminal_and_stops_when_nothing_can_open_P1819(self):
-        settings, token = HttpTransportSettings(port=4000), "tok" + "e" * 40
+        settings, token = StartSettings(port=4000), "tok" + "e" * 40
         line, stops = settings.web_start_line(token, shown=True, opened=False)
         self.assertIn("http://127.0.0.1:4000/#" + token, line)
         self.assertFalse(stops)
@@ -148,17 +133,12 @@ class HttpTransportSettingsTest(unittest.TestCase):
             self.assertNotIn("#", settings.web_start_line(token, shown, opened)[0])
 
     def test_a_url_file_start_names_the_file_and_never_shows_the_token_even_in_a_terminal_P1819(self):
-        settings, token = HttpTransportSettings(port=4000), "tok" + "e" * 40
+        settings, token = StartSettings(port=4000), "tok" + "e" * 40
         for shown in (True, False):
             line, stops = settings.web_start_line(token, shown, opened=False, url_file="/scratch/url.txt")
             self.assertIn("/scratch/url.txt", line)
             self.assertNotIn(token, line)
             self.assertFalse(stops)
-
-    def test_the_urls(self):
-        settings = HttpTransportSettings(port=4000, secret="abc")
-        self.assertEqual(settings.local_url(), "http://127.0.0.1:4000/abc/mcp")
-        self.assertEqual(settings.connector_url("x.example"), "https://x.example/abc/mcp")
 
 
 def served_names():
@@ -323,6 +303,17 @@ class SparkSideTest(ScratchStore):
         self.assertEqual((structured["data"]["written"], structured["next"][0]["op"]), (True, "show-layout"))
         self.assertIn(structured["next"][0]["op"], calls.ALLOW)
 
+    def test_add_surface_preview_answers_the_picture_for_the_page_and_not_for_claude(self):
+        """P1968: the server asks for the picture of add-surface-preview (values_for drops svg outside app_ops), keeps it out of Claude's text and out of every schema."""
+        copy = Path(self.store.name) / "q"
+        shutil.copytree(GOLDEN, copy)
+        texts, structured, _ = calls.result_of("add-surface-preview", {"project": str(copy)})
+        self.assertTrue(structured["data"]["svg"].startswith("<svg"))
+        self.assertNotIn("<svg", texts[-1])
+        self.assertNotIn("svg", {tool["name"]: tool for tool in calls.listed()}["add-surface-preview"]["inputSchema"]["properties"])
+        _, structured, _ = calls.result_of("add-surface", {"project": str(copy), "dry_run": True, "svg": True})
+        self.assertIsNone(structured["data"]["svg"])  # the model's own call never asks for the picture
+
     def test_undo_and_redo_are_listed_as_writes_for_the_model_and_the_app_with_the_viewer_and_no_preview(self):
         tools = {tool["name"]: tool for tool in calls.listed()}
         for name, summary in (("undo-layout-edit", summary_of(UndoLayoutEdit)), ("redo-layout-edit", summary_of(RedoLayoutEdit))):
@@ -339,7 +330,7 @@ class SparkSideTest(ScratchStore):
     def test_an_undo_over_mcp_writes_and_its_next_is_served_and_a_relative_project_is_refused(self):
         copy = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, copy)
-        move = {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"}
+        move = {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19t.e"}
         calls.result_of("edit-layout", move)
         _, structured, is_error = calls.result_of("undo-layout-edit", {"project": str(copy), "dry_run": True})
         self.assertFalse(is_error)
@@ -372,7 +363,7 @@ class SparkSideTest(ScratchStore):
         self.assertTrue(calls.policy().values_for(operation_catalogue.CATALOGUE["undo-layout-edit"], {"project": "/p"})["svg"])
         copy = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, copy)
-        calls.result_of("edit-layout", {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"})
+        calls.result_of("edit-layout", {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19t.e"})
         before = (copy / ".spark" / "layout-edits.json").read_text()
         texts, structured, is_error = calls.result_of("undo-layout-edit", {"project": str(copy), "seen": "0" * 64})
         self.assertEqual((is_error, structured["status"], structured["problems"][0]["code"]), (False, "problems", "scene_changed"))
@@ -387,7 +378,7 @@ class SparkSideTest(ScratchStore):
     def test_a_dry_run_of_an_undo_is_not_told_as_drawn(self):
         copy = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, copy)
-        calls.result_of("edit-layout", {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"})
+        calls.result_of("edit-layout", {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19t.e"})
         texts, _, _ = calls.result_of("undo-layout-edit", {"project": str(copy), "dry_run": True})
         self.assertNotIn(calls.APP_SAYS["undo-layout-edit"], texts)
         texts, _, _ = calls.result_of("undo-layout-edit", {"project": str(copy)})
@@ -406,8 +397,8 @@ class SparkSideTest(ScratchStore):
         self.assertEqual(tools["add-surface"]["_meta"]["ui"]["visibility"], ["model"])
 
     def test_the_page_s_yes_to_key_is_the_servers_P1727(self):
-        """screens/src/tool_screen.ts holds YES_TO_KEY, the key that the page sends with the person's Yes; it is `policy.YES_TO_KEY`."""
-        source = (ROOT / "screens" / "src" / "tool_screen.ts").read_text()
+        """screens/src/operation_runner.ts holds YES_TO_KEY, the key that the page sends with the person's Yes; it is `policy.YES_TO_KEY`."""
+        source = (ROOT / "screens" / "src" / "operation_runner.ts").read_text()
         held = re.search(r'YES_TO_KEY\s*=\s*"([^"]+)"', source)
         self.assertIsNotNone(held)
         self.assertEqual(held.group(1), policy.YES_TO_KEY)
@@ -421,16 +412,16 @@ class SparkSideTest(ScratchStore):
 
     def test_the_build_is_listed_on_the_web_with_its_stages_not_tried_and_stdio_has_none(self):
         """P1700 PR 2 step 6: `spark/stages`, the rows of a build that has not begun, is the page's first frame."""
-        web = {one["name"]: one for one in calls.listed(calls.WebPolicy("/x"))}["build-board"]
+        web = {one["name"]: one for one in calls.listed(calls.WebPolicy(tempfile.mkdtemp()))}["build-board"]
         self.assertEqual([(one["name"], one["status"]) for one in web["_meta"]["spark/stages"]],
                          [(n, "not tried") for n in ("requirements", "board", "parts", "schematic", "footprint", "build", "simulation")])
         self.assertNotIn("spark/stages", {one["name"]: one for one in calls.listed()}["build-board"].get("_meta", {}))
-        self.assertNotIn("spark/stages", {one["name"]: one for one in calls.listed(calls.WebPolicy("/x"))}["show-flow"]["_meta"])
+        self.assertNotIn("spark/stages", {one["name"]: one for one in calls.listed(calls.WebPolicy(tempfile.mkdtemp()))}["show-flow"]["_meta"])
 
     def test_the_look_s_port_says_on_the_page_when_to_fill_it_and_nowhere_else_P1758(self):
         """P1758 PR 2: `Argument.help_on_page` is the web listing's words for a field, set on the look's port alone."""
         port = lambda tools, op: {one["name"]: one for one in tools}[op]["inputSchema"]["properties"]["port"]["description"]  # noqa: E731
-        web, stdio = calls.listed(calls.WebPolicy("/x")), calls.listed()
+        web, stdio = calls.listed(calls.WebPolicy(tempfile.mkdtemp())), calls.listed()
         said = port(web, "look")
         self.assertTrue(said.startswith("Leave it empty"))
         for word in ("--", ".py", "/dev/"):
@@ -445,8 +436,8 @@ class SparkSideTest(ScratchStore):
         view = (ROOT / "screens" / "src" / "envelope_view.ts").read_text()  # P1688 fix pass: the mask's word and the two `_meta` keys
         self.assertEqual(re.findall(r'PROJECT_PLACEHOLDER = "([^"]*)"', view), [PROJECT_PLACEHOLDER])
         card = (ROOT / "screens" / "src" / "yes_card.ts").read_text()
-        self.assertEqual(re.findall(r'(?:EFFECTS|PROJECT|STAGES|LABEL|SUMMARY_ON_PAGE)_META = "([^"]*)"', card),
-                         [policy.EFFECTS_META, policy.PROJECT_META, policy.STAGES_META, policy.LABEL_META, policy.SUMMARY_ON_PAGE_META])
+        self.assertEqual(re.findall(r'(?:EFFECTS|PROJECT|STAGES|LABEL|SUMMARY_ON_PAGE|WORKING_ON_PAGE)_META = "([^"]*)"', card),
+                         [policy.EFFECTS_META, policy.PROJECT_META, policy.STAGES_META, policy.LABEL_META, policy.SUMMARY_ON_PAGE_META, policy.WORKING_ON_PAGE_META])
 
     def test_a_write_with_a_seen_that_is_not_the_fingerprint_now_keeps_nothing(self):
         project = Path(tempfile.mkdtemp()) / "button-light-xiao"
@@ -537,7 +528,7 @@ class SparkSideTest(ScratchStore):
     def _move(self, **more):
         copy = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, copy)  # the golden folder is never written
-        return dict({"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"}, **more)
+        return dict({"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19t.e"}, **more)
 
     def test_the_marks_of_a_move_go_to_the_app_and_never_to_claude_s_text_P1504(self):
         given = self._move()
@@ -615,7 +606,7 @@ class SparkSideTest(ScratchStore):
         _, structured, _ = calls.result_of("edit-layout-preview", given)
         with tempfile.TemporaryDirectory() as store:
             said = subprocess.run([sys.executable, "scripts/layout.py", "edit", "--project", given["project"], "--part", "LedRed5mm", "--pin", "A",
-                                   "--hole", "19b.f", "--dry-run", "--svg", "--json"], cwd=str(ROOT), capture_output=True, text=True,
+                                   "--hole", "19t.e", "--dry-run", "--svg", "--json"], cwd=str(ROOT), capture_output=True, text=True,
                                   timeout=120, env=dict(os.environ, SPARK_HOME=store))
         cli = json.loads(said.stdout)
 
@@ -653,7 +644,7 @@ class SparkSideTest(ScratchStore):
         self.assertEqual([step["op"] for step in structured["next"]], ["show-layout", "build-board"])
         self.assertTrue(all(step["op"] in calls.ALLOW for step in structured["next"]))  # P1508, P1534: every next is served here, the build too
         record = json.loads((Path(given["project"]) / ".spark" / "layout-edits.json").read_text(encoding="utf-8"))
-        self.assertEqual(record["surfaces"]["breadboard"]["parts"][0], {"part": "LedRed5mm", "pin": "A", "hole": "19b.f", "turn": 0})
+        self.assertEqual(record["surfaces"]["breadboard"]["parts"][0], {"part": "LedRed5mm", "pin": "A", "hole": "19t.e", "turn": 180})
         _, shown, _ = calls.result_of("show-layout", {"project": given["project"]})
         self.assertTrue(shown["data"]["edits"][0]["kept"])
 
@@ -675,7 +666,7 @@ class SparkSideTest(ScratchStore):
         here = os.getcwd()
         os.chdir(str(GOLDEN.parent))  # a folder of that name holds a project here, so a write that ran would leave a file in it
         self.addCleanup(os.chdir, here)
-        _, structured, is_error = calls.result_of("edit-layout", {"project": "button-light-xiao", "part": "LedRed5mm", "pin": "A", "hole": "19b.f"})
+        _, structured, is_error = calls.result_of("edit-layout", {"project": "button-light-xiao", "part": "LedRed5mm", "pin": "A", "hole": "19t.e"})
         self.assertTrue(is_error)
         self.assertEqual(structured["unchecked"][0]["code"], "bad_argument")
         self.assertEqual(structured["unchecked"][0]["sentence"], NO_PROJECT_SENTENCE % "edit-layout")
@@ -734,9 +725,7 @@ class SparkSideTest(ScratchStore):
         here = os.getcwd()
         os.chdir("/")
         self.addCleanup(os.chdir, here)
-        before = os.environ.get("HOME")
-        os.environ["HOME"] = str(home)
-        self.addCleanup(lambda: os.environ.pop("HOME", None) if before is None else os.environ.update(HOME=before))
+        patch_environ(self, HOME=str(home))
 
     def test_a_project_that_starts_with_a_tilde_runs_with_the_expanded_path(self):
         self._with_home(GOLDEN.parent)
@@ -841,7 +830,7 @@ class SparkSideTest(ScratchStore):
             calls.web_html(Path(self.store.name) / "none.html")
 
     def test_diagnostics_never_go_to_stdout(self):
-        said = subprocess.run([sys.executable, "-c", "import sys; sys.path[:0] = %r; from spark_mcp import calls; calls.result_of('show-layout', "
+        said = subprocess.run([sys.executable, "-c", "import sys; sys.path[:0] = %r; from spark_mcp import spark_calls as calls; calls.result_of('show-layout', "
                                "{'project': %r})" % ([str(ROOT / "servers" / "mcp")], str(GOLDEN))],
                               capture_output=True, text=True, timeout=120, env=dict(os.environ))
         self.assertEqual((said.returncode, said.stdout), (0, ""), said.stderr[-500:])
@@ -1260,9 +1249,7 @@ class TheThreeWritesTest(ScratchStore):
                 self.assertEqual(tree_of(self.project), {})
 
     def test_a_tilde_in_pick_s_item_0_runs_on_the_expanded_project(self):
-        home = os.environ.get("HOME")
-        os.environ["HOME"] = str(self.project.parent)
-        self.addCleanup(lambda: os.environ.pop("HOME", None) if home is None else os.environ.update(HOME=home))
+        patch_environ(self, HOME=str(self.project.parent))
         calls.result_of("needs-set", {"project_and_items": ["~/p", [self.NEED]]})
         self.assertIn(".spark/needs.json", tree_of(self.project))
         _, structured, is_error = calls.result_of("pick", {"project_and_picks": ["~/p", "soil=nothing-of-that-name"], "dry_run": True})
@@ -1370,9 +1357,7 @@ class TheBuildOverMcpTest(ScratchStore):
         self.assertEqual(tree_of(self.project), before)
 
     def test_the_flow_s_form_with_a_tilde_runs(self):
-        home = os.environ.get("HOME")
-        os.environ["HOME"] = self.store.name
-        self.addCleanup(lambda: os.environ.pop("HOME", None) if home is None else os.environ.update(HOME=home))
+        patch_environ(self, HOME=self.store.name)
         _, structured, is_error = calls.result_of("build-board", {"requirements": "~/p/requirements.json", "keep": "~/p"})
         self.assertEqual((is_error, structured["status"]), (False, "ok"))
 
@@ -1380,7 +1365,7 @@ class TheBuildOverMcpTest(ScratchStore):
         """End to end, with the real engine: it fails where the engine is missing, and accepts no could-not-run as a pass."""
         moved = Path(self.store.name) / "moved"
         shutil.copytree(GOLDEN, moved)
-        edit = calls.result_of("edit-layout", {"project": str(moved), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"})[1]
+        edit = calls.result_of("edit-layout", {"project": str(moved), "part": "LedRed5mm", "pin": "A", "hole": "19t.e"})[1]
         self.assertEqual((edit["status"], edit["data"]["written"]), ("ok", True))
         for project in (self.project, moved):
             _, built, is_error = calls.result_of("build-board", {"requirements": str(project / "requirements.json"), "keep": str(project)})
@@ -1456,6 +1441,10 @@ class HttpRoundTripTest(unittest.TestCase):
     """P1451, P1943: `python -m spark_mcp --http --project` in one process for the class, on loopback, and the one project's tools of stdio."""
 
     TUNNEL = "tunnel.example"
+    START, LOUD, LOCAL_URL = "spark_mcp", ("--log-level", "info"), r"Local URL: (\S+)"  # info prints uvicorn's access lines, if the access log were on
+    #: What this start says, where the platform's start has other words for the same refusal.
+    SAYS = {"no token": (2, "no token: run `python -m spark_mcp --make-token`"), "set": "(token: set)", "tunnel": "SPARK_MCP_TUNNEL names no tunnel: use one of funnel, localhost.run",
+            "online only": "are for --online only", "allow host": "--allow-host is for --http only", "project": "--project is refused unless --web, --http or --online"}
 
     @classmethod
     def setUpClass(cls):
@@ -1467,13 +1456,13 @@ class HttpRoundTripTest(unittest.TestCase):
         env = dict(os.environ, SPARK_HOME=cls.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"), SPARK_MCP_TOKEN=cls.token)
         cls.log = Path(cls.store.name) / "server.stderr"
         with open(cls.log, "w") as stderr:
-            cls.process = subprocess.Popen([str(VENV_PYTHON), "-m", "spark_mcp", "--http", "--project", str(cls.project), "--port", str(cls.port),
-                                            "--allow-host", cls.TUNNEL, "--log-level", "info"],  # info prints uvicorn's access lines, if the access log were on
+            cls.process = subprocess.Popen([str(VENV_PYTHON), "-m", cls.START, "--http", "--project", str(cls.project), "--port", str(cls.port),
+                                            "--allow-host", cls.TUNNEL, *cls.LOUD],
                                            stdout=stderr, stderr=stderr,  # uvicorn's access lines go to stdout
                                            text=True, env=env, cwd=str(ROOT))
         cls.wait_until_up()
         cls.start_lines = cls.log.read_text().splitlines()
-        match = re.search(r"Local URL: (\S+)", cls.start_lines[0]) if cls.start_lines else None
+        match = re.search(cls.LOCAL_URL, cls.start_lines[0]) if cls.start_lines else None
         if not match:
             cls.tearDownClass()
             raise AssertionError("no start line: %s" % cls.start_lines)
@@ -1620,7 +1609,7 @@ class HttpRoundTripTest(unittest.TestCase):
         self.assertEqual(self.raw_post("bearer " + self.token)[0], 200)
 
     def test_the_token_is_in_no_log_line_no_start_line_and_no_answer(self):
-        self.assertIn("(token: set)", self.start_lines[0])
+        self.assertIn(self.SAYS["set"], self.start_lines[0])
         client = HttpClient(self.url, token=self.token)
         client.start_legacy_session()
         answers = [client.request("tools/list"), client.request("tools/call", {"name": "show-layout", "arguments": {"project": str(GOLDEN)}}),
@@ -1641,20 +1630,26 @@ class HttpRoundTripTest(unittest.TestCase):
             env.update(extra or {})
             if token is not None:
                 env["SPARK_MCP_TOKEN"] = token
-            return subprocess.run([str(VENV_PYTHON), "-m", "spark_mcp", *flags], capture_output=True, text=True, timeout=20, env=env,
+            return subprocess.run([str(VENV_PYTHON), "-m", self.START, *flags], capture_output=True, text=True, timeout=20, env=env,
                                   cwd=str(ROOT), stdin=subprocess.DEVNULL)  # a server that starts anyway never exits: the timeout fails the test
 
     def test_with_no_token_or_a_short_one_the_server_refuses_to_start_before_any_bind(self):
         for token in (None, "", "a" * 31):
             said = self.run_without_a_token("--http", "--project", str(self.project), "--port", str(free_port()), token=token)
-            self.assertEqual(said.returncode, 2, token)
-            self.assertIn("no token: run `python -m spark_mcp --make-token`", said.stderr)
+            self.assertEqual(said.returncode, self.SAYS["no token"][0], token)
+            self.assertIn(self.SAYS["no token"][1], said.stderr)
 
     def test_http_make_token_and_revoke_token_are_one_job_each(self):
         for flags in (("--http", "--make-token"), ("--make-token", "--revoke-token"), ("--http", "--revoke-token")):
             said = self.run_without_a_token(*flags)
             self.assertEqual(said.returncode, 2, flags)
             self.assertIn("not allowed with", said.stderr)
+
+    def test_online_with_no_tunnel_is_the_parser_s_refusal_through_the_platform_s_job(self):
+        """Swap "one call that serves an app": `--online` runs the platform's OnlineJob, and spark's refusal stays its parser's, exit 2."""
+        said = self.run_without_a_token("--online", "--project", str(self.project), token="t" * 43, extra={"SPARK_MCP_TUNNEL": "no-such"})
+        self.assertEqual(said.returncode, 2, said.stderr)
+        self.assertIn(self.SAYS["tunnel"], said.stderr)
 
     def test_online_is_one_job_and_its_flags_are_for_online_only(self):
         for flags in (("--online", "--web"), ("--online", "--http"), ("--online", "--online-stop"), ("--online", "--make-token"), ("--online", "--make-path")):
@@ -1664,13 +1659,13 @@ class HttpRoundTripTest(unittest.TestCase):
         for flags in (("--minutes", "5"), ("--http", "--tunnel", "localhost.run")):
             said = self.run_without_a_token(*flags)
             self.assertEqual(said.returncode, 2, flags)
-            self.assertIn("are for --online only", said.stderr)
+            self.assertIn(self.SAYS["online only"], said.stderr)
         self.assertIn("is not a whole number", self.run_without_a_token("--online", "--minutes", "0").stderr)
 
     def test_online_refuses_allow_host_because_it_reads_its_tunnel_s_host(self):
         said = self.run_without_a_token("--online", "--allow-host", "a.example")
         self.assertEqual(said.returncode, 2)
-        self.assertIn("--allow-host is for --http only", said.stderr)
+        self.assertIn(self.SAYS["allow host"], said.stderr)
 
     def test_http_and_online_need_a_listed_project_and_stdio_takes_none_P1943(self):
         for flag in ("--http", "--online"):
@@ -1688,13 +1683,12 @@ class HttpRoundTripTest(unittest.TestCase):
         self.assertNotIn("no token", said.stderr)
         said = self.run_without_a_token("--project", str(self.project))
         self.assertEqual(said.returncode, 2)
-        self.assertIn("--project is refused unless --web, --http or --online", said.stderr)
+        self.assertIn(self.SAYS["project"], said.stderr)
 
     def test_online_with_no_token_exits_2_and_starts_no_tunnel_and_with_a_token_but_no_ssh_exits_1(self):
         said = self.run_without_a_token("--online", "--project", str(self.project), "--port", str(free_port()))  # ssh is not on this PATH: a start that got past the token would exit 1
         self.assertEqual(said.returncode, 2)
-        self.assertIn("no token: run `python -m spark_mcp --make-token`", said.stderr)
-        self.assertIn("-m spark_mcp --make-token", said.stderr)
+        self.assertIn(self.SAYS["no token"][1], said.stderr)
         self.assertEqual(said.stdout, "")
         said = self.run_without_a_token("--online", "--project", str(self.project), "--port", str(free_port()), token=secrets.token_urlsafe(32))
         self.assertEqual(said.returncode, 1)
@@ -1711,7 +1705,7 @@ class HttpRoundTripTest(unittest.TestCase):
         self.assertIn("the tailscale command did not answer", said.stderr)  # the setting chooses funnel
         said = self.run_without_a_token("--online", "--project", str(self.project), "--port", port, token=secrets.token_urlsafe(32), extra={"SPARK_MCP_TUNNEL": "nope"})
         self.assertEqual(said.returncode, 2)
-        self.assertIn("SPARK_MCP_TUNNEL names no tunnel: use one of funnel, localhost.run", said.stderr)
+        self.assertIn(self.SAYS["tunnel"], said.stderr)
 
     def test_make_path_with_a_keychain_that_keeps_nothing_exits_1_and_shows_no_path(self):
         said = self.run_without_a_token("--make-path")
@@ -1774,6 +1768,18 @@ class SetupTest(unittest.TestCase):
             self.assertEqual(sorted(str(path.relative_to(data)) for path in Path(data).rglob("*") if path.is_file()),
                              ["spark/venvs/mcp/bin/python"])
 
+    def test_without_the_whole_platform_it_says_so_and_still_prints_the_entry(self):
+        with tempfile.TemporaryDirectory() as data:
+            python = Path(data) / "spark" / "venvs" / "mcp" / "bin" / "python"
+            python.parent.mkdir(parents=True)
+            python.write_text("#!/bin/sh\ncase \"$2\" in *spark_mcp*) exit 1;; esac\n")  # a venv with all but platform-base
+            python.chmod(0o755)
+            said = subprocess.run(["sh", str(ROOT / "servers" / "mcp" / "setup.sh")], capture_output=True, text=True, timeout=60,
+                                  env=dict(os.environ, XDG_DATA_HOME=data, HOME=data, PATH="/usr/bin:/bin"))  # no uv there
+            self.assertEqual(said.returncode, 0, said.stderr)
+            self.assertIn("the server runs on spark's public part of it", said.stderr)
+            self.assertEqual(list(json.loads("{" + said.stdout + "}")), ["spark"])
+
 
 #: A run of the venv's Python: the server's SIGTERM handler, then a SIGTERM to itself, with a call running or not (argv[1]).
 QUIT_PROBE = """import os, signal, sys, time
@@ -1809,15 +1815,65 @@ class TheQuitTest(unittest.TestCase):
 #: A run of the venv's Python (P1819): `serve_web` with a browser that does not open and a stubbed uvicorn, stderr a pipe.
 WEB_PROBE = """import sys, webbrowser
 from spark_mcp import __main__ as server
-from spark_mcp.http_settings import HttpTransportSettings
+from spark_mcp.start_rules import StartSettings
 webbrowser.open = lambda url: False
 class Stub:
     def __init__(self, *a, **k): pass
     def run(self, **k): print("served")
 server.uvicorn.Config = Stub
 server.uvicorn.Server = Stub
-server.serve_web(HttpTransportSettings(port=int(sys.argv[1])), "/x")
+server.serve_web(StartSettings(port=int(sys.argv[1])), "/x")
 """
+
+
+#: A run of the venv's Python: `--online` up to the service, which prints how it would serve; argv[1] is a listed project.
+ONLINE_PROBE = """import sys
+from spark_mcp import __main__ as server
+from platform_base.server import online_job
+def service(names, tunnel, tokens, serve, *rest, **more):
+    print(serve.keywords["announce"], serve.keywords["graceful_seconds"])
+    raise SystemExit(0)
+online_job.OnlineService = service  # the platform's OnlineJob starts it (swap "one call that serves an app")
+sys.argv = ["spark_mcp", "--online", "--project", sys.argv[1]]
+server.main()
+"""
+
+
+#: A run of the venv's Python: `--revoke-token` with a fake Keychain, which prints the account of each item it is made for.
+REVOKE_PROBE = """import sys
+from spark_mcp import __main__ as server
+from platform_base.server import online_job
+class Keychain:
+    def __init__(self, service, account="token"):
+        print(service, account)
+    def read(self):
+        return None
+    def delete(self):
+        return True
+online_job.KeychainToken = Keychain
+server.main(["--revoke-token"])
+"""
+
+
+@needs_mcp_venv
+class TheOnlineStartTest(unittest.TestCase):
+    def test_a_revoke_asks_the_keychain_for_the_token_alone_and_no_page_token(self):
+        """Swap "one call that serves an app": spark keeps no page token, so the platform's keychain_job asks for one item only."""
+        said = subprocess.run([str(VENV_PYTHON), "-c", REVOKE_PROBE], capture_output=True, text=True, timeout=60,
+                              env=dict(os.environ, PYTHONPATH=str(ROOT / "servers" / "mcp")), cwd=str(ROOT), stdin=subprocess.DEVNULL)
+        self.assertEqual(said.stdout.splitlines()[:1], ["spark-mcp token"], said.stderr)
+        self.assertNotIn("web", said.stdout)
+
+    def test_online_prints_no_connector_url_from_the_server_and_a_stop_waits_5_seconds_P1752(self):
+        with tempfile.TemporaryDirectory() as folder:
+            project = Path(folder).resolve() / "light"
+            (project / ".spark").mkdir(parents=True)
+            (project / ".spark" / "project.json").write_text(json.dumps({"goal": "a light"}))
+            (Path(folder) / "projects.json").write_text(json.dumps({"light": str(project)}))
+            said = subprocess.run([str(VENV_PYTHON), "-c", ONLINE_PROBE, str(project)], capture_output=True, text=True, timeout=60,
+                                  env=dict(os.environ, SPARK_HOME=folder, PYTHONPATH=str(ROOT / "servers" / "mcp")), cwd=str(ROOT),
+                                  stdin=subprocess.DEVNULL)
+        self.assertEqual((said.returncode, said.stdout.split()), (0, ["False", "5"]), said.stderr)
 
 
 @needs_mcp_venv
@@ -1999,13 +2055,41 @@ class WriteSlotTest(ScratchStore):
         self.assertEqual(self.refusal("build-board").code, "write_running")
 
 
+class ThePlatformsPageRulesTest(unittest.TestCase):
+    """Swap 59: the checks that every app's page shares are the platform's `WebRunPolicy` (scripts/platform_base/server/policy.py, a copy): no path
+    outside the project and the start's one write slot. Spark's own rules stay in spark_policy.py."""
+
+    def test_the_page_s_shared_checks_and_its_write_slot_are_the_platform_s(self):
+        from platform_base.server.policy import WebRunPolicy as PlatformRules
+        start = calls.WebPolicy(tempfile.mkdtemp())
+        rules = start()
+        self.assertIsInstance(rules.shared, PlatformRules)
+        self.assertIs(rules.slot, start.slot)  # the one slot that `web_result_of` gives back
+        self.assertIs(rules.shared.slot, start.slot)
+
+    def test_a_page_whose_folder_is_gone_still_lists_its_tools(self):
+        """The refuter of swap 59: the platform's rules are made once per start, so a folder removed while the page runs does not
+        crash every list and call."""
+        folder = tempfile.mkdtemp()
+        start = calls.WebPolicy(folder)
+        calls.listed(start)
+        shutil.rmtree(folder)
+        self.assertTrue(calls.listed(start))
+
+    def test_a_page_on_the_home_folder_is_refused_before_any_call(self):
+        home = tempfile.mkdtemp()
+        patch_environ(self, HOME=home)
+        with self.assertRaises(ValueError):
+            calls.WebPolicy(home)()
+
+
 class LiveProgressTest(ScratchStore):
     """P1700 PR 2 step 4: `web_result_of` makes the call's StageProgressReporter for the build, hands it to the runner, holds it from its
     first BEGIN and ends it with the answer, a crash too; a call that is refused before any event never replaces a running build."""
 
     def setUp(self):
         super().setUp()
-        self.web = calls.WebPolicy("/x")
+        self.web = calls.WebPolicy(tempfile.mkdtemp())
         self.real = calls.result_of
         self.addCleanup(setattr, calls, "result_of", self.real)
 
@@ -2109,9 +2193,9 @@ class LiveProgressTest(ScratchStore):
 class Client:
     """A JSON-RPC 2.0 client of one MCP server on stdio, standard library only: one JSON object per line."""
 
-    def __init__(self, store):
+    def __init__(self, store, start="spark_mcp"):
         env = dict(os.environ, SPARK_HOME=store, PYTHONPATH=str(ROOT / "servers" / "mcp"))
-        self.process = subprocess.Popen([str(VENV_PYTHON), "-m", "spark_mcp"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+        self.process = subprocess.Popen([str(VENV_PYTHON), "-m", start], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=subprocess.PIPE, text=True, env=env, cwd=str(ROOT))
         self.frames, self.next_id = [], 1
 
@@ -2142,9 +2226,13 @@ class Client:
 
 @needs_mcp_venv
 class RoundTripTest(ScratchStore):
+    #: The module that starts the server, and the `_meta` of its card (tests/test_mcp_app.py runs this class on the platform's start).
+    START, APP_META = "spark_mcp", calls.APP_META
+    MORE_TOOLS = []  # the tools that the start has beside those of `spark_calls`
+
     def setUp(self):
         super().setUp()
-        self.client = Client(self.store.name)
+        self.client = Client(self.store.name, self.START)
         self.addCleanup(self.client.close)
         first = self.client.request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
                                                    "clientInfo": {"name": "test", "version": "0"}})
@@ -2159,7 +2247,7 @@ class RoundTripTest(ScratchStore):
 
     def test_tools_list_holds_the_served_tools_in_order_and_show_layout_edit_layout_and_the_preview_have_the_app(self):
         tools = self.client.request("tools/list")["result"]["tools"]
-        self.assertEqual([tool["name"] for tool in tools], served_names())
+        self.assertEqual([tool["name"] for tool in tools], served_names() + self.MORE_TOOLS)
         self.assertEqual(tools[0]["_meta"]["ui"]["resourceUri"], calls.APP_URI)
         self.assertTrue(tools[0]["annotations"]["readOnlyHint"])
         self.assertEqual(tools[1]["_meta"]["ui"]["resourceUri"], calls.APP_URI)  # P1504: a kept move is drawn on the finished board
@@ -2171,7 +2259,7 @@ class RoundTripTest(ScratchStore):
     def test_tools_call_edit_layout_dry_run_gives_the_envelope_as_text_and_structured_content(self):
         copy = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, copy)
-        arguments = {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f", "dry_run": True}
+        arguments = {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19t.e", "dry_run": True}
         result = self.client.request("tools/call", {"name": "edit-layout", "arguments": arguments})["result"]
         self.assertFalse(result["isError"])
         self.assertEqual(len(result["content"]), 2)  # P1504: the viewer's sentence, then the envelope without its picture and its marks
@@ -2186,7 +2274,7 @@ class RoundTripTest(ScratchStore):
     def test_tools_call_edit_layout_preview_keeps_the_picture_out_of_the_text_and_writes_nothing(self):
         copy = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, copy)
-        arguments = {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"}
+        arguments = {"project": str(copy), "part": "LedRed5mm", "pin": "A", "hole": "19t.e"}
         result = self.client.request("tools/call", {"name": "edit-layout-preview", "arguments": arguments})["result"]
         self.assertFalse(result["isError"])
         self.assertEqual(result["structuredContent"]["op"], "edit-layout")
@@ -2199,7 +2287,7 @@ class RoundTripTest(ScratchStore):
     def test_resources_read_gives_the_bundle_with_the_app_s_mime(self):
         listed = self.client.request("resources/list")["result"]["resources"]
         self.assertEqual([resource["uri"] for resource in listed], [calls.APP_URI])
-        self.assertEqual(listed[0]["_meta"], calls.APP_META)  # P1757: the listing carries the resource's `_meta` too
+        self.assertEqual(listed[0]["_meta"], self.APP_META)  # P1757: the listing carries the resource's `_meta` too
         contents = self.client.request("resources/read", {"uri": calls.APP_URI})["result"]["contents"][0]
         self.assertEqual(contents["mimeType"], calls.APP_MIME)
         self.assertEqual(contents["text"], calls.APP_HTML.read_text(encoding="utf-8"))
@@ -2207,7 +2295,8 @@ class RoundTripTest(ScratchStore):
     def test_the_app_asks_the_host_for_the_clipboard_write_it_needs_for_copy_and_for_nothing_else(self):
         """P1483: the sandboxed frame writes the clipboard only when the resource's `_meta.ui.permissions` asks for it."""
         contents = self.client.request("resources/read", {"uri": calls.APP_URI})["result"]["contents"][0]
-        self.assertEqual(contents["_meta"], {"ui": {"permissions": {"clipboardWrite": {}}}})
+        self.assertEqual(contents["_meta"], self.APP_META)
+        self.assertEqual(contents["_meta"]["ui"]["permissions"], {"clipboardWrite": {}})
 
     def test_an_unknown_resource_is_resource_not_found(self):
         frame = self.client.request("resources/read", {"uri": "ui://spark/other.html"})
@@ -2495,6 +2584,14 @@ class WebRunPolicyTest(ScratchStore):
         self.assertEqual((build["keep"], build["requirements"]), (project, str(Path(project) / "requirements.json")))
         self.assertEqual(rules.values_for(operation_catalogue.CATALOGUE["show-flow"], {})["project"], project)
 
+    def test_show_layout_says_what_runs_under_web_alone_P2146(self):
+        """P2146: `--web` sends the layout screen's wait one sentence naming the work, so the page writes none; stdio sends none."""
+        tools = {tool["name"]: tool for tool in calls.listed(self.web)}
+        said = tools["show-layout"]["_meta"][policy.WORKING_ON_PAGE_META]
+        self.assertTrue(said.startswith("spark is planning the board"), said)
+        self.assertNotIn(policy.WORKING_ON_PAGE_META, tools["show-flow"]["_meta"])
+        self.assertNotIn(policy.WORKING_ON_PAGE_META, json.dumps(calls.listed()))
+
     def test_each_web_tool_says_its_effects_and_the_project_s_name(self):
         """P1688 fix pass, items 11 and 13: the yes card names what a write does and where, from the core's effect facts."""
         tools = {tool["name"]: tool for tool in calls.listed(self.web)}
@@ -2522,17 +2619,17 @@ class WebRunPolicyTest(ScratchStore):
         home = Path(self.store.name) / "home"
         scripts = home / "scripts"
         scripts.mkdir(parents=True)
-        (scripts / script_of("build-board")).write_text("")
+        (scripts / TABLE.script_of("build-board")).write_text("")
         project = home / "p"
         shutil.copytree(GOLDEN, project)
         rules = calls.policy(make_policy=calls.WebPolicy(str(project)))
         step = {"op": "build-board", "argv": [str(project / "requirements.json"), "--keep", str(project)], "why": "Build the board",
                 "effects": ["reads", "runs", "writes"], "needs_yes": False, "env": None}
         masked = dict(step, argv=["<project>/requirements.json", "--keep", "<project>"])
-        envelope = rules.for_host({"next": [step, masked, dict(step, env={"X": "1"})]}, home, scripts)
+        envelope = rules.for_host({"next": [step, masked, dict(step, env={"X": "1"})]}, home, TABLE._replace(folder=scripts))
         lines = [one["line"] for one in envelope["next"]]
         self.assertEqual(lines[1:], [None, None])  # a masked argv or an env is no line to paste
-        self.assertEqual(lines[0], '"$HOME"/scripts/%s "$HOME"/p/requirements.json --keep "$HOME"/p' % script_of("build-board"))
+        self.assertEqual(lines[0], '"$HOME"/scripts/%s "$HOME"/p/requirements.json --keep "$HOME"/p' % TABLE.script_of("build-board"))
 
     def test_a_written_pick_says_kept_with_the_part_s_name_on_the_page_and_a_preview_says_nothing_P1731(self):
         """P1731: `--web` puts a written pick's `says_on_page` ("Kept: <name>") in place of `says`; a preview has none."""
@@ -2645,7 +2742,7 @@ class WebRunPolicyTest(ScratchStore):
 
     def test_after_a_check_could_not_look_the_web_home_names_the_part_and_holds_no_flag_no_path_and_no_chat_word_P1827(self):
         """P1827: on `--web` a current could-not-run check-design record gives `now.design_checks`, which holds the part and the page's press words alone."""
-        from spark.build.build_record import BuildRecordStore, sha256_of
+        from spark.records.build_record import BuildRecordStore, sha256_of
         from spark.records.check_record import CheckRecordStore
         (self.project / "breadboard.md").write_text("# the sheet\n")
         BuildRecordStore(self.project).write({"status": "ok", "stages": [{"name": "board", "status": "ok"}, {"name": "build", "status": "ok"}], "missing_facts": [],
@@ -2667,7 +2764,7 @@ class WebRunPolicyTest(ScratchStore):
         rules = calls.policy(make_policy=calls.WebPolicy(str(project)))
         python = str(home / ".pyenv" / "bin" / "python3")
         agent = {"op": "requirements", "argv": ["--requirements", str(project), "--replies", "<your replies file>"], "why": "for the agent", "effects": [], "needs_yes": False}
-        envelope = rules.for_host({"data": {"commands": [[python, "-m", "esptool", "write-flash", "<project>/sim/x.bin", str(home)]]}, "next": [agent]}, home, scripts)
+        envelope = rules.for_host({"data": {"commands": [[python, "-m", "esptool", "write-flash", "<project>/sim/x.bin", str(home)]]}, "next": [agent]}, home, TABLE._replace(folder=scripts))
         self.assertEqual(envelope["data"]["commands"], [['"$HOME"/.pyenv/bin/python3', "-m", "esptool", "write-flash", "'<project>/sim/x.bin'", '"$HOME"']])  # P1819: shell_word quotes the `<`
         self.assertEqual(envelope["next"], [])
         self.assertNotIn(str(home), json.dumps(envelope))
@@ -2679,7 +2776,7 @@ class WebRunPolicyTest(ScratchStore):
         shutil.copytree(GOLDEN, project)
         rules = calls.policy(make_policy=calls.WebPolicy(str(project)))
         words = [str(home / "My $(touch x) 'Board'" / "sim" / "x.bin"), "=x", str(Path(self.store.name) / "out side" / "y.bin")]
-        shown = rules.for_host({"data": {"commands": [words]}, "next": []}, home, home / "scripts")["data"]["commands"][0]
+        shown = rules.for_host({"data": {"commands": [words]}, "next": []}, home, TABLE._replace(folder=home / "scripts"))["data"]["commands"][0]
         line = " ".join(shown)
         self.assertEqual(shlex.split(line), [words[0].replace(str(home), "$HOME", 1), "=x", words[2]])  # shlex does not expand $HOME
         self.assertNotIn(str(home), line)
@@ -2689,16 +2786,16 @@ class WebRunPolicyTest(ScratchStore):
         home = Path(self.store.name) / "home"
         scripts = home / "scripts"
         scripts.mkdir(parents=True)
-        (scripts / script_of("run-scenario")).write_text("")
+        (scripts / TABLE.script_of("run-scenario")).write_text("")
         project = home / "p"
         shutil.copytree(GOLDEN, project)
         rules = calls.policy(make_policy=calls.WebPolicy(str(project)))
         step = {"op": "run-scenario", "argv": ["sim/scenarios/a.scenario.yaml", "--project", str(project)], "why": "the free checks passed", "effects": ["reads", "runs", "writes"],
                 "needs_yes": False, "needs_person": True, "env": None}
-        line = rules.for_host({"next": [step]}, home, scripts)["next"][0]["line"]
-        self.assertEqual(line, '"$HOME"/scripts/%s sim/scenarios/a.scenario.yaml --project "$HOME"/p' % script_of("run-scenario"))
+        line = rules.for_host({"next": [step]}, home, TABLE._replace(folder=scripts))["next"][0]["line"]
+        self.assertEqual(line, '"$HOME"/scripts/%s sim/scenarios/a.scenario.yaml --project "$HOME"/p' % TABLE.script_of("run-scenario"))
         outside = Path(self.store.name) / "elsewhere"
-        self.assertIsNone(rules.for_host({"next": [step]}, home, outside)["next"][0]["line"])  # a script outside the home folder: no line, by design
+        self.assertIsNone(rules.for_host({"next": [step]}, home, TABLE._replace(folder=outside))["next"][0]["line"])  # a script outside the home folder: no line, by design
 
     def test_a_subfolder_in_any_project_place_is_refused(self):
         """Decision 5: every project token and `keep` equal the project after resolve, and `requirements` its requirements.json."""
@@ -2793,7 +2890,7 @@ class WebRunPolicyTest(ScratchStore):
         self.assertIn("`keep` is missing or is not an absolute path", refusal.sentence)
 
     def test_keep_and_undo_through_the_web_policy_write_and_step_back(self):
-        move = {"project": "", "part": "LedRed5mm", "pin": "A", "hole": "19b.f"}
+        move = {"project": "", "part": "LedRed5mm", "pin": "A", "hole": "19t.e"}
         _, structured, is_error = calls.result_of("edit-layout", move, self.web)
         self.assertEqual((is_error, structured["data"]["written"]), (False, True))
         _, structured, _ = calls.result_of("undo-layout-edit", {"project": ""}, self.web)
@@ -2846,7 +2943,7 @@ class HttpOneProjectTest(ScratchStore):
 
     def test_a_write_to_another_listed_project_is_refused_and_its_tree_stays(self):
         before = {each: each.read_bytes() for each in self.other.rglob("*") if each.is_file()}
-        refused = self.refusal("edit-layout", {"project": str(self.other), "part": "LedRed5mm", "pin": "A", "hole": "19b.f"})
+        refused = self.refusal("edit-layout", {"project": str(self.other), "part": "LedRed5mm", "pin": "A", "hole": "19t.e"})
         self.assertEqual(refused["sentence"], self.OTHER % "edit-layout")
         self.refusal("needs-set", {"project_and_items": [str(self.other), [{"id": "soil", "does": "sense", "what": "soil-moisture"}]]})  # token 0 is the server's
         self.assertEqual({each: each.read_bytes() for each in self.other.rglob("*") if each.is_file()}, before)
@@ -2924,7 +3021,7 @@ class TheFirmwareOnTheWebTest(ScratchStore):
         home = Path(self.store.name) / "home"  # P1758: a project and a checkout under the home folder, so the step keeps its line
         scripts = home / "scripts"
         scripts.mkdir(parents=True)
-        (scripts / script_of("look")).write_text("")
+        (scripts / TABLE.script_of("look")).write_text("")
         project = home / "p"
         shutil.copytree(GOLDEN, project)
         rules, where = calls.policy(make_policy=calls.WebPolicy(str(project))), ["--project", str(project)]
@@ -2936,7 +3033,7 @@ class TheFirmwareOnTheWebTest(ScratchStore):
         for (item, found), pressable in ((asking, False), (agents, True), ((None, None), True)):
             held = [item] if item else []
             with self.subTest(open=held):
-                made = rules.for_host({"data": {"open": held}, "unchecked": [found] if found else [], "next": [dict(step)]}, home, scripts)["next"][0]
+                made = rules.for_host({"data": {"open": held}, "unchecked": [found] if found else [], "next": [dict(step)]}, home, TABLE._replace(folder=scripts))["next"][0]
                 self.assertEqual((made["pressable"], made["needs_person"], bool(made["line"])), (pressable, True, True))
 
     def test_only_the_dry_run_with_no_simulation_is_labelled_so_and_any_other_deploy_step_has_no_label(self):
@@ -2973,7 +3070,7 @@ class TheFirmwareOnTheWebTest(ScratchStore):
     def test_a_station_step_carries_the_short_label_of_its_op_P1831(self):
         """P1831: Wiring says "Show the layout", the Perfboard station's add step "Add a perfboard", Firmware "Check the firmware"; the page writes none."""
         from spark.flow.offer_steps import add_surface_step
-        from spark.core.result import step_dicts
+        from platform_base.core.result import step_dicts
         guide = calls.policy(make_policy=self.web).for_host(self.guide_of())["data"]["guide"]
         self.assertEqual(guide["stations"][1]["step"]["label"], "Show the layout")
         self.assertEqual(guide["stations"][3]["step"]["label"], "Check the firmware")
@@ -2985,7 +3082,7 @@ class TheFirmwareOnTheWebTest(ScratchStore):
     def test_the_perfboard_station_s_add_step_is_pressable_with_no_values_P1791(self):
         """P1791: the Perfboard station's `add-surface --project P` is pressed as it is, since `--record` is optional now."""
         from spark.flow.offer_steps import add_surface_step
-        from spark.core.result import step_dicts
+        from platform_base.core.result import step_dicts
         station = {"key": "perfboard", "step": step_dicts([add_surface_step(self.project)])[0], "note_says": "chat", "note_says_on_page": "page"}
         guide = calls.policy(make_policy=self.web).for_host({"data": {"guide": {"stations": [], "perfboard": station}}})["data"]["guide"]
         self.assertEqual((guide["perfboard"]["step"]["pressable"], guide["perfboard"]["step"]["values"]), (True, {}))
@@ -3118,7 +3215,7 @@ class OneProjectTest(ScratchStore):
     """P1687 fix pass, P1842, P1943: the one project of a `--web`, `--http` or `--online` start, with no SDK: resolved once, a spark project (its brief or requirements.json), no shared place, and on the store's list (decision 15)."""
 
     def test_no_folder_a_bare_folder_a_shared_place_and_an_unlisted_project_are_refused_and_a_listed_one_starts(self):
-        from spark_mcp.http_settings import OneProject
+        from spark_mcp.start_rules import OneProject
         project = Path(self.store.name) / "p"
         shutil.copytree(GOLDEN, project)
         bare = Path(self.store.name) / "bare"
@@ -3136,7 +3233,7 @@ class OneProjectTest(ScratchStore):
         self.assertEqual((listed.refusal(), listed.folder), (None, project.resolve()))
 
     def test_a_folder_with_only_its_brief_starts_when_listed_and_is_otherwise_the_unlisted_sentence_P1842(self):
-        from spark_mcp.http_settings import OneProject
+        from spark_mcp.start_rules import OneProject
         project = Path(self.store.name) / "brief-only"
         (project / ".spark").mkdir(parents=True)
         (project / ".spark" / "project.json").write_text(json.dumps({"goal": "a light"}))
@@ -3145,7 +3242,7 @@ class OneProjectTest(ScratchStore):
         self.assertIsNone(OneProject(str(project), "--web").refusal())
 
     def test_a_linked_spark_folder_holds_no_brief_and_the_start_is_refused_P1842(self):
-        from spark_mcp.http_settings import OneProject
+        from spark_mcp.start_rules import OneProject
         real, project = Path(self.store.name) / "real", Path(self.store.name) / "linked"
         real.mkdir()
         project.mkdir()
@@ -3155,7 +3252,7 @@ class OneProjectTest(ScratchStore):
         self.assertIn("no spark project yet", OneProject(str(project), "--web").refusal())
 
     def test_the_home_folder_a_folder_above_it_the_store_and_the_checkout_are_refused_P1842(self):
-        from spark_mcp.http_settings import OneProject
+        from spark_mcp.start_rules import OneProject
         elsewhere = tempfile.TemporaryDirectory()  # a home that is not the store's folder or inside it
         self.addCleanup(elsewhere.cleanup)
         home = Path(elsewhere.name).resolve() / "home"
@@ -3185,10 +3282,12 @@ class WebOnABriefOnlyProjectTest(ScratchStore):
             (folder / ".spark" / "project.json").write_text(json.dumps({"goal": "a light that follows a button"}))
         (Path(self.store.name) / "projects.json").write_text(json.dumps({"p": str(self.project.resolve()), "other": str(self.other.resolve())}))
         self.web = calls.WebPolicy(str(self.project))
+        (Path(self.store.name) / ".store.lock").touch()  # the store's lock file, which stays after a run (store swap, slice 3)
 
     @staticmethod
     def snapshot(folder):
-        return {path.relative_to(folder).as_posix(): path.read_bytes() for path in sorted(Path(folder).rglob("*")) if path.is_file()}
+        return {path.relative_to(folder).as_posix(): path.read_bytes() for path in sorted(Path(folder).rglob("*"))
+                if path.is_file()}
 
     def test_the_home_stands_at_needs_and_offers_no_write(self):
         _, flow, is_error = calls.result_of("show-flow", {}, make_policy=self.web)
@@ -3219,7 +3318,7 @@ class WebOnABriefOnlyProjectTest(ScratchStore):
                 self.assertEqual(self.snapshot(self.store.name), store_before)  # a call with {} writes no store file: the exact set of names is none
 
     def test_the_inside_project_writes_still_need_requirements_json(self):
-        from spark_mcp.policy import NOT_A_PROJECT_SENTENCE
+        from spark_mcp.spark_policy import NOT_A_PROJECT_SENTENCE
         (self.project / "firmware").mkdir()
         (self.project / "firmware" / "main.py").write_text("print('hi')\n")
         before = self.snapshot(self.project)
@@ -3248,6 +3347,8 @@ class WebClient:
         try:
             with urllib.request.urlopen(request, timeout=60) as answer:
                 body = answer.read().decode()
+                if answer.headers.get_content_type() == "text/event-stream":  # the platform's start: the answer is the last event
+                    body = [line[len("data:"):] for line in body.splitlines() if line.startswith("data:")][-1]
                 return answer.status, json.loads(body) if body else None
         except urllib.error.HTTPError as refused:
             return refused.code, None
@@ -3273,6 +3374,9 @@ class WebRoundTripTest(unittest.TestCase):
     """P1687: `python -m spark_mcp --web --project P` in one process for the class: the bundle at `/`, the App's tools at /mcp behind
     the token of this start, the start's own Origin only. BROWSER=true makes the start's browser open run `true`, so no browser opens."""
 
+    #: The module that starts the server, and its flag that makes it say each request (tests/test_mcp_app.py runs this class on the platform's start).
+    START, LOUD = "spark_mcp", ("--log-level", "info")
+
     @classmethod
     def setUpClass(cls):
         cls.store = tempfile.TemporaryDirectory()
@@ -3288,8 +3392,8 @@ class WebRoundTripTest(unittest.TestCase):
         cls.log = Path(cls.store.name) / "server.stderr"
         cls.url_file = Path(cls.store.name) / "web-url.txt"  # P1819: the start's address with its token, the only place it is written; no browser opens
         with open(cls.log, "w") as stderr:
-            cls.process = subprocess.Popen([str(VENV_PYTHON), "-m", "spark_mcp", "--web", "--project", str(cls.project), "--port", str(cls.port),
-                                            "--url-file", str(cls.url_file), "--log-level", "info"], stdout=stderr, stderr=stderr, text=True, env=env, cwd=str(ROOT))
+            cls.process = subprocess.Popen([str(VENV_PYTHON), "-m", cls.START, "--web", "--project", str(cls.project), "--port", str(cls.port),
+                                            "--url-file", str(cls.url_file), *cls.LOUD], stdout=stderr, stderr=stderr, text=True, env=env, cwd=str(ROOT))
         HttpRoundTripTest.wait_until_up.__func__(cls)
         for _ in range(100):
             if cls.url_file.exists() and cls.url_file.read_text().endswith("\n"):
@@ -3312,7 +3416,7 @@ class WebRoundTripTest(unittest.TestCase):
         with urllib.request.urlopen(self.base + "/", timeout=30) as answer:
             page = answer.read().decode()
             self.assertEqual((answer.status, answer.headers.get_content_type()), (200, "text/html"))
-        self.assertEqual(page, calls.web_html())  # P1730: the bundle with its body marked as a page
+        self.assertEqual(re.sub(' data-app="spark"', "", page), calls.web_html())  # P1730: the bundle with its body marked as a page
         self.assertIn('data-host="page"', page)
         self.assertNotIn(self.token, page)
         self.assertNotIn(str(self.project), page)
@@ -3357,7 +3461,7 @@ class WebRoundTripTest(unittest.TestCase):
         shown = client.call("show-layout", {"project": ""})
         self.assertFalse(shown["isError"])
         self.assertIn("<svg", shown["structuredContent"]["data"]["svg"])
-        kept = client.call("edit-layout", {"project": "", "part": "LedRed5mm", "pin": "A", "hole": "19b.f"})
+        kept = client.call("edit-layout", {"project": "", "part": "LedRed5mm", "pin": "A", "hole": "19t.e"})
         self.assertEqual((kept["isError"], kept["structuredContent"]["data"]["written"]), (False, True))
         undone = client.call("undo-layout-edit", {"project": ""})
         self.assertEqual((undone["structuredContent"]["data"]["written"], undone["structuredContent"]["data"]["history"]["redo"]), (True, 1))
@@ -3439,14 +3543,14 @@ class WebRoundTripTest(unittest.TestCase):
         self.assertFalse(inside.exists())
 
     def test_url_file_is_for_web_only_P1819(self):
-        said = subprocess.run([str(VENV_PYTHON), "-m", "spark_mcp", "--url-file", str(self.url_file)], capture_output=True, text=True, timeout=20,
+        said = subprocess.run([str(VENV_PYTHON), "-m", self.START, "--url-file", str(self.url_file)], capture_output=True, text=True, timeout=20,
                               env=dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp")), cwd=str(ROOT), stdin=subprocess.DEVNULL)
         self.assertEqual(said.returncode, 2, said.stderr)
         self.assertIn("--url-file is for --web only", said.stderr)
 
     def run_web(self, *flags):
         env = dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"), BROWSER="true")
-        return subprocess.run([str(VENV_PYTHON), "-m", "spark_mcp", "--web", *flags], capture_output=True, text=True, timeout=20, env=env,
+        return subprocess.run([str(VENV_PYTHON), "-m", self.START, "--web", *flags], capture_output=True, text=True, timeout=20, env=env,
                               cwd=str(ROOT), stdin=subprocess.DEVNULL)  # a server that starts anyway never exits: the timeout fails the test
 
     def test_web_refuses_allow_host_a_missing_project_a_folder_with_no_requirements_and_an_unlisted_project(self):

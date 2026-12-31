@@ -22,8 +22,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import breadboard_codes  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
-from spark.core.codes import Code  # noqa: E402
-from spark.core.result import Refusal  # noqa: E402
+from platform_base.core.codes import Code  # noqa: E402
+from platform_base.core.result import Refusal  # noqa: E402
 from spark.design import built_circuit  # noqa: E402
 from spark.design import design_codes  # noqa: E402
 
@@ -197,7 +197,7 @@ class TheRecordsTest(unittest.TestCase):
         self.assertNotIn("built before", str(refused))
 
     def test_a_record_that_the_sheet_reader_cannot_read_is_could_not_check_never_none(self):
-        from spark.flow import sheet_reading
+        from spark.breadboard import sheet_reading
         project = self.built()
         board = project / "boards" / "xiao-esp32-c6-fresh.json"
         board.chmod(0)  # a record file that cannot be read

@@ -235,7 +235,7 @@ export class BuildView implements ToolView {
     const after = state.stage === "answer" || back;
     if (!busy && !after && state.stage === "form") root.append(button(words.buildRun ?? "Build", "buildRun", () => void screen.submit({}), "build-run"));
     else if (asking) {
-      root.append(button(words.buildRun ?? "Build", "buildRun", () => void screen.yes(), "build-run"));
+      root.append(button(words.yes ?? "Yes", "buildRun", () => void screen.yes(), "build-run")); // P1980: the yes card's word, as tool_screen.ts has it
       root.append(button(words.cancel ?? "Cancel", "buildCancel", () => screen.cancel(), "build-cancel"));
     } else if (busy) {
       const wait = button(words.buildRun ?? "Build", "buildRun", () => {}, "build-run");

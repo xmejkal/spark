@@ -1,69 +1,27 @@
 [
  {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "the base leaves a value raw",
-  "find": "return value if type(value) in NUMBERS else printable(value)",
-  "replace": "return value"
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "a value for %r is not escaped",
-  "find": "return printable(repr(value))",
-  "replace": "return repr(value)"
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "a subclass of int is taken for a number",
-  "find": "return value if type(value) in NUMBERS else printable(value)",
-  "replace": "return value if isinstance(value, NUMBERS) else printable(value)"
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "a value for %c is not flattened",
-  "find": "return printable(chr(value) if type(value) is int else value)",
-  "replace": "return chr(value) if type(value) is int else value"
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "a mapping key in a template is accepted",
-  "find": "if UNSUPPORTED.search(template.replace(\"%%\", \"\")):",
-  "replace": "if False:"
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "a key with a lone surrogate is accepted",
-  "find": "or bad.search(key)",
-  "replace": "or False"
- },
- {
-  "file": "scripts/spark/core/text_guards.py",
-  "name": "a file name with a lone surrogate is accepted",
-  "find": "if CONTROL.search(name):",
-  "replace": "if False:"
- },
- {
-  "file": "scripts/spark/records/store.py",
+  "file": "scripts/spark/records/spark_store.py",
   "name": "the projects list path enters its sentence raw",
-  "find": "in each project\", path, broken, code=records_codes.RECORD_FILE_BROKEN)",
-  "replace": "in each project\" % (path, broken), code=records_codes.RECORD_FILE_BROKEN)"
+  "find": "template + \" — %s\", *values, fix or",
+  "replace": "template % values + \" — %s\", fix or"
  },
  {
-  "file": "scripts/spark/records/tool_finder.py",
+  "file": "scripts/platform_base/programs/program_list.py",
   "name": "the tools file path enters its sentence raw",
-  "find": "fix it or delete it\", path, broken, code=records_codes.TOOLS_LIST_BROKEN)",
-  "replace": "fix it or delete it\" % (path, broken), code=records_codes.TOOLS_LIST_BROKEN)"
+  "find": "fix it or delete it\", path, broken, code=self.codes.list_broken)",
+  "replace": "fix it or delete it\" % (path, broken), code=self.codes.list_broken)"
  },
  {
-  "file": "scripts/tools.py",
+  "file": "scripts/spark/records/manage_tools.py",
   "name": "a dry run prints a folder raw",
-  "find": "print(flat_line(\"  cannot:    %s\", step[\"problem\"]))",
-  "replace": "print(\"  cannot:    %s\" % step[\"problem\"])"
+  "find": "lines.append(flat_line(\"  cannot:    %s\", step[\"problem\"]))",
+  "replace": "lines.append(\"  cannot:    %s\" % step[\"problem\"])"
  },
  {
-  "file": "scripts/tools.py",
+  "file": "scripts/spark/records/manage_tools.py",
   "name": "the status line prints the store path raw",
-  "find": "print(flat_line(\"  spark's tools — personal: %s · project: %s\\n\", personal or PERSONAL, Path(project) / PROJECT_FILE if project else \"(none)\"))",
-  "replace": "print(\"  spark's tools — personal: %s · project: %s\\n\" % (personal or PERSONAL, Path(project) / PROJECT_FILE if project else \"(none)\"))"
+  "find": "flat_line(\"  spark's tools — personal: %s · project: %s\\n\", PERSONAL, Path(project) / PROJECT_FILE if project else \"(none)\")",
+  "replace": "\"  spark's tools — personal: %s · project: %s\\n\" % (PERSONAL, Path(project) / PROJECT_FILE if project else \"(none)\")"
  },
  {
   "file": "scripts/spark/bench/board_look.py",
@@ -110,7 +68,7 @@
  {
   "file": "tools/measure.py",
   "name": "V1 lets any file hand a bare template on",
-  "find": "handing_on = source.file.endswith(\"spark/core/text_guards.py\")",
+  "find": "handing_on = source.file.endswith(\"platform_base/core/text_guards.py\")",
   "replace": "handing_on = True"
  },
  {
@@ -120,10 +78,10 @@
   "replace": "False"
  },
  {
-  "file": "scripts/tools.py",
+  "file": "scripts/spark/records/manage_tools.py",
   "name": "--off prints the store path raw",
-  "find": "print(flat_line(\"  %s is off (%s)\", args.off, where))",
-  "replace": "print(\"  %s is off (%s)\" % (args.off, where))"
+  "find": "flat_line(\"  %s is off (%s)\", name, where)",
+  "replace": "\"  %s is off (%s)\" % (name, where)"
  },
  {
   "file": "scripts/spark/sourcing/drawer.py",

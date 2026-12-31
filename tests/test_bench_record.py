@@ -28,8 +28,8 @@ from spark.bench import board_look  # noqa: E402
 from spark.bench import deploy_gate  # noqa: E402
 from spark.bench.record_deploy import RecordDeploy  # noqa: E402
 from spark.bench.register_project import RegisterProject  # noqa: E402
-from spark.core import outcomes  # noqa: E402
-from spark.core.errors import SparkError  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
+from platform_base.core.errors import SparkError  # noqa: E402
 from spark.records import launcher  # noqa: E402
 from spark.records import records_codes  # noqa: E402
 from spark.records import store  # noqa: E402
@@ -289,7 +289,7 @@ class TheHelpTest(RecordCase):
         self.assertIn("writes nothing", shown)
         for said, verb in ((register, "register"), (record, "record")):
             self.assertNotIn("writes nothing", said, verb)
-            self.assertIn("usage: bench.py %s" % verb, said, verb)
+            self.assertIn("Use\n  bench.py %s" % verb, said, verb)
         for said in (shown, register, record):
             self.assertIn("The verbs: bench.py {show,register,record}, show the default.", said)
         self.assertIn("--origin", register)

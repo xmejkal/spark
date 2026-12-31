@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { DeployView } from "../src/deploy_view";
 import { findingCode, findingWords } from "../src/envelope";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
-import { MAKER_MODE, ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
+import { ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
+import { MAKER_MODE } from "../src/maker_mode";
 import { doc, El } from "./fake_dom";
 
 const tools: ListedTool[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
@@ -121,7 +122,7 @@ test("the maker's form draws the port alone, and a step's button opens the look 
   maker.root.all().find((e) => e.name === "form")!.listeners.submit[0]();
   await maker.screen.yes();
   await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(maker.runner.calls).toEqual([{ op: "deploy", values: { no_simulation: true, dry_run: true } }]);
+  expect(maker.runner.calls).toEqual([{ op: "deploy", values: { no_simulation: true, dry_run: true, yes_to: "deploy" } }]);
 });
 
 test("a deploy press reaches the yes card first, and its Yes runs the call with dry_run true (P1738)", async () => {
@@ -133,5 +134,5 @@ test("a deploy press reaches the yes card first, and its Yes runs the call with 
   const yes = p.root.find("yes-card")[0].all().find((e) => e.name === "button" && e.textContent === "Yes")!;
   yes.click();
   await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(p.runner.calls).toEqual([{ op: "deploy", values: { dry_run: true } }]);
+  expect(p.runner.calls).toEqual([{ op: "deploy", values: { dry_run: true, yes_to: "deploy" } }]);
 });

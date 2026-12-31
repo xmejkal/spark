@@ -16,12 +16,14 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+from fakes import environ_without, patch_environ  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = ROOT / "scripts"
 sys.path.insert(0, str(SCRIPTS))
 
 from spark.records import store  # noqa: E402
+from platform_base.core import part_name  # noqa: E402
 
 #: Where the person's store is when nothing says otherwise.
 PERSONS = Path.home() / ".local" / "share" / "spark"
@@ -81,6 +83,24 @@ class TheHomeTest(unittest.TestCase):
             self.assertEqual(store.place("tools"), Path(second) / "tools.json")
 
 
+class TheHomeOnThePlatformTest(unittest.TestCase):
+    """The store swap (home folder): spark's home is the platform's `home_of` with SPARK_HOME, and its default the platform's
+    `data_home_of`. Two things are new: a `~` in SPARK_HOME is the home folder, and a relative XDG_DATA_HOME is ignored, as
+    the XDG rules say. HOME is a temp folder, never the person's."""
+
+    def setUp(self):
+        self.folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.folder, True)
+
+    def test_a_tilde_in_spark_home_is_the_home_folder_and_the_rerun_line_names_it_whole(self):
+        with mock.patch.dict(os.environ, {"HOME": str(self.folder), "SPARK_HOME": "~/store"}):
+            self.assertEqual((store.home(), store.read_given_env()), (self.folder / "store", {"SPARK_HOME": str((self.folder / "store").resolve())}))
+
+    def test_a_relative_xdg_data_home_is_ignored(self):
+        with environ_without("SPARK_HOME", HOME=str(self.folder), XDG_DATA_HOME="relative"):
+            self.assertEqual((store.home(), store.default_store()), (self.folder / ".local" / "share" / "spark",) * 2)
+
+
 class TheDefaultStoreTest(unittest.TestCase):
     """P1286: `default_store()` is the store's folder when no SPARK_HOME is set, whatever SPARK_HOME says; `home()` reads it
     after SPARK_HOME. HOME and XDG_DATA_HOME are temp folders, never the person's."""
@@ -95,13 +115,11 @@ class TheDefaultStoreTest(unittest.TestCase):
             self.assertEqual(store.default_store(), self.folder / "xdg" / "spark")
 
     def test_then_the_home_folder(self):
-        with mock.patch.dict(os.environ, {"HOME": str(self.folder / "h"), "SPARK_HOME": str(self.folder / "s")}):
-            os.environ.pop("XDG_DATA_HOME", None)
+        with environ_without("XDG_DATA_HOME", HOME=str(self.folder / "h"), SPARK_HOME=str(self.folder / "s")):
             self.assertEqual(store.default_store(), self.folder / "h" / ".local" / "share" / "spark")
 
     def test_home_is_the_default_store_with_no_spark_home(self):
-        with mock.patch.dict(os.environ, {"HOME": str(self.folder / "h"), "XDG_DATA_HOME": str(self.folder / "xdg")}):
-            os.environ.pop("SPARK_HOME", None)
+        with environ_without("SPARK_HOME", HOME=str(self.folder / "h"), XDG_DATA_HOME=str(self.folder / "xdg")):
             self.assertEqual(store.home(), store.default_store())
 
 
@@ -111,9 +129,7 @@ class AStorePathThatIsAFileTest(unittest.TestCase):
     def test_listing_a_project_is_refused_with_the_way_out(self):
         scratch = Path(tempfile.mkdtemp())
         (scratch / "afile").write_text("")
-        before = os.environ.get("SPARK_HOME")
-        self.addCleanup(lambda: os.environ.pop("SPARK_HOME", None) if before is None else os.environ.update(SPARK_HOME=before))
-        os.environ["SPARK_HOME"] = str(scratch / "afile")
+        patch_environ(self, SPARK_HOME=str(scratch / "afile"))
         with self.assertRaises(store.StoreError) as refused:
             store.add_project(scratch)
         self.assertIn("point SPARK_HOME at a folder you can write", str(refused.exception))
@@ -124,10 +140,9 @@ class AStorePathThatIsAFileTest(unittest.TestCase):
         def refuse(path, mode):
             raise PermissionError(1, "Operation not permitted", str(path))
         scratch = Path(tempfile.mkdtemp())
-        before, chmod = os.environ.get("SPARK_HOME"), store.os.chmod
-        self.addCleanup(lambda: os.environ.pop("SPARK_HOME", None) if before is None else os.environ.update(SPARK_HOME=before))
+        chmod = store.os.chmod
         self.addCleanup(setattr, store.os, "chmod", chmod)
-        os.environ["SPARK_HOME"] = str(scratch / "store")
+        patch_environ(self, SPARK_HOME=str(scratch / "store"))
         store.os.chmod = refuse
         with self.assertRaises(store.StoreError) as refused:
             store.add_project(scratch)
@@ -139,12 +154,44 @@ class AStorePathThatIsAFileTest(unittest.TestCase):
         locked = scratch / "locked"
         locked.mkdir(mode=0o500)
         self.addCleanup(os.chmod, locked, 0o700)
-        before = os.environ.get("SPARK_HOME")
-        self.addCleanup(lambda: os.environ.pop("SPARK_HOME", None) if before is None else os.environ.update(SPARK_HOME=before))
-        os.environ["SPARK_HOME"] = str(locked / "store")
+        patch_environ(self, SPARK_HOME=str(locked / "store"))
         with self.assertRaises(store.StoreError) as refused:
             store.add_project(scratch)
         self.assertIn("point SPARK_HOME at a folder you can write", str(refused.exception))
+
+
+class TheProjectListOnThePlatformsStoreTest(unittest.TestCase):
+    """The store swap (slice 1): spark's list of projects is the platform's, and keeps spark's answers: an empty list where no
+    file is there to read, and each refusal a StoreError with records_codes' code and its way out."""
+
+    def setUp(self):
+        self.scratch = Path(tempfile.mkdtemp())
+        patch_environ(self, SPARK_HOME=str(self.scratch / "home"))
+
+    def test_a_spark_home_that_names_a_file_lists_nothing(self):
+        (self.scratch / "afile").write_text("")
+        patch_environ(self, SPARK_HOME=str(self.scratch / "afile"))
+        self.assertEqual(store.projects(), {})
+
+    def test_a_folder_in_the_list_s_place_lists_nothing(self):
+        (self.scratch / "home" / "projects.json").mkdir(parents=True)
+        self.assertEqual(store.projects(), {})
+
+    def test_a_list_that_is_not_json_is_refused_with_the_way_to_list_again(self):
+        (self.scratch / "home").mkdir()
+        (self.scratch / "home" / "projects.json").write_text("{", encoding="utf-8")
+        with self.assertRaises(store.StoreError) as refused:
+            store.projects()
+        self.assertEqual(refused.exception.code, "record_file_broken")
+        self.assertIn("init_project.py --project FOLDER", str(refused.exception))
+
+    def test_a_list_of_other_things_is_refused_the_same_way(self):
+        (self.scratch / "home").mkdir()
+        (self.scratch / "home" / "projects.json").write_text("[1]", encoding="utf-8")
+        with self.assertRaises(store.StoreError) as refused:
+            store.find_listed_name(self.scratch)
+        self.assertEqual(refused.exception.code, "record_file_broken")
+        self.assertIn("init_project.py --project FOLDER", str(refused.exception))
 
 
 class ThePrefixedLineTest(unittest.TestCase):
@@ -155,8 +202,7 @@ class ThePrefixedLineTest(unittest.TestCase):
             self.assertEqual(store.prefix_home("deploy.py --token T"), "SPARK_HOME='/my store' deploy.py --token T")
 
     def test_no_store_leaves_the_line_alone(self):
-        with mock.patch.dict(os.environ):
-            os.environ.pop("SPARK_HOME")
+        with environ_without("SPARK_HOME"):
             self.assertEqual(store.prefix_home("deploy.py"), "deploy.py")
 
     def test_a_relative_store_comes_out_whole(self):
@@ -172,8 +218,7 @@ class TheGivenEnvTest(unittest.TestCase):
             self.assertEqual(store.read_given_env(), {"SPARK_HOME": "/my store"})
 
     def test_no_store_is_none(self):
-        with mock.patch.dict(os.environ):
-            os.environ.pop("SPARK_HOME")
+        with environ_without("SPARK_HOME"):
             self.assertIsNone(store.read_given_env())
 
     def test_an_empty_store_is_none(self):
@@ -260,7 +305,7 @@ class TheSuiteStaysOutOfThePersonsStoreTest(unittest.TestCase):
 
     def test_only_the_store_says_where_the_store_is(self):
         spelled = [path.name for path in sorted(path for path in SCRIPTS.rglob("*.py") if "stand_in" not in path.parts)
-                   if '".local"' in path.read_text() and path.name != "store.py"]
+                   if '".local"' in path.read_text() and path.name not in ("store.py", "app_home.py")]  # app_home.py: out of the copied store.py (P2211)
         self.assertEqual(spelled, [], "every path into the person's store comes from store.place()")
 
     def test_the_suite_s_steps_never_name_the_person_s_session(self):
@@ -324,6 +369,16 @@ class ContainedWritesTest(unittest.TestCase):
         self.assertEqual(json.loads((self.home / "drawer" / "x.json").read_text()), {"a": "Kč"})
         self.assertEqual(list((self.home / "drawer").glob("*.part")), [])
 
+    def test_a_record_that_cannot_be_read_is_a_refusal_that_names_it_not_a_crash(self):
+        store.write_json("drawer", "one", {})
+        target = self.home / "drawer" / "one.json"
+        target.chmod(0)
+        self.addCleanup(target.chmod, 0o600)
+        with self.assertRaises(store.StoreError) as refused:
+            store.write_json("drawer", "one", {"a": 1})
+        self.assertEqual(refused.exception.code, store.records_codes.FILE_REFUSED)
+        self.assertIn(str(target), str(refused.exception))
+
     def test_a_private_place_is_0600_in_0700(self):
         store.write_json("drawer", "x", {})
         self.assertEqual(stat.S_IMODE((self.home / "drawer" / "x.json").stat().st_mode), 0o600)
@@ -373,7 +428,7 @@ class ContainedWritesTest(unittest.TestCase):
                     left_behind.write_text("half of an old write")
                     os.chmod(left_behind, 0o644)
                 seen.clear()
-                with mock.patch.object(store, "_new_part", side_effect=look_at_the_part_first):
+                with mock.patch.object(part_name, "new_part", side_effect=look_at_the_part_first):
                     store.write_file(target, "secret\n", private=True)
                 self.assertEqual(seen, [(0o600, 0)])
                 self.assertEqual((target.read_text(), stat.S_IMODE(target.stat().st_mode)), ("secret\n", 0o600))
@@ -419,7 +474,7 @@ class OneWriterAtATimeTest(unittest.TestCase):
     def test_a_write_that_fails_halfway_leaves_the_old_file_whole(self):
         target = Path(tempfile.mkdtemp()) / "record.json"
         target.write_text("old\n")
-        with mock.patch.object(Path, "replace", side_effect=OSError("the disk is full")), self.assertRaises(OSError):
+        with mock.patch.object(os, "replace", side_effect=OSError("the disk is full")), self.assertRaises(OSError):
             store.write_file(target, "new\n")
         self.assertEqual(target.read_text(), "old\n")
 
@@ -435,7 +490,7 @@ class OneWriterAtATimeTest(unittest.TestCase):
             with self.subTest(private=private):
                 target = Path(tempfile.mkdtemp()) / "record.json"
                 target.write_text("old\n")
-                with mock.patch.object(store, "_new_part", side_effect=runs_out_of_room_on_the_part):
+                with mock.patch.object(part_name, "new_part", side_effect=runs_out_of_room_on_the_part):
                     with self.assertRaises(OSError):
                         store.write_file(target, "new\n", private=private)
                 self.assertEqual(sorted(found.name for found in target.parent.iterdir()), ["record.json"])
@@ -525,19 +580,20 @@ class OneWriterAtATimeTest(unittest.TestCase):
         kept = json.loads((self.home / "boards" / "aa-bb-cc-dd-ee-10.json").read_text())["deploys"]
         self.assertEqual(sorted(each["project"] for each in kept), ["one"] * 40 + ["two"] * 40)
 
-    def test_a_lock_on_a_store_that_does_not_exist_leaves_no_folder_and_no_file(self):
-        """P922: the lock makes the folder it holds, and a dry run or a refused write leaves the place as it was."""
+    def test_a_lock_on_a_store_that_does_not_exist_leaves_its_folder_with_only_the_lock_file(self):
+        """The store swap, slice 3 (Petr, 2026-12-19): the lock is the platform's `.store.lock` in the store's folder. It makes
+        the folder, the file stays there, and nothing else is left: no other file, and no lock file in the temp folder."""
         root = Path(tempfile.mkdtemp())
         lock_files = set(Path(tempfile.gettempdir()).glob("spark-*.lock"))
         with mock.patch.dict(os.environ, {"SPARK_HOME": str(root / "deep" / "store")}):
             with store.locked():
                 self.assertTrue((root / "deep" / "store").is_dir())
-        self.assertEqual((list(root.iterdir()), set(Path(tempfile.gettempdir()).glob("spark-*.lock"))), ([], lock_files))
+        self.assertEqual(([each.relative_to(root) for each in sorted(root.rglob("*"))], set(Path(tempfile.gettempdir()).glob("spark-*.lock"))),
+                         ([Path("deep"), Path("deep/store"), Path("deep/store/.store.lock")], lock_files))
 
-    def test_six_processes_on_a_store_that_does_not_exist_take_turns_and_leave_nothing(self):
-        """P922, from its review: each process removes the empty folder it made while the others make and open it. None
-        is refused, no two are inside at once (the marker is made new each time), and the store's folder does not stay.
-        An empty folder above it can stay: the one that made it finds another process's folder in it and leaves it."""
+    def test_six_processes_on_a_store_that_does_not_exist_take_turns_and_leave_only_the_lock_file(self):
+        """P922, from its review, on the platform's lock (the store swap, slice 3): six processes make the store at one moment.
+        None is refused, no two are inside at once (the marker is made new each time), and only the lock file stays."""
         root, marker = Path(tempfile.mkdtemp()), Path(tempfile.mkdtemp()) / "inside"
         rounds = ("import os, sys, time\nfrom spark.records import store\n"
                   "time.sleep(max(0, float(sys.argv[2]) - time.time()))\n"
@@ -551,15 +607,7 @@ class OneWriterAtATimeTest(unittest.TestCase):
                    for _ in range(6)]
         ended = [(runner.wait(timeout=120), runner.communicate()[1][-600:]) for runner in runners]
         self.assertEqual(ended, [(0, "")] * 6)
-        self.assertEqual([each for each in root.rglob("*") if each.name != "deep"], [])
-
-    def test_a_take_that_never_holds_is_refused_and_leaves_the_store_s_folder_to_its_holder(self):
-        """P922, from its review: with no lock, the folder at the store's path may be one that another process holds."""
-        root = Path(tempfile.mkdtemp())
-        with mock.patch.dict(os.environ, {"SPARK_HOME": str(root / "store")}), self.assertRaises(store.StoreError) as refused:
-            store._hold_home(tries=2, take=lambda folder: None)
-        self.assertEqual(refused.exception.code, "store_not_writable")
-        self.assertTrue((root / "store").is_dir())
+        self.assertEqual(sorted(each.relative_to(root) for each in root.rglob("*")), [Path("deep"), Path("deep/store"), Path("deep/store/.store.lock")])
 
     def test_a_lock_keeps_the_folder_that_a_write_filled_and_one_that_was_there(self):
         root = Path(tempfile.mkdtemp())
@@ -580,23 +628,42 @@ class OneWriterAtATimeTest(unittest.TestCase):
         self.assertEqual(refused.exception.code, "store_not_writable")
         self.assertIn(str(given), str(refused.exception))
 
-    def test_a_waiter_holds_the_store_s_folder_and_not_one_that_the_holder_removed(self):
-        """The holder made the folder and removes it, empty, when it lets go: the waiter then holds a new one at the path."""
+    def test_a_waiter_in_another_thread_gets_the_store_only_once_the_holder_lets_go(self):
+        """The platform's lock (the store swap, slice 3) is one holder at a time across threads too: the waiter is inside only
+        after the holder's block ended, and the store's folder keeps its lock file."""
         home = Path(tempfile.mkdtemp()) / "store"
-        seen = []
+        seen, let_go = [], []
 
         def wait_for_the_store():
             with store.locked():
-                seen.append(home.is_dir())
+                seen.append(bool(let_go))
 
         with mock.patch.dict(os.environ, {"SPARK_HOME": str(home)}):
             waiter = threading.Thread(target=wait_for_the_store, daemon=True)
             with store.locked():
                 waiter.start()
                 time.sleep(0.5)
+                let_go.append(True)
             waiter.join(timeout=20)
         self.assertEqual(seen, [True])
-        self.assertFalse(home.exists())
+        self.assertEqual(sorted(each.name for each in home.iterdir()), [".store.lock"])
+
+    def test_a_store_reached_through_a_link_inside_its_own_lock_passes_through(self):
+        """The platform's lock knows the store by its real path: a SPARK_HOME changed to a link to the same folder, inside the
+        lock, is the same holder and does not wait for itself."""
+        real = Path(tempfile.mkdtemp()) / "store"
+        real.mkdir()
+        link = real.parent / "link"
+        link.symlink_to(real)
+        done = threading.Event()
+
+        def nested():
+            with mock.patch.dict(os.environ, {"SPARK_HOME": str(real)}), store.locked():
+                with mock.patch.dict(os.environ, {"SPARK_HOME": str(link)}), store.locked():
+                    done.set()
+
+        threading.Thread(target=nested, daemon=True).start()
+        self.assertTrue(done.wait(10), "the lock through the link waited for the lock through the folder")
 
     def test_a_writer_on_another_store_does_not_wait(self):
         elsewhere = Path(tempfile.mkdtemp())

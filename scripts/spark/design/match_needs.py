@@ -6,8 +6,8 @@ owned, what holds the need's words comes first, then a record before a drawer en
 ranks with the shelf (P991). It writes nothing.
 """
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
-from spark.core.text_guards import flat_line, printable
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
+from platform_base.core.text_guards import flat_line, printable
 from spark.records import board_records, store
 from spark.records.answer_operation import ANSWER_ARGUMENTS, AnswerOperation
 from spark.records.record_kind import Answer, _cannot
@@ -51,6 +51,7 @@ class MatchNeeds(AnswerOperation):
     problems `needs.match` found; a project with no needs and a matcher name that does not fit are could-not-run items."""
 
     name = "match"
+    serves = ("story-pick-a-part-per-need",)
     data_keys = ('needs',)
     arguments = (Argument(("--match",), "project", str, "each of a project's needs with the store's candidates: owned first, what each owes, "
                           "each with its score and why; --matcher picks the matcher that ranks them; a board that serves a need through its own "

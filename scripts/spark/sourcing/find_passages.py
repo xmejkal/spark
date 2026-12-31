@@ -5,11 +5,11 @@ that is missing or older is could-not-run, with `index-passages` as the next ste
 searched", never "nothing exists".
 """
 
-from spark.core import codes, outcomes
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
+from platform_base.core import codes, outcomes
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
 from spark.records import store
 from spark.records.answer_operation import ANSWER_ARGUMENTS, BAD_ARGUMENT_FIX
-from spark.records.paths_privacy import paths_privacy
+from spark.records import spark_store
 from spark.records.record_kind import Answer, _cannot
 from spark.sourcing import sourcing_codes
 from spark.sourcing.part_operation import PartOperation
@@ -37,6 +37,7 @@ class FindPassages(PartOperation):
     """Operation: `find-passages`, a search of the passage index by one Retriever, each hit cited."""
 
     name = "find-passages"
+    serves = ("story-research-a-missing-part",)
     data_keys = ("words", "retriever", "passages", "searched")
     arguments = (Argument(("--find-passages",), "words", str, HELP, nargs="+", metavar="WORD"),
                  Argument(("--limit",), "limit", int, "with --find-passages: show at most N passages", 10, metavar="N"),
@@ -44,7 +45,7 @@ class FindPassages(PartOperation):
                           metavar="NAME", choices=tuple(RETRIEVERS)),
                  ANSWER_ARGUMENTS["project"], COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS,)
-    privacy_for = staticmethod(paths_privacy)
+    privacy_for = staticmethod(spark_store.privacy_for)
 
     def build_answer(self, words, limit, retriever, project):
         words = words or []  # a frontend that is not the CLI may leave the flag out

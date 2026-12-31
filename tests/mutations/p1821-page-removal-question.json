@@ -60,13 +60,13 @@
   "replace": "if (typeof removeKey === \"string\""
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "a reply that is not served is taken (P1821)",
   "find": "if given.get(dest) is not None:\n                return Finding",
   "replace": "if False:\n                return Finding"
  },
  {
-  "file": "servers/mcp/spark_mcp/calls.py",
+  "file": "servers/mcp/spark_mcp/spark_calls.py",
   "name": "stdio serves reply (P1821)",
   "find": "not_served=BASE64_NOT_SERVED if base64 else NOT_SERVED)",
   "replace": "not_served=BASE64_NOT_SERVED if base64 else {})"

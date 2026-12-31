@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sceneOf } from "../src/scene";
-import { asNode } from "../src/preview_marks";
+import { asNode } from "../src/svg_marks";
 import { padsIn } from "../src/faces";
 import { drawVeil, HOLE_RADIUS, VEIL, VEIL_OPACITY, veilMarks } from "../src/step_veil";
 import { veilAt } from "../src/player";

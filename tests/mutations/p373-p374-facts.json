@@ -16,8 +16,6 @@
  {"file": "scripts/spark/sourcing/drawer.py", "name": "a bench source is cut at 160", "find": "_scrubbed(value, PROVENANCE_MAX)", "replace": "_scrubbed(value, LABEL_MAX)"},
  {"file": "scripts/spark/sourcing/drawer.py", "name": "an entry named does is not cleaned", "find": "{key: _scrubbed(item, cap) for key", "replace": "{key: item if key == \"does\" else _scrubbed(item, cap) for key"},
  {"file": "scripts/spark/sourcing/set_facts.py", "name": "a key with a control character is written", "find": " + drawer.list_provenance_key_problems(facts)", "replace": ""},
- {"file": "scripts/spark/core/text_guards.py", "name": "a key that is no string passes", "find": "        if not isinstance(key, str) or bad.search(key):", "replace": "        if False:"},
- {"file": "scripts/spark/core/text_guards.py", "name": "a key inside a list is not walked", "find": "        return [problem for index, item in enumerate(value) for problem in list_key_problems(\"%s[%d]\" % (where, index), item, bad)]", "replace": "        return []"},
  {"file": "scripts/spark/sourcing/list_unverified.py", "name": "the list names no next step", "find": "] if owners else []", "replace": "] if False else []"},
  {"file": "scripts/spark/records/provenance.py", "name": "a facts that is falsy and no object is read as none", "find": "    facts = {} if record.get(\"facts\") is None else record[\"facts\"]", "replace": "    facts = record.get(\"facts\") or {}"},
  {"file": "scripts/spark/records/provenance.py", "name": "a verified word with no value is a second sentence", "find": "    if fact.get(\"verified\") is True and fact.get(\"value\") is None:", "replace": "    if fact.get(\"verified\") and fact.get(\"value\") is None:"},

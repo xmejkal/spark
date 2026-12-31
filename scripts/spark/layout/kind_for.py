@@ -5,9 +5,9 @@ library or of a kind imports it; only `show_layout`, `edit_layout` and the catal
 """
 
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind
-from spark.core.codes import BAD_ARGUMENT
-from spark.core.errors import SparkError
-from spark.core.operation import Argument
+from platform_base.core.codes import BAD_ARGUMENT
+from platform_base.core.errors import SparkError
+from platform_base.core.operation import Argument
 from spark.layout.layout_codes import UNKNOWN_SURFACE
 from spark.layout.surface_kind import SurfaceRef
 from spark.perfboard.perfboard_kind import PerfboardSurfaceKind

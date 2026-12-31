@@ -1,10 +1,9 @@
-// P1577 #2240: Keep this move. The pure functions of keep.ts, and the press on an AppDrawer with a fake runner.
+// P1577 #2240: Keep this move. The press on an AppDrawer with a fake runner (the pure functions of keep.ts are tested in the platform).
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { AppDrawer } from "../src/app_draw";
-import { fingerprintOf, writeOutcome, keepValues, refusalLines, STALE_CODES, withRefusal } from "../src/keep";
-import { FakeOperationRunner, McpHostRunner } from "../src/operation_runner";
+import { FakeOperationRunner } from "../src/operation_runner";
 
 const fixture = (name: string): any => JSON.parse(readFileSync(join(import.meta.dir, "fixtures", name), "utf8"));
 const FP = "f".repeat(64);
@@ -13,21 +12,6 @@ const BASE = fixture("edit-layout-move-preview.answer.json");
 const PREVIEW = { ...BASE, data: { ...BASE.data, fingerprint: FP } };
 const WRITTEN = { ...BASE, data: { ...BASE.data, written: true, tell: "Kept LedRed5mm.", fingerprint: null, preview: { ...BASE.data.preview, written: true } } };
 const STALE = { envelope: 1, op: "edit-layout", status: "problems", data: null, problems: [{ code: "scene_changed", sentence: "S.", fix: "F." }], unchecked: [] };
-const VALUES = { project: "/p", surface: "breadboard", part: "LedRed5mm", pin: "A", hole: "16t.e", dry_run: true };
-
-test("keepValues drops dry_run, adds seen, and is null with no fingerprint", () => {
-  expect(keepValues(VALUES, FP)).toEqual({ project: "/p", surface: "breadboard", part: "LedRed5mm", pin: "A", hole: "16t.e", seen: FP });
-  expect(keepValues(VALUES, null)).toBeNull();
-  expect([fingerprintOf(PREVIEW), fingerprintOf(BASE), fingerprintOf(null)]).toEqual([FP, null, null]);
-});
-
-test("writeOutcome tells a kept move, a refused one and a failed run apart", () => {
-  expect(writeOutcome({ ok: true, structured: WRITTEN, text: "" })).toEqual({ kind: "written", envelope: WRITTEN });
-  expect(writeOutcome({ ok: true, structured: STALE, text: "" })).toEqual({ kind: "refused", words: "S. F.", code: "scene_changed" });
-  expect(writeOutcome({ ok: false, refused: false, finding: "Words." })).toEqual({ kind: "failed", words: "Words." });
-  expect(writeOutcome({ ok: false, refused: true, finding: null })).toEqual({ kind: "failed", words: null });
-  expect(writeOutcome({ ok: true, structured: PREVIEW, text: "" })).toEqual({ kind: "failed", words: null }); // ok but nothing written
-});
 
 function drawer(runner: FakeOperationRunner) {
   const told: string[] = [];
@@ -157,14 +141,6 @@ test("Keep is hidden with no fingerprint, and the bar is hidden on show-layout, 
   expect([bar(new FakeOperationRunner(), SHOW)[0], bar(new FakeOperationRunner(), WRITTEN)[0], bar(off, PREVIEW)[0]]).toEqual([false, false, false]);
 });
 
-test("the App's runner with its list refuses undo before the bridge", async () => {
-  const calls: string[] = [];
-  const bridge = { hostCan: () => true, callTool: async (n: string) => (calls.push(n), { answered: false } as any) };
-  const runner = new McpHostRunner(bridge, ["edit-layout-preview", "show-layout", "edit-layout"]);
-  expect(await runner.run("undo-layout-edit", {})).toEqual({ ok: false, refused: true, finding: null });
-  expect(calls).toEqual([]);
-});
-
 test("the strip takes the kept move's teal and the focus after a Keep; a refusal's words and the focus; a failure's words and the button keeps the focus", async () => {
   const kept = drawer(new FakeOperationRunner({ "edit-layout": { ok: true, structured: WRITTEN, text: "" } }));
   kept.d.draw({ structuredContent: PREVIEW });
@@ -199,23 +175,4 @@ test("Keep does nothing before the host's tool input has a project, and sends th
   d.use({ project: "/p" });
   await d.keep();
   expect(runner.calls.length).toBe(1);
-});
-
-test("P1696: withRefusal puts the refusal's lines before the new preview's findings, and a null refusal leaves the preview as it is", () => {
-  const view = { op: "pick", status: "ok", findings: "Held by x.", notes: [], truncated: null, data: [], steps: [] };
-  expect(withRefusal(view, ["Not kept.", "Press Keep."])).toEqual({ ...view, refused: ["Not kept.", "Press Keep."] }); // the preview's own findings stay as they were
-  expect(withRefusal({ ...view, findings: null }, ["Not kept."]).findings).toBeNull();
-  expect(withRefusal({ ...view, status: "problems" }, ["Not kept.", "Press Keep."]).refused).toEqual(["Not kept."]); // R1: a preview with no Keep keeps the sentence only
-  expect(withRefusal(view, null)).toBe(view);
-  expect(STALE_CODES).toEqual(["changed_since_preview"]);
-});
-
-test("P1809: refusalLines is the first problem's sentence and fix, as Python wrote them, and null when there is none", () => {
-  const found = (item: object) => ({ status: "problems", problems: [item], unchecked: [] });
-  expect(refusalLines(found({ code: "changed_since_preview", sentence: "Not kept.", fix: "Press Keep." }))).toEqual(["Not kept.", "Press Keep."]);
-  expect(refusalLines(found({ sentence: "Not kept." }))).toEqual(["Not kept."]);
-  expect(refusalLines(found({ sentence: "Not kept.", fix: "" }))).toEqual(["Not kept."]);
-  expect(refusalLines({ status: "problems", problems: [], unchecked: [{ sentence: "Not tried." }] })).toBeNull();
-  expect(refusalLines(null)).toBeNull();
-  expect(refusalLines("x")).toBeNull();
 });

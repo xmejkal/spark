@@ -25,13 +25,14 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import layout  # noqa: E402
+from older_sheet import setUpModule, tearDownModule  # noqa: E402,F401  the sheets these tests were written for
 from spark import operation_catalogue  # noqa: E402
-from spark.core.cli import values_of  # noqa: E402
+from platform_base.core.cli import values_of  # noqa: E402
 from spark.layout import layout_operations  # noqa: E402
-from spark.core.result import Finding  # noqa: E402
+from platform_base.core.result import Finding  # noqa: E402
 from spark.breadboard import sheet  # noqa: E402
 from spark.layout.edit_layout import EditLayout, changed_between, named_edit, tell_of, turn_now, why_not_standing  # noqa: E402
-from spark.records.paths_privacy import paths_privacy  # noqa: E402
+from spark.records import spark_store  # noqa: E402
 from test_breadboard_keep import FULL, build, edit, move, new_project  # noqa: E402
 from test_perfboard_kind import project_with_a_perfboard  # noqa: E402
 
@@ -182,9 +183,10 @@ class AWriteTest(unittest.TestCase):
         self.assertEqual(step["effects"], ["reads"])
         code, shown = run_cli(step["argv"])
         self.assertEqual((code, shown["data"]["edits"][0]["kept"]), (0, True))
-        from spark.core.renderers import step_command
-        from spark.core.result import NextStep
-        line = step_command(NextStep(step["op"], step["argv"], step["why"]))
+        from platform_base.core.renderers import step_command
+        from platform_base.core.result import NextStep
+        from spark.records.spark_app import TABLE
+        line = step_command(NextStep(step["op"], step["argv"], step["why"]), TABLE)
         self.assertRegex(line, r"/scripts/layout\.py --project \S+ --surface breadboard$")
 
 
@@ -710,9 +712,9 @@ class TheArgumentsTest(unittest.TestCase):
         self.assertNotIn("default", turn)  # P1515: no turn named keeps the part's own
 
     def test_an_absolute_project_shows_no_home_path_and_its_data_no_project_path(self):
-        # the next step is runnable, so its argv keeps the project; the data and the text are masked (paths_privacy)
+        # the next step is runnable, so its argv keeps the project; the data and the text are masked (spark_store.privacy_for)
         project = copied()
-        self.assertIs(EditLayout.privacy_for, paths_privacy)
+        self.assertIs(EditLayout.privacy_for, spark_store.privacy_for)
         out = io.StringIO()
         with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}), contextlib.redirect_stdout(out):
             layout.main(["edit", "--project", str(project), "--dry-run", "--json"] + MOVE)
@@ -825,8 +827,8 @@ class TheStandRuleTest(unittest.TestCase):
 
 class TheCatalogueTest(unittest.TestCase):
     def test_the_verb_runs_the_op_and_the_entry_builds_with_no_argument(self):
-        from spark.core import renderers
-        for op, verb in renderers.OP_VERBS.items():
+        from spark.records.spark_app import TABLE
+        for op, verb in TABLE.verbs.items():
             self.assertEqual(layout.VERBS[verb]().name, op)
         self.assertIs(operation_catalogue.CATALOGUE["edit-layout"], EditLayout)
         self.assertIs(layout_operations.OPERATIONS["edit-layout"], EditLayout)

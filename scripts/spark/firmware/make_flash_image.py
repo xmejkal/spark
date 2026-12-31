@@ -6,16 +6,16 @@ It touches no board. `flash_image.py` is its CLI.
 
 from pathlib import Path
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument, Operation, resolves_inside
-from spark.core.outcomes import COULD_NOT_RUN
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument, Operation, resolves_inside
+from platform_base.core.outcomes import COULD_NOT_RUN
 from spark.bench.board_envelope import look_step
 from spark.bench.image_evidence import evidence_for
-from spark.core.result import Finding, NextStep, OperationResult
+from platform_base.core.result import Finding, NextStep, OperationResult
 from spark.firmware import firmware_codes
 from spark.firmware.image_builder import FILESYSTEM_OFFSET, ImageFile, make_image
 from spark.firmware.scenario_run import image_in_sim
 from spark.records import board_records
-from spark.records.paths_privacy import paths_privacy
+from spark.records import spark_store
 
 # --- MVP ---
 #: The fix of a refused image, the stderr line that a refusal keeps raw, a file's text line and the last line (the words of flash_image.py before it).
@@ -44,7 +44,7 @@ PROJECT_HELP = ("the project whose requirements.json names the board (default: t
 
 def image_privacy_for(project):
     """The Privacy of a run on `project` (None: the project here): its paths masked, as the project's other Operations do."""
-    return paths_privacy(board_records.project_here(project))
+    return spark_store.privacy_for(board_records.project_here(project))
 
 
 class MakeFlashImage(Operation):
@@ -55,6 +55,7 @@ class MakeFlashImage(Operation):
     """
 
     name = "flash-image"
+    serves = ("story-flash-after-my-yes",)
     summary = "Make the flash image of MicroPython and the project's files. It touches no board."
     arguments = (Argument(("--micropython",), "micropython", Path, MICROPYTHON_HELP),
                  Argument(("--project",), "project", Path, PROJECT_HELP),

@@ -4,7 +4,7 @@
 (`datasheets.sources_resolve`), as the handler did, so it declares `fetches` and never calls `outside.fetch`.
 """
 
-from spark.core.operation import COMMON_ARGUMENTS, FETCHES, JSON_DEST, READS, Argument
+from platform_base.core.operation import COMMON_ARGUMENTS, FETCHES, JSON_DEST, READS, Argument
 from spark.records import records_codes
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.records.record_kind import Answer, _problem
@@ -19,6 +19,7 @@ class ResolveSources(PartOperation):
     with no URL says so; a part nobody has is a problem on its id."""
 
     name = "sources"
+    serves = ("story-research-a-missing-part",)
     data_keys = ('part', 'sources')
     arguments = (Argument(("--sources",), "part_id", str, "ask every URL a record cites whether it answers", metavar="PART"),
                  ANSWER_ARGUMENTS["project"], ANSWER_ARGUMENTS["dry_run"], COMMON_ARGUMENTS[JSON_DEST])

@@ -1,54 +1,54 @@
 [
  {
-  "file": "servers/mcp/spark_mcp/calls.py",
+  "file": "servers/mcp/spark_mcp/spark_calls.py",
   "name": "P1688: a preview policy sets svg on every PREVIEWED Operation (test_mcp_server.TheThreeWritesTest.test_each_new_preview_runs_on_stdio_with_no_svg_and_writes_nothing_P1688)",
-  "find": "app_ops = tuple(op for op in PREVIEWED if tool_name(op, True) in APP_FOR) if preview",
+  "find": "app_ops = tuple(op for op in PREVIEWED if tool_name(op, True) in APP_FOR or op in PICTURED_PREVIEWS) if preview",
   "replace": "app_ops = PREVIEWED if preview"
  },
  {
-  "file": "servers/mcp/spark_mcp/calls.py",
+  "file": "servers/mcp/spark_mcp/spark_calls.py",
   "name": "P1688: the listed schema ignores the host's policy (test_mcp_server.WebRunPolicyTest.test_a_list_s_token_0_is_not_listed_and_the_list_stays_required)",
   "find": "\"properties\": rules.listed_schema(operation, row[\"arguments\"])",
   "replace": "\"properties\": McpRunPolicy.listed_schema(operation, row[\"arguments\"])"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1688: the project is not put before a list's items (test_mcp_server.WebRunPolicyTest.test_the_server_fills_every_project_place)",
   "find": "given[dest] = [str(fill[0])] + list(items or [])",
   "replace": "given[dest] = list(items or [])"
  },
  {
-  "file": "scripts/spark/build/build_board.py",
+  "file": "scripts/spark/flow/build_board.py",
   "name": "P1688: requirements gets the bare folder (test_mcp_server.WebRunPolicyTest.test_the_server_fills_every_project_place)",
   "find": "return {\"requirements\": kept_requirements(project), \"keep\": project}",
   "replace": "return {\"requirements\": project, \"keep\": project}"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1688 decision 5: a subfolder passes as a project place (test_mcp_server.WebRunPolicyTest.test_a_subfolder_in_any_project_place_is_refused)",
   "find": "if dest in project_places and path != Path(self._project_place_of(operation, dest)).resolve():",
   "replace": "if dest in project_places and not path.is_relative_to(self.project):"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1688: why_not reads the call without the preset, so pick-preview is refused as a listing (test_mcp_server.TheThreeWritesTest.test_each_new_preview_runs_on_stdio_with_no_svg_and_writes_nothing_P1688)",
   "find": "        given = dict(given, **self.preset)  # the run merges",
   "replace": "        given = dict(given)  # the run merges"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1688: a list place keeps its token 0's metavar (test_mcp_server.WebRunPolicyTest.test_a_list_s_token_0_is_not_listed_and_the_list_stays_required)",
   "find": "schema[key] = list(schema[key][1:])",
   "replace": "schema[key] = list(schema[key])"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1688: a list place keeps its nargs (test_mcp_server.WebRunPolicyTest.test_a_list_s_token_0_is_not_listed_and_the_list_stays_required)",
   "find": "                    schema[\"nargs\"] -= 1",
   "replace": "                    schema[\"nargs\"] -= 0"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1688: a list place is taken for a single one (test_mcp_server.WebRunPolicyTest.test_the_server_fills_every_project_place)",
   "find": "return any(takes_many(argument) for argument in operation.arguments if argument.dest == dest)",
   "replace": "return False"
@@ -68,8 +68,8 @@
  {
   "file": "screens/src/tool_screen.ts",
   "name": "P1688: the yes card is skipped (screens/tests/tool_screen.test.ts, a write with no preview shows its yes card first)",
-  "find": "    if (state.press === \"yes\") return this.set({ stage: \"yes\",",
-  "replace": "    if (state.press === \"nothing\") return this.set({ stage: \"yes\","
+  "find": "    if (state.press === \"yes\") return this.ask(state.tool);",
+  "replace": "    if (state.press === \"nothing\") return this.ask(state.tool);"
  },
  {
   "file": "screens/src/tool_screen.ts",
@@ -78,25 +78,7 @@
   "replace": "after"
  },
  {
-  "file": "screens/src/operation_form.ts",
-  "name": "P1688: a const is shown as a field (screens/tests/operation_form.test.ts, a const is sent and never shown)",
-  "find": "    .filter(([, prop]) => !(\"const\" in prop))\n",
-  "replace": ""
- },
- {
-  "file": "screens/src/operation_form.ts",
-  "name": "P1688: the one item of a prefixItems list is not wrapped (screens/tests/operation_form.test.ts, needs-set's form)",
-  "find": "values[field.name] = field.wrap ? [parsed] : parsed;",
-  "replace": "values[field.name] = parsed;"
- },
- {
-  "file": "screens/src/envelope_view.ts",
-  "name": "P1688: every step is a button, listed or not (screens/tests/envelope_view.test.ts, a step whose op the server lists)",
-  "find": "button: step.pressable === true && listed.includes(op) };",
-  "replace": "button: true };"
- },
- {
-  "file": "screens/src/web_bridge.ts",
+  "file": "screens/src/spark_web_bridge.ts",
   "name": "P1688: with no surface the bridge still opens a board (screens/tests/web_bridge.test.ts, no surface)",
   "find": "    if (!surface) return { board: false };\n",
   "replace": ""
@@ -104,50 +86,14 @@
  {
   "file": "screens/src/tool_screen.ts",
   "name": "P1688: a drawn answer's scene is dumped in the journey too (screens/tests/tool_screen.test.ts, a tool that an App draws)",
-  "find": "const answer = drawn ? { ...view, data: [], findings: isRefusedMove(ran.structured) ? null : view.findings } : view;",
+  "find": "const answer = drawn ? { ...view, data: [], findings: this.d.isRefused?.(ran.structured) ? null : view.findings } : view;",
   "replace": "const answer = view;"
- },
- {
-  "file": "screens/src/envelope_view.ts",
-  "name": "P1688 fix pass: a step that needs the person is a button (screens/tests/envelope_view.test.ts, the server's line to copy)",
-  "find": "button: step.pressable === true && listed.includes(op) };",
-  "replace": "button: step.pressable === true };"
- },
- {
-  "file": "screens/src/envelope_view.ts",
-  "name": "P1688 fix pass: the page builds a step's line itself (screens/tests/envelope_view.test.ts, the server's line to copy)",
-  "find": "line: typeof step.line === \"string\" ? step.line : null,",
-  "replace": "line: [op, ...(Array.isArray(step.argv) ? step.argv : [])].join(\" \"),"
- },
- {
-  "file": "screens/src/envelope_view.ts",
-  "name": "P1688 fix pass: a data row loses its raw value (screens/tests/envelope_view.test.ts, each data key keeps its raw value)",
-  "find": "map(([key, value]) => ({ key, value, text:",
-  "replace": "map(([key, value]) => ({ key, value: undefined, text:"
- },
- {
-  "file": "screens/src/envelope_view.ts",
-  "name": "P1688 fix pass: the mask's placeholder shows as it is (screens/tests/envelope_view.test.ts, the project placeholder)",
-  "find": "text.split(PROJECT_PLACEHOLDER).join(project)",
-  "replace": "text"
- },
- {
-  "file": "screens/src/operation_form.ts",
-  "name": "P1688 fix pass: a payload item says its CLI metavar FILE (screens/tests/operation_form.test.ts, a list place says what its line holds)",
-  "find": "return kind === \"lines\" || (kind === \"json\" && first !== undefined && typesOf(first).join() === \"string\") ? names[0] ?? null : null;",
-  "replace": "return names[0] ?? null;"
  },
  {
   "file": "screens/src/tool_screen.ts",
   "name": "P1688 fix pass: Keep's answer is not said to be a write (screens/tests/tool_screen.test.ts, after Keep the answer's own status)",
-  "find": "await this.run(this.state.tool.name, \"answer\", \"written\", keepValues({}, this.fingerprint) ?? { seen: \"\" });\n  }\n\n  // The shown preview again",
-  "replace": "await this.run(this.state.tool.name, \"answer\", \"ran\", keepValues({}, this.fingerprint) ?? { seen: \"\" });\n  }\n\n  // The shown preview again"
- },
- {
-  "file": "screens/src/yes_card.ts",
-  "name": "P1688 fix pass: the yes card has no effects (screens/tests/tool_screen.test.ts, the yes card says the Operation's own effects)",
-  "find": "const effects = Array.isArray(meta[EFFECTS_META]) ? (meta[EFFECTS_META] as unknown[]).map(String) : [];",
-  "replace": "const effects: string[] = [];"
+  "find": "\"answer\", \"written\", { ...(keepValues(",
+  "replace": "\"answer\", \"ran\", { ...(keepValues("
  },
  {
   "file": "screens/src/tool_screen.ts",
@@ -156,25 +102,25 @@
   "replace": ""
  },
  {
-  "file": "screens/src/tool_screen.ts",
+  "file": "screens/src/maker_mode.ts",
   "name": "P1688 fix pass: the board's parts stay in the accessibility tree on the journey (screens/tests/tool_screen.test.ts, inert and hidden from assistive tech)",
   "find": "    if (view === \"journey\") part.setAttribute(\"aria-hidden\", \"true\");\n",
-  "replace": ""
+  "replace": "    if (view === \"journey\") void 0;\n"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1688 fix pass: a web tool lists no effects (test_mcp_server.WebRunPolicyTest.test_each_web_tool_says_its_effects_and_the_project_s_name)",
   "find": "        meta = {EFFECTS_META: list(effects), PROJECT_META: self.project.name}",
   "replace": "        meta = {PROJECT_META: self.project.name}"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1688 fix pass: a masked argv becomes a line to paste (test_mcp_server.WebRunPolicyTest.test_a_next_step_carries_the_line_a_person_pastes_or_none)",
   "find": "if privacy is None or WebRunPolicy._is_masked(words):",
   "replace": "if privacy is None:"
  },
  {
-  "file": "servers/mcp/spark_mcp/calls.py",
+  "file": "servers/mcp/spark_mcp/spark_calls.py",
   "name": "P1688 fix pass: the answer goes with no step lines (test_mcp_server.WebRoundTripTest.test_show_flow_answers_the_start_s_project_with_no_values)",
   "find": "    envelope = served.policy.for_host(_without_store(answer.envelope))",
   "replace": "    envelope = _without_store(answer.envelope)"

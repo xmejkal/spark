@@ -45,7 +45,7 @@ from spark.firmware import scenario_run  # noqa: E402
 from spark.firmware import sim_project  # noqa: E402
 from spark.records import tool_finder  # noqa: E402
 from spark.bench.deploy_image import DeployImage  # noqa: E402
-from spark.core.events import TerminalReporter  # noqa: E402
+from platform_base.core.events import TerminalReporter  # noqa: E402
 from fakes import FAKE_TOOL_VARIABLES, FakeOutsideWorld, FakeToolFinder, program_world  # noqa: E402
 
 FIXTURE = ROOT / "tests" / "data" / "breadboard" / "button-light"

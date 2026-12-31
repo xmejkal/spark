@@ -34,6 +34,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+from fakes import patch_environ  # noqa: E402
 from suite_runs import tool_missing  # noqa: E402
 from board_library import board_missing  # noqa: E402
 
@@ -42,15 +43,15 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.design import pin_assigner  # noqa: E402
 from spark.records import missing_facts  # noqa: E402
-from spark.core import outcomes  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
 import parts  # noqa: E402
 from spark.records import record_kind  # noqa: E402
 from spark.sourcing import brief_choices, datasheets, list_unverified, offers, part_facts, part_records, record_home  # noqa: E402
 from spark.sourcing.set_drawer import SetDrawer  # noqa: E402
-from spark.core import cli  # noqa: E402
-from spark.core.errors import CodedMessageError  # noqa: E402
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES  # noqa: E402
-from spark.core.outside import build_bare_outside_world  # noqa: E402
+from platform_base.core import cli  # noqa: E402
+from platform_base.core.errors import CodedMessageError  # noqa: E402
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES  # noqa: E402
+from platform_base.core.outside import build_bare_outside_world  # noqa: E402
 from spark.records.answer_operation import AnswerOperation  # noqa: E402
 from spark.sourcing import part_rules  # noqa: E402
 from spark.design import power_rails  # noqa: E402
@@ -1268,7 +1269,7 @@ class EverythingFoundIsKeptTest(unittest.TestCase):
         home = self._home(); catalog = home / "catalog"
         self._catalog_record(catalog, "x-part", sources=["https://v.example/x.pdf"])
         before = (catalog / "x-part.json").read_text()
-        real_replace = Path.replace
+        real_replace = os.replace
 
         def the_disk_fills_at_the_record(part, target):
             # Only the record's own rename fails: the document is kept first (its rename runs for real), so the failure
@@ -1277,7 +1278,7 @@ class EverythingFoundIsKeptTest(unittest.TestCase):
                 raise OSError("the disk is full")
             return real_replace(part, target)
 
-        with in_store(home), mock.patch.object(Path, "replace", autospec=True, side_effect=the_disk_fills_at_the_record):
+        with in_store(home), mock.patch.object(os, "replace", side_effect=the_disk_fills_at_the_record):
             with self.assertRaises(OSError):
                 datasheets.fetch_documents("x-part", fetch=lambda url: b"pdf")
         self.assertEqual((catalog / "x-part.json").read_text(), before)
@@ -1602,9 +1603,7 @@ class EverythingFoundIsKeptTest(unittest.TestCase):
         """A scratch store (SPARK_HOME set for this test alone and put back after it) and a project whose ky023 record cites
         the joystick's manual by URL and lists `documents`; (home, project, the manual to keep)."""
         home, project = self._home(), Path(tempfile.mkdtemp())
-        before = os.environ.get("SPARK_HOME")
-        os.environ["SPARK_HOME"] = str(home)
-        self.addCleanup(lambda: os.environ.pop("SPARK_HOME") if before is None else os.environ.__setitem__("SPARK_HOME", before))
+        patch_environ(self, SPARK_HOME=str(home))
         (project / ".spark").mkdir()
         (project / "parts").mkdir()
         (project / "parts" / "ky023.json").write_text(json.dumps(part("ky023", sources=[self.MANUAL], **({"documents": documents} if documents else {}))))
@@ -1787,8 +1786,10 @@ class EverythingFoundIsKeptTest(unittest.TestCase):
         local = Path(tempfile.mkdtemp()) / "module.jpg"
         local.write_bytes(photo)
         home = self._home()
-        home.chmod(0o500)  # read-only: no sources folder can be made
-        self.addCleanup(home.chmod, 0o700)
+        sources = home / "sources"  # the store's lock is made in a home that can be written (store swap, slice 3), then the keep fails
+        sources.mkdir()
+        sources.chmod(0o500)  # read-only: no folder of the photo can be made
+        self.addCleanup(sources.chmod, 0o700)
         err = io.StringIO()
         with in_store(home), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
             code = parts.main(["--keep", str(local)])
@@ -1796,6 +1797,21 @@ class EverythingFoundIsKeptTest(unittest.TestCase):
         self.assertEqual(code, 2, said)
         location_went = "  removed the location (EXIF GPS) from module.jpg before keeping it\n"
         self.assertTrue(said.startswith(location_went + "parts.py: --keep: "), said)
+
+    def test_a_home_that_cannot_be_written_refuses_the_photo_at_the_store_s_lock_and_says_the_way_out(self):
+        # the store swap, slice 3: the lock comes before the photo is read, so no line says that a location went
+        import tempfile
+        local = Path(tempfile.mkdtemp()) / "module.jpg"
+        local.write_bytes(photo_with_location()[0])
+        home = self._home()
+        home.chmod(0o500)
+        self.addCleanup(home.chmod, 0o700)
+        err = io.StringIO()
+        with in_store(home), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+            code = parts.main(["--keep", str(local)])
+        self.assertEqual(code, 2, err.getvalue())
+        self.assertIn("point SPARK_HOME at a folder you can write", err.getvalue())
+        self.assertNotIn("removed the location", err.getvalue())
 
     def test_a_photo_with_no_location_and_any_other_file_are_kept_unchanged(self):
         photo, _ = photo_with_location()
@@ -3049,7 +3065,7 @@ class WhatAPartDoesTest(unittest.TestCase):
         (project / "parts").mkdir()
         record = {"schema": 1, "id": "x-soil", "name": "A probe", "kind": "sensor"}
         (project / "parts" / "x-soil.json").write_text(json.dumps(record))
-        with in_store(home), mock.patch.object(Path, "replace", side_effect=OSError("the disk is full")):
+        with in_store(home), mock.patch.object(os, "replace", side_effect=OSError("the disk is full")):
             said, code = run_json(["--function-set", "x-soil", str(given), "--project", str(project)])
         self.assertEqual((said["status"], code), ("could-not-run", 2))
         self.assertEqual(json.loads((project / "parts" / "x-soil.json").read_text()), record)
@@ -3689,7 +3705,7 @@ class AWriterChangesOnlyTheNamedProjectTest(unittest.TestCase):
     def snapshot(self):
         """Every file of irrigation and of the store, with its bytes: what a refusal must leave as it was."""
         return {str(found): found.read_bytes() for folder in (self.irrigation, self.home) for found in sorted(folder.rglob("*"))
-                if found.is_file()}
+                if found.is_file() and found != self.home / ".store.lock"}  # the lock's file stays after a run (store swap, slice 3)
 
     def run_writer(self, argv):
         """(the envelope, the exit code, the URLs the network door was asked for) of one run, spark's library as it ships."""
@@ -4317,7 +4333,7 @@ class TheGoalOperationsRunOnTheCoreTest(unittest.TestCase):
 
     def test_each_describe_row_and_its_operation_agree(self):
         # P726 PR 3: --describe reflects over the registry, so a row cannot drift from its class; every entry has a summary
-        from spark.core.describe_operations import effect_words_of, summary_of
+        from platform_base.core.describe_operations import effect_words_of, summary_of
         said, code = run_json(["--describe"])
         rows = {row["op"]: row for row in said["data"]["operations"]}
         self.assertEqual((code, list(rows)), (0, list(parts.OPERATIONS)))
@@ -4328,9 +4344,10 @@ class TheGoalOperationsRunOnTheCoreTest(unittest.TestCase):
                 self.assertEqual(sorted(rows[op]["arguments"]), sorted(a.dest for a in operation.arguments if a.dest != "json" and not a.screen_only and not (a.kind is bool and "--" + op in a.flags)))
                 self.assertEqual(rows[op]["data"], list(operation.data_keys))
         self.assertEqual(rows["fetch"]["effects"], ["network", "writes"])
+        from spark.breadboard import breadboard_operations
         from spark.design import design_operations
         from spark.sourcing import sourcing_operations
-        self.assertEqual(set(parts.OPERATIONS), (set(design_operations.OPERATIONS) | set(sourcing_operations.OPERATIONS) | {"needs-drop", "move-hold", "describe"}) - {"list-boards", "assign-pins"})
+        self.assertEqual(set(parts.OPERATIONS), (set(design_operations.OPERATIONS) | set(sourcing_operations.OPERATIONS) | set(breadboard_operations.OPERATIONS) | {"needs-drop", "move-hold", "describe"}) - {"write-breadboard-sheet", "list-boards", "assign-pins", "emit-board", "emit-footprint", "show-run-cost"})
         self.assertEqual(rows["fact-set"]["arguments"]["part_and_facts"]["prefixItems"][1], {"type": ["object", "array"]})
 
     def test_each_part_operation_s_help_lists_its_own_arguments_alone(self):
@@ -4457,21 +4474,23 @@ class TheGoalOperationsRunOnTheCoreTest(unittest.TestCase):
                                      ("bad_argument", "parts.py --describe --json lists every operation and its arguments"))
 
     def test_every_write_operation_narrows_its_effects_on_a_dry_run(self):
-        from spark.core.operation import READS, WRITES
+        from platform_base.core.operation import READS, WRITES
+        from spark.breadboard import breadboard_operations
         from spark.design import design_operations
         from spark.sourcing import sourcing_operations
-        writers = [op for op, cls in {**design_operations.OPERATIONS, **sourcing_operations.OPERATIONS}.items() if WRITES in cls.effects and op != "assign-pins"]  # P1436: it writes with --emit-pins, which is no dry run
+        operations = {**design_operations.OPERATIONS, **sourcing_operations.OPERATIONS, **breadboard_operations.OPERATIONS}
+        writers = [op for op, cls in operations.items() if WRITES in cls.effects and op not in ("write-breadboard-sheet", "assign-pins", "emit-footprint")]  # P1436: it writes with --emit-pins, and emit-footprint with -o: neither has a dry run
         self.assertEqual(sorted(writers), ["drawer-import", "drawer-set", "fact-set", "features-set", "fetch", "find-documents", "function-set", "index-passages", "keep", "keep-picture", "needs-set", "pick", "promote",
                                            "requirements", "skeleton", "step"])
         for op in writers:
             with self.subTest(op=op):
-                operation = sourcing_operations.OPERATIONS.get(op, design_operations.OPERATIONS.get(op))()
+                operation = operations[op]()
                 self.assertEqual(operation.effects_of({"dry_run": True}), (READS,))
                 self.assertEqual(operation.effects_of({"dry_run": False}), operation.effects)
 
     def test_two_labels_both_reach_the_datasheet_reader(self):
         # P726 PR 2: Argument.repeats; nargs="+" would keep the last --label alone
-        from spark.core.cli import HelpText, parser_for
+        from platform_base.core.cli import HelpText, parser_for
         from spark.sourcing import read_datasheet
         parsed = vars(parser_for(HelpText("parts.py", "", ""), read_datasheet.ReadDatasheet()).parse_args(
             ["--read", "x.pdf", "--want", "a", "b", "--label", "a=x| Y", "--label", "b=z"]))

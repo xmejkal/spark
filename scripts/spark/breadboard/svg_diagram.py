@@ -164,14 +164,14 @@ class SvgBreadboardDiagram:
         return round_px(left), round_px(top), width, height
 
     def _words(self, root, scene, notes, corner):
-        """Each part's caption, its record's name in the title colour or an id muted, then the note's lines up from the
+        """Each part's caption, its record's name in the title colour or an id muted, hidden until a viewer shows it (`part_names.ts`), then the note's lines up from the
         canvas's bottom left `corner`, its margin in: the parts' lines, then the wires', at the scene's sizes."""
         colors, sizes = self.palette.colors, scene.marks.sizes
         for part in scene.parts:
             caption = part.caption
             svg_element(root, "text", caption.words, x=caption.x, y=caption.y,
                      fill=colors["title" if caption.named else "grid_text"],
-                     **{"class": "caption", part_pictures.DATA_PART: part.part.id, "font-size": caption.size,
+                     opacity=0, **{"class": "caption", part_pictures.DATA_PART: part.part.id, "font-size": caption.size,
                         "font-weight": PartCaption.WEIGHT})
         for index, line in enumerate(notes):
             svg_element(root, "text", line, x=corner[0], y=corner[1] - 4 - self.NOTE_PX * (len(notes) - 1 - index),

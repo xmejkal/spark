@@ -2,7 +2,7 @@
 The page of a project (P827, #1185): page.html shows each phase of the flow with a status word and a mark, and never a
 tick for a phase that is not ok. The page is built from the phases a flow gives it, so ten fake phases give ten entries.
 The card's own proof writes the page of a built project to disk, reads the file back and compares it with `flow.py show`.
-It covers `flow_page`, `write_flow_page`, `show_flow.read_flow` and the keep step's flow page.
+It covers `flow_page`, `write_flow_page`, `page_file`, `show_flow.read_flow` and the keep step's flow page.
 
     python3 -m unittest tests.test_flow_page
 """
@@ -33,29 +33,31 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import flow  # noqa: E402
 from fakes import FakeClock, FakeTscircuitExport  # noqa: E402
 from spark.build import kept_files  # noqa: E402
-from spark.build.build_record import BuildRecordStore, sha256_of  # noqa: E402
+from spark.records.build_record import BuildRecordStore, sha256_of  # noqa: E402
 from spark.breadboard.tabbed_page import SvgExportResult  # noqa: E402
 from spark.build.stages import Stage  # noqa: E402
-from spark.core.outcomes import COULD_NOT_RUN, OK, SKIPPED  # noqa: E402
+from platform_base.core.outcomes import COULD_NOT_RUN, OK, SKIPPED  # noqa: E402
 from spark.breadboard import before_power, sheet, wiring_steps  # noqa: E402
 from spark.flow.flow_page import FlowHtmlPage, FlowPage, PageWiring, Picture, page_words  # noqa: E402
 from spark.flow.page_sections import TICK, shown_phase, word_of  # noqa: E402
-from spark.flow.offer_steps import build_step  # noqa: E402
+from spark.records.next_steps import build_step  # noqa: E402
 from spark.flow.phase_readers import MARKS, Offer, PartsNeed, Phase  # noqa: E402
 from spark.flow.guide import unbuilt_steps, with_words  # noqa: E402
-from spark.flow.show_flow import need_lines, privacy_for, read_flow, reading_of  # noqa: E402
+from spark.flow.show_flow import need_lines, read_flow  # noqa: E402
+from spark.flow.flow_reading import privacy_for, reading_of  # noqa: E402
 from spark.records.folder_walk import MISSING  # noqa: E402
 from spark.flow import flow_codes  # noqa: E402
-from spark.core.renderers import copy_line  # noqa: E402
-from spark.core.result import NextStep  # noqa: E402
+from platform_base.core.renderers import copy_line  # noqa: E402
+from spark.records.spark_app import TABLE  # noqa: E402
+from platform_base.core.result import NextStep  # noqa: E402
 from spark.flow.flow_codes import LINE_TO_TYPE_LABEL, NO_LINE_TO_TYPE_SAYS  # noqa: E402
 from spark.flow.flow_codes import WIRED_BUILD_MESSAGE, WIRED_SHEET_MESSAGE, WIRED_STEP_MESSAGE  # noqa: E402
 from spark.flow.wired_board import day_of  # noqa: E402
 from spark.flow.fingerprint import FILES, fingerprint_of  # noqa: E402
-from spark.core import zone_time  # noqa: E402
+from platform_base.core import zone_time  # noqa: E402
 from test_flow import MAY_NOTE, SHARED, SOIL, WIRED_PICK, DeployInAHome, FlowTest, in_prague, with_needs  # noqa: E402
-from spark.flow.write_flow_page import FlowPageStore, PageParts, write_kept_page, WriteFlowPage, kept_pictures, kept_wiring, write_page  # noqa: E402
-from spark.flow.write_flow_page import masked_page  # noqa: E402
+from spark.flow.write_flow_page import WriteFlowPage  # noqa: E402
+from spark.flow.page_file import FlowPageStore, PageParts, kept_pictures, kept_wiring, masked_page, write_kept_page, write_page  # noqa: E402
 
 #: The built fixture test_flow.py builds its projects from.
 BUILT = ROOT / "tests" / "data" / "breadboard" / "button-light-xiao"
@@ -1848,7 +1850,7 @@ class TheGuideSectionTest(unittest.TestCase):
         scripts.mkdir(parents=True)
         (scripts / "look.py").write_text("")
         with mock.patch.dict(os.environ, {"HOME": str(home), "SPARK_HOME": str(home / ".local" / "share" / "spark")}):
-            line = copy_line(NextStep("look", ["--project", str(project)], "why"), home, privacy_for(project), scripts)
+            line = copy_line(NextStep("look", ["--project", str(project)], "why"), home, privacy_for(project), TABLE._replace(folder=scripts))
             now = dict(a_guide()["now"], phase="deploy", offer=None, command=line, no_command=None)
             page = FlowPage("t", [a_phase("one").to_dict()], "one", [], [], None, None, None, a_guide(now=now))
             paths = privacy_for(project, secrets=())
@@ -1863,7 +1865,7 @@ class ThePageLineIsShowsLineTest(DeployInAHome):
 
     def test_the_page_s_code_box_unescaped_is_show_s_command(self):
         command = self.shown().data["guide"]["now"]["command"]
-        write_page(self.project, lambda project: reading_of(project, None, self.scripts), store=FlowPageStore())
+        write_page(self.project, lambda project: reading_of(project, None, TABLE._replace(folder=self.scripts)), store=FlowPageStore())
         boxes = re.findall(r'<div class="run"><strong>[^<]*</strong> <code>([^<]*)</code></div>',
                            (self.project / "page.html").read_text(encoding="utf-8"))
         self.assertEqual((command, [html.unescape(box) for box in boxes]), (self.line, [command]))

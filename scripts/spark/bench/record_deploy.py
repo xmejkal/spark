@@ -12,10 +12,10 @@ from spark.bench import known_board
 from spark.bench import ready_probe
 from spark.bench.firmware_platform import MicroPythonPlatform
 from spark.bench.stops import TOOLS_FILE_CODES, stop_result, undoctored
-from spark.core.errors import SparkError
-from spark.core.operation import COMMON_ARGUMENTS, READS, RUNS, WRITES, Argument, Operation
-from spark.core.result import OperationResult
-from spark.core.text_guards import printable
+from platform_base.core.errors import SparkError
+from platform_base.core.operation import COMMON_ARGUMENTS, READS, RUNS, WRITES, Argument, Operation
+from platform_base.core.result import OperationResult
+from platform_base.core.text_guards import printable
 from spark.records import records_codes
 from spark.records import store
 from spark.records import tool_finder

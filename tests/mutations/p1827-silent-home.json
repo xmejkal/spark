@@ -48,18 +48,6 @@
   "replace": "checks_reading.DESIGN_BLIND_ASK_NOW) if pressed"
  },
  {
-  "file": "scripts/spark/core/replies.py",
-  "name": "P1118: no unanswered key is named (test_replies.RepliesStoreTest.test_unanswered_keys_are_the_dumped_keys_with_no_value_in_the_file_s_order_P1118)",
-  "find": "        answered = self.load()\n        return [key for key in self._read() if key not in answered]",
-  "replace": "        answered = self.load()\n        return []"
- },
- {
-  "file": "scripts/spark/core/replies.py",
-  "name": "P1118: a filled key is unanswered too (test_replies.RepliesStoreTest.test_a_filled_key_is_not_unanswered_and_a_bare_null_is_P1118)",
-  "find": "return [key for key in self._read() if key not in answered]",
-  "replace": "return [key for key in self._read() if True]"
- },
- {
   "file": "scripts/spark/flow/guide.py",
   "name": "P1118: a replies file that cannot be read gives the line of a question (test_flow.TheNextOnlyStepTest.test_a_replies_file_that_cannot_be_read_says_so_and_is_never_silent_P1118)",
   "find": "OPEN_QUESTIONS_UNREAD_NOW % REPLIES_FILE",

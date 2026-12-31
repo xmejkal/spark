@@ -16,8 +16,8 @@ from spark.breadboard import place_rules
 from spark.breadboard.breadboard_codes import JUMPER_HOLES, RESISTOR_NOT_EDITABLE
 from spark.breadboard.kept_moves import MESSAGES, RESISTOR_TYPE, NotKeptResult
 from spark.breadboard.part_footprint import BreadboardFootprints
-from spark.core.outcomes import PROBLEMS
-from spark.core.result import Finding
+from platform_base.core.outcomes import PROBLEMS
+from platform_base.core.result import Finding
 from spark.layout.layout_codes import HOLE_TAKEN, JOIN_OFF_GROUP, WHERE_HOLE, WHERE_HOLES, WHERE_LIST, join_subject
 from spark.layout.layout_edits import RECORD_FILE, JoinEditRules, PartEditRules, PlanFootprints, NamedFootprints, refused_findings
 from spark.layout.placement import NotHereResult

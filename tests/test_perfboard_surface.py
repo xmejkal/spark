@@ -21,7 +21,7 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.core.errors import SparkError  # noqa: E402
+from platform_base.core.errors import SparkError  # noqa: E402
 from spark.perfboard.perfboard_surface import PerfboardSurfaceMaker  # noqa: E402
 from spark.sourcing import part_records  # noqa: E402
 

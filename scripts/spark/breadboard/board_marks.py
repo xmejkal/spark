@@ -145,6 +145,12 @@ class BoardMarks(collections.namedtuple("BoardMarks", "surface sizes measure")):
         return tuple(BodyBox(x - 0.3 * size, middle - 0.4 * size, x + 0.3 * size, middle + 0.6 * size)
                      for (_, middle, *_), (_, x, _) in zip(self.rail_lines(), self.signs()))
 
+    def rail_line_boxes(self):
+        """The box of each rail's line, `rail_line` px high, which a caption lies on only when no clear place is left
+        (P1955)."""
+        half = self.sizes["rail_line"] / 2
+        return tuple(BodyBox(left, y - half, right, y + half) for _, _, y, left, right in self.rail_lines())
+
     def number_boxes(self):
         """The box of each column number on a surface with a record, which a pill, a caption and a move's tag keep clear
         of (a wire may pass it, so `obstacles` leaves it out, P1892); none on a surface with no record, whose numbers are

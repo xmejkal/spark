@@ -78,12 +78,6 @@
   "replace": "                               replies=None)"
  },
  {
-  "file": "scripts/spark/core/replies.py",
-  "name": "after the move, the replies file no longer comes before the terminal",
-  "find": "    parts = [GivenReplyStrategy(RepliesStore(path).load())] if path else []",
-  "replace": "    parts = []"
- },
- {
   "file": "scripts/spark/bench/look_at_board.py",
   "name": "H1: a yes to a board the look could not tell is no yes to switch, so a firmware-serial record locks the project",
   "find": "        switch = passed.state == OTHER or (passed.state == CANNOT_TELL and passed.reply is not None)",
@@ -114,12 +108,6 @@
   "replace": "flags"
  },
  {
-  "file": "scripts/spark/core/replies.py",
-  "name": "H4: a replies file that cannot be written crashes the look",
-  "find": "            except OSError as why:",
-  "replace": "            except ZeroDivisionError as why:"
- },
- {
   "file": "scripts/spark/bench/known_board.py",
   "name": "H4: a record with no time is read, and the other-board sentence crashes",
   "find": "                    or not isinstance(known.at, str):",
@@ -130,12 +118,6 @@
   "name": "T1: any value that is not a bool, such as \"yes\", is read as a no",
   "find": "        if reply is None or not isinstance(reply.value, bool):",
   "replace": "        if reply is None:"
- },
- {
-  "file": "scripts/spark/core/replies.py",
-  "name": "T2: the clear sets every key of the file to null, research's too",
-  "find": "held.items() if key.startswith(prefix)",
-  "replace": "held.items() if True"
  },
  {
   "file": "scripts/spark/bench/known_board.py",

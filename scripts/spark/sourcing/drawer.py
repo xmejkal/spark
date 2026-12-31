@@ -20,7 +20,7 @@ from spark.sourcing import part_facts, part_records
 from spark.records import project_view
 from spark.records import records_codes
 from spark.records import store
-from spark.core.text_guards import LABEL_MAX, SURROGATE, TAGS_MAX, TEXT_MAX, clean, list_key_problems, printable
+from platform_base.core.text_guards import LABEL_MAX, SURROGATE, TAGS_MAX, TEXT_MAX, clean, list_key_problems, printable
 
 #: What a part does (§5.6) — one list, in record_kind.
 VERBS = record_kind.VERBS

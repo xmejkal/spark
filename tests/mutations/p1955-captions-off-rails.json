@@ -1,0 +1,38 @@
+[
+ {
+  "file": "scripts/spark/breadboard/breadboard_scene.py",
+  "name": "P1955: the scene gives the captions no rail boxes (test_wire_pills.TheCaptionsOffTheRailsTest)",
+  "find": "RailBoxes([box for _, box in marks.rail_hole_boxes()], marks.rail_line_boxes()))",
+  "replace": "RailBoxes([], marks.rail_line_boxes()))"
+ },
+ {
+  "file": "scripts/spark/breadboard/part_captions.py",
+  "name": "P1955: the rail-hole boxes are light, so a caption lies on a hole before it goes by (test_wire_pills.TheCaptionsOffTheRailsTest)",
+  "find": "list(taken) + list(holes) + [LightBox(*box) for box in lines]",
+  "replace": "list(taken) + [LightBox(*box) for box in holes] + [LightBox(*box) for box in lines]"
+ },
+ {
+  "file": "scripts/spark/breadboard/part_captions.py",
+  "name": "P1955: the rail lines are hard, so the LED's caption leaves the outline (test_wire_pills.TheCaptionsOffTheRailsTest)",
+  "find": "list(taken) + list(holes) + [LightBox(*box) for box in lines]",
+  "replace": "list(taken) + list(holes) + list(lines)"
+ },
+ {
+  "file": "scripts/spark/breadboard/part_captions.py",
+  "name": "P1955: a caption is free whatever it lies on (test_wire_pills.TheCaptionsOffTheRailsTest)",
+  "find": "free=not any(found.box().meets(box, 0) for box in list(holes) + list(lines)))",
+  "replace": "free=True)"
+ },
+ {
+  "file": "scripts/spark/breadboard/part_captions.py",
+  "name": "P1955: a caption on a rail line is still free (the line term dropped; test_wire_pills.TheCaptionsOffTheRailsTest)",
+  "find": "free=not any(found.box().meets(box, 0) for box in list(holes) + list(lines)))",
+  "replace": "free=not any(found.box().meets(box, 0) for box in list(holes)))"
+ },
+ {
+  "file": "scripts/spark/breadboard/board_marks.py",
+  "name": "P1955: a rail line's box lies off its line (test_wire_pills.TheCaptionsOffTheRailsTest)",
+  "find": "return tuple(BodyBox(left, y - half, right, y + half) for _, _, y, left, right in self.rail_lines())",
+  "replace": "return tuple(BodyBox(left, y + 40 - half, right, y + 40 + half) for _, _, y, left, right in self.rail_lines())"
+ }
+]

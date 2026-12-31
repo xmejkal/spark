@@ -32,8 +32,8 @@
  {
   "file": "scripts/spark/build/kept_files.py",
   "name": "P196 refuter: a pins.py in another encoding crashes the report again",
-  "find": "target.read_bytes().startswith(pin_assigner.PIN_MODULE_HEADER.encode())",
-  "replace": "target.read_text().startswith(pin_assigner.PIN_MODULE_HEADER)"
+  "find": "target.read_bytes().startswith(pin_map_writer.PIN_MODULE_HEADER.encode())",
+  "replace": "target.read_text().startswith(pin_map_writer.PIN_MODULE_HEADER)"
  },
  {
   "file": "scripts/spark/build/kept_files.py",

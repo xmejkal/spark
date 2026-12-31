@@ -18,19 +18,19 @@
   "replace": "if True:"
  },
  {
-  "file": "scripts/spark/build/build_board.py",
+  "file": "scripts/spark/flow/build_board.py",
   "name": "P1854: an ok build row says no tool version (test_build_page_words.StageWordsTest.test_an_ok_build_row_says_no_tool_version_and_keeps_its_notes)",
   "find": "said = re.sub(r\", tsci [^;]*\", \"\", said)",
   "replace": "said = stage.detail"
  },
  {
-  "file": "scripts/spark/build/build_board.py",
+  "file": "scripts/spark/flow/build_board.py",
   "name": "P1854: another core stays said (test_build_page_words.StageWordsTest.test_an_ok_build_row_says_no_tool_version_and_keeps_its_notes)",
   "find": "OTHER_CORE_ON_PAGE, said)",
   "replace": "\"\", said)"
  },
  {
-  "file": "scripts/spark/build/build_board.py",
+  "file": "scripts/spark/flow/build_board.py",
   "name": "P1854: the simulation row drops its long note (test_build_page_words.StageWordsTest.test_an_ok_simulation_row_says_that_no_simulation_ran_and_not_the_long_note)",
   "find": "if stage.name == SIMULATION.name:",
   "replace": "if False:"
@@ -78,13 +78,13 @@
   "replace": "NO_RAIL_LINE"
  },
  {
-  "file": "scripts/spark/build/build_board.py",
+  "file": "scripts/spark/flow/build_board.py",
   "name": "P1854: an unread version stays said (test_build_page_words.StageWordsTest.test_an_ok_row_keeps_what_it_cannot_show_and_an_unread_version)",
   "find": "\", \" + UNKNOWN_CORE_ON_PAGE)",
   "replace": "\"\")"
  },
  {
-  "file": "scripts/spark/build/build_board.py",
+  "file": "scripts/spark/flow/build_board.py",
   "name": "P1854: the simulation row keeps its limits and serial warning (test_build_page_words.StageWordsTest.test_an_ok_row_keeps_what_it_cannot_show_and_an_unread_version)",
   "find": "(NO_SERIAL_ON_PAGE if NO_SERIAL_NOTE in stage.detail else \"\")",
   "replace": "\"\""

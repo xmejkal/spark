@@ -1,30 +1,30 @@
 [
  {
-  "file": "scripts/spark/build/build_board.py",
+  "file": "scripts/spark/flow/build_board.py",
   "name": "a part with no record gets the fallback (P1743, test_build_page_words)",
   "find": "stage.code == design_codes.PART_UNUSABLE and stage.part_id and",
   "replace": "False and stage.part_id and"
  },
  {
-  "file": "scripts/spark/build/build_board.py",
+  "file": "scripts/spark/flow/build_board.py",
   "name": "a part_unusable stage with no id asks for research (P1743, test_build_page_words)",
   "find": "stage.code == design_codes.PART_UNUSABLE and stage.part_id and",
   "replace": "stage.code == design_codes.PART_UNUSABLE or stage.part_id and"
  },
  {
-  "file": "scripts/spark/build/build_board.py",
+  "file": "scripts/spark/flow/build_board.py",
   "name": "an id that is not a slug gets a research line (P1743, test_build_page_words)",
   "find": " and re.fullmatch(PLAIN_ID, stage.part_id):",
   "replace": ":"
  },
  {
-  "file": "scripts/spark/build/build_board.py",
+  "file": "scripts/spark/flow/build_board.py",
   "name": "a skipped stage gets a fix (P1743, test_build_page_words)",
   "find": "        return {}\n    if stage.code",
   "replace": "        pass\n    if stage.code"
  },
  {
-  "file": "scripts/spark/build/build_board.py",
+  "file": "scripts/spark/flow/build_board.py",
   "name": "the rows carry no page words (P1743, test_mcp_server)",
   "find": ", **stage_words(s)} for s in stages]",
   "replace": "} for s in stages]"
@@ -66,7 +66,7 @@
   "replace": "el(\"p\", text(row.fix), \"stage-fix\")"
  },
  {
-  "file": "scripts/spark/build/build_board.py",
+  "file": "scripts/spark/flow/build_board.py",
   "name": "an id with a quote is the only one refused (P1743, test_build_page_words: newline and space)",
   "find": "re.fullmatch(PLAIN_ID, stage.part_id):",
   "replace": "'\"' not in stage.part_id:"

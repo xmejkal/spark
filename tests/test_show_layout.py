@@ -27,13 +27,13 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import layout  # noqa: E402
 from fakes import FakeOutsideWorld  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
-from spark.core import outcomes  # noqa: E402
-from spark.core.result import Finding  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
+from platform_base.core.result import Finding  # noqa: E402
 from spark.layout import layout_operations, surface_kind  # noqa: E402
 from spark.breadboard import before_power, breadboard_kind, planned_layout, sheet, wire_routing  # noqa: E402
-from spark.core.codes import BAD_ARGUMENT  # noqa: E402
-from spark.core.errors import SparkError  # noqa: E402
-from spark.flow import sheet_reading  # noqa: E402
+from platform_base.core.codes import BAD_ARGUMENT  # noqa: E402
+from platform_base.core.errors import SparkError  # noqa: E402
+from spark.breadboard import sheet_reading  # noqa: E402
 from spark.layout.kind_for import SURFACE_KINDS, kind_for, kind_with, surface_of  # noqa: E402
 from spark.perfboard.perfboard_kind import PerfboardSurfaceKind  # noqa: E402
 from spark.layout.layout_edits import LayoutEdits, SurfaceEdits  # noqa: E402
@@ -43,7 +43,7 @@ from spark.layout.undo_redo import RedoLayoutEdit, UndoLayoutEdit  # noqa: E402
 from spark.layout.scene_fingerprint import SceneFingerprint  # noqa: E402
 from spark.layout.show_layout import ShowLayout, View  # noqa: E402
 from spark.layout.surface_kind import SurfaceKind, SurfaceRef  # noqa: E402
-from spark.records.paths_privacy import paths_privacy  # noqa: E402
+from spark.records import spark_store  # noqa: E402
 
 DATA = ROOT / "tests" / "data" / "breadboard"
 #: The words of JSON Schema the walker knows: SCENE_SCHEMA uses no other (`exclusiveMinimum` since P1892, `additionalProperties` since P1893, `minimum` and the note `description` since P2029).
@@ -410,6 +410,19 @@ class TheStaleSheetNoteTest(unittest.TestCase):
         self.assertIn("Press Build the board.", answer["notes"][0]["sentence_on_page"])
         self.assertIn(answer["notes"][0]["sentence"], self.shown(project))
 
+    def test_a_refusal_that_asks_to_build_again_offers_the_build_and_one_that_does_not_offers_none(self):
+        project = self.project([])
+        requirements = project / "requirements.json"
+        requirements.write_text(json.dumps(dict(json.loads(requirements.read_text()), goal="other")))  # P1980: other requirements than the build drew
+        answer = json.loads(self.shown(project, "--json"))
+        self.assertEqual(answer["status"], "could-not-run")
+        self.assertEqual([step["op"] for step in answer["next"]], ["build-board"])
+        self.assertIn("Press Build the board.", answer["unchecked"][0]["fix_on_page"])
+        (project / ".spark").mkdir(exist_ok=True)
+        (project / ".spark" / "layout-edits.json").write_text("{")
+        unusable = json.loads(self.shown(project, "--json"))
+        self.assertEqual((unusable["status"], unusable.get("next") or []), ("could-not-run", []))
+
     def test_a_current_sheet_has_no_note_and_no_next(self):
         answer = json.loads(self.shown(self.project([]), "--json"))
         self.assertEqual((answer.get("notes") or [], answer.get("next") or []), ([], []))
@@ -425,6 +438,11 @@ class TheStaleSheetNoteTest(unittest.TestCase):
         project = self.project([])
         (project / "dist" / "board" / "built-from.json").unlink()
         self.assertIsNotNone(sheet_reading.why_sheet_stale(project))
+
+    def test_a_requirements_file_that_is_no_json_leaves_the_sheet_stale_with_the_sentence(self):
+        project = self.project([])
+        (project / "requirements.json").write_text("{")
+        self.assertEqual(sheet_reading.why_sheet_stale(project), (None, "breadboard.md is from other requirements than requirements.json"))
 
 
 class TheNotesStayInsideThePictureTest(unittest.TestCase):
@@ -443,7 +461,7 @@ class TheNotesStayInsideThePictureTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, project.parent, True)
         for moved in (False, True):
             if moved:
-                code = run_cli(["edit", "--project", str(project), "--part", "LedRed5mm", "--pin", "A", "--hole", "20b.f"])[0]
+                code = run_cli(["edit", "--project", str(project), "--part", "LedRed5mm", "--pin", "A", "--hole", "20t.e"])[0]
                 self.assertEqual(code, 0)
             texts, edge = self.drawn(project)
             self.assertTrue([one for one in texts if one.get("class") == "note"], moved)
@@ -880,7 +898,7 @@ class TheBreadboardThroughTheCliTest(unittest.TestCase):
     def test_an_absolute_project_with_no_build_shows_no_home_path_and_the_run_is_masked(self):
         # D9: the CLI masks through privacy_for, the paths mask the audit and the flow share; a server reaches the
         # Operation only through a runner that passes it (R1, R2)
-        self.assertIs(ShowLayout.privacy_for, paths_privacy)
+        self.assertIs(ShowLayout.privacy_for, spark_store.privacy_for)
         project = Path(tempfile.mkdtemp())
         shutil.copy(DATA / "button-light-xiao" / "requirements.json", project / "requirements.json")
         code, out, _ = run_cli(["show", "--project", str(project), "--json"])

@@ -34,10 +34,8 @@ from spark.breadboard.picture_transform import PictureTransform
 from spark.layout import surface_record
 from spark.records import kept_document, record_kind, store
 from spark.sourcing import part_families
+from spark.sourcing.maker_answers import Decline, MakerUses
 
-#: Value: what a maker uses to run: the tools.json entries it calls, the inputs it reads (words), the cost of one run
-#: (None, or a sentence with the price) and whether it runs only on the person's yes.
-MakerUses = collections.namedtuple("MakerUses", "tools inputs cost asks")
 #: Value: what a maker is asked for: the part's record (a part's or a board's), the view, and its frame, a
 #: `part_shape.PartShape` (None when the record holds no frame), and the part's own `attrs` ({"value": "330"}; None when it
 #: has none), which reach a maker that draws a part that has no record (P1467 F1), and the `family` it is asked to draw
@@ -47,8 +45,6 @@ PictureRequest = collections.namedtuple("PictureRequest", "record view shape att
 #: (`record_kind.LIKENESS`), its credit and its `pins`,
 #: {pin: (x, y)} in the viewBox's mm as `part_pictures.Picture` has them (None for a picture that holds none).
 PictureCandidate = collections.namedtuple("PictureCandidate", "markup view_box made_by likeness credit pins", defaults=(None,))
-#: Value: a maker that does not answer: its name, why, and each input it lacked, as the field or the command that gives it.
-Decline = collections.namedtuple("Decline", "maker reason missing")
 #: Result: the first candidate (None when no maker answered) and every Decline before it.
 MadePictureResult = collections.namedtuple("MadePictureResult", "candidate declines")
 #: spark's own kept files, by sha256, read after the person's store (P1450 L4): the same layout as the store's `sources`.

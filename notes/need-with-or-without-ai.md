@@ -1,0 +1,15 @@
+---
+id: need-with-or-without-ai
+kind: need
+status: proposed
+parent: "[[spark]]"
+serves: "[[spark]]"
+source: "scrum/VISION.md, 'A person and an AI together'"
+---
+I can do everything by myself, and it goes much better together with an AI.
+
+Read: the PO, 2026-12-13: "and even fully ai should be possible when one just watches, confirms, etc".
+
+---
+
+Guess of the AI: whether each single step must work without an AI. The page says that not every interface offers the same things.

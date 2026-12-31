@@ -33,9 +33,9 @@ from fakes import FakeOutsideWorld  # noqa: E402
 from test_flow import (FlowTest, LOGGED_AT, SEEN_SENTENCE, a_board_log, a_built_project,  # noqa: E402
                        a_built_project_with_a_sheet_from, a_deploy_project, lines_of, offer_of, says, show, statuses, with_needs)
 from test_run_request import BUTTON_LIGHT, ID, FakeStep  # noqa: E402
-from spark.core import zone_time  # noqa: E402
-from spark.core.cli import HelpText, run_cli  # noqa: E402
-from spark.core.outside import build_bare_outside_world  # noqa: E402
+from platform_base.core import zone_time  # noqa: E402
+from platform_base.core.cli import HelpText, run_cli  # noqa: E402
+from platform_base.core.outside import build_bare_outside_world  # noqa: E402
 from spark.flow import checks_reading, parts_reader, phase_readers, wired_board  # noqa: E402
 from spark.firmware.firmware_check import INPUTS  # noqa: E402
 from spark.records.check_record import CheckRecordStore  # noqa: E402
@@ -44,8 +44,9 @@ from spark.flow.flow_codes import (BOARD_ONLY_BUILD_EFFECT, WIRED_BUILD_MESSAGE,
                                    WIRED_SHEET_MESSAGE, WIRED_STEP_MESSAGE)
 from spark.flow.flow_page import page_words  # noqa: E402
 from spark.flow.run_request import RunRequest  # noqa: E402
-from spark.flow.show_flow import phases_of, read_flow  # noqa: E402
-from spark.flow.write_flow_page import write_page  # noqa: E402
+from spark.flow.show_flow import read_flow  # noqa: E402
+from spark.flow.flow_reading import phases_of  # noqa: E402
+from spark.flow.page_file import write_page  # noqa: E402
 
 #: The sheet's moment: noon UTC on 22 Nov 2026, 13:00 in Prague.
 SHEET_AT = datetime.datetime(2026, 11, 22, 12, 0, tzinfo=datetime.timezone.utc).timestamp()

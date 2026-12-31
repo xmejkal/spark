@@ -36,12 +36,6 @@
   "replace": ")"
  },
  {
-  "file": "scripts/spark/core/result.py",
-  "name": "an unchecked item loses its subject",
-  "find": "if finding.subject is not None or finding.severity",
-  "replace": "if finding.severity"
- },
- {
   "file": "scripts/spark/sourcing/record_home.py",
   "name": "a board write is looked up as a part record",
   "find": "\"board\" if board else \"part\"",
@@ -60,13 +54,13 @@
   "replace": "sorted(set(board_records.validate(record, path))"
  },
  {
-  "file": "scripts/spark/design/pin_assigner.py",
+  "file": "scripts/spark/design/pin_map_writer.py",
   "name": "a level of a fact is written without saying it is not verified",
   "find": "\"\" if held.get(\"verified\") is True else \"; not verified\")\n                  if isinstance(held, dict)",
   "replace": "\"\")\n                  if isinstance(held, dict)"
  },
  {
-  "file": "scripts/spark/design/pin_assigner.py",
+  "file": "scripts/spark/design/pin_map_writer.py",
   "name": "a level of a fact is written without its source",
   "find": "\"source: %s%s\" % (one_line(str(held.get(\"source\"))),",
   "replace": "\"source: %s%s\" % (\"\","
@@ -78,7 +72,7 @@
   "replace": "\"\\n  %s. %s\""
  },
  {
-  "file": "scripts/spark/build/build_board.py",
+  "file": "scripts/spark/flow/build_board.py",
   "name": "the top-level missing_facts key is never written",
   "find": "entry.get(\"missing_facts\", [])]) else {})}",
   "replace": "entry.get(\"missing_facts\", [])]) and False else {})}"

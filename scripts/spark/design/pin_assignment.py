@@ -8,15 +8,16 @@ is `loader` (the design) and `pin_assigner` (the pins, and why it spends the sca
 
 from pathlib import Path
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument, Operation
-from spark.core.outcomes import COULD_NOT_RUN
-from spark.core.replies import TextFileWriter
-from spark.core.renderers import JsonDocument, JsonEnvelope
-from spark.core.result import Finding, OperationResult
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument, Operation
+from platform_base.core.outcomes import COULD_NOT_RUN
+from platform_base.core.replies import TextFileWriter
+from platform_base.core.renderers import JsonDocument, JsonEnvelope
+from platform_base.core.result import Finding, OperationResult
 from spark.design import design_codes, loader
-from spark.design.pin_assigner import ImpossibleError, assign, pin_module_of_design, render
+from spark.design.pin_assigner import ImpossibleError, assign
+from spark.design.pin_map_writer import pin_module_of_design
 from spark.records import board_records
-from spark.records.paths_privacy import paths_privacy
+from spark.records import spark_store
 from spark.sourcing import part_facts
 
 # --- MVP ---
@@ -28,6 +29,24 @@ UNVERIFIED_HEADING, UNVERIFIED_LINE, WHY_LINE = "\n  still unverified about thes
 EMIT_HELP = ("also write the map as a module the firmware imports (P36), with ONBOARD_LED, ONBOARD_BUTTON and ONBOARD_BATTERY_SENSE "
              "for a part on one pin, ONBOARD_<PART>_<LABEL> per label (ONBOARD_BUTTON_S1), ONBOARD_<PART>_<FACT> per fact "
              "(ONBOARD_DISPLAY_WIDTH) and the _ON levels, when the board record names them; each part signal's line says who drives it, from the part's side, when its record says")
+
+
+def render(board, assignments, leftover):
+    lines = ["%s — %d signal(s) placed\n" % (board["name"], len(assignments))]
+    width = max((len(a["signal"]) for a in assignments), default=0)
+    for entry in assignments:
+        note = ("  [%s]" % ", ".join(entry["roles"])) if entry["roles"] else ""
+        lines.append("  %s  %-5s GPIO%-3d %s%s"
+                     % (entry["signal"].ljust(width), entry["pin"], entry["gpio"],
+                        entry["why"], note))
+
+    lines.append("\n  still free:")
+    if not leftover:
+        lines.append("    nothing — every assignable pin is spent")
+    for label, pin in sorted(leftover.items(), key=lambda item: item[1]["gpio"]):
+        can = ", ".join(sorted(pin["can"])) or "plain"
+        lines.append("    %-5s GPIO%-3d %s" % (label, pin["gpio"], can))
+    return "\n".join(lines)
 
 
 class PinMapDocument(JsonDocument):
@@ -54,6 +73,7 @@ class AssignPins(Operation):
     """
 
     name = "assign-pins"
+    serves = ("story-build-the-design",)
     summary = "Work out which pin each signal should go on, and say why."
     arguments = (Argument(("requirements",), "requirements", str, "the requirements file (a board and a list of parts)", required=True, path_token=0),
                  Argument(("--board",), "board", str, "board id (default: the requirements file's board, else boards.py --id's)"),
@@ -63,7 +83,7 @@ class AssignPins(Operation):
     effects = (READS, WRITES)
     json_renderer = PinMapDocument
     data_keys = ("tool", "board", "unverified", "assignments", "free")
-    privacy_for = staticmethod(lambda project: paths_privacy(board_records.project_here(project)))
+    privacy_for = staticmethod(lambda project: spark_store.privacy_for(board_records.project_here(project)))
 
     def effects_of(self, values):
         return self.effects if values.get("emit_pins") else (READS,)

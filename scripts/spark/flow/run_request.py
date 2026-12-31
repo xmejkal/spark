@@ -11,11 +11,11 @@ import re
 from collections import namedtuple
 from pathlib import Path
 
-from spark.build.build_board import BuildBoard
-from spark.core.cli import run_operation, values_of
-from spark.core.operation import COMMON_ARGUMENTS, READS, RUNS, WRITES, Operation
-from spark.core.outcomes import COULD_NOT_RUN, OK, BadArgumentError
-from spark.core.result import Finding, OperationResult
+from spark.flow.build_board import BuildBoard
+from platform_base.core.cli import run_operation, values_of
+from platform_base.core.operation import COMMON_ARGUMENTS, READS, RUNS, WRITES, Operation
+from platform_base.core.outcomes import COULD_NOT_RUN, OK, BadArgumentError
+from platform_base.core.result import Finding, OperationResult
 from spark.design.pick_parts import PickParts
 from spark.design.write_requirements import WriteRequirements
 from spark.flow import flow_codes, offer_steps, request_codes
@@ -23,7 +23,7 @@ from spark.flow.fingerprint import SHORT, fingerprint_of
 from spark.flow.no_model import NO_MODEL_CODES, stops_only_for_no_model
 from spark.flow.parts_reader import pick_need
 from spark.flow.phase_readers import MARKS
-from spark.flow.show_flow import phases_of, privacy_for
+from spark.flow.flow_reading import phases_of, privacy_for
 from spark.firmware.project_secrets import ProjectSecrets
 
 # --- MVP ---
@@ -161,6 +161,7 @@ class RunRequest(Operation):
     """
 
     name = "run-request"
+    serves = ("story-see-what-comes-next",)
     summary = ("Run the step the page asked for in .spark/page-request.json, a pick or several picks, the parts list or the "
                "build, only when spark can run it now and the project has not changed since the page was read (P829, P1067).")
     #: The one text of the request's shape and its refusals (P1067): `--help` prints it, and the docs link to it.

@@ -5,10 +5,10 @@ project's own tests one for the whole run. Both reach it through the `run` of an
 
 import os
 import subprocess
-import sys
 from collections import namedtuple
 
-from spark.core.outside import child_environment
+from platform_base.core.outside import child_environment
+from spark.records.child_python import child_python
 
 # --- MVP ---
 #: Value: what one child did. `timed_out` is True when it did not return in time, and then `returncode` is None and the
@@ -30,7 +30,7 @@ class IsolatedPython:
 
     def call(self, script, args, cwd, timeout_s):
         """The ChildRun of SCRIPT with ARGS inside the folder CWD, cut off after TIMEOUT_S seconds."""
-        command = [sys.executable, "-I", "-B", str(script)] + [str(argument) for argument in args]
+        command = child_python() + [str(script)] + [str(argument) for argument in args]
         try:
             done = self._run(command, cwd=str(cwd), capture_output=True, text=True, errors="replace",
                              stdin=subprocess.DEVNULL, timeout=timeout_s,

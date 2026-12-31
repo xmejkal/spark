@@ -360,14 +360,18 @@ class FileStorageTest(ScratchStoreCase):
             store.write_json("boards", "a0-b1", value)
         self.assertEqual(sha256_of(store.find_file("boards", "a0-b1")), sha256_of(other / "boards" / "a0-b1.json"))
 
-    def test_a_file_that_is_not_plain_is_no_key_and_a_link_to_a_record_is_read(self):
+    def test_a_file_that_is_not_plain_is_no_key_and_a_link_to_a_record_is_refused(self):
+        """Records swap: FileStorage reads by key through the platform's store, which follows no link, as its write already
+        refuses one: a link is no key, and a read of it says it is a link."""
         storage.FileStorage().put("boards", "a0-b1", {})
         (store.place("boards") / "Notes.json").write_text("{}")
         elsewhere = self.home.parent / "elsewhere.json"
         elsewhere.write_text(json.dumps({"mac": "c3"}))
         (store.place("boards") / "c3.json").symlink_to(elsewhere)
         made = storage.FileStorage()
-        self.assertEqual((made.keys("boards"), made.get("boards", "c3")), (["a0-b1", "c3"], {"mac": "c3"}))
+        with self.assertRaises(store.StoreError) as refused:
+            made.get("boards", "c3")
+        self.assertEqual((made.keys("boards"), refused.exception.code, "link" in str(refused.exception)), (["a0-b1"], "file_refused", True))
 
     def test_where_is_the_path_of_the_file(self):
         made = storage.FileStorage()
@@ -385,6 +389,165 @@ class FileStorageTest(ScratchStoreCase):
         runner.start()
         runner.join(5)
         self.assertEqual((runner.is_alive(), said), (False, [True]))
+
+
+class FileStorageOnThePlatformTest(ScratchStoreCase):
+    """The records swap, slice 1: FileStorage writes through the platform's MemoryStore (spark_store.PROJECT_LIST), by the
+    store key of the namespace, so the platform's refusals hold, and an unchanged value is not written."""
+
+    def test_a_put_through_a_linked_folder_names_the_link_and_writes_nothing(self):
+        elsewhere = self.home.parent / "elsewhere"
+        elsewhere.mkdir()
+        self.home.mkdir()
+        (self.home / "boards").symlink_to(elsewhere)
+        with self.assertRaises(store.StoreError) as refused:
+            storage.FileStorage().put("boards", "a0-b1", {"mac": "a0:b1"})
+        self.assertEqual((refused.exception.code, "link" in str(refused.exception), list(elsewhere.iterdir())), ("file_refused", True, []))
+
+    def test_file_storage_writes_with_write_json_whose_private_places_use_the_platform_s_write(self):
+        """Records slice 2: FileStorage writes through `store.write_json` again, and a private place's write there is the
+        platform's (`_kept().write`), as for every other private place."""
+        def calls_in(module, name):
+            source = Path(module.__file__).read_text(encoding="utf-8")
+            tree = next(node for node in ast.walk(ast.parse(source)) if isinstance(node, (ast.ClassDef, ast.FunctionDef)) and node.name == name)
+            return {ast.get_source_segment(source, node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)}
+        self.assertEqual(("store.write_json" in calls_in(storage, "FileStorage"), "_kept().write" in calls_in(store, "_write_kept"),
+                          "_write_kept" in calls_in(store, "write_json")), (True, True, True))
+
+    def test_the_launcher_and_a_mark_are_written_with_the_platform_s_write(self):
+        """The store swap's last private writers: `write_place` and `write_mark` write a private place through `_write_kept`,
+        so through the platform's MemoryStore, as `write_json` does."""
+        def calls_in(name):
+            source = Path(store.__file__).read_text(encoding="utf-8")
+            tree = next(node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.FunctionDef) and node.name == name)
+            return {ast.get_source_segment(source, node.func) for node in ast.walk(tree) if isinstance(node, ast.Call)}
+        self.assertEqual(("_write_kept" in calls_in("write_place"), "_write_kept" in calls_in("write_mark")), (True, True))
+
+    def test_a_mark_is_private_and_an_unchanged_launcher_is_not_written_again(self):
+        path = store.write_mark("grants", "direct_flashing_disallowed", "")
+        self.assertEqual((path, path.stat().st_mode & 0o777, path.read_bytes()),
+                         (self.home / "grants" / "direct_flashing_disallowed", 0o600, b""))
+        self.assertEqual((store.write_place("launcher", "#!x\n"), store.write_place("launcher", "#!x\n")), (True, False))
+        self.assertEqual((store.place("launcher").stat().st_mode & 0o777, store.place("launcher").read_text()), (0o600, "#!x\n"))
+
+    def test_a_link_in_a_mark_s_place_is_refused_and_nothing_is_written(self):
+        elsewhere = self.home.parent / "elsewhere"
+        elsewhere.write_text("theirs")
+        (self.home / "grants").mkdir(parents=True)
+        (self.home / "grants" / "direct_flashing_disallowed").symlink_to(elsewhere)
+        with self.assertRaises(store.StoreError) as refused:
+            store.write_mark("grants", "direct_flashing_disallowed", "")
+        self.assertEqual((refused.exception.code, "link" in str(refused.exception), elsewhere.read_text()), ("file_refused", True, "theirs"))
+
+    def test_a_fifo_in_a_record_s_place_is_refused_on_put_and_never_read(self):
+        path = store.find_file("boards", "a0-b1")
+        path.parent.mkdir(parents=True)
+        os.mkfifo(path)
+        said = []
+
+        def put():
+            try:
+                storage.FileStorage().put("boards", "a0-b1", {})
+            except store.StoreError as refused:
+                said.append(refused.code)
+        runner = threading.Thread(target=put, daemon=True)
+        runner.start()
+        runner.join(5)
+        if runner.is_alive():  # let a waiting read go, so the thread ends
+            os.close(os.open(path, os.O_WRONLY | os.O_NONBLOCK))
+            runner.join(5)
+        self.assertEqual(said, ["file_refused"])
+
+    def test_an_unchanged_put_makes_a_loose_file_and_folder_private_again(self):
+        storage.FileStorage().put("boards", "a0-b1", {})
+        path = store.find_file("boards", "a0-b1")
+        path.chmod(0o644)
+        path.parent.chmod(0o755)
+        said = storage.FileStorage().put("boards", "a0-b1", {})
+        self.assertEqual((said, path.stat().st_mode & 0o777, path.parent.stat().st_mode & 0o777), (False, 0o600, 0o700))
+
+    def test_a_put_to_a_record_that_is_a_link_says_it_is_a_link(self):
+        elsewhere = self.home.parent / "elsewhere.json"
+        elsewhere.write_text("{}")
+        path = store.find_file("boards", "c3")
+        path.parent.mkdir(parents=True)
+        path.symlink_to(elsewhere)
+        with self.assertRaises(store.StoreError) as refused:
+            storage.FileStorage().put("boards", "c3", {"mac": "c3"})
+        self.assertEqual((refused.exception.code, "link" in str(refused.exception), elsewhere.read_text()), ("file_refused", True, "{}"))
+
+    def test_a_read_through_a_linked_folder_names_the_link(self):
+        elsewhere = self.home.parent / "elsewhere"
+        elsewhere.mkdir()
+        (elsewhere / "c3.json").write_text("{}")
+        self.home.mkdir()
+        (self.home / "boards").symlink_to(elsewhere)
+        made = storage.FileStorage()
+        with self.assertRaises(store.StoreError) as refused:
+            made.get("boards", "c3")
+        self.assertEqual((made.keys("boards"), refused.exception.code, str(self.home / "boards") in str(refused.exception)),
+                         ([], "file_refused", True))
+
+    def test_an_unchanged_put_leaves_the_file_as_it_is(self):
+        storage.FileStorage().put("boards", "a0-b1", {"mac": "a0:b1"})
+        before = os.stat(store.find_file("boards", "a0-b1"))
+        said = storage.FileStorage().put("boards", "a0-b1", {"mac": "a0:b1"})
+        after = os.stat(store.find_file("boards", "a0-b1"))
+        self.assertEqual((said, after.st_ino, after.st_mtime_ns), (False, before.st_ino, before.st_mtime_ns))
+
+
+class WriteJsonOnThePlatformTest(ScratchStoreCase):
+    """Records slice 2: `store.write_json` keeps every private place through the platform's MemoryStore, as FileStorage does
+    since slice 1: a link is named, a FIFO is refused and never read, and a public place stays spark's own file."""
+
+    def test_a_private_record_that_is_a_link_says_it_is_a_link_and_the_far_file_stays(self):
+        elsewhere = self.home.parent / "elsewhere.json"
+        elsewhere.write_text("{}")
+        path = store.find_file("drawer", "esp32")
+        path.parent.mkdir(parents=True)
+        path.symlink_to(elsewhere)
+        with self.assertRaises(store.StoreError) as refused:
+            store.write_json("drawer", "esp32", {"count": 1})
+        self.assertEqual((refused.exception.code, elsewhere.read_text()), ("file_refused", "{}"))
+
+    def test_a_private_place_through_a_linked_folder_names_the_link(self):
+        elsewhere = self.home.parent / "elsewhere"
+        elsewhere.mkdir()
+        self.home.mkdir()
+        (self.home / "grants").symlink_to(elsewhere)
+        with self.assertRaises(store.StoreError) as refused:
+            store.write_json("grants", "a0-b1", {})
+        self.assertEqual((refused.exception.code, str(self.home / "grants") in str(refused.exception), list(elsewhere.iterdir())),
+                         ("file_refused", True, []))
+
+    def test_a_fifo_in_a_private_record_s_place_is_refused_and_never_read(self):
+        path = store.find_file("known-boards", "p1")
+        path.parent.mkdir(parents=True)
+        os.mkfifo(path)
+        said = []
+
+        def write():
+            try:
+                store.write_json("known-boards", "p1", {})
+            except store.StoreError as refused:
+                said.append(refused.code)
+        runner = threading.Thread(target=write, daemon=True)
+        runner.start()
+        runner.join(5)
+        if runner.is_alive():
+            os.close(os.open(path, os.O_WRONLY | os.O_NONBLOCK))
+            runner.join(5)
+        self.assertEqual(said, ["file_refused"])
+
+    def test_a_public_place_is_still_written_for_everyone_to_read(self):
+        store.write_json("catalog", "esp32", {})
+        self.assertEqual(store.find_file("catalog", "esp32").stat().st_mode & 0o777, 0o666 & ~self.umask())
+
+    @staticmethod
+    def umask():
+        mask = os.umask(0)
+        os.umask(mask)
+        return mask
 
 
 class TheNamespacesTest(unittest.TestCase):

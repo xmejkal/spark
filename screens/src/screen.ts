@@ -2,17 +2,18 @@
 // step 1, and the pick of a part (picker.ts). Every step's words and every part's words are the scene's; a shell writes
 // none of its own. A shell holds the ids sheet (with its data-pick-label), words, step, readout (with its data-label),
 // back and next, and the faces control (the top row's #faces with its three buttons).
-import type { Preview } from "./envelope";
+import type { Preview } from "./move_envelope";
 import { wireFaces } from "./faces";
 import { type DragHost, type DragShell, wireDrag } from "./drag_view";
 import { wireTellCopy } from "./tell_copy";
 import { step3dAt } from "./board_3d";
 import { type ModelLoad, modelOf } from "./model_3d";
-import { firstStep, joinsAt, lastStep, marksShown, openingStep, UNKEPT_LABEL, stepFrom, stepLine, veilAt, walkWords, navAt } from "./player";
+import { firstStep, isShown, joinsAt, lastStep, marksShown, openingStep, UNKEPT_LABEL, stepFrom, stepLine, veilAt, walkWords, navAt } from "./player";
 import type { Scene } from "./scene";
-import { type ContextSink, pickLine, tellPick, writeReadout } from "./context_sink";
+import { type ContextSink } from "./context_sink";
+import { writeReadout } from "./pick_line";
 import type { OperationRunner } from "./operation_runner";
-import { inRadiogroup, wirePicker } from "./picker";
+import { inRadiogroup, type Part, pickLine, tellPick, wirePicker } from "./picker";
 import { type Target3d, wirePick3d } from "./pick_3d";
 import { type ChangeFocus, escapeLooks, wireChangeList } from "./change_list";
 import { drawMarks } from "./preview_marks";
@@ -20,6 +21,7 @@ import { drawVeil } from "./step_veil";
 import { cannot3d, leave3d, type Switch3d, wireSwitch3d } from "./switch_3d";
 import { type Renderer3d, ThreeBoardRenderer } from "./viewer_3d";
 import { mount, show } from "./viewer";
+import { wireNames } from "./part_names";
 import { type FocusParts, wireFocus } from "./view_focus";
 import { WordsBox } from "./words_box";
 
@@ -191,8 +193,14 @@ export const atRest = (pick: string, hint: string, enter: string, onLast: boolea
   !onLast || in3d ? pick : pick === "" ? hint : enter === "" ? pick : `${pick}${/[.!?]$/.test(pick) ? "" : "."} ${enter}`; // P1651: the part's words end without a stop
 
 // The enter hint of a pick's line: none for a part that only moves with another (its words say why, and Enter would do nothing; P1646).
-export const enterFor = (scene: Scene, picked: string | null, enter: string): string =>
-  (scene.parts ?? []).some((p) => p.id === picked && p.moves_with !== undefined) ? "" : enter;
+export const enterFor = (scene: Scene, picked: string | null, enter: string): string => (movesWith(scene, picked) ? "" : enter);
+
+// Whether a part only moves with another one.
+export const movesWith = (scene: Scene, id: string | null): boolean => (scene.parts ?? []).some((p) => p.id === id && p.moves_with !== undefined);
+
+// The scene's parts as the picker reads them at step n: one that the step does not show yet cannot be picked.
+export const partsAt = (scene: Scene, n: number): Part[] =>
+  (scene.parts ?? []).map((p) => ({ id: p.id, words: p.words, hidden: !isShown(scene, n, p.id) }));
 
 // Draw `scene` in the shell and open on its first step, or, with the `preview` of a move (P1504, a scene fact, never a host's), on its last: the
 // finished board, with the marks and the strip of Python's words over it, on that step only (Back walks: the earlier steps show no marks, but an unkept move keeps its strip and its Preview line).
@@ -262,10 +270,10 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
     write: (text) => (doc.defaultView as Window).navigator.clipboard.writeText(text),
     select: () => (doc.defaultView as Window).getSelection()?.selectAllChildren(readout),
   });
-  const picker = wirePicker(mounted, scene, {
-    step: () => n,
+  const picker = wirePicker(mounted.svg, () => partsAt(scene, n), {
     label: byId(doc, "sheet").dataset.pickLabel,
     held: () => dragHeld(),
+    dots: (id) => movesWith(scene, id), // its pin dot has no grab, so its hover says why (P1646)
     hovered: (words) => {
       if (!dragSays) writeReadout(readout, words === null ? shownLine() : line, words); // a drag's words (or its hint) are not a hover's to clear
     },
@@ -322,6 +330,8 @@ export function open(scene: Scene, doc: Document, host: Host = {}, preview: Prev
   const focusParts = partsFocus(doc);
   const focus = focusParts ? wireFocus(focusParts, storageOf(doc), () => paint()) : null;
   wholeBoard = () => focus?.whole() ?? false;
+  const names = doc.getElementById("names") as HTMLButtonElement | null;
+  if (names) wireNames(names, mounted.svg, storageOf(doc), () => paint());
   function paint(): void {
     const spotlight = veilAt(scene, n, preview !== null, last);
     drawVeil(mounted, scene.holes, spotlight, n, words.dataset.unsafe ?? "", !wholeBoard()); // P1549: the veil; a preview's marks show on the last step, which has none
@@ -390,9 +400,9 @@ export function refuse(doc: Document, text: string): void {
     switch3d.control.hidden = true;
     switch3d.reason.hidden = true;
   }
-  for (const id of ["focus", "reasonFocus"]) {
+  for (const id of ["focus", "reasonFocus", "names"]) {
     const part = doc.getElementById(id);
-    if (part) part.hidden = true; // P1949: the step view has no picture to act on
+    if (part) part.hidden = true; // P1949: the step view has no picture to act on, and no part to name
   }
   // P1621: the old walk stops, so Back, Next and the arrows draw no step's words over the refusal; a new answer's open() wires them again.
   // The pick and the keyboard drag stay (drag_view.ts, picker.ts own their keys). The focus leaves a Next that is disabled for the words.

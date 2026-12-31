@@ -9,9 +9,9 @@ import hashlib
 import json
 from pathlib import Path
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
-from spark.core.outcomes import step
-from spark.core.replies import REPLIES_PLACEHOLDER
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
+from platform_base.core.outcomes import step
+from platform_base.core.replies import REPLIES_PLACEHOLDER
 from spark.records import store
 from spark.records.answer_operation import ANSWER_ARGUMENTS, AnswerOperation
 from spark.records.record_kind import Answer
@@ -72,6 +72,7 @@ class WriteRequirements(AnswerOperation):
     what the picks leave off the board, owe, or shelve; a refusal writes nothing (`needs.match`'s problems)."""
 
     name = "requirements"
+    serves = ("story-keep-my-picks-on-the-page",)
     summary_on_page = ("spark writes requirements.json from the parts you picked, with the board. Press Preview to see what it would "
                        "write. Nothing is written until you press Keep.")
     data_keys = ('path', 'requirements', 'shelved', 'unplaced', 'kept', 'board_was', 'placeholder_outline', 'no_simulation_stance', 'unserved', 'no_supply',

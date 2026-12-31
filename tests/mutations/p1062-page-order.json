@@ -90,12 +90,6 @@
   "replace": "flow_codes.FRESH_NONE if page.written else flow_codes.FRESH_NONE"
  },
  {
-  "file": "scripts/spark/core/zone_time.py",
-  "name": "P1062: a day said in words takes the next month (test_flow.TheDeployedLineTest)",
-  "find": "MONTHS[moment.month - 1], moment.year, moment.hour",
-  "replace": "MONTHS[moment.month % 12], moment.year, moment.hour"
- },
- {
   "file": "scripts/spark/flow/page_script.js",
   "name": "P1062: the last request's line drops its time (page_script.test.js, test 11)",
   "find": "    return date.getDate() + \" \" + months[date.getMonth()] + \" \" + date.getFullYear() + \", \" + clock(moment);",

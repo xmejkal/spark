@@ -4,8 +4,8 @@
 bench result back (`--fact-set`). It writes nothing.
 """
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
-from spark.core.outcomes import add_env, step
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
+from platform_base.core.outcomes import add_env, step
 from spark.records import store
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.records.fact_needs import FactNeeds
@@ -30,6 +30,7 @@ class ListUnverified(PartOperation):
     assumption, and the `--fact-set` step that writes a result back; a part nobody has is a problem on the ids given."""
 
     name = "unverified"
+    serves = ("story-research-a-missing-part",)
     data_keys = ('parts',)
     arguments = (Argument(("--unverified",), "part_ids", str, "what nobody has checked about these parts, one assumption a fact",
                           nargs="+", metavar="PART"),

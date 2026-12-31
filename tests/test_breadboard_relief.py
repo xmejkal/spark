@@ -1,7 +1,7 @@
 """
 The breadboard's relief facts (P2037 #2894, PR 7a-1): the half board's record holds the sizes of its channel, its holes and its
 corners, each as cited, scaled or a guess; `relief_problems` is the one rule that refuses a record whose relief cannot be, and
-`BreadboardRelief` (scripts/spark/breadboard/breadboard_relief.py) reads them.
+`BreadboardRelief` (scripts/spark/sourcing/breadboard_relief.py) reads them.
 
     python3 -m unittest tests.test_breadboard_relief
 """
@@ -21,9 +21,9 @@ import suite_temp  # noqa: E402,F401
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.breadboard import breadboard_relief, planned_layout  # noqa: E402
-from spark.core.errors import SparkError  # noqa: E402
-from spark.sourcing import part_records  # noqa: E402
+from platform_base.core.errors import SparkError  # noqa: E402
+from spark.breadboard import planned_layout  # noqa: E402
+from spark.sourcing import breadboard_relief, part_records  # noqa: E402
 
 RECORD = ROOT / "parts" / "pololu-4000.json"
 DRAWING = "https://www.pololu.com/file/0J1701/pololu-400pt-breadboard-dimensions.pdf"

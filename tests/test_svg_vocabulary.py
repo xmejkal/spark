@@ -2,6 +2,7 @@
 The viewer draws only spark's own SVG vocabulary (P1575, `screens/src/svg_vocabulary.ts`). This test draws every golden breadboard project
 that builds, and reads the scene fixtures of the viewer's tests, and fails when a renderer writes an element or an attribute that the list
 does not hold: a renderer change that adds one is a loud failure here and a decision, never a picture the viewer silently refuses.
+A new `data-` key passes, because the list takes every plain `data-` name: it carries a fact and draws nothing.
 """
 
 import json
@@ -21,7 +22,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "servers" / "mcp"))
 sys.path.insert(0, str(ROOT / "servers" / "mcp" / "spark_mcp"))
 
-import calls  # noqa: E402
+import spark_calls as calls  # noqa: E402
 
 VOCABULARY = (ROOT / "screens" / "src" / "svg_vocabulary.ts").read_text(encoding="utf-8")
 SVG = "http://www.w3.org/2000/svg"
@@ -31,6 +32,11 @@ def listed(name):
     """The quoted words of `export const NAME ... = [ ... ];` in svg_vocabulary.ts."""
     body = re.search(r"export const %s\b[^=]*=\s*\[(.*?)\];" % name, VOCABULARY, re.S).group(1)
     return set(re.findall(r'"([^"]+)"', body))
+
+
+def own_key(name):
+    """Whether svg_vocabulary.ts lets `name` as an app's own `data-` key (its DATA)."""
+    return re.fullmatch(re.search(r"export const DATA = /\^(.*?)\$/;", VOCABULARY).group(1), name) is not None
 
 
 def pictures():
@@ -55,7 +61,8 @@ def pictures():
 class SvgVocabularyTest(unittest.TestCase):
     def test_the_lists_are_read_from_the_file(self):
         self.assertIn("g", listed("ELEMENTS"))
-        self.assertIn("data-part", listed("ATTRIBUTES"))
+        self.assertIn("viewbox", listed("ATTRIBUTES"))
+        self.assertTrue(own_key("data-part"))
 
     def test_the_move_preview_s_arrow_draws_in_by_its_path_length(self):
         """P1697: the arrow's two lines have `pathLength="1"`, so a dash of 1 draws them in; the list holds its lowercase name, and no style or animate element."""
@@ -73,7 +80,7 @@ class SvgVocabularyTest(unittest.TestCase):
                 self.assertIn(local, elements, "%s draws <%s>, which svg_vocabulary.ts does not list" % (name, local))
                 for attribute in element.attrib:
                     key = attribute.rsplit("}", 1)[-1].lower()
-                    self.assertIn(key, attributes, "%s draws %s on <%s>, which svg_vocabulary.ts does not list" % (name, attribute, local))
+                    self.assertTrue(key in attributes or own_key(key), "%s draws %s on <%s>, which svg_vocabulary.ts does not list" % (name, attribute, local))
 
 
 if __name__ == "__main__":

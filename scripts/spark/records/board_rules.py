@@ -11,7 +11,7 @@ modules read too (`PIN_ROLES`, `ADC2_UNUSABLE_WITH_WIFI`, `adc2_unread_gpio`, `P
 import math
 import re
 
-from spark.core import outcomes
+from platform_base.core import outcomes
 from spark.records import board_pads
 from spark.records import chip_table
 from spark.records import kept_document

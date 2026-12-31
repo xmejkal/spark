@@ -19,7 +19,7 @@ from spark.breadboard.breadboard_kind import BreadboardSurfaceKind  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
 from spark.layout.surface_kind import SurfaceRef  # noqa: E402
 from spark.layout import layout_codes as words  # noqa: E402
-from spark.core.outcomes import PREVIEW_REST_STAYS  # noqa: E402  (P1769: moved from layout_codes)
+from platform_base.core.outcomes import PREVIEW_REST_STAYS  # noqa: E402  (P1769: moved from layout_codes)
 from spark.layout.label_placer import Box, Label, polyline_boxes  # noqa: E402
 from spark.layout.edit_layout import EditLayout, also_moved  # noqa: E402
 from spark.layout.surface_kind import SurfaceKind  # noqa: E402
@@ -76,7 +76,7 @@ class TheBoxTest(unittest.TestCase):
     def test_the_preview_names_the_surface_s_own_pitch_once_and_its_joins_name_their_kind(self):
         """P1642: the breadboard's pitch is its 9.6, from the surface and not from the holes' gaps; a join says `jumper` and holds no pitch of its own."""
         project = copied("button-light-xiao")
-        _, envelope = run_cli(["edit", "--project", str(project), "--dry-run", "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "20b.f"])
+        _, envelope = run_cli(["edit", "--project", str(project), "--dry-run", "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "20t.e"])
         preview = envelope["data"]["preview"]
         self.assertEqual(preview["pitch"], 9.6)
         self.assertEqual({(join["kind"], "pitch" in join) for join in preview["joins"]}, {("jumper", False)})
@@ -84,7 +84,7 @@ class TheBoxTest(unittest.TestCase):
     def test_a_breadboard_jumper_carries_the_hex_of_its_wire_and_a_part_its_arrow(self):
         """P1697: the color is the picture's own, so the App draws the wire again in it and reads nothing back."""
         project = copied("button-light-xiao")
-        _, envelope = run_cli(["edit", "--project", str(project), "--dry-run", "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "30b.f"])
+        _, envelope = run_cli(["edit", "--project", str(project), "--dry-run", "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "25t.e"])
         preview = envelope["data"]["preview"]
         self.assertTrue(preview["joins"] and all(re.fullmatch(r"#[0-9a-fA-F]{6}", join["color"]) and join["color"].lower() in envelope["data"]["scene"]["svg"].lower()
                                                  for join in preview["joins"]), preview["joins"])
@@ -92,7 +92,7 @@ class TheBoxTest(unittest.TestCase):
 
     def test_a_one_row_part_on_the_golden_scene_has_a_box_as_tall_as_a_hole_row(self):
         project = copied("button-light-xiao")
-        _, envelope = run_cli(["edit", "--project", str(project), "--dry-run", "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "20b.f"])
+        _, envelope = run_cli(["edit", "--project", str(project), "--dry-run", "--svg", "--part", "LedRed5mm", "--pin", "A", "--hole", "20t.e"])
         sizes = {one["id"]: one["after_box"] for one in envelope["data"]["preview"]["parts"]}
         self.assertTrue(sizes and all(box[3] >= 9.6 for box in sizes.values()), sizes)
 
@@ -680,9 +680,9 @@ class TheTagTest(unittest.TestCase):
         made = kind.json_scene.made(kind.plan(project, kind.read(project, BREADBOARD_REF)).layout)
         return envelope["data"]["preview"], [part.body for part in made.parts], list(made.marks.obstacles(()).marks) + list(made.marks.sign_boxes())
 
-    def test_a_tag_with_no_clear_place_lies_over_no_part_body_on_a_xiao_board_with_the_led_at_20b_f(self):
+    def test_a_tag_with_no_clear_place_lies_over_no_part_body_on_a_xiao_board_with_the_led_at_20t_e(self):
         """P1668: R1's "moved to fit" lay over two bodies (the first try, kept silently) when no place was clear."""
-        preview, bodies, marks = self.breadboard_move("button-light-xiao", "20b.f")
+        preview, bodies, marks = self.breadboard_move("button-light-xiao", "20t.e")
         self.assertEqual(self.overlaps(preview, bodies), [])
         self.assertEqual(self.overlaps(preview, marks), [])
 

@@ -1,9 +1,12 @@
 // The App side of MCP Apps (protocol 2026-01-26) by hand: JSON-RPC 2.0 over window.parent.postMessage. It does what
-// the viewer needs and no more: ui/initialize, ui/notifications/initialized, the tool-result and the tool-input the host sends, the size
+// a screen needs and no more: ui/initialize, ui/notifications/initialized, the tool-result and the tool-input the host sends, the size
 // of the document (ui/notifications/size-changed), the teardown and the host's ping. It tells Claude two things, each
-// only when the person acts (P1483): the pick, by ui/update-model-context, and "Tell Claude", by ui/message. Claude reads the
+// only when the person acts (P1483): the context, by ui/update-model-context, and "Tell Claude", by ui/message. A link and a file go
+// through the host too (ui/open-link, ui/download-file), as the frame's sandbox blocks both. Claude reads the
 // text of the tool's answer as before. It keeps the host's capabilities (hostCan) and makes one more call, tools/call
 // (callTool, P1575), only when the host announced serverTools; the OperationRunner of operation_runner.ts is its one user.
+// A card may also ask for more room (ui/request-display-mode), draw what the model is still typing (tool-input-partial), end its own
+// work at a teardown, and give the chat's model tools that run in the card (provideTools: the host sends tools/list and tools/call).
 
 export const PROTOCOL = "2026-01-26";
 
@@ -11,6 +14,8 @@ export interface ToolResult {
   content?: Array<{ type: string; text?: string }>;
   structuredContent?: Record<string, unknown>;
   isError?: boolean;
+  // for the card alone: the chat does not give it to its model
+  _meta?: Record<string, unknown>;
 }
 
 // What the bridge needs of a window: tests pass a fake.
@@ -22,7 +27,7 @@ export interface Win {
 interface Pending {
   resolve(value: unknown): void;
   reject(error: Error): void;
-  timer: ReturnType<typeof setTimeout>;
+  timer: ReturnType<typeof setTimeout> | undefined; // none for a request that waits on the person
 }
 
 // What reportSize needs of the document (its root element holds the body's margins), and of a ResizeObserver: tests pass fakes.
@@ -33,7 +38,27 @@ export interface SizedDocument {
 type ObserverCtor = new (callback: () => void) => { observe(target: Element): void };
 
 // The answer of one callTool: the tool's own result, or the host's refusal of this call (its words are for the log, never the person's).
-export type ToolCall = { answered: true; result: ToolResult } | { answered: false; refusal: string };
+// `says`: the refusal in words for the person, when there are some. `why`, when the page knows it: nobody answered, or the server no longer lets this page in.
+export type NoReply = "no answer" | "signed out";
+class Unheard extends Error {} // the host said nothing in time: what was asked may have run
+export type ToolCall = { answered: true; result: ToolResult } | { answered: false; refusal: string; says?: string; why?: NoReply };
+
+// What an app takes from its host: the tool call that opened it, and its result.
+export interface AppBridge {
+  onToolResult(handler: (result: ToolResult) => void): void;
+  onToolInput(handler: (args: Record<string, unknown>) => void): void;
+}
+
+// A tool that runs inside the card, which the chat's model may call while the card is open. `run` answers in words.
+export interface AppTool {
+  name: string;
+  title?: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  annotations?: Record<string, unknown>;
+  run(args: Record<string, unknown>): string | Promise<string>;
+}
+export interface Picture { type: string; base64: string }
 
 type Handler = (params: ToolResult) => void;
 type InputHandler = (args: Record<string, unknown>) => void;
@@ -43,19 +68,30 @@ const argumentsOf = (params: unknown): Record<string, unknown> => {
   return typeof found === "object" && found !== null && !Array.isArray(found) ? (found as Record<string, unknown>) : {};
 };
 
+const objectOr = (v: unknown): Record<string, unknown> => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
+
 export class McpAppBridge {
   private nextId = 1;
   private connected = false;
-  private hostCapabilities: Record<string, unknown> = {};
+  hostCapabilities: Record<string, unknown> = {}; // what the host announced at connect
+  hostContext: Record<string, unknown> = {}; // the host's newest context: each change is laid over the last
+  hostInfo: Record<string, unknown> = {}; // the host's name and version
+  displayModes: readonly string[] = []; // the modes that this card can be drawn in; set before connect
+  private tools: readonly AppTool[] = [];
   private pending = new Map<number, Pending>();
   private handler: Handler = () => {};
   private inputHandler: InputHandler = () => {};
+  private partialHandler: InputHandler = () => {};
+  private cancelledHandler: (reason: string) => void = () => {};
+  private teardownHandler: () => void = () => {};
+  private contextHandler: (context: unknown) => void = () => {};
   onError: (error: Error) => void = () => {};
 
   constructor(
     private win: Win,
     private appInfo = { name: "spark-viewer", version: "0.1.0" },
     private timeoutMs = 30000,
+    private callMs = Math.max(timeoutMs, 300000), // a tool's own call: the chat can ask the person first, and a search takes a while
   ) {
     win.addEventListener("message", (event) => this.receive(event));
   }
@@ -71,15 +107,43 @@ export class McpAppBridge {
     this.inputHandler = handler;
   }
 
+  // The arguments that the model is still typing (ui/notifications/tool-input-partial): each message holds all that came so far.
+  onToolInputPartial(handler: InputHandler): void {
+    this.partialHandler = handler;
+  }
+
+  // The call was stopped before its result (ui/notifications/tool-cancelled), so no result comes.
+  onToolCancelled(handler: (reason: string) => void): void {
+    this.cancelledHandler = handler;
+  }
+
+  // The host is about to remove the card (ui/resource-teardown): stop a camera, a microphone or a timer here.
+  onTeardown(handler: () => void): void {
+    this.teardownHandler = handler;
+  }
+
+  // The card's own tools for the chat's model. Call it before connect: the host reads the capability there.
+  provideTools(tools: readonly AppTool[]): void {
+    this.tools = tools;
+  }
+
+  // The host's theme, style variables and safe area (hostContext): once at connect, then each change.
+  onHostContext(handler: (context: unknown) => void): void {
+    this.contextHandler = handler;
+  }
+
   async connect(): Promise<unknown> {
     const result = await this.request("ui/initialize", {
       appInfo: this.appInfo,
-      appCapabilities: {},
+      appCapabilities: { ...(this.displayModes.length ? { availableDisplayModes: this.displayModes } : {}), ...(this.tools.length ? { tools: {} } : {}) },
       protocolVersion: PROTOCOL,
     });
-    const announced = (result as { hostCapabilities?: unknown } | null)?.hostCapabilities;
-    this.hostCapabilities = typeof announced === "object" && announced !== null && !Array.isArray(announced) ? (announced as Record<string, unknown>) : {};
+    const said = objectOr(result);
+    this.hostCapabilities = objectOr(said.hostCapabilities);
+    this.hostInfo = objectOr(said.hostInfo);
+    this.hostContext = objectOr(said.hostContext);
     this.connected = true;
+    this.contextHandler(said.hostContext);
     this.send({ jsonrpc: "2.0", method: "ui/notifications/initialized" });
     return result;
   }
@@ -90,9 +154,36 @@ export class McpAppBridge {
     return this.ask("ui/message", { role: "user", content: [{ type: "text", text }] });
   }
 
-  // The pick, as the model's context (ui/update-model-context): each call replaces the last, and an empty text clears it.
-  updateContext(text: string): Promise<boolean> {
-    return this.ask("ui/update-model-context", { content: text === "" ? [] : [{ type: "text", text }] });
+  // The model's context (ui/update-model-context): each call replaces the last, and an empty text clears it. False with a picture
+  // where the host announced none: the card then says so, and nothing is sent.
+  updateContext(text: string, picture?: Picture): Promise<boolean> {
+    if (picture && !objectOr(this.hostCapabilities.updateModelContext).image) return Promise.resolve(false);
+    const image = picture ? [{ type: "image", data: picture.base64, mimeType: picture.type }] : [];
+    return this.ask("ui/update-model-context", { content: [...(text === "" ? [] : [{ type: "text", text }]), ...image] });
+  }
+
+  // Ask for another size (ui/request-display-mode), from a press. The mode that the host set, which can be another one than asked;
+  // null when the host does not offer this mode, or refused.
+  async requestDisplayMode(mode: string): Promise<string | null> {
+    const offered = this.hostContext.availableDisplayModes;
+    if (!this.connected || !Array.isArray(offered) || !offered.includes(mode)) return null;
+    const sent = await this.safe("ui/request-display-mode", { mode });
+    const set = sent.ok ? objectOr(sent.result).mode : null;
+    return typeof set === "string" ? set : null;
+  }
+
+  // Open a link in the person's browser (ui/open-link): a card's frame has no popups, so a plain link does nothing there. False when the
+  // host announced no openLinks, or refused.
+  openLink(url: string): Promise<boolean> {
+    return this.hostCan("openLinks") ? this.ask("ui/open-link", { url }, null) : Promise.resolve(false); // the host may ask first: no limit
+  }
+
+  // Save a file (ui/download-file, the spec's draft after 2026-01-26): a card's frame has no downloads, so a link's download does
+  // nothing there, and says nothing. False when the host announced no downloadFile, or refused.
+  downloadFile(file: { name: string; type: string; base64: string }): Promise<boolean> {
+    if (!this.hostCan("downloadFile") || typeof file.name !== "string") return Promise.resolve(false);
+    const resource = { uri: "file:///" + encodeURIComponent(file.name), mimeType: file.type, blob: file.base64 }; // the name stays one path segment
+    return this.ask("ui/download-file", { contents: [{ type: "resource", resource }] }, null); // the host asks the person first: no limit
   }
 
   // Whether the host announced a capability at ui/initialize (an object under its name). False before connect.
@@ -107,18 +198,23 @@ export class McpAppBridge {
   async callTool(name: string, args: Record<string, unknown>): Promise<ToolCall> {
     if (!this.connected) return { answered: false, refusal: "not connected" };
     if (!this.hostCan("serverTools")) return { answered: false, refusal: "the host announced no serverTools" };
-    const sent = await this.safe("tools/call", { name, arguments: args });
-    return sent.ok ? { answered: true, result: (sent.result ?? {}) as ToolResult } : { answered: false, refusal: sent.error.message };
+    const sent = await this.safe("tools/call", { name, arguments: args }, this.callMs);
+    if (sent.ok) return { answered: true, result: (sent.result ?? {}) as ToolResult };
+    return { answered: false, refusal: sent.error.message, ...(sent.error instanceof Unheard && { why: "no answer" as const }) };
   }
 
-  private async ask(method: string, params: unknown): Promise<boolean> {
-    return this.connected && (await this.safe(method, params)).ok;
+  // A host that turns a message down may answer with isError and no error.
+  // `timeoutMs` null: no limit, for a request that waits on the person's answer in a host dialog.
+  private async ask(method: string, params: unknown, timeoutMs: number | null = this.timeoutMs): Promise<boolean> {
+    if (!this.connected) return false;
+    const sent = await this.safe(method, params, timeoutMs);
+    return sent.ok && (sent.result as { isError?: unknown } | null)?.isError !== true;
   }
 
   // The one request that never throws: its error goes to onError and comes back as a value.
-  private async safe(method: string, params: unknown): Promise<{ ok: true; result: unknown } | { ok: false; error: Error }> {
+  private async safe(method: string, params: unknown, timeoutMs: number | null = this.timeoutMs): Promise<{ ok: true; result: unknown } | { ok: false; error: Error }> {
     try {
-      return { ok: true, result: await this.request(method, params) };
+      return { ok: true, result: await this.request(method, params, timeoutMs) };
     } catch (e) {
       const error = e instanceof Error ? e : new Error(String(e));
       this.onError(error);
@@ -126,13 +222,13 @@ export class McpAppBridge {
     }
   }
 
-  private request(method: string, params: unknown): Promise<unknown> {
+  private request(method: string, params: unknown, timeoutMs: number | null = this.timeoutMs): Promise<unknown> {
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => {
+      const timer = timeoutMs === null ? undefined : setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error(method + ": no answer in " + this.timeoutMs + " ms"));
-      }, this.timeoutMs);
+        reject(new Unheard(method + ": no answer in " + timeoutMs + " ms"));
+      }, timeoutMs);
       this.pending.set(id, { resolve, reject, timer });
       this.send({ jsonrpc: "2.0", id, method, params });
     });
@@ -155,6 +251,12 @@ export class McpAppBridge {
       if (hasId) this.answer(m);
       else if (m.method === "ui/notifications/tool-result") this.handler(m.params);
       else if (m.method === "ui/notifications/tool-input") this.inputHandler(argumentsOf(m.params));
+      else if (m.method === "ui/notifications/tool-input-partial") this.partialHandler(argumentsOf(m.params));
+      else if (m.method === "ui/notifications/tool-cancelled") this.cancelledHandler(String(objectOr(m.params).reason ?? ""));
+      else if (m.method === "ui/notifications/host-context-changed") {
+        this.hostContext = { ...this.hostContext, ...objectOr(m.params) };
+        this.contextHandler(m.params);
+      }
     } else if (hasId && ("result" in m || "error" in m)) {
       const p = this.pending.get(m.id);
       if (!p) return; // an id we do not know
@@ -193,9 +295,31 @@ export class McpAppBridge {
     }
   }
 
-  // A request from the host: teardown and ping get {}, any other method is unknown.
+  // A request from the host: teardown and ping get {}, the card's own tools are listed and run, any other method is unknown.
   private answer(m: any): void {
-    if (m.method === "ui/resource-teardown" || m.method === "ping") this.send({ jsonrpc: "2.0", id: m.id, result: {} });
+    const result = (said: unknown): void => this.send({ jsonrpc: "2.0", id: m.id, result: said });
+    if (m.method === "ping") result({});
+    else if (m.method === "ui/resource-teardown") {
+      try {
+        this.teardownHandler();
+      } catch (e) { // the host waits for this answer before it removes the card
+        this.onError(e instanceof Error ? e : new Error(String(e)));
+      }
+      result({});
+    } else if (m.method === "tools/list" && this.tools.length) result({ tools: this.tools.map(({ run, ...said }) => said) });
+    else if (m.method === "tools/call" && this.tools.length) void this.runTool(String(m.params?.name ?? ""), argumentsOf(m.params)).then(result);
     else this.send({ jsonrpc: "2.0", id: m.id, error: { code: -32601, message: "method not found" } });
+  }
+
+  // A failure is an error result in words, so the model can read it and go on.
+  private async runTool(name: string, args: Record<string, unknown>): Promise<ToolResult> {
+    const words = (text: string): ToolResult => ({ content: [{ type: "text", text }] });
+    const tool = this.tools.find((one) => one.name === name);
+    if (!tool) return { isError: true, ...words("This card has no tool " + name + ".") };
+    try {
+      return words(await tool.run(args));
+    } catch (e) {
+      return { isError: true, ...words(e instanceof Error ? e.message : String(e)) };
+    }
   }
 }

@@ -6,11 +6,11 @@ build, plans as the next build does and writes the scene. It reads and never wri
 
 import collections
 
-from spark.core import outcomes
-from spark.core.errors import SparkError
-from spark.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation
-from spark.core.result import Finding, Headline, OperationResult
-from spark.core.text_guards import printable
+from platform_base.core import outcomes
+from platform_base.core.errors import SparkError
+from platform_base.core.operation import COMMON_ARGUMENTS, READS, Argument, Operation
+from platform_base.core.result import Finding, Headline, OperationResult
+from platform_base.core.text_guards import printable
 from spark.layout import kind_for as kind_for_module
 from spark.layout import surface_kind
 from spark.layout.json_scene import pin_list
@@ -18,7 +18,7 @@ from spark.layout.layout_codes import FINISHED_WORDS, turn_words
 from spark.layout.layout_edits import read_layout_edits, scene_edits, scene_join_edits
 from spark.layout.scene_fingerprint import SceneFingerprint
 from spark.records.brief import Brief
-from spark.records.paths_privacy import paths_privacy
+from spark.records import spark_store
 
 # --- MVP ---
 #: The values of --holes: only the holes a pin or a join takes, or every hole of the surface, the holes under a body
@@ -119,6 +119,8 @@ class ShowLayout(Operation):
     """
 
     name = "show-layout"
+    serves = ("story-wire-from-the-sheet", "story-sheet-says-out-of-date", "story-move-parts-on-the-board", "story-turn-the-board-in-3d", "story-solder-on-a-perfboard")
+    working_on_page = "spark is planning the board: placing each part on its holes and joining the pins."
     summary = ("show the layout the next build draws as data: each part's holes and step, each join and each step, "
                "and what to check before power (P1237, P888)")
     details = """With --json, data is the scene of schema 1: schema, surface, surfaces, holes, parts, joins, steps and
@@ -138,8 +140,8 @@ straight over the other rail's hole in its column, with fewer bends; one-pass, w
 signal wires between the same two parts (a bus on the board) side by side, with power and ground out of the way. The sheet follows the default (breadboard.svg, the Wokwi diagram), so one-pass
 and bus-together draw a picture that differs from breadboard.svg. A perfboard refuses it.
 
---holes all lists every hole, 25 to 56 KB more; --svg adds the picture, 20 to 66 KB (a perfboard's, with both faces, its parts and trails, is 124 KB), and its view_box and undrawn. A call for
-Claude leaves both out. --holes and --svg change only the --json answer: the text view lists the parts, each breadboard part's body line, and the joins. On a breadboard, a note says when breadboard.md is out of date, and next holds the build step.
+--holes all lists every hole, 25 to 56 KB more; --svg adds the picture, 20 to 66 KB (a perfboard's, with both faces, its parts and trails, is 141 KB), and its view_box and undrawn. A call for
+Claude leaves both out. --holes and --svg change only the --json answer: the text view lists the parts, each breadboard part's body line, and the joins. On a breadboard, a note says when breadboard.md is out of date, and next holds the build step. A build from other requirements or records is refused with the same build in next. A project that is not built is refused with no build in next.
 
 To wire the board, follow the steps in breadboard.md, and check each before_power item with the person before power. To change where a part goes, run layout.py edit --dry-run first:
 its next is the one write, to .spark/layout-edits.json. --surface perfboard draws a perfboard that layout.py add put in
@@ -159,7 +161,7 @@ has its body, its pads a1 to z36, its two rails, each trail dashed and grey and 
                  COMMON_ARGUMENTS["json"])
     effects = (READS,)
     data_keys = tuple(surface_kind.SCENE_SCHEMA["properties"])
-    privacy_for = staticmethod(paths_privacy)
+    privacy_for = staticmethod(spark_store.privacy_for)
 
     def __init__(self, kind_for=None):
         self.kind_for = kind_for or kind_for_module.kind_for
@@ -170,6 +172,7 @@ has its body, its pads a1 to z36, its two rails, each trail dashed and grey and 
 
     def run(self, *, outside, **values):
         project, surface = values["project"], values.get("surface") or kind_for_module.DEFAULT_SURFACE
+        kind = None
         try:
             edits = read_edits(project)
             ref = kind_for_module.surface_of(edits, surface)
@@ -184,7 +187,11 @@ has its body, its pads a1 to z36, its two rails, each trail dashed and grey and 
             plan, scene = plan_and_scene(kind, project, read, edits, view)
         except SparkError as refused:  # its status line and its finding say why, also in the text view
             found = Finding.of(refused.status, None, refused.code, str(refused), refused.fix)
-            return OperationResult(None, [found], headline=Headline(REFUSED_HEADLINE, Headline.of_status(refused.status)))
+            again = kind.build_again(refused, project) if kind else None  # P1980: a build that is not current is mended by the build
+            if again:
+                found = found._replace(on_page=(refused.code.meaning, again[1]))
+            return OperationResult(None, [found], next=again[0] if again else [],
+                                   headline=Headline(REFUSED_HEADLINE, Headline.of_status(refused.status)))
         findings, notes = kind.findings(plan), kind.notes(plan) + stale
         shown = SceneFingerprint.unless_finding(fingerprint, findings)
         counts = {"history": edits.history.counts(surface)}

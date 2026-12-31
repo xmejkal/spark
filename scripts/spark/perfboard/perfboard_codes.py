@@ -1,6 +1,6 @@
 """The words of the perfboard area (P1500): a leaf, which imports nothing of spark but the core's leaf `codes`."""
 
-from spark.core.codes import Code
+from platform_base.core.codes import Code
 
 # --- MVP ---
 #: The record of a perfboard holds no hole pitch or no hole grid, so spark cannot lay its pads (could-not-run). The fix is a

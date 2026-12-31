@@ -9,9 +9,9 @@ declares `fetches`; the dry run reaches nothing.
 
 from collections import namedtuple
 
-from spark.breadboard.picture_makers import Decline
-from spark.core.operation import COMMON_ARGUMENTS, FETCHES, JSON_DEST, READS, WRITES, Argument
-from spark.core.outcomes import add_env, step
+from spark.sourcing.maker_answers import Decline
+from platform_base.core.operation import COMMON_ARGUMENTS, FETCHES, JSON_DEST, READS, WRITES, Argument
+from platform_base.core.outcomes import add_env, step
 from spark.records import kept_document, store
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.records.record_kind import Answer, _cannot, _parse, _problem
@@ -65,6 +65,7 @@ class FindDocuments(PartOperation):
     are problems. `fetch` is the store's door (None: `store.fetch`), `finders` the finders in order (None: `FINDER_ORDER`)."""
 
     name = "find-documents"
+    serves = ("story-research-a-missing-part",)
     data_keys = ("record", "page", "top_view", "drawing", "declines", "fetched", "written")
     arguments = (Argument(("--find-documents",), "part_id", str, "find a DFRobot board's top view and dimension drawing on "
                           "the maker's wiki page by its sku, keep them in your store and list them in the board's documents; "

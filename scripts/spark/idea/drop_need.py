@@ -4,10 +4,10 @@ the holds of the project that only that pick explained, and no other hold. Histo
 are not touched: when requirements.json still lists the dropped part, a note says who runs what. parts.py is its CLI.
 """
 
-from spark.core import outcomes
-from spark.core.errors import SparkError
-from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation
-from spark.core.result import Finding, OperationResult
+from platform_base.core import outcomes
+from platform_base.core.errors import SparkError
+from platform_base.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation
+from platform_base.core.result import Finding, OperationResult
 from spark.records import store
 from spark.sourcing import drawer
 from spark.design import needs
@@ -33,6 +33,7 @@ class DropNeed(Operation):
     """
 
     name = "needs-drop"
+    serves = ("story-change-in-the-middle",)
     summary = "Drop a need and its pick from .spark/needs.json, and release only the holds of the dropped pick."
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder with .spark/needs.json (default: here)"),
                  Argument(("--need",), "need", str, "the id of the need to drop"),

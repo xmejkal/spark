@@ -33,7 +33,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT / "tools"))
-from spark.core.outcomes import COULD_NOT_RUN, EXIT_COULD_NOT_RUN, EXIT_OK, EXIT_PROBLEMS  # noqa: E402
+from platform_base.core.outcomes import COULD_NOT_RUN, EXIT_COULD_NOT_RUN, EXIT_OK, EXIT_PROBLEMS  # noqa: E402
 from browser_walk import FAILED, PASSED, REQUIREMENTS  # noqa: E402  (one project for the two automatic walks)
 from scratch import remove_tree  # noqa: E402
 

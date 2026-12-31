@@ -4,7 +4,7 @@ was `goal_handlers._op_offer`. It writes nothing.
 """
 
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
 from spark.records.answer_operation import ANSWER_ARGUMENTS, AnswerOperation
 from spark.records.record_kind import Answer, _problem
 from spark.design import design_codes, needs
@@ -19,6 +19,7 @@ class ShowOffer(AnswerOperation):
     or one problem when nothing live has that key."""
 
     name = "offer"
+    serves = ("story-pick-a-part-per-need",)
     data_keys = ('offer',)
     arguments = (Argument(("--offer",), "key", str, "what one offer says of itself, for the chooser to read: a record's id or a drawer entry's "
                           "key — about, description, tags, what it does, its names, power and size, each fact without its sources (the "

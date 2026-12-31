@@ -16,6 +16,7 @@ export interface StepView {
   button: boolean;
   values: Record<string, unknown>; // what the server parsed of the step's argv for its tool's listed arguments (P1738): the screen opens with them
   effects: string[]; // the core's effect words of the step (`deletes` for the erase), which a view warns by
+  tap?: boolean; // one press may run it (a glance's button)
 }
 export interface DataRow {
   key: string;
@@ -30,6 +31,7 @@ export interface EnvelopeView {
   truncated: { shown: number; total: number } | null; // the page of a paged answer; null when it is whole (P1689)
   data: DataRow[];
   steps: StepView[];
+  runs?: Obj; // which code of the app made this answer (platform_base/status.py, `AtFoot`), for the foot of the screen
   refused?: readonly string[] | null; // P1696, P1809: Python's two lines (the sentence and the fix) of a Keep refused as changed since the preview; this view is the new preview, and the page draws them as a red strip above it
 }
 
@@ -42,7 +44,7 @@ export function stepOf(step: Obj, listed: readonly string[]): StepView {
   const why = typeof step.why === "string" ? step.why : op;
   return { op, why, label: typeof step.label === "string" ? step.label : why, line: typeof step.line === "string" ? step.line : null,
     effects: Array.isArray(step.effects) ? step.effects.map(String) : [], values: isObj(step.values) ? step.values : {},
-    button: step.pressable === true && listed.includes(op) };
+    button: step.pressable === true && listed.includes(op), ...(step.tap === true ? { tap: true } : {}) };
 }
 
 export function viewOf(envelope: unknown, listed: readonly string[], project: string | null = null): EnvelopeView {
@@ -58,5 +60,5 @@ export function viewOf(envelope: unknown, listed: readonly string[], project: st
     .map((note) => (typeof note === "string" ? named(note) : named(typeof note.subject === "string" && note.subject ? `${note.subject}: ${note.sentence}` : (note.sentence as string))));
   const t = isObj(e.truncated) ? e.truncated : {};
   const truncated = typeof t.shown === "number" && typeof t.total === "number" ? { shown: t.shown, total: t.total } : null;
-  return { op: typeof e.op === "string" ? e.op : "", status: typeof e.status === "string" ? e.status : "", findings: findings === null ? null : named(findings), notes, truncated, data, steps };
+  return { op: typeof e.op === "string" ? e.op : "", status: typeof e.status === "string" ? e.status : "", findings: findings === null ? null : named(findings), notes, truncated, data, steps, ...(isObj(e.runs) && { runs: e.runs }) };
 }

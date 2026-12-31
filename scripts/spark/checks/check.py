@@ -41,12 +41,12 @@ import json
 from pathlib import Path
 
 from spark.records import board_records
-from spark.build import build_record
+from spark.records import build_record
 from spark.design import built_circuit, fab, loader, power_rails
 from spark.checks import check_codes
 from spark.checks.checked_folder import FOLDER, PROJECT, CheckedFolder
-from spark.core.outcomes import OK, PROBLEMS, COULD_NOT_RUN, SKIPPED, answer
-from spark.core.result import Finding, Refusal
+from platform_base.core.outcomes import OK, PROBLEMS, COULD_NOT_RUN, SKIPPED, answer
+from platform_base.core.result import Finding, Refusal
 
 
 class Check:
@@ -298,6 +298,14 @@ CHECKS = [
     RulesCheck("rules-vs-netlist", ["circuit", "rules"],
                "written rules hold in the design that was built"),
 ]
+#: The name of each check on the design checks page (P1790), by its `check` name, in the order of `CHECKS`; `check_design` and the flow's `checks_reading` say it.
+WHAT_ON_PAGE = {
+    "vendor-truth": "The board definition matches the vendor's own pin header",
+    "buildability": "Holes take their pins, packages hold their values",
+    "the-order": "The fab package orders the parts the schematic specifies",
+    "physics": "The board obeys physics",
+    "rules-vs-netlist": "Your written rules hold in the design that was built",
+}
 
 
 #: Where each input lives in a project laid out the usual way. Globs, first list wins.
@@ -468,7 +476,7 @@ def every_check(project=None, boards=(), circuit=None, rules=None, package=None)
     if checked and (refused := checked.board_refusal() or checked.empty_refusal(dict(ambiguous, **inputs), any(values[name] for name in GIVEN))):
         return {"tool": "check_all", "status": COULD_NOT_RUN, "reason": refused}, inputs, checked
     circuit = inputs.get("circuit")  # an ambiguous circuit is no input, so it is refused by its own check
-    if circuit and (stale := built_circuit.build_refusal(circuit)):  # shortcut: the four lone checks ask build_refusal themselves, so fold their calls in here when P2064 #2927 makes them Operations
+    if circuit and (stale := built_circuit.build_refusal(circuit)):
         return {"tool": "check_all", "status": COULD_NOT_RUN, "reason": stale}, inputs, checked
     results = run(inputs, ambiguous)
     result = {"tool": "check_all", "status": verdict(results), "unmeasured": unmeasured_in(results),

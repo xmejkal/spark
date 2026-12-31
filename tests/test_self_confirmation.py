@@ -51,9 +51,7 @@ MAY_READ = {
     "page_words.LOOK_AFTER_ON_PAGE": PROPERTY + "; and " + PINNED + " (P1758 PR 2: each row is read once, filled with the time)",
     "list_needs.NO_NEEDS_ON_PAGE": AGREEMENT + " (P1758: it starts with the home's page words for no goal)",
     "surface_kind.SCENE_SCHEMA": AGREEMENT + " (P1237: a real show-layout answer is walked against it, and data_keys and the kind's keys are compared with its keys)",
-    "renderers.OP_VERBS": AGREEMENT + " (P1237 L3: each op with a verb has its script in OP_SCRIPTS, and layout.VERBS runs that op)",
-    "renderers.OP_SCRIPTS": AGREEMENT + " (P1237 L3: it holds each op of OP_VERBS)",
-    "layout.VERBS": AGREEMENT + " (P1237 L3: the verb of OP_VERBS runs the Operation of its op)",
+    "layout.VERBS": AGREEMENT + " (P1237 L3: the verb of TABLE.verbs runs the Operation of its op)",
     "layout_operations.OPERATIONS": STRUCTURE + " (P1237: the layout area's table of Operations, which the catalogue walks)",
     "planned_layout.DRAWING_RENDERERS": SAMENESS + " (P1237: the JSON scene draws with the sheet's own SVG renderer)",
     "outcomes.RECORDED": PINNED, "outcomes.NONE_RECORDED": PINNED, "outcomes.NOT_CHECKED": PINNED,
@@ -67,6 +65,8 @@ MAY_READ = {
     "flow_codes.SENDABLE": PINNED + " (P1134: compared with a literal tuple); and " + AGREEMENT + ": the keys of the two tables of words",
     "page_script_words.LAST_REQUEST_KINDS": AGREEMENT + " (P1134): its keys against SENDABLE, which the page's words are for",
     "page_script_words.RAN_OK_SAYS": AGREEMENT + " (P1134): its keys against SENDABLE, which the page's words are for",
+    "move_hold.STALE_PHASES": AGREEMENT + ": the idea area may not import the flow, so its copy is held to the flow's table",
+    "flow_codes.MAKES_STALE": AGREEMENT + ": the second source of move_hold.STALE_PHASES",
     "flow_codes.OFFER_KINDS": AGREEMENT + ": its kinds against the design basis's offers, in order, and one row swapped to show the "
                               "basis reads it when it is called; each phase, label, op, from_page and tell is a literal (P1115). "
                               "The flow's table test pins its kinds to a literal list and walks its rows for the rules of a tell (P1122)",
@@ -88,13 +88,7 @@ MAY_READ = {
     "design_operations.OPERATIONS": STRUCTURE + " (P726: the ops on the core, each checked against its parts.OPERATIONS row)",
     "bench.OPERATIONS": STRUCTURE + " (P919: scripts/bench.py made `bench` a scripts/ name, and the look's test walks the bench area's ops)",
     "sourcing_operations.OPERATIONS": STRUCTURE + " (P726 PR 2: the fifteen part ops on the core, each checked against its parts.OPERATIONS row)",
-    "codes.INPUT_UNREADABLE": "a code's NAME, the word an agent decides on — vocabulary, not a value",
-    "codes.NOT_SERVED": PINNED + " (P1402: its word, meaning and fix, in test_core's one assertion)",
-    "codes.NOT_SERVED_PATH": PINNED + " (P1402: its word, meaning and fix, in test_core's one assertion)",
-    "codes.NEEDS_YES": PINNED + " (P1402, P1430: its word, meaning and fix, in test_core's one assertion)",
-    "codes.BAD_ARGUMENT_VALUES": PINNED + " (P1402: its word, meaning and fix, in test_core's one assertion)",
-    "codes.NOT_SERVED_NO_PRESET": PINNED + " (P1402: its word, meaning and fix, in test_core's one assertion)",
-    "codes.NOT_SERVED_BEYOND_WRITES": PINNED + " (P1402: its word, meaning and fix, in test_core's one assertion)",
+    "breadboard_operations.OPERATIONS": STRUCTURE + " (the four ops on a part's picture, each checked against its parts.OPERATIONS row)",
     "parts.HELP": "parts.py's own HelpText, given to run_cli so a test prints as parts.py prints — a fixture, not a value",
     "board_console.READ_CONSOLE": "the script the test runs against a fake serial module: the code under test, not the expectation",
     "board_connection.QUIET_MPREMOTE": "the script the quiet connection runs, which a test compiles and finds in the commands run: the code under test, not the expectation (P1007)",
@@ -169,7 +163,6 @@ MAY_READ = {
     "firmware_codes.PIN_MAP_NAME_MISSING_NO_MAP": PINNED + ": its fix is compared with the literal sentence in the same test, and its word and meaning with its parent (P882)",
     "firmware_codes.CODES": AGREEMENT + ": its keys against the module's own constants, and the five it shares with board_codes (P684)",
     "check_codes.CODES": AGREEMENT + ": its keys against the module's own constants, and no code shared with another table (P693)",
-    "codes.CRASH": "a planted crash's code: the Code the core gives a crash, which the refresh's condition keeps out by name (P1035 PR 2)",
     "flow_codes.NOT_DRAWN_HERE": "the advice the kept build's page must not hold: write_page's sentence for a picture it did not draw, "
                                  "searched for, never expected (P1035 PR 2, amendment A)",
     "build_codes.DESIGN_NOT_BUILT": "a planted Stage's code: a Code of build_codes, as stages.py makes one, which Finding.of takes the fix from (P935 PR 5)",
@@ -254,8 +247,8 @@ def constant_reads(path):
     tree = ast.parse(path.read_text())
     imported = {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import)
                 for alias in node.names if alias.name in SCRIPTS}
-    imported |= {alias.name for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)  # from spark.core import outcomes
-                 and (node.module or "").split(".")[0] == "spark" for alias in node.names if alias.name in SCRIPTS}
+    imported |= {alias.name for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)  # from platform_base.core import outcomes
+                 and (node.module or "").split(".")[0] in ("spark", "platform_base") for alias in node.names if alias.name in SCRIPTS}
     return [(node.value.id, node.attr, node.lineno) for node in ast.walk(tree)
             if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
             and node.value.id in imported and re.fullmatch(r"[A-Z][A-Z0-9_]+", node.attr)]

@@ -18,12 +18,14 @@ import tempfile
 from pathlib import Path
 
 from doc_blocks import END  # a page block's end marker, which names no command (P855)
+from measure import copied_files
 
 ROOT = Path(__file__).resolve().parent.parent
 OUTPUT_NOTE = re.compile(r"<!-- output: run \d{4}-\d{2}-\d{2}, spark \d+\.\d+\.\d+ -->$")
 RUNS_NOTE = re.compile(r"<!-- runs: exit (\d+) -->$")
 PERSONAL = re.compile(r"/Users/|/home/|/private/|smartbin-local")
 FENCE = re.compile(r"^```[a-z]*\n(.*?)^```", re.S | re.M)
+KEEP_ELSEWHERE = re.compile(r"check_spine(?:\.py)?\b[^\n`]*--keep ([a-z][\w/-]*)")
 DOC_PATH = re.compile(r"docs/[\w./<>*{}-]+\.md")
 #: The folders whose files cite a docs page; an anchor after `.md` is not part of the match.
 CITING_FOLDERS = ("scripts", "data", "commands", "skills", "agents")
@@ -135,8 +137,9 @@ def unlisted(root=ROOT):
 
 # --- MVP ---
 def stale_doc_paths(root=ROOT):
-    """Every `docs/....md` path the code and the commands name that is not a file. A placeholder is not a path."""
-    said = []
+    """Every `docs/....md` path the code and the commands name that is not a file. A placeholder is not a path,
+    and a copy of the platform's names the platform's own pages."""
+    said, copied = [], copied_files(root)
     for folder in CITING_FOLDERS:
         for path in sorted((root / folder).rglob("*")):
             try:
@@ -145,7 +148,7 @@ def stale_doc_paths(root=ROOT):
                 continue
             said += ["%s names %s, which is not there" % (path.relative_to(root), cited)
                      for cited in sorted(set(DOC_PATH.findall(text)))
-                     if not set("<*{") & set(cited) and not (root / cited).is_file()]
+                     if path.relative_to(root).as_posix() not in copied and not set("<*{") & set(cited) and not (root / cited).is_file()]
     return said
 
 
@@ -281,6 +284,14 @@ def personal_paths(path, text, root=ROOT):
             for number, line in enumerate(text.splitlines()) for found in [PERSONAL.search(line)] if found]
 
 
+def keep_not_here(path, text, root=ROOT):
+    """A check_spine `--keep` that names a folder other than the project: flow, look and the page read only
+    `.spark/build.json` in the project, which `--keep` writes only when its folder is the project (P2139)."""
+    return ["%s line %d: check_spine --keep %s keeps the build where flow does not read it; use --keep ."
+            % (_name(path, root), number + 1, found.group(1))
+            for number, line in enumerate(text.splitlines()) for found in [KEEP_ELSEWHERE.search(line)] if found]
+
+
 # --- MVP ---
 def problems(root=ROOT):
     """Every sentence the docs fail on."""
@@ -290,7 +301,7 @@ def problems(root=ROOT):
         said += ["%s: %s" % (_name(path, root), sentence) for sentence in
                  missing_names(text, root) + missing_flags(text, root, helps) + undated_outputs(text)
                  + failed_examples(text, root)]
-        said += broken_links(path, text, root) + personal_paths(path, text, root) + long_cells(path, text, root)
+        said += broken_links(path, text, root) + personal_paths(path, text, root) + keep_not_here(path, text, root) + long_cells(path, text, root)
     said += over_budget(root)
     commands = root / "docs" / "guide" / "commands.md"
     said += stale_doc_paths(root)

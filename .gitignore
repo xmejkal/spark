@@ -8,3 +8,6 @@ __pycache__/
 # executing-plans workspaces: ledgers and briefs, not the record (git history is)
 .superpowers/
 screens/dist/
+.factory/private/
+.factory/cache/
+.factory/local/

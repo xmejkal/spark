@@ -1,6 +1,6 @@
 [
  {
-  "file": "servers/mcp/spark_mcp/calls.py",
+  "file": "servers/mcp/spark_mcp/spark_calls.py",
   "name": "P1730: the page's body is no longer marked (test_mcp_server.test_the_page_is_the_bundle_with_its_body_marked_and_the_app_is_not_marked)",
   "find": "return app_html(APP_URI, bundle).replace(\"<body>\", PAGE_BODY, 1)",
   "replace": "return app_html(APP_URI, bundle)"

@@ -1,0 +1,5 @@
+{
+  "repo": "xmejkal/spark",
+  "gate": "SPARK_HOME=$(mktemp -d) SPARK_SUITE=quick python3 -m unittest discover -s tests",
+  "hosts": []
+}

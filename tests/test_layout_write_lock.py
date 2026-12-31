@@ -29,13 +29,13 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 import layout  # noqa: E402
-from spark.core.cli import HelpText, run_cli as core_run_cli  # noqa: E402
+from platform_base.core.cli import HelpText, run_cli as core_run_cli  # noqa: E402
 from spark.layout import add_surface, edit_layout, kind_for as kind_for_module, undo_redo  # noqa: E402
 from spark.layout.layout_codes import CODES, LAYOUT_RECORD_CHANGED  # noqa: E402
 from spark.layout.layout_edits import LayoutEdits, LayoutRecordError  # noqa: E402
 from spark.layout.show_layout import read_edits  # noqa: E402
 from spark.records import store  # noqa: E402
-from spark.core.part_name import part_of  # noqa: E402
+from platform_base.core.part_name import part_of  # noqa: E402
 from test_edit_layout import copied, record, run_cli  # noqa: E402
 
 LED = ["--part", "LedRed5mm", "--pin", "A", "--hole"]
@@ -163,21 +163,16 @@ class TheOperationsTest(unittest.TestCase):
 
 
 class AWriteHasAPartOfItsOwnTest(unittest.TestCase):
-    def test_the_part_names_of_two_writers_differ_and_neither_is_the_fixed_one(self):
-        target = Path(tempfile.mkdtemp()) / "record.json"
-        one, two = part_of(target), part_of(target)
-        self.assertNotEqual(one, two)
-        self.assertNotIn(target.with_name("record.json.part"), (one, two))
-        self.assertEqual((one.parent, one.suffix), (target.parent, ".part"))
-
     def test_a_second_write_leaves_the_first_one_s_live_part_alone(self):
         target = Path(tempfile.mkdtemp()) / "record.json"
         live = part_of(target)
         with open(store._new_part(live, 0o666), "w") as first:  # the first writer, half way through
             first.write("first, half")
             first.flush()
-            store.write_file(target, "second\n")
+            store.replace_file(target, "second\n")
             self.assertEqual((target.read_text(), live.read_text()), ("second\n", "first, half"))
+            # the second write's part was one of its own, never the fixed name that older writers shared
+            self.assertEqual(sorted(one.name for one in target.parent.iterdir()), sorted(["record.json", live.name]))
         live.unlink()
 
 

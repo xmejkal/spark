@@ -1,10 +1,10 @@
 """
 The reasons a design cannot be loaded, placed or emitted, each a Code with its meaning and its fix (P700, W6-D2, P935): loader.load,
-pin_assigner, board_emitter and footprint_emitter, `built_circuit.read_built`, and the design's own Operations.
+pin_assigner, pin_map_writer, board_emitter and footprint_emitter, `built_circuit.read_built`, and the design's own Operations.
 
-A leaf: it imports nothing of spark but `spark.core.codes`. Each refusal names its code, so an agent decides on the code and never
+A leaf: it imports nothing of spark but `platform_base.core.codes`. Each refusal names its code, so an agent decides on the code and never
 on the English sentence (no magic strings, P260). A refusal that raises gives its error a `code` (DesignError, ImpossibleError,
-RefusedInputError); one that returns a sentence returns a `Refusal` (`spark.core.result`), a str with a `code`, so every text and
+RefusedInputError); one that returns a sentence returns a `Refusal` (`platform_base.core.result`), a str with a `code`, so every text and
 JSON stays byte-equal. A SparkError and `Finding.of` take the fix from the code. A variant is another Code of its parent's word and
 meaning, named after it, with a fix of its own; its parent may be the core's (BAD_ARGUMENT_PICK_PAIRS) or another leaf's
 (RECORD_FILE_BROKEN_AUDIT, an equal literal of records_codes' word and meaning).
@@ -12,7 +12,7 @@ meaning, named after it, with a fix of its own; its parent may be the core's (BA
 RULES_REFUSED is also check_codes' word, an equal literal in two leaves, with the same meaning.
 """
 
-from spark.core import codes
+from platform_base.core import codes
 
 # --- MVP ---
 #: design.load: the requirements file, the project, and the records it names.
@@ -123,6 +123,11 @@ BUILD_UNREADABLE = codes.Code(
     "build_unreadable", "the built circuit, or the record of what it was built from, cannot be read",
     "build again, so that the circuit and built-from.json beside it are written whole: `check_spine.py` with the requirements file "
     "and `--keep .`, or /spark:build")
+
+#: The four refusals that ask to build again (P1980): not BUILD_FAILED, whose fix is to repair what failed first, and not NOT_BUILT, whose
+#: answer test_show_layout holds to name no project path (D9), which a build step's argv would. show-layout offers the build with them, and
+#: says it in the page's words.
+BUILD_AGAIN_CODES = (BUILT_FROM_OTHER_REQUIREMENTS, BUILT_FROM_OTHER_RECORDS, BUILT_FROM_UNKNOWN_RECORDS, BUILD_UNREADABLE)
 
 #: Each code and the one sentence that says what it means.
 CODES = {code: code.meaning for code in (

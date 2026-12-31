@@ -5,7 +5,8 @@
 // while a show-layout scene is on screen (`track`; a move's preview calls `untrack`; a written edit tracks its own fingerprint), when it holds the call's arguments and
 // the host can run a tool. A scene with a finding carries no fingerprint, so it asks with no `seen` and takes only a scene that carries one
 // (the finding is fixed). Claude is not told of a redraw here (the ContextSink of P1578 does that).
-import { findingWords, isCurrent } from "./envelope";
+import { findingWords } from "./envelope";
+import { isCurrent } from "./move_envelope";
 import { KIND_SETTINGS } from "./app_draw";
 import type { OperationRunner } from "./operation_runner";
 

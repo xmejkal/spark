@@ -47,9 +47,8 @@ from spark.build import build_codes  # noqa: E402
 from spark.checks import check_codes  # noqa: E402
 from spark.design import board_emitter, design_codes  # noqa: E402
 from spark.breadboard import breadboard_codes  # noqa: E402
-from spark.core import codes  # noqa: E402
-from spark.core.codes import Code  # noqa: E402
-from spark.feedback import feedback_codes  # noqa: E402
+from platform_base.core import codes  # noqa: E402
+from platform_base.core.codes import Code  # noqa: E402
 from spark.idea import idea_codes  # noqa: E402
 from spark.bench import board_grant  # noqa: E402
 from spark.bench import board_look  # noqa: E402
@@ -63,7 +62,7 @@ from spark.flow import request_codes  # noqa: E402
 from spark.layout import layout_codes  # noqa: E402
 import grant  # noqa: E402
 import check_firmware  # noqa: E402
-from spark.core import outcomes  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
 import parts  # noqa: E402
 import test_deploy_gate  # noqa: E402
 from suite_runs import slow  # noqa: E402
@@ -415,8 +414,9 @@ class TheBenchCodesTableTest(unittest.TestCase):
 
 
 #: P853: each area whose codes are Codes, with its table. An area joins when its codes take their fix (P935).
+#: The feedback notes' codes are platform-base's (`scripts/platform_base/memory/feedback.py`, a copy), checked there.
 AREAS_WITH_FIXES = {"idea": idea_codes, "core": codes, "records": records_codes, "sourcing": sourcing_codes, "design": design_codes,
-                   "checks": check_codes, "build": build_codes, "feedback": feedback_codes}
+                   "checks": check_codes, "build": build_codes}
 #: P829: a table of Codes in an area whose other codes are plain words yet (the flow's `flow_codes`, the layout area's
 #: `layout_codes`, P1355), so the scan of the area's Findings would name those: each Code holds its meaning and its fix,
 #: as an area's in AREAS_WITH_FIXES does.
@@ -437,7 +437,9 @@ CAUGHT_FIXES = {("research/research_source.py", "DfrobotWikiSource._problem",
                  "records_codes.DOCUMENT_TOO_LARGE.fix if error.code == records_codes.DOCUMENT_TOO_LARGE else cls.RETRY_FIX")}  # P1817: a file over the cap keeps its code's fix
 #: P853: the errors that take a code, by class name; a subclass the area defines, at any depth, takes one too.
 #: P935 PR 4b: DesignError is design's error, which checks raises too (check.py), as StoreError is the records'.
-CODED_ERRORS = {"SparkError", "CodedMessageError", "StoreError", "DesignError"}
+#: ToolError and ToolMissingError are names of the platform copy's ProgramError and ProgramMissingError, which the scan cannot see
+#: defined, so they are named here as the records' `ToolError` classes were when tool_finder.py defined them.
+CODED_ERRORS = {"SparkError", "CodedMessageError", "StoreError", "DesignError", "ToolError", "ToolMissingError"}
 #: P935 PR 4b: the forms that take their code by position, by name, with the code's place among the arguments (a `code=`
 #: keyword counts too): the core's Refusal, the errors of design and checks that are no CodedMessageError, compare_design's helper.
 CODE_AT = {"Refusal": 1, "ImpossibleError": 1, "RefusedInputError": 2, "NotBuiltError": 1, "CouldNotKeepError": 1, "PackageError": 1, "could_not_run": 1}
@@ -449,10 +451,14 @@ FIRMWARE_FORWARDED = {("firmware_check.py", "CheckFirmware.import_findings", "en
                       ("firmware_check.py", "CheckFirmware.import_findings", "problem.code"),
                       ("firmware_check.py", "CheckFirmware.import_findings", "gap.code")}
 FORWARDED_CODES = {("catalogue_runner.py", "CatalogueRunner._checked", "code"),  # P1675: a policy error's own Code (a broken projects.json), else crash
+                   ("lone_check.py", "refused", "refusal.code"),  # P2064: a Refusal's own code, made by the check's library
                    ("check.py", "VendorPinsCheck.call", "result['reason'].code"),  # vendor_pins_check.check_board's Refusal
+                   ("emit_board_operation.py", "EmitBoard.run", "refusal.code"),  # P2064: BoardEmitter.emit's Refusal
+                   ("emit_footprint_operation.py", "EmitFootprint.run", "refusal.code"),  # P2064: board_to_draw's or why_no_footprint's Refusal
+                   ("emit_footprint_operation.py", "EmitFootprint.run", "disagreement.code"),  # P2064: why_header_disagrees' Refusal
+                   ("manage_tools.py", "ManageTools.stopped", "problem.code"),  # P2064: a ToolError's or the store's own code
                    ("check_design.py", "CheckDesign.run", "said['reason'].code"),  # P2120: check.every_check's Refusal, a folder's or read_built's
                    ("check_record.py", "stale_refusal", "code"),  # P1696: the guard's parameter: each Operation passes a Code of its own table
-                   ("rules_check.py", "read_inputs", "stale.code"),  # P2120: build_refusal's Refusal, read_built's code
                    ("checked_folder.py", "CheckedFolder.board_refusal", "broken.code"),  # P117: a board file's own error, the loader's or board_records' code
                    ("project_setup.py", "stale_unseeded", "stale.code"),  # P2133: build_refusal's Refusal, read_built's code
                    ("rules_check.py", "could_not_run", "code"),  # the helper's parameter: each call of it is scanned
@@ -466,10 +472,7 @@ FORWARDED_CODES = {("catalogue_runner.py", "CatalogueRunner._checked", "code"), 
                    ("pin_assignment.py", "refused", "error.code"),
                    # P1326: moved from firmware's image_builder; board_build passes on the BoardError's records Code, and
                    # no_holder_error's parameter is each caller's own Code (records TOOL_MISSING, firmware NO_INTERPRETER)
-                   ("tool_finder.py", "board_build", "cannot.code"), ("tool_finder.py", "no_holder_error", "code"),
-                   # P2135: the feedback Operations pass on a StoreError's records Code (a store in git, a store it cannot write)
-                   ("add_feedback.py", "AddFeedback.run", "broken.code"), ("list_feedback.py", "ListFeedback.run", "broken.code"),
-                   ("close_feedback.py", "CloseFeedback.run", "broken.code")} | FIRMWARE_FORWARDED
+                   ("tool_finder.py", "board_build", "cannot.code"), ("tool_finder.py", "no_holder_error", "code")} | FIRMWARE_FORWARDED
 
 
 def dotted(node):
@@ -900,7 +903,8 @@ class EveryCodeHoldsItsFixTest(unittest.TestCase):
     def test_every_finding_and_error_of_the_area_names_a_code_of_the_table_and_gives_no_fix(self):
         scanned, used = set(), set()
         for area, table in AREAS_WITH_FIXES.items():
-            root = ROOT / "scripts" / "spark" / area  # P935: its subfolders too, each file by its path in the area
+            package = "platform_base" if area == "core" else "spark"
+            root = ROOT / "scripts" / package / area  # P935: its subfolders too, each file by its path in the area
             sources = {str(path.relative_to(root)): path.read_text() for path in sorted(root.rglob("*.py"))}
             calls, broken = calls_off_the_table(sources, table, NAMED_TOO.get(area, ()), used, NAMED_CODES.get(area))
             self.assertTrue(calls, "the scan found no call in %s" % area)
@@ -919,7 +923,7 @@ class EveryCodeHoldsItsFixTest(unittest.TestCase):
     def test_the_scan_reads_the_code_of_each_positional_form(self):
         # P935 PR 4b: Refusal, ImpossibleError, RefusedInputError, CouldNotKeepError, PackageError and could_not_run by position
         # or by `code=`; lines 7 to 11 pass (8 and 9 only through NAMED_TOO), lines 12 to 24 are named (a Code of design or the records that NAMED_CODES leaves out too)
-        head = ("from spark.checks import check_codes\nfrom spark.core.result import Refusal\nfrom spark.design import design_codes, loader\n"
+        head = ("from spark.checks import check_codes\nfrom platform_base.core.result import Refusal\nfrom spark.design import design_codes, loader\n"
                 "from spark.records import records_codes\nfrom spark.sourcing import sourcing_codes\n\n")
         body = ("Refusal('x', check_codes.NO_CIRCUIT)\nRefusal('x', records_codes.BOARD_FILE_MISSING)\n"
                 "loader.DesignError('x', code=design_codes.NO_PROJECT_FOLDER)\nRefusedInputError('s', 'x', check_codes.NO_CIRCUIT)\n"
@@ -947,7 +951,7 @@ class EveryCodeHoldsItsFixTest(unittest.TestCase):
     def test_a_caught_positional_error_and_a_forwarded_code_pass_only_where_allowed(self):
         # P935 PR 4b: a positional error caught by a handler holds no fix, so its code is passed on; a tuple with an OSError does not
         # pass; `result['reason'].code` passes in check.py's VendorPinsCheck.call (FORWARDED_CODES) and in no other class or file
-        source = ("from spark.core.result import Refusal\n\n\nclass PackageError(Exception):\n    pass\n\n\ntry:\n    pass\n"
+        source = ("from platform_base.core.result import Refusal\n\n\nclass PackageError(Exception):\n    pass\n\n\ntry:\n    pass\n"
                   "except PackageError as unreadable:\n    Refusal(str(unreadable), unreadable.code)\n"
                   "except (PackageError, OSError) as either:\n    Refusal(str(either), either.code)\n\n\n"
                   "class VendorPinsCheck:\n    def call(self, result):\n        return Refusal('x', result['reason'].code)\n\n\n"
@@ -959,7 +963,7 @@ class EveryCodeHoldsItsFixTest(unittest.TestCase):
             named("order.py", 23, "result['reason'].code")]))
 
     def test_the_scan_names_each_rule_a_call_breaks(self):
-        drop = ("from spark.core.result import Finding as F\nfrom spark.core.errors import SparkError\nfrom spark.records import store\n"
+        drop = ("from platform_base.core.result import Finding as F\nfrom platform_base.core.errors import SparkError\nfrom spark.records import store\n"
                 "from spark.idea import idea_codes as ic\n\n\nclass DropError(SparkError):\n    pass\n\n\n"
                 "F.of(1, 2, ic.NEED_UNKNOWN, 's')\nF(1, 2, ic.NEED_UNKNOWN, 's', 'f')\nF._make([])\n"
                 "F.of(1, 2, ic.NEED_UNKNOWN, 's', 'f')\nF.of(1, 2, 'need_unknown', 's')\nSparkError('x', code=ic.CODES)\n"
@@ -969,10 +973,10 @@ class EveryCodeHoldsItsFixTest(unittest.TestCase):
         errors = ("from spark.idea.drop import DropError\n\n\nclass GoneError(DropError):\n    pass\n\n\n"
                   "class LostError(GoneError):\n    pass\n")
         self.assertEqual(calls_off_the_table({"drop.py": drop, "errors.py": errors}, idea_codes), (7, [
-            "drop.py:line 12: spark.core.result.Finding makes a Finding: Finding.of takes the fix from its Code",
-            "drop.py:line 13: spark.core.result.Finding._make makes a Finding: Finding.of takes the fix from its Code",
-            "drop.py:line 14: spark.core.result.Finding.of gives a fix",
-            "drop.py:line 15: spark.core.result.Finding.of names its code as \"'need_unknown'\", not a Code of spark.idea.idea_codes",
+            "drop.py:line 12: platform_base.core.result.Finding makes a Finding: Finding.of takes the fix from its Code",
+            "drop.py:line 13: platform_base.core.result.Finding._make makes a Finding: Finding.of takes the fix from its Code",
+            "drop.py:line 14: platform_base.core.result.Finding.of gives a fix",
+            "drop.py:line 15: platform_base.core.result.Finding.of names its code as \"'need_unknown'\", not a Code of spark.idea.idea_codes",
             "drop.py:line 16: SparkError names its code as 'ic.CODES', not a Code of spark.idea.idea_codes",
             "drop.py:line 17: StoreError gives a fix",
             "drop.py:line 18: DropError names its code as 'reason', not a Code of spark.idea.idea_codes",
@@ -981,7 +985,7 @@ class EveryCodeHoldsItsFixTest(unittest.TestCase):
 
     def test_the_scan_takes_a_filled_or_injected_fix_of_the_call_s_code_and_a_forward_and_names_the_rest(self):
         # P935: the core's forms, and the gaps P853's review raised (rows 8 and 9)
-        cli = ("from spark.core import codes\nfrom spark.core.result import Finding\nfrom spark.core.errors import SparkError\n\n"
+        cli = ("from platform_base.core import codes\nfrom platform_base.core.result import Finding\nfrom platform_base.core.errors import SparkError\n\n"
                "Finding.of(1, None, codes.BAD_ARGUMENT, 's', text.bad_argument_fix or codes.BAD_ARGUMENT.fix % text.prog)\n"
                "Finding.of(1, None, codes.UNKNOWN_REPLY_NEAR, 's', codes.UNKNOWN_REPLY_NEAR.fix % near)\n"
                "SparkError('x', code=codes.BAD_ARGUMENT_REPLIES_UNREADABLE)\n"
@@ -999,21 +1003,21 @@ class EveryCodeHoldsItsFixTest(unittest.TestCase):
                "Finding.of(1, None, codes.BAD_ARGUMENT, 's', codes.BAD_ARGUMENT.fix)\n")
         self.assertEqual(calls_off_the_table({"cli.py": cli}, codes), (10, [
             "cli.py:line 16: make aliases Finding: Finding.of takes the fix from its Code",
-            "cli.py:line 10: spark.core.result.Finding.of gives a fix",
-            "cli.py:line 11: spark.core.result.Finding.of gives a fix",
-            "cli.py:line 12: spark.core.result.Finding.of gives a fix",
-            "cli.py:line 13: spark.core.result.Finding.of names its code as 'refused.code', not a Code of spark.core.codes",
+            "cli.py:line 10: platform_base.core.result.Finding.of gives a fix",
+            "cli.py:line 11: platform_base.core.result.Finding.of gives a fix",
+            "cli.py:line 12: platform_base.core.result.Finding.of gives a fix",
+            "cli.py:line 13: platform_base.core.result.Finding.of names its code as 'refused.code', not a Code of platform_base.core.codes",
             "cli.py:line 14: SparkError passes keywords by **",
-            "cli.py:line 14: SparkError names its code as None, not a Code of spark.core.codes",
-            "cli.py:line 15: spark.core.result.Finding.__new__ makes a Finding: Finding.of takes the fix from its Code",
+            "cli.py:line 14: SparkError names its code as None, not a Code of platform_base.core.codes",
+            "cli.py:line 15: platform_base.core.result.Finding.__new__ makes a Finding: Finding.of takes the fix from its Code",
             "cli.py:line 17: found._replace gives a code",
             "cli.py:line 18: found._replace gives a fix",
-            "cli.py:line 19: spark.core.result.Finding.of gives a fix"]))
+            "cli.py:line 19: platform_base.core.result.Finding.of gives a fix"]))
 
     def test_the_scan_takes_the_tables_an_area_reads_a_caught_refusal_s_code_and_an_item_s_and_names_the_rest(self):
         # P935 PR 2: the sourcing and records forms; the plan check's and the review's limits (a SparkError's or an
         # Exception's code with no fix, a caught fix off its site)
-        head = ("from spark.core import codes\nfrom spark.core.errors import SparkError\nfrom spark.core.result import Finding\n"
+        head = ("from platform_base.core import codes\nfrom platform_base.core.errors import SparkError\nfrom platform_base.core.result import Finding\n"
                 "from spark.records import records_codes\nfrom spark.records.store import StoreError\nfrom spark.sourcing import sourcing_codes\n\n")
         caught = ("try:\n    pass\nexcept StoreError as refused:\n    SparkError('x', code=refused.code)\n"
                   "except (ValueError, SparkError) as said:\n    SparkError('x', code=said.code)\n"
@@ -1036,12 +1040,12 @@ class EveryCodeHoldsItsFixTest(unittest.TestCase):
             "research/other.py:line 21: " + named % "records_codes.CODES", "research/other.py:line 13: " + named % "said.code",
             "research/other.py:line 15: " + named % "broad.code", "research/other.py:line 26: " + named % "error.code",
             "research/other.py:line 29: " + named % "error.code",
-            "other.py:line 9: spark.core.result.Finding makes a Finding: Finding.of takes the fix from its Code",
-            "other.py:line 10: spark.core.result.Finding makes a Finding: Finding.of takes the fix from its Code"]))
+            "other.py:line 9: platform_base.core.result.Finding makes a Finding: Finding.of takes the fix from its Code",
+            "other.py:line 10: platform_base.core.result.Finding makes a Finding: Finding.of takes the fix from its Code"]))
 
     def test_the_scan_reads_the_of_error_and_of_lines_of_a_coded_error_like_its_constructor(self):
         # P935 PR 3: DesignError.of_error (loader.py) was not seen: the call's name ends in of_error, not in the class's
-        head = ("from spark.core.errors import CodedMessageError\nfrom spark.design import design_codes\n\n\n"
+        head = ("from platform_base.core.errors import CodedMessageError\nfrom spark.design import design_codes\n\n\n"
                 "class DesignError(CodedMessageError):\n    pass\n\n\n")
         calls = ("DesignError.of_error(e, code=design_codes.PART_UNUSABLE)\n"
                  "DesignError.of_lines(lines, code=design_codes.BOARD_UNUSABLE, fix='f')\n"
@@ -1059,18 +1063,18 @@ class EveryCodeHoldsItsFixTest(unittest.TestCase):
         own = "class Finding:\n    pass\n\n\nFinding('a', 'b', 'c')\n"
         copied = ("from collections import namedtuple\n\n\nclass Finding(namedtuple('F', 'a b c d e')):\n    pass\n\n\n"
                   "Finding(1, None, 'x', 's', None)\n")
-        derived = "from spark.core import result\n\n\nclass Finding(result.Finding):\n    pass\n\n\nFinding(1, None, 'x', 's', None)\n"
-        rebound = ("from spark.core import result\n\n\nclass Finding:\n    pass\n\n\nFinding = getattr(result, 'Finding')\n"
+        derived = "from platform_base.core import result\n\n\nclass Finding(result.Finding):\n    pass\n\n\nFinding(1, None, 'x', 's', None)\n"
+        rebound = ("from platform_base.core import result\n\n\nclass Finding:\n    pass\n\n\nFinding = getattr(result, 'Finding')\n"
                    "Finding(1, None, 'x', 's', None)\n")
         nested = "def make():\n    class Finding:\n        pass\n\n\nFinding(1, None, 'x', 's', None)\n"
-        core = "from spark.core.result import Finding\n\n\nFinding(1, None, 'x', 's', None)\n"
+        core = "from platform_base.core.result import Finding\n\n\nFinding(1, None, 'x', 's', None)\n"
         rule = "Finding makes a Finding: Finding.of takes the fix from its Code"
         self.assertEqual(calls_off_the_table({"own.py": own}, check_codes)[1], [])
         self.assertEqual(calls_off_the_table({"copied.py": copied}, check_codes)[1], ["copied.py:line 8: " + rule])
         self.assertEqual(calls_off_the_table({"derived.py": derived}, check_codes)[1], ["derived.py:line 8: " + rule])
         self.assertEqual(calls_off_the_table({"rebound.py": rebound}, check_codes)[1], ["rebound.py:line 9: " + rule])
         self.assertEqual(calls_off_the_table({"nested.py": nested}, check_codes)[1], ["nested.py:line 6: " + rule])
-        self.assertEqual(calls_off_the_table({"core.py": core}, check_codes)[1], ["core.py:line 4: spark.core.result." + rule])
+        self.assertEqual(calls_off_the_table({"core.py": core}, check_codes)[1], ["core.py:line 4: platform_base.core.result." + rule])
 
 
 class TheDrawingCodeTest(unittest.TestCase):

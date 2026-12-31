@@ -1,0 +1,6 @@
+[
+  {"file": "scripts/spark/firmware/free_path.py", "name": "P1862: the free checks' step needs the person's yes (test_check_firmware.TheStepTest.test_its_step_runs_check_firmware_on_the_whole_project)", "find": "(READS, RUNS, WRITES), False, False)", "replace": "(READS, RUNS, WRITES), True, False)"},
+  {"file": "scripts/spark/firmware/scenario_run.py", "name": "P1862: scenario_names names one scenario only (test_flow.TheNextOnlyStepTest.test_a_simulate_now_names_each_scenario_run_and_needs_the_person)", "find": "(folder / SCENARIOS).glob(SCENARIO_GLOB))", "replace": "(folder / SCENARIOS).glob(SCENARIO_GLOB))[:1]"},
+  {"file": "scripts/spark/flow/flow_reading.py", "name": "P1862: needs_you leaves out a step that needs the person's yes (test_flow.TheFollowUpTest.test_the_line_marks_a_step_that_needs_the_person_s_yes_and_names_its_script)", "find": "return bool(step.needs_person or step.needs_yes)", "replace": "return bool(step.needs_person)"},
+  {"file": "scripts/spark/checks/check.py", "name": "P1862: a check's name on the design checks page changes (test_design_page_words.FindingsTest.test_each_finding_gets_its_page_pair_and_none_names_a_script)", "find": "\"physics\": \"The board obeys physics\",", "replace": "\"physics\": \"The board obeys physics!\","}
+]

@@ -3,7 +3,7 @@
 `parts._op_function_set`. Never spark's library. The CLI reads the file and hands the list in (`Argument.payload`).
 """
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.sourcing.part_operation import PartOperation
 from spark.sourcing.part_records import function_problems
@@ -16,6 +16,7 @@ class SetFunction(PartOperation):
     problem on its id."""
 
     name = "function-set"
+    serves = ("story-say-what-i-own",)
     data_keys = ('part', 'path', 'was', 'now', 'written', 'shelf_copy')
     arguments = (Argument(("--function-set",), "part_and_function", str,
                           "set what a part does — a JSON [{does, what}] in FILE (- for stdin) — in the record's own home (--project picks the project's copy); never spark's library",

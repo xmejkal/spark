@@ -31,14 +31,14 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import layout  # noqa: E402
 from spark.breadboard import drawing, planned_layout  # noqa: E402
 from spark.layout import surface_kind  # noqa: E402
-from spark.core.codes import BAD_ARGUMENT  # noqa: E402
-from spark.core.errors import SparkError  # noqa: E402
+from platform_base.core.codes import BAD_ARGUMENT  # noqa: E402
+from platform_base.core.errors import SparkError  # noqa: E402
 from spark.layout.edit_layout import EditLayout, save, why_not_standing  # noqa: E402
 from spark.layout.show_layout import ShowLayout  # noqa: E402
 from spark.layout.kind_for import SURFACE_KINDS, surface_of  # noqa: E402
 from spark.layout.layout_edits import JoinEdit, LayoutEdits, PartEdit, SurfaceEdits, scene_join_edits  # noqa: E402
 from spark.layout.surface_kind import SurfaceRef  # noqa: E402
-from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
+from platform_base.core.outcomes import COULD_NOT_RUN  # noqa: E402
 from spark.layout.layout_codes import HOLE_TAKEN, NO_TRAIL_THROUGH, LayoutError  # noqa: E402
 from spark.layout.placement import NotHereResult  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
@@ -275,6 +275,8 @@ class TheShowTest(unittest.TestCase):
         self.assertEqual({(one.get("fill") if one.tag == svg + "rect" else None) for one in label} - {None}, {"#15181D"})
         self.assertEqual(sorted(one.get("data-part") for one in label if one.tag == svg + "rect"), ["LedRed5mm", "R1", "TactileButton", "board"])
         self.assertEqual({one.get("data-part") for one in root.iter() if one.get("class") == "leader"}, {"LedRed5mm", "TactileButton"})
+        self.assertEqual({(one.get("class"), one.get("opacity")) for one in root.iter() if one.get("class") in ("label", "leader")},
+                         {("label", "0"), ("leader", "0")})  # hidden until a viewer shows them
         self.assertFalse([one for one in root.iter() if one.tag == svg + "g" and one.get("class") in ("label", "leader")])  # no group: the picker takes g[data-part]
         self.assertFalse([one for one in label if one.get("data-step")])
 
@@ -697,10 +699,11 @@ class TheEditOnAPerfboardTest(unittest.TestCase):
         self.assertNotIn("the next build draws the sheet", out)
 
     def test_the_breadboard_keeps_its_rebuild_note_and_build_step(self):
-        kind = SURFACE_KINDS["breadboard"]()
-        self.assertEqual([note["subject"] for note in kind.rebuild_notes().notes], ["breadboard.md"])
-        self.assertEqual(kind.rebuild_notes().headline, ", the next build draws the sheet")
-        self.assertEqual(PerfboardSurfaceKind().rebuild_notes(), ([], ""))
+        kind, no_sheet = SURFACE_KINDS["breadboard"](), Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, no_sheet, True)
+        self.assertEqual([note["subject"] for note in kind.rebuild_notes(no_sheet).notes], ["breadboard.md"])
+        self.assertEqual(kind.rebuild_notes(no_sheet).headline, ", the next build draws the sheet")
+        self.assertEqual(PerfboardSurfaceKind().rebuild_notes(no_sheet), ([], ""))
 
     def test_a_pad_a_kept_part_holds_is_refused_by_the_place_check_and_nothing_is_written(self):
         project = project_with_a_perfboard({"perfboard": SurfaceEdits("perfboard", RECORD_ID, (PartEdit("TactileButton", "1.l", "k20", 0),))})

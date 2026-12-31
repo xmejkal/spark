@@ -5,7 +5,6 @@ import contextlib
 import hashlib
 import io
 import json
-import os
 import re
 import sys
 import tempfile
@@ -28,17 +27,17 @@ from spark.records import board_records  # noqa: E402
 from spark.firmware import image_builder  # noqa: E402
 import look  # noqa: E402
 from spark.bench import look_at_board  # noqa: E402
-from spark.core.cli import run_operation  # noqa: E402
+from platform_base.core.cli import run_operation  # noqa: E402
 from spark.firmware import sim_project  # noqa: E402
 from spark.records import deploy_record_store  # noqa: E402
 from spark.records import store  # noqa: E402
 from spark.records import tool_finder  # noqa: E402
 from spark.bench import image_evidence  # noqa: E402
-from fakes import FakeConsent, FakeDeployRecordStore, FakeOutsideWorld, FakeReporter, FakeToolFinder, RealChildRun, Stream  # noqa: E402
-from spark.core import outcomes  # noqa: E402
-from spark.core.events import Event  # noqa: E402
-from spark.core.operation import Argument  # noqa: E402
-from spark.core.operation_help_table import OperationHelpTable  # noqa: E402
+from fakes import FakeConsent, FakeDeployRecordStore, FakeOutsideWorld, FakeReporter, FakeToolFinder, RealChildRun, Stream, environ_without  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
+from platform_base.core.events import Event  # noqa: E402
+from platform_base.core.operation import Argument  # noqa: E402
+from platform_base.core.operation_help_table import OperationHelpTable  # noqa: E402
 from suite_runs import needs_littlefs, needs_rich  # noqa: E402
 from test_board_look import FOUND, LookCase, data, done, found  # noqa: E402
 from test_deploy import real_littlefs  # noqa: E402
@@ -63,10 +62,7 @@ UNPARSED_MAIN = "These files of firmware/ did not parse, so spark does not know 
 @contextlib.contextmanager
 def plain_environ(**set_):
     """P1032: os.environ without FORCE_COLOR and NO_COLOR, so a shell that sets them changes no text, with `set_` added."""
-    with mock.patch.dict(os.environ, set_):
-        for name in ("FORCE_COLOR", "NO_COLOR"):
-            if name not in set_:
-                os.environ.pop(name, None)
+    with environ_without("FORCE_COLOR", "NO_COLOR", **set_):
         yield
 
 
@@ -1003,14 +999,14 @@ class ACrashTest(LookScriptCase):
         self.assertEqual((code, len(said), envelope["status"], envelope["data"], envelope["problems"], envelope["next"]),
                          (2, 1, "could-not-run", None, [], []))
         self.assertEqual([(item["code"], item["fix"]) for item in envelope["unchecked"]],
-                         [("crash", "report this to the spark maintainers with the stderr traceback")])
+                         [("crash", "report this to the maintainers of the app with the stderr traceback")])
         self.assertIn("RuntimeError: boom at /opt/someone/project", problems)
 
     def test_a_crash_without_json_says_the_class_on_stderr_and_exits_2(self):
         self.run_the_scenario()
         code, said, problems = self.go_with(self.crashing())
         self.assertEqual((code, said), (2, []))
-        self.assertEqual(problems.splitlines()[:3], ["look: crashed, RuntimeError", "report this to the spark maintainers with the stderr traceback",
+        self.assertEqual(problems.splitlines()[:3], ["look: crashed, RuntimeError", "report this to the maintainers of the app with the stderr traceback",
                                                      "Traceback (most recent call last):"])
 
     def test_the_sentence_of_a_crash_holds_no_message(self):
@@ -1031,7 +1027,7 @@ class ACrashTest(LookScriptCase):
         tree = ast.parse(Path(look.__file__).read_text())
         imported = {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom)} \
             | {alias.name for node in ast.walk(tree) if isinstance(node, ast.Import) for alias in node.names}
-        self.assertEqual(imported, {"sys", "pathlib", "spark.bench", "spark.bench.look_at_board", "spark.core.cli"})
+        self.assertEqual(imported, {"sys", "pathlib", "spark.bench", "spark.bench.look_at_board", "platform_base.core.cli", "spark.records.spark_app"})
 
 
 class TheCheckRecordTest(LookScriptCase):
@@ -1102,13 +1098,15 @@ class TheHelpTest(HelpCase):
             self.assertIn(words, said)
 
     def test_the_sentence_and_the_paragraphs_are_the_operations_word_for_word(self):
-        # P481: argparse prints a raw description and epilog as they are, so the moved texts appear unwrapped
-        said = self.help_of()
-        self.assertIn("\n" + look_at_board.LookAtBoard.summary + "\n", said)
-        self.assertIn(look_at_board.LookAtBoard.details, said)
+        # P481: the page wraps to the terminal, so the words are compared and not the lines
+        said = " ".join(self.help_of().split())
+        self.assertTrue(said.startswith(look_at_board.LookAtBoard.summary))
+        self.assertIn(" ".join(look_at_board.LookAtBoard.details.split()), said)
 
     def test_a_blank_line_stands_between_the_operations_paragraphs_and_the_clis_own(self):
-        self.assertIn(look_at_board.LookAtBoard.details + "\n\n--json prints one envelope on stdout", self.help_of())
+        said = self.help_of()
+        self.assertIn("\n\n--json prints one envelope on stdout", said)
+        self.assertLess(said.index("How to use it"), said.index("--json prints one envelope on stdout"))
 
 
 class TheOneSourceTest(HelpCase):

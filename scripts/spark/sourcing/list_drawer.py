@@ -7,8 +7,8 @@ asks for the rest. It writes nothing.
 
 import json
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
-from spark.core.text_guards import printable
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
+from platform_base.core.text_guards import printable
 from spark.records import store
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.records.record_kind import Answer
@@ -57,6 +57,7 @@ class ListDrawer(PartOperation):
     each filter, the summary sentence and the one "maybe owned" question (P1769)."""
 
     name = "drawer"
+    serves = ("story-find-a-part-in-the-drawer",)
     data_keys = ('entries', 'counts', 'summary', 'question')
     project_places = ()  # it acts on the store, not on a project
     arguments = (Argument(("--drawer",), "drawer", bool, "what you own: each entry's key, label, count, the record it is, unsure, skip, holds and free, and none_left on a held part with a count of 0; with --json, a page holds at most 20 entries and about 3,400 bytes, and fewer with long labels. `truncated.next` asks for the rest"),

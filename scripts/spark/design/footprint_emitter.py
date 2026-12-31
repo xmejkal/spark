@@ -40,8 +40,8 @@ from spark.design import loader
 from spark.design import design_codes
 from spark.design import fab
 from spark.records import board_records
-from spark.core.result import Refusal
-from spark.core.text_guards import one_line
+from platform_base.core.result import Refusal
+from platform_base.core.text_guards import one_line
 
 #: From `data/fabrication.json` through `fab`, so a project that states a coarser process in its
 #: rules file gets pads drawn for it — and so the ring this DRAWS can never drift from the ring

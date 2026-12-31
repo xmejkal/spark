@@ -2,7 +2,7 @@
 
 import collections
 
-from spark.core.disjoint_sets import DisjointSets
+from platform_base.core.disjoint_sets import DisjointSets
 from spark.layout.layout_codes import JOINED_TO_OTHER, JOINED_TO_UNUSED, NOT_JOINED
 
 

@@ -52,9 +52,9 @@ so, the first is taken and the wire may find no way.
 Power and ground go through the rails, on every board (P953). A point that carries power (a record gives one of its ends
 a rail other than ground) goes on a + rail, and a point that carries ground on a - rail. The first end's step says `a
 free + rail. Mark it 3V3`, and each other end gets its own jumper to `the 3V3 rail`. The point's line ends with `— power:
-join board 3V3 to a + rail and the other ends to that rail`. The drawing puts a mark on the rail of its sign, on the side
-of the board that holds most of its ends (on a tie, its first end's side), and a second mark of that sign on the other
-side (`spark/breadboard/rails.py`). Three marks of one sign and a rail with no sign (a signal point with more ends than
+join board 3V3 to a + rail and the other ends to that rail`. The drawing puts a mark on the rail of its sign with the
+shortest wires (on a tie, the side of the board that holds most of its ends, then its first end's side), and a second mark of that
+sign on the other rail (`spark/breadboard/rails.py`). Three marks of one sign and a rail with no sign (a signal point with more ends than
 a row holds) are `not_drawn_yet`. A resistor leg on a rail goes in a free row close to the row of its other end. Its
 step says the jumper from that row to the rail. Its holes give the leg's hole, then the jumper's two holes, `d39, then
 from a39 to top + rail, hole 32` (P960). The wiring record keeps that step as kind `rail leg`. A rebuild that adds it
@@ -62,6 +62,13 @@ says the same words. A leg that sat in a free row before P953 stays there, and o
 resistor covers the holes between its legs, so no other leg or jumper lands under its body. Each rail jumper takes the free rail hole nearest its end that no part's body covers, and the step names it
 `bottom + rail, hole 5`. No jumper joins the top and bottom rails. A rebuild's line that marks a rail says its sign,
 `a free - rail, which you mark GND`. A record from before P953 has no sign, and its line keeps `a free rail`.
+
+Four named rules pick where a wire ends, before it is drawn around the parts (`spark/breadboard/short_wires.py`), so that wires stay
+short. "Rail first": power and ground meet on a rail. "Near side": a part goes on the side of the gap where the board's pins that it is
+wired to are, when it fits there. "Nearest rail": see above. "Nearest ground pin": a board whose record has more than one ground pin
+that is not doubtful uses the one with the shortest wires, and a line of the sheet names it. The rules never cost a person what they
+have: Spark lays a board that is wired already (the wiring record) or changed (moves and layout edits) in the way that keeps the most of it,
+and a board that the rules find no room for as before them (`planned_layout.plan_once`).
 
 ## The pills and the wire colours
 
@@ -71,8 +78,8 @@ the board's printed label, the part's printed name, or a resistor's `R1 end 1`. 
 across, else on its longest run along a column (turned), else beside a stub into a rail or past its end, else across at
 the nearest free place within three pitches of its wire (P1512). On a run or beside a stub it touches no part's body, end dot,
 other wire, other pill, letter, number or rail sign; at that nearest place it can lie over a letter, number or rail sign, and
-it never touches a body, end dot, other wire or other pill. A pill never lies on a hole of a rail its wire does not end in (P2056), except when no place off the other rails is free: then it keeps the place it would have had, is not `free`, and the sheet draws it there, over that rail, like any other pill. It sits in its jumper's `data-step` group. A part's caption has the
-same last place, within nine pitches of its body, and never touches a wire. Each wire is drawn in the hex of its colour word from `palette.wires` in `data/breadboards.json`,
+it never touches a body, end dot, other wire or other pill. A pill never lies on a hole of a rail its wire does not end in (P2056): when no place off them lies within three pitches of its wire, it looks again within nine (P2124), and only when still none is free it keeps the place it would have had, is not `free`, and the sheet draws it there, over that rail, like any other pill. It sits in its jumper's `data-step` group. A part's caption has the
+same last place, within nine pitches of its body, and never touches a wire. It keeps off every rail hole (P1955, #2784) and lies on a rail line only when no clear place is left, then its `free` is False (it is True for any caption that meets neither); inside the board's outline when the board has a record. Each wire is drawn in the hex of its colour word from `palette.wires` in `data/breadboards.json`,
 each at least 4.5:1 with white; the sheet and Wokwi keep the word (cyan is drawn `#0b7fa8`).
 
 ## The labels, the captions and the note
@@ -83,7 +90,8 @@ one dim, each with a thin dark outline. Every turned text reads bottom to top: a
 -90. Each part has one caption outside its body (`class="caption"`): its record's `name` up to the first comma
 (`DFRobot FireBeetle 2 ESP32-C6`), or, with no name, its id in grey. It sits above the body, else below it, at the
 body's left edge, moving out a pitch at a time (up to 9) before it slides along the body, until no body, wire, end dot,
-pill, mark or other caption is in its box. The note under the picture has one line per part with a fact not verified
+pill, mark or other caption is in its box. The captions, and a perfboard's part labels, are drawn hidden
+(`opacity="0"`): the viewer's "Part names" button shows them (the PO, 2026-12-26). The note under the picture has one line per part with a fact not verified
 (`class="note"`), named as its caption is, so a record id only where the record has no name: `MH-ET LIVE 2.9 Inch
 E-paper Module: pads and header side not verified.`, then the part picture's own note, then the wires' line.
 

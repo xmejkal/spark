@@ -25,9 +25,10 @@ from collections import namedtuple
 from pathlib import Path
 
 from spark.records import folder_walk
-from spark.core.operation import READS, WRITES
-from spark.core.result import NextStep, Refusal
-from spark.core.text_guards import ValueMessageError, flat_line
+from platform_base.core.errors import CodedMessageError
+from platform_base.core.operation import READS, WRITES
+from platform_base.core.result import NextStep, Refusal
+from platform_base.core.text_guards import flat_line
 from spark.firmware import firmware_codes
 from spark.records import store
 from spark.records import tool_finder
@@ -75,17 +76,21 @@ def filesystem(files, overrides=None):
     return bytes(fs.context.buffer)
 
 # --- MVP ---
-class InterpreterError(ValueMessageError, ValueError):
+class InterpreterError(CodedMessageError, ValueError):
     """Error: the MicroPython build cannot make an image: it is damaged, too large, or not the build for the board's chip.
     A template and its values, each value on one line (P1320): a partition label reaches the look through `cannot_check`,
     which keeps line breaks. `code` names it (P684)."""
-    code = firmware_codes.INTERPRETER_UNUSABLE
+
+    def __init__(self, template, *values):
+        super().__init__(template, *values, code=firmware_codes.INTERPRETER_UNUSABLE)
 
 
-class FilesystemError(ValueMessageError, ValueError):
+class FilesystemError(CodedMessageError, ValueError):
     """Error: the files were not written into the image's file system (P689): littlefs names the error (no space, a name too
     long) in the sentence, a value on one line (P1320), and `code` names it. It used to escape as a LittleFSError traceback."""
-    code = firmware_codes.FILES_NOT_WRITTEN
+
+    def __init__(self, template, *values):
+        super().__init__(template, *values, code=firmware_codes.FILES_NOT_WRITTEN)
 
 
 class PartitionTable(namedtuple("PartitionTable", "entries")):

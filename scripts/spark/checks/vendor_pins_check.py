@@ -45,7 +45,8 @@ from pathlib import Path
 from spark.records import board_records  # the one project walk the scripts share (project_root), and spark's root
 from spark.checks import check_codes
 from spark.records import records_codes
-from spark.core.result import Refusal
+from platform_base.core.errors import CodedMessageError
+from platform_base.core.result import Refusal
 
 #: Where the vendor's own header lives. Only Espressif's Arduino core is understood today; a
 #: board from another vendor would need its own fetcher, which is why this is a named constant
@@ -197,13 +198,9 @@ def no_project_for_live(path: Path, variant: str) -> str:
             "(init_project.py makes one); %s" % (path.resolve(), offline))
 
 
-class CouldNotKeepError(Exception):
+class CouldNotKeepError(CodedMessageError):
     """A live check could not fetch the vendor's header or keep it; the message names the place and the cause, and
     `code` (check_codes) says which."""
-
-    def __init__(self, message, code):  # --- MVP --- (P693)
-        super().__init__(message)
-        self.code = code
 
 
 def keep_live_header(path: Path, variant: str, repo: str):
@@ -215,17 +212,16 @@ def keep_live_header(path: Path, variant: str, repo: str):
     try:
         target = project_header(path, variant)
     except board_records.BoardError:
-        raise CouldNotKeepError(no_project_for_live(path, variant), check_codes.BOARD_HAS_NO_PROJECT) from None
+        raise CouldNotKeepError("%s", no_project_for_live(path, variant), code=check_codes.BOARD_HAS_NO_PROJECT) from None
     try:
         header = fetch_variant_header(variant, repo)
     except RuntimeError as broken:
-        raise CouldNotKeepError(str(broken), check_codes.HEADER_NOT_FETCHED) from None
+        raise CouldNotKeepError.of_error(broken, code=check_codes.HEADER_NOT_FETCHED) from None
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(header)
     except OSError as refused:
-        raise CouldNotKeepError("fetched the header but could not keep it at %s: %s"
-                           % (target, refused.strerror or refused), check_codes.HEADER_NOT_KEPT) from None
+        raise CouldNotKeepError("fetched the header but could not keep it at %s: %s", target, refused.strerror or refused, code=check_codes.HEADER_NOT_KEPT) from None
     return header, target
 
 

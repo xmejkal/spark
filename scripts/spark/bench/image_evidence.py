@@ -10,21 +10,21 @@ import abc
 import hashlib
 import json
 import subprocess
-import sys
 from pathlib import Path
 
 from spark.bench import board_codes
 from spark.bench import board_grant
 from spark.records.brief import UnnamedMust
+from spark.records.child_python import child_python
 from spark.design import loader
 from spark.firmware import image_builder
 from spark.firmware import project_image
 from spark.firmware import sim_project
 from spark.records import onboard_parts
 from spark.firmware.project_image import BUILD_IMAGE_HINT, NO_SIMULATION_FLAG
-from spark.core import outcomes
-from spark.core import text_guards
-from spark.core.outside import ProgramRunner
+from platform_base.core import outcomes
+from platform_base.core import text_guards
+from platform_base.core.outside import ProgramRunner
 from spark.records import tool_finder
 from spark.firmware.scenario_steps import (NO_MAIN, ONE_RUN_MESSAGE, READY, SET_CONTROL, WHY_LOG_UNREADABLE, ScenarioSteps,
                                             file_hashes)
@@ -136,7 +136,7 @@ class CompileCheck:
         self.run = run
 
     def why_not(self):
-        command = [sys.executable, "-I", "-B", "-c", COMPILE_CHILD]
+        command = child_python() + ["-c", COMPILE_CHILD]
         try:
             done = self.run(command, input=json.dumps(self.files), capture_output=True, text=True, errors="replace",
                             timeout=COMPILE_TIMEOUT_S)

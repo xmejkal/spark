@@ -1,17 +1,5 @@
 [
  {
-  "file": "scripts/spark/core/cli.py",
-  "name": "a refusal while the outside is built says no line",
-  "find": "return _refused_result(refused)._replace(diagnostics=[refusal_line(refused)])",
-  "replace": "return _refused_result(refused)"
- },
- {
-  "file": "scripts/spark/core/renderers.py",
-  "name": "a needs_person step says the terminal again",
-  "find": "YOU_MESSAGE if step.needs_yes else PERSON_FIRST_MESSAGE if step.needs_person",
-  "replace": "YOU_MESSAGE if step.needs_yes or step.needs_person"
- },
- {
   "file": "scripts/spark/build/project_init.py",
   "name": "init says a missing replies file without its code and fix",
   "find": "return refused_answer(refusal)._replace(diagnostics=[refusal_line(refusal)])",
@@ -30,16 +18,16 @@
   "replace": "ending = DESIGN_ERROR"
  },
  {
-  "file": "scripts/emit_board.py",
+  "file": "scripts/spark/design/emit_board_operation.py",
   "name": "emit_board exits 2 on every refusal (test_emit_board)",
-  "find": "return EXIT_FOR[refused.status]",
-  "replace": "return EXIT_COULD_NOT_RUN"
+  "find": "Finding.of(refused.status, None, refused.code, str(refused))",
+  "replace": "Finding.of(COULD_NOT_RUN, None, refused.code, str(refused))"
  },
  {
   "file": "scripts/spark/design/board_emitter.py",
   "name": "the refused input drops the error's status (test_emit_board, test_check_spine)",
-  "find": "broken.code, broken.status) from broken",
-  "replace": "broken.code) from broken"
+  "find": "code=broken.code, status=broken.status) from broken",
+  "replace": "code=broken.code) from broken"
  },
  {
   "file": "scripts/spark/design/pin_assignment.py",

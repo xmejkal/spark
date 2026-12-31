@@ -16,8 +16,8 @@ import ast
 import collections
 from pathlib import Path
 
-from spark.core.outcomes import NOT_CHECKED, NOT_CHECKED_MESSAGE, RECORDED
-from spark.core.text_guards import plural, printable
+from platform_base.core.outcomes import NOT_CHECKED, NOT_CHECKED_MESSAGE, RECORDED
+from platform_base.core.text_guards import plural, printable
 from spark.firmware.import_probe import PIN_MAP, PIN_MODULE
 from spark.firmware.project_secrets import FIRMWARE_FOLDER, is_secret_path
 from spark.records.folder_walk import files_under

@@ -31,9 +31,9 @@ TESTS = Path(__file__).resolve().parent
 PATH_LINE = "sys.path.insert(0, str(Path(__file__).resolve().parent))"
 
 
-#: The stems of the modules in spark's area packages (`scripts/spark/<area>/`): `import store` still names spark's own
+#: The stems of the modules in spark's area packages (`scripts/spark/<area>/`) and in the platform's library: `import store` still names spark's own
 #: since the records move (P718), though only `from spark.records import store` imports it.
-AREA_STEMS = {path.stem for path in (TESTS.parent / "scripts" / "spark").rglob("*.py") if path.name != "__init__.py"}
+AREA_STEMS = {path.stem for path in (TESTS.parent / "scripts").rglob("*.py") if path.name != "__init__.py"}
 
 
 def is_sparks(name):

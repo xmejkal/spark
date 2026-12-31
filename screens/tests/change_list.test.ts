@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { changeRows, escapeLooks, lookingLine, wireChangeList } from "../src/change_list";
 import { FakeContextSink } from "../src/context_sink";
-import { previewOf, type Preview } from "../src/envelope";
+import { previewOf, type Preview } from "../src/move_envelope";
 import { open } from "../src/screen";
 
 const led = previewOf(JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light.move-led-a-20b.answer.json"), "utf8"))) as Preview;

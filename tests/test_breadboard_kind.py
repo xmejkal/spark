@@ -22,13 +22,14 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
+from older_sheet import setUpModule, tearDownModule  # noqa: E402,F401  the sheets these tests were written for
 from spark.breadboard import drawing, drawing_match, planned_layout, wiring_steps  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind, NoWayJumpers  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
 from spark.breadboard.breadboard_codes import JOIN_NO_WAY, join_no_way_words  # noqa: E402
 from spark.breadboard.breadboard_json_scene import BreadboardJsonScene  # noqa: E402
-from spark.core import outcomes  # noqa: E402
-from spark.core.errors import SparkError  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
+from platform_base.core.errors import SparkError  # noqa: E402
 from spark.layout import surface_kind  # noqa: E402
 from spark.layout.layout_codes import NOT_JOINED  # noqa: E402
 from spark.layout.layout_edits import LayoutEdits, PartEdit  # noqa: E402

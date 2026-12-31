@@ -18,7 +18,7 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.core.zone_time import day_and_time  # noqa: E402
+from platform_base.core.zone_time import day_and_time  # noqa: E402
 from spark.firmware.firmware_check import INPUTS  # noqa: E402
 from spark.flow import checks_reading  # noqa: E402
 from spark.records.check_record import CheckRecordStore  # noqa: E402

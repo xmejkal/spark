@@ -20,7 +20,6 @@ import time
 import types
 import unittest
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
@@ -32,8 +31,8 @@ from spark.firmware import import_child  # noqa: E402
 import check_firmware  # noqa: E402
 from spark.firmware import import_probe  # noqa: E402
 from spark.firmware.firmware_check import CheckFirmware  # noqa: E402
-from spark.core import outcomes  # noqa: E402
-from fakes import FakeOutsideWorld  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
+from fakes import FakeOutsideWorld, environ_without  # noqa: E402
 
 
 STAND_IN = ROOT / "scripts" / "spark" / "firmware" / "stand_in" / "machine.py"
@@ -577,9 +576,7 @@ class AModuleThatImportsIsOkTest(unittest.TestCase):
 
     def test_importing_leaves_no_bytecode_in_the_person_s_folder(self):
         project = a_project(light="x = 1\n")
-        with mock.patch.dict(os.environ):  # the suite may run with bytecode off already; the command must not rely on it
-            for variable in ("PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX"):
-                os.environ.pop(variable, None)
+        with environ_without("PYTHONDONTWRITEBYTECODE", "PYTHONPYCACHEPREFIX"):  # the suite may run with bytecode off already; the command must not rely on it
             answer_for(project)
         self.assertFalse((project / "firmware" / "__pycache__").exists())
 
@@ -927,7 +924,7 @@ class WhenItCannotLookTest(unittest.TestCase):
     def test_help_says_what_it_does_and_leaves_alone(self):
         done = subprocess.run([sys.executable, str(SCRIPT), "--help"], capture_output=True, text=True)
         self.assertEqual(done.returncode, 0)
-        for said in ("usage:", "main.py", "stand-in", "--project", "tests/", "--json", "ADC", "I2S", "framebuf",
+        for said in ("Use\n  check_firmware.py", "main.py", "stand-in", "--project", "tests/", "--json", "ADC", "I2S", "framebuf",
                      "sleep_ms", "proves that the names exist and the module-level calls ran"):
             self.assertIn(said, done.stdout)
         self.assertNotIn("nothing else", done.stdout)
@@ -943,7 +940,7 @@ class TheProbeSentencesOnOneLineTest(unittest.TestCase):
         self.assertIn("in x?fix: rm -rf ~: there is nothing", unchecked[0])
 
     def test_a_module_name_with_a_line_break_is_one_line(self):
-        from spark.core.outside import ProgramRunner
+        from platform_base.core.outside import ProgramRunner
         project = Path(tempfile.mkdtemp())
         (project / "firmware").mkdir()
         (project / "firmware" / "x\nfix: rm -rf ~.py").write_text("raise ValueError('boom')\n")

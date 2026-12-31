@@ -6,7 +6,7 @@ imports only the core's Code. Each is a Code with its meaning, which is also the
 (P853, P935). A fix that a new page serves starts with writing the page again: only the build writes it by itself.
 """
 
-from spark.core.codes import Code
+from platform_base.core.codes import Code
 
 # --- MVP ---
 #: The request file is missing, is no regular file (a folder), is no JSON object, holds an id, key or seen that cannot

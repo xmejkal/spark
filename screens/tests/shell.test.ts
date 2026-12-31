@@ -31,7 +31,7 @@ for (const name of ["app.html", "page.html"]) {
     expect(html).toMatch(/<div id="sheet"[^>]*data-grab-label="Drag to lay this trail through another pad\."/);
     expect(html).toMatch(/<div id="sheet"[^>]*data-back-label="Show the back face to move a trail\."/);
     expect(html).toMatch(/<div id="sheet"[^>]*data-enter-label="Enter to move\."/);
-    expect(html).toMatch(/<div id="sheet"[^>]*data-checking-label="Through \{pad\}, checking"/);
+    expect(html).toMatch(/<div id="sheet"[^>]*data-checking-label="Through \{place\}, checking"/);
     expect(html).toMatch(/<div id="sheet"[^>]*data-failed-label="Could not check this pad: the chat did not pass the call to spark\."/);
     expect(html).toMatch(/#readout\.refused \{ color: #B00020; \}/);
   });
@@ -41,7 +41,7 @@ for (const name of ["app.html", "page.html"]) {
     expect(html).toMatch(/<div id="sheet"[^>]*data-hole-last-label="Go to the last step to move a part\."/);
     expect(html).toMatch(/<div id="sheet"[^>]*data-hole-again-label="A new move replaces the one shown\."/);
     expect(html).toMatch(/<div id="sheet"[^>]*data-hole-holding-label="Holding \{part\} by pin \{pin\}\. Over \{hole\}: checking\. Arrows move it, Enter drops it, Esc puts it back\."/);
-    expect(html).toMatch(/<div id="sheet"[^>]*data-hole-checking-label="Hole \{pad\}, checking"/);
+    expect(html).toMatch(/<div id="sheet"[^>]*data-hole-checking-label="Hole \{place\}, checking"/);
     expect(html).toMatch(/<div id="sheet"[^>]*data-hole-failed-label="Could not check this hole: /);
   });
   test(`${name}: the step line stands above the words, in 17 px bold, and nothing is clamped`, () => {
@@ -186,9 +186,9 @@ test("app.html holds every data-home label that FlowView and the Home bar read",
   const html = readFileSync(join(import.meta.dir, "..", "shells", "app.html"), "utf8");
   const read = new Set([
     ...readFileSync(join(import.meta.dir, "..", "src", "flow_view.ts"), "utf8").matchAll(/words\.(home[A-Za-z]*)/g),
-    ...readFileSync(join(import.meta.dir, "..", "src", "tool_screen.ts"), "utf8").matchAll(/words\.(home)\b/g),
+    ...readFileSync(join(import.meta.dir, "..", "src", "maker_mode.ts"), "utf8").matchAll(/words\.(home)\b/g),
   ].map((m) => m[1]));
-  expect([...read].sort()).toEqual(["home", "homeDev", "homeDrawer", "homeNext", "homeStations"]);
+  expect([...read].sort()).toEqual(["home", "homeDev", "homeDrawer", "homeNext", "homeProjects", "homeStations"]);
   expect(html).toMatch(/data-home="Home" data-home-next="NEXT" data-home-stations="Where the project stands" data-home-dev="For developers"/);
 });
 
@@ -363,6 +363,7 @@ for (const name of ["app.html", "page.html"]) {
     expect(row).toMatch(/data-focus="step" aria-pressed="true"[^>]*>This step</);
     expect(row).toMatch(/data-focus="whole" aria-pressed="false"[^>]*>Whole board</);
     expect(row.indexOf('id="switch3d"')).toBeLessThan(row.indexOf('id="focus"'));
+    expect(row).toContain('<button type="button" id="names" aria-pressed="false" hidden>Part names</button>');
     expect(row.indexOf('id="reasonFocus"')).toBeLessThan(row.indexOf('id="reason3d"'));
     expect(css).toContain('#focus button[aria-disabled="true"], #focus button[aria-disabled="true"]:hover { background: #F6F5F1; color: #9AA0A8; cursor: default; }');
   });
@@ -376,7 +377,7 @@ for (const name of ["app.html", "page.html"]) {
     for (const [id, words] of [["left3d", "Turn left"], ["right3d", "Turn right"], ["above3d", "From above"], ["reset3d", "Reset view"], ["nearer3d", "Zoom in"], ["farther3d", "Zoom out"], ["back3d", "Show 2D"]]) {
       expect(html).toContain(`id="${id}">${words}</button>`);
     }
-    expect(html).toContain('<p id="caption3d" data-turn="Drag to turn it, scroll or use Zoom in and Zoom out to zoom." data-assumed="Assumed, as the 2D sheet says: the family of {parts}." data-flat-board="The board lies flat: its size is not known." data-flat-wires="The wires lie flat, as on the 2D sheet: their thickness is not known."></p>');
+    expect(html).toContain('<p id="caption3d" data-turn="Drag to turn it. To zoom, pinch, hold Ctrl and scroll, or use Zoom in and Zoom out." data-assumed="Assumed, as the 2D sheet says: the family of {parts}." data-flat-board="The board lies flat: its size is not known." data-flat-wires="The wires lie flat, as on the 2D sheet: their thickness is not known."></p>');
     expect(html).not.toContain("data-unknown"); // P2037: the flat parts' words are the core's, in the scene's body_notes
     expect(html).toContain("3D is not available here. This window cannot draw it. The 2D view shows the same layout.");
     expect(html).toMatch(/<div id="stage3d" hidden>/);

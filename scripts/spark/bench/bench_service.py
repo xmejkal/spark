@@ -17,7 +17,7 @@ from spark.bench import board_console
 from spark.bench import board_grant
 from spark.bench import known_board
 from spark.bench.board_look import boards_of, port_of
-from spark.core import outcomes
+from platform_base.core import outcomes
 from spark.records.deploy_record_store import DeployRecordStore, LastDeploy, made_by_of
 
 # --- MVP ---

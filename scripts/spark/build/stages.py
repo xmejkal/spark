@@ -16,7 +16,7 @@ the table does not apply, because the block is generated.
 from collections import namedtuple
 
 from spark.build import build_codes
-from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS, SKIPPED
+from platform_base.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS, SKIPPED
 
 # --- MVP ---
 #: What a build stopped at the footprint stage still gives, after the gaps `footprint_emitter.why_no_footprint` lists (P407).

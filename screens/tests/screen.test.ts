@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { modelsOf, open, refuse, showPreview, showTitle, showUndrawn } from "../src/screen";
 import type { OperationRunner } from "../src/operation_runner";
 import type { Scene } from "../src/scene";
-import type { Preview } from "../src/envelope";
+import type { Preview } from "../src/move_envelope";
 
 // refuse() over a plain-object document: it reads only getElementById.
 test("a refusal hides the faces control, so no control stands over the old picture, and puts the words where the step's go", () => {

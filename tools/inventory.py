@@ -27,8 +27,8 @@ PAGES = ("commands/*.md", "skills/**/*.md", "agents/*.md", ".claude/agents/*.md"
          "scrum/*.md")
 FLAG = re.compile(r"(?<![\w-])--[a-z][a-z0-9-]*")
 #: What a command imports to parse its flags: argparse, or the core's `cli` module, whose `run_cli` builds the parser
-#: from its Operation's arguments (P839). `cli` matches `from spark.core.cli import run_cli` and `from spark.core
-#: import cli` alike, and not `import spark.core.cli`, which no script writes. A command that imports neither prints
+#: from its Operation's arguments (P839). `cli` matches `from platform_base.core.cli import run_cli` and `from platform_base.core
+#: import cli` alike, and not `import platform_base.core.cli`, which no script writes. A command that imports neither prints
 #: no flags in `--help`.
 PARSERS = {"argparse", "cli"}
 #: How long a command's `--help` may run before the inventory says so and reads no flags of it.
@@ -53,8 +53,8 @@ class Script:
                         for alias in node.names}
         froms = [node for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.module]
         self.imports |= {node.module.split(".")[0] for node in froms}
-        self.imports |= {node.module.split(".")[-1] for node in froms}  # from spark.core.outcomes import X
-        self.imports |= {alias.name for node in froms if node.module.split(".")[0] == "spark" for alias in node.names}
+        self.imports |= {node.module.split(".")[-1] for node in froms}  # from platform_base.core.outcomes import X
+        self.imports |= {alias.name for node in froms if node.module.split(".")[0] in ("spark", "platform_base") for alias in node.names}
         self.flags = self._flags(seconds) if self.is_command and PARSERS & self.imports else []
 
     def _flags(self, seconds):

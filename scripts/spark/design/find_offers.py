@@ -6,8 +6,8 @@ says how to build with it. It writes nothing.
 """
 
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
-from spark.core.text_guards import flat_line
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
+from platform_base.core.text_guards import flat_line
 from spark.records.answer_operation import ANSWER_ARGUMENTS, AnswerOperation
 from spark.records.record_kind import Answer, _cannot
 from spark.sourcing import datasheets, matching
@@ -40,6 +40,7 @@ class FindOffers(AnswerOperation):
     how many more the cutoff dropped; a matcher name that does not fit is a could-not-run item with its code."""
 
     name = "need"
+    serves = ("story-pick-a-part-per-need",)
     data_keys = ('need', 'vendor_order', 'found', 'drafts', 'catalog', 'more', 'matcher')
     arguments = (Argument(("--need",), "words", str, "what you own and what spark knows for a need, before researching: the words against "
                           "what each record (parts and boards, every layer) or drawer entry does, its tags, names and text, owned first (word-overlap); "

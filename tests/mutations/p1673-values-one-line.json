@@ -54,13 +54,13 @@
   "replace": "lines = [NEED_NOTHING % ("
  },
  {
-  "file": "scripts/spark/sourcing/make_picture.py",
+  "file": "scripts/spark/breadboard/make_picture.py",
   "name": "P1673: the no-family sentence takes the family raw (test_values_one_line.TheCatalogueTest.test_a_line_break_in_one_value_makes_no_line_in_any_reading_operation_s_text_report)",
   "find": "flat_line(\"no family %s in data/part-families.json\", family)",
   "replace": "\"no family %s in data/part-families.json\" % family"
  },
  {
-  "file": "scripts/spark/sourcing/make_picture.py",
+  "file": "scripts/spark/breadboard/make_picture.py",
   "name": "P1673: the no-family subject is the family raw (test_values_one_line.TheCatalogueTest.test_a_line_break_in_one_value_makes_no_line_in_any_reading_operation_s_text_report)",
   "find": "_problem(\n                flat_line(\"%s\", family), ",
   "replace": "_problem(\n                family, "

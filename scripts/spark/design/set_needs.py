@@ -3,7 +3,7 @@
 `parts._op_needs_set`. Every write sets, never adds. The CLI reads the file and hands the list in (`Argument.payload`).
 """
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
 from spark.records.answer_operation import ANSWER_ARGUMENTS, AnswerOperation
 from spark.records.record_kind import Answer
 from spark.sourcing.write_answers import write_lines
@@ -15,6 +15,7 @@ class SetNeeds(AnswerOperation):
     """Operation: `needs-set` as parts.py answers it: each change made or refused, and whether the file was written."""
 
     name = "needs-set"
+    serves = ("story-idea-to-needs",)
     data_keys = ('changes', 'written', 'basis_noted', 'fingerprint')
     arguments = (Argument(("--needs-set",), "project_and_items", str,
                           "set a project's needs from a JSON list in FILE (- for stdin): every write sets, never adds. "

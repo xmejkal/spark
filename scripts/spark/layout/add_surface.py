@@ -9,13 +9,13 @@ the record is a board of its kind, checks that kind can read it, and writes one 
 
 from pathlib import Path
 
-from spark.core.codes import BAD_ARGUMENT
-from spark.core.errors import SparkError
-from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation
-from spark.core.outcomes import OK, PROBLEMS
-from spark.core.result import Headline, NextStep, OperationResult
-from spark.core.text_guards import printable
-from spark.flow.offer_steps import layout_step, whole
+from platform_base.core.codes import BAD_ARGUMENT
+from platform_base.core.errors import SparkError
+from platform_base.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation
+from platform_base.core.outcomes import OK, PROBLEMS
+from platform_base.core.result import Headline, NextStep, OperationResult
+from platform_base.core.text_guards import printable
+from spark.records.next_steps import layout_step, whole
 from spark.layout import kind_for as kind_for_module
 from spark.layout import layout_codes as words
 from spark.layout.edit_layout import save
@@ -25,7 +25,7 @@ from spark.layout.surface_kind import SurfaceRef
 from spark.records import record_kind, records_codes, store
 from spark.records.answer_operation import ANSWER_ARGUMENTS, PAGE_FIX, STALE_SENTENCE
 from spark.records.check_record import inputs_fingerprint, stale_refusal
-from spark.records.paths_privacy import paths_privacy
+from spark.records import spark_store
 from spark.sourcing import part_records
 
 # --- MVP ---
@@ -56,10 +56,10 @@ def nearest_surface_record(project):
     return None
 
 
-def _shown(result, record, fingerprint):
-    """`result` with `data.name` (the record's `name`, else its id) and `data.fingerprint` (a dry run's, else None): what the page's add screen reads."""
+def _shown(result, record, fingerprint, svg=None):
+    """`result` with `data.name` (the record's `name`, else its id) and `data.fingerprint` (a dry run's, else None) and `data.svg` (the board a dry run adds, if asked, else None): what the page's add screen reads."""
     name = record.get("name") if isinstance(record.get("name"), str) and record["name"] else result.data["surface"]["record"]
-    return result._replace(data=dict(result.data, name=name, fingerprint=fingerprint))
+    return result._replace(data=dict(result.data, name=name, fingerprint=fingerprint, svg=svg))
 
 
 class AddSurface(Operation):
@@ -70,6 +70,7 @@ class AddSurface(Operation):
     """
 
     name = "add-surface"
+    serves = ("story-solder-on-a-perfboard",)
     summary = ("add a board of holes to the project's layout record as a surface, from the id of its part record: run with "
                "--dry-run first, its next is the exact write (P1500)")
     details = """--record is the id of the board's part record (the project's parts/ folder, then your shelf, then spark's library); with
@@ -82,16 +83,17 @@ write, its next is layout.py show --surface ID. --seen is the dry run's data.fin
 project's parts/ or your shelf changed since, nothing is written (changed_since_preview).
 
 With --json, data holds surface ({id, kind, record}), name (the record's name), tell (one sentence for Claude), written
-and fingerprint (a dry run's, else null)."""
+fingerprint (a dry run's, else null) and svg (with --dry-run --svg, the picture of the board the write adds, up to about 141 KB and 1 to 6 s to plan, by project; else null: show-layout draws a kept or held board)."""
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project folder (default: here)"),
                  Argument(("--record",), "record", str, "the id of the board's part record (default: the nearest one a surface kind accepts: your project, your shelf, spark's library)", metavar="ID"),
                  Argument(("--surface",), "surface", str, "the new surface's id (default: the kind's name, perfboard)", metavar="ID"),
                  Argument(("--dry-run",), "dry_run", bool, "check the surface and write nothing; its next is the write"),
                  ANSWER_ARGUMENTS["seen"],
+                 Argument(("--svg",), "svg", bool, "with --dry-run, add the picture of the board the write adds (the same one show-layout --svg draws after it) to data.svg"),
                  COMMON_ARGUMENTS["json"])
     effects = (READS, WRITES)
-    data_keys = ("surface", "name", "tell", "written", "fingerprint")
-    privacy_for = staticmethod(paths_privacy)
+    data_keys = ("surface", "name", "tell", "written", "fingerprint", "svg")
+    privacy_for = staticmethod(spark_store.privacy_for)
 
     def effects_of(self, values):
         return (READS,) if values.get("dry_run") else (READS, WRITES)
@@ -119,7 +121,8 @@ and fingerprint (a dry run's, else null)."""
         if stale := stale_refusal(None if dry_run else values.get("seen"), fingerprint, records_codes.CHANGED_SINCE_PREVIEW,
                                   (sentence, sentence, records_codes.CHANGED_SINCE_PREVIEW.fix), on_page=(sentence, PAGE_FIX)):
             return stale
-        kind().read(project, ref)  # the check: this kind can make the surface of this record
+        made = kind()
+        read = made.read(project, ref)  # the check: this kind can make the surface of this record
         held = edits.surfaces.get(surface)
         previewed = fingerprint if dry_run else None
         if held is not None and (held.kind, held.record) == (ref.kind, ref.record):
@@ -127,9 +130,12 @@ and fingerprint (a dry run's, else null)."""
         if held is not None or (surface in kind_for_module.SURFACE_KINDS and surface != kind.name):
             raise SparkError("the surface id %s is held by another surface", surface, code=words.SURFACE_TAKEN, status=PROBLEMS,
                              fix=words.SURFACE_TAKEN.fix % surface)
+        added = edits.with_surface(surface, kind.name, record_id)
         if not dry_run:
-            save(project, edits.with_surface(surface, kind.name, record_id))
-        return _shown(self._answer(project, ref, not dry_run, dry_run), record, previewed)
+            save(project, added)
+        # P1968: the picture of the board the Keep adds, planned as show-layout plans it after the Keep (the surface's settings are the defaults)
+        svg = show_layout.plan_and_scene(made, project, read, added, show_layout.View(surface, svg=True))[1]["svg"] if dry_run and values.get("svg") else None
+        return _shown(self._answer(project, ref, not dry_run, dry_run), record, previewed, svg)
 
     def _answer(self, project, ref, written, dry_run, held=False):
         shown = layout_step(project, ref.id, words.ADD_SHOW_WHY, env=None)  # add-surface's step has never named the store

@@ -4,7 +4,7 @@
 can tell what shrank. The CLI reads the file and hands the payload in (`Argument.payload`).
 """
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
 from spark.records import store
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.sourcing import drawer
@@ -17,6 +17,7 @@ class ImportDrawer(PartOperation):
     """Operation: `drawer-import` as parts.py answers it: the changes, the questions, what shrank since the last import."""
 
     name = "drawer-import"
+    serves = ("story-say-what-i-own",)
     data_keys = ('changes', 'questions', 'shelved', 'smaller')
     project_places = ()  # it acts on the store, not on a project
     arguments = (Argument(("--drawer-import",), "source_and_payload", str,

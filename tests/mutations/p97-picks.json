@@ -85,15 +85,9 @@
  },
  {
   "file": "scripts/spark/records/store.py",
-  "name": "a listed folder is found by its spelling, not by where it is",
-  "find": "    return next((name for name, where in projects().items() if where.resolve() == folder), None)",
-  "replace": "    return next((name for name, where in projects().items() if str(where) == str(folder)), None)"
- },
- {
-  "file": "scripts/spark/records/store.py",
   "name": "a dry run lists the project",
-  "find": "number + 1\n    return name\n",
-  "replace": "number + 1\n    write_json(\"projects\", None, dict(listed, **{name: str(folder)}))\n    return name\n",
+  "find": "    return _kept().plan_listed_name(folder)",
+  "replace": "    return _kept().add_project(folder)",
   "tier": "critical"
  },
  {

@@ -1,10 +1,11 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fieldsOf, FormError, valuesOf } from "../src/operation_form";
+import { fieldsOf, valuesOf } from "../src/operation_form";
 
 // The real tool list of `python -m spark_mcp --web` (tests/test_screens_contract.py keeps it current).
 const tools: any[] = JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "web-tools.json"), "utf8")).tools;
+// The platform tests the form over a toy tool list; these four stay for spark's real schemas (needs-set, pick, run-scenario, look, show-layout).
 const schemaOf = (name: string) => tools.find((tool) => tool.name === name).inputSchema;
 
 test("needs-set's form is its items as JSON text, labelled by the Operation's own help, with no project and no dry run", () => {
@@ -29,11 +30,6 @@ test("a list place says what its line holds by its schema alone: pick's NEED=ID,
   expect(fieldsOf(schemaOf("show-flow")).length).toBe(0);
 });
 
-test("text that is no JSON is refused, naming its field", () => {
-  expect(() => valuesOf(schemaOf("needs-set-preview"), { project_and_items: "[{" })).toThrow(FormError);
-  expect(() => valuesOf(schemaOf("needs-set-preview"), { project_and_items: "[{" })).toThrow("project_and_items");
-});
-
 test("a const is sent and never shown; an enum is a select; a boolean a checkbox, sent only when ticked; an integer a number", () => {
   const scenario = schemaOf("run-scenario");
   expect(fieldsOf(scenario).map((field) => field.name)).not.toContain("dry_run");
@@ -45,10 +41,4 @@ test("a const is sent and never shown; an enum is a select; a boolean a checkbox
   expect(valuesOf(schemaOf("look"), { no_simulation: false, ignore_older_runs: true })).toEqual({ ignore_older_runs: true });
   const surface = fieldsOf(schemaOf("show-layout")).find((field) => field.options.length > 0);
   expect(surface?.kind).toBe("select");
-});
-
-test("an empty field is left out, so the Operation's own default holds; a tool with no argument has no field", () => {
-  expect(valuesOf(schemaOf("requirements-preview"), { replies: "   " })).toEqual({});
-  expect(fieldsOf(schemaOf("show-flow"))).toEqual([]);
-  expect(fieldsOf(schemaOf("check-firmware"))).toEqual([]);
 });

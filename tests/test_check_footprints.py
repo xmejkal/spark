@@ -583,7 +583,7 @@ class AMisspeltSeverityIsNotASilentPassTest(unittest.TestCase):
         return build_check.Finding("drill-fit", "J1", "too small", severity="problems")
 
     def _patched_run(self, module):
-        """`run` replaced where it is looked up: the CLI's `main` reads its own name, a `Check` reads `build_check`'s."""
+        """`run` replaced where it is looked up: the Operation and a `Check` both read `build_check`'s."""
         original = module.run
         module.run = lambda circuit, placeholders=(), rules=None: [self._misspelt()]
         self.addCleanup(setattr, module, "run", original)
@@ -597,7 +597,7 @@ class AMisspeltSeverityIsNotASilentPassTest(unittest.TestCase):
 
     def test_the_status_of_a_run_with_one_misspelt_finding_is_could_not_run_not_ok(self):
         import tempfile
-        self._patched_run(check_footprints)
+        self._patched_run(build_check)
         path = Path(tempfile.mkdtemp()) / "circuit.json"
         path.write_text("[]")
         out = io.StringIO()

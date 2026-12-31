@@ -1,11 +1,5 @@
 [
  {
-  "file": "scripts/spark/core/result.py",
-  "name": "P1746: the envelope leaves out sentence_on_page (test_edit_layout, the page-words test)",
-  "find": "item.update(sentence_on_page=finding.on_page[0], fix_on_page=finding.on_page[1])",
-  "replace": "item.update(fix_on_page=finding.on_page[1])"
- },
- {
   "file": "scripts/spark/layout/edit_layout.py",
   "name": "P1746: why_not_standing drops the page words of a refusal (test_edit_layout, the page-words test)",
   "find": "._replace(on_page=refused.on_page)",
@@ -44,8 +38,8 @@
  {
   "file": "screens/src/drag.ts",
   "name": "P1746: a grab does not clear the old refusal (drag.test, the next-action test)",
-  "find": "    if (grab === null) return false;\n    this.d.acted?.();\n",
-  "replace": "    if (grab === null) return false;\n"
+  "find": "    this.d.acted?.();\n    this.grab = g;\n    this.state = \"held\";\n",
+  "replace": "    this.grab = g;\n    this.state = \"held\";\n"
  },
  {
   "file": "screens/src/drag.ts",
@@ -68,7 +62,7 @@
  {
   "file": "screens/src/drag.ts",
   "name": "P1746 review: a pick by the arrow keys leaves an old refusal in the strip (drag.test, the arrow keys test)",
-  "find": "    this.d.acted?.(); // a pick by the arrow keys is the person's next action (the P1746 review)\n",
+  "find": "    this.d.acted?.(); // a pick by the arrow keys is the person's next action\n",
   "replace": ""
  },
  {
@@ -76,5 +70,11 @@
   "name": "P1746 review: free holes with a gap are said as a range (test_breadboard_kept_edits, the run and gaps test)",
   "find": "        run = len(letters) > 2 and all(ord(b) - ord(a) == 1 for a, b in zip(letters, letters[1:]))",
   "replace": "        run = len(letters) > 2"
+ },
+ {
+  "file": "screens/src/trail_mover.ts",
+  "name": "P1636: a trail's arrow key goes to the nearest pad that way, not a pitch (trail_mover.test.ts)",
+  "find": "  step = (_t: Trail,",
+  "replace": "  unused = (_t: Trail,"
  }
 ]

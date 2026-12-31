@@ -75,7 +75,7 @@
   "replace": "line = line_of(chosen[0].key, result)"
  },
  {
-  "file": "scripts/spark/flow/offer_steps.py",
+  "file": "scripts/spark/records/next_steps.py",
   "name": "the build from the page keeps nothing in the project (P829)",
   "find": "[str(kept_requirements(project)), \"--keep\", str(whole(project))]",
   "replace": "[str(kept_requirements(project))]"

@@ -1,13 +1,16 @@
 // The home (P1732): the view of `show-flow` in the maker mode. It draws what the answer says of where the project stands: its title, its goal (P1257), one row
 // for each station (its mark, name, status word and note), the NOW sentence and the one step as a button. It holds no sentence and computes
 // nothing: the station's `name`, `shown_mark`, `word` and `note_says` and the now's `says` and `heading` are Python's, in the page's own words (`says_on_page` and `heading_on_page` put in their place by the server, P1733) (`guide.with_words`,
-// `show_flow.with_command`), and the labels are the shell's `data-home-*`. A step whose op has a view of its own is a button that opens that view
+// `flow_reading.with_command`), and the labels are the shell's `data-home-*`. A step whose op has a view of its own is a button that opens that view
 // and sends it at once (a station that holds a pressed step is a button too, P1770, and its last line is the step's label, P1831); any other step is a line card.
 import { elFor, isObj, lineCard, objOf, text, valueOf } from "./view_parts";
 import { stepOf } from "./envelope_view";
+import { loadPage, OPEN_TOOL, openProject } from "./projects_view";
 import { developerLink, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
 
 export class FlowView implements ToolView {
+  constructor(private reload = loadPage) {}
+
   paint(doc: Document, root: HTMLElement, state: ScreenState, screen: ToolScreen, tools: readonly ListedTool[]): void {
     const words = root.dataset;
     const el = elFor(doc);
@@ -96,6 +99,13 @@ export class FlowView implements ToolView {
     drawer.type = "button";
     drawer.addEventListener("click", () => screen.open("drawer", true));
     root.append(drawer);
+    if (listed.includes(OPEN_TOOL)) { // spark's own window: back to the list of projects
+      const all = el("button", words.homeProjects ?? "", "home-projects");
+      all.type = "button";
+      const said = el("p", undefined, "refusal");
+      all.addEventListener("click", () => void openProject(screen.runner, null, said, this.reload, screen.refused));
+      root.append(all, said);
+    }
     root.append(developerLink(doc, words.homeDev ?? ""));
   }
 }

@@ -2,14 +2,14 @@
  {
   "file": "scripts/spark/design/pin_assigner.py",
   "name": "a picked pin leaves its joined pads free",
-  "find": "        taken_gpio |= joined.holds(label)\n        why = _why(needs, pin)",
-  "replace": "        taken_gpio.add(pin[\"gpio\"])\n        why = _why(needs, pin)"
+  "find": "        self.taken_gpio |= self.joined.holds(label)\n        why = _any_pin_why(",
+  "replace": "        self.taken_gpio.add(pin[\"gpio\"])\n        why = _any_pin_why("
  },
  {
   "file": "scripts/spark/design/pin_assigner.py",
   "name": "the refusal names no group",
-  "find": "% (signal[\"name\"], label, gpio) + joined.said(label, assignments), design_codes.PIN_TAKEN)",
-  "replace": "% (signal[\"name\"], label, gpio), design_codes.PIN_TAKEN)"
+  "find": "                                  self.joined.said(label, self.assignments), code=design_codes.PIN_TAKEN)",
+  "replace": "                                  \"\", code=design_codes.PIN_TAKEN)"
  },
  {
   "file": "scripts/spark/design/pin_assigner.py",

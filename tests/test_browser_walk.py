@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 import board  # noqa: E402
 import browser_walk  # noqa: E402
-from spark.core.outcomes import COULD_NOT_RUN  # noqa: E402
+from platform_base.core.outcomes import COULD_NOT_RUN  # noqa: E402
 
 GREEN = """\
 ok     1.0 s  build | home opens, build is the next step

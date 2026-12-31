@@ -12,31 +12,31 @@
   "replace": "        except (ValueError, OSError):  # FirmwareLineError is a ValueError\n            fills[\"output\"] = project / \"sim\" / \"flash-with-firmware.bin\"\n            return fills"
  },
  {
-  "file": "scripts/spark/build/build_board.py",
+  "file": "scripts/spark/flow/build_board.py",
   "name": "P1691: build-board's requirements place is the bare project (test_fills_in.ThePlacesTest.test_a_list_place_gets_the_project_as_token_0_and_a_single_place_the_project)",
   "find": "return {\"requirements\": kept_requirements(project), \"keep\": project}",
   "replace": "return {\"requirements\": project, \"keep\": project}"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1691: required_of takes every path argument (test_mcp_server.EveryPathAbsoluteTest.test_each_listed_operation_s_required_are_its_own_path_arguments)",
   "find": "        return list(operation.project_places)\n",
   "replace": "        return [dest for dest, _ in operation.path_arguments()]\n"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1691: the web policy skips the fills of a missing path (test_mcp_server.TheFirmwareOnTheWebTest.test_a_call_with_nothing_writes_the_default_image_and_nothing_else)",
   "find": "                elif items in (None, \"\"):\n                    given[dest] = str(fill)",
   "replace": "                elif False:\n                    given[dest] = str(fill)"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1691: a subfolder passes as a place (test_mcp_server.WebRunPolicyTest.test_a_subfolder_in_any_project_place_is_refused)",
   "find": "if dest in project_places and path != Path(self._project_place_of(operation, dest)).resolve():  # decision 5: exactly, never a subfolder",
   "replace": "if dest in project_places and not path.is_relative_to(Path(self._project_place_of(operation, dest)).resolve()):  # decision 5: exactly, never a subfolder"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1691: the tool's meta drops spark/fills (test_mcp_server.TheFirmwareOnTheWebTest.test_flash_image_lists_no_files_or_output_and_its_meta_says_the_fills)",
   "find": "return dict(meta, **{FILLS_META: extra}) if extra else meta",
   "replace": "return meta"
@@ -84,12 +84,6 @@
   "replace": "run.disabled = busy;"
  },
  {
-  "file": "screens/src/view_parts.ts",
-  "name": "P1691: Copy writes the why (screens/tests/scenario_view.test.ts, Copy writes the line)",
-  "find": "Promise.resolve(navigator.clipboard.writeText(line))",
-  "replace": "Promise.resolve(navigator.clipboard.writeText(\"\"))"
- },
- {
   "file": "screens/src/image_view.ts",
   "name": "P1691: ImageView draws the bar on a refusal (screens/tests/image_view.test.ts, a refusal draws no bar)",
   "find": "    if (made) {\n      const at",
@@ -112,12 +106,6 @@
   "name": "P1691 fix: a could-not-run answer draws no block (screens/tests/check_view.test.ts, a could-not-run answer still draws the blocks)",
   "find": "if (!busy && answer !== null) this.body(",
   "replace": "if (!busy && answer !== null && answer.status !== \"could-not-run\") this.body("
- },
- {
-  "file": "screens/src/envelope.ts",
-  "name": "P1691 fix: a fix that the sentence already ends with is said twice (screens/tests/envelope.test.ts)",
-  "find": "&& !item.sentence.toLowerCase().endsWith(\": \" + item.fix.toLowerCase())",
-  "replace": ""
  },
  {
   "file": "screens/src/check_view.ts",

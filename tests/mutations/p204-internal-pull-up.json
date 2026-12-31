@@ -12,7 +12,7 @@
   "replace": "if host.get(\"kind\") == \"pullup\" and host.get(\"internal_will_do\")]"
  },
  {
-  "file": "scripts/spark/design/pin_assigner.py",
+  "file": "scripts/spark/design/pin_map_writer.py",
   "name": "pins.py does not tell the firmware to pull up",
   "find": "        if entry[\"signal\"] in pulled_up:",
   "replace": "        if False:"

@@ -10,7 +10,7 @@ import json
 from collections import namedtuple
 from pathlib import Path
 
-from spark.core.outcomes import NONE_RECORDED, NOT_CHECKED, RECORDED
+from platform_base.core.outcomes import NONE_RECORDED, NOT_CHECKED, RECORDED
 from spark.firmware.isolated_python import IsolatedPython
 
 TESTS_FOLDER = "tests"

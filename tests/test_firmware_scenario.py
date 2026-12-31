@@ -12,22 +12,23 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
-from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
 from suite_runs import needs_littlefs  # noqa: E402
 from micropython_fakes import fake_interpreter  # noqa: E402
-from fakes import FakeReporter, FakeToolFinder  # noqa: E402
+from fakes import FakeReporter, FakeToolFinder, patch_environ  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.core.cli import HelpText, run_cli, run_operation  # noqa: E402
-from spark.core.errors import SparkError  # noqa: E402
-from spark.core.outside import build_outside_world  # noqa: E402
+from platform_base.core.cli import run_cli, run_operation  # noqa: E402
+from spark.records.spark_app import HelpText  # noqa: E402
+from platform_base.core.errors import SparkError  # noqa: E402
+from platform_base.core.outside import build_outside_world  # noqa: E402
 from spark.firmware import sim_project  # noqa: E402
-from spark.firmware.firmware_scenario import RunScenario, paid_run_step  # noqa: E402
+from spark.firmware.firmware_scenario import RunScenario  # noqa: E402
+from spark.firmware.scenario_run import paid_run_step  # noqa: E402
 from spark.operation_catalogue import CATALOGUE  # noqa: E402
 from spark.records import tool_finder  # noqa: E402
 
@@ -56,10 +57,7 @@ class RunScenarioCase(unittest.TestCase):
     """A built project with firmware and a scenario with no set-control step, and no WOKWI_CLI_TOKEN in the environment."""
 
     def setUp(self):
-        patcher = mock.patch.dict(os.environ)
-        patcher.start()
-        self.addCleanup(patcher.stop)
-        os.environ.pop("WOKWI_CLI_TOKEN", None)
+        patch_environ(self, "WOKWI_CLI_TOKEN")
         self.project = Path(tempfile.mkdtemp())
         sim = self.project / "sim"
         (sim / "scenarios").mkdir(parents=True)
@@ -91,7 +89,7 @@ class RunScenarioCase(unittest.TestCase):
     def cli(self, *more, run=None, token=None):
         """(exit code, stdout, stderr) of run_scenario's run through run_cli, with the test token when `token` is given."""
         if token:
-            os.environ["WOKWI_CLI_TOKEN"] = token
+            patch_environ(self, WOKWI_CLI_TOKEN=token)
         with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()) as err:
             code = run_cli(HelpText("run_scenario.py"), RunScenario(), self.argv(*more),
                            outside_builder=self.build(run or fake_run(0, "ready\n", READY_MATCHED)))
@@ -233,7 +231,7 @@ class ThePaidRunTest(RunScenarioCase):
         # the review of P1078: the CLI's follow-up names the flow's now step after a paid run, which writes the project
         import run_scenario
         (self.project / "requirements.json").write_text(json.dumps({"board": "firebeetle2-esp32s3", "parts": []}))
-        os.environ["WOKWI_CLI_TOKEN"] = "t"
+        patch_environ(self, WOKWI_CLI_TOKEN="t")
         with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()):
             code = run_scenario.main(self.argv("--json"), self.build(fake_run(0, "ready\n", READY_MATCHED)))
         said = json.loads(out.getvalue())

@@ -7,7 +7,7 @@ It downloads first, outside the store's lock (`before_lock`, P1817), then keeps 
 
 import json
 
-from spark.core.operation import COMMON_ARGUMENTS, FETCHES, JSON_DEST, READS, WRITES, Argument
+from platform_base.core.operation import COMMON_ARGUMENTS, FETCHES, JSON_DEST, READS, WRITES, Argument
 from spark.records import records_codes
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.records.record_kind import Answer, _problem
@@ -28,6 +28,7 @@ class FetchDocuments(PartOperation):
     is not fetched again and counts as kept; a record that cites no URL says so; a part nobody has is a problem on its id."""
 
     name = "fetch"
+    serves = ("story-research-a-missing-part",)
     data_keys = ('documents', 'would_fetch', 'failed')
     arguments = (Argument(("--fetch",), "part_id", str, "download the datasheets and images a record cites, into your store; never spark's library", metavar="PART"),
                  ANSWER_ARGUMENTS["project"], ANSWER_ARGUMENTS["dry_run"], COMMON_ARGUMENTS[JSON_DEST])

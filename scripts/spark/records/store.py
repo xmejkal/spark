@@ -17,23 +17,21 @@ import os
 import re
 import shlex
 import shutil
-import stat
 import sys
 import tempfile
-import threading
 import urllib.parse
 from pathlib import Path
 
 from spark.records import records_codes
-from spark.core.part_name import PART_SUFFIX, clear_dead_parts, part_of
-from spark.core import outcomes
-from spark.core.errors import CodedMessageError
-from spark.core.text_guards import FILE_NAME_MAX_BYTES, file_name_problem  # noqa: F401  (moved there; kept here as `store.file_name_problem`)
+from platform_base.core.part_name import PART_SUFFIX
+from platform_base.core.part_name import PartTakenError  # noqa: F401  (write_flow_page catches it as `store.PartTakenError`)
+from platform_base.core.part_name import new_part as _new_part  # the store swap: the platform's, by the name its tests patch
+from platform_base.core.part_name import write_file as _write_whole  # the records swap: the platform's whole-file write
+from platform_base.core import outcomes
+from platform_base.core.errors import CodedMessageError
+from platform_base.memory.store import OWN, data_home_of, home_of
+from platform_base.core.text_guards import FILE_NAME_MAX_BYTES, file_name_problem  # noqa: F401  (moved there; kept here as `store.file_name_problem`)
 
-try:
-    import fcntl
-except ImportError:  # spark installs on macOS and Linux (README); where there is no fcntl, a write takes no lock
-    fcntl = None
 
 #: The plugin's own folder: spark's library of parts and boards ships here, read-only.
 PLUGIN = Path(__file__).resolve().parents[3]
@@ -55,22 +53,22 @@ def _spark_home():
 
 
 def home():
-    """The store's folder, read from the environment on every call (§6.1): SPARK_HOME, else `default_store()`."""
-    return Path(_spark_home()) if _spark_home() else default_store()
+    """The store's folder, read from the environment on every call (§6.1): SPARK_HOME, else `default_store()`. It is the
+    platform's `home_of` with spark's own variable (the store swap)."""
+    return home_of("spark", variable="SPARK_HOME")
 
 
 def default_store():
-    """The store with no SPARK_HOME, whatever it says now: XDG_DATA_HOME/spark, else ~/.local/share/spark (P1286)."""
-    if os.environ.get("XDG_DATA_HOME"):
-        return Path(os.environ["XDG_DATA_HOME"]) / "spark"
-    return Path.home() / ".local" / "share" / "spark"
+    """The store with no SPARK_HOME, whatever it says now: XDG_DATA_HOME/spark, else ~/.local/share/spark (P1286). It is the
+    platform's `data_home_of`."""
+    return data_home_of("spark")
 
 
 def read_given_env():
     """The environment a caller sets to reach this store: `{"SPARK_HOME": <whole path>}` when this run had a SPARK_HOME,
     else None (P473). A relative one is made whole, since the caller runs from any folder (P283)."""
     given = _spark_home()
-    return {"SPARK_HOME": str(Path(given).resolve())} if given else None
+    return {"SPARK_HOME": str(home().resolve())} if given else None  # `home()`: a `~` in it is the home folder, as the store reads it
 
 
 def page_with_store(items, start, op, argv, budget=3400):
@@ -114,7 +112,7 @@ PLACES = {"sources": "sources", "catalog": "catalog", "downloads": "downloads", 
           "drawer": "drawer", "drawer-import": "drawer-import", "shelf": "shelf", "projects": "projects.json",
           "history": "history.jsonl", "boards": "boards", "grants": "grants", "known-boards": "known-boards",
           "registered-projects": "registered-projects.json", "launcher": "launcher/bench.py", "board-shelf": "shelf/boards",
-          "passage-index": "index/passages.sqlite", "feedback": "feedback"}
+          "passage-index": "index/passages.sqlite"}
 
 
 def place(name):
@@ -149,7 +147,7 @@ def records(kind, library, project=None, drafts=False, skip=()):
 #: The places only the person should see (§5.8): files 0600 in folders 0700, and never inside a git work tree,
 #: where one `git add .` would publish them.
 PRIVATE = ("drawer", "drawer-import", "shelf", "projects", "history", "boards", "grants", "known-boards",
-           "registered-projects", "launcher", "board-shelf", "passage-index", "feedback")
+           "registered-projects", "launcher", "board-shelf", "passage-index")
 
 #: A key names one file inside a place, and only that: lower-case letters, digits and '-'.
 PLAIN = re.compile(r"[a-z0-9][a-z0-9-]*")
@@ -162,33 +160,6 @@ WEB_SCHEMES = ("http", "https")
 
 class StoreError(CodedMessageError):
     """Error: a store spark cannot read, or a write it will not make. The message is the whole sentence; its values are flattened (P444), and its `code` is records_codes'."""
-
-
-#: What a write says when its `.part` is taken by a link, a folder or a FIFO, or made again by another run (P1054). The second still happens to `keep`, whose `.part` has the fixed name.
-PART_IN_THE_WAY = "%s is in the way: spark makes a new file there before the file takes its name, and never writes through a link, a folder or a FIFO — delete it if it is not yours"
-PART_BEING_WRITTEN = "%s is being written by another run: run it again once that one is done"
-
-
-class PartTakenError(FileExistsError):
-    """Error: a `.part` taken by a link, a folder, a FIFO or another run (P1054). An OSError, so each caller of a write answers it."""
-
-
-def _clear_part(part):
-    """Remove the regular `.part` a killed write left, and refuse anything else there. One gone was renamed by another run."""
-    with contextlib.suppress(FileNotFoundError):
-        if not stat.S_ISREG(os.lstat(part).st_mode):
-            raise PartTakenError(PART_IN_THE_WAY % part) from None
-        os.unlink(part)
-
-
-def _new_part(part, mode):
-    """The descriptor of `part`, made new at `mode` (P1054): O_EXCL never follows a link, so nothing outside is written."""
-    for _ in range(2):
-        try:
-            return os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)  # O_EXCL also refuses a link at the name
-        except FileExistsError:
-            _clear_part(part)
-    raise PartTakenError(PART_BEING_WRITTEN % part)
 
 
 def slug(text):
@@ -208,39 +179,21 @@ def inside_git(path):
 
 def write_file(path, text, private=False):
     """
-    A whole file (§6.1): written to `.part` and renamed, so a write that fails halfway leaves the old file whole and no
-    `.part` behind — and only when the bytes differ, so a retried write changes nothing. A private file is 0600, and its
-    `.part` is made new at 0600 before it holds a byte. Returns whether it changed.
+    A whole file (§6.1), and whether it changed: the platform's `write_file` (core/part_name.py, the records swap). Equal bytes
+    write nothing (a private one is made 0600 again); else `.part`, synced and renamed, so a write that fails halfway leaves
+    the old file whole. A link or a FIFO at `path` is replaced, never written through.
     """
-    path = Path(path)
-    if path.is_file() and path.read_text(encoding="utf-8") == text:
-        if private:
-            os.chmod(path, 0o600)
-        return False
-    replace_file(path, text, private)
-    return True
+    return _write_whole(path, text, private)
 
 
 def replace_file(path, text, private=False):
     """
-    Write `path` whole, whatever it holds now (P1035 PR 2): `text`, a str or bytes (P1723), goes to `.part`, renamed over it, so a write
-    that fails halfway leaves the old file whole and no `.part` behind (a killed one leaves its own, removed by the next write). A link or a FIFO at `path` is replaced by the file,
-    never written through. Its `.part` is its own (`part_of`, P1608) and made new (P1054); a link, a folder or a FIFO at the old fixed `.part`
-    is PartTakenError, a file a killed older write left there is removed, as is any `.part` of a dead process (`clear_dead_parts`), and a private one is 0600 before it holds a byte. `write_file` calls it once the bytes
-    differ; the page calls it directly, so an old page that is not UTF-8 never stops its write.
+    Write `path` whole, whatever it holds now (P1035 PR 2): `text`, a str or bytes (P1723), as `write_file` writes it, so an
+    old page that is not UTF-8 never stops its write. The page calls it directly. Equal bytes still move the file's time, as a
+    write would: readers compare it (a rebuilt image against its firmware, a picture against its layout).
     """
-    path = Path(path)
-    _clear_part(path.with_name(path.name + PART_SUFFIX))  # the fixed name no write uses now: a link, a folder or a FIFO there is refused, what a killed older write left is removed
-    clear_dead_parts(path)
-    part = part_of(path)
-    descriptor = _new_part(part, 0o600 if private else 0o666)  # before the try: a `.part` it refused is never removed
-    try:
-        with open(descriptor, "wb") as out:
-            out.write(text if isinstance(text, bytes) else text.encode("utf-8"))
-        part.replace(path)
-    except BaseException:
-        part.unlink(missing_ok=True)
-        raise
+    if not _write_whole(path, text, private):
+        os.utime(path)
 
 
 def write_json(name, key, data):
@@ -250,15 +203,43 @@ def write_json(name, key, data):
     """
     target = find_file(name, key)
     _make_ready(name, target)
-    return write_file(target, json.dumps(data, indent=2, ensure_ascii=False) + "\n", name in PRIVATE)
+    text = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+    kept = PLACES[name] if key is None else "%s/%s.json" % (PLACES[name], key)
+    return _write_kept(kept, target, text) if name in PRIVATE else write_file(target, text)
+
+
+def _write_kept(kept, target, text):
+    """A private place's file written through the platform's MemoryStore (`PROJECT_LIST`, the records swap), by its store key
+    `kept`: an unchanged one is not written but made private again, and a link, a folder or a FIFO in its place is refused."""
+    with _kept().locked():
+        linked = next((path for path in (target, *target.parents[:len(kept.split("/")) - 1]) if path.is_symlink()), None)
+        if linked:  # the platform's store follows no link: say which one, not that the key is not plain
+            raise StoreError("%s is a link, which the store does not write through: put the file or folder itself there", linked,
+                             code=records_codes.FILE_REFUSED)
+        if target.exists() and not target.is_file():  # a read of a FIFO would wait for a writer
+            raise StoreError("%s cannot be read (not a regular file): fix it by hand", target, code=records_codes.FILE_REFUSED)
+        try:
+            unchanged = target.is_file() and target.read_bytes() == text.encode("utf-8")
+            if unchanged:
+                os.chmod(target, 0o600)
+        except OSError as cannot:
+            raise StoreError("%s cannot be read (%s): fix it by hand", target, cannot, code=records_codes.FILE_REFUSED)
+        if unchanged:
+            return False
+        if kept in OWN:  # the project list is the platform's own file, which has no key
+            _kept().write_own(target, text.encode("utf-8"))
+        else:
+            _kept().write(kept, text.encode("utf-8"))
+    return True
 
 
 def write_place(name, text):
     """Put `text` into a place that is itself a file (P920: the launcher), as `write_json` puts a JSON file: the git
-    refusal and the 0700 folders first, then a private file 0600. Returns whether it changed."""
+    refusal and the 0700 folders first, then a private file 0600 through the platform's MemoryStore. Returns whether it
+    changed."""
     target = find_file(name, None)
     _make_ready(name, target)
-    return write_file(target, text, name in PRIVATE)
+    return _write_kept(PLACES[name], target, text) if name in PRIVATE else write_file(target, text)
 
 
 #: The name of a mark file: lower-case letters and '_', so it never meets a file `write_json` names by a plain key.
@@ -267,105 +248,28 @@ MARK = re.compile(r"[a-z][a-z_]*")
 
 def write_mark(name, mark, text):
     """Put the file `mark` into a place (P1029: grants/direct_flashing_disallowed), as `write_json` puts a JSON file: the
-    git refusal and the 0700 folders first, then a private file 0600. Returns the file's path."""
+    git refusal and the 0700 folders first, then a private file 0600 through the platform's MemoryStore. Returns the
+    file's path."""
     if not MARK.fullmatch(mark):
         raise StoreError("%r is not a mark name — lower-case letters and '_'", mark, code=records_codes.KEY_NOT_PLAIN)
     target = place(name) / mark
     _make_ready(name, target)
-    write_file(target, text, name in PRIVATE)
+    if name in PRIVATE:
+        _write_kept("%s/%s" % (PLACES[name], mark), target, text)
+    else:
+        write_file(target, text)
     return target
 
 
-#: The stores this process holds, as (thread, home) pairs: what makes `locked()` re-entrant for the thread that holds one.
-_HELD = set()
-
-
-#: How often `_hold_home` starts again when another process moved the folder under it, before it refuses.
-HOLD_TRIES = 100
-
-
-def _remove_empty(made):
-    """Take away each folder of `made` that is empty, the deepest first. One that holds something stays."""
-    for folder in sorted(made, key=lambda each: len(each.parts), reverse=True):
-        try:
-            folder.rmdir()
-        except OSError:
-            pass
-
-
-def _make_missing(folder, made):
-    """Make `folder` and each missing folder above it, and add to `made` only those that this call's own `mkdir` made."""
-    for each in reversed((folder, *folder.parents)):
-        try:
-            if not each.is_dir():
-                os.mkdir(each)
-                made.add(each)
-        except FileExistsError:  # another process made it this moment, or a file is in the way
-            pass
-
-
-def _take(folder):
-    """`folder` open and held with `flock`, or None when the folder at the path is not the one held any more."""
-    held = os.open(folder, os.O_RDONLY | os.O_DIRECTORY)
-    try:
-        fcntl.flock(held, fcntl.LOCK_EX)
-        if os.path.samestat(os.fstat(held), os.stat(folder)):
-            return held
-    except OSError:
-        os.close(held)
-        raise
-    os.close(held)
-    return None
-
-
-def _hold_home(tries=HOLD_TRIES, take=_take):
-    """The store's folder, open and held, and the set of folders this call made for it, so it never removes what
-    another process made. Another holder may remove an empty folder while this call makes, opens or waits for it.
-    The folder at the path is then not the one held, or an error says that it is gone, and the call starts again. A
-    file in the way and a folder spark may not open are refused at once. A refusal removes only the folders above
-    the store: it holds no lock, and the store's folder at the path may be one that another process holds."""
-    folder, made, cannot = Path(os.path.abspath(home())), set(), OSError("the folder changed each time spark took it")
-    for _ in range(tries):
-        try:
-            _make_missing(folder, made)
-            held = take(folder)
-            if held is not None:
-                return held, made
-        except (NotADirectoryError, PermissionError) as raised:
-            cannot = raised
-            break
-        except OSError as raised:
-            cannot = raised
-    _remove_empty(made - {folder})
-    # as `_make_ready` (P496): a SPARK_HOME that names a file, or a folder spark may not open
-    raise StoreError("cannot make %s for spark's store (%s): point SPARK_HOME at a folder you can write", folder, cannot,
-                     code=records_codes.STORE_NOT_WRITABLE)
-
-
-@contextlib.contextmanager
 def locked():
     """
     One writer at a time (§6.1): the store held from a write's plan to its last byte, so two agents writing at once cannot
-    each write what the other never read — a part reserved twice, a count lost. The lock is on the store's own folder
-    and is no file (P922): one store has one lock whatever the process's environment, and no stray file is in a
-    repository. A folder the lock made for a store that did not exist goes again when nothing was written into it, so
-    a dry run and a refused write leave nothing. Only when several processes take a store that does not exist at one
-    moment, an empty folder above it can stay. The operating system lets go of the lock when its holder exits. A
-    `locked()` inside a `locked()` of the same store, in the same thread, passes through and only the outermost lets
-    go: a second `flock` on a second open folder would wait behind the first for ever. Where the system has no
-    `flock`, nothing is held."""
-    holder = (threading.get_ident(), str(home().resolve()))
-    if holder in _HELD or not fcntl:
-        yield
-        return
-    held, made = _hold_home()
-    _HELD.add(holder)
-    try:
-        yield
-    finally:
-        _HELD.discard(holder)
-        _remove_empty(made)  # under the lock, so a waiter sees that its folder is gone and starts again
-        os.close(held)
+    each write what the other never read — a part reserved twice, a count lost. It is the platform's lock (the store swap,
+    slice 3, Petr's choice of 2026-12-19): an flock on the file `.store.lock` in the store's folder, which it makes and
+    which stays, so every process of one store shares it whatever its environment. A `locked()` inside a `locked()` of the
+    same store, in the same thread, passes through. The operating system lets go of the lock when its holder exits. A
+    SPARK_HOME that names a file is a StoreError `store_not_writable` with the way out."""
+    return _kept().locked()
 
 
 def locked_for(path):
@@ -413,55 +317,33 @@ def copy_folder(name, source, key):
             os.chmod(found, 0o700 if found.is_dir() else 0o600)
 
 
+def _kept():
+    """PROJECT_LIST, the platform's MemoryStore over this module's home() (the store swap): spark_store reads this module, so it is
+    imported here, after both."""
+    from spark.records.spark_store import PROJECT_LIST
+    return PROJECT_LIST
+
+
 def projects():
     """{name: folder} of the person's projects (§5.5), as /spark:init listed them."""
-    path = place("projects")
-    if not path.is_file():
-        return {}
-    try:
-        listed = json.loads(path.read_text(encoding="utf-8"))
-    except OSError as cannot:  # P920: a file spark may not read
-        raise StoreError("%s cannot be read (%s) — fix its permissions", path, cannot, code=records_codes.FILE_REFUSED)
-    except ValueError as broken:
-        raise StoreError("%s is not JSON (%s) — fix it, or delete it and run /spark:init in each project", path, broken, code=records_codes.RECORD_FILE_BROKEN)
-    if not isinstance(listed, dict) or not all(isinstance(folder, str) for folder in listed.values()):
-        raise StoreError("%s is not an object of project folders — fix it, or delete it and run /spark:init in each project", path, code=records_codes.RECORD_FILE_BROKEN)
-    return {name: Path(folder) for name, folder in listed.items()}
+    return _kept().projects()
 
 
 # --- MVP --- P431 (OC6): a project's name is two things, the one on the list and the one it will have
 def find_listed_name(folder):
     """The name a project's folder has on the person's list (§5.5), or None when it is not on it. It reads the list only."""
-    folder = Path(folder).resolve()
-    return next((name for name, where in projects().items() if where.resolve() == folder), None)
+    return _kept().find_listed_name(folder)
 
 
 def plan_listed_name(folder):
-    """
-    The name the project's folder holds on the list, or will hold once `add_project` lists it — `name-2` when another
-    folder that still exists has the folder's name. A folder already on the list keeps its name, however its path is
-    spelled. It says the name and writes nothing, as `plan_set` and `plan_pick` say what they would write.
-    """
-    folder = Path(folder).resolve()
-    named = find_listed_name(folder)
-    if named:
-        return named
-    listed = {name: str(where) for name, where in projects().items()}
-    name, number = folder.name, 2
-    while name in listed and Path(listed[name]).is_dir():
-        name, number = "%s-%d" % (folder.name, number), number + 1
-    return name
+    """The name the project's folder holds on the list, or will hold once `add_project` lists it: `name-2` when another folder that
+    still exists has the folder's name. It writes nothing."""
+    return _kept().plan_listed_name(folder)
 
 
 def add_project(folder):
-    """Put a project on the list under the name `plan_listed_name` gives, and return that name. A folder already on it is not written again."""
-    folder = Path(folder).resolve()
-    name = plan_listed_name(folder)
-    listed = {listed_name: str(where) for listed_name, where in projects().items()}
-    if name not in listed or Path(listed[name]).resolve() != folder:
-        listed[name] = str(folder)
-        write_json("projects", None, listed)
-    return name
+    """Put a project on the list under the name `plan_listed_name` gives, and return that name, under the store's lock."""
+    return _kept().add_project(folder)
 # --- end MVP ---
 
 

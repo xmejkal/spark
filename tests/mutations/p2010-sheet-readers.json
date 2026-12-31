@@ -1,0 +1,4 @@
+[
+ {"file": "scripts/spark/records/next_steps.py", "name": "P2010: the build step says another sentence than the build offer's label (test_flow.TheOfferStepTest.test_each_offer_of_a_real_project_carries_its_step)", "find": "BUILD_STEP_WHY = \"Build the board\"", "replace": "BUILD_STEP_WHY = \"Build\""},
+ {"file": "scripts/spark/breadboard/sheet_reading.py", "name": "P2010: a sheet drawn from other layout edits is current when its requirements are (test_show_layout.TheStaleSheetNoteTest)", "find": "    edits = why_edits_not_drawn(project)\n    return (None, edits) if edits else None", "replace": "    return None"}
+]

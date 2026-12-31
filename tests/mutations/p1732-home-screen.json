@@ -12,7 +12,7 @@
   "replace": "name=station[\"phase\"],"
  },
  {
-  "file": "scripts/spark/flow/show_flow.py",
+  "file": "scripts/spark/flow/flow_reading.py",
   "name": "P1732: the now's button sentence is always null (test_flow.TheStationWordsTest)",
   "find": "button_says=flow_codes.NOW_BUTTON.get(now[\"says\"])",
   "replace": "button_says=None"
@@ -32,7 +32,7 @@
  {
   "file": "screens/src/tool_screen.ts",
   "name": "P1732: a press that names a tool does not go on at once (flow_view.test.ts)",
-  "find": "(go && !fields.some((field) => field.required))",
+  "find": "(go && !fields.some((field) => field.required && String(given[field.name] ?? \"\").trim() === \"\"))",
   "replace": "false"
  },
  {
@@ -60,10 +60,10 @@
   "replace": "if (!busy && rest.length > 0)"
  },
  {
-  "file": "screens/src/tool_screen.ts",
+  "file": "screens/src/maker_mode.ts",
   "name": "P1732: the maker's fallback keeps the raw data rows (flow_view.test.ts)",
-  "find": "answer: state.answer && { ...state.answer, data: [] } }, screen, tools),\n};",
-  "replace": "answer: state.answer }, screen, tools),\n};"
+  "find": "answer: state.answer && { ...state.answer, data: [] } }, screen, tools),",
+  "replace": "answer: state.answer }, screen, tools),"
  },
  {
   "file": "scripts/spark/flow/guide.py",
@@ -72,7 +72,7 @@
   "replace": "said=\"\"))"
  },
  {
-  "file": "scripts/spark/flow/show_flow.py",
+  "file": "scripts/spark/flow/flow_reading.py",
   "name": "P1732: the now has no heading (test_flow.TheGuideTest)",
   "find": "heading=flow_codes.NOW_BY % (now[\"phase\"], flow_codes.NOW_BY_JOIN.join(now[\"by\"]))",
   "replace": "heading=\"\""
@@ -90,7 +90,7 @@
   "replace": "[]"
  },
  {
-  "file": "scripts/spark/build/build_board.py",
+  "file": "scripts/spark/flow/build_board.py",
   "name": "P1732: the build sends no sentence for the needs left off the board (test_check_spine.TheVerdictSaysWhatIsNotOnTheBoardTest)",
   "find": "\"left_off\": left_off(requirements)}",
   "replace": "\"left_off\": []}"

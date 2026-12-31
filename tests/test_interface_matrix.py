@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import interface_matrix as matrix  # noqa: E402
 from spark.operation_catalogue import CATALOGUE  # noqa: E402
-from spark_mcp import calls  # noqa: E402
+from spark_mcp import spark_calls as calls  # noqa: E402
 
 #: The commands that run grant.py's three Operations by flags: no command names one of them alone.
 UNDERIVED_COMMANDS = {"issue-grant", "check-grant", "disallow-direct-flashing"}

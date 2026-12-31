@@ -4,8 +4,8 @@ PR 2). It was `part_handlers._op_step`. The cost line counts the step's transcri
 yet on the person's list is listed. The dry run says what it would write and writes nothing.
 """
 
-from spark.core import codes
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
+from platform_base.core import codes
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
 from spark.records import store
 from spark.sourcing import record_home
 from spark.records.answer_operation import ANSWER_ARGUMENTS, BAD_ARGUMENT_FIX
@@ -23,6 +23,7 @@ class MarkStep(PartOperation):
     project listed when it was not; a word that is no step is a could-not-run item."""
 
     name = "step"
+    serves = ("story-say-what-i-own",)
     lists_project = True
     data_keys = ('step', 'written')
     arguments = (Argument(("--step",), "project_and_step", str,

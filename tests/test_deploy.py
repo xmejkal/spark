@@ -34,9 +34,9 @@ from spark.bench import image_evidence  # noqa: E402
 from spark.records import tool_finder  # noqa: E402
 from fakes import FAKE_TOOL_VARIABLES, FakeOutsideWorld, FakeReporter, FakeToolFinder, RealChildRun, program_world  # noqa: E402
 from spark.bench import build_project_outside_world  # noqa: E402
-from spark.core.operation import READS  # noqa: E402
+from platform_base.core.operation import READS  # noqa: E402
 from spark.bench.deploy_image import DeployImage  # noqa: E402
-from spark.core.cli import view_for  # noqa: E402
+from platform_base.core.cli import view_for  # noqa: E402
 
 FAKE_CLI = [sys.executable, str(ROOT / "tests" / "fake_wokwi_cli.py")]
 READY_MATCHED = '[s] Expected text matched: "ready"\n'

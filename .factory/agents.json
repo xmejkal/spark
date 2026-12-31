@@ -1,0 +1,5 @@
+{
+  "business-developer": {"model": "opus"},
+  "plan-writer": {"effort": "high"},
+  "ux-designer": {"model": "opus"}
+}

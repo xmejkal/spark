@@ -54,7 +54,7 @@
   "replace": "edits.history.counts(kind_for_module.DEFAULT_SURFACE)}"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1579: seen is listed to Claude (test_mcp_server seen-is-hidden test)",
   "find": "return super().hidden(operation) | {SVG_KEY, SEEN_KEY}",
   "replace": "return super().hidden(operation) | {SVG_KEY}"

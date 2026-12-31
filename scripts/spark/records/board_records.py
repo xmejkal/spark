@@ -68,7 +68,7 @@ ONBOARD_BUTTON = "onboard_button"
 ONBOARD_DISPLAY = "onboard_display"
 ONBOARD_BATTERY_SENSE = "onboard_battery_sense"
 
-from spark.core import errors, outcomes  # noqa: E402
+from platform_base.core import errors, outcomes  # noqa: E402
 
 
 class BoardError(errors.CodedMessageError):

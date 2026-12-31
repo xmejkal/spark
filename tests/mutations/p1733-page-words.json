@@ -1,21 +1,9 @@
 [
  {
-  "file": "scripts/spark/core/host_words.py",
-  "name": "P1733: on_page keeps the sibling key (test_host_words)",
-  "find": "found[key[:-size]] = item",
-  "replace": "found[key] = item"
- },
- {
-  "file": "scripts/spark/core/host_words.py",
-  "name": "P1733: on_page does not walk lists (test_host_words)",
-  "find": "return [on_page(item) for item in value]",
-  "replace": "return value"
- },
- {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1733: --web for_host without on_page (test_mcp_server, the P1733 tests)",
-  "find": "return on_page(self._flagged(self._with_step_lines(self._for_page(envelope), home, scripts)))",
-  "replace": "return self._flagged(self._with_step_lines(self._for_page(envelope), home, scripts))"
+  "find": "return on_page(self._flagged(self._with_step_lines(self._for_page(envelope), home, table)))",
+  "replace": "return self._flagged(self._with_step_lines(self._for_page(envelope), home, table))"
  },
  {
   "file": "scripts/spark/flow/page_words.py",
@@ -24,13 +12,13 @@
   "replace": "return page"
  },
  {
-  "file": "scripts/spark/flow/show_flow.py",
+  "file": "scripts/spark/flow/flow_reading.py",
   "name": "P1733: a sentence with no page words gets a null says_on_page key (test_flow.ThePageWordsTest)",
   "find": "page = {\"says_on_page\": page_sentence} if page_sentence else {}",
   "replace": "page = {\"says_on_page\": page_sentence}"
  },
  {
-  "file": "scripts/spark/flow/show_flow.py",
+  "file": "scripts/spark/flow/flow_reading.py",
   "name": "P1733: heading_on_page names the actor (test_flow exact now dicts)",
   "find": "heading_on_page=flow_codes.GUIDE_NOW % now[\"phase\"]",
   "replace": "heading_on_page=flow_codes.NOW_BY % (now[\"phase\"], flow_codes.NOW_BY_JOIN.join(now[\"by\"]))"
@@ -48,13 +36,7 @@
   "replace": "\" \" + text(now.design_checks));"
  },
  {
-  "file": "scripts/spark/core/host_words.py",
-  "name": "P1733 fix pass: a sibling that is not a string renames a data key (test_host_words)",
-  "find": "key.endswith(PAGE_SUFFIX) and isinstance(item, str)}",
-  "replace": "key.endswith(PAGE_SUFFIX)}"
- },
- {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1733 fix pass: a step gets no button label (test_mcp_server, the P1733 home test)",
   "find": "**press, **({\"label\": label} if label else {}))",
   "replace": "**press)"
@@ -64,11 +46,5 @@
   "name": "P1733 fix pass: the design checks line has no page sibling (test_flow exact now dicts)",
   "find": "said[\"design_checks_on_page\"] = design_checks_of(",
   "replace": "said[\"design_checks_off_page\"] = design_checks_of("
- },
- {
-  "file": "screens/src/envelope_view.ts",
-  "name": "P1733 fix pass: a step's label is its why always (flow_view.test)",
-  "find": "label: typeof step.label === \"string\" ? step.label : why,",
-  "replace": "label: why,"
  }
 ]

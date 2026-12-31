@@ -32,10 +32,10 @@ from spark.bench import board_facts  # noqa: E402
 from spark.bench import image_evidence  # noqa: E402
 from spark.bench import ready_probe  # noqa: E402
 from spark.records import tool_finder  # noqa: E402
-from spark.core import outcomes  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
 from spark.records import store  # noqa: E402
 from fakes import FakeClock, FakeConsent, FakeConsoleProbe, FakeOutsideWorld, FakeReporter  # noqa: E402
-from spark.core.events import BEGIN, LINE  # noqa: E402
+from platform_base.core.events import BEGIN, LINE  # noqa: E402
 from spark.bench.deploy_stages import DeployPhase  # noqa: E402
 from test_board_look import C6_MAC, data, done  # noqa: E402
 import test_deploy_gate  # noqa: E402
@@ -944,7 +944,7 @@ class DeployPageTest(JsonCase, GateCase):
         says it: the same `stands_at`. Gives the show's data and the page's text."""
         import flow
         from spark.flow.now_follow_up import REFRESHED
-        from spark.flow.write_flow_page import FlowPageStore, write_page
+        from spark.flow.page_file import FlowPageStore, write_page
         self.assertEqual(self.page_notes(said), [{"subject": "page.html", "sentence": REFRESHED}])
         page = self.page.read_text(encoding="utf-8")
         self.assertNotEqual(page, "an old page")
@@ -995,7 +995,7 @@ class DeployPageTest(JsonCase, GateCase):
     @needs_littlefs
     def test_a_secrets_file_that_cannot_be_read_leaves_the_old_page_and_the_deploy_s_answer_stands(self):
         # test 8, P1060 D5: write_page refuses, and the core says so in one diagnostics line that names the class only
-        from spark.core.cli import REFRESH_FAILED_MESSAGE
+        from platform_base.core.cli import REFRESH_FAILED_MESSAGE
         half_typed = "half-typed-value-31337"
         (self.project / "firmware" / "wifi_secrets.py").write_text('WIFI_PASSWORD = "%s\n' % half_typed, encoding="utf-8")
         code, said, err = self.ready()
@@ -1045,7 +1045,7 @@ class DeployPageTest(JsonCase, GateCase):
         run itself left page.html as it was: a crash writes no page (P1038's 0c rule, G1). The next page write names the
         new stand, with `on_the_board` as its ON THE BOARD line (P1062)."""
         import flow
-        from spark.flow.write_flow_page import FlowPageStore, write_page
+        from spark.flow.page_file import FlowPageStore, write_page
         self.assertEqual(self.page.read_text(encoding="utf-8"), "an old page")
         write_page(self.project, store=FlowPageStore())
         out = io.StringIO()

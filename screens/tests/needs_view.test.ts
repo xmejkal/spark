@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { viewOf } from "../src/envelope_view";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
 import { freePill, keyOf, NeedsView } from "../src/needs_view";
-import { MAKER_MODE, ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
+import { ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
+import { MAKER_MODE } from "../src/maker_mode";
 import { doc, El } from "./fake_dom";
 
 // The real answers of `--needs`, `--match` (five pages), `--tally` and `--make-picture` on the p934-epaper walk, paths masked.
@@ -221,7 +222,7 @@ test("Keep runs pick with the same values and then opens needs again; the select
   await p.view.pickThis();
   await p.view.keep(p.screen);
   await settle();
-  expect(p.runner.of("pick").map((c) => c.values)).toEqual([{ ...PICKS, seen: "" }]);
+  expect(p.runner.of("pick").map((c) => c.values)).toEqual([{ ...PICKS, seen: "", yes_to: "pick" }]);
   expect(p.runner.of("needs").length).toBe(2);
   expect(p.view.selected).toBe("stick");
   expect(p.view.chosen).toBe("joystick-module-mh");
@@ -374,7 +375,7 @@ test("P1696: a Keep refused as changed since the preview shows the refusal's wor
   await p.view.pickThis();
   await p.view.keep(p.screen);
   await settle();
-  expect(p.runner.of("pick").map((c) => c.values)).toEqual([{ ...PICKS, seen: "b".repeat(64) }]);
+  expect(p.runner.of("pick").map((c) => c.values)).toEqual([{ ...PICKS, seen: "b".repeat(64), yes_to: "pick" }]);
   expect(p.runner.of("pick-preview").length).toBe(2);
   expect(p.view.pickFlow?.state?.stage).toBe("preview");
   expect(p.view.pickFlow?.state?.answer?.refused).toEqual([words, "The new preview is below. Press Keep to write it."]);
@@ -618,7 +619,7 @@ test("P1900: I have it with 3 previews pick again with owned 3 and the same proj
   expect(p.root.find("question").length).toBe(0);
   buttonOf(p.root, "keep")!.click();
   await settle();
-  expect(p.runner.of("pick").map((c) => c.values)).toEqual([{ ...PICKS, owned: 3, seen: "" }]);
+  expect(p.runner.of("pick").map((c) => c.values)).toEqual([{ ...PICKS, owned: 3, seen: "", yes_to: "pick" }]);
 });
 
 test("P1900: I have it with 0, an empty field or text sends the count as a number and shows Python's refusal, whose words the page does not write", async () => {
@@ -639,7 +640,7 @@ test("P1900: I will order it is the Keep of the preview as it is", async () => {
   const p = await asked();
   buttonOf(p.root, "owned-no")!.click();
   await settle();
-  expect(p.runner.of("pick").map((c) => c.values)).toEqual([{ ...PICKS, seen: "" }]);
+  expect(p.runner.of("pick").map((c) => c.values)).toEqual([{ ...PICKS, seen: "", yes_to: "pick" }]);
 });
 
 test("P1900: a card this need keeps to get has I have this part now, which chooses it and opens the pick preview; any other card has none", async () => {

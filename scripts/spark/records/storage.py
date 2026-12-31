@@ -2,7 +2,7 @@
 One Storage under the Stores (P1036, #1519; storage stage 1 of P1033, #1515).
 
 A Store keeps one entity and its rules (`RegisteredProjectStore`, `DeployRecordStore`). A Storage holds JSON objects by
-namespace and key and knows no entity: `FileStorage` keeps them in the person's store, through `store.write_json` only,
+namespace and key and knows no entity: `FileStorage` keeps them in the person's store, through the platform's MemoryStore,
 and `MemoryStorage` in this process's memory. A namespace is one place of the store behind the seam, by its
 `store.PLACES` name; `NAMESPACES` lists them, and `OUTSIDE` names every other place, which every Storage refuses. The
 words `namespace`, `key`, `get` and `put` follow LangGraph's `BaseStore`; its label rule is not copied, so every key
@@ -11,6 +11,7 @@ passes `store.PLAIN`.
 
 import contextlib
 import json
+import os
 import threading
 
 from spark.records import records_codes
@@ -24,7 +25,7 @@ NAMESPACES = ("registered-projects", "boards")
 #: launcher's text, the history's lines, the kept documents, the downloads, the passage index (an SQLite file, P1415)
 #: and the places that no Store moved yet.
 OUTSIDE = ("sources", "catalog", "downloads", "tools", "drawer", "drawer-import", "shelf", "projects", "history",
-           "grants", "known-boards", "launcher", "board-shelf", "passage-index", "feedback")
+           "grants", "known-boards", "launcher", "board-shelf", "passage-index")
 #: For tests only: what `MemoryStorage.plant` keeps for an entry that cannot be read, as a folder in a file's place.
 UNREADABLE = object()
 
@@ -53,6 +54,11 @@ def require_served(namespace, key):
     if (key is None) != holds_one_file(namespace):
         raise ValueError("%r takes %s" % (namespace, "the key None" if holds_one_file(namespace) else "a key"))
     store.require_plain_key(namespace, key)
+
+
+def _key_of(namespace, key):
+    """The platform store's key of `namespace` and `key`: the place's file, or `<place>/<key>.json`."""
+    return store.PLACES[namespace] if key is None else "%s/%s.json" % (store.PLACES[namespace], key)
 
 
 def parse_object(text, where):
@@ -102,21 +108,23 @@ class Storage:
 
 class FileStorage(Storage):
     """
-    Adapter: the person's store as a Storage. It reads the file `store.find_file` names and writes only through
-    `store.write_json`, so the git refusal, the 0700 folders, the 0600 files and the unchanged write stay store.py's. Its
-    lock is `store.locked()`. It keeps no root: each call asks `store.home()`.
+    Adapter: the person's store as a Storage. It reads by key through the platform's MemoryStore and writes through `store.write_json`,
+    which keeps a private place in the platform's MemoryStore (the records swap); an unchanged value is not written. Its lock is `store.locked()`. It keeps no root: each call asks `store.home()`.
     """
 
     def _read_text(self, namespace, key):
+        from spark.records.spark_store import PROJECT_LIST  # spark_store imports store, which this module imports first
         path = store.find_file(namespace, key)
+        # islink(), as is_symlink() raises in a folder that spark may not search, which read() refuses in its own words
+        linked = next((each for each in (path, *path.parents[:len(_key_of(namespace, key).split("/")) - 1]) if os.path.islink(each)), None)
+        if linked:  # the platform's store follows no link: say which one, as a write does
+            raise store.StoreError("%s is a link, which the store does not read through: put the file or folder itself there",
+                                   linked, code=records_codes.FILE_REFUSED)
+        data = PROJECT_LIST.read(_key_of(namespace, key))  # a FIFO, a folder or a file spark may not read: file_refused
+        if data is None:
+            return None
         try:
-            if not path.exists() and not path.is_symlink():
-                return None
-            if not path.is_file():  # a folder, a broken link or a FIFO: a read of a FIFO would wait for a writer
-                raise store.StoreError("%s cannot be read (not a regular file): fix it by hand", path, code=records_codes.FILE_REFUSED)
-            return path.read_text(encoding="utf-8")
-        except OSError as cannot:  # a folder in its place, or a file spark may not read
-            raise store.StoreError("%s cannot be read (%s): fix it by hand", path, cannot, code=records_codes.FILE_REFUSED)
+            return data.decode("utf-8")
         except UnicodeDecodeError as broken:
             raise store.StoreError("%s is not UTF-8 text (%s): fix it by hand", path, broken, code=records_codes.RECORD_FILE_BROKEN)
 
@@ -124,7 +132,11 @@ class FileStorage(Storage):
         return store.write_json(namespace, key, value)
 
     def _keys(self, namespace):
-        return sorted(found.stem for found in store.place(namespace).glob("*.json") if store.PLAIN.fullmatch(found.stem))
+        folder = store.place(namespace)  # its own folder only, as the platform's keys() would walk every folder under it
+        if folder.is_symlink():
+            return []  # the platform's store follows no link, so a linked folder holds no key
+        return sorted(found.stem for found in folder.glob("*.json")
+                      if store.PLAIN.fullmatch(found.stem) and not found.is_symlink() and found.is_file())
 
     def _where(self, namespace, key):
         return str(store.find_file(namespace, key))

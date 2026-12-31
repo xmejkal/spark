@@ -60,19 +60,19 @@
   "replace": "        if False:\n            said = page.guide.get(\"no_open_phase\")"
  },
  {
-  "file": "scripts/spark/flow/write_flow_page.py",
+  "file": "scripts/spark/flow/page_file.py",
   "name": "the page is built with no guide (P977 PR 2)",
   "find": "reading.stamp[\"newest\"], reading.guide,",
   "replace": "reading.stamp[\"newest\"], None,"
  },
  {
-  "file": "scripts/spark/flow/write_flow_page.py",
+  "file": "scripts/spark/flow/page_file.py",
   "name": "the masked page drops its guide's mask (P977 PR 2)",
   "find": "page.fingerprint, page.written, masked(page.guide), masked(page.deployed))",
   "replace": "page.fingerprint, page.written, page.guide, masked(page.deployed))"
  },
  {
-  "file": "scripts/spark/flow/write_flow_page.py",
+  "file": "scripts/spark/flow/page_file.py",
   "name": "the answer's guide is computed a second time (P977 PR 2)",
   "find": "page.fingerprint, page.guide)",
   "replace": "page.fingerprint, guide_of(project, phases))"
@@ -102,7 +102,7 @@
   "replace": "if place == flow_codes.LATER_PLACE else None"
  },
  {
-  "file": "scripts/spark/flow/show_flow.py",
+  "file": "scripts/spark/flow/flow_reading.py",
   "name": "NOW names no phase (P977 PR 2 review)",
   "find": "flow_codes.NOW_BY % (now[\"phase\"],",
   "replace": "flow_codes.NOW_BY % (\"\","

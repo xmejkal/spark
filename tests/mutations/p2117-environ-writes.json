@@ -20,7 +20,7 @@
  {
   "file": "tools/measure.py",
   "name": "P2117 T6: any subscript counts, not only os.environ's (test_architecture test_t6_a_read_a_string_a_patch_and_another_mapping_do_not_count)",
-  "find": "isinstance(t, ast.Subscript) and _dotted(t.value) == \"os.environ\" for t in targets",
+  "find": "isinstance(t, ast.Subscript) and dotted(t.value) == \"os.environ\" for t in targets",
   "replace": "isinstance(t, ast.Subscript) for t in targets"
  },
  {
@@ -38,8 +38,8 @@
  {
   "file": "tools/measure.py",
   "name": "P2117 T6: a method passed without a call is no write (test_architecture test_t6_each_form_of_a_write_of_the_environment_counts)",
-  "find": "name = _dotted(node) if isinstance(node, ast.Attribute) else \"\"",
-  "replace": "name = _dotted(node.func) if isinstance(node, ast.Call) else \"\""
+  "find": "name = dotted(node) if isinstance(node, ast.Attribute) else \"\"",
+  "replace": "name = dotted(node.func) if isinstance(node, ast.Call) else \"\""
  },
  {
   "file": "tools/measure.py",

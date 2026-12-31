@@ -60,12 +60,6 @@
   "replace": "PULLUP_MIN_OHM, PULLUP_MAX_OHM = 1000, 10000\n"
  },
  {
-  "file": "scripts/spark/core/cli.py",
-  "name": "_say drops a handler's stderr line",
-  "find": "    if result.diagnostics:\n        print(guard_lines(\"\\n\".join(result.diagnostics)), file=sys.stderr)",
-  "replace": "    if False:\n        print(guard_lines(\"\\n\".join(result.diagnostics)), file=sys.stderr)"
- },
- {
   "file": "scripts/spark/sourcing/part_rules.py",
   "name": "a record's custom chip is never judged",
   "find": "    return problems + chip_problems(part, path, chip, pins)\n",
@@ -76,12 +70,6 @@
   "name": "--requirements says nothing of the gaps of its rails and nets",
   "find": "        said += _gap_lines(problems, no_supply, no_receiver, no_driver)\n",
   "replace": ""
- },
- {
-  "file": "scripts/spark/core/cli.py",
-  "name": "an unreadable input is told as no such part",
-  "find": "code=codes.INPUT_UNREADABLE) from None",
-  "replace": "code=codes.BAD_ARGUMENT) from None"
  },
  {
   "file": "scripts/spark/records/answer_operation.py",

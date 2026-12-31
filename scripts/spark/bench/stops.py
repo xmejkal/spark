@@ -12,10 +12,10 @@ from spark.records import records_codes
 from spark.records import store
 from spark.records import tool_finder
 from spark.design.restricted_pins import BrokenRecordError
-from spark.core import outcomes
-from spark.core.errors import SparkError
-from spark.core.result import Finding, OperationResult
-from spark.core.text_guards import guard_sentence
+from platform_base.core import outcomes
+from platform_base.core.errors import SparkError
+from platform_base.core.result import Finding, OperationResult
+from platform_base.core.text_guards import guard_sentence
 
 # --- MVP ---
 #: The refusals that carry no `reason` of their own, by class, with the code each gets.

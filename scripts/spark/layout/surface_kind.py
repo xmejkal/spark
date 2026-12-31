@@ -44,7 +44,7 @@ class SurfaceKind:
     `findings(plan)` gives the plan's Findings, and `notes(plan)` the envelope's notes, each a dict with `subject`,
     `code` and `sentence`. `moves_not_kept(plan)` gives the notes that are a move of the person's that the plan did not keep
     (the same dicts; none by default), which `edit-layout` compares: a note of another sort never refuses a move.
-    `refused_edits(plan)` gives {part: Finding} of each layout edit the plan did not keep. `join_ways(plan)` gives {step: points} of each join's path where a join's route is more than its holes (none by default), and `rebuild_notes()` gives the notes of
+    `refused_edits(plan)` gives {part: Finding} of each layout edit the plan did not keep. `join_ways(plan)` gives {step: points} of each join's path where a join's route is more than its holes (none by default), and `rebuild_notes(project)` gives the notes of
     a written edit that the kind's next build has still to draw (none by default).
     `settings` lists the kind's `Setting`s (none by default), and `with_settings(chosen)` gives the kind that plans with
     `chosen`, {setting name: member}, the kind itself when it holds no setting (a kind never ignores a name it has no setting
@@ -113,10 +113,15 @@ class SurfaceKind:
         jumpers' colors, so a preview draws a changed jumper in its own (P1697)."""
         return {}
 
-    def rebuild_notes(self):
+    def rebuild_notes(self, project):
         """A `Rebuild`, empty here: a written edit of this kind is all that `show-layout` draws. A kind whose next build still
         has to draw the edit (the breadboard's sheet) gives the notes that say so, and `edit-layout` then offers that build."""
         return Rebuild([], "")
+
+    def build_again(self, refused, project):
+        """None here. A kind whose layout is read from a build gives, for a SparkError that asks to build again, `(next steps, the fix in the page's
+        words)`: show-layout then offers the build with the refusal (P1980)."""
+        return None
 
     def pitch(self, plan):
         """The surface's own gap between two holes, in the picture's units (P1642), None here: a kind that draws a preview gives it, so the preview

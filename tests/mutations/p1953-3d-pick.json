@@ -80,8 +80,8 @@
  {
   "file": "screens/src/picker.ts",
   "name": "P1953: choose picks a part the step hides (picker.test: choose of a hidden part changes nothing)",
-  "find": "if (id !== null && pick.choose(id, hooks.step())) picked(id);",
-  "replace": "if (id !== null && ((pick.picked = id), true)) picked(id);"
+  "find": "if (pick.choose(id)) picked(id);\n    else focus(id);",
+  "replace": "if (((pick.picked = id), true)) picked(id);\n    else focus(id);"
  },
  {
   "file": "screens/src/picker.ts",
@@ -102,7 +102,7 @@
   "replace": "!onLast ? pick :"
  },
  {
-  "file": "screens/src/viewer_3d.ts",
+  "file": "screens/src/stage3d.ts",
   "name": "P1953: partOf stops at the mesh, not its group (viewer_3d.test: the LED's group gives the LED)",
   "find": "for (let at = object; at; at = at.parent) if (typeof at.userData.part",
   "replace": "for (let at = object; at; at = null as never) if (typeof at.userData.part"

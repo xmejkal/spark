@@ -37,13 +37,16 @@ SHOWN_ALWAYS_RUN_TESTS = ("test_architecture", "test_self_confirmation", "test_r
 ALWAYS_RUN_TESTS = SHOWN_ALWAYS_RUN_TESTS + (
     "test_docs", "test_journey", "test_doc_blocks", "test_lint", "test_no_magic_strings", "test_no_board_address",
     "test_orphans", "test_python_floor", "test_scripts_isolated", "test_json_contracts", "test_part_shape",
-    "test_suite_temp", "test_suite_runs", "test_agents_block")
+    "test_suite_temp", "test_suite_runs", "test_agents_block", "test_platform_copy")  # a hand edit of a copy never leaves the machine
 
 #: An area whose golden net has another area's name. Every other area's net is test_golden_<area>. Idea's operation runs in
 #: the records net (`parts.py --needs-drop`, P802). Layout's holes are drawn by the breadboard's goldens (P1378).
 GOLDEN_NET_ELSEWHERE = {"build": "design", "feedback": "records", "flow": "design", "idea": "records", "layout": "breadboard", "perfboard": "breadboard", "sourcing": "records"}
+#: The Operations on a part's picture are in the breadboard area, and the goldens of their commands in the records net.
+PICTURE_FILE = re.compile(r"scripts/spark/breadboard/[^/]*picture[^/]*\.py$")
 
-CORE_FOLDER = "scripts/spark/core/"
+CORE_FOLDER = "scripts/platform_base/core/"
+BASE_FOLDER = "scripts/platform_base/"  # copies of the platform: the one user of flow.py is tools/board.py, which no test names as an import
 PACKAGE_FILE = "__init__.py"
 AREA_MODULE = re.compile(r"scripts/spark/([^/]+)/")
 NO_TEST_OF_THEIR_OWN = ("docs/", "scrum/")
@@ -62,7 +65,7 @@ SERVERS_FOLDER = "servers/mcp/"
 SERVERS_TEST = "test_mcp_server"
 #: The files the MCP server runs through (P1302): a change to one runs the server's test, which no test names by stem.
 #: `catalogue_runner.py` is in the core, so its change is a quick run, which discovers every test, this one too.
-SERVER_DEPENDENCIES = ("scripts/spark/core/catalogue_runner.py", "scripts/spark/operation_catalogue.py")
+SERVER_DEPENDENCIES = ("scripts/platform_base/core/catalogue_runner.py", "scripts/spark/operation_catalogue.py")
 #: The Python files that write the scene the viewer reads (P1395): a change to one runs the contract test, which pins
 #: the scene's schema and two fixtures, as a change to screens/ does.
 SCENE_WRITERS = tuple("scripts/spark/%s.py" % name for name in (
@@ -231,12 +234,12 @@ def select(changed, test_texts, golden_texts, script_texts=None):
     chosen = set(ALWAYS_RUN_TESTS)
     walk = ImportWalk(test_texts, script_texts or {})
     for name in changed:
-        if name.startswith(CORE_FOLDER) or PurePosixPath(name).name == PACKAGE_FILE:
+        if name.startswith((CORE_FOLDER, BASE_FOLDER)) or PurePosixPath(name).name == PACKAGE_FILE:
             return _quick_run(WHY_EVERY_AREA % name)
         tests = _tests_for(name, test_texts, golden_texts, walk)
         if tests is None:
             return _quick_run(WHY_UNNAMED % name)
-        chosen |= tests | ({SCREENS_TEST} if name in SCENE_WRITERS else set()) | ({SERVERS_TEST} if name in SERVER_DEPENDENCIES else set())
+        chosen |= tests | ({SCREENS_TEST} if name in SCENE_WRITERS else set()) | ({GOLDEN_NET % "records"} if PICTURE_FILE.match(name) else set()) | ({SERVERS_TEST} if name in SERVER_DEPENDENCIES else set())
     modules = tuple(sorted(chosen & set(test_texts)))  # a test the rules name may not exist: a run of it would fail
     if not modules:
         return _quick_run(WHY_NOTHING_LEFT)

@@ -4,7 +4,7 @@
 // ends of a looked wire stay at full strength. Again, Esc or a click on the empty board gives back all of them. What is looked at is view state, never
 // a record; it reaches Claude as one line through the ContextSink, as a pick does.
 import type { ContextSink } from "./context_sink";
-import type { Preview } from "./envelope";
+import type { Preview } from "./move_envelope";
 import { INK } from "./preview_marks";
 
 export interface ChangeRow {

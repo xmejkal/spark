@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import parts  # noqa: E402
 from spark.breadboard import part_pictures, picture_makers  # noqa: E402
-from spark.sourcing import make_picture  # noqa: E402
+from spark.breadboard import make_picture  # noqa: E402
 
 EPAPER = ROOT / "tests" / "data" / "breadboard" / "epaper"
 PART = "epaper-2in9-bwr-mh-et-live"

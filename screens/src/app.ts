@@ -6,8 +6,9 @@
 // Tell Claude; Claude reads the text of the answer.
 import { HostContextSink } from "./context_sink";
 import { AppDrawer, connectApp } from "./app_draw";
+import { TOLD_META } from "./changes";
 import type { HistoryLine } from "./app_draw";
-import { applyPageWords, chooseBridge } from "./host_bridge";
+import { applyPageWords } from "./host_bridge";
 import { McpHostRunner } from "./operation_runner";
 import { SceneRevalidator } from "./revalidator";
 import { open, refuse } from "./screen";
@@ -24,7 +25,11 @@ import { ShoppingView } from "./shopping_view";
 import { AddSurfaceView } from "./add_surface_view";
 import { RequirementsView } from "./requirements_view";
 import { FlowView } from "./flow_view";
-import { HOME_TOOL, isDeveloper, MAKER_MODE, setView, ToolScreen, type ScreenState, type ToolView } from "./tool_screen";
+import { isDeveloper, ToolScreen, type ScreenState, type ToolView } from "./tool_screen";
+import { HOME_TOOL, MAKER_MODE, setView } from "./maker_mode";
+import { LIST_TOOL, OPEN_TOOL, ProjectsView, readOnChange } from "./projects_view";
+import { chooseSparkBridge } from "./spark_web_bridge";
+import { isRefusedMove } from "./move_envelope";
 
 // The envelope's findings, in its own order, are what an error shows (AppDrawer, app_draw.ts). The sentences there and below are fallbacks
 // only, for a frame that would otherwise be blank: an error result with no finding in it, and a host that never connected.
@@ -36,12 +41,14 @@ function historyLine(doc: Document): HistoryLine | null {
 }
 
 // The host (P1687): Claude Desktop's frame, or a browser's page of `python -m spark_mcp --web`. Only a host with Claude has `sendMessage`, so Tell Claude shows only there.
-const bridge = chooseBridge(window);
+const bridge = chooseSparkBridge(window);
 applyPageWords(document); // P1730: the page's words on the `--web` page, the App's words elsewhere
 bridge.onError = (e) => console.warn("spark-viewer:", e.message);
 let sized = false;
 const sink = new HostContextSink(bridge);
-// What the App may run: the two reads, the kept model of a part (P2037 PR 2b-2: only the `--web` page serves it; Claude Desktop's host has no such tool and refuses it, so the part lies flat) and the writes the server lists for an App (`APP_WRITES` in servers/mcp/spark_mcp/calls.py; a test keeps both in step). Each of
+let journey: ToolScreen | null = null; // the journey's screen, set by openJourney; a page with no journey has none
+
+// What the App may run: the two reads, the kept model of a part (P2037 PR 2b-2: only the `--web` page serves it; Claude Desktop's host has no such tool and refuses it, so the part lies flat) and the writes the server lists for an App (`APP_WRITES` in servers/mcp/spark_mcp/spark_calls.py; a test keeps both in step). Each of
 // them is run only by a press that is the person's yes (Keep, P1577; Undo and Redo, P1629).
 const APP_RUNS = ["edit-layout-preview", "show-layout", "edit-layout", "undo-layout-edit", "redo-layout-edit", "show-model-base64"];
 const runner = new McpHostRunner(bridge, APP_RUNS); // reads the bridge's capabilities when asked: false until connect has the host's answer
@@ -57,6 +64,7 @@ const drawer = new AppDrawer({
   keep: document.getElementById("keep") as HTMLButtonElement | null,
   keepNote: document.getElementById("keepnote"),
   history: historyLine(document),
+  onWritten: (envelope) => journey?.took(envelope), // P1980: a write from the board tells the journey's screen its notes and steps
   tell: (text) => sink.tell(text),
   afterDraw: () => {
     // The frame's size: told once after the first render, and again whenever the content changes size.
@@ -81,6 +89,7 @@ async function openJourney(said: unknown): Promise<void> {
   const views: Record<string, ToolView> = {};
   const developer = isDeveloper(window.location.search); // the mode is chosen once (P1732): the maker's bar, fallback and home, or the developer's menu and generic form
   root.dataset.mode = developer ? "developer" : "maker";
+  const home = tools.some((tool) => tool.name === HOME_TOOL) ? HOME_TOOL : LIST_TOOL; // spark's own window starts with no project
   // The one factory of a ToolScreen (P1689): the journey's screen and any screen a view runs beside it (the needs page's `pickFlow`) are made alike.
   const screenFor = (render: (state: ScreenState) => void): ToolScreen =>
     new ToolScreen({
@@ -98,8 +107,11 @@ async function openJourney(said: unknown): Promise<void> {
         drawer.draw(result);
       },
       refused: root.dataset.refused ?? "",
+      home,
+      isRefused: isRefusedMove,
     });
   if (!developer) views[HOME_TOOL] = new FlowView();
+  if (tools.some((tool) => tool.name === OPEN_TOOL)) views[LIST_TOOL] = new ProjectsView();
   views.needs = new NeedsView(screenFor);
   views.drawer = new DrawerView(screenFor); // P1769: the store screen, which the home's "Your drawer" opens
   views["shopping-list"] = new ShoppingView(); // P1901: the parts to get, to print, which the needs page's Shopping list opens
@@ -113,8 +125,17 @@ async function openJourney(said: unknown): Promise<void> {
   views["flash-image"] = new ImageView();
   views.deploy = new DeployView();
   views.look = new LookView();
-  const screen: ToolScreen = screenFor((state) => screen.viewFor(state.tool.name).paint(document, root, state, screen, tools));
+  let quiet = false; // a read that a change asked for: what is shown stays until the answer is there
+  const screen: ToolScreen = screenFor((state) => {
+    if (quiet && state.tool.name === home && state.stage !== "answer") return;
+    quiet = false;
+    screen.viewFor(state.tool.name).paint(document, root, state, screen, tools);
+  });
   root.hidden = false;
+  journey = screen;
+  if (bridge.changes && tools.some((tool) => tool._meta?.[TOLD_META])) void readOnChange(screen, home, bridge.changes, () => (quiet = true));
+  const opened = (said as { open?: { tool: string; values: Record<string, unknown> } }).open;
+  if (opened) return screen.open(opened.tool, true, opened.values); // P1980: `?surface=` opens the board through the journey, as the Home button does
   // P1700 PR 3: a reload goes back to a build that runs or has ended (the server holds it in memory); with none, or no /progress, the home
   const before = await bridge.progress?.().catch(() => null);
   screen.resume("build-board", build.resume(before ?? null));

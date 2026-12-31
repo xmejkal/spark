@@ -91,7 +91,7 @@ Every seam and setting name here is proposed, from a discovery or a pre-analysis
   What it makes returns through one keep path with the tool as its source. A check that runs twice becomes an
   Operation. build123d-mcp runs model code with `exec()` under an import allowlist: your own files only.
 
-Licenses: spark is under PolyForm Noncommercial 1.0.0. A GPL or AGPL tool (KiCad, OpenSCAD, PrusaSlicer, MeshLab) runs
+Licenses: spark is all rights reserved ([LICENSE](../../LICENSE)). A GPL or AGPL tool (KiCad, OpenSCAD, PrusaSlicer, MeshLab) runs
 only as a separate program that the person installed. No vendor file and no model file enters the repository.
 
 ## Decided

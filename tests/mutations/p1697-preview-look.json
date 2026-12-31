@@ -8,7 +8,7 @@
  {"file": "scripts/spark/layout/edit_layout.py", "name": "P1697: edit-layout gives the preview no colors (test_move_preview.TheBoxTest)", "find": "kind.join_colors(after[0]) if svg else {})", "replace": "{})"},
  {"file": "scripts/spark/breadboard/breadboard_kind.py", "name": "P1697: a breadboard's colors are not the picture's wires (test_move_preview.TheBoxTest)", "find": "hexes[one.color] for one", "replace": "\"#000000\" for one"},
  {"file": "screens/src/svg_vocabulary.ts", "name": "P1697: the vocabulary refuses pathLength (test_svg_vocabulary)", "find": "\"pathlength\", ", "replace": ""},
- {"file": "screens/src/envelope.ts", "name": "P1697: an arrow that is no pair of pairs is read (preview_marks.test.ts)", "find": "okListed(v) && okArrow(v.arrow) && ", "replace": "okListed(v) && "},
+ {"file": "screens/src/move_envelope.ts", "name": "P1697: an arrow that is no pair of pairs is read (preview_marks.test.ts)", "find": "okListed(v) && okArrow(v.arrow) && ", "replace": "okListed(v) && "},
  {"file": "screens/src/preview_marks.ts", "name": "P1705: the halo is at 25 percent (preview_marks.test.ts)", "find": "HALO = { width: \"8.8\", opacity: \"0.25\" }", "replace": "HALO = { width: \"8.8\", opacity: \"0.2\" }"},
  {"file": "screens/src/preview_marks.ts", "name": "P1705: the halo is 8.8 wide (preview_marks.test.ts)", "find": "HALO = { width: \"8.8\", opacity: \"0.25\" }", "replace": "HALO = { width: \"6\", opacity: \"0.25\" }"},
  {"file": "screens/src/preview_marks.ts", "name": "P1697: a wire is amber again (preview_marks.test.ts)", "find": "const color = join.color ?? INK;", "replace": "const color = \"#B45309\";"},
@@ -26,5 +26,5 @@
  {"file": "screens/src/preview_marks.ts", "name": "P1697: the wire is drawn again without the picture's group, so its pill is covered (preview_marks.test.ts)", "find": "if (wire !== undefined) {", "replace": "if (false) {"},
  {"file": "scripts/spark/layout/undo_redo.py", "name": "P1697: a written undo or redo gives the preview no colors (test_undo_layout_edit.TheSeenGuardTest)", "find": "kind.join_colors(after[0]) if view.svg else {})", "replace": "{})"},
  {"file": "scripts/spark/perfboard/perfboard_kind.py", "name": "P1697: a perfboard's jumper has no color (test_perfboard_kind.TheCrowdedBoardTest)", "find": "{join.step: COLORS[\"jumper\"] for join in plan.layout.joins if join.kind == JUMPER}", "replace": "{}"},
- {"file": "screens/src/preview_marks.ts", "name": "P1697: the copied wire group keeps its data-step (preview_marks.test.ts)", "find": "[\"data-part\", \"data-pin\", \"data-step\", \"role\"", "replace": "[\"data-part\", \"data-pin\", \"role\""}
+ {"file": "screens/src/svg_marks.ts", "name": "P1697: the copied wire group keeps its data-step (preview_marks.test.ts)", "find": "[\"data-part\", \"data-pin\", \"data-step\", \"role\"", "replace": "[\"data-part\", \"data-pin\", \"role\""}
 ]

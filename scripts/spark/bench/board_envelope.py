@@ -14,11 +14,12 @@ from spark.bench import board_doctor
 from spark.bench import board_look
 from spark.bench import download_mode
 from spark.records import board_records
+from spark.records.spark_app import TABLE
 from spark.bench.deploy_stages import DeployPhase, stage_rows
-from spark.core import codes, outcomes
-from spark.core.follow_up import step_line
-from spark.core.result import Finding, Headline, NextStep, OperationResult
-from spark.core.text_guards import printable
+from platform_base.core import codes, outcomes
+from platform_base.core.follow_up import step_line
+from platform_base.core.result import Finding, Headline, NextStep, OperationResult
+from platform_base.core.text_guards import printable
 from spark.bench import ready_probe
 from spark.records import store
 from spark.bench.deploy_gate import NEXT_LOOK, NEXT_DEPLOY
@@ -238,7 +239,7 @@ def look_step(project, port, evidence=None, why="read the board first: the board
 def next_lines(steps):
     """The lines that say the same steps to a person, one per step (none for none): `follow_up.step_line`, the follow-up's
     form, so the mask keeps the paths a person pastes (P1256)."""
-    return [step_line(NextStep(**each)) for each in steps]
+    return [step_line(NextStep(**each), TABLE) for each in steps]
 
 
 def deploy_step(project, token, port, evidence, why):

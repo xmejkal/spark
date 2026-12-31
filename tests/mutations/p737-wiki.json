@@ -114,12 +114,6 @@
   "replace": "    left = list(named)"
  },
  {
-  "file": "scripts/spark/core/outside.py",
-  "name": "fetch is given without FETCHES",
-  "find": "                        fetch=fetch if FETCHES in effects and fetch else refuse_fetch)",
-  "replace": "                        fetch=fetch or refuse_fetch)"
- },
- {
   "file": "scripts/spark/records/record_kind.py",
   "name": "a kept: false entry with no url passes the contract",
   "find": "            if not isinstance(entry.get(\"url\"), str) or not entry[\"url\"]:",

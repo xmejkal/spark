@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { CheckView } from "../src/check_view";
 import { designBody } from "../src/design_check_view";
 import type { OperationRunner, RunResult } from "../src/operation_runner";
-import { MAKER_MODE, ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
+import { ToolScreen, type ListedTool, type ToolView } from "../src/tool_screen";
+import { MAKER_MODE } from "../src/maker_mode";
 import { doc, El } from "./fake_dom";
 
 // The fixtures are check-design's answer as the `--web` page gets it, written by tests/test_design_page_words.py from the words of Python.

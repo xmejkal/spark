@@ -6,25 +6,19 @@
   "replace": "calls.web_result_of(params.name, params.arguments, make_policy)"
  },
  {
-  "file": "scripts/spark/core/project_lock.py",
-  "name": "P1690 2: take() always succeeds (test_mcp_server, a second write is refused write_running)",
-  "find": "    except BlockingIOError:",
-  "replace": "    except ZeroDivisionError:"
- },
- {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1690 3: the slot is taken for any call, a read too (test_mcp_server, a preview and a dry run take no slot)",
-  "find": "not hints_of(effects)[\"readOnlyHint\"] and",
-  "replace": "True and"
+  "find": "        return self.shared.why_not(operation, given, effects, yes=True)",
+  "replace": "        return self.shared.why_not(operation, given, (\"writes\",), yes=True)"
  },
  {
-  "file": "servers/mcp/spark_mcp/policy.py",
+  "file": "servers/mcp/spark_mcp/spark_policy.py",
   "name": "P1690 4: the check reads the class's static effects, not the call's (test_mcp_server, a dry run takes no slot)",
-  "find": "not hints_of(effects)[\"readOnlyHint\"]",
-  "replace": "not hints_of(operation.effects)[\"readOnlyHint\"]"
+  "find": "        return self.shared.why_not(operation, given, effects, yes=True)",
+  "replace": "        return self.shared.why_not(operation, given, operation.effects, yes=True)"
  },
  {
-  "file": "servers/mcp/spark_mcp/calls.py",
+  "file": "servers/mcp/spark_mcp/spark_calls.py",
   "name": "P1690 5: web_result_of does not give the slot back (test_mcp_server, the slot is given back after a crash)",
   "find": "        make_policy.slot.release()",
   "replace": "        pass"
@@ -34,12 +28,6 @@
   "name": "P1690 6: a runner that throws is not caught (tool_screen.test, a throw ends busy)",
   "find": "ran = { ok: false, refused: true, finding: null }; // a runner that throws is a call that was not passed on: busy always ends",
   "replace": "throw new Error(\"not caught\");"
- },
- {
-  "file": "screens/src/view_parts.ts",
-  "name": "P1690 7: every chip is done whatever its status (build_view.test, a skipped chip is no done chip)",
-  "find": "STAGE_CLASS[status] ?? \"failed\";",
-  "replace": "\"done\";"
  },
  {
   "file": "screens/src/build_view.ts",
@@ -112,11 +100,5 @@
   "name": "P1690 19: the kept line takes no focus (requirements_view.test, the kept line)",
   "find": "      written.focus({ preventScroll: true }); // a redraw",
   "replace": "      // a redraw"
- },
- {
-  "file": "screens/src/operation_runner.ts",
-  "name": "P1690 20: the refusal's code is dropped (operation_runner.test, a refusal's own code)",
-  "find": "...(code === null ? {} : { code })",
-  "replace": "...{}"
  }
 ]

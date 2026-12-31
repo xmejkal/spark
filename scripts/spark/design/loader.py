@@ -40,8 +40,8 @@ from spark.design import fab
 from spark.records import record_kind
 from spark.sourcing import part_facts, part_records, sourcing_codes
 from spark.records import provenance
-from spark.core.errors import CodedMessageError
-from spark.core.outcomes import COULD_NOT_RUN
+from platform_base.core.errors import CodedMessageError
+from platform_base.core.outcomes import COULD_NOT_RUN
 
 #: What `load` returns. `parts` are the requested instances: each a copy of its record, with
 #: `_instance` set when the requirements named it.

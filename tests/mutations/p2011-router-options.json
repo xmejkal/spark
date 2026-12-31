@@ -1,0 +1,50 @@
+[
+ {
+  "file": "scripts/spark/breadboard/wire_routing.py",
+  "name": "P2011: a retry's wide steps never reach the routing (test_wire_routing.TheFallbackTest.test_a_wire_with_no_way_inside_goes_past_the_edge_and_the_scene_counts_it)",
+  "find": "frozenset(first), alone, wide)",
+  "replace": "frozenset(first), alone, frozenset())"
+ },
+ {
+  "file": "scripts/spark/breadboard/wire_routing.py",
+  "name": "P2011: RoutingOptions routes only the first steps by default (test_wire_routing.TheBusCostsTest.test_a_taken_wire_of_a_bus_is_a_mate_for_the_next)",
+  "find": "defaults=(None, False, None, frozenset(), False, frozenset()))",
+  "replace": "defaults=(None, False, None, frozenset(), True, frozenset()))"
+ },
+ {
+  "file": "scripts/spark/breadboard/wire_routing.py",
+  "name": "P2011: the second routing past the edge takes the steps that go first (test_wire_routing.TheFallbackTest.test_a_wire_with_no_way_inside_goes_past_the_edge_and_the_scene_counts_it)",
+  "find": "one.step in options.wide and one.step not in self.paths",
+  "replace": "one.step in options.first and one.step not in self.paths"
+ },
+ {
+  "file": "scripts/spark/design/pin_assigner.py",
+  "name": "P2011: assign refuses only the first signal's unknown need (test_assign_pins.TheAssignPinsOperationTest.test_each_code_of_an_impossible_design_exits_1_and_the_build_scripts_say_the_same)",
+  "find": "    for signal in signals:\n        unknown = set(signal.get(\"needs\", [])) - set(CAPABILITIES)",
+  "replace": "    for signal in signals[:1]:\n        unknown = set(signal.get(\"needs\", [])) - set(CAPABILITIES)"
+ },
+ {
+  "file": "scripts/spark/design/pin_assigner.py",
+  "name": "P2011: a second select that names the taken SS pin is lost (test_assign_pins.ABusIsSharedTest.test_a_chip_select_is_not_shared)",
+  "find": "            self.deferred.append(dict(signal, pin=None))",
+  "replace": "            pass"
+ },
+ {
+  "file": "scripts/spark/design/pin_assigner.py",
+  "name": "P2011: the rest is placed without the selects a named signal passed on (test_assign_pins.ABusIsSharedTest.test_a_chip_select_is_not_shared)",
+  "find": "for s in to_place + self.deferred if",
+  "replace": "for s in to_place if"
+ },
+ {
+  "file": "scripts/spark/design/pin_assigner.py",
+  "name": "P2011: the leftover pins are the taken ones (test_assign_pins.AgainstARealBoardTest.test_it_keeps_the_console_and_the_onboard_button_free)",
+  "find": "if pin[\"gpio\"] not in self.taken_gpio}\n\n    def place_named",
+  "replace": "if pin[\"gpio\"] in self.taken_gpio}\n\n    def place_named"
+ },
+ {
+  "file": "scripts/spark/design/pin_assigner.py",
+  "name": "P2011: a bus line that the board labels is placed like any signal, by no name (test_assign_pins.ABusIsSharedTest.test_a_bus_line_named_the_vendors_way_lands_on_the_boards_pin)",
+  "find": "            placed_by_name.append(dict(signal, pin=line, line=line))",
+  "replace": "            to_place.append(dict(signal, pin=line, line=line))"
+ }
+]

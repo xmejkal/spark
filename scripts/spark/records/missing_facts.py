@@ -1,15 +1,15 @@
 """
 The facts a stage needs and the record lacks (P464): the onboard LED's and button's active level. A stage that
 meets one stops short of guessing it, and says so as a Finding with the code `missing_fact`, which every interface
-renders through `spark.core.result.envelope_item`. A person tells the fact (`parts.py --fact-set`), research finds it,
+renders through `platform_base.core.result.envelope_item`. A person tells the fact (`parts.py --fact-set`), research finds it,
 or a bench measures it; `level_write_problems` is the rule for what that write may hold.
 """
 
 from spark.records import board_records
 from spark.records import provenance
 from spark.records import records_codes
-from spark.core import outcomes
-from spark.core.result import Finding
+from platform_base.core import outcomes
+from platform_base.core.result import Finding
 
 # --- MVP ---
 #: Each role whose active level a stage needs, and what the level means for it. One table feeds the Findings and the pin map.

@@ -60,7 +60,7 @@
   "replace": "previewed = None"
  },
  {
-  "file": "servers/mcp/spark_mcp/calls.py",
+  "file": "servers/mcp/spark_mcp/spark_calls.py",
   "name": "P1791: add-surface has no preview tool (test_mcp_server: add-surface-preview is listed)",
   "find": "PREVIEWED = (\"add-surface\", ",
   "replace": "PREVIEWED = ("

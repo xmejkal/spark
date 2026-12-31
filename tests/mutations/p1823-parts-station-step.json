@@ -22,11 +22,5 @@
   "name": "P1823: the needs step claims to write (test_flow.TheGuideTest: the pin against ListNeeds' effects)",
   "find": "NEEDS_STEP_WHY, (READS,), False",
   "replace": "NEEDS_STEP_WHY, (READS, WRITES), False"
- },
- {
-  "file": "scripts/spark/core/renderers.py",
-  "name": "P1823: the needs op has no script (test_flow.TheFollowUpTest: every op a flow step names has its script)",
-  "find": "\"needs\": \"parts.py\", ",
-  "replace": ""
  }
 ]

@@ -7,8 +7,12 @@ P1485 (undo and redo of kept layout edits): edit-layout keeps a history in `.spa
 
 import hashlib
 import json
+import os
+import shutil
 import sys
+import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
@@ -19,11 +23,12 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import layout  # noqa: E402
 from spark import operation_catalogue  # noqa: E402
-from spark.core import renderers  # noqa: E402
+from spark.breadboard import sheet  # noqa: E402
+from spark.records.spark_app import TABLE  # noqa: E402
 from spark.layout.layout_edits import EditHistory  # noqa: E402
 from spark.layout.undo_redo import RedoLayoutEdit, UndoLayoutEdit  # noqa: E402
 from test_perfboard_kind import project_with_a_perfboard  # noqa: E402
-from test_edit_layout import STEP_6, copied, pins, record, run_cli, shas  # noqa: E402
+from test_edit_layout import DATA, STEP_6, copied, text_of as text_view, pins, record, run_cli, shas  # noqa: E402
 
 LED = ["--part", "LedRed5mm", "--pin", "A", "--hole"]
 MOVE_A, MOVE_B = LED + ["19b.f"], LED + ["55b.f"]
@@ -43,9 +48,9 @@ class TheOperationsAreWiredTest(unittest.TestCase):
         self.assertEqual((layout.VERBS["undo"], layout.VERBS["redo"]), (UndoLayoutEdit, RedoLayoutEdit))
         for operation in (UndoLayoutEdit, RedoLayoutEdit):
             self.assertIs(operation_catalogue.CATALOGUE[operation.name], operation)
-            self.assertEqual(renderers.OP_SCRIPTS[operation.name], "layout.py")
+            self.assertEqual(TABLE.scripts[operation.name], "layout.py")
             self.assertEqual(operation.data_keys, ("scene", "edit", "changed", "tell", "written", "history", "preview", "fingerprint"))
-        self.assertEqual((renderers.OP_VERBS["undo-layout-edit"], renderers.OP_VERBS["redo-layout-edit"]), ("undo", "redo"))
+        self.assertEqual((TABLE.verbs["undo-layout-edit"], TABLE.verbs["redo-layout-edit"]), ("undo", "redo"))
         self.assertEqual(EditHistory().counts("breadboard")["undo"], 0)
 
 
@@ -327,7 +332,7 @@ class TheSeenGuardTest(unittest.TestCase):
 
     def test_a_board_with_a_finding_gives_no_fingerprint_on_a_write_or_a_dry_run(self):
         from spark.breadboard.breadboard_kind import BreadboardSurfaceKind
-        from spark.core.result import Finding
+        from platform_base.core.result import Finding
 
         class FindingKind(BreadboardSurfaceKind):
             def findings(self, plan):
@@ -341,7 +346,7 @@ class TheSeenGuardTest(unittest.TestCase):
 
     def test_a_dry_run_gives_a_fingerprint_when_the_plan_before_has_a_finding_and_the_plan_after_has_none(self):
         from spark.breadboard.breadboard_kind import BreadboardSurfaceKind
-        from spark.core.result import Finding
+        from platform_base.core.result import Finding
 
         class BeforeOnly(BreadboardSurfaceKind):
             after = None  # the first plan asked is the plan after (why_not_standing asks it); any other plan is the plan before
@@ -429,7 +434,7 @@ class TheUndrawnJumperIsSaidTest(unittest.TestCase):
 
     def test_a_step_to_a_plan_with_no_problem_keeps_the_plain_tell_though_the_plan_before_has_one(self):
         from spark.breadboard.breadboard_kind import BreadboardSurfaceKind
-        from spark.core.result import Finding
+        from platform_base.core.result import Finding
 
         class BeforeOnly(BreadboardSurfaceKind):
             after = None  # the first plan asked is the plan after (why_not_standing asks it); any other plan is the plan before
@@ -444,3 +449,33 @@ class TheUndrawnJumperIsSaidTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TheSheetFreshnessOfAWriteTest(unittest.TestCase):
+    """P1857: a written answer reads the sheet with the rule of show-layout and the flow (`SurfaceKind.stale`): a note and the build while a
+    kept sheet differs from the layout, neither when it is current."""
+
+    def sheet_project(self):
+        project = Path(tempfile.mkdtemp()) / "button-light-xiao"
+        shutil.copytree(DATA / "button-light-xiao", project)
+        self.addCleanup(shutil.rmtree, project.parent, True)
+        (project / "breadboard.md").write_text("# the sheet\n")
+        with mock.patch.dict(os.environ, {"SPARK_HOME": tempfile.mkdtemp()}):
+            sheet.record_built_from(project / "requirements.json", project / "dist" / "board" / "built-from.json")
+        return project
+
+    def test_a_keep_on_a_current_sheet_notes_it_stale_and_the_undo_that_brings_it_back_says_so_no_more(self):
+        project = self.sheet_project()
+        code, kept = edit(project, *LED, "19t.e")
+        self.assertEqual(code, 0)
+        self.assertEqual([note["code"] for note in kept["notes"]], ["sheet_stale"])
+        self.assertIn("sentence_on_page", kept["notes"][0])
+        self.assertEqual([one["op"] for one in kept["next"]], ["show-layout", "build-board"])
+        shown = text_view(["undo", "--project", str(project)])  # the text view's first line is the headline
+        self.assertNotIn("the next build draws the sheet", shown)
+        self.assertNotIn("sheet", shown.splitlines()[0])
+        code, redone = step("redo", project)
+        self.assertEqual([note["code"] for note in redone["notes"]], ["sheet_stale"])
+        self.assertEqual([one["op"] for one in redone["next"]], ["show-layout", "build-board"])
+        code, undone = step("undo", project)
+        self.assertEqual((undone.get("notes") or [], [one["op"] for one in undone["next"]]), ([], ["show-layout"]))

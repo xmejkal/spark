@@ -17,6 +17,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))  # tests/ itself: suite_temp, however the suite is run
 import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed at exit
+from fakes import environ_without  # noqa: E402
 from suite_runs import needs_littlefs  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -44,13 +45,13 @@ from fakes import (FakeBoardReader, FakeClock, FakeConsent, FakeConsoleProbe, Fa
                    RealChildRun, line_made_at_import, pin_time_zone)
 from spark.bench.firmware_platform import MicroPythonPlatform  # noqa: E402
 from spark.bench import build_project_outside_world, deploy_image  # noqa: E402
-from spark.core.cli import run_operation  # noqa: E402
-from spark.core.events import Event, TerminalReporter  # noqa: E402
-from spark.core.cli import view_for  # noqa: E402
-from spark.core.operation import ASKS  # noqa: E402
-from spark.core.outside import build_outside_world  # noqa: E402
-from spark.core.privacy import MaskingReporter, Privacy  # noqa: E402
-from spark.core.replies import AGENT, EITHER, PERSON, VALUE, YES_NO, Question, Reply, ReplyStrategy  # noqa: E402
+from platform_base.core.cli import run_operation  # noqa: E402
+from platform_base.core.events import Event, TerminalReporter  # noqa: E402
+from platform_base.core.cli import view_for  # noqa: E402
+from platform_base.core.operation import ASKS  # noqa: E402
+from platform_base.core.outside import build_outside_world  # noqa: E402
+from platform_base.core.privacy import MaskingReporter, Privacy  # noqa: E402
+from platform_base.core.replies import AGENT, EITHER, PERSON, VALUE, YES_NO, Question, Reply, ReplyStrategy  # noqa: E402
 from spark.bench.deploy_image import DeployImage  # noqa: E402
 from test_board_look import BANNER, C6_MAC, FOUND, INTERPRETER_WITH_BANNER, LookCase, data, done, found  # noqa: E402
 
@@ -1816,8 +1817,7 @@ class TheRerunLineTest(unittest.TestCase):
     """P283: the line a person runs in their own terminal names the script by its whole path, from any folder."""
 
     def test_a_relative_script_becomes_its_absolute_path(self):
-        with mock.patch.dict(os.environ):
-            os.environ.pop("SPARK_HOME")
+        with environ_without("SPARK_HOME"):
             line = deploy_gate.format_rerun_line("scripts/grant.py", ["--minutes", 30])
         self.assertEqual(line, shlex.join([str(Path("scripts/grant.py").resolve()), "--minutes", "30"]))
 
@@ -1835,8 +1835,7 @@ class TheRerunLineTest(unittest.TestCase):
         self.assertTrue(deploy_image.rerun_line(Path("p"), "t", "/dev/cu.usbmodem101", image_evidence.PassedRunEvidence(True)).endswith(" --ignore-older-runs"))
 
     def test_a_path_with_a_space_is_quoted(self):
-        with mock.patch.dict(os.environ):
-            os.environ.pop("SPARK_HOME")
+        with environ_without("SPARK_HOME"):
             self.assertEqual(deploy_gate.format_rerun_line("/my spark/grant.py", []), "'/my spark/grant.py'")
 
 

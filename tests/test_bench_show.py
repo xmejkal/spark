@@ -27,11 +27,11 @@ from spark.bench import board_grant  # noqa: E402
 from spark.bench import board_look  # noqa: E402
 from spark.bench import known_board  # noqa: E402
 from spark.bench.board_look import Port  # noqa: E402
-from spark.core import outcomes  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
 from spark.records import store  # noqa: E402
 from spark.records import tool_finder  # noqa: E402
 from spark.records.deploy_record_store import DeployRecordStore, LastDeploy  # noqa: E402
-from spark.core.cli import run_operation  # noqa: E402
+from platform_base.core.cli import run_operation  # noqa: E402
 from fakes import FakeClock, FakeDeployRecordStore, FakeFirmwarePlatform, FakeOutsideWorld, FakePortFinder, pin_time_zone  # noqa: E402
 from test_deploy import found  # noqa: E402
 

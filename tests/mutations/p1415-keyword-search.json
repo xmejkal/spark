@@ -44,7 +44,7 @@
  {
   "file": "scripts/spark/sourcing/find_passages.py",
   "name": "find-passages shows the store's path unmasked",
-  "find": "privacy_for = staticmethod(paths_privacy)",
+  "find": "privacy_for = staticmethod(spark_store.privacy_for)",
   "replace": "privacy_for = None"
  },
  {

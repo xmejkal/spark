@@ -49,10 +49,10 @@ def repo_with(files):
 
 
 class TheCommittedTreeIsMeasuredTest(unittest.TestCase):
-    OUTCOMES = (ROOT / "scripts" / "spark" / "core" / "outcomes.py").read_text()
+    OUTCOMES = (ROOT / "scripts" / "platform_base" / "core" / "outcomes.py").read_text()
 
     def test_a_tree_whose_suite_passes_is_ok(self):
-        root = repo_with({"scripts/spark/core/outcomes.py": self.OUTCOMES,
+        root = repo_with({"scripts/platform_base/core/outcomes.py": self.OUTCOMES,
                           "m.py": "def add(a, b):\n    return a + b\n",
                           "tests/test_m.py": "import sys, unittest\nsys.path.insert(0, '.')\nimport m\n"
                                              "class T(unittest.TestCase):\n    def test_add(self): self.assertEqual(m.add(1, 2), 3)\n"})
@@ -65,7 +65,7 @@ class TheCommittedTreeIsMeasuredTest(unittest.TestCase):
 
     def test_a_file_left_uncommitted_makes_the_committed_tree_fail(self):
         # The C3 shape: the working tree has the module, the commit does not.
-        root = repo_with({"scripts/spark/core/outcomes.py": self.OUTCOMES,
+        root = repo_with({"scripts/platform_base/core/outcomes.py": self.OUTCOMES,
                           "m.py": "import helper\ndef add(a, b):\n    return helper.plus(a, b)\n",
                           "tests/test_m.py": "import sys, unittest\nsys.path.insert(0, '.')\nimport m\n"
                                              "class T(unittest.TestCase):\n    def test_add(self): self.assertEqual(m.add(1, 2), 3)\n"})
@@ -99,7 +99,7 @@ class TheSizeIsSaidTest(unittest.TestCase):
         self.assertEqual(check_commit.size_line(root, "HEAD", "no-such-base"), "scripts/: 3 code lines")
 
     def test_the_size_counts_a_package_under_scripts_but_not_the_micropython_stand_in(self):
-        root = repo_with({"scripts/a.py": "x = 1\n", "scripts/spark/core/b.py": "y = 2\nz = 3\n",
+        root = repo_with({"scripts/a.py": "x = 1\n", "scripts/platform_base/core/b.py": "y = 2\nz = 3\n",
                           "scripts/spark/firmware/stand_in/machine.py": "q = 1\n"})
         self.assertEqual(check_commit.size_line(root, "HEAD", "no-such-base"), "scripts/: 3 code lines")
 
@@ -119,7 +119,7 @@ class TheHooksGitIsNotTheSuitesTest(unittest.TestCase):
     """
 
     def test_the_measured_suite_never_sees_the_hook_s_git_variables(self):
-        root = repo_with({"scripts/spark/core/outcomes.py": TheCommittedTreeIsMeasuredTest.OUTCOMES,
+        root = repo_with({"scripts/platform_base/core/outcomes.py": TheCommittedTreeIsMeasuredTest.OUTCOMES,
                           "m.py": "def add(a, b):\n    return a + b\n",
                           "tests/test_m.py": "import sys, unittest\nsys.path.insert(0, '.')\nimport m\n"
                                              "class T(unittest.TestCase):\n    def test_add(self): self.assertEqual(m.add(1, 2), 3)\n",
@@ -484,7 +484,7 @@ class TheGateChecksTheMutationRowsTest(unittest.TestCase):
         self.assertIn("does not compile", check_commit.refused_rows(root, None)[0][0])
 
     def test_a_clean_run_says_the_rows_line_and_runs_the_suite(self):
-        root = repo_with({"scripts/spark/core/outcomes.py": TheCommittedTreeIsMeasuredTest.OUTCOMES,
+        root = repo_with({"scripts/platform_base/core/outcomes.py": TheCommittedTreeIsMeasuredTest.OUTCOMES,
                           "m.py": "def add(a, b):\n    return a + b\n", "notes.md": "x\n",
                           "tests/test_m.py": "import sys, unittest\nsys.path.insert(0, '.')\nimport m\n"
                                              "class T(unittest.TestCase):\n    def test_add(self): self.assertEqual(m.add(1, 2), 3)\n",
@@ -657,7 +657,7 @@ class TheGateKeepsItsStepTimesTest(unittest.TestCase):
 
     def run_gate(self, text, home=None):
         """(exit code, what it printed, the steps kept) with a store of this test's own."""
-        root = repo_with({"scripts/spark/core/outcomes.py": self.OUTCOMES, "m.py": text, "tests/test_m.py": self.TEST,
+        root = repo_with({"scripts/platform_base/core/outcomes.py": self.OUTCOMES, "m.py": text, "tests/test_m.py": self.TEST,
                           self.TABLE: json.dumps([self.ROW])})
         store_dir = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, store_dir, True)
@@ -704,7 +704,7 @@ class TheSuiteLeavesNoTempBehindTest(unittest.TestCase):
     """
 
     def tree(self, *tests):
-        files = {"scripts/spark/core/outcomes.py": TheCommittedTreeIsMeasuredTest.OUTCOMES,
+        files = {"scripts/platform_base/core/outcomes.py": TheCommittedTreeIsMeasuredTest.OUTCOMES,
                  "m.py": "def add(a, b):\n    return a + b\n",
                  "tests/test_m.py": "import sys, unittest\nsys.path.insert(0, '.')\nimport m\n"
                                     "class T(unittest.TestCase):\n    def test_add(self): self.assertEqual(m.add(1, 2), 3)\n"}

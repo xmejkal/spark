@@ -9,16 +9,15 @@ plain function that P1158's close calls too. parts.py is its CLI, through the Op
 from collections import namedtuple
 from pathlib import Path
 
-from spark.core import outcomes
-from spark.core.cli import run_operation
-from spark.core.errors import SparkError
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument, Operation
-from spark.core.result import Finding, Headline, NextStep, OperationResult
-from spark.core.text_guards import flat_line
+from platform_base.core import outcomes
+from platform_base.core.cli import run_operation
+from platform_base.core.errors import SparkError
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument, Operation
+from platform_base.core.result import Finding, Headline, NextStep, OperationResult
+from platform_base.core.text_guards import flat_line
 from spark.design import needs
 from spark.design.need_requirements import REQUIREMENTS
 from spark.design.pick_parts import NO_PASSED_OVER, PickParts
-from spark.flow import flow_codes
 from spark.idea import idea_codes
 from spark.records import store
 from spark.sourcing import drawer, record_home
@@ -72,8 +71,8 @@ PART_OF_COUNT_SENTENCE = "%s would let go %d of %s and %s would take %d: a move 
 PAIR_SENTENCE = "--move-hold takes FROM, TO and NEED=ID, the need of TO and the part: button=tactile-6mm"
 STOPPED_SENTENCE = "%s's pick did not finish, so %s still picks %s: run the same move again once its problem is fixed"
 #: The phases a move makes out of date in a project with requirements.json: the requirements its picks wrote, then what
-#: was made from them (`flow_codes.MAKES_STALE`).
-STALE_PHASES = flow_codes.MAKES_STALE[flow_codes.PICK] + flow_codes.MAKES_STALE[flow_codes.WRITE_REQUIREMENTS]
+#: was made from them. The flow reads the needs, never the reverse, so the words are here again: a test holds them to `flow_codes.MAKES_STALE`.
+STALE_PHASES = ("requirements", "build", "breadboard")
 
 #: Value: what a release does to one project, written nowhere yet: its needs after, the drawer changes, and each hold let go
 #: as {"entry", "was", "now"} (`needs.dropped_holds`).
@@ -139,6 +138,7 @@ class MoveHold(Operation):
     """
 
     name = "move-hold"
+    serves = ("story-change-in-the-middle",)
     lists_project = True
     details = MOVE_DETAILS
     data_keys = ("from_project", "to_project", "need", "pick", "released", "written", "projects")

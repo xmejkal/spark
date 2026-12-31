@@ -6,10 +6,10 @@
   "replace": "    except BoardError:\n        raise"
  },
  {
-  "file": "scripts/emit_board.py",
+  "file": "scripts/spark/design/emit_board_operation.py",
   "name": "a design built from nowhere is not told so",
-  "find": "    if not args.project and loader.is_library(inputs.design.project):\n        print(loader.LIBRARY_NOTE, file=sys.stderr)",
-  "replace": "    if False:\n        print(loader.LIBRARY_NOTE, file=sys.stderr)"
+  "find": "said = [loader.LIBRARY_NOTE] if not project and loader.is_library(inputs.design.project) else []",
+  "replace": "said = []"
  },
  {
   "file": "scripts/spark/design/list_boards.py",

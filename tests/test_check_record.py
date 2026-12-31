@@ -19,8 +19,8 @@ import suite_temp  # noqa: E402,F401  (P172) this process's temp folder, removed
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.core import outcomes  # noqa: E402
-from spark.core.result import OperationResult  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
+from platform_base.core.result import OperationResult  # noqa: E402
 from spark.firmware.project_secrets import is_secret_path  # noqa: E402
 from spark.records.check_record import CheckRecordStore, answer_not_saved, answer_saved, input_name, is_plain_input  # noqa: E402
 

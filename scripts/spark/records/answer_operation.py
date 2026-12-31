@@ -12,10 +12,10 @@ import contextlib
 import json
 from pathlib import Path
 
-from spark.core import codes
-from spark.core.errors import CodedMessageError, SparkError
-from spark.core.operation import READS, WRITES, Argument, Operation
-from spark.core.renderers import FullEnvelope
+from platform_base.core import codes
+from platform_base.core.errors import CodedMessageError, SparkError
+from platform_base.core.operation import READS, WRITES, Argument, Operation
+from platform_base.core.renderers import FullEnvelope
 from spark.records import check_record, records_codes, store
 from spark.records.record_kind import Answer, _cannot
 

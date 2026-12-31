@@ -22,7 +22,7 @@ import made_up_glb  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.core.result import Refusal  # noqa: E402
+from platform_base.core.result import Refusal  # noqa: E402
 from spark.sourcing import kept_model  # noqa: E402
 
 LOW, HIGH = [-8.89, 0.0, -11.90], [8.89, 4.84, 10.41]

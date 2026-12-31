@@ -1,17 +1,19 @@
 // The Mover of a breadboard (P1637): what a person grabs is a part by one of its pins, or a jumper by one of its ends, and a drop is the one hole
 // that pin or end goes to. The grab points are the scene's own (a part's pins, a join's holes) placed by the hole snap; no geometry is made here.
 // A jumper's end may be dropped on any hole: spark decides the row (a move out of it is refused), the scene lists the holes it may take (`allowed`), and the keyboard steps to the next hole within 45 degrees of the arrow.
-import { type HoleSnap, type Mover, type Pad, type Pt } from "./drag";
+import type { BoardMover } from "./board_drag";
+import type { PlaceSnap, Pt } from "./drag";
+import type { Pad } from "./faces";
 import { type Scene } from "./scene";
 
 export type Grab =
   | { kind: "pin"; part: string; pin: string; hole: string; words: string }
   | { kind: "end"; step: number; ends: string[]; hole: string; other: string; words: string; allowed: string[] };
 
-export class BreadboardMover implements Mover<Grab> {
+export class BreadboardMover implements BoardMover<Grab> {
   private allGrabs: Grab[];
 
-  constructor(scene: Scene, private snap: HoleSnap) {
+  constructor(scene: Scene, private snap: PlaceSnap) {
     const pins: Grab[] = (scene.parts ?? []).filter((p) => p.moves_with === undefined).flatMap((p) => // a part that only moves with another has no grab (P1646)
       p.pins.map((q): Grab => ({ kind: "pin", part: p.id, pin: q.pin, hole: q.hole, words: p.words ?? p.id })),
     );

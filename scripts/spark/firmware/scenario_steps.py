@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from spark.core import outcomes
+from platform_base.core import outcomes
 
 
 # --- MVP ---

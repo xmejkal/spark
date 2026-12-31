@@ -41,17 +41,17 @@ ROOT = Path(__file__).resolve().parent.parent
 PIN_MAP_EARLIER = "; the pin map is from the earlier requirements, so it is an earlier build's"
 sys.path.insert(0, str(ROOT / "scripts"))
 
-from spark.design import pin_assigner  # noqa: E402
+from spark.design import pin_map_writer  # noqa: E402
 from spark.records import board_records  # noqa: E402
-from spark.build import build_record  # noqa: E402
+from spark.records import build_record  # noqa: E402
 import check_spine  # noqa: E402
 from spark.build import board_engine  # noqa: E402
 from spark.build import build_codes, build_service  # noqa: E402
 from spark.design import design_codes  # noqa: E402
 from spark.build import requirements_build  # noqa: E402
 from spark.build import kept_files, kept_traces  # noqa: E402
-from spark.build import build_board  # noqa: E402
-from spark.core.events import Event  # noqa: E402
+from spark.flow import build_board  # noqa: E402
+from platform_base.core.events import Event  # noqa: E402
 from spark.build.stages import BUILD_STAGES, DESIGN_ERROR, Stage  # noqa: E402
 from suite_runs import slow, needs_tool, NO_NODE  # noqa: E402
 from spark.design import loader  # noqa: E402
@@ -68,10 +68,10 @@ from spark.flow import phase_readers  # noqa: E402
 import test_converter  # noqa: E402
 
 needs_tsci = needs_tool(board_engine.find_toolchain(ROOT), "tsci", "/spark:setup add tscircuit")
-from fakes import FakeBuildService, FakeOutsideWorld, FakeRequirementsBuild, FakeToolFinder, FakeTscircuitEngine, run_build_board  # noqa: E402
-from spark.core import outcomes  # noqa: E402
-from spark.core.cli import run_operation  # noqa: E402
-from spark.core.result import OperationResult  # noqa: E402
+from fakes import FakeBuildService, FakeOutsideWorld, FakeRequirementsBuild, FakeToolFinder, FakeTscircuitEngine, run_build_board, environ_without  # noqa: E402
+from platform_base.core import outcomes  # noqa: E402
+from platform_base.core.cli import run_operation  # noqa: E402
+from platform_base.core.result import OperationResult  # noqa: E402
 
 
 def build_stages(requirements, workdir, toolchain=None, find_tool=None, **inputs):
@@ -500,13 +500,14 @@ class TheBuiltBoardLandsWhereTheChecksLookTest(unittest.TestCase):
     def test_each_own_next_line_is_its_step_s_command_as_a_pasted_line(self):
         # P1256 (B4): the build's next: lines come from step_command, the one builder, after the split, so the mask keeps
         # their real paths
-        from spark.core.follow_up import STEP_LINE
-        from spark.core.privacy import PastedLine
-        from spark.core.renderers import step_command
+        from platform_base.core.follow_up import STEP_LINE
+        from platform_base.core.privacy import PastedLine
+        from platform_base.core.renderers import step_command
+        from spark.records.spark_app import TABLE
         result = self.kept_epaper_result()
         said = [line for line in result.lines if line.startswith("  next: ")]
         self.assertEqual([step.op for step in result.next], ["research"])
-        self.assertEqual(said, [STEP_LINE % (step_command(step), step.why) for step in result.next])
+        self.assertEqual(said, [STEP_LINE % (step_command(step, TABLE), step.why) for step in result.next])
         self.assertEqual([type(line) for line in said], [PastedLine])
         self.assertEqual(list(result.lines[-1:]), said)
         self.assertTrue(result.lines[-2].startswith("  the chain runs end to end"), result.lines[-2])  # no blank line between
@@ -524,8 +525,8 @@ class TheBuiltBoardLandsWhereTheChecksLookTest(unittest.TestCase):
         # P1292's council (the PO assistant's F1): the build's own research step first, then show's NOW line, because
         # show names no step at the firmware: check_spine's follow-up says show's own line there
         import flow
-        from spark.core.cli import run_cli
-        from spark.core.outside import build_bare_outside_world
+        from platform_base.core.cli import run_cli
+        from platform_base.core.outside import build_bare_outside_world
         project, work = self.epaper_project(physical=False)
         argv = [str(project / "requirements.json"), "--keep", str(project)]
         with contextlib.redirect_stdout(io.StringIO()) as out, contextlib.redirect_stderr(io.StringIO()):
@@ -543,8 +544,8 @@ class TheBuiltBoardLandsWhereTheChecksLookTest(unittest.TestCase):
                                            "its parts and the project's rules. Ask Claude to run the design checks."), lines[-1])
 
     def test_the_text_view_shows_the_heading_of_each_begun_stage_and_json_keeps_its_bytes(self):  # P1700
-        from spark.core.cli import run_cli
-        from spark.core.outside import build_bare_outside_world
+        from platform_base.core.cli import run_cli
+        from platform_base.core.outside import build_bare_outside_world
         ran = {}
         for flag in ([], ["--json"]):
             fake = FakeRequirementsBuild([Stage("build", check_spine.OK, "fine")], begun=("requirements", "board"))
@@ -558,15 +559,16 @@ class TheBuiltBoardLandsWhereTheChecksLookTest(unittest.TestCase):
 
     def test_every_command_the_build_prints_passes_the_copyable_rule(self):
         # P1256: a home folder with a space, so the rule has a space to find; the line quotes the whole path
-        from spark.core.renderers import step_command
-        from spark.core.shell_line import copyable
+        from platform_base.core.renderers import step_command
+        from spark.records.spark_app import TABLE
+        from platform_base.core.shell_line import copyable
         home = Path(tempfile.mkdtemp()).resolve() / "a b"
         home.mkdir()
         result = self.kept_epaper_result(under=home)
         self.assertEqual([step.op for step in result.next], ["research"])
         for step in result.next:
             with self.subTest(op=step.op):
-                command = step_command(step)
+                command = step_command(step, TABLE)
                 self.assertIn(command, "\n".join(result.lines))
                 self.assertIn(" '%s/epaper'" % home, command)
                 self.assertTrue(copyable(command, home), command)
@@ -1601,14 +1603,9 @@ class FindingTheToolchainTest(unittest.TestCase):
     def test_no_toolchain_anywhere_is_none_not_a_guess(self):
         # PATH has to be emptied: this machine has a global tsci, so without it the test passes
         # or fails on what happens to be installed rather than on the function.
-        import os
         import tempfile
-        original = os.environ.get("PATH", "")
-        os.environ["PATH"] = ""
-        try:
+        with environ_without(PATH=""):
             self.assertIsNone(board_engine.find_toolchain(Path(tempfile.mkdtemp())))
-        finally:
-            os.environ["PATH"] = original
 
 
 class ReachingSimulationTest(unittest.TestCase):
@@ -1830,7 +1827,7 @@ class TheInputIsReadBeforeAnythingRunsTest(unittest.TestCase):
         for name in self.EARLIER_BUILD:
             (project / name).write_text("from an earlier build")
         (project / "firmware").mkdir()
-        (project / "firmware" / "pins.py").write_text(kept_files.pin_assigner.PIN_MODULE_HEADER + "\n")
+        (project / "firmware" / "pins.py").write_text(kept_files.pin_map_writer.PIN_MODULE_HEADER + "\n")
         if requirements_text is not None:
             (project / "requirements.json").write_text(requirements_text)
         return project
@@ -2139,7 +2136,7 @@ class AnSpiOrI2cPartBuildsOnEveryShippedBoardTest(unittest.TestCase):
         self.assertEqual(build["status"], check_spine.OK, build["detail"])
         self.assertIn(", 0 errors", build["detail"])
         # DC is not pinned (D2 is a strap pin, P527 #726), so it lands on A5, GPIO11 — not the GDI cable's GPIO3.
-        self.assertRegex(pin_assigner.pin_module_for(self.requirements).module, r"(?m)^TFT_DC = 11\b")
+        self.assertRegex(pin_map_writer.pin_module_for(self.requirements).module, r"(?m)^TFT_DC = 11\b")
 
 
 @test_converter.needs_node
@@ -2388,7 +2385,7 @@ class TheBoardAloneTest(unittest.TestCase):
     # --- MVP ---
     def test_a_board_without_the_onboard_levels_builds_ok_and_says_what_is_missing_until_the_person_tells_it(self):
         # P464 (#632): the firmware used to guess the LED and button levels; now the build names the gap and `--fact-set` fills it
-        from spark.core.result import OperationResult, envelope_item
+        from platform_base.core.result import OperationResult, envelope_item
         from test_missing_facts import levelless
         project = Path(tempfile.mkdtemp()) / "project"
         (project / "boards").mkdir(parents=True)
@@ -3006,6 +3003,12 @@ class TheConverterShipsAsOneFileTest(unittest.TestCase):
         for name, version, text in re.findall(r"^## (\S+) (\S+)\n.*?```text\n(.*?)\n```", notices, re.MULTILINE | re.DOTALL):
             self.assertIn('"%s@%s"' % (name, version), locked, "the notice's version is the one bun.lock installs")
             self.assertGreater(len(text.strip()), 100, "%s's notice holds its license text" % name)
+
+    def test_the_bundle_holds_only_the_packages_the_converter_uses(self):
+        import re
+        held = set(re.findall(r"^// node_modules/((?:@[^/\n]+/)?[^/\n]+)/", self.BUNDLE.read_text(), re.MULTILINE))
+        self.assertEqual(held, {"@wokwi/diagram-lint", "circuit-json-to-connectivity-map"},
+                         "a package entered or left what spark ships: change this list only on purpose")
 
     def test_the_bundle_runs_on_node_with_no_node_modules(self):
         import shutil

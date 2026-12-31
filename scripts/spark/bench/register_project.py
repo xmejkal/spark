@@ -9,10 +9,10 @@ from pathlib import Path
 
 from spark.bench import bench_privacy
 from spark.bench.stops import stop_result
-from spark.core.errors import SparkError
-from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation
-from spark.core.result import OperationResult
-from spark.core.text_guards import printable
+from platform_base.core.errors import SparkError
+from platform_base.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation
+from platform_base.core.result import OperationResult
+from platform_base.core.text_guards import printable
 from spark.records import launcher
 from spark.records import store
 from spark.records.registered_project_store import NOT_REGISTERED_YET, RegisteredProjectStore

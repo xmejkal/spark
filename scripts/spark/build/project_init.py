@@ -1,7 +1,7 @@
 """
 `init-project` as an Operation on the core (P1419 #2036): everything a project needs before any check can run, with
 nothing guessed. The library is `project_setup` (P705), `ai_files`, `ignore_list` and `record_home`; this holds the run
-in today's order, and `init_project.py` is its CLI. `init_step` is the flow's brief step, which names this op.
+in today's order, and `init_project.py` is its CLI. `project_setup.init_step` is the flow's brief step, which names this op.
 
     InitProject().run(outside=..., project=..., board=..., circuit=..., force=..., answers=..., dry_run=...)
         ->  data: project, board, rails, unanswered, written, would_write, dry_run
@@ -16,17 +16,17 @@ from pathlib import Path
 
 from spark.build import ai_files, build_codes, ignore_list
 from spark.build.project_refusals import NOTHING_TO_DO, board_differs, boards_offered, why_board_refused, why_project_refused
-from spark.build.project_setup import PROJECT_TEMPLATE, answers_in, design_in, find_circuit, nets_in, package_file, rules_for, stale_unseeded, unanswered_fields, write, write_brief
-from spark.core.errors import SparkError, refusal_line
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, RUNS, WRITES, Argument, Operation
-from spark.core.outcomes import COULD_NOT_RUN, PROBLEMS
-from spark.core.replies import EITHER, VALUE, Question, RepliesStore, needs_reply_findings
-from spark.core.privacy import PastedLine
-from spark.core.result import Finding, NextStep, OperationResult, Refusal
+from spark.build.project_setup import INIT_PROJECT, PROJECT_TEMPLATE, answers_in, design_in, find_circuit, nets_in, package_file, rules_for, stale_unseeded, unanswered_fields, write, write_brief
+from platform_base.core.errors import SparkError, refusal_line
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, RUNS, WRITES, Argument, Operation
+from platform_base.core.outcomes import COULD_NOT_RUN, PROBLEMS
+from platform_base.core.replies import EITHER, VALUE, Question, RepliesStore, needs_reply_findings
+from platform_base.core.privacy import PastedLine
+from platform_base.core.result import Finding, NextStep, OperationResult, Refusal
 from spark.design import built_circuit, footprint_emitter
 from spark.records import store
 from spark.records.brief import NAME_KEY, Brief
-from spark.records.paths_privacy import paths_privacy
+from spark.records import spark_store
 from spark.sourcing import record_home
 
 # --- MVP ---
@@ -103,11 +103,6 @@ def yes_argv(project, given):
     return argv + (["--answers", str(Path(given["answers"]).resolve())] if given.get("answers") else [])
 
 
-def init_step(project, answers, why, env):
-    """The flow's brief step (phase_steps.brief_step): init-project with `--answers`, on the person's yes."""
-    return NextStep(InitProject.name, ["--project", str(project), "--answers", answers], why, (READS, RUNS, WRITES), True, None, env)
-
-
 class InitProject(Operation):
     """
     Operation: set a project up, as /spark:init does: the rules and the brief, the package file, the AI files, spark's
@@ -117,7 +112,8 @@ class InitProject(Operation):
     A dry run only reads and asks git: its data names the files a run writes, and its next is that run.
     """
 
-    name = "init-project"
+    name = INIT_PROJECT
+    serves = ("story-install-and-start",)
     summary = SUMMARY
     details = DETAILS
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the project to set up (default: here)"),
@@ -133,7 +129,7 @@ class InitProject(Operation):
     # P1939: every run, a dry one too, asks git in the folder, and git can read the folder's own config.
     runs_project_code = True
     data_keys = ("project", "board", "rails", "unanswered", "written", "would_write", "dry_run", "open")
-    privacy_for = staticmethod(paths_privacy)
+    privacy_for = staticmethod(spark_store.privacy_for)
 
     def effects_of(self, values):
         return (READS, RUNS) if values.get("dry_run") else self.effects
@@ -183,7 +179,7 @@ class InitProject(Operation):
                 "dry_run": False, "open": [NAME_QUESTION.to_dict()]}
         findings = needs_reply_findings([NAME_QUESTION], path, line)
         return OperationResult(data, findings,
-                               [NextStep(self.name, argv, "init again with the name", (READS, RUNS, WRITES), True)],
+                               [NextStep(INIT_PROJECT, argv, "init again with the name", (READS, RUNS, WRITES), True)],
                                lines=[text for each in findings for text in (each.sentence, "  " + each.fix)])
 
     def _files(self, project, given, answers):
@@ -260,6 +256,6 @@ class InitProject(Operation):
             findings.append(Finding.of(PROBLEMS, None, build_codes.NOTHING_TO_DO, NOTHING_TO_DO.strip()))
         if dry_run and not nothing:
             lines.append(DRY_LAST_LINE)
-            steps = [NextStep(self.name, yes_argv(project, given), DRY_WHY, (READS, RUNS, WRITES), True)]
+            steps = [NextStep(INIT_PROJECT, yes_argv(project, given), DRY_WHY, (READS, RUNS, WRITES), True)]
         return OperationResult(data, findings, steps, lines=lines, notes=list(notes))
 # --- end MVP ---

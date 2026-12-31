@@ -73,7 +73,6 @@ BOARD_ONLY_MESSAGE = "board only: nothing to wire"
 SIMULATION_SKIPPED_MESSAGE = "every part is skipped from the simulation, so spark did not judge the diagram"
 NO_SHEET_MESSAGE = "no breadboard.md yet"
 SHEET_NOT_JUDGED_MESSAGE = "breadboard.md, spark does not judge the wiring"
-SHEET_STALE_MESSAGE = "breadboard.md is from other requirements than requirements.json"
 FIRMWARE_MESSAGE = "firmware/main.py written %s"
 #: The thin-main rule (P1209 #1758, page-check step 7): main.py runs on import, so the free checks import the modules it calls; the tell says it with no file name.
 THIN_MAIN_RULE, WRITE_FIRMWARE_TELL = "Keep main.py thin, with the code in modules it calls, so the free checks can import them.", "Write the firmware for this project's board, with a thin main that calls modules the free checks can import."

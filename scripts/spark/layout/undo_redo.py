@@ -13,12 +13,12 @@ reads only. `--seen` is the fingerprint of the layout the caller holds (P1629): 
 
 from pathlib import Path
 
-from spark.core.errors import SparkError
-from spark.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation
-from spark.core.outcomes import OK, PROBLEMS
-from spark.core.result import Finding, Headline, NextStep, OperationResult
-from spark.core.text_guards import printable
-from spark.flow.offer_steps import whole
+from platform_base.core.errors import SparkError
+from platform_base.core.operation import COMMON_ARGUMENTS, READS, WRITES, Argument, Operation
+from platform_base.core.outcomes import OK, PROBLEMS
+from platform_base.core.result import Finding, Headline, NextStep, OperationResult
+from platform_base.core.text_guards import printable
+from spark.records.next_steps import whole
 from spark.layout import kind_for as kind_for_module
 from spark.layout import layout_codes as words
 from spark.layout.edit_layout import changed_between, refused_result, save, still_holds, why_not_standing, written_result
@@ -28,7 +28,7 @@ from spark.layout.scene_fingerprint import SceneFingerprint
 from spark.layout.show_layout import View, plan_and_scene, read_edits
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.records.check_record import stale_refusal
-from spark.records.paths_privacy import paths_privacy
+from spark.records import spark_store
 
 # --- MVP ---
 #: The keys of edit-layout's `edit`, which `data.edit` of both Operations has too, for the edit that was undone or redone.
@@ -68,7 +68,7 @@ class HistoryStepService:
                  COMMON_ARGUMENTS["json"])
     effects = (READS, WRITES)
     data_keys = ("scene", "edit", "changed", "tell", "written", "history", "preview", "fingerprint")
-    privacy_for = staticmethod(paths_privacy)
+    privacy_for = staticmethod(spark_store.privacy_for)
     #: What each of the two says: the history's method, the code for no row, the tells (a dry run's, then a write's), the why of a dry
     #: run's next step, the headlines, the strip (its word, and a function from the label to its sentence) and the finding of a stale `--seen`
     #: (its sentence and the status line).
@@ -148,6 +148,7 @@ class UndoLayoutEdit(HistoryStepService, Operation):
     """Operation: put the surface back as it was before its newest kept edit."""
 
     name = "undo-layout-edit"
+    serves = ("story-move-parts-on-the-board",)
     summary = ("undo the newest kept layout edit of a surface: put the part or join back where it was before, through the one place "
                "check; run with --dry-run first, its next is the exact write (P1485)")
     details = """Undoes the newest edit that edit-layout kept on --surface, which is any move, join move or --clear that changed the record:
@@ -189,6 +190,7 @@ class RedoLayoutEdit(HistoryStepService, Operation):
     """Operation: put an undone edit of the surface forward again."""
 
     name = "redo-layout-edit"
+    serves = ("story-move-parts-on-the-board",)
     summary = ("redo the newest undone layout edit of a surface: put the part or join where the undone edit had it, through the one place "
                "check; run with --dry-run first, its next is the exact write (P1485)")
     details = """Redoes the edit that layout.py undo undid last on --surface, in the order it was undone. A new kept edit drops what was undone,

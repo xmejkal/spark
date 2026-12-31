@@ -11,8 +11,8 @@ import json
 import re
 from collections import namedtuple
 
-from spark.core.errors import CodedMessageError
-from spark.core.text_guards import TAGS_MAX, TEXT_MAX, clean
+from platform_base.core.errors import CodedMessageError
+from platform_base.core.text_guards import TAGS_MAX, TEXT_MAX, clean
 from spark.records import provenance
 from spark.sourcing import part_records
 from spark.sourcing import sourcing_codes

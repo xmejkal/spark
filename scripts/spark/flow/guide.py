@@ -1,5 +1,5 @@
 """
-The guide of a project (P977, #1407): from the Phases `show_flow.reading_of` reads, the phase the person acts on now, who
+The guide of a project (P977, #1407): from the Phases `flow_reading.reading_of` reads, the phase the person acts on now, who
 acts and one sentence for it, where each phase stands (its station, P1119), the phases done and later built from the
 stations, the needs set aside, and why there is no simulation with the free checks' state (P1209, `checks_reading`). It reads
 and never writes. `flow.py show` and `flow.py page` answer it as `data.guide`.
@@ -9,23 +9,24 @@ from collections import namedtuple
 from pathlib import Path
 
 from spark.breadboard import sheet
-from spark.build.build_record import BuildRecordStore
-from spark.core.result import step_dicts
+from spark.records.build_record import BuildRecordStore
+from platform_base.core.result import step_dicts
 from spark.design import built_circuit, entry_origin, needs, to_get
 from spark.firmware import firmware_codes
-from spark.firmware.firmware_check import check_step
+from spark.firmware.free_path import check_step
 from spark.firmware.project_secrets import FIRMWARE_FOLDER
-from spark.firmware.firmware_scenario import scenario_names
+from spark.firmware.scenario_run import scenario_names
 from spark.firmware.project_image import DeployError, ProjectImage
 from spark.flow import checks_reading, deploy_reading, flow_codes, page_words, wired_board
 from spark.flow.no_model import stops_only_for_no_model
-from spark.flow.offer_steps import FREE_CHECK_WHY, add_surface_step, layout_step, needs_step
+from spark.flow.offer_steps import FREE_CHECK_WHY, add_surface_step, needs_step
+from spark.records.next_steps import REQUIREMENTS_FILE, layout_step
 from spark.layout.layout_edits import LayoutRecordError, read_layout_edits
 from spark.records.brief import NAME_KEY, Brief
-from spark.flow.phase_readers import MARKS, REQUIREMENTS_FILE, counted, is_built, read_requirements, set_aside
-from spark.core.errors import CodedMessageError
-from spark.core.replies import REPLIES_FILE, RepliesStore
-from spark.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
+from spark.flow.phase_readers import MARKS, counted, is_built, read_requirements, set_aside
+from platform_base.core.errors import CodedMessageError
+from platform_base.core.replies import REPLIES_FILE, RepliesStore
+from platform_base.core.outcomes import COULD_NOT_RUN, OK, PROBLEMS
 
 # --- MVP ---
 #: What reading the wiring sheet can raise: its own refusals, and a circuit.json that is no JSON, holds a value of the
@@ -414,7 +415,7 @@ def with_steps(stations, wiring, parts_step=None, firmware_step=None):
 
 
 def layout_step_dict(project, surface=None):
-    """The step dict of show-layout on `surface` of `project` (`offer_steps.layout_step`, as `next` holds a step)."""
+    """The step dict of show-layout on `surface` of `project` (`next_steps.layout_step`, as `next` holds a step)."""
     return step_dicts([layout_step(project, surface)])[0]
 
 

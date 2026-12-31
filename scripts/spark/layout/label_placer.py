@@ -29,9 +29,9 @@ class LightBox(Box):
     HEAVY = 1000
 
 
-class Label(collections.namedtuple("Label", "words x y size width named", defaults=(True,))):
-    """Value: one label's text: its words, the start of its baseline (x, y), its font size and its width in px, as the view's measure gives them, and `named` when they
-    are a record's name (an id is drawn muted; a caller with no such fact leaves it True)."""
+class Label(collections.namedtuple("Label", "words x y size width named free", defaults=(True, True))):
+    """Value: one label's text: its words, the start of its baseline (x, y), its font size and its width in px, as the view's measure gives them, `named` when they
+    are a record's name (an id is drawn muted; a caller with no such fact leaves it True), and `free`, False when it lies on a rail hole or a rail line (P1955; a caller with no such fact leaves it True)."""
 
     #: The reach of the letters above and below the baseline, each times the size.
     ASCENT, DESCENT = 0.75, 0.25

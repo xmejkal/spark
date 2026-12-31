@@ -7,22 +7,21 @@ import type { RunResult } from "./operation_runner";
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
 
-// The fingerprint of the inputs the preview was planned on (edit-layout's `data.fingerprint`, P1579's), or null when the answer carries none.
+// The fingerprint of the inputs the preview was planned on (`data.fingerprint`, P1579's), or null when the answer carries none.
 export function fingerprintOf(envelope: unknown): string | null {
   const data = isObj(envelope) && isObj(envelope.data) ? envelope.data : null;
   return data !== null && typeof data.fingerprint === "string" && data.fingerprint !== "" ? data.fingerprint : null;
 }
 
-// The write's values: the preview call's own, with no dry run, and `seen` the preview's fingerprint, so Python keeps nothing when the layout
-// changed since. Null with no fingerprint: nothing proves the preview is the layout's.
+// The write's values: the preview call's own, with no dry run, and `seen` the preview's fingerprint, so Python keeps nothing when the records
+// changed since. Null with no fingerprint: nothing proves the preview is what is on disk.
 export function keepValues(values: Obj, fingerprint: string | null): Obj | null {
   if (fingerprint === null) return null;
   const { dry_run: _dry, ...rest } = values;
   return { ...rest, seen: fingerprint };
 }
 
-// The refusal of a write whose preview changed (P1696): `changed_since_preview` of records_codes.py, which a test keeps in step. edit-layout's `scene_changed` is not here:
-// its Keep goes through app_draw.ts and stays as it is.
+// The refusal of a write whose preview changed (P1696): an app's Operation answers with this code.
 export const STALE_CODES: readonly string[] = ["changed_since_preview"];
 
 // The new preview with the refusal's lines beside its own findings: Python wrote both, and the page draws the refusal as a red strip above the preview.
@@ -38,8 +37,8 @@ export function refusalLines(envelope: unknown): string[] | null {
 }
 
 export type WriteOutcome =
-  | { kind: "written"; envelope: Obj } // the edit is written: its envelope is drawn as a kept move
-  | { kind: "refused"; words: string | null; code: string | null } // Python ran and refused (scene_changed, or the place check): nothing was written
+  | { kind: "written"; envelope: Obj } // the write is done
+  | { kind: "refused"; words: string | null; code: string | null } // Python ran and refused: nothing was written
   | { kind: "failed"; words: string | null }; // the run did not happen or could not run: words only when Python gave a finding
 
 export function writeOutcome(ran: RunResult): WriteOutcome {

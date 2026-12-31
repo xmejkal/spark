@@ -3,7 +3,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { previewOf } from "../src/envelope";
+import { previewOf } from "../src/move_envelope";
 
 type B = [number, number, number, number]; // left, top, right, bottom
 const answer = (name: string): any => JSON.parse(readFileSync(join(import.meta.dir, "fixtures", name), "utf8"));

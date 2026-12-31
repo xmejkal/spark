@@ -4,9 +4,9 @@ Operation on the core (P1415, #2032). `--dry-run` reads every record and says th
 is `parts.py --find-passages`.
 """
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, READS, WRITES, Argument
 from spark.records.answer_operation import ANSWER_ARGUMENTS
-from spark.records.paths_privacy import paths_privacy
+from spark.records import spark_store
 from spark.records.record_kind import Answer, _cannot
 from spark.sourcing.part_operation import PartOperation
 from spark.sourcing.passage_index import PassageIndexStore, PassageIndexError
@@ -23,11 +23,12 @@ class IndexPassages(PartOperation):
     """Operation: `index-passages`, the passage index rebuilt whole from the records (`PassageIndexStore.build`)."""
 
     name = "index-passages"
+    serves = ("story-research-a-missing-part",)
     data_keys = ("retrievers", "sources", "passages", "not_indexed", "written")
     arguments = (Argument(("--index-passages",), "index_passages", bool, HELP), ANSWER_ARGUMENTS["project"],
                  ANSWER_ARGUMENTS["dry_run"], COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS, WRITES)
-    privacy_for = staticmethod(paths_privacy)
+    privacy_for = staticmethod(spark_store.privacy_for)
 
     def effects_of(self, values):
         return (READS,) if values.get("dry_run") else self.effects

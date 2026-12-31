@@ -1120,7 +1120,7 @@ class TheBriefWriteIsOneCommitTest(unittest.TestCase):
 
 class TheInitOperationTest(unittest.TestCase):
     """P1419 #2036: init is the Operation `init-project` in the build's table. init_project.py is one run_cli call, a
-    program reaches the same class through CatalogueRunner, and each answer is masked by `paths_privacy`."""
+    program reaches the same class through CatalogueRunner, and each answer is masked by `spark_store.privacy_for`."""
 
     def _cli(self, home, *argv):
         """(exit code, stdout, stderr) of init_project.main with `argv`, on the store `home`."""
@@ -1132,16 +1132,16 @@ class TheInitOperationTest(unittest.TestCase):
     def test_the_catalogue_holds_it_with_its_effects_and_its_mask(self):
         from spark import operation_catalogue
         from spark.build.project_init import InitProject
-        from spark.records.paths_privacy import paths_privacy
+        from spark.records import spark_store
         self.assertIs(operation_catalogue.CATALOGUE["init-project"], InitProject)
         self.assertEqual(InitProject.effects, ("reads", "runs", "writes"))
-        self.assertIs(InitProject.privacy_for, paths_privacy)
+        self.assertIs(InitProject.privacy_for, spark_store.privacy_for)
 
     def test_a_program_runs_it_through_the_catalogue_runner_and_gets_the_masked_envelope(self):
         from spark import operation_catalogue
         from spark.build.project_init import InitProject
-        from spark.core.catalogue_runner import CatalogueRunner, RunPolicy
-        from spark.core.events import Reporter
+        from platform_base.core.catalogue_runner import CatalogueRunner, RunPolicy
+        from platform_base.core.events import Reporter
         root, home = a_project(), Path(tempfile.mkdtemp())
         runner = CatalogueRunner(operation_catalogue.CATALOGUE, operation_catalogue.outside_builder_for, Reporter(), RunPolicy(), "spark-test")
         with mock.patch.dict(os.environ, {"SPARK_HOME": str(home)}):
@@ -1221,7 +1221,8 @@ class TheDryRunTest(unittest.TestCase):
         code, out, err = self._cli(self.home, *self.argv, "--dry-run", "--json")
         envelope = json.loads(out)
         self.assertEqual((code, envelope["status"], err), (init_project.EXIT_OK, "ok", ""))
-        self.assertEqual((self.tree(self.root), self.tree(self.home)), (before, store_before))
+        store_after = {name: data for name, data in self.tree(self.home).items() if name != ".store.lock"}  # the lock's file stays (store swap, slice 3)
+        self.assertEqual((self.tree(self.root), store_after), (before, store_before))
         self.assertEqual(git(self.root, "rev-list", "--all", "--count"), "0")
         self.assertEqual((envelope["data"]["written"], sorted(envelope["data"]["would_write"]), envelope["data"]["dry_run"]),
                          ([], self.WOULD, True))

@@ -23,7 +23,7 @@ from spark.records import board_records  # noqa: E402
 from spark.records import tool_finder  # noqa: E402
 from micropython_fakes import fake_interpreter  # noqa: E402
 from spark.bench import board_codes  # noqa: E402
-from spark.core import codes  # noqa: E402
+from platform_base.core import codes  # noqa: E402
 
 #: An SGR code, the only escape code the coloured text view may add (P478).
 SGR = re.compile(r"\x1b\[[0-9;]*m")
@@ -131,6 +131,7 @@ class ThePrintedDeployLineTest(unittest.TestCase):
         """(exit code, stderr) of `line` in sh with no SPARK_HOME and an empty home, as a person's new terminal window has."""
         env = golden_bench.child_env(self.store, "s3-flash-id-16mb.txt", "mpremote-devs-one.txt")
         del env["SPARK_HOME"]
+        env.pop("XDG_DATA_HOME", None)  # it would name the person's own store
         env["HOME"] = tempfile.mkdtemp(dir=self.folder)
         env["PYTHONUSERBASE"] = site.getuserbase()  # pip --user packages live under the real home, which this shell has not
         env["PATH"] = os.pathsep.join([str(Path(sys.executable).parent), env.get("PATH", "")])

@@ -1,23 +1,5 @@
 [
  {
-  "file": "scripts/spark/core/replies.py",
-  "name": "P1785: a replies file answers a question asked of the person (test_replies.StrategyTest.test_a_file_never_answers_a_question_asked_of_the_person)",
-  "find": "        if question.asked_of == PERSON:\n            return None  # P1785: a file cannot show that the person said it\n",
-  "replace": ""
- },
- {
-  "file": "scripts/spark/core/replies.py",
-  "name": "P1785: the file refuses an either question too (test_research)",
-  "find": "        if question.asked_of == PERSON:\n            return None  # P1785",
-  "replace": "        if question.asked_of != AGENT:\n            return None  # P1785"
- },
- {
-  "file": "scripts/spark/core/replies.py",
-  "name": "P1785: the fix of an open person question names the replies file (test_replies.OpenListTest)",
-  "find": "            if question.asked_of == PERSON else",
-  "replace": "            if False else"
- },
- {
   "file": "scripts/spark/bench/known_board.py",
   "name": "P1785: the fix of the open board question loses the person rule (test_known_board.TheOpenQuestionFixTest)",
   "find": "codes.NEEDS_REPLY_PERSON.fix % touch.answer_fix",

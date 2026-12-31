@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { AppDrawer, keptCall, keptShown, sheetHold } from "../src/app_draw";
 import { openingStep } from "../src/player";
 import { sceneOf } from "../src/scene";
-import { contextLine } from "../src/context_sink";
+import { contextLine } from "../src/pick_line";
 import { FakeOperationRunner } from "../src/operation_runner";
 
 const fixture = (name: string): any => JSON.parse(readFileSync(join(import.meta.dir, "fixtures", name), "utf8"));

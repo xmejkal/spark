@@ -5,7 +5,7 @@ was `part_handlers._op_signals`. It writes nothing.
 
 import json
 
-from spark.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
+from platform_base.core.operation import COMMON_ARGUMENTS, JSON_DEST, Argument
 from spark.records.answer_operation import ANSWER_ARGUMENTS
 from spark.records.record_kind import Answer
 from spark.sourcing.part_facts import signals_for

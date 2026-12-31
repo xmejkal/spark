@@ -18,12 +18,6 @@
   "replace": "        if start is not None and start <= 0:"
  },
  {
-  "file": "scripts/spark/core/cli.py",
-  "name": "P726 PR 2: a flag that repeats keeps its last value alone",
-  "find": "            counted.update({\"action\": \"append\"} if argument.repeats else {})",
-  "replace": "            counted.update({})"
- },
- {
   "file": "scripts/spark/sourcing/resolve_sources.py",
   "name": "P726 PR 2: --sources declares no network",
   "find": "    effects = (READS, FETCHES)",

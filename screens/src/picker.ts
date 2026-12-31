@@ -1,9 +1,60 @@
-// The DOM half of the pick (P1483): each part of the picture becomes a radio of one radiogroup, "Pick a part". A click, Space or
-// Enter picks, the arrows move between the parts and pick, and a ring marks the pick. The PO's look A, the artboard
-// ViewerBreadboardP1483 (2026-12-03). Which parts can be picked, and the words, are pick.ts's and Python's.
-import { Pick } from "./pick";
-import type { Scene } from "./scene";
-import type { Mounted } from "./viewer";
+// The one way to pick a part of a drawing: each group of the picture with `data-part` is a radio of one radiogroup, "Pick a part". A click, Space or Enter picks,
+// the arrows move between the parts and pick, and a ring marks the pick. The picture is the app's own svg, and the words of each part are the app's too.
+//
+//   const picker = wirePicker(svg, () => parts, { changed: (words, id) => tellPick(sink, "Picked", words) });   // parts: [{ id, words }]
+//   picker.refresh();   // after the app drew the picture again, or after its parts changed
+import type { ContextSink } from "./context_sink";
+
+export interface Part {
+  id: string;
+  words?: string; // what a person hears of it; a part with none cannot be picked
+  hidden?: boolean; // the drawing does not show it now
+}
+
+// The choice, with no page: which parts can be picked, which one is, and the words that go with it.
+export class Pick {
+  picked: string | null = null;
+
+  // `usable` is the caller's own test of a part (the page refuses one that is hidden from a screen reader).
+  constructor(private parts: () => readonly Part[], private usable: (id: string) => boolean = () => true) {}
+
+  order(): string[] {
+    return this.parts().filter((part) => part.words !== undefined && !part.hidden && this.usable(part.id)).map((part) => part.id);
+  }
+
+  words(): string | null {
+    return this.parts().find((part) => part.id === this.picked)?.words ?? null;
+  }
+
+  // True when the pick changed. Picking the picked part again changes nothing.
+  choose(id: string): boolean {
+    if (id === this.picked || !this.order().includes(id)) return false;
+    this.picked = id;
+    return true;
+  }
+
+  // The arrows: pick the part `by` away in the order, round the ends. From no pick, +1 is the first part and -1 the last.
+  move(by: number): string | null {
+    const order = this.order();
+    if (order.length === 0) return null;
+    const at = this.picked === null ? -1 : order.indexOf(this.picked);
+    this.picked = order[at === -1 ? (by > 0 ? 0 : order.length - 1) : (at + by + order.length) % order.length];
+    return this.picked;
+  }
+
+  // Clear a pick that the drawing no longer shows, so that nobody is told of a part that the person cannot see. True when it was cleared.
+  reconcile(): boolean {
+    if (this.picked === null || this.order().includes(this.picked)) return false;
+    this.picked = null;
+    return true;
+  }
+}
+
+// The pick as one line, for the page and the chat alike; "" when nothing is picked.
+export const pickLine = (label: string, words: string | null): string => (words === null ? "" : `${label}: ${words}`);
+
+// A pick changed, or was cleared: the chat's AI hears its line, once.
+export const tellPick = (sink: ContextSink, label: string, words: string | null): void => sink.tell(pickLine(label, words));
 
 // The ring, in the picture's units: a teal stroke on a white casing for the pick, a thin teal one for the pointer.
 export const RING = { colour: "#0F766E", casing: "#FFFFFF", picked: 3, casingWidth: 9, hover: 1.5 } as const;
@@ -13,10 +64,9 @@ export interface Ring {
   set(state: RingState): void;
 }
 
-// What the picker needs of a part's group: tests pass fakes.
+// What the picker needs of a part's group and of the picture: tests pass fakes.
 export interface RadioEl {
   dataset: { part?: string; pin?: string };
-  style: { display: string };
   setAttribute(name: string, value: string): void;
   closest(selector: string): unknown;
   focus(): void;
@@ -26,23 +76,17 @@ export interface PickerSvg {
   setAttribute(name: string, value: string): void;
   addEventListener(type: string, fn: (e: any) => void): void;
 }
-export interface PickerMount {
-  svg: PickerSvg;
-  parts: Mounted["parts"];
-}
 
 export interface PickerHooks {
-  step(): number;
-  // The pick changed: its words, or null when it was cleared. Called once per change, never for a hover.
-  changed(words: string | null): void;
-  // The words of the part under a mouse or a pen, or null: off a part, on the picked one, on one the step refuses, or on leaving (P1460).
-  // Never a pick: no sink hears it. A touch fires pointerover too, and calls nothing; a touch reads a part from its aria-label.
+  // The pick changed: its words and its id, or null twice when it was cleared. Called once per change, never for a hover.
+  changed(words: string | null, id: string | null): void;
+  // The words of the part under a mouse or a pen, or null: off a part, on the picked one, or on leaving. Never a pick. A touch fires pointerover
+  // too, and calls nothing; a touch reads a part from its aria-label.
   hovered?(words: string | null): void;
-  // How a ring is made for a part's group; the default draws two rects inside the group.
-  ring?(g: RadioEl): Ring;
+  ring?(g: RadioEl): Ring; // how a part is marked as picked; the default draws two rects inside its group
   label?: string;
-  // A drag holds a part: the arrows are the drag's, not the pick's (P1637).
-  held?(): boolean;
+  held?(): boolean; // a drag holds a part: the arrows are the drag's, not the pick's
+  dots?(id: string): boolean; // whether a dot of this part (`data-pin`) tells the part's words under the pointer; a dot is never picked
 }
 
 // The real ring: a casing and a ring rect inside the part's group, round its body, so they turn with the part. The box is read when the ring is first
@@ -50,7 +94,7 @@ export interface PickerHooks {
 export function svgRing(g: RadioEl): Ring {
   const group = g as unknown as SVGGraphicsElement;
   let rects: { casing: SVGRectElement; ring: SVGRectElement } | null = null;
-  // A group that is not drawn (the 2D sheet while the 3D view is on) has an empty box, or none: no ring is made, and the next set tries again.
+  // A group that is not drawn has an empty box, or none: no ring is made, and the next set tries again.
   const make = (): NonNullable<typeof rects> | null => {
     let box: DOMRect;
     try {
@@ -71,6 +115,7 @@ export function svgRing(g: RadioEl): Ring {
   };
   return {
     set(state) {
+      if (rects?.ring.parentNode !== group) rects = null; // the app drew the part again inside its group
       if (state !== null) rects ??= make();
       if (!rects) return;
       const paint = (r: SVGRectElement, colour: string, width: number): void => {
@@ -89,116 +134,103 @@ export function svgRing(g: RadioEl): Ring {
 }
 
 const RADIO = "g[data-part]";
-const LABEL = ".label[data-part]"; // a part's label (P1537) stands outside its group so it stays upright: it picks the part (P1665) and is no radio
-const ofPart = (target: unknown): RadioEl | null | undefined => {
-  const near = target as RadioEl | null;
-  return (near?.closest?.(RADIO) ?? near?.closest?.(LABEL)) as RadioEl | null | undefined;
+const LABEL = ".label[data-part]"; // a label that stands outside its part's group picks the part, and is no radio
+const near = (target: unknown): RadioEl | null => {
+  const el = target as RadioEl | null;
+  return ((el?.closest?.(RADIO) ?? el?.closest?.(LABEL)) as RadioEl | null | undefined) ?? null;
 };
 const KEYS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
 
-// Whether a key came from inside the radiogroup: the walk's own arrow keys (Back, Next) leave those alone.
+// Whether a key came from inside the radiogroup: a page's own arrow keys leave those alone.
 export const inRadiogroup = (target: unknown): boolean =>
-  typeof (target as { closest?: unknown })?.closest === "function" &&
-  (target as RadioEl).closest('[role="radiogroup"]') !== null;
+  typeof (target as { closest?: unknown })?.closest === "function" && (target as RadioEl).closest('[role="radiogroup"]') !== null;
 
 export interface Picker {
   pick: Pick;
-  // Pick a part by its id, as a click on it does (the 3D view's pick): a part the step hides changes nothing.
-  choose(id: string | null): void;
-  // The pointer is over a part, or over none (null), as pointerover and pointerleave are: the words go only to a mouse or a pen.
-  hover(id: string | null, pointerType: string): void;
-  // After the step or the face changed: clear a pick the step hides, and set each radio's state and tab stop.
-  refresh(): void;
+  choose(id: string | null): void; // as a click on the part does; a part that the drawing hides changes nothing
+  hover(id: string | null, pointerType: string): void; // as the pointer over the part does, or over none
+  refresh(): void; // after the picture or its parts changed: find the parts again, clear a pick that is gone, and set each radio's state
+  focus(): void; // put the keys on the picked part, such as after a redraw took its element away
 }
 
-// Make each part of the picture (its group with no pin) a radio, and wire the click and the keys. The group itself takes the click: no extra hit shape.
-export function wirePicker(mounted: PickerMount, scene: Scene, hooks: PickerHooks): Picker {
-  const radios = new Map<string, { el: RadioEl; ring: Ring }[]>();
-  for (const el of mounted.svg.querySelectorAll(RADIO)) {
-    const id = el.dataset.part;
-    if (id === undefined || el.dataset.pin !== undefined) continue; // a pin dot is not a part's body
-    if (!(scene.parts ?? []).some((p) => p.id === id && p.words !== undefined)) continue;
-    radios.set(id, [...(radios.get(id) ?? []), { el, ring: (hooks.ring ?? svgRing)(el) }]);
-  }
-  // a part in a face that is hidden from a screen reader (the perfboard's other face) takes no focus
-  const usable = (id: string): boolean => (radios.get(id) ?? []).some(({ el }) => el.closest('[aria-hidden="true"]') === null);
-  const pick = new Pick(scene, usable);
-  if (radios.size > 0) {
-    mounted.svg.setAttribute("role", "radiogroup"); // a picture with no part to pick is no group
-    mounted.svg.setAttribute("aria-label", hooks.label ?? "Pick a part");
-  }
-  const words = new Map((scene.parts ?? []).map((p) => [p.id, p.words as string]));
-
-  // A pin dot is no part to pick, but the dot of a part that only moves with another (R1) has no grab either: its hover reads that part's words (P1646).
-  const movesWith = new Set((scene.parts ?? []).filter((p) => p.moves_with !== undefined).map((p) => p.id));
-  const hoverId = (target: unknown): string | null => {
-    const id = idOf(target);
-    if (id !== null) return id;
-    const el = ofPart(target);
-    const part = el?.dataset.part;
-    return part !== undefined && movesWith.has(part) && radios.has(part) ? part : null;
+export function wirePicker(svg: PickerSvg, parts: () => readonly Part[], hooks: PickerHooks): Picker {
+  let radios = new Map<string, { el: RadioEl; ring: Ring }[]>();
+  const scan = (): void => {
+    const rings = new Map([...radios.values()].flat().map((one) => [one.el, one.ring]));
+    const known = new Set(parts().filter((part) => part.words !== undefined).map((part) => part.id));
+    radios = new Map();
+    for (const el of svg.querySelectorAll(RADIO)) {
+      const id = el.dataset.part;
+      if (id === undefined || el.dataset.pin !== undefined || !known.has(id)) continue; // a dot is not the part's body
+      radios.set(id, [...(radios.get(id) ?? []), { el, ring: rings.get(el) ?? (hooks.ring ?? svgRing)(el) }]);
+    }
+    if (radios.size === 0) return; // a picture with no part to pick is no group
+    svg.setAttribute("role", "radiogroup");
+    svg.setAttribute("aria-label", hooks.label ?? "Pick a part");
   };
+  const pick = new Pick(parts, (id) => (radios.get(id) ?? []).some(({ el }) => el.closest('[aria-hidden="true"]') === null));
+  const wordsOf = (id: string): string | null => parts().find((part) => part.id === id)?.words ?? null;
 
   const refresh = (): void => {
-    const n = hooks.step();
-    if (pick.reconcile(n)) hooks.changed(null);
-    const order = pick.order(n);
-    const stop = pick.picked ?? order[0] ?? null; // the one tab stop: the pick, else the first part
-    for (const [id, group] of radios) {
-      for (const { el, ring } of group) {
-        el.setAttribute("role", "radio");
-        el.setAttribute("aria-label", words.get(id) ?? id);
-        el.setAttribute("aria-checked", String(id === pick.picked));
-        el.setAttribute("tabindex", id === stop && order.includes(id) ? "0" : "-1");
-        ring.set(id === pick.picked ? "picked" : null);
-      }
+    scan();
+    if (pick.reconcile()) hooks.changed(null, null);
+    const order = pick.order(), stop = pick.picked ?? order[0] ?? null; // the one tab stop: the pick, else the first part
+    const words = new Map(parts().map((part) => [part.id, part.words ?? part.id]));
+    for (const [id, group] of radios) for (const { el, ring } of group) {
+      el.setAttribute("role", "radio");
+      el.setAttribute("aria-label", words.get(id)!);
+      el.setAttribute("aria-checked", String(id === pick.picked));
+      el.setAttribute("tabindex", id === stop ? "0" : "-1");
+      ring.set(id === pick.picked ? "picked" : null);
     }
   };
-  const picked = (id: string | null): void => {
-    if (id === null) return;
+  const focus = (id = pick.picked): void => {
+    if (id !== null) radios.get(id)?.[0]?.el.focus();
+  };
+  const picked = (id: string): void => {
     refresh();
-    radios.get(id)?.[0]?.el.focus();
-    hooks.changed(pick.words());
+    focus();
+    hooks.changed(pick.words(), id);
   };
   const idOf = (target: unknown): string | null => {
-    const el = ofPart(target);
-    const id = el?.dataset.part;
+    const el = near(target), id = el?.dataset.part;
     return el && id !== undefined && el.dataset.pin === undefined && radios.has(id) ? id : null;
+  };
+  const dotOf = (target: unknown): string | null => {
+    const id = near(target)?.dataset.part;
+    return id !== undefined && radios.has(id) && hooks.dots?.(id) ? id : null;
   };
 
   const choose = (id: string | null): void => {
-    if (id !== null && pick.choose(id, hooks.step())) picked(id);
-    else if (id !== null) radios.get(id)?.[0]?.el.focus(); // a click on the picked part keeps it picked
+    if (id === null) return;
+    if (pick.choose(id)) picked(id);
+    else focus(id); // a click on the picked part keeps it picked
   };
   const hover = (id: string | null, pointerType: string): void => {
     for (const [other, group] of radios) for (const { ring } of group) if (other !== pick.picked) ring.set(other === id ? "hover" : null);
     if (pointerType !== "mouse" && pointerType !== "pen") return;
-    const shown = id !== null && id !== pick.picked && pick.order(hooks.step()).includes(id);
-    hooks.hovered?.(shown ? (words.get(id) ?? null) : null);
+    hooks.hovered?.(id !== null && id !== pick.picked && pick.order().includes(id) ? wordsOf(id) : null);
   };
-  mounted.svg.addEventListener("click", (e) => choose(idOf(e.target)));
-  mounted.svg.addEventListener("keydown", (e) => {
+  svg.addEventListener("click", (e) => choose(idOf(e.target)));
+  svg.addEventListener("keydown", (e) => {
     const id = idOf(e.target);
     if (id === null) return;
     if (e.key in KEYS) {
       if (hooks.held?.()) return;
       e.preventDefault();
-      // the arrows go on from the part that has the focus (the pick, or the first part before any pick)
+      // the arrows go on from the part that has the focus: the pick, or the first part before any pick
       const before = pick.picked;
       pick.picked = id;
-      const to = pick.move(KEYS[e.key], hooks.step());
+      const to = pick.move(KEYS[e.key]);
       if (to === null) pick.picked = before;
       else if (to !== before) picked(to);
     } else if (e.key === " " || e.key === "Enter") {
       e.preventDefault();
-      if (pick.choose(id, hooks.step())) picked(id);
+      if (pick.choose(id)) picked(id);
     }
   });
-  mounted.svg.addEventListener("pointerover", (e) => hover(hoverId(e.target), e.pointerType));
-  mounted.svg.addEventListener("pointerleave", () => {
-    for (const [other, group] of radios) for (const { ring } of group) if (other !== pick.picked) ring.set(null);
-    hooks.hovered?.(null);
-  });
+  svg.addEventListener("pointerover", (e) => hover(idOf(e.target) ?? dotOf(e.target), e.pointerType));
+  svg.addEventListener("pointerleave", () => hover(null, "mouse"));
   refresh();
-  return { pick, refresh, choose, hover };
+  return { pick, refresh, choose, hover, focus: () => focus() };
 }

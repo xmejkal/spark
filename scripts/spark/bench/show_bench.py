@@ -13,10 +13,10 @@ from spark.bench import board_look
 from spark.bench import known_board
 from spark.bench.firmware_platform import MicroPythonPlatform
 from spark.bench.stops import stop_result
-from spark.core import outcomes
-from spark.core.operation import COMMON_ARGUMENTS, READS, RUNS, Operation
-from spark.core.result import Finding, OperationResult
-from spark.core.text_guards import printable
+from platform_base.core import outcomes
+from platform_base.core.operation import COMMON_ARGUMENTS, READS, RUNS, Operation
+from platform_base.core.result import Finding, OperationResult
+from platform_base.core.text_guards import printable
 from spark.records import deploy_record_store
 from spark.records import store
 from spark.records import tool_finder
@@ -121,6 +121,7 @@ class ShowBench(Operation):
     """
 
     name = "show-bench"
+    serves = ("story-run-code-live",)
     summary = "each board on USB with its deploys, the projects that keep it and its grants, from spark's store; it opens no port"
     arguments = (COMMON_ARGUMENTS["project"]._replace(help="the folder whose tools list names mpremote (default: here; any folder runs)"),
                  COMMON_ARGUMENTS["json"])

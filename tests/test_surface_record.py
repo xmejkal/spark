@@ -18,6 +18,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import suite_temp  # noqa: E402,F401
+from older_sheet import setUpModule, tearDownModule  # noqa: E402,F401  the sheets these tests were written for
 import test_wire_routing  # noqa: E402
 from test_edit_layout import copied  # noqa: E402
 from test_hole_and_step import edit_pin_a  # noqa: E402
@@ -26,7 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from spark.breadboard import board_marks, breadboard_kind, label_measure, planned_layout, sheet, wire_routing  # noqa: E402
-from spark.core.errors import SparkError  # noqa: E402
+from platform_base.core.errors import SparkError  # noqa: E402
 from spark.layout import surface_record  # noqa: E402
 from spark.sourcing import part_records  # noqa: E402
 

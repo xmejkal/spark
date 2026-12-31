@@ -64,7 +64,7 @@ One person, the product owner, with a team of Claude agents. Every card is an is
 [GitHub Projects board](https://github.com/users/xmejkal/projects/2), Kanban from Idea to Done, with limits that the
 pre-push hook checks. Discovery draws journeys and story maps on Miro; screens are designed in Claude Design and checked
 in Chrome. A story gets a plan, a plan council, a builder in its own worktree, a sized review and a merge. Sonnet builds
-and reviews, Opus plans and refutes, and the best model writes designs ([the whole process](docs/guide/how-spark-is-made.md)).
+and reviews, and Opus plans, designs and refutes ([the whole process](docs/guide/how-spark-is-made.md)).
 Every push runs the changed modules' tests, and a mutation sweep proves that the suite catches planted defects ([how spark is tested](docs/guide/how-spark-is-made.md#how-spark-is-tested)).
 
 ## spark in 60 seconds
@@ -79,30 +79,30 @@ In Claude Code, type `/spark:build`. In a terminal, clone spark and run the same
 
 ```sh
 git clone https://github.com/xmejkal/spark
-python3 spark/scripts/check_spine.py requirements.json --keep build
+python3 spark/scripts/check_spine.py requirements.json --keep .
 ```
 
-spark builds the board, checks it, and keeps what it made in `build/`. This run took 7 seconds:
+spark builds the board, checks it, and keeps what it made in the project folder. This run took 7 seconds:
 
 <!-- output: run 2026-11-01, spark 0.9.0 -->
 ```text
-  wrote build/board.tsx
-  wrote build/breadboard.md — the parts and how to wire them on a breadboard
-  wrote build/firmware/pins.py — the pins the firmware imports
-  wrote build/sim — the simulation project: diagram.json, wokwi.toml and the chips
+  wrote board.tsx
+  wrote breadboard.md — the parts and how to wire them on a breadboard
+  wrote firmware/pins.py — the pins the firmware imports
+  wrote sim — the simulation project: diagram.json, wokwi.toml and the chips
   ...
   [ok  ] build            7 trace(s), 0 errors, tsci 0.0.2600
   ...
   the chain runs end to end
 ```
 
-`build/breadboard.md` gives one connection per step, by the labels printed on the board. Step 6 of this run:
+`breadboard.md` gives one connection per step, by the labels printed on the board. Step 6 of this run:
 
 > 6\. Run a jumper from board D3 to the row of 6x6 mm tactile push button A.
 
 ## Install
 
-You need Claude Code, Python 3.9 or newer and Node 20 or newer. The runs for these docs were on macOS, and every sweep runs setup and the first steps up to the build from an empty home, on Python 3.9 (`/usr/bin/python3`) and the gate's Python (`tools/clean_install.py`). In Claude Code:
+This version is public to read. To use it, ask first ([the license](LICENSE)). You need Claude Code, Python 3.9 or newer and Node 20 or newer. The runs for these docs were on macOS, and every sweep runs setup and the first steps up to the build from an empty home, on Python 3.9 (`/usr/bin/python3`) and the gate's Python (`tools/clean_install.py`). In Claude Code:
 
 ```
 /plugin marketplace add xmejkal/spark
@@ -177,4 +177,4 @@ shows the output of each step and gives each status in full. **works**: it ran e
 
 ---
 
-v0.11.1 · [PolyForm Noncommercial 1.0.0](LICENSE) · built with the tscircuit engine. Versions published before this change (tag v0.9.0 and earlier commits) stay under MIT.
+v0.11.1 · [All rights reserved](LICENSE) · built with the tscircuit engine. You may read this version, not use, copy or change it. Older versions keep their license: MIT up to tag v0.9.0, then PolyForm Noncommercial 1.0.0. The command line, the plugin and the chat server run on this repository alone. The second start of the chat server, `python -m spark_mcp.app`, needs a package that is not public.

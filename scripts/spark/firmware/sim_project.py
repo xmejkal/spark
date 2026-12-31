@@ -19,9 +19,9 @@ from typing import NamedTuple, Optional
 from spark.records import onboard_parts
 from spark.design import board_components
 from spark.design import board_sections
-from spark.core import outcomes
-from spark.core.outside import ProgramRunner
-from spark.core.text_guards import flat_line
+from platform_base.core import outcomes
+from platform_base.core.outside import ProgramRunner
+from platform_base.core.text_guards import flat_line
 from spark.sourcing import part_records
 from spark.sourcing import part_rules
 from spark.firmware.scenario_steps import WHY_LOG_UNREADABLE

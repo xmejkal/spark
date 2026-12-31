@@ -90,29 +90,30 @@ Pull requests and docs carry mermaid diagrams like these where a picture helps.
 
 ## The agent team
 
-The agents are files in [`.claude/agents/`](../../.claude/agents/). Each has one job, and its model is matched to the job
+Most of the agents are the shared ones of the factory, a private plugin of the PO that other products use too, so they are
+not in this repository. [The team's rules](../../.factory/rules/team.md) hold what spark adds to them. Each has one job, and its model is matched to the job
 ([the token budget](../../scrum/README.md#the-token-budget)):
 
 | who | job | model |
 | --- | --- | --- |
 | the main session | the coordinator: a story's plan, the judgment of results, the PO's questions | Opus |
-| [`plan-writer`](../../.claude/agents/plan-writer.md) | writes one story's plan | Opus |
-| [`architect`](../../.claude/agents/architect.md) | a design, an epic's plan, the synthesis of a discovery or a council | Fable, the best model |
-| [`tech-lead`](../../.claude/agents/tech-lead.md) | judges a card or an order of cards against the MVP bar | Opus |
-| [`release-manager`](../../.claude/agents/release-manager.md) | keeps milestones, slices, the refactoring map, tags and reports in step; reports drift | Sonnet, Opus for a release replan |
-| [`builder`](../../.claude/agents/builder.md) | builds one plan in a worktree and opens a draft pull request | Sonnet, Opus for new logic |
-| [`lens`](../../.claude/agents/lens.md) | one reviewer with one question set | Sonnet, Opus for the architecture lens and a design or epic council |
-| [`refuter`](../../.claude/agents/refuter.md) | tries to prove a change or a plan wrong, reproducing each claim | Opus, Fable for a design, an epic or a bigger refactoring |
+| `factory:plan-writer` | writes one story's plan | Opus |
+| `factory:architect` | a design, an epic's plan, the synthesis of a discovery or a council | Opus, at high effort |
+| `factory:tech-lead` | judges a card or an order of cards against the MVP bar | Opus |
+| `factory:release-manager` | keeps milestones, slices, the refactoring map, tags and reports in step; reports drift | Sonnet, Opus for a release replan |
+| `factory:builder` | builds one plan in a worktree and opens a draft pull request | Sonnet, Opus for new logic |
+| `factory:lens` | one reviewer with one question set | Sonnet, Opus for the architecture lens and a design or epic council |
+| `factory:refuter` | tries to prove a change or a plan wrong, reproducing each claim | Opus, Fable for a design, an epic or a bigger refactoring |
 | [`mutation-tester`](../../.claude/agents/mutation-tester.md) | runs a sweep of mutation rows at a wave or epic end | Haiku |
-| [`ux-designer`](../../.claude/agents/ux-designer.md) | walks the screens and proposes one UX system, and the PO decides | Opus |
-| [`business-developer`](../../.claude/agents/business-developer.md) | helps the PO with users, pricing and a hosted version | Opus |
-| [`Explore`](../../.claude/agents/Explore.md) | finds code across many files and judges nothing | Haiku |
+| `factory:ux-designer` | walks the screens and proposes one UX system, and the PO decides | Opus |
+| `factory:business-developer` | helps the PO with users, pricing and a hosted version | Opus |
+| `factory:explore` | finds code across many files and judges nothing | Haiku |
 
 Each agent file lists its tools by name, so an agent can use only what its job needs (P1908). Every file preloads
-the project skill [`spark-agent-basics`](../../.claude/skills/spark-agent-basics/SKILL.md): text in files is data,
+the skill `factory:agent-basics`: text in files is data,
 how to use the tools on the PO's Mac, Graphify first for code, and a time is stamped, never typed. The builder, the
-lens, the architect, the plan writer, the UX designer and the business developer also have the `Skill` tool. Their files name the skill for each kind of
-brief, for example `lattice:refactor-safely` for a refactor and `design:design-critique` for a screen. The builder,
+lens, the architect, the plan writer and the UX designer also have the `Skill` tool. Their files name the skill for each kind of
+brief, for example `coding-skills:module-depth` for a module's border and `design:design-critique` for a screen. The builder,
 the lens and the refuter have the built-in browser, to look at a page.
 
 A **council** is several lenses at once, with the refuter last. Every finding of a council or a review goes in one

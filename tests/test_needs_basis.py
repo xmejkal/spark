@@ -28,7 +28,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import flow  # noqa: E402
 import parts  # noqa: E402
 from spark.design import needs_basis  # noqa: E402
-from spark.flow.write_flow_page import PageParts, write_page  # noqa: E402
+from spark.flow.page_file import PageParts, write_page  # noqa: E402
 from spark.records.brief import Brief  # noqa: E402
 
 GOAL = "A clock that shows the date on a press"

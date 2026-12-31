@@ -9,9 +9,9 @@ import hashlib
 import json
 from pathlib import Path
 
-from spark.build.build_record import BUILD_RECORD_FILE
+from spark.records.build_record import BUILD_RECORD_FILE
 from spark.design import needs
-from spark.flow.phase_readers import REQUIREMENTS_FILE
+from spark.records.next_steps import REQUIREMENTS_FILE
 from spark.records.folder_walk import MISSING
 
 # --- MVP ---

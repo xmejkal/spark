@@ -14,7 +14,7 @@ import struct
 import urllib.parse
 from pathlib import Path
 
-from spark.core.text_guards import flat_line
+from platform_base.core.text_guards import flat_line
 from spark.records import board_records, record_kind, records_codes, store, tool_finder
 from spark.records.record_kind import (
     Answer, _cannot, DEFINITION_SUFFIX, _parse, _problem, _write_record)
