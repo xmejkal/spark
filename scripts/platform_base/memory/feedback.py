@@ -52,6 +52,8 @@ BAD_ARGUMENT_ID = Code(codes.BAD_ARGUMENT, codes.BAD_ARGUMENT.meaning, "give a n
 
 SCHEMA = 1
 TEXT_MAX = 4000
+#: The most characters of the log that a note takes along (`problem-log`).
+LOG_MAX = 20000  # more than `problem-log` can give, so what the person saw is not cut
 PICTURE_MAX_BYTES = 2 * 1024 * 1024
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 PLACE, NOTE_FILE, PICTURE_FILE = "feedback", "feedback.json", "picture.png"
@@ -79,7 +81,7 @@ class FeedbackNote:
     """Value: one note as `feedback.json` keeps it. `made` carries its zone; `app` the app's name, version and commit
     (each null when unknown); `project` the folder the person was in; `picture` the kept file's name or None; `marks` and
     `state` a screen's capture; `closed` None, or `{made, says, link}`, with `commit` when a release brought the change; `kind` one of KINDS, or None for a note that nobody sorted; `taken` None, or
-    `{made, where}`: the team has it, and where; `helped` None, or `{made}`: the person said that the change helped; `follows` the id of the closed note that did not help. A key of a newer writer is kept in `more` and written back."""
+    `{made, where}`: the team has it, and where; `helped` None, or `{made}`: the person said that the change helped; `follows` the id of the closed note that did not help; `log` the lines of `problem-log` that the person sent with it. A key of a newer writer is kept in `more` and written back."""
 
     id: str
     made: str
@@ -95,13 +97,14 @@ class FeedbackNote:
     taken: Optional[dict] = None
     helped: Optional[dict] = None
     follows: Optional[str] = None
+    log: Optional[str] = None
     #: The keys that this reader does not know (a newer writer's), kept so that a close writes them back.
     more: dict = dataclasses.field(default_factory=dict)
 
     def as_json(self):
         """The note as the file's JSON object, with the keys that this reader does not know as they were read."""
         said = dict(dataclasses.asdict(self), marks=list(self.marks))
-        for newer in ("kind", "taken", "helped", "follows"):  # an older reader takes no key that it does not know, so only a note that has one names it
+        for newer in ("kind", "taken", "helped", "follows", "log"):  # an older reader takes no key that it does not know, so only a note that has one names it
             if said[newer] is None:
                 del said[newer]
         return dict(said.pop("more"), **said)
@@ -332,13 +335,14 @@ class AddFeedback(_FeedbackOperation):
                  Argument(("--picture",), "picture", Path, "a PNG picture of what the words are about, at most 2 MB", metavar="FILE"),
                  Argument(("--capture",), "capture", str, "a JSON file a screen hands in: picture_png_base64, marks and state; - reads stdin",
                           metavar="FILE", payload=0),
+                 Argument(("--log",), "log", str, "the lines of `problem-log`, as the person saw them", metavar="TEXT"),
                  COMMON_ARGUMENTS[JSON_DEST])
     effects = (READS, WRITES, RUNS)  # RUNS: git, for the app's commit
     project_places = ("project",)
     data_keys = ("id", "made", "where", "picture", "kind")
 
     def run(self, *, outside, text, project=Path("."), kind=None, **sent):
-        picture = sent.get("picture")
+        picture, log = sent.get("picture"), sent.get("log")
         words = _words(text)
         screen = ScreenCapture.of(sent.get("capture"))
         if picture is not None and screen.picture is not None:
@@ -346,7 +350,7 @@ class AddFeedback(_FeedbackOperation):
         given, why = read_picture(picture) if picture is not None else (screen.picture, None)
         why = why or (picture_problem(given) if given is not None else None)
         kept = None if why else given
-        note = self.new_note(outside, words, screen, kept, project=str(Path(project).resolve()), kind=kind)
+        note = self.new_note(outside, words, screen, kept, project=str(Path(project).resolve()), kind=kind, log=log[-LOG_MAX:] if log else None)
         key = self.keep(note, kept)
         findings = [Finding.of(PROBLEMS, "picture", PICTURE_NOT_KEPT, why)] if why else []
         lines = ["kept feedback note %s%s" % (note.id, " with its picture" if kept is not None else "")]

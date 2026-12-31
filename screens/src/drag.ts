@@ -310,7 +310,11 @@ export class DragSession<G> {
   move(x: number, y: number): void {
     if (this.state !== "held") return;
     this.pointer = [x, y];
-    this.over(this.d.snap.nearest(x, y));
+    const pad = this.d.snap.nearest(x, y);
+    // The carried thing goes with the pointer, so each move is a change that the view draws.
+    // shortcut: the view draws all its marks anew; move the copy alone if a drawing with many places lags.
+    if (pad?.name === this.pad?.name) this.d.render();
+    else this.over(pad);
   }
 
   // Pointer up: a drop on a place that is not the grab's own, else it springs back with no run. A release outside the drawing is `up(…, false)`.

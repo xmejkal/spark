@@ -5,6 +5,8 @@ imports, so that the store's readers and the grant both use it without importing
 
 import datetime
 
+from platform_base.core.language import later, t
+
 
 def parsed(iso):
     """The moment of an ISO 8601 text. Python reads a Z after a time (UTC) only from 3.11, so it becomes +00:00 here. A Z after a
@@ -42,7 +44,7 @@ def is_after(moment, since):
 
 #: The twelve month words (P1062): the one list for a day said in words, here, in `wired_board.day_of` and in the page
 #: script's words block.
-MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+MONTHS = (later("Jan"), later("Feb"), later("Mar"), later("Apr"), later("May"), later("Jun"), later("Jul"), later("Aug"), later("Sep"), later("Oct"), later("Nov"), later("Dec"))
 
 
 def day_and_time(iso):
@@ -51,4 +53,4 @@ def day_and_time(iso):
         moment = parsed(iso).astimezone()
     except (TypeError, ValueError):
         return iso
-    return "%d %s %d, %02d:%02d" % (moment.day, MONTHS[moment.month - 1], moment.year, moment.hour, moment.minute)
+    return t("%d %s %d, %02d:%02d") % (moment.day, t(MONTHS[moment.month - 1]), moment.year, moment.hour, moment.minute)

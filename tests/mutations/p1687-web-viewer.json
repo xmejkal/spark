@@ -92,7 +92,7 @@
  {
   "file": "screens/src/host_bridge.ts",
   "name": "P1687: chooseBridge gives every window the McpAppBridge (screens/tests/web_bridge.test.ts, chooseBridge)",
-  "find": "return (win.parent as unknown) === win ? new WebBridge(win) : new McpAppBridge(win);",
+  "find": "return (win.parent as unknown) === win || win.document?.body?.dataset?.whole === \"yes\" ? new WebBridge(win) : new McpAppBridge(win);",
   "replace": "return new McpAppBridge(win);"
  },
  {

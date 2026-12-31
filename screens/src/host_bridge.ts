@@ -10,7 +10,7 @@ import { WebBridge, type WebWin } from "./web_bridge";
 
 export interface HostBridge extends ToolBridge, AppBridge, ContextBridge {
   connect(): Promise<unknown>;
-  reportSize(doc: SizedDocument, width: () => number): void;
+  reportSize(doc: SizedDocument, width: () => number): () => void; // gives a call that says the size at once, for a card that is out of sight
   // Tell Claude (ui/message): only a host with Claude has it (McpAppBridge); a page with none hides the button.
   sendMessage?(text: string): Promise<boolean>;
   // A link and a file through the host: only a card has them (McpAppBridge), as its frame blocks both; a browser's page opens them itself.
@@ -36,9 +36,11 @@ export interface HostBridge extends ToolBridge, AppBridge, ContextBridge {
   onError: (error: Error) => void;
 }
 
-// The one place that knows the hosts: a top-level window is a browser's page, a frame is an MCP App's.
+// The one place that knows the hosts: a top-level window is a browser's page, and so is one that says it is, such as a page that is the whole app
+// (`platform_base.in_page`) and stands in a frame. Any other frame is an MCP App's,
+// also when another site puts the page of a server in one: its buttons do nothing there.
 export function chooseBridge(win: Win & WebWin): HostBridge {
-  return (win.parent as unknown) === win ? new WebBridge(win) : new McpAppBridge(win);
+  return (win.parent as unknown) === win || win.document?.body?.dataset?.whole === "yes" ? new WebBridge(win) : new McpAppBridge(win);
 }
 
 // What the chat says of its looks, put on the page's root: `data-theme`, its style variables, and the safe area as `--safe-<side>`.

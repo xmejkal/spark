@@ -1,0 +1,14 @@
+[
+ {
+  "file": "servers/mcp/setup.sh",
+  "name": "the platform's pin moved: a package at another version stays (test_mcp_server.SetupTest: a package at another version is installed again)",
+  "find": "sys.exit(any(version(name) != pinned for name, pinned in pins))",
+  "replace": "[version(name) for name, pinned in pins]"
+ },
+ {
+  "file": "servers/mcp/setup.sh",
+  "name": "the platform's pin moved: each run installs again (test_mcp_server.SetupTest: one at its pin is left)",
+  "find": "any(version(name) != pinned for name, pinned in pins)",
+  "replace": "True"
+ }
+]

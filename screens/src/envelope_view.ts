@@ -32,6 +32,7 @@ export interface EnvelopeView {
   data: DataRow[];
   steps: StepView[];
   runs?: Obj; // which code of the app made this answer (platform_base/status.py, `AtFoot`), for the foot of the screen
+  language?: Obj; // the language of its words, those that the app has, and whether the same call can run again (server/calls.py)
   refused?: readonly string[] | null; // P1696, P1809: Python's two lines (the sentence and the fix) of a Keep refused as changed since the preview; this view is the new preview, and the page draws them as a red strip above it
 }
 
@@ -60,5 +61,5 @@ export function viewOf(envelope: unknown, listed: readonly string[], project: st
     .map((note) => (typeof note === "string" ? named(note) : named(typeof note.subject === "string" && note.subject ? `${note.subject}: ${note.sentence}` : (note.sentence as string))));
   const t = isObj(e.truncated) ? e.truncated : {};
   const truncated = typeof t.shown === "number" && typeof t.total === "number" ? { shown: t.shown, total: t.total } : null;
-  return { op: typeof e.op === "string" ? e.op : "", status: typeof e.status === "string" ? e.status : "", findings: findings === null ? null : named(findings), notes, truncated, data, steps, ...(isObj(e.runs) && { runs: e.runs }) };
+  return { op: typeof e.op === "string" ? e.op : "", status: typeof e.status === "string" ? e.status : "", findings: findings === null ? null : named(findings), notes, truncated, data, steps, ...(isObj(e.runs) && { runs: e.runs }), ...(isObj(e.language) && { language: e.language }) };
 }

@@ -177,6 +177,12 @@ export const copyLine = (el: ReturnType<typeof elFor>, words: Record<string, str
 // `opens` in platform_base/screens/check.py.
 export const opens = (url: string): boolean => url.startsWith("https://") || /^claude:\/\/claude\.ai\/new\?q=[!-"$%'-~]+$/.test(url);
 
+// One plain mail address, so that no second one and no hidden copy goes along. The same rule as `one_address` in platform_base/screens/check.py.
+const ADDRESS = /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/;
+/** The address (RFC 6068) that opens a new mail in the person's own mail app, filled in and not sent; "" when `to` is given and is not one plain address. */
+export const mailTo = (to: string, subject: string, body: string): string =>
+  to && !ADDRESS.test(to) ? "" : `mailto:${to}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body.replace(/\r?\n/g, "\r\n"))}`;
+
 /** Tells the look what kind of thing the drawn screen shows, from the `kind` of its file: a scene of the design has a color for it. */
 export const showKind = (root: HTMLElement): void => {
   const kind = root.querySelector?.<HTMLElement>("[data-kind]")?.dataset.kind ?? "";
