@@ -62,7 +62,12 @@ Spark's page (`--web`) and the viewer in Claude Desktop have a Note button, or t
 words and presses Save note, which runs `add-feedback` through [the MCP server](../../../servers/mcp/README.md#a-note-to-the-team-p2135). The points are
 fractions of the whole page, and `under` holds the part's id on the board, or the words of the button or the line under the mark. The marks and
 `state` are of one screen: the one where the person drew the first mark. Such a note holds no
-picture yet. In a chat, Claude can call the tool `add-feedback` with the person's words. It is the only one of the five that the server serves.
+picture yet. In a chat, Claude can call the tool `add-feedback` with the person's words.
+
+In Claude Desktop and Claude Code on the person's computer, Claude can also call `list-feedback`, `take-feedback` and `close-feedback`
+([P2163](https://github.com/xmejkal/spark/issues/3071)). They are for the team's work on the notes: take or close a note only when the person asked for that work.
+The page and claude.ai serve one project and do not have them, because the list holds the notes of every project. No chat has
+`answer-feedback`: ask the person, and give them the line `feedback.py answer`.
 
 ## The answers
 
