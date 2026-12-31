@@ -182,6 +182,8 @@ class TheRuleTest(unittest.TestCase):
     def test_a_channel_mouth_not_less_than_the_body_s_height_is_refused(self):
         self.assertTrue(refused_with(channel_mouth_mm=54))
         self.assertTrue(refused_with(channel_mouth_mm=53.0))
+        self.assertTrue(refused_with(channel_mouth_mm=5, height=5))  # it misses the rows, and leaves no board
+        self.assertEqual(refused_with(channel_mouth_mm=4.9, height=5), [])
 
     def test_a_channel_that_cuts_into_the_holes_beside_it_is_refused(self):
         # P2037 PR 7a-2: rows e and f are 7.62 apart, and their mouths are 2.1 wide: 5.52 is left between them

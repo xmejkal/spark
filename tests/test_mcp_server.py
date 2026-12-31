@@ -584,6 +584,16 @@ class SparkSideTest(ScratchStore):
         self.assertEqual(said["data"]["tell"], structured["data"]["tell"])
         self.assertLess(len(texts[0]), len(json.dumps(structured)) // 2)
 
+    def test_the_place_of_every_hole_goes_to_the_app_and_not_to_claude(self):
+        # P2037 PR 7a-2: 400 pairs of numbers that only the 3D view draws; the sizes and the words stay
+        holes = {"at": [[1, 2]] * 400, "mouth_mm": 2.1}
+        scene = {"svg": "<svg/>", "surface": {"id": "breadboard", "relief": {"holes": holes, "words": "not verified"}}, "steps": []}
+        for data in (scene, {"scene": scene}):
+            said = calls._without_svg(data)
+            self.assertEqual(said.get("scene", said)["surface"], {"id": "breadboard", "relief": {"holes": {"mouth_mm": 2.1}, "words": "not verified"}})
+        self.assertEqual(len(holes["at"]), 400)
+        self.assertEqual(calls._without_svg(dict(scene, surface={"id": "perfboard"}))["surface"], {"id": "perfboard"})
+
     def test_the_steps_spotlight_goes_to_the_app_and_not_to_claude(self):
         """P1549: the veil's key is the App's; Claude's text keeps each step's number, words and, on a breadboard, holes (P1267)."""
         texts, structured, _ = calls.result_of("edit-layout-preview", self._move())

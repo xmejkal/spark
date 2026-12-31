@@ -1,7 +1,7 @@
 // spark's own shapes of three basic parts for the 3D view (P1889 step 6), first drawn in P1873's trial (docs/discovery/2026-12-11-p1873-3d-parts/
 // trial/parts-own.js): the 5 mm LED, the axial resistor and the 6 x 6 tactile button. One unit is one mm, y 0 the board's face. Every size comes
 // from the part's look's `lengths` (board_3d.ts lookOf): its family's cited sizes and drawing conventions (P1893); a shape holds none of its own. What no
-// datasheet dimensions is not drawn: the legs under the face, the LED's stand-off, the resistor's bulged ends, the button's cover and terminals.
+// datasheet dimensions is not drawn: the legs under the face (but for the end of a resistor's, `dip`), the LED's stand-off, the resistor's bulged ends, the button's cover and terminals.
 // The colours are the trial's looks, not sizes.
 import {
   CurvePath, CylinderGeometry, ExtrudeGeometry, Group, LatheGeometry, LineCurve3, type Material, Mesh, MeshPhysicalMaterial,

@@ -76,5 +76,17 @@
   "name": "P2037 PR 7a-2: 13 a leg stops in the air over its hole (viewer_3d.test.ts: a resistor's leg ends in the hole)",
   "find": "shapeOf(part, board.relief?.holes.funnel)",
   "replace": "shapeOf(part)"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/spark_calls.py",
+  "name": "P2037 PR 7a-2: 14 Claude's text holds the place of every hole (test_mcp_server: the place of every hole goes to the App)",
+  "find": "if key != \"at\"}",
+  "replace": "}"
+ },
+ {
+  "file": "scripts/spark/sourcing/breadboard_relief.py",
+  "name": "P2037 PR 7a-2: 15 a channel mouth as wide as the body's height passes (test_breadboard_relief: a channel mouth not less than the body's height is refused)",
+  "find": "if not size[\"channel_mouth_mm\"] < body[\"height\"]:",
+  "replace": "if not size[\"channel_mouth_mm\"] <= body[\"height\"]:"
  }
 ]

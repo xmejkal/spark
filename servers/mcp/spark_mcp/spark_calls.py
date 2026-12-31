@@ -259,7 +259,7 @@ def _scene_of(data):
 
 def _without_svg(data):
     """`data` without its picture, wherever `_scene_of` finds it, without `preview` (P1504), the marks that only the App draws, and without
-    each step's `spotlight` (P1549), the veil's key, which only the App reads."""
+    each step's `spotlight` (P1549), the veil's key, and the place of every hole in the surface's `relief` (P2037), which only the App reads."""
     data = {key: value for key, value in data.items() if key not in (PREVIEW_KEY, BASE64_KEY)}  # base64: a model's bytes, which only the page's loader reads
     held = _scene_of(data)
     if held is None:
@@ -267,6 +267,10 @@ def _without_svg(data):
     shown = {key: value for key, value in held.items() if key != SVG_KEY}
     if isinstance(shown.get("steps"), list):
         shown["steps"] = [_without_spotlight(step) for step in shown["steps"]]
+    if isinstance(shown.get("surface"), dict) and shown["surface"].get("relief"):
+        relief = shown["surface"]["relief"]
+        holes = {key: value for key, value in relief["holes"].items() if key != "at"}
+        shown["surface"] = dict(shown["surface"], relief=dict(relief, holes=holes))
     return shown if held is data else dict(data, scene=shown)
 
 

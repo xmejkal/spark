@@ -32,6 +32,7 @@ class Quads {
   }
 }
 
+// shortcut: a radius that reaches a corner hole (7 mm on the half board, whose corners are square) breaks the face; bound it in the record's rule when a record has round corners.
 // One half's edge from the channel round its two corners and back to the channel, [x, z]; `side` is -1 for the far half (row a's) and 1 for the near one.
 function edgeOf([left, top, width, height]: [number, number, number, number], relief: Relief3d, side: number): [number, number][] {
   const right = left + width, end = side < 0 ? top : top + height, mouth = relief.channel.z + (side * relief.channel.mouth) / 2, r = relief.corner;
