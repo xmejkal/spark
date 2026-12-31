@@ -1,0 +1,74 @@
+[
+ {
+  "file": "screens/src/board_notes.ts",
+  "name": "P1980: board_notes.test: the button shows with no build offered",
+  "find": "view.steps.some((step) => step.op === BUILD_OP)",
+  "replace": "true"
+ },
+ {
+  "file": "screens/src/board_notes.ts",
+  "name": "P1980: board_notes.test: an empty box stands",
+  "find": "box.hidden = view.notes.length === 0 && !offered",
+  "replace": "box.hidden = false"
+ },
+ {
+  "file": "screens/src/board_notes.ts",
+  "name": "P1980: board_notes.test: the message carries the whole path",
+  "find": "(project.split(/[\\\\/]/).filter(Boolean).pop() ?? null)",
+  "replace": "project"
+ },
+ {
+  "file": "screens/src/board_notes.ts",
+  "name": "P1980: board_notes.test: an old press writes under a newer answer",
+  "find": "if (shown === this.shown) ",
+  "replace": "if (true) "
+ },
+ {
+  "file": "screens/src/app_draw.ts",
+  "name": "P1980: board_notes.test: an answer's notes are not told",
+  "find": "this.d.notes?.show(envelope, () => this.args.project);\n    const kept",
+  "replace": "const kept"
+ },
+ {
+  "file": "screens/src/app_draw.ts",
+  "name": "P1980: board_notes.test: the kept board keeps the move's notes",
+  "find": "this.d.notes?.show(ran.structured, () => this.args.project);",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/app_draw.ts",
+  "name": "P1980: board_notes.test: the move's notes do not come back",
+  "find": "this.d.notes?.show(this.held.envelope, () => this.args.project);",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/revalidator.ts",
+  "name": "P1980: board_notes.test: a refused re-check loses the build",
+  "find": "this.stop(ran.finding, ran.structured)",
+  "replace": "this.stop(ran.finding)"
+ },
+ {
+  "file": "screens/src/board_notes.ts",
+  "name": "P1980: board_notes.test: the same answer again wipes the words after a press",
+  "find": "if (now === this.shown) return;",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/board_notes.ts",
+  "name": "P1980: board_notes.test: a double press sends twice",
+  "find": "if (this.sending) return;",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/board_notes.ts",
+  "name": "P1980: board_notes.test: the browser's page draws the notes twice",
+  "find": "return !bridge.listTools && box",
+  "replace": "return box"
+ },
+ {
+  "file": "screens/src/revalidator.ts",
+  "name": "P1980: board_notes.test: the note stays after the build on a board with a finding",
+  "find": "return this.still(ran.structured);",
+  "replace": "return;"
+ }
+]
