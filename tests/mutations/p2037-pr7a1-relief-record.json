@@ -20,8 +20,8 @@
  {
   "file": "scripts/spark/sourcing/breadboard_relief.py",
   "name": "P2037 PR 7a-1: 4 the corner of 0 is refused (test_breadboard_relief: a corner of 0 passes)",
-  "find": "if not 0 <= size[\"corner_radius_mm\"] <=",
-  "replace": "if not 0 < size[\"corner_radius_mm\"] <="
+  "find": "if not 0 <= 2 * size[\"corner_radius_mm\"] <=",
+  "replace": "if not 0 < 2 * size[\"corner_radius_mm\"] <="
  },
  {
   "file": "scripts/spark/sourcing/breadboard_relief.py",
@@ -43,9 +43,9 @@
  },
  {
   "file": "scripts/spark/sourcing/breadboard_relief.py",
-  "name": "P2037 PR 7a-1: 8 a channel as wide as the body's height passes (test_breadboard_relief: a channel width not less than the body's height is refused)",
-  "find": "if not size[\"channel_width_mm\"] < body[\"height\"]:",
-  "replace": "if not size[\"channel_width_mm\"] <= body[\"height\"]:"
+  "name": "P2037 PR 7a-1: 8 a channel mouth as wide as the body's height passes (test_breadboard_relief: a channel mouth not less than the body's height is refused)",
+  "find": "if not size[\"channel_mouth_mm\"] < body[\"height\"]:",
+  "replace": "if not size[\"channel_mouth_mm\"] <= body[\"height\"]:"
  },
  {
   "file": "scripts/spark/sourcing/breadboard_relief.py",
@@ -55,9 +55,9 @@
  },
  {
   "file": "scripts/spark/sourcing/breadboard_relief.py",
-  "name": "P2037 PR 7a-1: 10 the corner's upper bound is twice the shorter side (test_breadboard_relief: a corner over half the shorter side is refused)",
-  "find": "<= min(body[\"width\"], body[\"height\"]) / 2:",
-  "replace": "<= min(body[\"width\"], body[\"height\"]) * 2:"
+  "name": "P2037 PR 7a-1: 10 the corner's upper bound is the whole shorter side (test_breadboard_relief: a corner over half the shorter side is refused)",
+  "find": "0 <= 2 * size[\"corner_radius_mm\"]",
+  "replace": "0 <= size[\"corner_radius_mm\"]"
  },
  {
   "file": "scripts/spark/sourcing/breadboard_relief.py",
@@ -68,7 +68,7 @@
  {
   "file": "scripts/spark/sourcing/breadboard_relief.py",
   "name": "P2037 PR 7a-1: 12 a nan or an inf is a size (test_breadboard_relief: a size that is not finite is refused)",
-  "find": " and math.isfinite(value)",
+  "find": " and abs(value) < math.inf",
   "replace": ""
  },
  {
@@ -76,5 +76,17 @@
   "name": "P2037 PR 7a-1: 13 the missing-thickness refusal is dropped (test_breadboard_relief: no thickness or no body number says so)",
   "find": "    if not (_size(thickness) and",
   "replace": "    if False and (_size(thickness) and"
+ },
+ {
+  "file": "scripts/spark/sourcing/breadboard_relief.py",
+  "name": "P2037 PR 7a-1: 14 a whole number that no float holds crashes the rule (test_breadboard_relief: a huge integer is a size and never a traceback)",
+  "find": "abs(value) < math.inf",
+  "replace": "math.isfinite(value)"
+ },
+ {
+  "file": "scripts/spark/sourcing/breadboard_relief.py",
+  "name": "P2037 PR 7a-1: 15 a body's height that is no number passes (test_breadboard_relief: no thickness or no body number says so)",
+  "find": " and _size(body.get(\"height\"))",
+  "replace": ""
  }
 ]

@@ -25,15 +25,15 @@ HOLE_PITCH_MM = 2.54
 
 
 def _size(value):
-    """True for a finite number that is not a bool."""
-    return isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value)
+    """True for a finite number that is not a bool. A whole number that no float holds is one too, so it is compared and never converted (P434)."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and abs(value) < math.inf
 
 
 def relief_problems(part, validation):
     """
     The record's relief rule (P2037 PR 7a-1), for `kind: breadboard` only. A record with none of the relief facts has no relief
     and passes. One with some names the rest; one with all refuses a size that is no number above 0 (0 for the corner and the
-    funnel), a depth that is not less than the thickness, a channel width that is not less than the body's height, a mouth narrower
+    funnel), a depth that is not less than the thickness, a channel mouth that is not less than the body's height, a mouth narrower
     than the channel, a hole's inside wider than its mouth, a mouth not narrower than the pitch, a funnel deeper than the hole, and a corner over half the shorter side.
     """
     facts = part.get("facts") if isinstance(part.get("facts"), dict) else {}
@@ -54,8 +54,8 @@ def relief_problems(part, validation):
     for name in ("channel_depth_mm", "hole_depth_mm"):
         if not size[name] < thickness:
             problems.append("facts.%s (%s) is not less than the thickness (%s)" % (name, size[name], thickness))
-    if not size["channel_width_mm"] < body["height"]:
-        problems.append("facts.channel_width_mm (%s) is not less than the body's height (%s)" % (size["channel_width_mm"], body["height"]))
+    if not size["channel_mouth_mm"] < body["height"]:
+        problems.append("facts.channel_mouth_mm (%s) is not less than the body's height (%s)" % (size["channel_mouth_mm"], body["height"]))
     if size["channel_mouth_mm"] < size["channel_width_mm"]:
         problems.append("facts.channel_mouth_mm (%s) is narrower than channel_width_mm (%s)" % (size["channel_mouth_mm"], size["channel_width_mm"]))
     if not size["hole_mouth_mm"] < HOLE_PITCH_MM:
@@ -64,7 +64,7 @@ def relief_problems(part, validation):
         problems.append("facts.hole_inside_mm (%s) is wider than hole_mouth_mm (%s)" % (size["hole_inside_mm"], size["hole_mouth_mm"]))
     if not 0 <= size["hole_funnel_mm"] <= size["hole_depth_mm"]:
         problems.append("facts.hole_funnel_mm (%s) is below 0 or deeper than hole_depth_mm (%s)" % (size["hole_funnel_mm"], size["hole_depth_mm"]))
-    if not 0 <= size["corner_radius_mm"] <= min(body["width"], body["height"]) / 2:
+    if not 0 <= 2 * size["corner_radius_mm"] <= min(body["width"], body["height"]):
         problems.append("facts.corner_radius_mm (%s) is below 0 or over half the shorter side" % size["corner_radius_mm"])
     return problems
 

@@ -178,7 +178,19 @@ class TheRuleTest(unittest.TestCase):
 
     def test_a_channel_width_not_less_than_the_body_s_height_is_refused(self):
         self.assertTrue(refused_with(channel_width_mm=53.0, channel_mouth_mm=54))
-        self.assertEqual(refused_with(channel_width_mm=52.9, channel_mouth_mm=53), [])
+        self.assertEqual(refused_with(channel_width_mm=52.8, channel_mouth_mm=52.9), [])
+
+    def test_a_channel_mouth_not_less_than_the_body_s_height_is_refused(self):
+        self.assertTrue(refused_with(channel_mouth_mm=54))
+        self.assertTrue(refused_with(channel_mouth_mm=53.0))
+        self.assertEqual(refused_with(channel_mouth_mm=52.9), [])
+
+    def test_a_huge_integer_is_a_size_and_never_a_traceback(self):
+        # json reads a whole number of any length; no float holds this one (P434)
+        for name in RELIEF_NAMES:
+            with self.subTest(name):
+                self.assertTrue(refused_with(**{name: 10 ** 400}))
+        self.assertEqual(refused_with(thickness_mm=10 ** 400, height=10 ** 400), [])
 
     def test_a_mouth_narrower_than_the_width_is_refused_and_an_equal_one_passes(self):
         self.assertTrue(refused_with(channel_mouth_mm=2.1))
@@ -217,7 +229,7 @@ class TheRuleTest(unittest.TestCase):
         self.assertEqual(refused_with(hole_mouth_mm=2.1), [])
 
     def test_a_record_with_no_thickness_or_no_body_number_says_so(self):
-        for where, key in (("physical", None), ("body_mm", None), ("body_mm", "width")):
+        for where, key in (("physical", None), ("body_mm", None), ("body_mm", "width"), ("body_mm", "height")):
             record = half_board()
             if key is None:
                 del record[where]
