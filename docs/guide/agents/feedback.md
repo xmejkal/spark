@@ -60,7 +60,8 @@ not save that note again.
 
 Spark's page (`--web`) and the viewer in Claude Desktop have a Note button, or the key N. The person draws a circle, a line or an arrow, writes the
 words and presses Save note, which runs `add-feedback` through [the MCP server](../../../servers/mcp/README.md#a-note-to-the-team-p2135). The points are
-fractions of the whole page, and `under` holds the part's id on the board, or the words of the button or the line under the mark. Such a note holds no
+fractions of the whole page, and `under` holds the part's id on the board, or the words of the button or the line under the mark. The marks and
+`state` are of one screen: the one where the person drew the first mark. Such a note holds no
 picture yet. In a chat, Claude can call the tool `add-feedback` with the person's words. It is the only one of the five that the server serves.
 
 ## The answers

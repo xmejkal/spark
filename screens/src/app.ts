@@ -11,7 +11,7 @@ import type { HistoryLine } from "./app_draw";
 import { applyPageWords } from "./host_bridge";
 import { McpHostRunner } from "./operation_runner";
 import { SceneRevalidator } from "./revalidator";
-import { open, refuse } from "./screen";
+import { open, partAt3d, refuse } from "./screen";
 import { BuildView } from "./build_view";
 import { CheckView, firmwareBody } from "./check_view";
 import { designBody } from "./design_check_view";
@@ -30,7 +30,7 @@ import { HOME_TOOL, MAKER_MODE, setView } from "./maker_mode";
 import { LIST_TOOL, OPEN_TOOL, ProjectsView, readOnChange } from "./projects_view";
 import { chooseSparkBridge } from "./spark_web_bridge";
 import { isRefusedMove } from "./move_envelope";
-import { NoteMode } from "./note_mode";
+import { ADD_OP, NoteMode } from "./note_mode";
 
 // The envelope's findings, in its own order, are what an error shows (AppDrawer, app_draw.ts). The sentences there and below are fallbacks
 // only, for a frame that would otherwise be blank: an error result with no finding in it, and a host that never connected.
@@ -80,7 +80,8 @@ document.getElementById("keep")?.addEventListener("click", () => void drawer.kee
 document.getElementById("kept")?.addEventListener("click", () => void drawer.switchBoard());
 document.getElementById("undo")?.addEventListener("click", () => void drawer.historyStep("undo")); // no Command Z: a keystroke is no press on a button
 document.getElementById("redo")?.addEventListener("click", () => void drawer.historyStep("redo"));
-const note = new NoteMode({ doc: document, runner, board: () => drawer.shown(), tool: () => journey?.state?.tool.name ?? null }); // P2135: over the board and the journey alike
+const note = new NoteMode({ doc: document, runner, board: () => drawer.shown(), tool: () => journey?.state?.tool.name ?? null, partAt3d }); // P2135: over the board and the journey alike
+new MutationObserver(() => note.moved()).observe(document.body, { subtree: true, childList: true, attributeFilter: ["data-view", "data-view3d"] }); // a new step's words, or another screen
 revalidator.watch(window, (fn, ms) => void setInterval(fn, ms), document);
 // The journey (P1688): a browser's page with no `?surface` opens on show-flow, every served tool a screen drawn from the server's own
 // list. Its runner runs only what that list holds; a tool an App draws hands its answer to the drawer, under the journey.
@@ -88,6 +89,7 @@ async function openJourney(said: unknown): Promise<void> {
   const root = document.getElementById("journey");
   if (!root || !bridge.listTools || (said as { board?: boolean } | null)?.board !== false) return;
   const tools = await bridge.listTools();
+  note.ready(tools.some((tool) => tool.name === ADD_OP)); // spark's own window serves none before a project is open
   const views: Record<string, ToolView> = {};
   const developer = isDeveloper(window.location.search); // the mode is chosen once (P1732): the maker's bar, fallback and home, or the developer's menu and generic form
   root.dataset.mode = developer ? "developer" : "maker";
@@ -142,7 +144,10 @@ async function openJourney(said: unknown): Promise<void> {
   const before = await bridge.progress?.().catch(() => null);
   screen.resume("build-board", build.resume(before ?? null));
 }
-bridge.connect().then((said) => (note.ready(), openJourney(said))).catch((e: Error) => {
+bridge.connect().then((said) => {
+  note.ready();
+  return openJourney(said);
+}).catch((e: Error) => {
   refuse(document, "Not connected: " + e.message);
   if (!sized) {
     sized = true;

@@ -103,18 +103,25 @@ export function stateOf(doc: Page, width: number, tool: string | null, board: Sh
   return Object.fromEntries(Object.entries(said).filter(([, value]) => value !== null && value !== undefined && value !== ""));
 }
 
+// The keys of the state that say which screen it is: a mark belongs to the screen that it was drawn on.
+const PLACE = ["screen", "view", "surface", "step"];
+const samePlace = (a: Obj, b: Obj): boolean => PLACE.every((key) => a[key] === b[key]);
+
 export interface NoteDeps {
   doc: Document;
   runner: OperationRunner;
   board: () => ShownBoard;
   tool: () => string | null; // the journey's tool on screen
+  partAt3d: (x: number, y: number) => string | null; // the part under a point of the window in the 3D view, whose canvas holds no elements
 }
 
 const isTyping = (target: EventTarget | null): boolean => !!(target as Element | null)?.closest?.("input, textarea, select, [contenteditable]");
 
 export class NoteMode {
   private marks: NoteMark[] = [];
+  private drawnOn: Obj | null = null; // what the screen said at the first of the marks
   private stroke: Point[] = [];
+  private pointer = -1; // the finger or the mouse that draws the stroke
   private tool: Tool | null = null;
   private saving = false;
   private readonly root: HTMLElement;
@@ -143,8 +150,8 @@ export class NoteMode {
     for (const tool of ["pen", "arrow"] as const) this.tools[tool].addEventListener("click", () => this.pick(this.tool === tool ? null : tool)); // off again: the page scrolls and takes presses
     this.layer.addEventListener("pointerdown", (e) => this.start(e));
     this.layer.addEventListener("pointermove", (e) => this.move(e));
-    this.layer.addEventListener("pointerup", () => this.end());
-    this.layer.addEventListener("pointercancel", () => this.drop());
+    this.layer.addEventListener("pointerup", (e) => this.end(e));
+    this.layer.addEventListener("pointercancel", (e) => this.drop(e));
     d.doc.addEventListener("keydown", (e) => this.key(e), true); // before the board's own keys: an Esc that leaves the note mode clears no pick
     this.root.addEventListener("keydown", (e) => e.stopPropagation()); // an arrow key in the words walks no step
   }
@@ -153,9 +160,9 @@ export class NoteMode {
     return this.d.doc.getElementById(id) as T;
   }
 
-  // The button shows once the host can run a tool.
-  ready(): void {
-    this.opener.hidden = !this.d.runner.available();
+  // The button shows once the host can run a tool. `served` false: this page's server does not list the note's.
+  ready(served = true): void {
+    this.opener.hidden = !served || !this.d.runner.available();
   }
 
   open(): void {
@@ -163,7 +170,7 @@ export class NoteMode {
     this.panel.hidden = false;
     this.root.dataset.open = "";
     this.opener.setAttribute("aria-expanded", "true");
-    this.said.textContent = "";
+    if (!this.saving) this.said.textContent = this.layer.dataset.away === undefined ? "" : this.root.dataset.away ?? "";
     this.pick("pen");
     this.tools.pen.focus();
   }
@@ -201,39 +208,60 @@ export class NoteMode {
   }
 
   private start(e: PointerEvent): void {
-    if (this.tool === null || this.saving || !e.isPrimary || e.button !== 0) return;
+    if (this.tool === null || !e.isPrimary || e.button !== 0) return;
     e.preventDefault();
     this.layer.setPointerCapture(e.pointerId);
+    this.pointer = e.pointerId;
     this.stroke = [this.at(e)];
   }
 
   private move(e: PointerEvent): void {
-    if (this.stroke.length === 0 || !e.isPrimary) return;
+    if (this.stroke.length === 0 || e.pointerId !== this.pointer) return;
     this.stroke.push(this.at(e));
     this.draw();
   }
 
-  private end(): void {
+  private end(e: PointerEvent): void {
+    if (e.pointerId !== this.pointer) return; // another finger's
     const box = this.layer.getBoundingClientRect();
     const mark = this.tool && markOf(this.tool, this.stroke, box, ([x, y]) => this.nameAt(box.left + x, box.top + y));
     this.stroke = [];
-    this.keep(mark ? [...this.marks, mark] : this.marks);
+    if (!mark || this.saving) return this.draw(); // a note that is on its way stays as it was sent
+    const here = this.state();
+    if (this.marks.length === 0 || !this.drawnOn || !samePlace(this.drawnOn, here)) [this.marks, this.drawnOn] = [[], here]; // a note is about one screen
+    this.keep([...this.marks, mark]);
   }
 
-  private drop(): void {
+  private drop(e: PointerEvent): void {
+    if (e.pointerId !== this.pointer) return;
     this.stroke = [];
     this.draw();
   }
 
   private nameAt(x: number, y: number): string | null {
     const seen = this.d.doc.elementsFromPoint(x, y).find((one) => !this.layer.contains(one) && !this.root.contains(one));
-    return seen ? nameOf(seen) : null;
+    return seen?.closest("#canvas3d") ? this.d.partAt3d(x, y) : seen ? nameOf(seen) : null;
+  }
+
+  private state(): Obj {
+    return stateOf(this.d.doc, this.layer.clientWidth || this.d.doc.documentElement.clientWidth, this.d.tool(), this.d.board());
+  }
+
+  // The page may show another screen or step now: marks of another one hide until the person is back there, and the note says so.
+  moved(): void {
+    const away = this.marks.length > 0 && this.drawnOn !== null && !samePlace(this.drawnOn, this.state());
+    if (away === (this.layer.dataset.away !== undefined)) return;
+    if (away) this.layer.dataset.away = "";
+    else delete this.layer.dataset.away;
+    this.draw();
+    if (!this.saving && !this.panel.hidden) this.said.textContent = away ? this.root.dataset.away ?? "" : "";
   }
 
   private keep(marks: NoteMark[]): void {
-    if (this.saving) return; // a note that is on its way stays as it was sent
+    if (this.saving) return;
     this.marks = marks;
     this.draw();
+    this.moved();
   }
 
   private draw(): void {
@@ -241,7 +269,8 @@ export class NoteMode {
     const svg = this.layer.querySelector("svg")!;
     svg.setAttribute("viewBox", `0 0 ${width || 1} ${height || 1}`);
     const making = this.tool && markOf(this.tool, this.stroke, { width, height }, () => null);
-    const ways = [...this.marks, ...(making ? [making] : [])].map((mark) => pathOf(mark, { width, height }));
+    const shown = this.layer.dataset.away === undefined ? this.marks : [];
+    const ways = [...shown, ...(making ? [making] : [])].map((mark) => pathOf(mark, { width, height }));
     svg.replaceChildren(...ways.flatMap((d) => ["casing", "ink"].map((cls) => {
       const path = this.d.doc.createElementNS(svg.namespaceURI, "path");
       path.setAttribute("d", d);
@@ -260,7 +289,7 @@ export class NoteMode {
     const values = {
       text: this.words.value,
       ...(board.project ? { project: board.project } : {}), // a page's server fills in its own
-      capture: { marks: this.marks, state: stateOf(this.d.doc, this.layer.clientWidth || this.d.doc.documentElement.clientWidth, this.d.tool(), board) },
+      capture: { marks: this.marks, state: (this.marks.length > 0 && this.drawnOn) || this.state() }, // marks: the screen that they were drawn on
     };
     let words = this.root.dataset.failed ?? "";
     let id = "";
@@ -277,6 +306,8 @@ export class NoteMode {
     if (id) {
       this.words.value = "";
       this.marks = [];
+      this.draw();
+      this.moved();
       if (!this.panel.hidden) this.close();
       words = (this.root.dataset.kept ?? "").replace("{id}", id);
     }

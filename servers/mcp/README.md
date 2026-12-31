@@ -251,6 +251,7 @@ Claude's context is checked by a person (the PR's checklist). The App calls one 
 `add-feedback` keeps one feedback note in the person's store ([the record](../../docs/guide/agents/feedback.md)) and writes no project. On the viewer
 and on each screen of the page, the Note button (or N) opens the note mode: the person draws a circle or an arrow, writes the words and presses Save. Save is
 the yes (the PO, 2026-12-14), so there is no preview, and the tool is in `APP_WRITES`. The screen sends its marks and what it showed as `capture`.
+On `--web` a note takes the project's one write slot like any write, so while a build runs Save is refused (`write_running`), and the words and marks stay.
 Only this one of the five feedback Operations is served: a note names its project, and `list-feedback` would show every project's notes on a start that
 serves one. The team reads and closes the notes with `scripts/feedback.py`.
 

@@ -26,8 +26,8 @@
  {
   "file": "screens/src/note_mode.ts",
   "name": "P2135: a mark drawn while the note is on its way is taken and then lost (note_mode.test: a mark that is drawn while)",
-  "find": "this.tool === null || this.saving || ",
-  "replace": "this.tool === null || "
+  "find": "if (!mark || this.saving) return",
+  "replace": "if (!mark) return"
  },
  {
   "file": "screens/src/note_mode.ts",
@@ -40,5 +40,29 @@
   "name": "P2135: the App may not save a note (test_mcp_server: test_only_the_app_writable_list_is_for_the_app_and_it_is_served)",
   "find": "\"redo-layout-edit\", \"add-feedback\")",
   "replace": "\"redo-layout-edit\")"
+ },
+ {
+  "file": "screens/src/note_mode.ts",
+  "name": "P2135: a note says the screen at Save, not the one its marks were drawn on (note_mode.test: a note says the screen)",
+  "find": "(this.marks.length > 0 && this.drawnOn) || this.state()",
+  "replace": "this.state()"
+ },
+ {
+  "file": "screens/src/note_mode.ts",
+  "name": "P2135: another finger ends the stroke (note_mode.test: only the pointer that began)",
+  "find": "    if (e.pointerId !== this.pointer) return; // another finger's\n",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/note_mode.ts",
+  "name": "P2135: a note mixes the marks of two screens (note_mode.test: a mark on another screen)",
+  "find": " || !samePlace(this.drawnOn, here)",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/note_mode.ts",
+  "name": "P2135: a part in the 3D view has no name (note_mode.test: in the 3D view)",
+  "find": "seen?.closest(\"#canvas3d\") ? this.d.partAt3d(x, y) : ",
+  "replace": ""
  }
 ]
