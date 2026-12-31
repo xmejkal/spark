@@ -192,6 +192,34 @@ await step("breadboard", "the 3D view draws, picks a part, follows the step line
   await until("the 2D readout", async () => (await readout()).includes(words.enter)).catch(async () => { throw new Error(`the readout did not give the 2D drag hint back: "${await readout()}"`); });
   await home();
 });
+// P2135: the note's picture. Only a real browser draws it; the unit tests hold the arithmetic. It is read from what the page sends, as a note is private to the store.
+await step("-", "a note keeps a picture of the 3D view", async () => {
+  await press(/Wiring:/);
+  await until("a drawing with parts", () => js(`document.querySelectorAll("svg [data-part], svg g.part").length >= 3`), 30_000);
+  await press(/^3D$/);
+  const line = (await js(`document.getElementById("step").textContent`)) as string;
+  await until("the 3D view", () => labelEnds(line));
+  await press(/^Note$/);
+  await js(`(() => { const real = window.fetch; window.fetch = (to, made) => { if (String(made?.body).includes("picture_png_base64")) window.sentNote = made.body; return real(to, made); };
+    const layer = document.getElementById("note-layer").getBoundingClientRect(), canvas = document.querySelector("#canvas3d canvas").getBoundingClientRect();
+    window.noteBox = { tall: layer.height / layer.width, x: (canvas.left - layer.left) / layer.width, y: (canvas.top - layer.top) / layer.height, w: canvas.width / layer.width, h: canvas.height / layer.height };
+    const words = document.getElementById("note-words"); words.value = "the walk's note"; })()`);
+  await press(/^Save note$/);
+  await until("the note to be kept", () => js(`/^Kept as note/.test(document.getElementById("note-said").textContent)`));
+  const said = (await js(`document.getElementById("note-said").textContent`)) as string;
+  if (!/with a picture/.test(said)) throw new Error(`this browser gave no picture: "${said}"`);
+  await js(`(() => { const image = new Image(); image.onload = () => { const box = window.noteBox, small = document.createElement("canvas"); small.width = small.height = 32;
+      const at = small.getContext("2d"); at.drawImage(image, box.x * image.width, box.y * image.height, box.w * image.width, box.h * image.height, 0, 0, 32, 32);
+      const px = at.getImageData(0, 0, 32, 32).data, seen = new Set(); for (let i = 0; i < px.length; i += 4) seen.add(px[i] + "," + px[i + 1] + "," + px[i + 2]);
+      window.notePicture = { colours: seen.size, tall: image.height / image.width - box.tall }; };
+    image.src = "data:image/png;base64," + JSON.parse(window.sentNote).params.arguments.capture.picture_png_base64; })()`);
+  await until("the picture to be read", () => js(`!!window.notePicture`));
+  const { colours, tall } = await js(`window.notePicture`);
+  if (colours < 20) throw new Error(`the 3D board is not in the note's picture: ${colours} colours where it stands`);
+  if (Math.abs(tall) > 0.01) throw new Error(`the note's picture is not the box of its marks: its height is off by ${tall.toFixed(3)} of its width`);
+  await press(/^2D$/);
+  await home();
+});
 await step("-", "your drawer opens", async () => {
   await press(/^Your drawer$/);
   await until("the drawer's rows, or its empty words", () => js(`${BUTTONS}.some(b => b.textContent.trim() === "Change") || /Your drawer is empty/.test(document.body.innerText)`));

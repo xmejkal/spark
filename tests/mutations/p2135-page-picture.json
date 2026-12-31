@@ -2,8 +2,8 @@
  {
   "file": "screens/src/note_mode.ts",
   "name": "P2135: a picture of another screen goes with the marks (note_mode.test: a note whose marks are on another screen takes no picture)",
-  "find": "this.plain || this.layer.dataset.away !== undefined ? null",
-  "replace": "this.plain ? null"
+  "find": "this.layer.dataset.away !== undefined || ",
+  "replace": ""
  },
  {
   "file": "screens/src/note_mode.ts",
@@ -45,6 +45,18 @@
   "file": "screens/src/page_picture.ts",
   "name": "P2135: a control character in the page's words loses the picture (page_picture.test: a control character)",
   "find": ".replace(/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\ufffe\\uffff]/g, \"\")",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/note_mode.ts",
+  "name": "P2135: a picture of the board after a move goes with marks from before it (note_mode.test: a board that changed under the marks)",
+  "find": " || capture.state.scene_fingerprint !== this.state().scene_fingerprint",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/page_picture.ts",
+  "name": "P2135: measuring a sticky row leaves it unstuck on the person's page (page_picture.test: a sticky row)",
+  "find": "  Object.assign(row.style, { position, top, bottom });\n",
   "replace": ""
  }
 ]

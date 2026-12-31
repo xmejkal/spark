@@ -106,13 +106,13 @@ function noteOn(runner: OperationRunner, project: string | null = "/p") {
   Object.assign(parts["note"].dataset, { saving: "saving", kept: "kept {id}", keptPlain: "kept {id}", failed: "failed", away: "away" });
   for (const id of ["note-open", "note-panel", "note-layer"]) parts[id].hidden = true;
   const doc = new Part();
-  const place = { step: "Step 9 of 9", tool: null as string | null, asked: [] as Point[], canvas: false, picture: (async () => null) as () => Promise<string | null> };
+  const place = { step: "Step 9 of 9", tool: null as string | null, asked: [] as Point[], canvas: false, fingerprint: null as string | null, picture: (async () => null) as () => Promise<string | null> };
   const body = { dataset: {} as Record<string, string> };
   Object.assign(doc, {
     body, documentElement: { dataset: {}, clientWidth: 200 }, getElementById: (id: string) => parts[id] ?? (id === "step" ? { textContent: place.step } : null),
     createElementNS: () => new Part(), elementsFromPoint: (x: number, y: number) => (place.asked.push([x, y]), [parts["note-layer"], { closest: (what: string) => (what === (place.canvas ? "#canvas3d" : "[data-part]") ? { getAttribute: () => "led" } : null) }]),
   });
-  const note = new NoteMode({ doc: doc as unknown as Document, runner, board: () => ({ ...nothing, project }), tool: () => place.tool, partAt3d: () => "r1", picture: () => place.picture() });
+  const note = new NoteMode({ doc: doc as unknown as Document, runner, board: () => ({ ...nothing, project, fingerprint: place.fingerprint }), tool: () => place.tool, partAt3d: () => "r1", picture: () => place.picture() });
   note.ready();
   const draw = (...way: Point[]) => {
     parts["note-layer"].fire("pointerdown", { clientX: way[0][0], clientY: way[0][1] });
@@ -377,4 +377,16 @@ test("the picture is of the page as the person marked it, before the note says t
   note.open();
   await note.save();
   expect(said).toBe("");
+});
+
+test("a board that changed under the marks gives no picture: the circle would lie on another place", async () => {
+  const runner = new FakeOperationRunner({ [ADD_OP]: kept });
+  const { note, draw, place } = noteOn(runner);
+  place.picture = async () => "iVBORw0";
+  place.fingerprint = "before";
+  note.open();
+  draw([0, 0], [100, 50]);
+  place.fingerprint = "after";
+  await note.save();
+  expect([pictureSent(runner), sent(runner).state.scene_fingerprint]).toEqual([undefined, "before"]);
 });

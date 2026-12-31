@@ -285,8 +285,8 @@ export class NoteMode {
     if (this.saving) return;
     this.saving = true;
     const capture = { marks: this.marks, state: (this.marks.length > 0 && this.drawnOn) || this.state() }; // marks: the screen that they were drawn on
-    // Before the words below, which may push the page down under its marks. Away: the page shows another screen than the note's.
-    const drawing = this.plain || this.layer.dataset.away !== undefined ? null : this.d.picture().catch(() => null);
+    // Before the words below, which may push the page down under its marks. None of another screen, or of a board that changed under the marks.
+    const drawing = this.plain || this.layer.dataset.away !== undefined || capture.state.scene_fingerprint !== this.state().scene_fingerprint ? null : this.d.picture().catch(() => null);
     this.words.readOnly = true;
     this.saver.setAttribute("aria-disabled", "true"); // not `disabled`: the focus stays on it
     this.said.textContent = this.root.dataset.saving ?? "";

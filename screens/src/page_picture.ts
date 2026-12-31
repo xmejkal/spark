@@ -1,6 +1,6 @@
 // P2135 PR 3b: a picture of the page as it stands, for a feedback note. A page may not photograph the screen, so it draws itself: a copy of its body and its
-// styles goes into an SVG image, the image onto a canvas, and the canvas gives a PNG. Nothing leaves the page here. What a person typed or ticked in a field is
-// not in the copy (it is no attribute), so no password can be. A browser that refuses gives null, and the note goes without a picture.
+// styles goes into an SVG image, the image onto a canvas, and the canvas gives a PNG. Nothing leaves the page here. What a field holds is not in the copy (it is
+// no attribute), so no password can be; a menu shows its choice. A browser that refuses gives null, and the note goes without a picture.
 
 const MAX_BYTES = 2 * 1024 * 1024; // PICTURE_MAX_BYTES in scripts/platform_base/memory/feedback.py; page_picture.test.ts holds the two together
 const MOST_SIDE = 8192; // px of a canvas's side, and of its area: a phone's browser draws no larger one
@@ -29,9 +29,26 @@ export const stylesFor = (css: string, windowHeight: number): string => css.repl
 // XML takes no control character, and one in the page's words would lose the whole picture.
 export const xmlSafe = (text: string): string => text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "");
 
+// How far a sticky row stands from its own place in the page, in px: read with the row put back for a moment, before the browser shows it.
+export function stuckBy(row: HTMLElement): number {
+  const { position, top, bottom } = row.style, stuck = row.getBoundingClientRect().top;
+  Object.assign(row.style, { position: "relative", top: "0px", bottom: "auto" });
+  const own = row.getBoundingClientRect().top;
+  Object.assign(row.style, { position, top, bottom });
+  return stuck - own;
+}
+
 // The page as one SVG text. The note's own row keeps its room, so the marks stay over what they mark, and is not drawn. A canvas's picture is no part of a copy, so an image stands in for it.
-function pageSvg(doc: Document, width: number, height: number, windowHeight: number): string {
+// shortcut: a box that scrolls inside the page is drawn from its top; upgrade when a screen has more of them than the raw answer.
+function pageSvg(doc: Document, width: number, height: number, windowHeight: number, xmlns: string): string {
   const body = doc.body.cloneNode(true) as HTMLElement;
+  const live = [...doc.body.querySelectorAll<HTMLElement>("*")], copies = [...body.querySelectorAll<HTMLElement>("*")];
+  live.forEach((one, i) => { // a sticky row sticks to the person's window, which the copy has none of: it keeps the place that it has now
+    if (getComputedStyle(one).position === "sticky") Object.assign(copies[i].style, { position: "relative", bottom: "auto", top: `${stuckBy(one)}px` });
+  });
+  [...doc.body.querySelectorAll("select")].forEach((menu, i) => {
+    [...body.querySelectorAll("select")[i].options].forEach((option, at) => option.toggleAttribute("selected", at === menu.selectedIndex));
+  });
   const drawn = [...doc.body.querySelectorAll("canvas")];
   [...body.querySelectorAll("canvas")].forEach((copy, i) => {
     const box = drawn[i].getBoundingClientRect(), look = getComputedStyle(drawn[i]);
@@ -46,17 +63,17 @@ function pageSvg(doc: Document, width: number, height: number, windowHeight: num
   const style = doc.createElement("style");
   style.textContent = stylesFor([...doc.querySelectorAll("style")].map((one) => one.textContent).join("\n"), windowHeight);
   root.append(style, body);
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="100%" height="100%">${xmlSafe(new XMLSerializer().serializeToString(root))}</foreignObject></svg>`;
+  return `<svg xmlns="${xmlns}" width="${width}" height="${height}"><foreignObject width="100%" height="100%">${xmlSafe(new XMLSerializer().serializeToString(root))}</foreignObject></svg>`;
 }
 
-// `over` is the box that the marks' points are fractions of; the picture is that box. `redraw3d` draws the 3D view again: its pixels last only until the browser shows them.
+// `over` is the marks' layer, the box that their points are fractions of; the picture is that box. `redraw3d` draws the 3D view again: its pixels last only until the browser shows them.
 export async function pictureOfPage(doc: Document, over: Element, redraw3d: () => void): Promise<string | null> {
   const box = over.getBoundingClientRect(), page = doc.documentElement.getBoundingClientRect();
   if (!(box.width > 0 && box.height > 0)) return null;
   redraw3d();
   const width = doc.documentElement.clientWidth, height = Math.ceil(Math.max(page.height, box.bottom - page.top));
   const image = new Image();
-  image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(pageSvg(doc, width, height, doc.defaultView?.innerHeight ?? height)); // a blob: address would lock the canvas
+  image.setAttribute("src", "data:image/svg+xml;charset=utf-8," + encodeURIComponent(pageSvg(doc, width, height, doc.defaultView?.innerHeight ?? height, over.querySelector("svg")!.namespaceURI!))); // a blob: address would lock the canvas
   const ready = await Promise.race([image.decode().then(() => true), new Promise<false>((late) => setTimeout(() => late(false), PATIENCE_MS))]);
   if (!ready) return null;
   return smallEnough(scalesOf(box.width, box.height, doc.defaultView?.devicePixelRatio ?? 1), (scale) => {

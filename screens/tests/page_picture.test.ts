@@ -2,7 +2,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { scalesOf, smallEnough, stylesFor, xmlSafe } from "../src/page_picture";
+import { scalesOf, smallEnough, stuckBy, stylesFor, xmlSafe } from "../src/page_picture";
 
 const png = (bytes: number) => "data:image/png;base64," + "A".repeat((bytes / 3) * 4);
 
@@ -37,4 +37,11 @@ test("a vh of the page's styles stays the height of the person's window", () => 
 
 test("a control character in the page's words does not lose the picture", () => {
   expect(xmlSafe("a\u0000b\u001bc\n\td")).toBe("abc\n\td");
+});
+
+test("a sticky row is measured from its own place and sticks again after", () => {
+  const style = { position: "", top: "", bottom: "" };
+  const row = { style, getBoundingClientRect: () => ({ top: style.position === "relative" ? 1900 : 400 }) } as unknown as HTMLElement;
+  expect(stuckBy(row)).toBe(-1500);
+  expect(style).toEqual({ position: "", top: "", bottom: "" });
 });

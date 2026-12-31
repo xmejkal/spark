@@ -63,8 +63,9 @@ words and presses Save note, which runs `add-feedback` through [the MCP server](
 fractions of the whole page, and `under` holds the part's id on the board, or the words of the button or the line under the mark. The marks and
 `state` are of one screen: the one where the person drew the first mark. The note also keeps a
 picture of the screen, with the marks on it, in the note's own private folder. The page draws itself for it: the room of the note's own row is empty in the
-picture, and what a person typed or ticked in a field is not in it. The note goes without a picture if the browser cannot draw the page, or
-if another screen shows at Save. The words under the button say which. In a chat, Claude can call the tool `add-feedback` with the person's words. It is the only one of the five that the server serves.
+picture, and a field is drawn without what it holds. Words that the page itself shows are in it, also when they repeat what the person typed. The note
+goes without a picture in these cases: the browser cannot draw the page, the picture is over 2 MB at every size, another screen shows at Save, the
+board changed after the marks, or the Save before it had a picture and got no answer. The words under the button say which. In a chat, Claude can call the tool `add-feedback` with the person's words. It is the only one of the five that the server serves.
 
 ## The answers
 
