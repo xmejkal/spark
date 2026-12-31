@@ -68,6 +68,7 @@ export interface ToolView {
   // last answer across a switch to another tool and back. `code` is a refusal's own word (`write_running`).
   began?(): void;
   ended?(answer: EnvelopeView | null, refusal: string | null, code: string | null, partial?: EnvelopeView | null): void;
+  about?(answer: EnvelopeView): string; // which thing it shows, so that two tools of one thing count as one card
   load?(answer: EnvelopeView, runner: OperationRunner, isCurrent: () => boolean, redraw: () => void): Promise<void>;
   calls?: readonly string[]; // the tools that this view calls by itself, so a card may call them
 }
@@ -144,7 +145,7 @@ export class ToolScreen {
     return this.mode.toolbar(doc, words, state, this, tools);
   }
 
-  // The values that the shown screen ran with.
+  // The values that the shown screen ran with. In a chat, the host may not have said them.
   get sent(): Readonly<Record<string, unknown>> {
     return this.values;
   }
@@ -172,15 +173,18 @@ export class ToolScreen {
   }
 
   // An answer that the host sends: the model ran the tool, and this screen is the card that draws it. No list, so no form.
-  show(envelope: unknown): void {
+  show(envelope: unknown, sent: Record<string, unknown> = {}): void {
     const answer = viewOf(envelope, []);
     const name = answer.op.replace(/[^A-Za-z0-9_.-]/g, "_"); // the tool's name of the answer's Operation (`tool_name`)
     const epoch = ++this.epoch;
+    this.values = sent;
     this.state = { tool: { name }, press: "read", fields: [], stage: "answer", answer, refusal: null, card: null, outcome: null };
     this.d.render(this.state);
     const view = this.viewFor(name);
     if (answer.status === "ok" && view.load) void view.load(answer, this.d.runner, () => epoch === this.epoch, () => this.d.render(this.state!));
   }
+
+  onWent: (name: string, values: Record<string, unknown>) => void = () => {}; // a press in a chat's card went to another tool's answer
 
   // A tool's screen. One with nothing to fill in goes on at once: a read runs, a preview is shown, a yes card waits. `go` (P1732: a press
   // that names the tool, such as the home's button) goes on at once also when no required value is left to fill in: `given` has it.
@@ -221,15 +225,24 @@ export class ToolScreen {
   // From a shown card to another tool's answer, in the same place: on the page that tool's screen, and in a chat, where there is no list, its
   // answer in this card. The sentence of a refusal, or null.
   async go(name: string, values: Record<string, unknown> = {}): Promise<string | null> {
+    const epoch = this.epoch;
     if (this.d.tools.length > 0) {
-      this.open(name, true, values);
+      const now = this.state;
+      if (now?.stage !== "answer" || now.answer?.status !== "ok" || now.press !== "read" || now.tool.name !== name || JSON.stringify(values) !== JSON.stringify(this.given)) return this.open(name, true, values), null;
+      const call = this.d.runner.run(name, this.values), heard = call.catch(() => null); // the same screen again, such as after a change of it: it stays until its new answer is there
+      await heard;
+      if (epoch !== this.epoch) return null;
+      this.epoch++;
+      this.part = null;
+      void this.run(name, "answer", "ran", {}, call); // it draws at once, and then goes on for as long as the screen asks for news
+      await heard;
       return null;
     }
-    const epoch = this.epoch;
     const ran = await this.d.runner.run(name, values);
     if (epoch !== this.epoch) return null; // the chat sent a newer answer
     if (!ran.ok) return ran.finding ?? this.d.refused;
-    this.show(ran.structured);
+    this.show(ran.structured, values);
+    this.onWent(name, values);
     return null;
   }
 

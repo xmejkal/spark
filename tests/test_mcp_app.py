@@ -94,6 +94,9 @@ class BothStartsTest(mcp.ScratchStore):
             client.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
             answers.append([client.request(method, given)["result"] for method, given in asked])
         answers[1][0]["tools"] = [tool for tool in answers[1][0]["tools"] if tool["name"] not in RoundTripOnThePlatformTest.MORE_TOOLS]  # the platform's own
+        for answer in answers[1][1:]:
+            self.assertIsInstance(answer["_meta"].pop("platform/at"), int)  # when the answer was made, which today's start does not say
+            answer["_meta"] or answer.pop("_meta")
         for (method, given), today, platform in zip(asked, *answers):
             with self.subTest(asked=given.get("name", method)):
                 self.assertEqual(json.dumps(today, sort_keys=True), json.dumps(platform, sort_keys=True))

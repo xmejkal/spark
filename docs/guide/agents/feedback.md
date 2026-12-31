@@ -100,6 +100,7 @@ Report a bug, or give your words to the app's team: something is broken, a wish 
 | `--kind` | `{failure,cause,wish,question}` | what the note is |
 | `--picture` | `FILE` | a PNG picture of what the words are about, at most 2 MB |
 | `--capture` | `FILE` | a JSON file a screen hands in: picture_png_base64, marks and state; - reads stdin |
+| `--log` | `TEXT` | the lines of `problem-log`, as the person saw them |
 
 <!-- /spark:operation add-feedback -->
 

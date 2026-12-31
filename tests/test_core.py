@@ -29,6 +29,7 @@ PROBLEM = Finding(outcomes.PROBLEMS, "flash", "flash_differs", "the flash differ
 UNCHECKED = Finding(outcomes.COULD_NOT_RUN, None, "field_unknown", "flash unknown", "unknown is not a pass")
 #: P853: the modules that rebuild a value with `type(value)(...)`, each with why the value is no str that may hold a Code.
 TYPE_REBUILDS = {"scripts/platform_base/core/outside_text.py": "rebuilds a list or a tuple of an answer with its own class, never a str",
+                 "scripts/platform_base/memory/store.py": "makes an empty store of the same kind for a test of a save, never a str",
                  "scripts/platform_base/programs/program_list.py": "rebuilds a ProgramError (spark's ToolError) with its own class, an exception, never a str"}
 
 

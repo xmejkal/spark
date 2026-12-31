@@ -1,6 +1,6 @@
 # What Spark's program with its own window is packed with (`python3 -m platform_base.desktop`, servers/desktop/README.md). Nothing else reads this file: the plugin
 # needs no install, and Spark's server for a chat has its own venv (servers/mcp/setup.sh). platform-base is private until its server parts are public.
 # esptool and mpremote are not here: Spark runs them with the Python that holds them on the person's computer, and a packed program is no such Python.
-mcp==2.3.0
-littlefs-python==0.19.0
-platform-base @ git+https://github.com/xmejkal/platform-base@20c7147af7ce037fdd341c30c6831bb54f6d4e6c
+mcp==2.4.1
+littlefs-python==0.19.2
+platform-base @ git+https://github.com/xmejkal/platform-base@11b498204efd279be2a641262a993c152e9ddbb7

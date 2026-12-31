@@ -69,7 +69,7 @@ PORTS = {
                     "platform_base.contracts.sign_in:SignInContractTest"),
     "tunnel": Port("platform_base.server.tunnels", "TUNNELS", "how the internet reaches an app on the person's computer",
                    "platform_base.contracts.tunnel:TunnelContractTest"),
-    "store": Port("platform_base.memory.store", "STORES", "where a person's data lives", "platform_base.contracts.store:StoreContractTest"),
+    "store": Port("platform_base.memory.stores", "STORES", "where a person's data lives", "platform_base.contracts.store:StoreContractTest"),
     "backup": Port("platform_base.memory.backup", "BACKUPS", "where the copies of an app's saves go",
                    "platform_base.contracts.backup:BackupContractTest"),
     "speech": Port("platform_base.speech", "HEARS", "how an app hears a person's voice: speech to text",
