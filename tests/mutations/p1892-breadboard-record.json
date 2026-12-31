@@ -44,8 +44,8 @@
  {
   "file": "scripts/spark/layout/surface_kind.py",
   "name": "P1892: the schema takes a thickness of 0 (test_show_layout: a real scene with 0 breaks SCENE_SCHEMA)",
-  "find": "\"exclusiveMinimum\": 0",
-  "replace": "\"exclusiveMinimum\": -1"
+  "find": "[\"number\", \"null\"], \"exclusiveMinimum\": 0",
+  "replace": "[\"number\", \"null\"], \"exclusiveMinimum\": -1"
  },
  {
   "file": "scripts/spark/breadboard/breadboard_scene.py",

@@ -58,6 +58,95 @@
           },
           "minItems": 4,
           "maxItems": 4
+        },
+        "relief": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "channel",
+            "holes",
+            "corner_radius_mm",
+            "words"
+          ],
+          "properties": {
+            "channel": {
+              "type": "object",
+              "required": [
+                "y",
+                "width_mm",
+                "mouth_mm",
+                "depth_mm"
+              ],
+              "properties": {
+                "y": {
+                  "type": "number"
+                },
+                "width_mm": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "mouth_mm": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "depth_mm": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              }
+            },
+            "holes": {
+              "type": "object",
+              "required": [
+                "at",
+                "mouth_mm",
+                "inside_mm",
+                "funnel_mm",
+                "depth_mm"
+              ],
+              "properties": {
+                "at": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "number"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                },
+                "mouth_mm": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "inside_mm": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                },
+                "funnel_mm": {
+                  "type": "number",
+                  "minimum": 0
+                },
+                "depth_mm": {
+                  "type": "number",
+                  "exclusiveMinimum": 0
+                }
+              }
+            },
+            "corner_radius_mm": {
+              "type": "number",
+              "minimum": 0
+            },
+            "words": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
         }
       }
     },

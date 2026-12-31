@@ -8,6 +8,7 @@ renderer (`planned_layout`), so the picture is the sheet's `breadboard.svg`.
 
 from spark.breadboard import drawing
 from spark.breadboard import part_bodies
+from spark.breadboard import part_captions
 from spark.breadboard import part_pictures
 from spark.breadboard import picture_makers
 from spark.breadboard import planned_layout
@@ -16,6 +17,7 @@ from spark.breadboard import wiring_steps
 from spark.breadboard.kept_edits import BreadboardJoinEditRules
 from spark.breadboard.pixels import round_px
 from spark.layout.json_scene import JsonScene, SceneLayout
+from spark.sourcing import breadboard_relief
 
 # --- MVP ---
 #: The id and the kind of the one surface a breadboard project has, until the layout record names others (L3).
@@ -74,6 +76,22 @@ class BreadboardJsonScene:
             join["allowed_holes"] = [BreadboardJoinEditRules.allowed_holes(end, layout.geometry.surface.holes, lambda hole: hole.name not in taken)
                                      for end in (jumper.one, jumper.other)]
 
+    @staticmethod
+    def _relief(marks):
+        """P2037 PR 7a-2: the board's relief for the 3D view, None for a record with none: the sizes of its channel, holes and corners
+        in mm, the channel's middle and every hole (taken or not) in px, and the words for what nobody verified (None when all is)."""
+        relief = marks.surface.record.relief
+        if relief is None:
+            return None
+        band = marks.gap_band()
+        words = [row["words"] for row in relief.not_verified]
+        return {"channel": {"y": round_px((band.top + band.bottom) / 2), "width_mm": relief.channel_width_mm, "mouth_mm": relief.channel_mouth_mm,
+                            "depth_mm": relief.channel_depth_mm},
+                "holes": {"at": [[round_px(hole.x), round_px(hole.y)] for hole in marks.surface.holes], "mouth_mm": relief.hole_mouth_mm,
+                          "inside_mm": relief.hole_inside_mm, "funnel_mm": relief.hole_funnel_mm, "depth_mm": relief.hole_depth_mm},
+                "corner_radius_mm": relief.corner_radius_mm,
+                "words": breadboard_relief.NOT_VERIFIED_WORDS % part_captions.listed(words) if words else None}
+
     def render(self, layout, steps, all_holes=False, svg=False):
         # `record`: the id of the record whose facts the surface is drawn from; on a breadboard spark chose it (data/breadboards.json,
         # P1892). A stopped plan has no geometry, so it says null.
@@ -104,6 +122,7 @@ class BreadboardJsonScene:
             data["view_box"] = list(self.picture.view_box(scene)) if scene else None
             box = scene.marks.box() if scene and record else None  # P1892: the body as drawn, [left, top, width, height] in px
             data["surface"]["outline"] = [round_px(box.left), round_px(box.top), round_px(box.right - box.left), round_px(box.bottom - box.top)] if box else None
+            data["surface"]["relief"] = self._relief(scene.marks) if box else None
             data["svg"] = self.picture.text(scene) if scene else None
             data["undrawn"] = scene.undrawn_words() if scene else None  # P1717: the line under the picture; the sentence is Python's
             data["body_notes"] = part_bodies.body_notes(data["parts"]) if scene else None  # P2037: the 3D caption's flat parts

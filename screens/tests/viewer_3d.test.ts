@@ -6,12 +6,14 @@ import { board3dOf, flatPartAt, type Lengths, PX_PER_MM, step3dAt } from "../src
 import { button, led, resistor } from "../src/part_shapes_3d";
 import { sceneOf } from "../src/scene";
 import { VEIL } from "../src/step_veil";
-import { buildBoard, buildParts, DIM_3D, hitPart, labelOf, light, outlined, trimPlate } from "../src/viewer_3d";
+import { buildBoard, buildParts, DIM_3D, hitPart, labelOf, layerOf, light, outlined, trimPlate } from "../src/viewer_3d";
 
 const scene = sceneOf(JSON.parse(readFileSync(join(import.meta.dir, "fixtures", "button-light-xiao.scene.json"), "utf8")));
 const board = board3dOf(scene)!;
 // The half board as it was before P1892: no record, so no thickness and no outline, and it lies flat.
 const flat = board3dOf({ ...scene, surface: { ...scene.surface, thickness_mm: null, outline: null } })!;
+// A record with a thickness and an outline and no relief (a project's own): the board is a plain slab.
+const plain = board3dOf({ ...scene, surface: { ...scene.surface, relief: null } })!;
 const meshes = (of = flat): Mesh[] => buildBoard(of, null).children as Mesh[];
 const colourOf = (mesh: Mesh): string => ((mesh.material as MeshStandardMaterial).color).getHexString();
 
@@ -29,7 +31,7 @@ describe("buildBoard", () => {
   });
 
   test("a board with a thickness and an outline stands on a slab of them, its top at y 0, the table 8.3 mm under it (P1892)", () => {
-    const [table, slab] = meshes(board);
+    const [table, slab] = meshes(plain);
     expect(slab.geometry).toBeInstanceOf(BoxGeometry);
     const { width, height, depth } = (slab.geometry as BoxGeometry).parameters;
     expect(width).toBeCloseTo(82.1, 1);
@@ -55,7 +57,7 @@ describe("buildBoard", () => {
   });
 
   test("the slab's top shows the plate cropped to the outline, and its top is the plate's material (P1892)", () => {
-    const [table, slab] = meshes(board);
+    const [table, slab] = meshes(plain);
     const materials = slab.material as MeshStandardMaterial[];
     expect(materials[2]).toBe(table.material as MeshStandardMaterial);
     expect(materials.filter((material) => material === table.material).length).toBe(1);
@@ -247,6 +249,123 @@ describe("light (P1948)", () => {
 
   test("viewer_3d.ts never listens to key events, so the arrows stay the walk's", () => {
     expect(readFileSync(join(import.meta.dir, "..", "src", "viewer_3d.ts"), "utf8")).not.toContain("listenToKeyEvents");
+  });
+});
+
+describe("the board's relief (P2037 PR 7a-2)", () => {
+  const relief = board.relief!;
+  // what is straight under a point of the board: the depth of the nearest face that looks up, and the mesh
+  const built = buildBoard(board, null);
+  built.updateMatrixWorld(true);
+  const under = (x: number, z: number) => {
+    const [, face, body] = built.children as Mesh[];
+    const hit = new Raycaster(new Vector3(x, 100, z), new Vector3(0, -1, 0)).intersectObjects([face, body])[0];
+    return { y: Math.round(hit.point.y * 1e6) / 1e6 + 0, face: hit.object === face };
+  };
+  const [hx, hz] = relief.holes.at[0];
+  const between = hx + 1.27; // half a pitch on: the plastic between two holes
+
+  test("the face is at y 0 between the holes, and each hole is open down to its floor", () => {
+    expect(under(between, hz)).toEqual({ y: 0, face: true });
+    for (const [x, z] of relief.holes.at) expect(under(x, z).y).toBeCloseTo(-relief.holes.depth, 5);
+  });
+  test("a hole is as wide as its mouth at the face, and its funnel ends at the inside's width", () => {
+    const { mouth, inside, funnel } = relief.holes;
+    expect(under(hx + mouth / 2 + 0.01, hz).y).toBe(0);
+    expect(under(hx + mouth / 2 - 0.01, hz).y).toBeLessThan(0);
+    expect(under(hx + inside / 2 + 0.001, hz).y).toBeCloseTo(-funnel, 1);
+    expect(under(hx + (mouth + inside) / 4, hz).y).toBeCloseTo(-funnel / 2, 5); // a flat slope
+  });
+  test("the channel runs the whole length between rows e and f: its floor at its depth, its edge at 45 degrees", () => {
+    const { z, width, mouth, depth } = relief.channel;
+    const [left, , wide] = board.outline!;
+    for (const x of [left + 0.1, left + wide / 2, left + wide - 0.1]) expect(under(x, z).y).toBeCloseTo(-depth, 5);
+    for (const side of [-1, 1]) {
+      expect(under(between, z + side * (mouth / 2 + 0.01)).y).toBe(0);
+      expect(under(between, z + side * (width / 2 + 0.2)).y).toBeCloseTo(0.2 - (mouth - width) / 2, 5);
+      expect(under(between, z + side * (width / 2 - 0.01)).y).toBeCloseTo(-depth, 5);
+    }
+    const rows = relief.holes.at.map((at) => at[1]).sort((a, b) => a - b);
+    expect(rows.filter((row) => Math.abs(row - z) < mouth / 2 + relief.holes.mouth / 2)).toEqual([]);
+  });
+  test("every face of the body looks out: from each side and from above no back is seen", () => {
+    const body = built.children[2] as Mesh;
+    const [left, top, wide, deep] = board.outline!;
+    const half = -board.thickness! / 2;
+    const seen = (from: Vector3, way: Vector3) => new Raycaster(from, way).intersectObject(body)[0]?.distance;
+    expect(seen(new Vector3(left - 10, half, top + 5), new Vector3(1, 0, 0))).toBeCloseTo(10, 4);
+    expect(seen(new Vector3(left + wide + 10, half, top + 5), new Vector3(-1, 0, 0))).toBeCloseTo(10, 4);
+    expect(seen(new Vector3(left + 5, half, top - 10), new Vector3(0, 0, 1))).toBeCloseTo(10, 4);
+    expect(seen(new Vector3(left + 5, half, top + deep + 10), new Vector3(0, 0, -1))).toBeCloseTo(10, 4);
+    expect(seen(new Vector3(left - 10, -1, relief.channel.z), new Vector3(1, 0, 0))).toBeUndefined(); // the channel is open at both ends
+    expect(seen(new Vector3(left - 10, half, relief.channel.z), new Vector3(1, 0, 0))).toBeCloseTo(10, 4); // the plastic under its floor
+  });
+  test("the corners are square at 0 and round at a radius", () => {
+    const [left, top] = board.outline!;
+    const corner = (radius: number) => {
+      const box = buildBoard({ ...board, relief: { ...relief, corner: radius } }, null);
+      box.updateMatrixWorld(true);
+      return new Raycaster(new Vector3(left + 0.2, 100, top + 0.2), new Vector3(0, -1, 0)).intersectObject(box.children[1]).length;
+    };
+    expect([corner(0), corner(2)]).toEqual([1, 0]);
+  });
+  test("the face shows the plate where the plate has it, with the plate's own material", () => {
+    const [table, face] = built.children as Mesh[];
+    expect(face.material).toBe(table.material);
+    const at = face.geometry.getAttribute("position"), uv = face.geometry.getAttribute("uv");
+    for (let i = 0; i < at.count; i += 97) {
+      expect(uv.getX(i)).toBeCloseTo(at.getX(i) / board.size[0], 5);
+      expect(uv.getY(i)).toBeCloseTo(1 - at.getZ(i) / board.size[1], 5);
+    }
+  });
+  test("a clear plane for the wires lies just over the face, the size of the plate, and is not drawn before its picture", () => {
+    const over = buildBoard(board, null).children[3] as Mesh;
+    const { width, height } = (over.geometry as PlaneGeometry).parameters;
+    expect([width, height]).toEqual(board.size);
+    expect(over.position.y).toBeGreaterThan(0);
+    expect(over.position.y).toBeLessThan(0.1);
+    expect((over.material as MeshStandardMaterial).visible).toBe(false);
+  });
+  test("a resistor's leg ends in the hole, at the funnel's foot, and at the face on a plain slab", () => {
+    const low = (of: typeof board) => new Box3().setFromObject(buildParts(of).children.find((child) => child.userData.part === "R1")!).min.y;
+    expect(low(board)).toBeCloseTo(-relief.holes.funnel, 1);
+    expect(low(plain)).toBeGreaterThan(-0.05); // the round lead's end is a hair off level
+  });
+});
+
+describe("layerOf (P2037 PR 7a-2)", () => {
+  const el = (tagName: string, attributes: Record<string, string> = {}) => {
+    const made = { tagName, name: attributes.class ?? tagName, gone: false, remove: () => void (made.gone = true), getAttribute: (n: string) => attributes[n] ?? null };
+    return made;
+  };
+  const picture = (...veil: ReturnType<typeof el>[]) => [
+    el("defs"), el("rect", { width: "348.699" }), el("rect", { width: "310.299", rx: "4.3" }), { ...el("rect", { width: "310.299" }), name: "band" }, el("path"), el("line"), el("text"),
+    el("text", { class: "note" }), el("g", { class: "part", "data-part": "board" }), el("text", { class: "caption", "data-part": "R1" }), el("circle", { "data-part": "R1" }), ...veil,
+  ];
+  const kept = (children: ReturnType<typeof el>[], layer: "board" | "under" | "raised") => {
+    for (const child of children) child.remove = () => void (child.gone = true);
+    layerOf({ children } as unknown as Element, layer, 310.299);
+    return children.filter((child) => !child.gone).map((child) => child.name);
+  };
+  const veil = () => [el("g", { class: "step-veil" }), el("g", { class: "wire" }), el("g", { class: "step-rings" })];
+
+  test("the board's layer is what is printed, with the veil and without the channel's painted band", () => {
+    expect(kept(picture(), "board")).toEqual(["defs", "rect", "rect", "path", "line", "text", "note"]);
+    expect(kept(picture(...veil()), "board")).toEqual(["defs", "rect", "rect", "path", "line", "text", "note", "step-veil"]);
+  });
+  test("the parts and the wires are the other two: under the veil, and what the step raised over it", () => {
+    expect(kept(picture(), "under")).toEqual(["defs", "part", "caption", "circle"]);
+    expect(kept(picture(...veil()), "under")).toEqual(["defs", "part", "caption", "circle"]);
+    expect(kept(picture(...veil()), "raised")).toEqual(["defs", "wire", "step-rings"]);
+    expect(kept(picture(), "raised")).toEqual(["defs"]);
+  });
+  test("the sheet paints exactly one such band, and it lies on the channel", () => {
+    const [left, , width] = scene.surface.outline!;
+    const bands = [...scene.svg!.matchAll(/<rect ([^>]*)\/>/g)].map((m) => m[1]).filter((attrs) => attrs.includes(` width="${width}"`) && !attrs.includes(" rx="));
+    expect(bands.length).toBe(1);
+    const number = (name: string) => Number(bands[0].match(new RegExp(`\\b${name}="([^"]+)"`))![1]);
+    expect(number("x")).toBe(left);
+    expect(number("y") + number("height") / 2).toBeCloseTo(scene.surface.relief!.channel.y, 3);
   });
 });
 

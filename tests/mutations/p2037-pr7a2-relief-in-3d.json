@@ -1,0 +1,80 @@
+[
+ {
+  "file": "scripts/spark/breadboard/breadboard_json_scene.py",
+  "name": "P2037 PR 7a-2: 1 the scene names only the free holes, or none (test_breadboard_kind: the relief holds every hole)",
+  "find": "for hole in marks.surface.holes]",
+  "replace": "for hole in marks.surface.holes[1:]]"
+ },
+ {
+  "file": "scripts/spark/breadboard/planned_layout.py",
+  "name": "P2037 PR 7a-2: 2 the surface's record loses its relief (test_breadboard_kind: the relief is the record's)",
+  "find": "._replace(relief=breadboard_relief.BreadboardRelief.of(record))",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/scene.ts",
+  "name": "P2037 PR 7a-2: 3 a wrong relief is read (scene.test.ts: a size that is missing, 0, negative or a text is refused)",
+  "find": " || !(surface.relief == null || okRelief(surface.relief))",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/switch_3d.ts",
+  "name": "P2037 PR 7a-2: 4 the caption keeps quiet on the sizes nobody verified (switch_3d.test.ts: a board drawn with its relief says the core's words)",
+  "find": "words.flatBoard : board.relief?.words",
+  "replace": "words.flatBoard : undefined"
+ },
+ {
+  "file": "screens/src/board_relief_3d.ts",
+  "name": "P2037 PR 7a-2: 5 the face has no holes (viewer_3d.test.ts: each hole is open down to its floor)",
+  "find": "    shape.holes.push(...",
+  "replace": "    [].push.call([], ..."
+ },
+ {
+  "file": "screens/src/board_relief_3d.ts",
+  "name": "P2037 PR 7a-2: 6 a hole is as wide as its inside at the face (viewer_3d.test.ts: a hole is as wide as its mouth)",
+  "find": "const half = holes.mouth / 2;",
+  "replace": "const half = holes.inside / 2;"
+ },
+ {
+  "file": "screens/src/board_relief_3d.ts",
+  "name": "P2037 PR 7a-2: 7 the channel's edge is no slope (viewer_3d.test.ts: its edge at 45 degrees)",
+  "find": "const slope = Math.min((channel.mouth - channel.width) / 2, channel.depth);",
+  "replace": "const slope = 0;"
+ },
+ {
+  "file": "screens/src/board_relief_3d.ts",
+  "name": "P2037 PR 7a-2: 8 the faces of the body look any way (viewer_3d.test.ts: every face of the body looks out)",
+  "find": ".dot(new Vector3(...toward)) > 0",
+  "replace": ".dot(new Vector3(...toward)) !== 0"
+ },
+ {
+  "file": "screens/src/board_relief_3d.ts",
+  "name": "P2037 PR 7a-2: 9 a round corner is square (viewer_3d.test.ts: the corners are square at 0 and round at a radius)",
+  "find": "r = relief.corner;",
+  "replace": "r = 0;"
+ },
+ {
+  "file": "screens/src/board_relief_3d.ts",
+  "name": "P2037 PR 7a-2: 10 the wires' plane shows before its picture is drawn, white over the board (viewer_3d.test.ts: a clear plane for the wires)",
+  "find": "  over.visible = false;",
+  "replace": "  over.visible = true;"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P2037 PR 7a-2: 11 the channel's painted band stays on the face (viewer_3d.test.ts: the board's layer is what is printed)",
+  "find": "if (band || own !== layer)",
+  "replace": "if (own !== layer)"
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P2037 PR 7a-2: 12 what the step raised is veiled too (viewer_3d.test.ts: the parts and the wires are the other two)",
+  "find": "veil >= 0 && i > veil ? \"raised\" : \"under\"",
+  "replace": "\"under\""
+ },
+ {
+  "file": "screens/src/viewer_3d.ts",
+  "name": "P2037 PR 7a-2: 13 a leg stops in the air over its hole (viewer_3d.test.ts: a resistor's leg ends in the hole)",
+  "find": "shapeOf(part, board.relief?.holes.funnel)",
+  "replace": "shapeOf(part)"
+ }
+]

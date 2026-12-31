@@ -43,7 +43,7 @@ export interface Switch3d {
 
 // The caption's words, the shell's (#caption3d's data-*): how to turn and zoom it, the parts whose family spark assumed (as the 2D sheet says),
 // and what lies flat for want of a size (P1891): the board with no thickness, the wires always. The parts that lie flat are named in the core's
-// own words, the scene's body_notes (P2037), which leave out the dev board. A sentence with no part is left out. Each part goes by the sheet's name for it.
+// own words, the scene's body_notes (P2037), which leave out the dev board, and so are the board's sizes that nobody verified (its relief's words). A sentence with no part is left out. Each part goes by the sheet's name for it.
 export interface CaptionWords {
   turn?: string;
   assumed?: string; // with {parts}
@@ -56,7 +56,7 @@ export function captionOf(board: Board3d, words: CaptionWords, wires: boolean): 
   const unloaded = board.parts.filter((part) => part.made && !part.look).map((part) => part.id); // the core gave a body, this screen has no look: its own notes would lie
   const flat = [...board.notes.map((note) => listed(note.words, named(note.parts.filter((id) => !unloaded.includes(id))))), listed(board.flatNote ?? undefined, named(unloaded))];
   const assumed = board.parts.filter((part) => part.look && part.assumed).map((part) => part.name);
-  return [words.turn, ...flat, listed(words.assumed, assumed), board.thickness === null || board.outline === null ? words.flatBoard : undefined, wires ? words.flatWires : undefined].filter(Boolean).join(" ");
+  return [words.turn, ...flat, listed(words.assumed, assumed), board.thickness === null || board.outline === null ? words.flatBoard : board.relief?.words, wires ? words.flatWires : undefined].filter(Boolean).join(" ");
 }
 
 const pressed = (b: Button): boolean => b.getAttribute("aria-pressed") === "true";

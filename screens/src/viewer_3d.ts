@@ -4,6 +4,7 @@
 // checked in Chrome, as viewer.ts's mount is.
 import { BoxGeometry, CanvasTexture, Color, Group, type Intersection, Mesh, MeshStandardMaterial, type Object3D, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, type Texture, Vector3 } from "three";
 import { type Board3d, board3dOf, flatPartAt, type Part3d, type Step3d } from "./board_3d";
+import { type Relief, reliefOf } from "./board_relief_3d";
 import { arrived, type ModelLoad } from "./model_3d";
 import { shapeOf } from "./part_shapes_3d";
 import type { Scene } from "./scene";
@@ -53,7 +54,8 @@ export interface Renderer3d {
 
 // The board's meshes: one flat plane, face up, that carries the plate (its own material, the plate set later with none). The group's corner is the scene's view_box corner.
 // P1892: a board with a thickness and an outline (its record's) stands on a slab of them, its top at y 0 under the parts; the plane is then the table, the thickness
-// below, with the margin and what lies off the board. One material and one texture serve both, so step() sets the plate once.
+// below, with the margin and what lies off the board. One material and one texture serve both, so step() sets the plate once. P2037 PR 7a-2: with a relief too, the body with its holes and its
+// channel (board_relief_3d.ts) stands in the slab's place, and `userData.relief` is its answer, whose two materials step() sets.
 export function buildBoard(board: Board3d, plate: Texture | null): Group {
   const group = new Group();
   const [w, d] = board.size;
@@ -66,7 +68,9 @@ export function buildBoard(board: Board3d, plate: Texture | null): Group {
   group.add(table);
   if (board.thickness !== null && board.outline !== null) {
     table.position.y = -board.thickness;
-    group.add(slabOf(board.outline, board.thickness, [w, d], top));
+    const relief = reliefOf(board, top, SIDES);
+    group.userData.relief = relief;
+    group.add(...(relief?.meshes ?? [slabOf(board.outline, board.thickness, [w, d], top)]));
   }
   return group;
 }
@@ -91,7 +95,7 @@ function slabOf([ox, oz, ow, od]: [number, number, number, number], thickness: n
 export function buildParts(board: Board3d): Group {
   const group = new Group();
   for (const part of board.parts) {
-    const shape = shapeOf(part);
+    const shape = shapeOf(part, board.relief?.holes.funnel);
     if (!shape) continue;
     shape.userData.part = part.id;
     group.add(shape);
@@ -149,20 +153,54 @@ export function trimPlate(clone: Element, w: number, h: number, shaped: string[]
   clone.removeAttribute("style");
   return clone;
 }
-export async function plateOf(picture: Element, viewBox: number[], doc: Document = document, shaped: string[] = []): Promise<Texture> {
-  const [, , w, h] = viewBox;
-  const clone = trimPlate(picture.cloneNode(true) as Element, w, h, shaped);
+async function imageOf(clone: Element): Promise<HTMLImageElement> {
   const image = new Image();
   image.setAttribute("src", "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(clone))); // the CSP's img-src data: admits it
   await image.decode();
+  return image;
+}
+// The canvas's texture, the pictures one over the other. `veiled`: the first is tinted as the veil tints what is under it, and what is clear stays clear.
+function textureOf(images: HTMLImageElement[], [, , w, h]: number[], doc: Document, veiled = false): Texture {
   const scale = Math.min(TEXTURE_SCALE, MAX_TEXTURE_PX / Math.max(w, h)); // shortcut: one decode on each step, the newest wins; upgrade if a slow device shows a lag
   const canvas = doc.createElement("canvas");
   canvas.width = Math.round(w * scale);
   canvas.height = Math.round(h * scale);
-  canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const pen = canvas.getContext("2d");
+  images.forEach((image, i) => {
+    pen?.drawImage(image, 0, 0, canvas.width, canvas.height);
+    if (!pen || !veiled || i > 0) return;
+    Object.assign(pen, { globalCompositeOperation: "source-atop", globalAlpha: DIM_3D, fillStyle: VEIL });
+    pen.fillRect(0, 0, canvas.width, canvas.height);
+    Object.assign(pen, { globalCompositeOperation: "source-over", globalAlpha: 1 });
+  });
   const texture = new CanvasTexture(canvas);
   texture.colorSpace = SRGBColorSpace;
   return texture;
+}
+
+export async function plateOf(picture: Element, viewBox: number[], doc: Document = document, shaped: string[] = []): Promise<Texture> {
+  return textureOf([await imageOf(trimPlate(picture.cloneNode(true) as Element, viewBox[2], viewBox[3], shaped))], viewBox, doc);
+}
+
+// P2037 PR 7a-2: the plate of a board with a relief is two pictures, so that a wire lies over the holes and the channel and what is printed lies on the face. `layerOf` keeps one layer of a
+// trimmed plate: "board" is what is printed on the board and the table (a mark of the root with no part; the notes) and the step's veil, without the channel's painted band (the box with
+// no round corner that is as wide as the body, `width` in px); "under" and "raised" are what lies on the board, under the veil and over it.
+export function layerOf(clone: Element, layer: "board" | "under" | "raised", width: number): Element {
+  const children = [...clone.children];
+  const veil = children.findIndex((child) => child.getAttribute("class") === "step-veil");
+  children.forEach((child, i) => {
+    if (child.tagName === "defs") return;
+    const printed = i === veil || (child.tagName !== "g" && child.getAttribute("data-part") === null && [null, "note"].includes(child.getAttribute("class")));
+    const band = child.tagName === "rect" && child.getAttribute("rx") === null && Number(child.getAttribute("width")) === width;
+    const own = printed ? "board" : veil >= 0 && i > veil ? "raised" : "under";
+    if (band || own !== layer) child.remove();
+  });
+  return clone;
+}
+async function layersOf(picture: Element, viewBox: number[], doc: Document, shaped: string[], width: number, veiled: boolean): Promise<Texture[]> {
+  const image = (layer: "board" | "under" | "raised") => imageOf(layerOf(trimPlate(picture.cloneNode(true) as Element, viewBox[2], viewBox[3], shaped), layer, width));
+  const [board, under, raised] = await Promise.all([image("board"), image("under"), image("raised")]);
+  return [textureOf([board], viewBox, doc), textureOf([under, raised], viewBox, doc, veiled)];
 }
 
 // The stage in the page: one ThreeStage for the page's life (a redraw makes no new context), drawn on each turn of the controls only.
@@ -174,6 +212,7 @@ export class ThreeBoardRenderer implements Renderer3d {
   private board3d: Board3d | null = null; // what the board was built from: partAt's flat parts
   private size: [number, number] | null = null; // the board's size in mm: a show of the same size keeps the camera
   private box: number[] = [0, 0, 1, 1]; // the scene's view_box: the plate's size
+  private bodyWidth = 0; // the board's body in px, which finds the channel's painted band
   private shaped: string[] = []; // the parts drawn as shapes or as a model, which the plate leaves out
   private lastView: View3d | null = null; // the step that a late model redraws
   private shown = 0; // the number of the newest show, step or clear: an older plate that ends after it is dropped
@@ -198,6 +237,7 @@ export class ThreeBoardRenderer implements Renderer3d {
     const look = same ? [camera.position.clone(), controls.target.clone()] : null;
     this.lastView = null;
     this.box = scene.view_box ?? this.box;
+    this.bodyWidth = scene.surface.outline?.[2] ?? 0;
     this.shaped = board.parts.filter((part) => part.look && part.look.kind !== "stored").map((part) => part.id);
     this.board3d = { ...board, parts: board.parts.map((part) => (part.look?.kind === "stored" ? { ...part, look: null } : part)) }; // a model not here yet is a flat part to pick
     const built = (this.board = buildBoard(board, null));
@@ -239,14 +279,20 @@ export class ThreeBoardRenderer implements Renderer3d {
     const board = this.board;
     if (!board) return;
     const mine = ++this.shown;
-    const plate = await plateOf(view.picture, this.box, this.holder.ownerDocument, this.shaped);
-    if (mine !== this.shown) return plate.dispose();
-    plate.anisotropy = 16; // the plate's text stays sharp at a low look; three lowers it to what the device can
-    const top = board.userData.top as MeshStandardMaterial;
-    top.map?.dispose();
-    top.map = plate;
-    top.color.set(0xffffff);
-    top.needsUpdate = true;
+    const { top, relief } = board.userData as { top: MeshStandardMaterial; relief?: Relief | null };
+    const veiled = view.step.spotlight !== null && view.dim !== false;
+    const doc = this.holder.ownerDocument;
+    const plates = relief ? await layersOf(view.picture, this.box, doc, this.shaped, this.bodyWidth, veiled) : [await plateOf(view.picture, this.box, doc, this.shaped)];
+    if (mine !== this.shown) return plates.forEach((plate) => plate.dispose());
+    [top, ...(relief ? [relief.over] : [])].forEach((material, i) => {
+      plates[i].anisotropy = 16; // the plate's text stays sharp at a low look; three lowers it to what the device can
+      material.map?.dispose();
+      material.map = plates[i];
+      material.color.set(0xffffff);
+      material.visible = true;
+      material.needsUpdate = true;
+    });
+    relief?.body.color.copy(relief.body.userData.base).lerp(VEIL_COLOUR, veiled ? DIM_3D : 0); // the holes and the channel dim with the face
     light(board, view.step, view.dim);
     this.canvas.setAttribute("aria-label", labelOf(this.label, view.line));
     this.stage.outline(outlined(board, view.step).flatMap((object) => (object.userData.part as string | undefined) ?? [])); // P1949: the step's own parts; this draws

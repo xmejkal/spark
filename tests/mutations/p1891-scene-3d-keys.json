@@ -32,7 +32,7 @@
  {
   "file": "screens/src/switch_3d.ts",
   "name": "P1891: the caption hides that the board lies flat (switch_3d.test.ts: the board sentence)",
-  "find": "board.thickness === null || board.outline === null ? words.flatBoard : undefined",
+  "find": "board.thickness === null || board.outline === null ? words.flatBoard : board.relief?.words",
   "replace": "false ? words.flatBoard : undefined"
  },
  {

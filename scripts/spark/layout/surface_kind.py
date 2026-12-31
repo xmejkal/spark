@@ -171,6 +171,13 @@ _BODY = {"type": "object", "required": ["made_by", "declines"], "properties": { 
     "seat": {"type": "object", "required": ["turn_deg", "lift_mm"], "properties": {"turn_deg": {"type": "number"}, "lift_mm": {"type": "number"}}},
     "not_verified": {"type": "array", "items": {"type": "object", "required": ["name", "words", "value", "origin"], "properties": {
         "name": _STRING, "words": _STRING, "origin": _STRING}}}}}
+_MM, _MM_OR_0 = {"type": "number", "exclusiveMinimum": 0}, {"type": "number", "minimum": 0}
+_RELIEF = {"type": ["object", "null"], "required": ["channel", "holes", "corner_radius_mm", "words"], "properties": {  # P2037 PR 7a-2: the 3D board's channel, holes and corners
+    "channel": {"type": "object", "required": ["y", "width_mm", "mouth_mm", "depth_mm"], "properties": {
+        "y": {"type": "number"}, "width_mm": _MM, "mouth_mm": _MM, "depth_mm": _MM}},
+    "holes": {"type": "object", "required": ["at", "mouth_mm", "inside_mm", "funnel_mm", "depth_mm"], "properties": {
+        "at": {"type": "array", "items": dict(_NUMBERS, minItems=2, maxItems=2)}, "mouth_mm": _MM, "inside_mm": _MM, "funnel_mm": _MM_OR_0, "depth_mm": _MM}},
+    "corner_radius_mm": _MM_OR_0, "words": {"type": ["string", "null"]}}}
 _PART = {"type": "object", "required": ["id", "step", "turn", "pins"], "properties": {
     "id": _STRING, "step": {"type": ["integer", "null"]}, "turn": {"type": "integer"},
     "words": _STRING, "moves_with": _STRING, "family": _FAMILY, "body": _BODY, "picture": _PICTURE, "links": {"type": "array", "items": _LINK}, "label": _LABEL, "pins": {"type": "array", "items": {"type": "object", "required": ["pin", "hole", "step"],
@@ -197,7 +204,7 @@ _JOIN_EDIT = {"type": "object", "required": ["ends", "holes", "kept"], "properti
 
 #: The one list of the scene's keys, schema 1, as a JSON Schema: `data` of show-layout, and its `data_keys` in this
 #: order (docs/guide/agents/layout.md says what each holds). `view_box`, `svg` and `undrawn` (P1717) come only with `--svg`, `fingerprint` only on an answer with no findings. `edits` came
-#: with the layout record (P1237 L3), `join_edits` with its join edits (L4), and a join's optional `tight` with P1523, a breadboard join's optional `allowed_holes` with P1746, a part's optional `words` with P1483, a part's optional `picture` with P1450 L4 (only with `--svg`), a step's optional `spotlight` with P1549, a breadboard step's optional `holes` with P1267 (its `words` end with them), a part's optional `moves_with` with P1646, a part's optional `links` with P1540, a part's optional `label` with P1537 (a perfboard's, only with `--svg`), a surface's optional `thickness_mm` with P1891, a surface's optional `outline` with P1892 (only with `--svg`), a part's optional `family` with P1889 (`assumed` only for a family spark chose), a family's optional `sizes` and `conventions` with P1893, a part's optional `body` (a breadboard's), a family's optional `bands`, and `body_notes` and `flat_note` (only with `--svg`) with P2037 (a body's optional `model`, `seat` and `not_verified` with its PR 2), `fingerprint` and `history` with P1579, `before_power` with P888 and `finished_words` with P1854 (both show-layout only), so the schema stays 1.
+#: with the layout record (P1237 L3), `join_edits` with its join edits (L4), and a join's optional `tight` with P1523, a breadboard join's optional `allowed_holes` with P1746, a part's optional `words` with P1483, a part's optional `picture` with P1450 L4 (only with `--svg`), a step's optional `spotlight` with P1549, a breadboard step's optional `holes` with P1267 (its `words` end with them), a part's optional `moves_with` with P1646, a part's optional `links` with P1540, a part's optional `label` with P1537 (a perfboard's, only with `--svg`), a surface's optional `thickness_mm` with P1891, a surface's optional `outline` with P1892 and `relief` with P2037 (only with `--svg`), a part's optional `family` with P1889 (`assumed` only for a family spark chose), a family's optional `sizes` and `conventions` with P1893, a part's optional `body` (a breadboard's), a family's optional `bands`, and `body_notes` and `flat_note` (only with `--svg`) with P2037 (a body's optional `model`, `seat` and `not_verified` with its PR 2), `fingerprint` and `history` with P1579, `before_power` with P888 and `finished_words` with P1854 (both show-layout only), so the schema stays 1.
 SCENE_SCHEMA = {
     "type": "object",
     "required": ["schema", "surface", "surfaces", "holes", "parts", "joins", "steps", "edits", "join_edits"],
@@ -207,7 +214,8 @@ SCENE_SCHEMA = {
                     "properties": {"id": _STRING, "kind": _STRING, "record": {"type": ["string", "null"]},
                                    "title": {"type": ["string", "null"]},  # optional: the board's name for a person (P1545)
                                    "thickness_mm": {"type": ["number", "null"], "exclusiveMinimum": 0},  # optional: the board's thickness in mm, null with no record (P1891)
-                                   "outline": dict(_NUMBERS, type=["array", "null"], minItems=4, maxItems=4)}},  # optional, only with --svg: the body in px (P1892)
+                                   "outline": dict(_NUMBERS, type=["array", "null"], minItems=4, maxItems=4),  # optional, only with --svg: the body in px (P1892)
+                                   "relief": _RELIEF}},  # optional, only with --svg: null for a record with no relief facts (P2037)
         "surfaces": {"type": "array", "items": _STRING},
         "holes": {"type": ["array", "null"], "items": _HOLE},
         "parts": {"type": ["array", "null"], "items": _PART},

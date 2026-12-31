@@ -22,6 +22,8 @@ RELIEF_FACTS = {"channel_width_mm": "channel width", "channel_depth_mm": "channe
 MAY_BE_0 = ("corner_radius_mm", "hole_funnel_mm")
 #: The holes' pitch in mm. The record holds none, so it is the standard 2.54 here, which note 3 of the half board's drawing prints too; a hole mouth must be narrower, or the wells overlap.
 HOLE_PITCH_MM = 2.54
+#: How far apart the middles of rows e and f are, across the channel: three pitches, as on every breadboard that a 0.3 inch chip spans (the half board's drawing prints 7.6).
+ROWS_APART_MM = 3 * HOLE_PITCH_MM
 
 
 def _size(value):
@@ -33,7 +35,7 @@ def relief_problems(part, validation):
     """
     The record's relief rule (P2037 PR 7a-1), for `kind: breadboard` only. A record with none of the relief facts has no relief
     and passes. One with some names the rest; one with all refuses a size that is no number above 0 (0 for the corner and the
-    funnel), a depth that is not less than the thickness, a channel mouth that is not less than the body's height, a mouth narrower
+    funnel), a depth that is not less than the thickness, a channel mouth that cuts into the holes beside it, a mouth narrower
     than the channel, a hole's inside wider than its mouth, a mouth not narrower than the pitch, a funnel deeper than the hole, and a corner over half the shorter side.
     """
     facts = part.get("facts") if isinstance(part.get("facts"), dict) else {}
@@ -54,12 +56,12 @@ def relief_problems(part, validation):
     for name in ("channel_depth_mm", "hole_depth_mm"):
         if not size[name] < thickness:
             problems.append("facts.%s (%s) is not less than the thickness (%s)" % (name, size[name], thickness))
-    if not size["channel_mouth_mm"] < body["height"]:
-        problems.append("facts.channel_mouth_mm (%s) is not less than the body's height (%s)" % (size["channel_mouth_mm"], body["height"]))
     if size["channel_mouth_mm"] < size["channel_width_mm"]:
         problems.append("facts.channel_mouth_mm (%s) is narrower than channel_width_mm (%s)" % (size["channel_mouth_mm"], size["channel_width_mm"]))
     if not size["hole_mouth_mm"] < HOLE_PITCH_MM:
         problems.append("facts.hole_mouth_mm (%s) is not narrower than the holes' pitch (%s)" % (size["hole_mouth_mm"], HOLE_PITCH_MM))
+    elif not size["channel_mouth_mm"] < ROWS_APART_MM - size["hole_mouth_mm"]:
+        problems.append("facts.channel_mouth_mm (%s) cuts into the holes beside it, whose rows are %s apart" % (size["channel_mouth_mm"], ROWS_APART_MM))
     if size["hole_inside_mm"] > size["hole_mouth_mm"]:
         problems.append("facts.hole_inside_mm (%s) is wider than hole_mouth_mm (%s)" % (size["hole_inside_mm"], size["hole_mouth_mm"]))
     if not 0 <= size["hole_funnel_mm"] <= size["hole_depth_mm"]:
@@ -83,6 +85,10 @@ def not_verified_of(record, names):
                 item["cites"] = record["facts"][name]["cites"]
             rows.append(item)
     return rows
+
+
+#: The words under the 3D board for the sizes that nobody verified: `%s` is their list.
+NOT_VERIFIED_WORDS = "Breadboard: %s not verified."
 
 
 class BreadboardRelief(collections.namedtuple("BreadboardRelief", "channel_width_mm channel_depth_mm channel_mouth_mm hole_mouth_mm "

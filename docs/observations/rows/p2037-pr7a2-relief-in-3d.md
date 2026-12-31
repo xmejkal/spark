@@ -1,0 +1,13 @@
+# P2037 PR 7a-2: the channel and the holes in 3D: rows
+
+Card: [P2037 #2894](https://github.com/xmejkal/spark/issues/2894). The sizes and their rule are PR 7a-1 (`p2037-pr7a1-relief-record.md`).
+
+| # | claim | source | status | evidence / where it went |
+| --- | --- | --- | --- | --- |
+| 1 | a channel mouth of 6 mm passes the rule and would cut into the rows beside it | row 24 of PR 7a-1 | acted | the mouth is held under the rows' distance (7.62 mm) less a hole's mouth: 5.52 mm on the half board. It takes the place of "less than the body's height", which it holds on every breadboard. Row 8 of the 7a-1 table follows |
+| 2 | the painted channel band of the sheet is 6.35 mm high and the real mouth 3.2 | the build | acted | the 3D face leaves the band out (`layerOf`), or its grey would stand on the plastic beside the channel. The 2D sheet is as before |
+| 3 | a wire painted on the plate would be cut by every hole and by the channel | the card: a painted wire bridges the groove at the face's height | acted | the plate is two pictures: the printed board on the face, and the wires and the flat parts on a clear plane 0.02 mm over it |
+| 4 | the drawing gives the channel's edge no angle | the build | acted | 45 degrees, as section view A-A shows it (0.51 by 0.51 mm); a look, said so in the file |
+| 5 | a resistor's leg stops in the air over an open hole | the look at the sample | acted | on a board with a relief it ends at the funnel's foot; no datasheet gives a leg's length in the hole, so nothing more is drawn |
+| 6 | the rail lines of the sheet touch the mouths of the rail holes (3.84 px from their middle, the mouth's half is 3.97), so in 3D a line is thinner beside a hole | the look at the sample | raised | the line's place is a drawing convention of the 2D sheet, which this PR does not change |
+| 7 | one-pixel hairlines under some well corners in the container's software renderer | the look at the sample | raised | they stay with the shadows and the wires' plane off, and the face's triangles cover its area exactly (1,632, none thin, none over a hole). Not checked on a real graphics chip |

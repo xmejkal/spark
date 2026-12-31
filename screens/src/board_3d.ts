@@ -1,7 +1,7 @@
 // The numbers of the 3D view (P1889): a breadboard scene in mm, with no DOM and no three. Python keeps every position; this only turns
 // the scene's px into mm. Nothing that a check, a case or a record reads comes from here.
 import { joinsAt, partsAt, veilAt } from "./player";
-import { type BodyNote, type Family, type Part, type Scene, SceneError, type Seat } from "./scene";
+import { type BodyNote, type Family, type Part, type Scene, SceneError, type Seat, type SurfaceRelief } from "./scene";
 
 // The scene's unit, 96 px to the inch (scripts/spark/layout/surface_record.py PX_PER_MM; tests/test_screens_contract.py keeps them equal).
 export const PX_PER_MM = 96 / 25.4;
@@ -22,12 +22,20 @@ export interface Part3d {
   assumed: boolean; // spark chose its family (the circuit's resistor), as the 2D sheet says
   made: boolean; // a maker gave it a body (the core's `body.made_by`): with no look here, its model is not shown and `flatNote` names it (P2037 PR 2b-1)
 }
+// The scene's `surface.relief` in mm from the plate's corner: the channel's middle at `z`, the middle of every hole, and the sizes as the record gives them.
+export interface Relief3d {
+  channel: { z: number; width: number; mouth: number; depth: number };
+  holes: { at: [number, number][]; mouth: number; inside: number; funnel: number; depth: number };
+  corner: number;
+  words: string | null; // the core's words for the sizes that nobody verified
+}
 export interface Board3d {
   size: [number, number]; // mm: the scene's view_box, with the picture's white margin
   origin: [number, number]; // px, the view_box's corner
   thickness: number | null; // mm, the scene's surface.thickness_mm. Null: no record holds it, so the board lies flat
   outline: [number, number, number, number] | null; // mm from the plate's corner: the body [left, top, width, height] (P1892), null with no record
   parts: Part3d[];
+  relief: Relief3d | null; // the body's channel, holes and corners (P2037 PR 7a-2), null for a record with none
   notes: BodyNote[]; // P2037: the core's words for the parts that lie flat, each with `{parts}` (the scene's body_notes)
   flatNote: string | null; // P2037: the core's words, with `{parts}`, for a part that has a body whose model this screen does not show (the scene's flat_note)
 }
@@ -77,6 +85,13 @@ const captionsOf = (svg: string): Map<string, string> =>
 const outlineMm = ([ox, oy, ow, oh]: [number, number, number, number], x: number, y: number): [number, number, number, number] =>
   [(ox - x) / PX_PER_MM, (oy - y) / PX_PER_MM, ow / PX_PER_MM, oh / PX_PER_MM];
 
+const reliefMm = ({ channel, holes, corner_radius_mm, words }: SurfaceRelief, x: number, y: number): Relief3d => ({
+  channel: { z: (channel.y - y) / PX_PER_MM, width: channel.width_mm, mouth: channel.mouth_mm, depth: channel.depth_mm },
+  holes: { at: holes.at.map(([hx, hy]) => [(hx - x) / PX_PER_MM, (hy - y) / PX_PER_MM]), mouth: holes.mouth_mm, inside: holes.inside_mm, funnel: holes.funnel_mm, depth: holes.depth_mm },
+  corner: corner_radius_mm,
+  words,
+});
+
 // The board that the 3D view draws, or null for a scene that it does not draw: not a breadboard, or no view_box, holes or picture.
 export function board3dOf(scene: Scene): Board3d | null {
   if (scene.surface.kind !== "breadboard" || !scene.view_box || !scene.holes || !scene.svg) return null;
@@ -96,8 +111,8 @@ export function board3dOf(scene: Scene): Board3d | null {
     assumed: part.family?.assumed === true,
     made: !!part.body?.made_by,
   }));
-  const body = scene.surface.outline;
-  return { size: [w / PX_PER_MM, h / PX_PER_MM], origin: [x, y], thickness: scene.surface.thickness_mm, parts, outline: body && outlineMm(body, x, y), notes: scene.body_notes ?? [], flatNote: scene.flat_note };
+  const { outline: body, relief } = scene.surface;
+  return { size: [w / PX_PER_MM, h / PX_PER_MM], origin: [x, y], thickness: scene.surface.thickness_mm, parts, outline: body && outlineMm(body, x, y), relief: relief && reliefMm(relief, x, y), notes: scene.body_notes ?? [], flatNote: scene.flat_note };
 }
 
 // Half a hole pitch: how far from its pins' box a point still hits a flat part. A reach for a pointer, not a size.
