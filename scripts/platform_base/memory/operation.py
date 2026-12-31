@@ -3,6 +3,7 @@ import json
 import os
 
 from platform_base.core import outcomes
+from platform_base.core.language import t
 from platform_base.core.operation import Operation
 from platform_base.core.project_lock import WAIT
 from platform_base.core.result import Raised
@@ -68,8 +69,8 @@ class StoreOperation(Operation):
             return None
         from platform_base.memory.store_save import last_good_save  # it imports this file
         good = last_good_save(self.store) if hasattr(self.store, "home") else None
-        save = "The last good save is from %s." % good.astimezone().strftime("%Y-%m-%d %H:%M %Z") if good else "No good save is known."
-        return Raised.of(outcomes.COULD_NOT_RUN, None, RECORD_FILE_BROKEN, "A file of your data is damaged: %s. %s" % (", ".join(damaged[:3]), save),
+        save = t("The last good save is from %s.") % good.astimezone().strftime("%Y-%m-%d %H:%M %Z") if good else t("No good save is known.")
+        return Raised.of(outcomes.COULD_NOT_RUN, None, RECORD_FILE_BROKEN, t("A file of your data is damaged: %s. %s") % (", ".join(damaged[:3]), save),
                           "mend it by hand, or put all the data back to a save from before the damage with `store go-back`, on the computer that holds it" if good
                           else "mend it by hand, on the computer that holds it")
 

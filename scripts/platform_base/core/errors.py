@@ -7,6 +7,7 @@ from pathlib import Path
 
 from platform_base.core import outcomes
 from platform_base.core.codes import PERMISSION_DENIED, fix_of
+from platform_base.core.language import t
 from platform_base.core.text_guards import ValueMessageError, printable
 
 
@@ -26,12 +27,12 @@ class SparkError(CodedMessageError):
     `codes.fix_of`, P853) and its `status` (`outcomes.COULD_NOT_RUN` unless `outcomes.PROBLEMS` is given). A
     ValueMessageError: the template is a constant and the values follow it, each put on one line. `run_operation` turns
     it into one Finding of that severity, so an envelope carries it as any item. A TypeError when a plain-str code comes
-    with no fix.
+    with no fix. The template and the fix are translated here, so no raise asks for it.
     """
 
     def __init__(self, template, *values, code, fix=None, status=outcomes.COULD_NOT_RUN):
-        super().__init__(template, *values, code=code)
-        self.fix, self.status = fix_of(code, fix), status
+        super().__init__(t(template), *values, code=code)
+        self.fix, self.status = t(fix_of(code, fix)), status
 
 
 def denied_path(filename, access=os.access):

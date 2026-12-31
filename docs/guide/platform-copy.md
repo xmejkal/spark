@@ -10,9 +10,11 @@ are copies too. The manifest holds the platform commit and each file's sha256. S
 in every story run. Change it in platform-base, then run `python3 tools/platform_copy.py --commit <new commit>`
 (`--source` names the platform-base checkout, by default the folder beside this one). The manifest's `held` names a file that stays at an
 older commit of its own, each for a reason: `memory/__init__.py`, because
-its newer version brings the store's save, which no spark command offers yet ([P2213](https://github.com/xmejkal/spark/issues/3164)), and
-`operation_help_table.py`, because its newer version writes the whole `--help` into the pages, with paths of the machine that wrote them.
-A file of a platform module that is not marked public needs the PO's yes before it is copied here: `changes.ts` and `plain_words.ts` have it (2026-12-27). A copy in `screens/src` also
+its newer version brings the store's save, which no spark command offers yet ([P2213](https://github.com/xmejkal/spark/issues/3164)),
+`operation_help_table.py`, because its newer version writes the whole `--help` into the pages, with paths of the machine that wrote them, and
+nine files of `screens/src`, because their newer versions import platform files that spark does not hold: `language.ts`, which brings the Czech words of
+every platform module, and `newest.ts`, `wishes.ts`, `talk.ts` and `drag3d.ts`, which are not public.
+A file of a platform module that is not marked public needs the PO's yes before it is copied here: `changes.ts` and `plain_words.ts` have it (2026-12-27), and so does `pick3d.ts` (2026-12-31). A copy in `screens/src` also
 means a rebuild of the viewer ([screens](../../screens/README.md#the-apps-bundle)). A copy is tested in platform-base. Spark's tests hold only what spark
 adds through it, such as `tests/test_feedback.py` for the feedback verbs.
 

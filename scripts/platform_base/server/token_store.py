@@ -10,6 +10,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from platform_base.core.app_home import data_home_of
 from platform_base.core.part_name import write_file
 from platform_base.server.authenticator import MIN_TOKEN_LENGTH
 
@@ -139,6 +140,35 @@ class KeychainToken:
 
     def delete(self):
         self._run("delete-generic-password -s %s -a %s" % (self.service, self.account))
+
+
+class FileToken:
+    """Strategy: the token in a file that the person alone can read, on a computer with no Keychain, such as a Raspberry Pi."""
+
+    def __init__(self, path):
+        self.path = Path(path)
+
+    def read(self):
+        try:
+            found = self.path.read_text(encoding="utf-8").strip()
+        except (OSError, ValueError):
+            return None
+        return found if is_token(found) else None
+
+    def write(self, token):
+        with contextlib.suppress(OSError, ValueError):  # as the Keychain: who reads it after this sees that nothing was kept
+            write_private(self.path, token + "\n")
+
+    def delete(self):
+        with contextlib.suppress(FileNotFoundError):  # any other fault is said: a token that stays still opens the page
+            self.path.unlink()
+
+
+def web_keeper(names, system=None):
+    """Where `--keep-token` keeps the token of the page: the Keychain on a Mac, else the file `web-token` beside the app's store."""
+    if (sys.platform if system is None else system) == "darwin":
+        return KeychainToken(names.service, account=WEB_ACCOUNT)
+    return FileToken(data_home_of(names.service) / "web-token")
 
 
 class TokenStore:
