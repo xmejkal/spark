@@ -10,7 +10,7 @@ import { doc, El } from "./fake_dom";
 
 const fixture = (name: string): any => JSON.parse(readFileSync(join(import.meta.dir, "fixtures", name), "utf8"));
 const STALE = { subject: "breadboard.md", code: "sheet_stale", sentence: "The wiring sheet is out of date. Build the board again.", sentence_on_page: "PAGE" };
-const BUILD = { op: "build-board", argv: ["/home/p/lamp/requirements.json", "--keep", "/home/p/lamp"], why: "Build the board" };
+const BUILD = { op: "build-board", argv: ["/p/lamp/requirements.json", "--keep", "/p/lamp"], why: "Build the board" };
 const SHOW = fixture("button-light-xiao.scene.json");
 const STALE_SHOW = { ...SHOW, notes: [STALE], next: [BUILD] };
 const REFUSED = { envelope: 1, op: "show-layout", status: "could-not-run", data: null, problems: [], unchecked: [{ code: "built_from_other_requirements", sentence: "The build is old.", fix: "build again" }], next: [BUILD] };
@@ -26,21 +26,21 @@ function box(send?: (text: string) => Promise<boolean>) {
 
 test("the notes stand as the web page words them, with the button only when the answer offers the build", () => {
   const { notes, shown } = box(async () => true);
-  notes.show(STALE_SHOW, () => "/home/p/lamp");
+  notes.show(STALE_SHOW, () => "/p/lamp");
   expect(shown()).toEqual({ box: true, lines: ["breadboard.md: The wiring sheet is out of date. Build the board again."], ask: true, told: "" });
-  notes.show({ ...SHOW, notes: [STALE], next: [{ op: "show-layout" }] }, () => "/home/p/lamp");
+  notes.show({ ...SHOW, notes: [STALE], next: [{ op: "show-layout" }] }, () => "/p/lamp");
   expect([shown().box, shown().ask]).toEqual([true, false]);
-  notes.show(REFUSED, () => "/home/p/lamp"); // no note: the refusal's words stand where the step's go, and the button under them
+  notes.show(REFUSED, () => "/p/lamp"); // no note: the refusal's words stand where the step's go, and the button under them
   expect([shown().box, shown().lines, shown().ask]).toEqual([true, [], true]);
-  notes.show(SHOW, () => "/home/p/lamp");
+  notes.show(SHOW, () => "/p/lamp");
   expect([shown().box, shown().lines, shown().ask]).toEqual([false, [], false]);
 });
 
 test("a host that takes no message shows the notes and no button", () => {
   const { notes, shown } = box(undefined);
-  notes.show(STALE_SHOW, () => "/home/p/lamp");
+  notes.show(STALE_SHOW, () => "/p/lamp");
   expect([shown().box, shown().lines.length, shown().ask]).toEqual([true, 1, false]);
-  notes.show(REFUSED, () => "/home/p/lamp");
+  notes.show(REFUSED, () => "/p/lamp");
   expect(shown().box).toBe(false); // nothing to show: no empty box
 });
 
@@ -48,7 +48,7 @@ test("the press sends the shell's words with the folder's name, never its path, 
   const sent: string[] = [];
   let takes = true;
   const { notes, shown, press } = box(async (text) => (sent.push(text), takes));
-  for (const [path, name] of [["/home/p/lamp", "lamp"], ["/home/p/lamp/", "lamp"], ["C:\\p\\lamp", "lamp"], ["/p/a $& b", "a $& b"]]) {
+  for (const [path, name] of [["/p/lamp", "lamp"], ["/p/lamp/", "lamp"], ["C:\\p\\lamp", "lamp"], ["/p/a $& b", "a $& b"]]) {
     notes.show(STALE_SHOW, () => path);
     await press();
     expect(sent.pop()).toBe(`Build the project ${name} again.`);
@@ -57,9 +57,9 @@ test("the press sends the shell's words with the folder's name, never its path, 
   takes = false;
   await press();
   expect(shown().told).toBe("NOT-SENT");
-  notes.show(STALE_SHOW, () => "/home/p/lamp"); // the same answer again (a refused re-check comes every 3 s): the words stay
+  notes.show(STALE_SHOW, () => "/p/lamp"); // the same answer again (a refused re-check comes every 3 s): the words stay
   expect(shown().told).toBe("NOT-SENT");
-  notes.show(REFUSED, () => "/home/p/lamp"); // another answer: the old press's words go
+  notes.show(REFUSED, () => "/p/lamp"); // another answer: the old press's words go
   expect(shown().told).toBe("");
 });
 
@@ -71,7 +71,7 @@ test("with no project from the host yet the press sends nothing and says so", as
   expect([sent, shown().told]).toEqual([[], "NOT-SENT"]);
   let late: string | undefined;
   notes.show(REFUSED, () => late);
-  late = "/home/p/lamp"; // the host's tool input came after its result
+  late = "/p/lamp"; // the host's tool input came after its result
   await press();
   expect([sent, shown().told]).toEqual([["Build the project lamp again."], "SENT"]);
 });
@@ -80,7 +80,7 @@ test("a second press while the first is out sends nothing more, and a press afte
   const sent: string[] = [];
   const answers: Array<(took: boolean) => void> = [];
   const { notes, press } = box((text) => (sent.push(text), new Promise((resolve) => answers.push(resolve))));
-  notes.show(STALE_SHOW, () => "/home/p/lamp");
+  notes.show(STALE_SHOW, () => "/p/lamp");
   const first = press();
   await press();
   expect(sent.length).toBe(1);
@@ -101,9 +101,9 @@ test("only a host with Claude gets the notes: a browser's page, whose host lists
 test("a send that ends after a newer answer writes nothing under it", async () => {
   let done = (_: boolean): void => {};
   const { notes, shown, press } = box(() => new Promise((resolve) => (done = resolve)));
-  notes.show(STALE_SHOW, () => "/home/p/lamp");
+  notes.show(STALE_SHOW, () => "/p/lamp");
   const pending = press();
-  notes.show(REFUSED, () => "/home/p/lamp");
+  notes.show(REFUSED, () => "/p/lamp");
   done(true);
   await pending;
   expect(shown().told).toBe("");
