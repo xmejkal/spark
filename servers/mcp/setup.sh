@@ -1,5 +1,5 @@
 #!/bin/sh
-# Make the venv of spark's MCP server if it is missing, install requirements.txt into it when a package is missing, and print the entry for Claude Desktop's config. It edits no
+# Make the venv of spark's MCP server if it is missing, install requirements.txt into it when a package is missing or at another version, and print the entry for Claude Desktop's config. It edits no
 # config file: you paste the entry yourself. The venv lives in the default store (XDG_DATA_HOME/spark, else
 # ~/.local/share/spark), whatever SPARK_HOME says: spark_mcp/venv.py owns the path, and the gate asks it too. It needs
 # uv or Python 3.12 to make the venv, and python3 (any) to ask the path.
@@ -19,9 +19,11 @@ if [ ! -x "$venv/bin/python" ]; then
     exit 1
   fi
 fi
-# A venv that cannot import a package of requirements.txt gets it installed, so an older venv gets the bench tools (P1661).
-# shortcut: a package of another version stays; when a pin moves, check versions here too.
-if ! "$venv/bin/python" -c "import mcp, littlefs, esptool, mpremote" 2>/dev/null; then
+# A venv that lacks a package of requirements.txt, or holds another version of it, gets them installed: the whole platform-base below needs the `mcp` of its commit.
+if ! "$venv/bin/python" -c 'import sys, mcp, littlefs, esptool, mpremote
+from importlib.metadata import version
+pins = [line.strip().split("==") for line in open(sys.argv[1]) if "==" in line and not line.startswith("#")]
+sys.exit(any(version(name) != pinned for name, pinned in pins))' "$here/requirements.txt" 2>/dev/null; then
   if command -v uv >/dev/null 2>&1; then
     uv pip install --python "$venv/bin/python" -r "$here/requirements.txt"
   else

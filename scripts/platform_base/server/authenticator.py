@@ -7,6 +7,7 @@ wrapping the app). `AuthMiddleware` is pure ASGI and has no SDK import; it keeps
 from __future__ import annotations  # `str | None` on Python 3.9
 
 import hmac
+import re
 import time
 from dataclasses import dataclass
 
@@ -110,6 +111,34 @@ class AuthMiddleware:
         await send({"type": "http.response.start", "status": answer.status,
                     "headers": [(b"www-authenticate", answer.challenge), (b"content-length", b"0")]})
         await send({"type": "http.response.body", "body": b""})
+
+
+class OnlyLogin:
+    """Decorator: behind `tailscale serve`, only the person who is signed in to the private network as `login` gets an answer, for any path. The proxy says who
+    calls in LOGIN and takes away what the caller wrote there; it says nothing of a caller from the internet (Funnel) or a tagged device, so those are refused.
+    The proxy lets the caller choose `Host`, so a call counts as this computer's own only when the proxy left no sign on it. A program on this computer
+    can write each of these headers: the token stays its guard. shortcut: a login with letters beyond ASCII comes in another form and is refused."""
+
+    LOGIN, FORWARDED = b"tailscale-user-login", b"x-forwarded-host"
+    REFUSED = b"This page is for its owner only. Sign in to Tailscale on this device with the owner's account."
+
+    def __init__(self, app, login):
+        self.app, self.login = app, login.encode()
+
+    def _may(self, headers):
+        said = [value for name, value in headers if name == self.LOGIN]
+        if said or any(name == self.FORWARDED for name, _ in headers):
+            return said == [self.login]
+        return all(re.fullmatch(rb"(127\.0\.0\.1|localhost)(:[0-9]+)?", value) for name, value in headers if name == b"host")
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] not in ("http", "websocket") or self._may(scope["headers"]):
+            return await self.app(scope, receive, send)
+        if scope["type"] == "websocket":
+            return await send({"type": "websocket.close", "code": 1008})
+        await send({"type": "http.response.start", "status": 403, "headers": [
+            (b"content-type", b"text/plain; charset=utf-8"), (b"cache-control", b"no-store"), (b"content-length", str(len(self.REFUSED)).encode())]})
+        await send({"type": "http.response.body", "body": self.REFUSED})
 
 
 class Health:

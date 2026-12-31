@@ -273,7 +273,7 @@ export class McpAppBridge {
   // The same size is never sent twice. As the ext-apps SDK does (setupSizeChangedNotifications): the root element is
   // set to max-content for the read, because its height is never less than the frame's own, and the frame could then
   // never shrink; the root element holds the body's margins, which the body's own height leaves out.
-  reportSize(doc: SizedDocument, width: () => number, observe: ObserverCtor | undefined = globalThis.ResizeObserver): void {
+  reportSize(doc: SizedDocument, width: () => number, observe: ObserverCtor | undefined = globalThis.ResizeObserver): () => void {
     let last = "";
     const report = (): void => {
       const root = doc.documentElement;
@@ -293,6 +293,7 @@ export class McpAppBridge {
       watcher.observe(doc.documentElement as unknown as Element);
       watcher.observe(doc.body as unknown as Element);
     }
+    return report;
   }
 
   // A request from the host: teardown and ping get {}, the card's own tools are listed and run, any other method is unknown.

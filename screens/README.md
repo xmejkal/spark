@@ -15,9 +15,9 @@ The App's one bundle also runs in a browser, served by `python -m spark_mcp --we
 
 ## The parts
 
-Twenty files are copies from platform-base, which [`tools/platform_copy.json`](../tools/platform_copy.json) names:
+Twenty-two files are copies from platform-base, which [`tools/platform_copy.json`](../tools/platform_copy.json) names:
 `build_app.ts`, and in `src/` `mcp_app_bridge`, `host_bridge`, `web_bridge`, `tool_screen`, `board_view`, `yes_card`,
-`envelope_view`, `operation_form`, `operation_runner`, `keep`, `view_parts`, `context_sink`, `envelope`, `plain_words`, `changes`, `picker`, `safe_svg`, `svg_vocabulary` and `svg_marks`. Change them in
+`envelope_view`, `operation_form`, `operation_runner`, `keep`, `view_parts`, `context_sink`, `envelope`, `plain_words`, `changes`, `picker`, `safe_svg`, `svg_vocabulary`, `svg_marks`, `drag` and `stage3d`. Change them in
 platform-base, never here ([how](../docs/guide/platform-copy.md)). spark's halves sit beside them: `move_envelope.ts` and
 `pick_line.ts`; `maker_mode.ts` (the home tool, the maker's mode and `setView`, which `app.ts` hands to `ToolScreen` with
 `home` and `isRefused`); and `spark_web_bridge.ts` (`SparkWebBridge`: `?surface` opens the board, and `progress()` reads
@@ -140,7 +140,7 @@ keys walk the steps; a click on a part picks it and its words show below the pic
 `bun screens/build_app.ts` writes two committed files in `app/`: `viewer.html`, the App with its script and style inline and no
 outside address, and `viewer.sources.json`, the bun version and the sha256 of each source (`src/`, `shells/app.html`, `shells/viewer.css` and
 `build_app.ts`, `package.json` and `bun.lock`), and `packages`: each dependency of `package.json` with its version and license. The script is
-minified and holds one package, three 0.179.1 (MIT), with its notice at the top of the script; the file stays at or under 1.5 MB (P1887's
+minified and holds one package, three 0.188.0 (MIT), with its notice at the top of the script; the file stays at or under 1.5 MB (P1887's
 budget, P1889). The only address-like text in it is three's XHTML namespace name, which a browser never fetches. The MCP server serves `viewer.html`, so a person with no bun can serve the App; `--web` serves the same file at `/`, its body marked `data-host="page"`, where each `data-on-page` sentence of the shell shows (P1730), and each `data-<key>-on-page` takes the place of `data-<key>` (P1791: `applyPageWords` is that one rule). Its CSP
 holds `connect-src 'self'` (P1687), so the browser's page may fetch its own `/mcp`; in Claude Desktop the host's own CSP still holds.
 `tests/test_screens_contract.py` fails when a source changed and the bundle did not (it needs no bun), and rebuilds into a

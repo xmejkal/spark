@@ -1,7 +1,7 @@
 """An app's store, the port `store` of `ports.PORTS`: where the person's data lives. `Store` is the base of its adapters:
 the app's private folder, its lock and its list of projects, which stay on this machine whatever store is picked. The
 first adapter, `folder`, is `MemoryStore`, a private folder of the person's (0700, its files 0600), never inside a git
-work tree; `sqlite` is `sqlite_store.SqliteStore`. `STORES` is the port's built-in table and `store_for` makes the store
+work tree; `sqlite` is `sqlite_store.SqliteStore`. `stores.STORES` is the port's built-in table with all of them and `store_for` makes the store
 that the app's settings pick, with the app's name and its private folder. Cut from spark's
 `scripts/spark/records/store.py` and `paths_privacy.py` at its commit 53734a5e3."""
 
@@ -164,8 +164,14 @@ class Store(Adapter):
     given = None
     #: The two numbers of the running code (`core.stored_form`); `store_for` sets the app's own.
     form = StoredForm()
+    #: True when the values lie on another computer (`far_store.FarStore`).
+    far = False
+    #: The settings of the store port that picked this store, without `use`.
+    values = {}
     #: The app's own: a call that gives its things as text, {"letters/ann.md": "Dear Ann, ..."}, for `store save-text`. None: the app has no text files.
     texts = None
+    #: The app's own: how its keys start that let somebody in, such as ("devices",). They never go to git with the text files, beside the platform's own (`store_text.WAYS_IN`).
+    ways_in = ()
     #: True for made-up data (`memory.demo.fill_once` sets it): its text files and the real ones never share a repository.
     made_up = False
 
@@ -190,9 +196,18 @@ class Store(Adapter):
         """The keys that start with `prefix`, sorted; `prefix` is text, not a folder (`facts` finds `facts-old.md` too)."""
         raise NotImplementedError
 
+    def read_all(self, prefix=""):
+        """{key: bytes} of the keys that start with `prefix`, sorted. An adapter on another computer asks once for all of them."""
+        found = ((key, self.read(key)) for key in self.keys(prefix))
+        return {key: data for key, data in found if data is not None}  # None: removed since the list
+
     def delete(self, key):
         """Remove `key` and its value; a key that the store does not hold is no error."""
         raise NotImplementedError
+
+    def beside(self, folder):
+        """An empty store in `folder` for a test of a save: of the same kind, or a folder store for one whose values are far away."""
+        return type(self)(self.app, folder)
 
     def stamp(self):
         """The lowest version whose code can read what the store holds, 1 when no code raised it. It refuses no version, so a look before
@@ -546,18 +561,12 @@ class MemoryStore(Store):
                 self._raise_stamp(stamp)
 
 
-# The second adapter subclasses `Store` above; the package imports this module first (`memory/__init__.py`, through feedback).
-from platform_base.memory.sqlite_store import SqliteStore  # noqa: E402
-
-#: The store port's built-in table, and its default adapter.
-STORES = {MemoryStore.name: MemoryStore, SqliteStore.name: SqliteStore}
-DEFAULT = MemoryStore.name
-
-
 def store_for(app, settings, home=None, form=StoredForm()):
     """The store of `app` that `settings` (the store port's PortSettings) picks, made with the app's name and its private
     folder: `home`, else `home_of(app)`. `form` is the two numbers of the form in which the app's code keeps its data, the same as
     `metadata.data` of its `run.json`; an app that never changed the form leaves it out. A ValueError of one sentence for a store in no table."""
     store = pick("store", settings, made_with=(app, home_of(app) if home is None else home))
-    store.form = form
+    store.form, store.values = form, settings.values
+    if said := store.refusal(settings):
+        raise ValueError(said)
     return store
