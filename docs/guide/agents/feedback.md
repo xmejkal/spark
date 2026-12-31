@@ -56,6 +56,13 @@ A bad picture never loses the words. If the picture is no PNG or is over 2 MB, s
 `picture: null`. The answer then holds the problem `picture_not_kept` (exit 1), and `data.id` names the kept note. Do
 not save that note again.
 
+## From a screen
+
+Spark's page (`--web`) and the viewer in Claude Desktop have a Note button, or the key N. The person draws a circle, a line or an arrow, writes the
+words and presses Save note, which runs `add-feedback` through [the MCP server](../../../servers/mcp/README.md#a-note-to-the-team-p2135). The points are
+fractions of the whole page, and `under` holds the part's id on the board, or the words of the button or the line under the mark. Such a note holds no
+picture yet. In a chat, Claude can call the tool `add-feedback` with the person's words. It is the only one of the five that the server serves.
+
 ## The answers
 
 `add-feedback` answers `data` as `{id, made, where, picture, kind}`. `where` is the note's folder, shown as

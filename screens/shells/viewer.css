@@ -133,8 +133,30 @@ nav button:hover { background: #F6F5F1; }
 nav button:active { background: #ECEAE4; }
 nav button:disabled { border: 1px dashed #C9C3B6; background: #F6F5F1; color: #9AA0A8; cursor: default; }
 nav { display: flex; gap: 1rem; align-items: center; margin-top: 1rem; }
+/* Note mode (P2135): its row stands over every screen, and stays in the window while the note is open. The layer covers the page, under that row. */
+body { position: relative; }
+#note { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
+#note[data-open] { position: sticky; top: 0; z-index: 6; margin-bottom: 8px; padding: 10px 12px; border: 1px solid #C9C3B6; border-radius: 10px; background: #FBFAF7; }
+#note-said { flex: 1 1 12rem; margin: 0; white-space: pre-line; color: #15181D; font: 600 14px/1.4 system-ui, sans-serif; overflow-wrap: anywhere; }
+#note-hint { margin: 0; color: #5B6270; font: 14px/1.4 system-ui, sans-serif; }
+#note[data-open] #note-open { display: none; }
+#note-panel { flex: 1 1 100%; display: grid; gap: 8px; }
+#note-panel[hidden], #note-layer[hidden], #note-open[hidden] { display: none; }
+#note-panel > div { display: flex; flex-wrap: wrap; gap: 8px; }
+#note button { min-height: 44px; padding: 0 14px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+#note button:hover { background: #F6F5F1; }
+#note button[aria-pressed="true"], #note #note-save { border-color: #15181D; background: #15181D; color: #FFFFFF; }
+#note #note-save[aria-disabled="true"] { opacity: 0.6; cursor: progress; }
+#note :is(button, textarea):focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+#note-words { box-sizing: border-box; width: 100%; resize: none; padding: 8px 10px; border: 1px solid #8A8F99; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 16px/1.4 system-ui, sans-serif; }
+#note-layer { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
+#note-layer:is([data-tool="pen"], [data-tool="arrow"]) { pointer-events: auto; touch-action: none; cursor: crosshair; }
+#note-layer svg { display: block; width: 100%; height: 100%; }
+#note-layer path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+#note-layer .casing { stroke: #FFFFFF; stroke-width: 7; }
+#note-layer .ink { stroke: #B00020; stroke-width: 3; }
 /* The journey (P1688): every served tool's screen in a browser. Until a board is drawn, the board's parts stay hidden. */
-body[data-view="journey"] > :not(#journey):not(script) { display: none; }
+body[data-view="journey"] > :not(#journey, #note, #note-layer):not(script) { display: none; }
 #journey[hidden] { display: none; }
 #journey { margin: 0 0 16px; min-width: 0; overflow-wrap: anywhere; }
 #journey input[type="text"], #journey input[type="number"], #journey textarea, #journey select:not(#tool) { width: 100%; box-sizing: border-box; }
@@ -425,7 +447,7 @@ body[data-view="journey"] > :not(#journey):not(script) { display: none; }
 #journey .shopping-hosts, #journey .print-only { display: none; }
 #journey .shopping-buttons { display: flex; gap: 8px; }
 @media print {
-  #top, #journey .toolbar, #journey .shopping-buttons { display: none !important; }
+  #top, #note, #note-layer, #journey .toolbar, #journey .shopping-buttons { display: none !important; }
   #journey { font-size: 11pt; color: #000; background: #fff; }
   #journey .print-only { display: block; }
   #journey .shopping-links .where a { color: inherit; text-decoration: none; margin-right: 4px; }

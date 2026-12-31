@@ -30,6 +30,7 @@ import { HOME_TOOL, MAKER_MODE, setView } from "./maker_mode";
 import { LIST_TOOL, OPEN_TOOL, ProjectsView, readOnChange } from "./projects_view";
 import { chooseSparkBridge } from "./spark_web_bridge";
 import { isRefusedMove } from "./move_envelope";
+import { NoteMode } from "./note_mode";
 
 // The envelope's findings, in its own order, are what an error shows (AppDrawer, app_draw.ts). The sentences there and below are fallbacks
 // only, for a frame that would otherwise be blank: an error result with no finding in it, and a host that never connected.
@@ -49,8 +50,8 @@ const sink = new HostContextSink(bridge);
 let journey: ToolScreen | null = null; // the journey's screen, set by openJourney; a page with no journey has none
 
 // What the App may run: the two reads, the kept model of a part (P2037 PR 2b-2: only the `--web` page serves it; Claude Desktop's host has no such tool and refuses it, so the part lies flat) and the writes the server lists for an App (`APP_WRITES` in servers/mcp/spark_mcp/spark_calls.py; a test keeps both in step). Each of
-// them is run only by a press that is the person's yes (Keep, P1577; Undo and Redo, P1629).
-const APP_RUNS = ["edit-layout-preview", "show-layout", "edit-layout", "undo-layout-edit", "redo-layout-edit", "show-model-base64"];
+// them is run only by a press that is the person's yes (Keep, P1577; Undo and Redo, P1629; Save on a note, P2135).
+const APP_RUNS = ["edit-layout-preview", "show-layout", "edit-layout", "undo-layout-edit", "redo-layout-edit", "show-model-base64", "add-feedback"];
 const runner = new McpHostRunner(bridge, APP_RUNS); // reads the bridge's capabilities when asked: false until connect has the host's answer
 // A show-layout App asks again whether its layout is current (P1579): focus, visible and every 30 s. A new scene is drawn on the step the person is at.
 const revalidator = new SceneRevalidator(runner, (envelope) => drawer.draw({ structuredContent: envelope }, true), (words) => drawer.refusal(words));
@@ -79,6 +80,7 @@ document.getElementById("keep")?.addEventListener("click", () => void drawer.kee
 document.getElementById("kept")?.addEventListener("click", () => void drawer.switchBoard());
 document.getElementById("undo")?.addEventListener("click", () => void drawer.historyStep("undo")); // no Command Z: a keystroke is no press on a button
 document.getElementById("redo")?.addEventListener("click", () => void drawer.historyStep("redo"));
+const note = new NoteMode({ doc: document, runner, board: () => drawer.shown(), tool: () => journey?.state?.tool.name ?? null }); // P2135: over the board and the journey alike
 revalidator.watch(window, (fn, ms) => void setInterval(fn, ms), document);
 // The journey (P1688): a browser's page with no `?surface` opens on show-flow, every served tool a screen drawn from the server's own
 // list. Its runner runs only what that list holds; a tool an App draws hands its answer to the drawer, under the journey.
@@ -140,7 +142,7 @@ async function openJourney(said: unknown): Promise<void> {
   const before = await bridge.progress?.().catch(() => null);
   screen.resume("build-board", build.resume(before ?? null));
 }
-bridge.connect().then(openJourney).catch((e: Error) => {
+bridge.connect().then((said) => (note.ready(), openJourney(said))).catch((e: Error) => {
   refuse(document, "Not connected: " + e.message);
   if (!sized) {
     sized = true;

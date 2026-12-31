@@ -309,4 +309,5 @@ Words for the person's feedback to the team ([P2135](https://github.com/xmejkal/
 
 | Word | Means | It is not | Where |
 |---|---|---|---|
+| note mode | the screen's layer to draw a circle, a line or an arrow over any screen, with a box for the words; Save keeps a feedback note ([P2135](https://github.com/xmejkal/spark/issues/3033)) | "Edit here" ([P2006](https://github.com/xmejkal/spark/issues/2849)), which asks for a change of the board | `screens/src/note_mode.ts` |
 | feedback note | the person's words to the team about spark, kept private in the store with when, which spark and, from a screen, a picture, its marks and what the screen showed ([feedback.md](agents/feedback.md)) | an envelope's `notes`, spark's sentences to the person, or the text view's Note section | `platform_base.memory.feedback.FeedbackNote`, `feedback.py` |

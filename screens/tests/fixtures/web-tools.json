@@ -1570,6 +1570,69 @@
      ]
     }
    }
+  },
+  {
+   "name": "add-feedback",
+   "description": "Report a bug, or give your words to the app's team: something is broken, a wish or a question. A picture can go with it.",
+   "inputSchema": {
+    "type": "object",
+    "properties": {
+     "text": {
+      "type": "string",
+      "description": "the note's words: what you saw, what you expected, 1 to 4000 characters",
+      "examples": [
+       "The LED label sits on the jumper"
+      ],
+      "metavar": "TEXT"
+     },
+     "kind": {
+      "type": "string",
+      "description": "what the note is. failure: something must work again now; cause: why something keeps failing; wish: a change; question: something to answer",
+      "enum": [
+       "failure",
+       "cause",
+       "wish",
+       "question"
+      ]
+     },
+     "picture": {
+      "type": "string",
+      "description": "a PNG picture of what the words are about, at most 2 MB",
+      "metavar": "FILE"
+     },
+     "capture": {
+      "type": [
+       "object",
+       "array"
+      ],
+      "description": "a JSON file a screen hands in: picture_png_base64, marks and state; - reads stdin",
+      "metavar": "FILE"
+     }
+    },
+    "additionalProperties": false,
+    "required": [
+     "text"
+    ]
+   },
+   "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "openWorldHint": false
+   },
+   "_meta": {
+    "spark/effects": [
+     "reads",
+     "writes",
+     "runs"
+    ],
+    "spark/project": "button-light",
+    "ui": {
+     "visibility": [
+      "model",
+      "app"
+     ]
+    }
+   }
   }
  ]
 }

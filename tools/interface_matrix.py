@@ -86,7 +86,7 @@ def views_of():
 
 
 def viewer_cell(op, views):
-    app = op in {tool.removesuffix(calls.PREVIEW_SUFFIX) for tool in calls.APP_FOR}
+    app = op in {tool.removesuffix(calls.PREVIEW_SUFFIX) for tool in calls.APP_FOR} | set(calls.APP_WRITES)
     page = op in views
     if app or page:
         return works(" + ".join(name for name, on in (("App", app), ("page", page)) if on))

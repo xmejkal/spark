@@ -27,7 +27,7 @@ from spark_mcp.tools import visibility_of
 #: gets APP_FOR and APP_SAYS.
 ALLOW = ("show-layout", "edit-layout", "add-surface", "make-picture", "undo-layout-edit", "redo-layout-edit",
          "list-projects", "show-flow", "needs", "match", "offer", "tally", "shopping-list", "requirements", "pick", "needs-set", "drawer", "drawer-set", "build-board", "check-firmware", "check-design", "run-scenario",
-         "init-project", "flash-image", "look", "deploy", "show-model")
+         "init-project", "flash-image", "look", "deploy", "show-model", "add-feedback")
 #: {Operation name: class} that `runner` serves from. A chat's start on the whole platform puts the same classes here, each of which keeps its crashes.
 catalogue = operation_catalogue.CATALOGUE
 #: What every answer to a chat says first in `data` (`Operation.outside_text`), when the server runs on the whole platform-base.
@@ -57,7 +57,8 @@ BASE64_KEY = "base64"
 #: The writes that the viewer App runs with no ask (P1577 #2240): the person's press on Keep on a shown preview is the yes, so their
 #: `_meta.ui.visibility` is ["model", "app"]. Every other write stays ["model"]. `APP_RUNS` in screens/src/app.ts is the App's own list
 #: of what it may run, and a test keeps the two in step. The History line (P1629) runs undo-layout-edit and redo-layout-edit.
-APP_WRITES = ("edit-layout", "undo-layout-edit", "redo-layout-edit")
+#: Save on a note (P2135) runs add-feedback, with no preview: Save is the yes (the PO, 2026-12-14). It writes the person's store and no project.
+APP_WRITES = ("edit-layout", "undo-layout-edit", "redo-layout-edit", "add-feedback")
 #: The Operation whose stages the `--web` page shows live (P1700): its call gets a StageProgressReporter.
 LIVE = "build-board"
 #: The suffix of a preview tool's name; the Operation's own name stays in the envelope's `op`.
