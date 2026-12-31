@@ -17,6 +17,7 @@ import type { ToolResult } from "./mcp_app_bridge";
 import type { Tracker } from "./revalidator";
 import { sceneOf } from "./scene";
 import type { Hole, Scene } from "./scene";
+import type { ShownBoard } from "./note_mode";
 import type { Host, open as openScene, refuse as refuseScene, Walk } from "./screen";
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
@@ -86,6 +87,13 @@ export class AppDrawer {
   // The host's tool input, for the kept board's call.
   use(args: Record<string, unknown>): void {
     this.args = args;
+  }
+
+  // What a feedback note says of the board (P2135): the project, the surface and the fingerprint of what is drawn, a preview's too.
+  shown(): ShownBoard {
+    const { project, surface } = this.args;
+    const text = (v: unknown): string | null => (typeof v === "string" && v !== "" ? v : null);
+    return { project: text(project), surface: this.held?.scene.surface.id ?? this.step?.surface ?? text(surface), fingerprint: this.held ? fingerprintOf(this.held.envelope) : this.step?.fingerprint ?? null };
   }
 
   // The host the walk gets: its sink tells the board line with each pick line.

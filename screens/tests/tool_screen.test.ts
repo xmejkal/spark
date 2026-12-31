@@ -206,11 +206,12 @@ test("on the journey alone the board's parts are inert and hidden from assistive
     const attributes = new Map<string, string>();
     return { id, tagName, inert: false, attributes, setAttribute: (n: string, v: string) => void attributes.set(n, v), removeAttribute: (n: string) => void attributes.delete(n) };
   };
-  const [journey, moves, history, script] = [part("journey"), part("moves"), part("history"), part("", "SCRIPT")];
-  const body = { dataset: {} as Record<string, string | undefined>, children: [journey, moves, history, script] };
+  const [journey, note, layer, moves, history, script] = [part("journey"), part("note"), part("note-layer"), part("moves"), part("history"), part("", "SCRIPT")];
+  const body = { dataset: {} as Record<string, string | undefined>, children: [journey, note, layer, moves, history, script] };
   setView(body, "journey");
   expect([body.dataset.view, moves.inert, moves.attributes.get("aria-hidden"), history.inert]).toEqual(["journey", true, "true", true]);
   expect([journey.inert, journey.attributes.size, script.attributes.size]).toEqual([false, 0, 0]);
+  expect([note.inert, layer.inert, note.attributes.size]).toEqual([false, false, 0]); // P2135: a note goes on any screen; the layer keeps its own aria-hidden
   setView(body, "board");
   expect([moves.inert, moves.attributes.has("aria-hidden")]).toEqual([false, false]);
 });

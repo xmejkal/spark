@@ -41,6 +41,8 @@ export const modelsOf = (host: Host): ModelLoad | undefined => {
   if (models?.runner !== host.runner || models.project !== project) models = { runner: host.runner, project, load: modelOf(host.runner, project) };
   return models.load;
 };
+// The part under a point of the window in the 3D view, for a feedback note (P2135).
+export const partAt3d = (x: number, y: number): string | null => three?.partAt(x, y) ?? null;
 const renderer3d = (doc: Document, host: Host = {}): Renderer3d => ({
   show: (scene, failed) => {
     const holder = byId(doc, "canvas3d");
@@ -57,7 +59,7 @@ const renderer3d = (doc: Document, host: Host = {}): Renderer3d => ({
   reset: () => three?.reset(),
   zoom: (factor) => three?.zoom(factor),
   clear: () => three?.clear(),
-  partAt: (x, y) => three?.partAt(x, y) ?? null,
+  partAt: partAt3d,
 });
 // The shell's 3D parts (switch_3d.ts), or null for a shell that has no 3D switch.
 const parts3d = (doc: Document): Switch3d | null => {

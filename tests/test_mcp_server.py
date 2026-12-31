@@ -390,9 +390,9 @@ class SparkSideTest(ScratchStore):
         self.assertNotIn("visibility", tools["show-layout"]["_meta"]["ui"])
 
     def test_only_the_app_writable_list_is_for_the_app_and_it_is_served(self):
-        """P1577, P1629: the press on Keep, Undo or Redo is the yes, for these three only."""
+        """P1577, P1629: the press on Keep, Undo or Redo is the yes. P2135 (the PO, 2026-12-14): Save on a note is the yes too. For these four only."""
         tools = {tool["name"]: tool for tool in calls.listed()}
-        self.assertEqual(calls.APP_WRITES, ("edit-layout", "undo-layout-edit", "redo-layout-edit"))
+        self.assertEqual(calls.APP_WRITES, ("edit-layout", "undo-layout-edit", "redo-layout-edit", "add-feedback"))
         self.assertTrue(set(calls.APP_WRITES) <= set(calls.ALLOW))
         self.assertEqual(tools["add-surface"]["_meta"]["ui"]["visibility"], ["model"])
 
@@ -2353,7 +2353,7 @@ class RoundTripTest(ScratchStore):
 #: The tools that `--web` serves (P1688, P1692): every tool of ALLOW, deploy as its dry run alone, in ALLOW's order with each preview after its own.
 WEB_TOOLS = ["show-layout", "edit-layout", "edit-layout-preview", "add-surface", "add-surface-preview", "make-picture", "undo-layout-edit", "redo-layout-edit",
              "list-projects", "show-flow", "needs", "match", "offer", "tally", "shopping-list", "requirements", "requirements-preview", "pick", "pick-preview",
-             "needs-set", "needs-set-preview", "drawer", "drawer-set", "drawer-set-preview", "build-board", "check-firmware", "check-design", "run-scenario", "init-project", "flash-image", "look", "deploy", "show-model", "show-model-base64"]
+             "needs-set", "needs-set-preview", "drawer", "drawer-set", "drawer-set-preview", "build-board", "check-firmware", "check-design", "run-scenario", "init-project", "flash-image", "look", "deploy", "show-model", "show-model-base64", "add-feedback"]
 #: The places of the project that a `--web` page never names (P1688): the server fills each.
 PROJECT_PLACES = ("project", "keep", "requirements")
 
@@ -2402,6 +2402,43 @@ class TheRemovalAnswerTest(ScratchStore):
         self.assertIn("The parts list changed since your answer, so nothing is removed. Answer again below.",
                       [note["sentence"] for note in other["notes"]], other)
         self.assertEqual(tree_of(self.project), before)
+
+
+class TheFeedbackNoteTest(ScratchStore):
+    """P2135 #3033: a screen's note reaches the person's store over every host, with its marks and what the screen showed."""
+
+    CAPTURE = {"marks": [{"kind": "loop", "points": [[0.1, 0.2], [0.3, 0.4]], "under": ["led-red-5mm"]}], "state": {"host": "page", "screen": "board", "width": 800}}
+
+    def setUp(self):
+        super().setUp()
+        self.project = Path(self.store.name) / "p"
+        self.project.mkdir()
+
+    def notes(self):
+        return [json.loads(path.read_text()) for path in sorted(Path(self.store.name).glob("feedback/*/feedback.json"))]
+
+    def test_each_host_keeps_the_note_with_its_marks_and_state_and_writes_no_project(self):
+        given = {"text": "the label sits on the jumper", "capture": self.CAPTURE}
+        hosts = {"stdio": (calls.McpRunPolicy, {"project": str(self.project)}), "http": (calls.HttpPolicy(str(self.project)), {}), "web": (calls.WebPolicy(str(self.project)), {})}
+        for count, (host, (make_policy, place)) in enumerate(hosts.items(), 1):
+            with self.subTest(host=host):
+                _, said, is_error = calls.result_of("add-feedback", dict(given, text=given["text"] + " on " + host, **place), make_policy)
+                self.assertEqual((is_error, said["status"]), (False, "ok"), said)
+                self.assertEqual(len(self.notes()), count)
+                note = {one["id"]: one for one in self.notes()}[said["data"]["id"]]
+                self.assertEqual((note["text"], note["marks"], note["state"], Path(note["project"])),
+                                 ("the label sits on the jumper on " + host, self.CAPTURE["marks"], self.CAPTURE["state"], self.project.resolve()))
+        self.assertEqual(list(self.project.iterdir()), [])
+
+    def test_a_mark_that_a_note_does_not_keep_is_refused_and_nothing_is_kept(self):
+        capture = dict(self.CAPTURE, marks=[{"kind": "loop", "points": [[1.5, 0]], "under": []}])
+        _, said, is_error = calls.result_of("add-feedback", {"project": str(self.project), "text": "x", "capture": capture})
+        self.assertEqual((is_error, said["unchecked"][0]["code"], self.notes()), (True, "capture_refused", []))
+
+    def test_only_the_add_is_served_so_no_host_lists_the_notes_of_other_projects(self):
+        for make_policy in (calls.McpRunPolicy, calls.HttpPolicy(str(self.project)), calls.WebPolicy(str(self.project))):
+            names = [tool["name"] for tool in calls.listed(make_policy) if "feedback" in tool["name"]]
+            self.assertEqual(names, ["add-feedback"])
 
 
 class TheShowModelToolsTest(unittest.TestCase):
