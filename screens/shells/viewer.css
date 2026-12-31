@@ -21,6 +21,15 @@ body { font-family: system-ui, sans-serif; margin: 0; padding: 16px; background:
 #strip[data-state="kept"] { background: #F2F8F7; color: #0F766E; border-color: #B9DCD6; border-left-color: #0F766E; }
 #strip[data-state="refused"], #strip[data-state="failed"] { background: #FEF2F2; color: #B91C1C; border-color: #F2C4C4; border-left-color: #B91C1C; }
 #strip[data-state="refused"] { position: sticky; top: 0; z-index: 1; } /* a refused drop's words stay in view on a scrolled page (P1746) */
+#notes { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 0 0 0.75rem; padding: 10px 12px; border: 1px solid #E4E1D8; border-radius: 10px; background: #FBFAF7; } /* P1980: the answer's notes, in the App inside Claude */
+#notes[hidden], #notes [hidden] { display: none; }
+#notes-list { flex: 1 1 100%; margin: 0; padding: 0; list-style: none; color: #15181D; font-size: 15px; line-height: 1.4; }
+#notes-list:empty { display: none; }
+#ask-build { min-height: 44px; padding: 0 14px; border: 1px solid #C9C3B6; border-radius: 8px; background: #FFFFFF; color: #15181D; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+#ask-build:hover { background: #F6F5F1; }
+#ask-build:active { background: #ECEAE4; }
+#ask-build:focus-visible { outline: 2px solid #0F766E; outline-offset: 2px; }
+#asked { color: #15181D; font-size: 0.85rem; }
 #history { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin-top: 0.75rem; }
 #history[hidden], #history [hidden] { display: none; }
 #history-words { flex: 1 1 100%; color: #15181D; font: 600 14px/1.4 system-ui, sans-serif; }

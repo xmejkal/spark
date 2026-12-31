@@ -32,7 +32,7 @@ export class SceneRevalidator implements Tracker {
   private epoch = 0; // changes with what is on screen, so a run that began before the change draws nothing
   private busy = false;
 
-  constructor(private runner: OperationRunner, private redraw: (envelope: Obj) => void, private refuse: (words: string) => void = () => {}) {}
+  constructor(private runner: OperationRunner, private redraw: (envelope: Obj) => void, private refuse: (words: string, envelope?: Obj) => void = () => {}) {}
 
   // The arguments of the call that opened the App (the host's tool-input).
   use(args: Obj): void {
@@ -70,20 +70,20 @@ export class SceneRevalidator implements Tracker {
 
   private answered(ran: Awaited<ReturnType<OperationRunner["run"]>>, seen: string | null): void {
     if (!ran.ok) {
-      if (!ran.refused) this.stop(ran.finding); // the Operation could not run: the picture is old, say so
+      if (!ran.refused) this.stop(ran.finding, ran.structured); // the Operation could not run: the picture is old, say so
       return; // the host would not run it: nothing is known
     }
     if (isCurrent(ran.structured)) return;
     const data = ran.structured.data;
-    if (!isObj(data)) return this.stop(findingWords(ran.structured));
+    if (!isObj(data)) return this.stop(findingWords(ran.structured), ran.structured);
     if (seen === null && typeof data.fingerprint !== "string") return; // still has its finding: nothing new to draw
     this.redraw(ran.structured);
   }
 
-  private stop(words: string | null): void {
+  private stop(words: string | null, envelope?: Obj): void {
     this.fingerprint = null; // the picture is old: keep asking, with no `seen`, until a scene that has a fingerprint comes
     this.epoch++;
-    this.refuse(words ?? "The layout could not be read again and gave no finding.");
+    this.refuse(words ?? "The layout could not be read again and gave no finding.", envelope);
   }
 
   // Revalidate on the window's focus and on the timer `every` sets up. With `doc`, also when it turns visible, and never while it is hidden.
