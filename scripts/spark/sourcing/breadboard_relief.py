@@ -20,7 +20,7 @@ RELIEF_FACTS = {"channel_width_mm": "channel width", "channel_depth_mm": "channe
                 "hole_depth_mm": "hole depth", "hole_funnel_mm": "funnel"}
 #: A size may be 0 for these two (square corners, no funnel); the others are above 0.
 MAY_BE_0 = ("corner_radius_mm", "hole_funnel_mm")
-#: The holes' pitch in mm. The record holds none (no pitch fact in `pololu-4000.json`), so it is the standard 2.54 here; a hole mouth must be narrower, or the wells overlap.
+#: The holes' pitch in mm. The record holds none, so it is the standard 2.54 here, which note 3 of the half board's drawing prints too; a hole mouth must be narrower, or the wells overlap.
 HOLE_PITCH_MM = 2.54
 
 

@@ -74,7 +74,7 @@
         "document": "pololu-4000-drawing",
         "at": "page 1, the top view: a tie point's square"
       },
-      "note": "A tie point's square on the 1:1 drawing, scaled off the view; no number is printed.",
+      "note": "A tie point's outer square is 25 px wide at 11.8 px per mm (300 dpi) on the 1:1 drawing.",
       "why_it_matters": "how big the holes look at the face of the 3D board"
     },
     "hole_inside_mm": {
@@ -85,7 +85,7 @@
         "document": "pololu-4000-drawing",
         "at": "page 1, the top view: the same square's inner line"
       },
-      "note": "The inner line of the same square, scaled off the view; no number is printed.",
+      "note": "The inner line of the same square is 11 px wide at 11.8 px per mm (300 dpi) on the 1:1 drawing.",
       "why_it_matters": "how narrow the hole is below its mouth in the 3D board"
     },
     "corner_radius_mm": {
@@ -96,7 +96,7 @@
         "document": "pololu-4000-drawing",
         "at": "page 1, the top view and the picture"
       },
-      "note": "The corners are square in the top view and the picture; no radius is printed.",
+      "note": "The corners are square in the top view and the picture: 0 px at 11.8 px per mm, as the outline's lines meet. No radius is printed.",
       "why_it_matters": "whether the 3D board has round corners"
     },
     "hole_depth_mm": {
@@ -107,10 +107,14 @@
       "why_it_matters": "how deep the holes look in the 3D board"
     },
     "hole_funnel_mm": {
-      "value": 0.4,
+      "value": 0.96,
       "verified": false,
-      "source": "a guess: the design mock's chamfer, for a general looking board; the PO, 2026-12-13: lets say so, just go for a general looking one",
-      "note": "The drawing shows no funnel at the hole.",
+      "source": "https://www.pololu.com/file/0J1701/pololu-400pt-breadboard-dimensions.pdf, scaled off the drawing (no number is printed)",
+      "cites": {
+        "document": "pololu-4000-drawing",
+        "at": "page 1, section view A-A: the slopes under the face, with the top view's tie point"
+      },
+      "note": "The section cuts a tie point beside its middle: there the slope drops 0.55 mm (6.5 px at 11.8 px per mm) over 0.34 mm (4 px). At that slope the 0.59 mm (7 px) from the mouth to the inner line drops 0.96 mm.",
       "why_it_matters": "how the holes' mouths slope in the 3D board"
     }
   },

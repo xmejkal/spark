@@ -30,7 +30,7 @@ DRAWING = "https://www.pololu.com/file/0J1701/pololu-400pt-breadboard-dimensions
 #: The facts in record order, each with its kind (section 2 of the plan): the cited, the scaled, the guesses.
 HALF_BOARD = (("channel_width_mm", 2.2, "cited"), ("channel_depth_mm", 3.0, "cited"), ("channel_mouth_mm", 3.2, "scaled"),
               ("hole_mouth_mm", 2.1, "scaled"), ("hole_inside_mm", 0.93, "scaled"), ("corner_radius_mm", 0, "scaled"),
-              ("hole_depth_mm", 3.0, "guess"), ("hole_funnel_mm", 0.4, "guess"))
+              ("hole_depth_mm", 3.0, "guess"), ("hole_funnel_mm", 0.96, "scaled"))
 RELIEF_NAMES = [name for name, _, _ in HALF_BOARD]
 
 
@@ -80,7 +80,7 @@ class TheHalfBoardTest(unittest.TestCase):
 
     def test_the_relief_reads_the_values(self):
         relief = breadboard_relief.BreadboardRelief.of(half_board())
-        self.assertEqual(relief[:8], (2.2, 3.0, 3.2, 2.1, 0.93, 0, 3.0, 0.4))
+        self.assertEqual(relief[:8], (2.2, 3.0, 3.2, 2.1, 0.93, 0, 3.0, 0.96))
         self.assertEqual(relief._fields[:8], ("channel_width_mm", "channel_depth_mm", "channel_mouth_mm", "hole_mouth_mm",
                                               "hole_inside_mm", "corner_radius_mm", "hole_depth_mm", "hole_funnel_mm"))
 
@@ -89,11 +89,11 @@ class TheHalfBoardTest(unittest.TestCase):
         self.assertEqual([row["name"] for row in rows],
                          ["channel_mouth_mm", "hole_mouth_mm", "hole_inside_mm", "corner_radius_mm", "hole_depth_mm", "hole_funnel_mm"])
         self.assertEqual([row["words"] for row in rows], ["channel mouth", "hole mouth", "hole inside", "corners", "hole depth", "funnel"])
-        scaled, guess = rows[0], rows[-1]
+        scaled, guess = rows[0], rows[-2]
         self.assertEqual(set(scaled), {"name", "words", "value", "origin", "cites"})
         self.assertEqual((scaled["value"], scaled["cites"]["document"]), (3.2, "pololu-4000-drawing"))
         self.assertTrue(scaled["origin"].startswith(DRAWING))
-        self.assertEqual(guess, {"name": "hole_funnel_mm", "words": "funnel", "value": 0.4, "origin": guess["origin"]})
+        self.assertEqual(guess, {"name": "hole_depth_mm", "words": "hole depth", "value": 3.0, "origin": guess["origin"]})
         self.assertTrue(guess["origin"])
 
     def test_the_rows_hold_relief_names_only(self):
