@@ -1,0 +1,50 @@
+[
+ {
+  "file": "screens/src/note_mode.ts",
+  "name": "P2135: a picture of another screen goes with the marks (note_mode.test: a note whose marks are on another screen takes no picture)",
+  "find": "this.plain || this.layer.dataset.away !== undefined ? null",
+  "replace": "this.plain ? null"
+ },
+ {
+  "file": "screens/src/note_mode.ts",
+  "name": "P2135: a browser that cannot draw the page costs the words (note_mode.test: a browser that cannot draw the page)",
+  "find": "this.d.picture().catch(() => null)",
+  "replace": "this.d.picture()"
+ },
+ {
+  "file": "screens/src/note_mode.ts",
+  "name": "P2135: a picture that is too much for the host stops every next Save (note_mode.test: after a Save with a picture that nobody answered)",
+  "find": "    this.plain = !answered && picture !== null;\n",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/note_mode.ts",
+  "name": "P2135: spark's own no drops the next picture (note_mode.test: after a Save with a picture that nobody answered)",
+  "find": "this.plain = !answered && ",
+  "replace": "this.plain = "
+ },
+ {
+  "file": "screens/src/note_mode.ts",
+  "name": "P2135: the note says a picture was kept when none was (note_mode.test: a browser that cannot draw the page)",
+  "find": "pictured ? this.root.dataset.kept : this.root.dataset.keptPlain",
+  "replace": "true ? this.root.dataset.kept : this.root.dataset.keptPlain"
+ },
+ {
+  "file": "screens/src/page_picture.ts",
+  "name": "P2135: a picture over the note's cap is sent and spark drops it (page_picture.test: a picture too large for a note)",
+  "find": "    if ((png.length * 3) / 4 <= MAX_BYTES) return png;",
+  "replace": "    return png;"
+ },
+ {
+  "file": "screens/src/page_picture.ts",
+  "name": "P2135: a long page asks for a canvas that no browser draws (page_picture.test: the picture is as sharp as the device)",
+  "find": ", MOST_SIDE / Math.max(width, height)",
+  "replace": ""
+ },
+ {
+  "file": "screens/src/page_picture.ts",
+  "name": "P2135: a control character in the page's words loses the picture (page_picture.test: a control character)",
+  "find": ".replace(/[\\u0000-\\u0008\\u000b\\u000c\\u000e-\\u001f\\ufffe\\uffff]/g, \"\")",
+  "replace": ""
+ }
+]
