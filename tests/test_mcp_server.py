@@ -2304,6 +2304,10 @@ class RoundTripTest(ScratchStore):
         bare["data"]["scene"] = {key: value for key, value in bare["data"]["scene"].items() if key != "svg"}
         # P1549: and each step's `spotlight`, the veil's key, which only the App reads
         bare["data"]["scene"]["steps"] = [{key: value for key, value in step.items() if key != "spotlight"} for step in bare["data"]["scene"]["steps"]]
+        # P2037: and the place of every hole in the board's relief, which only the 3D view draws
+        relief = bare["data"]["scene"]["surface"]["relief"]
+        holes = {key: value for key, value in relief["holes"].items() if key != "at"}
+        bare["data"]["scene"]["surface"] = dict(bare["data"]["scene"]["surface"], relief=dict(relief, holes=holes))
         self.assertEqual(json.loads(result["content"][1]["text"]), bare)
 
     def test_tools_call_edit_layout_preview_keeps_the_picture_out_of_the_text_and_writes_nothing(self):
