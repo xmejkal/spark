@@ -1620,12 +1620,13 @@ class HttpRoundTripTest(unittest.TestCase):
         self.assertEqual(self.raw_post()[1], b"")
 
     def run_without_a_token(self, *flags, token=None, extra=None):
-        """`python -m spark_mcp` with a fake `security` that holds nothing on the path: the real Keychain is never asked."""
+        """`python -m spark_mcp` with a fake `security` that holds nothing on the path, and a data folder that is a file, so nothing is kept there: the real Keychain,
+        and off a Mac the person's own key files, are never asked."""
         with tempfile.TemporaryDirectory() as folder:
             fake = Path(folder) / "security"
             fake.write_text("#!/bin/sh\nexit 44\n")
             fake.chmod(0o755)
-            env = dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"), PATH=folder)
+            env = dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(ROOT / "servers" / "mcp"), PATH=folder, XDG_DATA_HOME=str(fake))
             env.pop("SPARK_MCP_TOKEN", None)
             env.pop("SPARK_MCP_TUNNEL", None)
             env.update(extra or {})
@@ -1869,13 +1870,14 @@ REVOKE_PROBE = """import sys
 from spark_mcp import __main__ as server
 from platform_base.server import online_job
 class Keychain:
+    place = "a fake place"
     def __init__(self, service, account="token"):
         print(service, account)
     def read(self):
         return None
     def delete(self):
         return True
-online_job.KeychainToken = Keychain
+online_job.key_place = Keychain
 server.main(["--revoke-token"])
 """
 

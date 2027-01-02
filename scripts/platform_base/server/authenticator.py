@@ -11,10 +11,9 @@ import re
 import time
 from dataclasses import dataclass
 
-from platform_base.core.caller import OWNER, OWNER_SUBJECTS, Caller, _caller, current_caller, for_the_owner, owner_subjects  # noqa: F401  as before
+from platform_base.core.caller import OWNER, OWNER_SUBJECTS, Caller, _caller, as_caller, current_caller, for_the_owner, owner_subjects  # noqa: F401  as before
+from platform_base.keys import MIN_TOKEN_LENGTH
 
-#: The shortest token that counts: `secrets.token_urlsafe(32)` makes 43 characters, and nothing shorter is a token.
-MIN_TOKEN_LENGTH = 32
 #: The open liveness route, for a watcher such as Docker's HEALTHCHECK or Gatus.
 HEALTH_PATH = "/health"
 HEALTH = b'{"status":"pass"}'
@@ -44,11 +43,8 @@ def no_owner(environ=None):
 
 async def serve_as(caller, app, scope, receive, send):
     """Serve one request with `caller` as its `current_caller()`, and none after it: for each member that proves a caller."""
-    held = _caller.set(caller)
-    try:
+    with as_caller(caller):
         return await app(scope, receive, send)
-    finally:
-        _caller.reset(held)
 
 
 class BearerToken:

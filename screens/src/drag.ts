@@ -10,6 +10,7 @@ export type Pt = [number, number];
 export interface Place {
   name: string;
   at: Pt; // in the drawing's own units
+  box?: [x: number, y: number, width: number, height: number]; // a place that is an area, such as a cell of a board
 }
 
 // The places of a drawing, by the nearest to a point. The pitch is read from the places (the shortest gap between two), never held here.
@@ -41,9 +42,16 @@ export class PlaceSnap {
     return this.byName.get(name) ?? null;
   }
 
-  // The place nearest to (x, y) when it lies within half a pitch, or `reach` if that is more; else null.
+  // The place nearest to (x, y) when it lies within half a pitch, or `reach` if that is more; else null. Where places are areas: the smallest one that holds the point.
   nearest(x: number, y: number): Place | null {
     let found: Place | null = null;
+    if (this.places.some((place) => place.box)) {
+      for (const place of this.places) {
+        const [left, top, width, height] = place.box ?? [NaN, NaN, NaN, NaN];
+        if (x >= left && x <= left + width && y >= top && y <= top + height && (!found || width * height < found.box![2] * found.box![3])) found = place;
+      }
+      return found;
+    }
     let best = Math.max(this.pitch / 2, this.reach);
     for (const place of this.places) {
       const d = Math.hypot(place.at[0] - x, place.at[1] - y);
@@ -247,6 +255,7 @@ export class DragSession<G> {
   rest: unknown = null; // the app's preview for the place the pointer rests on
   asking = false; // the pointer has rested and the answer is not in: the view shows the waiting dot
   sprung = false; // the last drag ended with the thing springing back
+  missed: Place | null = null; // the place that the app refused at the last drop, while its words stand
   private byKeys = false;
   private turn = 0;
 
@@ -265,6 +274,7 @@ export class DragSession<G> {
   }
 
   private reset(): void {
+    this.missed = null;
     this.pad = null;
     this.verdict = null;
     this.pointer = null;
@@ -427,6 +437,7 @@ export class DragSession<G> {
       const words = this.words;
       this.end(true);
       this.words = words; // the refusal's words stay in the readout
+      this.missed = pad;
       this.d.render();
       if (answer.words !== null) this.d.told?.(answer.words); // only the app's words go to the chat, never the view's failed label
     }

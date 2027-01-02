@@ -1,23 +1,15 @@
-"""Where the secrets of an app's server live: an environment variable, then the macOS Keychain; and the private files beside them.
-The Keychain part takes a runner, so that a test never touches the real Keychain. A token goes to `security` through the stdin of
-`security -i`, never through argv, which `ps` shows. From spark's `servers/mcp/token_store.py`, with its names as parameters."""
+"""The secrets of an app's server: an environment variable first, then the safe place of the system (`platform_base.keys`). And what `ps` says of a
+recorded process. From spark's `servers/mcp/token_store.py`, with its names as parameters."""
 
 import contextlib
 import os
-import re
 import signal
-import subprocess
 import sys
-from pathlib import Path
 
-from platform_base.core.app_home import data_home_of
-from platform_base.core.part_name import write_file
-from platform_base.server.authenticator import MIN_TOKEN_LENGTH
+from platform_base.keys import (ACCOUNT, MIN_TOKEN_LENGTH, NAME_SHAPE, TOKEN_SHAPE, FileToken, KeychainToken, end_group, is_token,  # noqa: F401  as before
+                                key_place, run_command, signal_group, write_private)
 
-ACCOUNT, PATH_ACCOUNT, WEB_ACCOUNT = "bearer", "path", "web"
-TOKEN_SHAPE = re.compile(r"[A-Za-z0-9_-]+")
-#: A name goes into a command line of `security -i`, so it holds no space, quote or newline.
-NAME_SHAPE = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
+PATH_ACCOUNT, WEB_ACCOUNT = "path", "web"
 
 
 class AppNames:
@@ -31,49 +23,6 @@ class AppNames:
         self.service = app + "-mcp"
         stem = app.upper().replace("-", "_")
         self.token_variable, self.tunnel_variable = stem + "_MCP_TOKEN", stem + "_MCP_TUNNEL"
-
-
-def is_token(text):
-    """True for what `secrets.token_urlsafe` makes and is long enough to count; anything else is no token."""
-    return bool(text) and len(text) >= MIN_TOKEN_LENGTH and TOKEN_SHAPE.fullmatch(text) is not None
-
-
-def signal_group(pid, number):
-    """Send `number` to the process group that `pid` leads. Windows has no such groups: there its own command ends the program and all that hangs on it, but not what a program started that has ended before."""
-    if hasattr(os, "killpg"):
-        os.killpg(pid, number)
-    else:
-        subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], stdin=subprocess.DEVNULL, capture_output=True, check=False)
-
-
-def end_group(child, seconds=5):
-    """End `child`, which leads its own process group (`start_new_session`), and all that it started. A shell script that runs a program
-    without `exec` (Homebrew's and Tailscale's own wrappers) leaves the program on when only the script is ended."""
-    for number in (signal.SIGTERM, getattr(signal, "SIGKILL", signal.SIGTERM)):
-        with contextlib.suppress(OSError):  # the group is empty already
-            signal_group(child.pid, number)
-        with contextlib.suppress(subprocess.TimeoutExpired):
-            child.wait(seconds)
-
-
-def run_command(arguments, text=None, timeout=30):
-    """The default runner: (exit code, stdout) of one command, with `text` on its stdin. A missing program, or one that is not done in
-    `timeout` seconds, is exit code 127; its whole process group is ended then, and on a stop of this process too."""
-    try:
-        child = subprocess.Popen(arguments, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                                 start_new_session=True)
-    except OSError:
-        return 127, ""
-    try:
-        said = child.communicate(text, timeout=timeout)[0]
-    except BaseException as cut:  # Ctrl-C or a stop does not reach the other group by itself
-        end_group(child)
-        for pipe in (child.stdin, child.stdout, child.stderr):
-            pipe.close()
-        if isinstance(cut, (OSError, subprocess.SubprocessError)):
-            return 127, ""
-        raise
-    return child.returncode, said
 
 
 def command_of(pid, runner=run_command):
@@ -99,16 +48,6 @@ def end_recorded(pid, command, runner, kill, sleep):
     return False
 
 
-def write_private(path, text):
-    """`text` as the whole file `path`, readable by the person alone, and never inside a git work tree, where it could be committed.
-    A write that fails halfway leaves the old file. A link at `path` is replaced, never written through."""
-    path = Path(path).parent.resolve() / Path(path).name
-    if any((parent / ".git").exists() for parent in path.parents):
-        raise ValueError("%s is inside a git work tree: name a path outside it" % path)
-    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    write_file(path, text, private=True)
-
-
 class EnvironmentToken:
     """Strategy: the token in an environment variable. A value that is no token counts as none."""
 
@@ -120,55 +59,9 @@ class EnvironmentToken:
         return found if is_token(found) else None
 
 
-class KeychainToken:
-    """Strategy: the token in the macOS Keychain, under the name `service`."""
-
-    def __init__(self, service, runner=run_command, account=ACCOUNT):
-        self.service, self.runner, self.account = service, runner, account
-
-    def _run(self, command):
-        return self.runner(["security", "-i"], command + "\n")
-
-    def read(self):
-        code, said = self._run("find-generic-password -s %s -a %s -w" % (self.service, self.account))
-        lines = [line.replace("security> ", "").strip() for line in said.splitlines()]
-        found = next((line for line in reversed(lines) if line), "")
-        return found if code == 0 and is_token(found) else None
-
-    def write(self, token):
-        self._run("add-generic-password -s %s -a %s -w %s -U" % (self.service, self.account, token))
-
-    def delete(self):
-        self._run("delete-generic-password -s %s -a %s" % (self.service, self.account))
-
-
-class FileToken:
-    """Strategy: the token in a file that the person alone can read, on a computer with no Keychain, such as a Raspberry Pi."""
-
-    def __init__(self, path):
-        self.path = Path(path)
-
-    def read(self):
-        try:
-            found = self.path.read_text(encoding="utf-8").strip()
-        except (OSError, ValueError):
-            return None
-        return found if is_token(found) else None
-
-    def write(self, token):
-        with contextlib.suppress(OSError, ValueError):  # as the Keychain: who reads it after this sees that nothing was kept
-            write_private(self.path, token + "\n")
-
-    def delete(self):
-        with contextlib.suppress(FileNotFoundError):  # any other fault is said: a token that stays still opens the page
-            self.path.unlink()
-
-
 def web_keeper(names, system=None):
-    """Where `--keep-token` keeps the token of the page: the Keychain on a Mac, else the file `web-token` beside the app's store."""
-    if (sys.platform if system is None else system) == "darwin":
-        return KeychainToken(names.service, account=WEB_ACCOUNT)
-    return FileToken(data_home_of(names.service) / "web-token")
+    """Where `--keep-token` keeps the token of the page."""
+    return key_place(names.service, WEB_ACCOUNT, system)
 
 
 class TokenStore:
@@ -179,7 +72,7 @@ class TokenStore:
 
     @classmethod
     def of(cls, names):
-        return cls([EnvironmentToken(names.token_variable), KeychainToken(names.service)])
+        return cls([EnvironmentToken(names.token_variable), key_place(names.service)])
 
     def read(self):
         return next((found for found in (part.read() for part in self.parts) if found), None)

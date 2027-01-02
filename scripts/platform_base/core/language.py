@@ -48,6 +48,11 @@ def offered():
     return dict(_OFFERED)
 
 
+def wanted(header):
+    """The first language of an `Accept-Language` header that the app speaks, or None."""
+    return next((code for code in (each.partition(";")[0].partition("-")[0].strip().lower() for each in header.split(",")) if code in _OFFERED), None)
+
+
 def language():
     """The code of the language of this run."""
     return _NOW.get()

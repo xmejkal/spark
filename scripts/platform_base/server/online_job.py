@@ -8,15 +8,15 @@ from platform_base import ports
 from platform_base.server import sign_in
 from platform_base.server.online import OAuthOnline, OnlineService, OnlineStopper, chosen_tunnel, kept_log, not_for_online, tunnel_of
 from platform_base.server.token_commands import TokenMaker, make_path
-from platform_base.server.token_store import PATH_ACCOUNT, KeychainToken, web_keeper
+from platform_base.server.token_store import PATH_ACCOUNT, key_place, web_keeper
 
 
 def keychain_job(arguments, names, out, kept_web_token=True):
-    """Run the Keychain job that `arguments` name (`--make-token`, `--revoke-token` or `--make-path`) and exit with its code, or return
+    """Run the job of the kept secrets that `arguments` name (`--make-token`, `--revoke-token` or `--make-path`) and exit with its code, or return
     when they name none. An app's own `main` calls it too. With `kept_web_token` a revoke also ends the token that `--keep-token` kept:
     an app with no `--keep-token` passes False, so no `security` call asks for an item that is never there."""
     if arguments.make_token or arguments.revoke_token:
-        maker = TokenMaker(names, KeychainToken(names.service), os.environ)
+        maker = TokenMaker(names, key_place(names.service), os.environ)
         if arguments.make_token:
             sys.exit(maker.make(out))
         left = False
@@ -31,7 +31,7 @@ def keychain_job(arguments, names, out, kept_web_token=True):
                 print("The web page's token is still kept: it could not be removed.", file=out)
         sys.exit(maker.revoke(out) or int(left))
     if arguments.make_path:
-        sys.exit(make_path(names, KeychainToken(names.service, account=PATH_ACCOUNT), out))
+        sys.exit(make_path(names, key_place(names.service, PATH_ACCOUNT), out))
 
 
 class OnlineJob:
@@ -55,7 +55,7 @@ class OnlineJob:
         no_limit = getattr(arguments, "no_limit", None) is True  # an app with its own parser may not have the flag
         if no_limit and way.guard != "resource":
             return refuse("--no-limit needs --auth oauth: an address that stays on needs a sign-in")
-        keeper = KeychainToken(names.service, account=PATH_ACCOUNT) if way.keeps_path else None
+        keeper = key_place(names.service, PATH_ACCOUNT) if way.keeps_path else None
         made = tunnel_of(tunnel, getattr(arguments, "tunnel_values", {}), refuse, getattr(arguments, "page", None) is True)
         if made is None:
             return None

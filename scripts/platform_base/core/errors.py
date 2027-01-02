@@ -35,6 +35,10 @@ class SparkError(CodedMessageError):
         self.fix, self.status = t(fix_of(code, fix)), status
 
 
+#: The same under a name that names no app: what an app raises when it refuses inside an Operation.
+Refusal = SparkError
+
+
 def denied_path(filename, access=os.access):
     """The path the system refused (P1802): the first folder of `filename`'s path, from the top, that `access` will not let spark open, else
     the path itself, or its folder when it is not there yet (a write into a folder that refuses)."""

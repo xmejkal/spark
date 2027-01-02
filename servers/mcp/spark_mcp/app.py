@@ -164,7 +164,7 @@ def own_flags(argv):
         own.add_argument("--online-stop", action="store_true", help="stop the --online run")
         own.add_argument("--http", action="store_true", help="serve one project on 127.0.0.1 for a tunnel of your own, at a secret path and behind the token")
         own.add_argument("--allow-host", metavar="HOST", help="with --http: the host of your own tunnel")
-        own.add_argument("--make-token", action="store_true", help="make the token of --online and --http, and keep it in the Keychain. --revoke-token removes it")
+        own.add_argument("--make-token", action="store_true", help="make the token of --online and --http, and keep it in the safe place of this computer (the Keychain on a Mac). --revoke-token removes it")
         own.add_argument("--make-path", action="store_true", help="make a new secret path for --online")
         own.add_argument("--port", type=int, help="the port of --web, --online and --http (default: 3917)")
         own.add_argument("--url-file", metavar="PATH", help="with --web: write the address with its token to PATH, readable by you alone, and open no browser")
