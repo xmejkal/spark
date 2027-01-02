@@ -1,7 +1,7 @@
 # P2135 PR 3b: the picture in a note: rows
 
 Card: [P2135 #3033](https://github.com/xmejkal/spark/issues/3033).
-Rows 1 to 8 are the independent review's (the refuter), rows 9 to 15 those of a second one over the fixes and the privacy. This file holds the acted, raised and rejected findings only.
+Rows 1 to 8 are the independent review's (the refuter), rows 9 to 15 those of a second one over the fixes and the privacy. Row 16 is the push gate's, 2027-01-02. This file holds the acted, raised and rejected findings only.
 2026-12-31.
 
 | # | claim | source | status | evidence / where it went |
@@ -21,3 +21,4 @@ Rows 1 to 8 are the independent review's (the refuter), rows 9 to 15 those of a 
 | 13 | a menu with more than one choice shows only the first | review | acted | fixed: each choice is copied; no screen of spark has one |
 | 14 | the picture reaches a tool answer, a log, the project or another reader | review | rejected | dropped because no answer or log at any level held it, over `--web`, `--http` and stdio |
 | 15 | measuring a sticky row disturbs the person's page | review | rejected | dropped because each row stood where it was right after Save |
+| 16 | in WebKit the 3D view is missing from the picture | review | acted | fixed: WebKit draws an image inside the copy only after several draws, so the canvas is drawn itself, between the page and the marks; the walk's step fails without it |

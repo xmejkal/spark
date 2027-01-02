@@ -1,6 +1,6 @@
 {
   "bun": "1.4.2",
-  "bundle": "9229b9c1ea68259de543ee5c5da2b0056438d80976d453e0a85ed1d7b2491b38",
+  "bundle": "dab2651558e120f73c10c5dd95bd7e722339036638ce386b7886d00339058878",
   "sources": {
     "src/add_surface_view.ts": "dd0dcafd9c0be0af83f1a7221427cb4b9e511db233ae063196629be48faade1f",
     "src/app.ts": "c558d10918025226a860395774b8b106316f1f47c4d2dc3e4f3de68a605bf8b3",
@@ -39,7 +39,7 @@
     "src/operation_form.ts": "33d5998ee37f0faeb581341181b21de09d6a2f8b5fb11bb2770743dda0eeab11",
     "src/operation_runner.ts": "b3b2f645b6c5665c71e8dd4a890ee969de0e3ea07b8a48c219d3b301d3ebe154",
     "src/page.ts": "c751f861b4e0eb448c50f327ecf0cc74c474b7b3e1b8ceff75b6ac7d8b7103b4",
-    "src/page_picture.ts": "1f806924919a47c078edf815e2e86993d4bf1698e6318216dba1bcdc9680be4e",
+    "src/page_picture.ts": "2ff651f9f8c81177bcc9495b0cf72795699833e468d8c3c080fa5f748f6576ca",
     "src/part_names.ts": "b2eaeed076297017ff1a3275f8f1d6f304586fe6657d5a6fa30ede1ba7fc7bb6",
     "src/part_pictures.ts": "c438731b60a853e29f2c76a8cc6030923fc39e0c05c7d1164b57764c692a54d5",
     "src/part_shapes_3d.ts": "980cde2dd3eeb92e3c641f8d35ab7c645533d0259e01cdc914d6c34d06138aa4",
