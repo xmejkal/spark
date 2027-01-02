@@ -108,7 +108,7 @@ server another store than the default. The venv stays in the default store whate
 | where `--online` keeps its URL and what `--online-stop` needs | `<store>/mcp-online.json`, 0600, removed at the end | code (`OnlineState`) |
 | what the last `--online` run said | `<store>/mcp-online.log`, 0600, written new at each start | code (`LOG_FILE`) |
 | the address of `--http` | loopback only (127.0.0.1, localhost, ::1); any other host is refused: a tunnel is the way in | code (`StartSettings`) |
-| the bearer token of `--http` | none: the server refuses to start without one. A token has 32 or more characters of `A-Z a-z 0-9 - _`. Keep the token in the macOS Keychain with `--make-token` (item `spark-mcp`, account `bearer`). When the variable `SPARK_MCP_TOKEN` is set, it wins over the Keychain. It is meant for a test or an automated run, not for your shell's profile | your machine (`--make-token`, `--revoke-token`) |
+| the bearer token of `--http` | none: the server refuses to start without one. A token has 32 or more characters of `A-Z a-z 0-9 - _`. Keep the token in the macOS Keychain with `--make-token` (item `spark-mcp`, account `bearer`). Linux keeps it in the private file `~/.local/share/spark-mcp/bearer-token`, Windows in its Credential Manager. When the variable `SPARK_MCP_TOKEN` is set, it wins over the Keychain. It is meant for a test or an automated run, not for your shell's profile | your machine (`--make-token`, `--revoke-token`) |
 
 ## Serve claude.ai through a tunnel (P1451)
 
@@ -120,7 +120,7 @@ server another store than the default. The venv stays in the default store whate
 
 The way with two terminals below is the fallback, for your own tunnel. There the tunnel is outside spark: run it yourself, in your own terminal, because the start line prints the secret path once to stderr, and an agent's transcript would keep it.
 
-0. Once, in your own terminal (never through an agent: it refuses a pipe, so no transcript holds the token): `SPARK_HOME=<a store> PYTHONPATH=<repo>/servers/mcp <store>/venvs/mcp/bin/python -m spark_mcp --make-token`. It keeps a new token in the macOS Keychain, copies it to your clipboard and shows it once, in both forms of Claude's dialog.
+0. Once, in your own terminal (never through an agent: it refuses a pipe, so no transcript holds the token): `SPARK_HOME=<a store> PYTHONPATH=<repo>/servers/mcp <store>/venvs/mcp/bin/python -m spark_mcp --make-token`. It keeps a new token in the macOS Keychain (on Linux in a private file, on Windows in the Credential Manager), copies it to your clipboard and shows it once, in both forms of Claude's dialog.
 1. Terminal A, the tunnel first: `ssh -R 80:127.0.0.1:3917 nokey@localhost.run` (free, no account, no install; the domain rotates on each run). Note its host, like `<id>.lhr.life`.
 2. Terminal B: `SPARK_HOME=<a store> PYTHONPATH=<repo>/servers/mcp <store>/venvs/mcp/bin/python -m spark_mcp --http --project <a project> --allow-host <that host>`. Copy the connector URL from its start line. It ends with `(token: set)`: without a token the server exits 2 and says "no token: run `python -m spark_mcp --make-token` in your own terminal first" (then the rest of its sentence), and never serves open.
 3. claude.ai: Settings, Connectors, Add custom connector, paste the URL, open Advanced and give the token in the form your dialog has: in **Request headers**, header `Authorization` with the value `Bearer <the token>`; or, where the form says **Send as: Authorization: Bearer**, the token alone. Then ask for `show-layout` of a built project.
@@ -330,7 +330,7 @@ person, own terminal: deploy.py ... --token T  -> types yes -> erase + write
 | `--online --tunnel funnel`: no `tailscale` command, Tailscale stopped or signed out, Funnel or HTTPS off for the tailnet, a host other than 127.0.0.1 or localhost | exit 1 with a sentence that names the step; nothing is changed | install Tailscale with its command line and sign in; connect; turn on HTTPS and Funnel in the admin console; start without `--host ::1` |
 | `--online --tunnel funnel`: port 443 already serves something | exit 1; it is left on. If it is exactly a proxy to this port, the sentence says it is probably a leftover of a run | `tailscale funnel status`, then `tailscale funnel --https=443 off` if you no longer need it |
 | `--online-stop` or a stale start: "was not checked" | the run was gone and its tunnel's record could not be checked (a crash, or a Funnel that holds more than spark's proxy) | `tailscale funnel status` (funnel) or `ps -p <pid>` (localhost.run) |
-| `--online`: "the Keychain keeps no secret path" | the Keychain did not keep the path (a sandbox can block it): this connector URL is new on each start | run in your own terminal |
+| `--online`: "this computer keeps no secret path" | the Keychain, or off a Mac the private file, did not keep the path (a sandbox can block it): this connector URL is new on each start | run in your own terminal |
 | `--online` while one is on | exit 2, "already online until ..." | `--online-stop` |
 | the tunnel ended early | the run ends by itself with exit 0 and says "the tunnel ended" | start again (a new host) |
 | `--online-stop`: "still stopping" | the tunnel is closed; a tool call holds the local server | it ends after the call |

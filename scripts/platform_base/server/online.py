@@ -34,6 +34,11 @@ LOG_MOST = 1_000_000
 #: The Mac's own folder "Application Support" is the one name with a space that a path goes on after. shortcut: another folder's name after a space stays.
 ADDRESS = re.compile(r"\bhttps?://\S+|\b[\w-]+(?:\.[\w-]+)*\.(?:ts\.net|lhr\.life)\S*|\buser_\w+|[^\s<>]+@[^\s<>]+|(?<![\w.<])(?:~|/[^\s/\"',]+)/[^\s\"',]*(?:(?<=/Application) Support/[^\s\"',]*)?", re.IGNORECASE)
 STOP_SECONDS = 15
+#: The first line of a traceback, and the line of its error up to its class. In a group of errors a bar stands before each line.
+TRACEBACK = re.compile(r"[ |+]*(Exception Group )?Traceback \(most recent call last\):$")
+OWN_LINE = re.compile(r"((?: *\| )?[^\s:|][^\n:]*)")
+#: An error's class where no traceback stands before it: a cause that was never raised, one in a group, and a task of asyncio.
+ERROR = re.compile(r"([ |]*(?:[A-Za-z_]\w*\.)*\w*(?:Error|Exception|Group|Warning|Interrupt|Exit)(?=:)|.* exception=\w+(?=\())")
 
 
 class OnlineStop(Exception):
@@ -46,14 +51,31 @@ def without_addresses(text):
 
 
 class RunLog:
-    """Adapter: a stream that writes to `shown` as before, and keeps the same words without addresses and paths in the 0600 file `path`, new at each run."""
+    """Adapter: a stream that writes to `shown` as before, and keeps the same words in the 0600 file `path`, new at each run: without addresses and paths, and of
+    an error its class and its place, because its own words can quote the person and a chat reads this file (`online status`)."""
 
     def __init__(self, path, shown):
         write_private(path, "")
         self.file, self.shown, self.kept, self.lock = open(path, "a+", encoding="utf-8", buffering=1), shown, 0, threading.RLock()  # noqa: SIM115  `close` ends it
+        self.now = threading.local()  # of this thread: the `part` of a line that has no end yet, and `traced`: a traceback began, and its error's own line comes
+
+    def _with_no_message(self, text):
+        """The whole lines of `text`, with the class of each error and none of its words. An error's words can go on for more lines, up to the end of `text` or the
+        next traceback, so what prints an error gives it as one text, or as one line that holds all its words."""
+        kept, said = [], False
+        for line in text.splitlines(keepends=True):
+            if TRACEBACK.match(line):
+                self.now.traced, said = True, False
+            elif cut := (getattr(self.now, "traced", False) and OWN_LINE or ERROR).match(line):
+                self.now.traced, said, line = False, True, cut[1] + "\n"
+            elif said:
+                continue
+            kept.append(line)
+        return "".join(kept)
 
     def write(self, text):
-        words = without_addresses(text)
+        whole, end, self.now.part = (getattr(self.now, "part", "") + text).rpartition("\n")
+        words = without_addresses(self._with_no_message(whole + end))
         with contextlib.suppress(OSError, ValueError, RuntimeError), self.lock:  # a full disk, a closed log or a line of asyncio's own inside this one never stops the server
             if self.kept + len(words) > LOG_MOST:
                 self.file.seek(0)
@@ -360,7 +382,7 @@ class OnlineService:
         """(the settings served behind the tunnel's `public` host, the connector URL), with the kept secret path or a new one."""
         secret = kept_secret_path(self.path_keeper) if self.path_keeper else None
         if self.path_keeper and secret is None:
-            print("the Keychain keeps no secret path, so this connector URL is new on each start", file=out)
+            print("this computer keeps no secret path, so this connector URL is new on each start", file=out)
         served = HttpTransportSettings(settings.host, settings.port, allowed_hosts=[public], secret=secret)
         return served, served.connector_url(public)
 

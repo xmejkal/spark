@@ -77,6 +77,7 @@ PORTS = {
     "voice": Port("platform_base.voice", "SAYS", "how an app speaks: text to speech", "platform_base.contracts.voice:SayContractTest"),
     "notify": Port("platform_base.notify.table", "CHANNELS", "how a message reaches the person's phone when no screen is open",
                    "platform_base.contracts.notify:ChannelContractTest"),
+    "search": Port("platform_base.search", "SEARCHES", "which of an app's things fit what somebody says", "platform_base.contracts.search:SearchContractTest"),
     "supervisor": Port("platform_base.supervisor_folder", "SUPERVISORS", "how the parts of an app are started and stopped on one machine",
                        "platform_base.contracts.supervisor:SupervisorContractTest"),
     "telemetry": Port("platform_base.telemetry", "TELEMETRY", "what a served app tells of each run, for who watches it: log lines or OpenTelemetry",
@@ -148,9 +149,11 @@ def pick(port, settings, found=metadata.entry_points, made_with=()):
 def adapter_of(port, settings, found=metadata.entry_points):
     """The class of the adapter that `settings.use` names, loaded and checked, as `pick` says, not made: to read its
     `settings`, `cost` or `where`."""
-    name = settings.use or default(port)
+    name, own = settings.use or default(port), getattr(_module(port), PORTS[port].table)
+    if name in own:  # a built-in name stays built in, so the installed packages, which take milliseconds to read, have no say
+        return own[name]
     every, clashed = _gathered(port, found)
-    if name in clashed and name not in getattr(_module(port), PORTS[port].table):
+    if name in clashed:
         raise ValueError(clashed[name])
     if name not in every:
         raise ValueError("the %s port has no adapter %r: use one of %s" % (port, name, ", ".join(sorted(every))))

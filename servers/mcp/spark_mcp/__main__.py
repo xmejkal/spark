@@ -192,12 +192,12 @@ def parser():
                         "serve --http behind it on the one project of --project, in one process: needs a token (--make-token), puts the connector URL on the clipboard and in a "
                         "0600 file in the store, and shows it on stderr only in a terminal; stops at the time limit, on Ctrl-C, or with --online-stop")
     one_job.add_argument("--online-stop", action="store_true", help="stop the --online run that is on: its tunnel first, then its local server")
-    one_job.add_argument("--make-path", action="store_true", help="make a new secret path for --online and keep it in the macOS Keychain. "
+    one_job.add_argument("--make-path", action="store_true", help="make a new secret path for --online and keep it in the safe place of this computer (the Keychain on a Mac). "
                         "Then remove claude.ai's connector and add it again")
-    one_job.add_argument("--make-token", action="store_true", help="make a new bearer token, keep it in the macOS Keychain, show it once and "
-                        "copy it; only in a terminal (the environment variable SPARK_MCP_TOKEN, a token of 32 or more characters, wins over the Keychain; "
+    one_job.add_argument("--make-token", action="store_true", help="make a new bearer token, keep it in the safe place of this computer (the Keychain on a Mac), show it once and "
+                        "copy it; only in a terminal (the environment variable SPARK_MCP_TOKEN, a token of 32 or more characters, wins over the kept one; "
                         "it is for a test or an automated run only)")
-    one_job.add_argument("--revoke-token", action="store_true", help="remove the token from the Keychain; --http then refuses to start, and a running --http server refuses within about 5 seconds")
+    one_job.add_argument("--revoke-token", action="store_true", help="remove the kept token; --http then refuses to start, and a running --http server refuses within about 5 seconds")
     built.add_argument("--project", help="with --web, --http or --online: the folder of a spark project (init_project.py set it up, or it holds "
                        "requirements.json), on the store's list. The server serves it alone")
     built.add_argument("--url-file", metavar="PATH", help="with --web: write the address with this start's token to PATH (mode 0600) and never to stderr; no "

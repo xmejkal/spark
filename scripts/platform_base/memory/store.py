@@ -64,6 +64,9 @@ KEY = re.compile(r"[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)*")
 #: `back_to` of all code that wrote to the store, as a decimal number. A store with no stamp is at 1.
 DATA_STAMP = "platform.data"
 OWN = (CALLERS_FILE, "caps.json", "mcp-online.json", "mcp-online.log", "pause", DATA_STAMP, PROJECTS_FILE, "runs.jsonl", "spend.jsonl", "spend.lock")
+#: How the keys start that let somebody in: a token of another app, open codes and paired phones, the phones that get messages. They never go to git, and going
+#: back to an older save leaves them as they are now.
+WAYS_IN = ("agents/", "links/", "notify/")
 #: `write`'s `was` when the caller read nothing: replace whatever is there.
 ANY = object()
 #: Where the app's private folder is (`core.app_home`, which the settings read too), named here for the store's callers.
@@ -170,7 +173,7 @@ class Store(Adapter):
     values = {}
     #: The app's own: a call that gives its things as text, {"letters/ann.md": "Dear Ann, ..."}, for `store save-text`. None: the app has no text files.
     texts = None
-    #: The app's own: how its keys start that let somebody in, such as ("devices",). They never go to git with the text files, beside the platform's own (`store_text.WAYS_IN`).
+    #: The app's own: how its keys start that let somebody in, such as ("devices",). They never go to git with the text files, going back to an older save leaves them as they are now, and a bring-back leaves them out.
     ways_in = ()
     #: True for made-up data (`memory.demo.fill_once` sets it): its text files and the real ones never share a repository.
     made_up = False
@@ -181,6 +184,10 @@ class Store(Adapter):
         self.given = expanded(home).absolute()  # a line can print the path as the app wrote it, through a link
         self.app, self.home, self.version = app, self.given.resolve(), version
         self.how_to_list = how_to_list
+
+    def lets_in(self, key):
+        """Whether `key` holds who may come in, or a key to somewhere else."""
+        return key.startswith((*WAYS_IN, *self.ways_in))
 
     def read(self, key):
         """The bytes last written to `key`, or None for a key that the store does not hold."""

@@ -1,6 +1,6 @@
 {
-  "bun": "1.4.2",
-  "bundle": "dab2651558e120f73c10c5dd95bd7e722339036638ce386b7886d00339058878",
+  "bun": "1.4.5",
+  "bundle": "316df6f28cb18e780c98352b1dd79b6181f11923959e66ef6fe5cff9144caaa6",
   "sources": {
     "src/add_surface_view.ts": "dd0dcafd9c0be0af83f1a7221427cb4b9e511db233ae063196629be48faade1f",
     "src/app.ts": "c558d10918025226a860395774b8b106316f1f47c4d2dc3e4f3de68a605bf8b3",
@@ -17,7 +17,7 @@
     "src/context_sink.ts": "a5c4681906abb25f75fdc7e4d45ba7adbf73e8b0a3ea0bacb715494df33c247f",
     "src/deploy_view.ts": "7438d9af9ee369cdf3421527a56cece6265b6ba9830a380e383f63d5d0edd0b5",
     "src/design_check_view.ts": "4fe898bc033e87d7f99ca805a54c78af037c80ea1e46d29a2b26e1df3eb00514",
-    "src/drag.ts": "3d44fd3a3657253dd05377280fc86d3f5348cca315c7fd90efdc23d808a898a8",
+    "src/drag.ts": "15a4c66f8ece9a7ed64e3178e1f2508d02a5255bb8a938713da3ef4d3389f6a9",
     "src/drag_view.ts": "87a281e247a6e9033882271f8e7baea1ab32b1d1fb41dcf92da4af256ba52b60",
     "src/drawer_view.ts": "fd7ddb2476dcce476da3d12215f9f10640958c3c7e4dafab3243c1fcd2fefd14",
     "src/envelope.ts": "0cdfb50c997a56aba42a9a100ce2f04c61a63523dd39c44c4a0ea741b0c3305e",
@@ -60,7 +60,7 @@
     "src/spark_web_bridge.ts": "e7c56e9ef0eba5f4c8b137aad3e647e2dbdc74b6550790efed40b7ae89f071ab",
     "src/stage3d.ts": "9ee913118ce5c275d4e6097e3e2de0d5632a935f6439949fe4405daf8dac411b",
     "src/step_veil.ts": "b696042f182842e29114494ec64de44f02660ba9d2bb880ebbef6948c360eb3e",
-    "src/svg_marks.ts": "6f9f92322defdcf23db0dd230e3f28265fbf7ab40ed6e7e610e9c00daf8aaae8",
+    "src/svg_marks.ts": "2f76802d0b3ae17ca694cf8bb16949635ed98306ab4146bdc00e9f49724a7f2a",
     "src/svg_vocabulary.ts": "81d81ef2d2af21c1158645ab98cba7161a3128f48db108cf61e482fe6e4183c5",
     "src/switch_3d.ts": "8e2ffdb02e1ec76740a09bcb8e5d75980732bfb1eddf637da1a2b386412e9f19",
     "src/tell_copy.ts": "81e463a4c73958cf4c4f9b20dd97f8cbbdf86bf8577d8530dddb876791b4558c",

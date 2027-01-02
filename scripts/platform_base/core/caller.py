@@ -3,6 +3,7 @@ request (`server/authenticator.py`); the command line, stdio and a test have non
 
 from __future__ import annotations  # `str | None` on Python 3.9
 
+import contextlib
 import contextvars
 import os
 from dataclasses import dataclass
@@ -32,6 +33,16 @@ CAME = contextvars.ContextVar("came", default=None)
 def current_caller():
     """The `Caller` of the request being served over HTTP, or None outside one (stdio, a test, a lifespan)."""
     return _caller.get()
+
+
+@contextlib.contextmanager
+def as_caller(caller):
+    """Run a block with `caller` as its `current_caller()`: for each server that knows who is calling."""
+    held = _caller.set(caller)
+    try:
+        yield
+    finally:
+        _caller.reset(held)
 
 
 def for_the_owner(caller=None):

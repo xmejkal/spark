@@ -77,11 +77,20 @@ export function boxOfElement(root: SVGGraphicsElement, el: SVGGraphicsElement): 
 }
 
 // The signs of one marked part: an outline round `box`, and a tag with the number of each mark, and with who made it when an AI did. A tag stands over its
-// part, or under it when it would stand above `top`, and stays between `left` and `right`. The colours are the card's (`dr-` classes), and a dashed line is an AI's.
-export function partMarks([x, y, width, height]: Box, marks: [number: number, by: string, person: boolean][], size: number, top = -Infinity, right = Infinity, left = -Infinity): Mark[] {
+// part, or under it when it would stand above `top`, and stays between `left` and `right`. It moves off the tags in `taken` where there is room above `bottom`, and joins them. The colours are the card's (`dr-` classes), and a dashed line is an AI's.
+export function partMarks([x, y, width, height]: Box, marks: [number: number, by: string, person: boolean][], size: number, top = -Infinity, right = Infinity, left = -Infinity, taken: Box[] = [], bottom = Infinity): Mark[] {
   const text = marks.map(([number, by, person]) => (person ? String(number) : `${number} ${by} (AI)`)).join(", ");
   const tall = 1.5 * size, wide = 0.62 * size * [...text].length + size; // shortcut: letters are taken as 0.62 of their size wide; measure them when a name does not fit
-  const at = y - tall < top ? y + height : y - tall, from = Math.max(left, Math.min(x, right - wide));
+  const from = Math.max(left, Math.min(x, right - wide));
+  const covers = (at: number): boolean => taken.some(([tx, ty, tw, th]) => from < tx + tw && tx < from + wide && at < ty + th && ty < at + tall);
+  const usual = y - tall < top ? y + height : y - tall;
+  let at = usual, step = y - tall < top ? tall : -tall;
+  while (covers(at)) {
+    at += step; // a tag that would cover another one goes on up, and under its part when the top is reached
+    if (at < top) [at, step] = [y + height, tall];
+    if (at + tall > bottom) { at = usual; break; } // no room: it covers one, and stays in the picture
+  }
+  taken.push([from, at, wide, tall]);
   const n = (value: number): string => String(Math.round(value * 100) / 100);
   return [{
     name: "g", attrs: { class: marks.some(([, , person]) => person) ? "dr-mark" : "dr-mark ai" },
@@ -101,9 +110,10 @@ export function tagParts(root: SVGGraphicsElement, marks: readonly { part: strin
   const scale = root.getScreenCTM?.()?.a, signs: Mark[] = [];
   if (!scale) return; // it is not drawn now
   const edge = (root as Partial<SVGSVGElement>).viewBox?.baseVal; // a group that an app moves has no edge of its own
+  const taken: Box[] = [];
   for (const el of root.querySelectorAll<SVGGraphicsElement>("g[data-part]")) {
     const on = marks.filter((mark) => mark.part === el.dataset.part), box = on.length ? boxOfElement(root, el) : null;
-    if (box) signs.push(...partMarks(box, on.map((mark) => [mark.number, mark.by, mark.person]), TAG_PX / scale, edge?.y, edge?.width ? edge.x + edge.width : undefined, edge?.width ? edge.x : undefined));
+    if (box) signs.push(...partMarks(box, on.map((mark) => [mark.number, mark.by, mark.person]), TAG_PX / scale, edge?.y, edge?.width ? edge.x + edge.width : undefined, edge?.width ? edge.x : undefined, taken, edge?.height ? edge.y + edge.height : undefined));
   }
   if (!signs.length) return;
   const group = safeGroup(root.ownerDocument, signs);

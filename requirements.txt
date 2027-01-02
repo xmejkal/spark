@@ -3,4 +3,4 @@
 # esptool and mpremote are not here: Spark runs them with the Python that holds them on the person's computer, and a packed program is no such Python.
 mcp==2.4.1
 littlefs-python==0.19.2
-platform-base @ git+https://github.com/xmejkal/platform-base@11b498204efd279be2a641262a993c152e9ddbb7
+platform-base @ git+https://github.com/xmejkal/platform-base@6c01c891ce38a4961b240bae1d39e5f7bd977cee

@@ -44,15 +44,15 @@ class TokenMaker:
         token = secrets.token_urlsafe(32)
         self.keychain.write(token)
         if self.keychain.read() != token:
-            print("could not keep the token in the macOS Keychain. Nothing was shown. On another system set %s yourself"
-                  % self.names.token_variable, file=out)
+            print("could not keep the token in %s. Nothing was shown. Set %s yourself"
+                  % (self.keychain.place, self.names.token_variable), file=out)
             return 1
         copied = self.copier(["pbcopy"], token)[0] == 0
         print(self._words(token, copied), file=out)
         return 0
 
     def _words(self, token, copied):
-        lines = ["A new token is kept in the macOS Keychain (item %s). It is shown here once and never again." % self.names.service,
+        lines = ["A new token is kept in %s. It is shown here once and never again." % self.keychain.place,
                  "",
                  "    %s" % token,
                  "",
@@ -63,24 +63,28 @@ class TokenMaker:
                  "Claude cannot edit a connector's auth after adding it: remove the old connector and add it again.",
                  FOLLOWS]
         if EnvironmentToken(self.names.token_variable, self.environ).read():
-            lines.append("%s is set and wins over the Keychain: unset it, or the server serves that token and not this one."
+            lines.append("%s is set and wins over the kept one: unset it, or the server serves that token and not this one."
                          % self.names.token_variable)
         return "\n".join(lines)
 
     def revoke(self, out):
-        self.keychain.delete()
-        if self.keychain.read():
-            print("The token is still in the macOS Keychain: `security` did not remove it. Nothing else was changed.", file=out)
+        held, left = self.keychain.read(), False
+        try:
+            self.keychain.delete()
+        except OSError:
+            left = True
+        if left or self.keychain.read():
+            print("The token is still in %s: it could not be removed. Nothing else was changed." % self.keychain.place, file=out)
             return 1
-        print("The token is removed from the macOS Keychain. The server over HTTP now refuses to start until you make a new one. " + FOLLOWS,
-              file=out)
-        if EnvironmentToken(self.names.token_variable, self.environ).read():
-            print("%s is still set and still serves: unset it to revoke that token too." % self.names.token_variable, file=out)
+        serves = EnvironmentToken(self.names.token_variable, self.environ).read()
+        print("%s %s. %s %s" % ("The token is removed from" if held else "No token was kept in", self.keychain.place,
+                                "%s is still set and still serves: unset it to revoke that token too." % self.names.token_variable if serves
+                                else "The server over HTTP now refuses to start until you make a new one.", FOLLOWS), file=out)
         return 0
 
 
 def kept_secret_path(keychain):
-    """The secret path that the app keeps: the held one, else a new one that is written and read back. None for a Keychain that keeps
+    """The secret path that the app keeps: the held one, else a new one that is written and read back. None for a place that keeps
     nothing, so the caller says so and serves a path that is new on this start."""
     held = keychain.read()
     if held is None:
@@ -95,9 +99,9 @@ def make_path(names, keychain, out):
     keychain.write(secrets.token_urlsafe(32))
     kept = keychain.read()
     if kept is None or kept == old:
-        print("could not keep a new secret path in the macOS Keychain. Nothing was changed", file=out)
+        print("could not keep a new secret path in %s. Nothing was changed" % keychain.place, file=out)
         return 1
-    print("A new secret path is kept in the macOS Keychain (item %s, account path). The next --online has a new connector URL: in "
+    print("A new secret path is kept in %s. The next --online has a new connector URL: in "
           "claude.ai remove the %s connector and add it again, with that URL and the same token. A run that is on keeps its URL until it ends."
-          % (names.service, names.app), file=out)
+          % (keychain.place, names.app), file=out)
     return 0

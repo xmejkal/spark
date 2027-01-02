@@ -7,13 +7,14 @@ import shutil
 from dataclasses import dataclass
 
 from platform_base import ports
+from platform_base.server.token_store import KeychainToken, key_place
 from platform_base.server.tunnels import PROXY_NOT_ONLINE, Tunnel, tunnel_class
 
 
 class SignInWay(ports.Adapter):
     """Strategy: one way a caller signs in to an app served over HTTP. `settings` maps each flag it reads (with no `--`) to
     its help; `serve_app`'s parser adds them. `fixed_host` says that its tokens name the server's host, so the tunnel's
-    host must not change; `keeps_path` that the secret path is kept in the Keychain over restarts; `guard` which online
+    host must not change; `keeps_path` that the secret path is kept over restarts; `guard` which online
     service serves it: "token" (the bearer token and a secret path) or "resource" (an OAuth protected resource at /mcp)."""
 
     fixed_host = keeps_path = False
@@ -26,17 +27,18 @@ class SignInWay(ports.Adapter):
 
 
 class BearerWay(SignInWay):
-    """Strategy: a bearer token kept in the macOS Keychain, behind a secret path (the default)."""
+    """Strategy: a bearer token kept in the safe place of the system, behind a secret path (the default)."""
 
     name = "bearer"
-    summary = "the bearer token in the macOS Keychain (default)"
+    summary = "the bearer token that this computer keeps (default)"
     cost, where = "free", "mac"
     keeps_path = True
 
     def probe(self):
-        if shutil.which("security"):
-            return "pass", "the Keychain's security command is there"
-        return "fail", "no security command: the bearer token is kept in the macOS Keychain"
+        place = key_place("app-mcp")
+        if isinstance(place, KeychainToken) and not shutil.which("security"):
+            return "fail", "no security command: the bearer token is kept in the macOS Keychain"
+        return "pass", "the bearer token is kept in %s" % place.kind
 
 
 class OAuthWay(SignInWay):
