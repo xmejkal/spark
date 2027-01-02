@@ -5,6 +5,8 @@
 // of the answer), and the labels are the shell's `data-build-*`. A stage the answer leaves out is not drawn: the page has no stage table.
 // P1700: where the host has `/progress` (a browser), the chips are the server's live rows, never the page's guess: the first frame is the tool's
 // `spark/stages` (every stage "not tried"), then each poll on the 1 s timer, then one last poll after the end. Without it, the answer's rows.
+// story: story-build-the-design
+// story: story-refuse-a-wrong-board
 import type { EnvelopeView } from "./envelope_view";
 import { HeldCall } from "./held_call";
 import { resultOf, type RunResult } from "./operation_runner";

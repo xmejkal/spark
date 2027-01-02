@@ -1,6 +1,7 @@
 // The notes over the board in the App inside Claude (P1980 #2816, point 5): each note of the answer on screen as the web page words it, and a button
 // that asks Claude for the build when the answer's `next` offers it. The App runs no build itself (`APP_RUNS`), so the press sends the shell's words as the
 // person's message, as Tell Claude does. The message names the project's folder only, never its path. In a browser's page the journey draws both.
+// story: story-sheet-says-out-of-date
 import { viewOf } from "./envelope_view";
 import type { HostBridge } from "./host_bridge";
 import { elFor } from "./view_parts";

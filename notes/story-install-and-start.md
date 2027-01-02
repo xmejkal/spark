@@ -6,6 +6,8 @@ parent: "[[step-start]]"
 job: "[[job-wire-and-run]]"
 serves: "[[need-a-stranger-can]]"
 release: "[[release-basic-journey]]"
+screen: none, it happens in the terminal and in Claude
+spec: docs/2026-10-03-tools-design.md
 source: "README.md, 'Install'"
 ---
 I install Spark in Claude Code, and it adds the tools that it needs after my yes.

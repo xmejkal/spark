@@ -5,6 +5,7 @@ lists them in the board's `documents`, all or nothing, draws nothing, and fetche
 
     python3 -m unittest tests.test_find_documents
 """
+# story: story-research-a-missing-part
 
 import contextlib
 import hashlib

@@ -1,4 +1,5 @@
 """P82: the tools spark depends on, from one merged list (docs/2026-10-03-tools-design.md)."""
+# story: story-install-and-start
 
 import contextlib
 import io

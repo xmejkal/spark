@@ -5,6 +5,7 @@ These are the tests for the defect class, not for the values: that a table has O
 than two copies, that the ring a generator draws is the ring a checker demands plus a margin
 rather than a second literal, and that a project's own process reaches both.
 """
+# story: story-order-a-board
 
 import json
 import sys

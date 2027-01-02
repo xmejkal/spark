@@ -1,4 +1,5 @@
 """P219 step 3 (#201): look.py prints what the look found, in the lines a person reads, and changes nothing on the board."""
+# story: story-flash-after-my-yes
 
 import ast
 import contextlib

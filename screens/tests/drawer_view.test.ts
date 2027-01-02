@@ -1,3 +1,5 @@
+// story: story-find-a-part-in-the-drawer
+// story: story-say-what-i-own
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

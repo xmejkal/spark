@@ -103,16 +103,16 @@ class Part {
 function noteOn(runner: OperationRunner, project: string | null = "/p") {
   const parts: Record<string, Part> = {};
   for (const [, id] of shell.matchAll(/id="(note[a-z-]*)"/g)) parts[id] = new Part();
-  Object.assign(parts["note"].dataset, { saving: "saving", kept: "kept {id}", failed: "failed", away: "away" });
+  Object.assign(parts["note"].dataset, { saving: "saving", kept: "kept {id}", keptPlain: "kept {id}", failed: "failed", away: "away" });
   for (const id of ["note-open", "note-panel", "note-layer"]) parts[id].hidden = true;
   const doc = new Part();
-  const place = { step: "Step 9 of 9", tool: null as string | null, asked: [] as Point[], canvas: false };
+  const place = { step: "Step 9 of 9", tool: null as string | null, asked: [] as Point[], canvas: false, fingerprint: null as string | null, picture: (async () => null) as () => Promise<string | null> };
   const body = { dataset: {} as Record<string, string> };
   Object.assign(doc, {
     body, documentElement: { dataset: {}, clientWidth: 200 }, getElementById: (id: string) => parts[id] ?? (id === "step" ? { textContent: place.step } : null),
     createElementNS: () => new Part(), elementsFromPoint: (x: number, y: number) => (place.asked.push([x, y]), [parts["note-layer"], { closest: (what: string) => (what === (place.canvas ? "#canvas3d" : "[data-part]") ? { getAttribute: () => "led" } : null) }]),
   });
-  const note = new NoteMode({ doc: doc as unknown as Document, runner, board: () => ({ ...nothing, project }), tool: () => place.tool, partAt3d: () => "r1" });
+  const note = new NoteMode({ doc: doc as unknown as Document, runner, board: () => ({ ...nothing, project, fingerprint: place.fingerprint }), tool: () => place.tool, partAt3d: () => "r1", picture: () => place.picture() });
   note.ready();
   const draw = (...way: Point[]) => {
     parts["note-layer"].fire("pointerdown", { clientX: way[0][0], clientY: way[0][1] });
@@ -218,6 +218,7 @@ test("a mark that is drawn while the note is on its way is not taken, so what is
   const saving = note.save();
   draw([0, 0], [100, 50]);
   expect([parts["note-layer"].drawn.length, parts["note-words"].readOnly]).toEqual([0, true]);
+  await Bun.sleep(0); // the picture is made before the run
   answer(kept);
   await saving;
 });
@@ -310,4 +311,82 @@ test("a key in the note's own row does not reach the board, and a page that does
   expect(stopped).toBe(1);
   note.ready(false);
   expect(parts["note-open"].hidden).toBe(true);
+});
+
+const withPicture = answered({ status: "ok", data: { id: "20261231-030000-ab12", picture: true } });
+const pictureSent = (runner: FakeOperationRunner, i = 0) => (runner.calls[i].values.capture as { picture_png_base64?: string }).picture_png_base64;
+
+test("a note holds a picture of the screen, and the words say if it was kept", async () => {
+  const runner = new FakeOperationRunner({ [ADD_OP]: withPicture });
+  const { note, parts, place } = noteOn(runner);
+  place.picture = async () => "iVBORw0";
+  note.open();
+  await note.save();
+  expect([pictureSent(runner), parts["note-said"].textContent]).toEqual(["iVBORw0", "kept 20261231-030000-ab12"]);
+});
+
+test("a browser that cannot draw the page costs the picture and never the words", async () => {
+  const runner = new FakeOperationRunner({ [ADD_OP]: kept });
+  const { note, parts, place } = noteOn(runner);
+  parts["note"].dataset.keptPlain = "kept {id}, no picture";
+  place.picture = async () => { throw new Error("SecurityError"); };
+  note.open();
+  await note.save();
+  expect(runner.calls[0].values.capture).not.toHaveProperty("picture_png_base64");
+  expect(parts["note-said"].textContent).toBe("kept 20261231-030000-ab12, no picture");
+});
+
+test("a note whose marks are on another screen takes no picture of the one that shows", async () => {
+  const runner = new FakeOperationRunner({ [ADD_OP]: kept });
+  const { note, draw, place } = noteOn(runner);
+  let asked = 0;
+  place.picture = async () => (asked++, "iVBORw0");
+  note.open();
+  draw([0, 0], [100, 50]);
+  place.step = "Step 1 of 9";
+  note.moved();
+  await note.save();
+  expect([asked, pictureSent(runner)]).toEqual([0, undefined]);
+});
+
+test("after a Save with a picture that nobody answered the next goes without it, but not after spark's own answer", async () => {
+  for (const [first, second] of [[{ ok: false, refused: true, finding: null }, undefined], [{ ok: false, refused: false, finding: "no words" }, "iVBORw0"]] as Array<[RunResult, string | undefined]>) {
+    const runner = new FakeOperationRunner({ [ADD_OP]: first });
+    const { note, place } = noteOn(runner);
+    place.picture = async () => "iVBORw0";
+    note.open();
+    await note.save();
+    await note.save();
+    expect([pictureSent(runner, 0), pictureSent(runner, 1)]).toEqual(["iVBORw0", second]);
+  }
+});
+
+test("the state is of the moment of Save, also when the page moves on while the picture is made", async () => {
+  const runner = new FakeOperationRunner({ [ADD_OP]: kept });
+  const { note, place } = noteOn(runner);
+  place.picture = async () => ((place.step = "Step 1 of 9"), "iVBORw0");
+  note.open();
+  await note.save();
+  expect(sent(runner).state.step).toBe("Step 9 of 9");
+});
+
+test("the picture is of the page as the person marked it, before the note says that it is on its way", async () => {
+  const { note, parts, place } = noteOn(new FakeOperationRunner({ [ADD_OP]: kept }));
+  let said = "none";
+  place.picture = async () => ((said = parts["note-said"].textContent), null);
+  note.open();
+  await note.save();
+  expect(said).toBe("");
+});
+
+test("a board that changed under the marks gives no picture: the circle would lie on another place", async () => {
+  const runner = new FakeOperationRunner({ [ADD_OP]: kept });
+  const { note, draw, place } = noteOn(runner);
+  place.picture = async () => "iVBORw0";
+  place.fingerprint = "before";
+  note.open();
+  draw([0, 0], [100, 50]);
+  place.fingerprint = "after";
+  await note.save();
+  expect([pictureSent(runner), sent(runner).state.scene_fingerprint]).toEqual([undefined, "before"]);
 });

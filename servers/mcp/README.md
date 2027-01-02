@@ -250,7 +250,8 @@ Claude's context is checked by a person (the PR's checklist). The App calls one 
 
 `add-feedback` keeps one feedback note in the person's store ([the record](../../docs/guide/agents/feedback.md)) and writes no project. On the viewer
 and on each screen of the page, the Note button (or N) opens the note mode: the person draws a circle or an arrow, writes the words and presses Save. Save is
-the yes (the PO, 2026-12-14), so there is no preview, and the tool is in `APP_WRITES`. The screen sends its marks and what it showed as `capture`.
+the yes (the PO, 2026-12-14), so there is no preview, and the tool is in `APP_WRITES`. The screen sends its marks, what it showed and a picture of itself as `capture`,
+on the same way as the words. The answer says only whether a picture was kept, so Claude's text never holds it.
 On `--web` a note takes the project's one write slot like any write, so while a build runs Save is refused (`write_running`), and the words and marks stay.
 
 Over stdio, on the person's own computer, Claude also works with the notes ([P2163](https://github.com/xmejkal/spark/issues/3071)):

@@ -12,7 +12,8 @@ import type { HistoryLine } from "./app_draw";
 import { applyPageWords } from "./host_bridge";
 import { McpHostRunner } from "./operation_runner";
 import { SceneRevalidator } from "./revalidator";
-import { open, partAt3d, refuse } from "./screen";
+import { open, partAt3d, redraw3d, refuse } from "./screen";
+import { pictureOfPage } from "./page_picture";
 import { BuildView } from "./build_view";
 import { CheckView, firmwareBody } from "./check_view";
 import { designBody } from "./design_check_view";
@@ -82,7 +83,7 @@ document.getElementById("keep")?.addEventListener("click", () => void drawer.kee
 document.getElementById("kept")?.addEventListener("click", () => void drawer.switchBoard());
 document.getElementById("undo")?.addEventListener("click", () => void drawer.historyStep("undo")); // no Command Z: a keystroke is no press on a button
 document.getElementById("redo")?.addEventListener("click", () => void drawer.historyStep("redo"));
-const note = new NoteMode({ doc: document, runner, board: () => drawer.shown(), tool: () => journey?.state?.tool.name ?? null, partAt3d }); // P2135: over the board and the journey alike
+const note = new NoteMode({ doc: document, runner, board: () => drawer.shown(), tool: () => journey?.state?.tool.name ?? null, partAt3d, picture: () => pictureOfPage(document, document.getElementById("note-layer")!, redraw3d) }); // P2135: over the board and the journey alike
 new MutationObserver(() => note.moved()).observe(document.body, { subtree: true, childList: true, attributeFilter: ["data-view", "data-view3d"] }); // a new step's words, or another screen
 revalidator.watch(window, (fn, ms) => void setInterval(fn, ms), document);
 // The journey (P1688): a browser's page with no `?surface` opens on show-flow, every served tool a screen drawn from the server's own

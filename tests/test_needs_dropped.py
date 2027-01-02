@@ -7,6 +7,7 @@ it. Spark edits nothing from the flow.
 
     python3 -m unittest tests.test_needs_dropped
 """
+# story: story-change-in-the-middle
 
 import contextlib
 import html

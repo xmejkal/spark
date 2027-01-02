@@ -1,3 +1,4 @@
+// story: story-simulate-first
 import { afterEach, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

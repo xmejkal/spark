@@ -1,4 +1,5 @@
 """P211: the matching library — offers, fits and the three matchers (docs/2026-10-12-p211-matching-design.md)."""
+# story: story-pick-a-part-per-need
 
 import json
 import sys

@@ -1,5 +1,6 @@
 """P1901 #2725: the shopping list, the parts a project picks that you own none of, with their makers, numbers and a search link
 per number at each seller of the brief, and no price (`parts.py --shopping-list`)."""
+# story: story-shopping-list
 
 import contextlib
 import datetime

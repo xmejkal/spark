@@ -5,6 +5,7 @@ renderer's output.
 
     python3 -m unittest tests.test_wiring_data
 """
+# story: story-wire-from-the-sheet
 
 import contextlib
 import html

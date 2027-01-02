@@ -12,6 +12,7 @@ nulls is the output rather than a shortfall.
 
     python3 -m unittest discover -s tests -t tests
 """
+# story: story-install-and-start
 
 import contextlib
 import io

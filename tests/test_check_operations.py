@@ -7,6 +7,7 @@ envelope that check-bom has now, and what a frontend is told of each Operation.
 
     SPARK_HOME=<scratch> python3 -m unittest tests.test_check_operations
 """
+# story: story-check-the-design
 
 import contextlib
 import io

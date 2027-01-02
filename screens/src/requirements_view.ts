@@ -5,6 +5,8 @@
 // labels are the shell's `data-requirements-*`. The pictures are `PartPictures`, which the needs page uses too.
 // The maker's page (P1798, `mode.opName` false) has no form, outcome strip or steps: a heading and a sentence (the tool's `_meta`), Preview
 // and the "For developers" link stand after the bar.
+// story: story-build-the-design
+// story: story-keep-my-picks-on-the-page
 import type { EnvelopeView } from "./envelope_view";
 import type { OperationRunner } from "./operation_runner";
 import { PartPictures } from "./part_pictures";

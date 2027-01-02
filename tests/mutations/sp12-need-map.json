@@ -1,0 +1,20 @@
+[
+ {
+  "file": "tools/need_map.py",
+  "name": "SP12: a story that a command does has no code (test_need_map: a story that a command does has code)",
+  "find": "bool(operations or row[\"screens\"] or row[\"command\"])",
+  "replace": "bool(operations or row[\"screens\"])"
+ },
+ {
+  "file": "tools/need_map.py",
+  "name": "SP12: a screen that is left out on purpose counts as missing (test_need_map: one with no screen on purpose lacks none)",
+  "find": "not row[\"screens\"] and not row[\"no_screen\"]",
+  "replace": "not row[\"screens\"]"
+ },
+ {
+  "file": "tools/need_map.py",
+  "name": "SP12: what has code comes first in its release (test_need_map: what has no code comes first)",
+  "find": "key=lambda row: (row[\"built\"], not row[\"left\"])",
+  "replace": "key=lambda row: (not row[\"built\"], not row[\"left\"])"
+ }
+]
