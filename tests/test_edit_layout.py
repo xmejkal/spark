@@ -4,6 +4,7 @@ P1237 L3 (design row 12, the write half): `edit-layout`, `layout.py edit`, on a 
 
     python3 -m unittest tests.test_edit_layout
 """
+# story: story-move-parts-on-the-board
 
 import contextlib
 import hashlib

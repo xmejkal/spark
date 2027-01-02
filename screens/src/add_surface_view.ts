@@ -2,6 +2,7 @@
 // opens. The preview is the dry run (`add-surface-preview`): the heading, the sentence, the perfboard's name (Python's `data.name`), Preview and Keep.
 // Keep runs the write with the preview's fingerprint (`screen.keep`), then the kept line stands. It holds no sentence: the labels are the shell's
 // `data-add-surface-*`, and the toolbar, the findings and the notes come from `paintScreen`; the tool's form and its outcome strip are left out (the PO's screen has none). A refusal draws only what `paintScreen` draws.
+// story: story-solder-on-a-perfboard
 import type { EnvelopeView } from "./envelope_view";
 import { parseSvg } from "./safe_svg";
 import { paintScreen, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";

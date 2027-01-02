@@ -1,6 +1,7 @@
 """P1078 (#1582): run-scenario, the scenario run as an Operation on the core. No test spends a Wokwi minute: the token is
 dropped in setUp, a paid run gets the test token "t" and a fake `run` that starts no program, and a dry run's world
 refuses any program."""
+# story: story-simulate-first
 
 import io
 import json

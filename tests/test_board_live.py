@@ -1,4 +1,5 @@
 """P247 (#267): the live try checks the grant and the pins before it sends anything, and resets after any code that got in."""
+# story: story-run-code-live
 
 import json
 import sys

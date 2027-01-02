@@ -5,6 +5,7 @@ record, asks each surface kind whether it is one, checks the kind can read it, a
 
     SPARK_HOME=<scratch> python3 -m unittest tests.test_add_surface
 """
+# story: story-solder-on-a-perfboard
 
 import contextlib
 import io

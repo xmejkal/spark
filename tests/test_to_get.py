@@ -1,4 +1,5 @@
 """P1900 #2723: the list to get, the picks whose part you own none of (`to_get.picks`), and its rows and line (`to_get.rows`, `to_get.line`)."""
+# story: story-shopping-list
 
 import json
 import os

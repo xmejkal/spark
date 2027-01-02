@@ -1,6 +1,7 @@
 """P737 steps 4 and 5: research.py finds a record's geometry gaps, keeps the documents the DFRobot wiki lists, asks one
 question per gap that cites the kept drawing, and writes the replies as unverified facts. No network: the page and the
 files come through the outside's `fetch`; the store is a scratch folder; the replies come through the outside."""
+# story: story-research-a-missing-part
 
 import contextlib
 import hashlib

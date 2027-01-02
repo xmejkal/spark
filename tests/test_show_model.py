@@ -4,6 +4,7 @@
 
     SPARK_HOME=<scratch> python3 -m unittest tests.test_show_model
 """
+# story: story-turn-the-board-in-3d
 
 import base64
 import hashlib

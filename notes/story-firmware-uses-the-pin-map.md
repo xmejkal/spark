@@ -6,6 +6,7 @@ parent: "[[step-firmware]]"
 job: "[[job-wire-and-run]]"
 serves: "[[need-firmware-is-mine]]"
 release: "[[release-basic-journey]]"
+spec: docs/archive/2026-10-01-firmware-and-tests.md
 source: "README.md, 'What works today'"
 ---
 My firmware takes its pins from Spark's file, so the code and the wires agree.

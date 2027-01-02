@@ -6,6 +6,8 @@ parent: "[[step-know-parts]]"
 job: "[[job-idea-to-parts]]"
 serves: "[[need-use-what-i-own]]"
 release: "[[release-basic-journey]]"
+left: "only orders of DFRobot can be imported"
+spec: docs/2026-10-04-store-design.md
 source: "README.md, 'What works today'"
 ---
 I say in plain words what I own, and Spark keeps it in my drawer.

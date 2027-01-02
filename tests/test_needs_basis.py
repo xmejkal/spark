@@ -6,6 +6,7 @@ It covers `design/needs_basis`, its writer in `design/set_needs` and its reader 
 
     python3 -m unittest tests.test_needs_basis
 """
+# story: story-change-in-the-middle
 
 import contextlib
 import hashlib

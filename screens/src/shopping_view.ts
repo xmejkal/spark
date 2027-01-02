@@ -3,6 +3,7 @@
 // Python's; the labels are the shell's `data-shopping-*`, and every text goes in by `textContent`. A link opens the seller's search in a new tab;
 // a printed sheet keeps the seller's name and Python's `host` beside it, "LaskaKit (laskakit.cz)" (viewer.css's print rule). Print calls the
 // print function given (the browser's own by default); Back to Needs opens `needs`, as the home's drawer button opens `drawer`.
+// story: story-shopping-list
 import { paintScreen, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
 import { elFor, rowsOf, text, valueOf } from "./view_parts";
 
