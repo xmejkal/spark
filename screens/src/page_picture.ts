@@ -7,6 +7,7 @@ const MOST_SIDE = 8192; // px of a canvas's side, and of its area: a phone's bro
 const MOST_AREA = 16_000_000;
 const PATIENCE_MS = 8000;
 const STILL = "\n*, *::before, *::after { animation: none !important; transition: none !important }"; // the copy would start each one again, and a move's tags start unseen
+const ABOVE = "\nhtml, body { background: none !important } * { visibility: hidden !important } #strip, #strip *, #note-layer, #note-layer * { visibility: visible !important }"; // what can lie over the 3D view: the refused strip, which is sticky, and the marks
 
 // The scales to try, the sharpest first: the device's own up to 2, smaller for a page too large for a canvas, then halves.
 export function scalesOf(width: number, height: number, ratio: number): number[] {
@@ -39,9 +40,10 @@ export function stuckBy(row: HTMLElement): number {
   return stuck - own;
 }
 
-// The page as one SVG text. The note's own row keeps its room, so the marks stay over what they mark, and is not drawn. A canvas's picture is no part of a copy, so an image stands in for it.
+// The page as one SVG text. The note's own row keeps its room, so the marks stay over what they mark, and is not drawn. A canvas's picture is no part of a copy, so an empty box keeps its
+// room: WebKit draws an image inside the copy late or never, so `pictureOfPage` draws the canvas itself.
 // shortcut: a box that scrolls inside the page is drawn from its top; upgrade when a screen has more of them than the raw answer.
-function pageSvg(doc: Document, width: number, height: number, windowHeight: number, xmlns: string): string {
+function pageSvg(doc: Document, width: number, height: number, windowHeight: number, xmlns: string): [page: string, above: string] {
   const body = doc.body.cloneNode(true) as HTMLElement;
   const live = [...doc.body.querySelectorAll<HTMLElement>("*")], copies = [...body.querySelectorAll<HTMLElement>("*")];
   live.forEach((one, i) => { // a sticky row sticks to the person's window, which the copy has none of: it keeps the place that it has now
@@ -59,10 +61,9 @@ function pageSvg(doc: Document, width: number, height: number, windowHeight: num
   const drawn = [...doc.body.querySelectorAll("canvas")];
   [...body.querySelectorAll("canvas")].forEach((copy, i) => {
     const box = drawn[i].getBoundingClientRect(), look = getComputedStyle(drawn[i]);
-    const image = doc.createElement("img");
-    image.setAttribute("src", drawn[i].toDataURL());
-    image.setAttribute("style", `display: block; width: ${box.width}px; height: ${box.height}px; background: ${look.backgroundColor}; border-radius: ${look.borderRadius}`);
-    copy.replaceWith(image);
+    const room = doc.createElement("div");
+    room.setAttribute("style", `display: block; width: ${box.width}px; height: ${box.height}px; background: ${look.backgroundColor}; border-radius: ${look.borderRadius}`);
+    copy.replaceWith(room);
   });
   for (const script of [...body.querySelectorAll("script")]) script.remove();
   body.querySelector<HTMLElement>("#note")?.style.setProperty("visibility", "hidden");
@@ -70,7 +71,11 @@ function pageSvg(doc: Document, width: number, height: number, windowHeight: num
   const style = doc.createElement("style");
   style.textContent = stylesFor([...doc.querySelectorAll("style")].map((one) => one.textContent).join("\n"), windowHeight) + STILL;
   root.append(style, body);
-  return `<svg xmlns="${xmlns}" width="${width}" height="${height}"><foreignObject width="100%" height="100%">${xmlSafe(new XMLSerializer().serializeToString(root))}</foreignObject></svg>`;
+  const svg = (): string => "data:image/svg+xml;charset=utf-8," // a blob: address would lock the canvas
+    + encodeURIComponent(`<svg xmlns="${xmlns}" width="${width}" height="${height}"><foreignObject width="100%" height="100%">${xmlSafe(new XMLSerializer().serializeToString(root))}</foreignObject></svg>`);
+  const page = svg();
+  style.textContent += ABOVE;
+  return [page, svg()];
 }
 
 // `over` is the marks' layer, the box that their points are fractions of; the picture is that box. `redraw3d` draws the 3D view again: its pixels last only until the browser shows them.
@@ -79,10 +84,21 @@ export async function pictureOfPage(doc: Document, over: Element, redraw3d: () =
   if (!(box.width > 0 && box.height > 0)) return null;
   redraw3d();
   const width = doc.documentElement.clientWidth, height = Math.ceil(Math.max(page.height, box.bottom - page.top));
-  const image = new Image();
-  image.setAttribute("src", "data:image/svg+xml;charset=utf-8," + encodeURIComponent(pageSvg(doc, width, height, doc.defaultView?.innerHeight ?? height, over.querySelector("svg")!.namespaceURI!))); // a blob: address would lock the canvas
-  const ready = await Promise.race([image.decode().then(() => true), new Promise<false>((late) => setTimeout(() => late(false), PATIENCE_MS))]);
+  const boards = [...doc.body.querySelectorAll("canvas")].map((live) => { // now: see `redraw3d`
+    const still = doc.createElement("canvas");
+    still.width = live.width;
+    still.height = live.height;
+    still.getContext("2d")?.drawImage(live, 0, 0);
+    return { still, at: live.getBoundingClientRect() };
+  }).filter(({ still, at }) => still.width > 0 && still.height > 0 && at.width > 0 && at.height > 0); // a hidden 3D view has no box, and an empty canvas cannot be drawn
+  const images = pageSvg(doc, width, height, doc.defaultView?.innerHeight ?? height, over.querySelector("svg")!.namespaceURI!).map((address) => {
+    const image = new Image();
+    image.setAttribute("src", address);
+    return image;
+  });
+  const ready = await Promise.race([Promise.all(images.map((image) => image.decode())).then(() => true), new Promise<false>((late) => setTimeout(() => late(false), PATIENCE_MS))]);
   if (!ready) return null;
+  const [all, above] = images;
   return smallEnough(scalesOf(box.width, box.height, doc.defaultView?.devicePixelRatio ?? 1), (scale) => {
     const canvas = doc.createElement("canvas");
     canvas.width = Math.max(1, Math.round(box.width * scale));
@@ -92,7 +108,9 @@ export async function pictureOfPage(doc: Document, over: Element, redraw3d: () =
     pen.fillStyle = "#FFFFFF";
     pen.fillRect(0, 0, canvas.width, canvas.height);
     pen.scale(scale, scale);
-    pen.drawImage(image, page.left - box.left, page.top - box.top, width, height);
+    pen.drawImage(all, page.left - box.left, page.top - box.top, width, height);
+    for (const { still, at } of boards) pen.drawImage(still, at.left - box.left, at.top - box.top, at.width, at.height);
+    pen.drawImage(above, page.left - box.left, page.top - box.top, width, height);
     return canvas.toDataURL("image/png");
   });
 }
