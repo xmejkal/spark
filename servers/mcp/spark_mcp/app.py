@@ -183,15 +183,15 @@ def main(argv=None):
     if arguments.web:
         web = calls.WebPolicy(str(project.folder))
         try:
-            return serve_app({op: operation_catalogue.CATALOGUE[op] for op in calls.ALLOW}, operation_catalogue.outside_builder_for, calls.policy(make_policy=web), "spark", argv=argv,
+            return serve_app({op: operation_catalogue.CATALOGUE[op] for op in calls.ALLOW_ONE_PROJECT}, operation_catalogue.outside_builder_for, calls.policy(make_policy=web), "spark", argv=argv,
                              store=store.home(), command=COMMAND, tools=page_tools(web), page=calls.APP_HTML)
         except OSError as stopped:  # the port is taken, or the --url-file cannot be written
             built.error("--web cannot serve: %s" % stopped)
     if away:
         project = str(project.folder)
-        return serve_app({op: operation_catalogue.CATALOGUE[op] for op in calls.ALLOW}, operation_catalogue.outside_builder_for, calls.policy(make_policy=calls.HttpPolicy(project)), "spark",
+        return serve_app({op: operation_catalogue.CATALOGUE[op] for op in calls.ALLOW_ONE_PROJECT}, operation_catalogue.outside_builder_for, calls.policy(make_policy=calls.HttpPolicy(project)), "spark",
                          argv=[*argv, "--auth", "bearer"],  # typed, so no setting of this machine picks another sign-in
-                         store=store.home(), command=COMMAND, tools=away_tools(project), cards=[op for op in calls.ALLOW if op in calls.APP_FOR], page=calls.APP_HTML)
+                         store=store.home(), command=COMMAND, tools=away_tools(project), cards=[op for op in calls.ALLOW_ONE_PROJECT if op in calls.APP_FOR], page=calls.APP_HTML)
     today.quit_as_interrupt()
     calls.catalogue = crashes_kept({op: calls.catalogue[op] for op in calls.ALLOW}, code(), MemoryStore("spark", store.home()))
     serve_app({**calls.catalogue, **status(), **events(), **code_operations()}, operation_catalogue.outside_builder_for, calls.policy(), "spark", argv=argv,

@@ -62,9 +62,9 @@ def cli_forms():
     return forms
 
 
-def served(op, dry_only, not_served, serves=()):
-    """The cell of an interface that serves `op` as ALLOW lists it: dry run only, or without an argument it does not take."""
-    if op not in calls.ALLOW:
+def served(op, dry_only, not_served, serves=(), allow=calls.ALLOW_ONE_PROJECT):
+    """The cell of an interface that serves `op` as its `allow` lists it: dry run only, or without an argument it does not take."""
+    if op not in allow:
         return NOT_YET
     if op in dry_only:
         return "partly: dry run only, " + dry_only[op].cost
@@ -119,7 +119,7 @@ def operation_rows():
         rows.append(dict(
             area=AREA_OF[op], operation=op, summary=cls.summary or "", core=works(),
             cli=works(form) if form else NOT_DERIVED,
-            mcp_stdio=served(op, calls.DRY_ONLY, calls.NOT_SERVED),
+            mcp_stdio=served(op, calls.DRY_ONLY, calls.NOT_SERVED, allow=calls.ALLOW),
             mcp_http=served(op, calls.HTTP_DRY_ONLY, calls.NOT_SERVED),
             local_web=served(op, calls.HTTP_DRY_ONLY, calls.NOT_SERVED, calls.WEB_SERVES),
             viewer=viewer_cell(op, views), command=command_cell(form, alone, texts),
