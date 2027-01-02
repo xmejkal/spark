@@ -12,4 +12,4 @@ When I add or change a part in the middle, I want to hear what no longer fits an
 
 ---
 
-Guess of the AI: the wording is shortened from J2. The AI wrote when and today. The PO said only the change itself; the discovery marks the rest as the facilitator's.
+Guess of the AI: the wording is shortened from J2. The AI wrote when and today. The PO confirmed J2 and J3 as written on 2026-11-17 (p867 D19), not this shorter text.

@@ -12,4 +12,6 @@ When I come back to a gadget, I want to see where it stands and what comes next,
 
 ---
 
+The PO confirmed J1 on 2026-11-17 (p867 D19).
+
 Guess of the AI: when and today are the AI's words.

@@ -14,6 +14,13 @@ The project screen names one next step, with one button.
 
 Read: the card says that today's screen says two.
 
+Requirements (proposed):
+
+1. One thing is offered as next, and everything else is quieter.
+   Example: The parts are picked, so "build" is next, and "change a pick" is smaller.
+2. The next step is the same as the one that the chat gives.
+   Example: Both say "build".
+
 ---
 
-Guess of the AI: the wording, and which step, job and need it hangs on.
+Guess of the AI: the wording, and which step, job and need it hangs on. The requirements were written by an AI from the pages of Spark. The examples are made up.
