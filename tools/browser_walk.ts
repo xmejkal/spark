@@ -192,6 +192,51 @@ await step("breadboard", "the 3D view draws, picks a part, follows the step line
   await until("the 2D readout", async () => (await readout()).includes(words.enter)).catch(async () => { throw new Error(`the readout did not give the 2D drag hint back: "${await readout()}"`); });
   await home();
 });
+// P2135: the note's picture. Only a real browser draws it; the unit tests hold the arithmetic. It is read from what the page sends, as a note is private to the store.
+await step("-", "a note keeps a picture of the 3D view", async () => {
+  await press(/Wiring:/);
+  await until("a drawing with parts", () => js(`document.querySelectorAll("svg [data-part], svg g.part").length >= 3`), 30_000);
+  await press(/^3D$/);
+  const line = (await js(`document.getElementById("step").textContent`)) as string;
+  await until("the 3D view", () => labelEnds(line));
+  await press(/^Note$/);
+  await js(`(() => { const real = window.fetch; window.fetch = (to, made) => { if (String(made?.body).includes("picture_png_base64")) window.sentNote = made.body; return real(to, made); };
+    const field = document.createElement("textarea"); field.id = "walk-field"; field.value = "\u2588".repeat(200); field.style = "display: block; width: 200px; height: 60px; color: black";
+    document.getElementById("stage3d").after(field);
+    const layer = document.getElementById("note-layer").getBoundingClientRect(), canvas = document.querySelector("#canvas3d canvas").getBoundingClientRect();
+    window.noteBox = { tall: layer.height / layer.width, x: (canvas.left - layer.left) / layer.width, y: (canvas.top - layer.top) / layer.height, w: canvas.width / layer.width, h: canvas.height / layer.height };
+    const words = document.getElementById("note-words"); words.value = "the walk's note"; })()`);
+  // One line across the 3D view, and where the picture must stay blank: the note's own row and the inside of the filled field.
+  await js(`(() => { const layer = document.getElementById("note-layer"), canvas = document.querySelector("#canvas3d canvas").getBoundingClientRect(), y = canvas.top + canvas.height / 2;
+    layer.setPointerCapture = () => {}; // a made-up pointer cannot be captured
+    const fire = (type, x) => layer.dispatchEvent(new PointerEvent(type, { pointerId: 1, isPrimary: true, button: 0, clientX: x, clientY: y, bubbles: true }));
+    fire("pointerdown", canvas.left + 100); fire("pointermove", canvas.left + 300); fire("pointerup", canvas.left + 300);
+    const all = layer.getBoundingClientRect(), inside = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return [(r.left + 6 - all.left) / all.width, (r.top + 6 - all.top) / all.height, (r.width - 26) / all.width, (r.height - 12) / all.height]; };
+    window.noteBlank = { row: inside("note-panel"), field: inside("walk-field") };
+    window.noteLine = [(canvas.left + 200 - all.left) / all.width, (y - all.top) / all.height]; })()`);
+  await press(/^Save note$/);
+  await until("the note to be kept", () => js(`/^Kept as note/.test(document.getElementById("note-said").textContent)`));
+  const said = (await js(`document.getElementById("note-said").textContent`)) as string;
+  if (!/with a picture/.test(said)) throw new Error(`this browser gave no picture: "${said}"`);
+  await js(`(() => { const image = new Image(); image.onload = () => { const box = window.noteBox, small = document.createElement("canvas"); small.width = small.height = 32;
+      const at = small.getContext("2d"); at.drawImage(image, box.x * image.width, box.y * image.height, box.w * image.width, box.h * image.height, 0, 0, 32, 32);
+      const px = at.getImageData(0, 0, 32, 32).data, seen = new Set(); for (let i = 0; i < px.length; i += 4) seen.add(px[i] + "," + px[i + 1] + "," + px[i + 2]);
+      const whole = document.createElement("canvas"); whole.width = image.width; whole.height = image.height; const pen = whole.getContext("2d"); pen.drawImage(image, 0, 0);
+      const marked = ([x, y, w, h]) => { const all = pen.getImageData(x * image.width, y * image.height, w * image.width, h * image.height).data; let dark = 0; for (let i = 0; i < all.length; i += 4) if (all[i] < 128) dark++; return dark; };
+      const [red, green, blue] = pen.getImageData(window.noteLine[0] * image.width, window.noteLine[1] * image.height, 1, 1).data;
+      window.notePicture = { colours: seen.size, tall: image.height / image.width - box.tall, line: red > 120 && green < 80 && blue < 80, row: marked(window.noteBlank.row), field: marked(window.noteBlank.field) };
+      document.getElementById("walk-field").remove(); };
+    image.src = "data:image/png;base64," + JSON.parse(window.sentNote).params.arguments.capture.picture_png_base64; })()`);
+  await until("the picture to be read", () => js(`!!window.notePicture`));
+  const { colours, tall, line: drawn, row, field } = await js(`window.notePicture`);
+  if (colours < 20) throw new Error(`the 3D board is not in the note's picture: ${colours} colours where it stands`);
+  if (!drawn) throw new Error("the line that was drawn is not in the note's picture, or not where it was drawn");
+  if (row > 0) throw new Error("the note's own row is in the picture");
+  if (field > 0) throw new Error("what a field holds is in the note's picture");
+  if (Math.abs(tall) > 0.01) throw new Error(`the note's picture is not the box of its marks: its height is off by ${tall.toFixed(3)} of its width`);
+  await press(/^2D$/);
+  await home();
+});
 await step("-", "your drawer opens", async () => {
   await press(/^Your drawer$/);
   await until("the drawer's rows, or its empty words", () => js(`${BUTTONS}.some(b => b.textContent.trim() === "Change") || /Your drawer is empty/.test(document.body.innerText)`));

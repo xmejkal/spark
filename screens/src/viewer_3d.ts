@@ -271,6 +271,11 @@ export class ThreeBoardRenderer implements Renderer3d {
     this.stage.zoom(factor);
   }
 
+  // The same look once more: the canvas can be read right after a draw only.
+  redraw(): void {
+    this.stage.controls.dispatchEvent({ type: "change" });
+  }
+
   partAt(clientX: number, clientY: number): string | null {
     return this.board3d ? hitPart(this.stage.hitsAt(clientX, clientY), this.board3d) : null;
   }

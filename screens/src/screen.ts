@@ -44,6 +44,7 @@ export const modelsOf = (host: Host): ModelLoad | undefined => {
 };
 // The part under a point of the window in the 3D view, for a feedback note (P2135).
 export const partAt3d = (x: number, y: number): string | null => three?.partAt(x, y) ?? null;
+export const redraw3d = (): void => three?.redraw();
 const renderer3d = (doc: Document, host: Host = {}): Renderer3d => ({
   show: (scene, failed) => {
     const holder = byId(doc, "canvas3d");
