@@ -13,7 +13,9 @@ describe("the scene of button-light-xiao", () => {
   test("schema 1 on a breadboard", () => {
     expect(scene.schema).toBe(1);
     // P1892: the half board stands for pololu-4000 (was record null, thickness_mm null)
-    expect(scene.surface).toEqual({ id: "breadboard", kind: "breadboard", record: "pololu-4000", thickness_mm: 8.3, title: "Breadboard", outline: [10.05, 3.643, 310.299, 200.315] });
+    const { relief, ...surface } = scene.surface; // P2037 PR 7a-2: the relief has its own test below
+    expect(relief).not.toBeNull();
+    expect(surface).toEqual({ id: "breadboard", kind: "breadboard", record: "pololu-4000", thickness_mm: 8.3, title: "Breadboard", outline: [10.05, 3.643, 310.299, 200.315] });
   });
   test("a scene with no title reads as null, and a title that is not a string is refused", () => {
     const d = answer("button-light-xiao").data;
@@ -107,6 +109,25 @@ describe("the board's thickness (P1891)", () => {
   });
   test("0, a negative and a text are refused", () => {
     for (const t of [0, -1, "8"]) expect(() => withThickness(t)).toThrow(SceneError);
+  });
+});
+
+describe("the board's relief (P2037 PR 7a-2)", () => {
+  const data = (): any => answer("button-light-xiao").data;
+  const withRelief = (relief: unknown) => readScene({ ...data(), surface: { ...data().surface, relief } }).surface.relief;
+  test("the fixture's holds the record's sizes and all 400 holes, and a scene with no key reads as null", () => {
+    const { holes: { at, ...holes }, channel, corner_radius_mm } = readScene(data()).surface.relief!;
+    expect([at.length, holes, channel, corner_radius_mm]).toEqual([400, { mouth_mm: 2.1, inside_mm: 0.93, funnel_mm: 0.96, depth_mm: 3 }, { y: 103.8, width_mm: 2.2, mouth_mm: 3.2, depth_mm: 3 }, 0]);
+    expect(withRelief(undefined)).toBeNull();
+    expect(withRelief(null)).toBeNull();
+  });
+  test("a size that is missing, 0, negative or a text, a hole of one number and words that are no text are refused; a corner, a funnel of 0 and no words are read", () => {
+    const { relief } = data().surface;
+    const hole = (holes: object) => ({ ...relief, holes: { ...relief.holes, ...holes } });
+    const channel = (values: object) => ({ ...relief, channel: { ...relief.channel, ...values } });
+    for (const wrong of ["x", {}, { ...relief, channel: null }, { ...relief, holes: null }, channel({ y: null }), channel({ width_mm: 0 }), channel({ depth_mm: -1 }), channel({ mouth_mm: "3" }), hole({ mouth_mm: 0 }), hole({ inside_mm: null }),
+      hole({ depth_mm: 0 }), hole({ funnel_mm: -1 }), hole({ at: null }), hole({ at: [[1]] }), hole({ at: [["1", 2]] }), { ...relief, table: null }, { ...relief, table: [0, 0, 0, 1] }, { ...relief, corner_radius_mm: -1 }, { ...relief, words: 3 }]) expect(() => withRelief(wrong)).toThrow(SceneError);
+    expect(withRelief({ ...hole({ funnel_mm: 0 }), corner_radius_mm: 2, words: null })).toMatchObject({ corner_radius_mm: 2, words: null });
   });
 });
 

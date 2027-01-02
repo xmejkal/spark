@@ -200,7 +200,8 @@ describe("wireSwitch3d", () => {
 });
 
 describe("a part with a model that this screen does not show lies flat and says so (P2037 PR 2b-1, 2b-2)", () => {
-  const model = fixture("button-light-model");
+  const whole = fixture("button-light-model");
+  const model = { ...whole, surface: { ...whole.surface, relief: null } }; // these tests are of the parts' notes, so the board's own words (its relief's) are left out
   const name = board3dOf(model)!.parts.find((part) => part.id === "board")!.name;
   // a renderer that keeps the `failed` callback that the switch gives its show, as the viewer calls it for a model that did not load
   const failing = () => {
@@ -317,10 +318,27 @@ describe("the caption says what lies flat (P1891)", () => {
 
   test("a scene that gives the board a thickness has no board sentence", () => {
     const parts = shell();
-    wire(parts, { ...breadboard, surface: { ...breadboard.surface, thickness_mm: 2.5 } }, null, fake().renderer);
+    const bare = { ...breadboard, surface: { ...breadboard.surface, relief: null } }; // P2037 PR 7a-2: a board with a relief says which of its sizes nobody verified (the next test)
+    wire(parts, { ...bare, surface: { ...bare.surface, thickness_mm: 2.5 } }, null, fake().renderer);
     expect(parts.caption.textContent).toBe("Turn. Assumed: R1. Wires flat.");
-    wire(parts, breadboard, null, fake().renderer); // P1892: the fixture itself stands on its record's 8.3 mm
+    wire(parts, bare, null, fake().renderer); // P1892: the fixture itself stands on its record's 8.3 mm
     expect(parts.caption.textContent).toBe("Turn. Assumed: R1. Wires flat.");
+  });
+
+  test("a board drawn with its relief says the core's words for the sizes that nobody verified, and a flat one or a verified one does not (P2037 PR 7a-2)", () => {
+    const parts = shell();
+    const relief = breadboard.surface.relief!;
+    expect(relief.words).toBe("Breadboard: channel mouth, hole mouth, hole inside, corners, hole depth and funnel not verified.");
+    const said = (surface: Partial<Scene["surface"]>) => {
+      wire(parts, { ...breadboard, surface: { ...breadboard.surface, ...surface } }, null, fake().renderer);
+      return parts.caption.textContent;
+    };
+    const note = breadboard.picture_note!; // the table is plain, so the sheet's note is said here
+    expect(note).toStartWith("The sheet's note: ");
+    expect(said({})).toBe(`Turn. Assumed: R1. ${relief.words} ${note} Wires flat.`);
+    expect(said({ relief: { ...relief, words: null } })).toBe(`Turn. Assumed: R1. ${note} Wires flat.`);
+    expect(said({ relief: null })).toBe("Turn. Assumed: R1. Wires flat."); // the plain slab lies on the plate, which holds the note
+    expect(said({ thickness_mm: null })).toBe("Turn. Assumed: R1. Board flat. Wires flat.");
   });
 
   test("a thickness with no outline still lies flat, so the board sentence stays (P1892)", () => {

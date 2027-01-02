@@ -43,9 +43,9 @@
  },
  {
   "file": "scripts/spark/sourcing/breadboard_relief.py",
-  "name": "P2037 PR 7a-1: 8 a channel mouth as wide as the body's height passes (test_breadboard_relief: a channel mouth not less than the body's height is refused)",
-  "find": "if not size[\"channel_mouth_mm\"] < body[\"height\"]:",
-  "replace": "if not size[\"channel_mouth_mm\"] <= body[\"height\"]:"
+  "name": "P2037 PR 7a-1: 8 a channel mouth that touches the holes beside it passes (test_breadboard_relief: a channel that cuts into the holes beside it is refused)",
+  "find": "elif not size[\"channel_mouth_mm\"] < ROWS_APART_MM - size[\"hole_mouth_mm\"]:",
+  "replace": "elif not size[\"channel_mouth_mm\"] < ROWS_APART_MM:"
  },
  {
   "file": "scripts/spark/sourcing/breadboard_relief.py",

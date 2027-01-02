@@ -25,9 +25,10 @@ def broken(record_id, why):
                       fix=code.fix % {"record": record_id, "why": why})
 
 
-class SurfaceRecord(collections.namedtuple("SurfaceRecord", "id width_mm height_mm thickness_mm")):
+class SurfaceRecord(collections.namedtuple("SurfaceRecord", "id width_mm height_mm thickness_mm relief", defaults=(None,))):
     """Value: a board's `id`, its body's `width_mm` and `height_mm` (the record's `body_mm`) and its `thickness_mm`
-    (`physical.thickness_mm`, None when the record holds none: never a default)."""
+    (`physical.thickness_mm`, None when the record holds none: never a default), and a breadboard's `relief` (its `BreadboardRelief`,
+    which the breadboard sets; None for a record with none, P2037)."""
 
     @classmethod
     def of(cls, record):

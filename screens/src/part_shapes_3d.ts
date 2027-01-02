@@ -1,7 +1,7 @@
 // spark's own shapes of three basic parts for the 3D view (P1889 step 6), first drawn in P1873's trial (docs/discovery/2026-12-11-p1873-3d-parts/
 // trial/parts-own.js): the 5 mm LED, the axial resistor and the 6 x 6 tactile button. One unit is one mm, y 0 the board's face. Every size comes
 // from the part's look's `lengths` (board_3d.ts lookOf): its family's cited sizes and drawing conventions (P1893); a shape holds none of its own. What no
-// datasheet dimensions is not drawn: the legs under the face, the LED's stand-off, the resistor's bulged ends, the button's cover and terminals.
+// datasheet dimensions is not drawn: the legs under the face (but for the end of a resistor's, `dip`), the LED's stand-off, the resistor's bulged ends, the button's cover and terminals.
 // The colours are the trial's looks, not sizes.
 import {
   CurvePath, CylinderGeometry, ExtrudeGeometry, Group, LatheGeometry, LineCurve3, type Material, Mesh, MeshPhysicalMaterial,
@@ -67,8 +67,9 @@ export function led(lens: string, s: Lengths): Group {
   return g;
 }
 
-// The resistor, its legs on local -x and +x, `span` apart, with its four bands at the family's band centres. Its body rests on the face.
-export function resistor(bands: string[], span: number, s: Lengths): Group {
+// The resistor, its legs on local -x and +x, `span` apart, with its four bands at the family's band centres. Its body rests on the face. A leg ends `dip` under
+// the face: 0 on a flat board, the funnel's depth over an open hole (P2037 PR 7a-2), so it goes into the hole and does not stop in the air over it.
+export function resistor(bands: string[], span: number, s: Lengths, dip = 0): Group {
   const mm = s as Record<string, number>;
   const centers = s.band_centers_mm as number[];
   const g = new Group();
@@ -81,7 +82,7 @@ export function resistor(bands: string[], span: number, s: Lengths): Group {
   });
   for (const side of [-1, 1]) {
     // a look choice, no datasheet's: each lead bends by its own diameter. No span gives NaN (the refuter's 2.54 to 15.24 runs)
-    wire(g, [V(side * half, y, 0), V((side * span) / 2, y, 0), V((side * span) / 2, 0, 0)], mm.lead_diameter_mm / 2, mm.lead_diameter_mm, LEG());
+    wire(g, [V(side * half, y, 0), V((side * span) / 2, y, 0), V((side * span) / 2, -dip, 0)], mm.lead_diameter_mm / 2, mm.lead_diameter_mm, LEG());
   }
   return g;
 }
@@ -103,14 +104,14 @@ export const middle = (pins: [number, number][]): [number, number] => [
 
 // A part's shape at its pins, or null for a part with no look (it stays flat in the plate). Its local x runs from its first pin to its last,
 // except the button's: a square body and a round plunger, so it stands square to the board's grid (from its first pin to its last is a diagonal).
-export function shapeOf(part: Part3d): Group | null {
+export function shapeOf(part: Part3d, dip = 0): Group | null {
   const look: Look3d | null = part.look;
   if (!look || look.kind === "stored") return null; // a kept model is not a shape: model_3d.ts places it, late
   const [first, last] = [part.pins[0], part.pins[part.pins.length - 1]];
   let shape: Group;
   let turn = Math.atan2(-(last[1] - first[1]), last[0] - first[0]);
   if (look.kind === "led") shape = led(look.lens, look.lengths);
-  else if (look.kind === "resistor") shape = resistor(look.bands, Math.hypot(last[0] - first[0], last[1] - first[1]), look.lengths);
+  else if (look.kind === "resistor") shape = resistor(look.bands, Math.hypot(last[0] - first[0], last[1] - first[1]), look.lengths, dip);
   else {
     shape = button(look.lengths);
     turn = 0;

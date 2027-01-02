@@ -161,6 +161,9 @@ class BreadboardScene(collections.namedtuple("BreadboardScene", "layout marks pa
     #: P1717: what the line under the picture says of the wires not drawn, filled with their numbers: the steps still give the holes.
     UNDRAWN_WORDS = ("Step %s still gives its two holes, so wire it from the steps.", "Steps %s still give their holes, so wire them from the steps.")
 
+    #: What the note under the picture is called where a screen says it in words (P2037).
+    NOTE_LABEL = "The sheet's note"
+
     def _said(self, fallback, words):
         """`words` (one, many) for the steps whose wire has this fallback, filled with their numbers; None when there is none."""
         steps = sorted(jumper.jumper.step for jumper in self.jumpers if jumper.path.fallback == fallback)
@@ -204,6 +207,11 @@ class BreadboardScene(collections.namedtuple("BreadboardScene", "layout marks pa
         """The note's lines: each part's line that says something, then the wires' sentences in one line."""
         wired = self.wire_notes()
         return [part.note for part in self.parts if part.note] + ([", ".join(wired)] if wired else [])
+
+    def note_words(self):
+        """The note in one sentence for the 3D view, whose table carries no text (P2037), or None with no note."""
+        lines = [line.removesuffix(".") for line in self.notes()]
+        return "%s: %s." % (self.NOTE_LABEL, "; ".join(lines)) if lines else None
 
 
 class BreadboardSceneMaker:

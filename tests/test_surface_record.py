@@ -58,7 +58,7 @@ class TheBoardRecordTest(unittest.TestCase):
             cls.record = part_records.load("pololu-4000")
 
     def test_it_reads_the_body_and_the_thickness(self):
-        self.assertEqual(surface_record.SurfaceRecord.of(self.record), ("pololu-4000", 82.1, 53.0, 8.3))
+        self.assertEqual(surface_record.SurfaceRecord.of(self.record), ("pololu-4000", 82.1, 53.0, 8.3, None))  # P2037 PR 7a-2: the relief is the breadboard's to set (`planned_layout.record_of`)
 
     def test_a_record_with_no_physical_gives_no_thickness(self):
         record = {key: value for key, value in self.record.items() if key not in ("physical", "physical_proof")}

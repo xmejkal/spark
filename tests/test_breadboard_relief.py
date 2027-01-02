@@ -178,12 +178,19 @@ class TheRuleTest(unittest.TestCase):
 
     def test_a_channel_width_not_less_than_the_body_s_height_is_refused(self):
         self.assertTrue(refused_with(channel_width_mm=53.0, channel_mouth_mm=54))
-        self.assertEqual(refused_with(channel_width_mm=52.8, channel_mouth_mm=52.9), [])
 
     def test_a_channel_mouth_not_less_than_the_body_s_height_is_refused(self):
         self.assertTrue(refused_with(channel_mouth_mm=54))
         self.assertTrue(refused_with(channel_mouth_mm=53.0))
-        self.assertEqual(refused_with(channel_mouth_mm=52.9), [])
+        self.assertTrue(refused_with(channel_mouth_mm=5, height=5))  # it misses the rows, and leaves no board
+        self.assertEqual(refused_with(channel_mouth_mm=4.9, height=5), [])
+
+    def test_a_channel_that_cuts_into_the_holes_beside_it_is_refused(self):
+        # P2037 PR 7a-2: rows e and f are 7.62 apart, and their mouths are 2.1 wide: 5.52 is left between them
+        self.assertTrue(refused_with(channel_mouth_mm=6))
+        self.assertTrue(refused_with(channel_mouth_mm=5.53))
+        self.assertEqual(refused_with(channel_mouth_mm=5.51), [])
+        self.assertTrue(refused_with(channel_mouth_mm=5.51, hole_mouth_mm=2.2))
 
     def test_a_huge_integer_is_a_size_and_never_a_traceback(self):
         # json reads a whole number of any length; no float holds this one (P434)

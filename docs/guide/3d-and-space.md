@@ -85,7 +85,7 @@ Every seam and setting name here is proposed, from a discovery or a pre-analysis
 - Job 5: a `Space` holds an outline and height_mm, keep-outs, height zones and fixed spots, each with its origin: "measured by the
   person" or "slice of mesh <sha256> at height z". 2.5D comes first. A mesh is kept by sha256 and never committed.
 - Job 6: with `surface.thickness_mm` `null` the board and the wires lie flat (P1891). Since P1892 Wokwi's half
-  board stands for the record pololu-4000, and the 3D board is a slab of its outline and its 8.3 mm thickness. The
+  board stands for the record pololu-4000, and the 3D board has its outline, its 8.3 mm thickness, and since P2037 PR 7a-2 its channel and holes. The
   63-column board has no record and lies flat.
 - Job 7: the CAD hand models, measures and checks a fit. Its numbers come from spark's Operations, never from a prompt.
   What it makes returns through one keep path with the tool as its source. A check that runs twice becomes an

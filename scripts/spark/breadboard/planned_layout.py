@@ -17,7 +17,7 @@ from spark.design import built_circuit
 from spark.design import loader
 from spark.layout import layout_edits, surface_record
 from spark.records import store
-from spark.sourcing import part_facts, part_records
+from spark.sourcing import breadboard_relief, part_facts, part_records
 from spark.breadboard import bench_changes
 from spark.breadboard import breadboard_codes
 from spark.breadboard import breadboard_scene
@@ -196,7 +196,7 @@ def record_of(surface_type, project):
         record = part_records.load_or_refuse(record_id, project)
     except SparkError as stopped:
         raise surface_record.broken(record_id, str(stopped)) from stopped
-    return surface_record.SurfaceRecord.of(record)
+    return surface_record.SurfaceRecord.of(record)._replace(relief=breadboard_relief.BreadboardRelief.of(record))
 
 
 def plan_layout(read):

@@ -235,7 +235,7 @@ How to read this page:
 ### layout
 
 - `op:show-layout`
-  - Effects: none, it only reads. Data keys: schema, surface, surfaces, holes, parts, joins, steps, edits, join_edits, view_box, svg, undrawn, body_notes, flat_note, fingerprint, before_power, history, finished_words.
+  - Effects: none, it only reads. Data keys: schema, surface, surfaces, holes, parts, joins, steps, edits, join_edits, view_box, svg, undrawn, picture_note, body_notes, flat_note, fingerprint, before_power, history, finished_words.
   - Summary: show the layout the next build draws as data: each part's holes and step, each join and each step, and what to check before power (P1237, P888)
 - `op:edit-layout`
   - Effects: writes. Data keys: scene, edit, changed, tell, written, ways_compared, preview, history, fingerprint.

@@ -92,8 +92,8 @@
  {
   "file": "screens/src/viewer_3d.ts",
   "name": "P1948 review: the step's counter is taken after its await (no bun test: needs WebGL; the browser look)",
-  "find": "    const mine = ++this.shown;\n    const plate = await",
-  "replace": "    const plate = await"
+  "find": "    const mine = ++this.shown;\n    const { top, relief }",
+  "replace": "    const { top, relief }"
  },
  {
   "file": "screens/src/viewer_3d.ts",

@@ -9,9 +9,11 @@ with `--svg` the view box and the sheet's own picture.
 
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -23,7 +25,8 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
 
 from older_sheet import setUpModule, tearDownModule  # noqa: E402,F401  the sheets these tests were written for
-from spark.breadboard import drawing, drawing_match, planned_layout, wiring_steps  # noqa: E402
+from spark.breadboard import drawing, drawing_match, planned_layout, svg_diagram, wiring_steps  # noqa: E402
+from spark.breadboard.breadboard_scene import BreadboardScene  # noqa: E402
 from spark.breadboard.breadboard_kind import BreadboardSurfaceKind, NoWayJumpers  # noqa: E402
 from spark.breadboard.spacing import BodyBox  # noqa: E402
 from spark.breadboard.breadboard_codes import JOIN_NO_WAY, join_no_way_words  # noqa: E402
@@ -122,7 +125,37 @@ class TheSceneTest(unittest.TestCase):
         for got, want in zip(self.every["surface"]["outline"], [10.05, 3.64, 310.3, 200.31]):
             self.assertAlmostEqual(got, want, delta=0.01)
         full = shown(copied("button-light"), svg=True)[0]["surface"]
-        self.assertEqual((full["record"], full["thickness_mm"], full["outline"]), (None, None, None))
+        self.assertEqual((full["record"], full["thickness_mm"], full["outline"], full["relief"]), (None, None, None, None))
+
+    def test_with_svg_the_surface_says_its_relief_from_the_record_and_where_its_channel_and_every_hole_lie(self):
+        """P2037 PR 7a-2: the sizes are the record's, the places the picture's px, and the words name what nobody verified."""
+        from test_show_layout import schema_errors
+        relief = self.every["surface"]["relief"]
+        self.assertEqual(relief["channel"], {"y": 103.8, "width_mm": 2.2, "mouth_mm": 3.2, "depth_mm": 3.0})
+        self.assertEqual({key: value for key, value in relief["holes"].items() if key != "at"},
+                         {"mouth_mm": 2.1, "inside_mm": 0.93, "funnel_mm": 0.96, "depth_mm": 3.0})
+        self.assertEqual(relief["corner_radius_mm"], 0)
+        left, top, width, height = self.every["view_box"]
+        note = svg_diagram.SvgBreadboardDiagram.NOTE_PX * self.every["svg"].count('class="note"')
+        self.assertEqual(relief["table"][:3], [left, top, width])
+        self.assertGreater(note, 0)
+        self.assertAlmostEqual(relief["table"][3], height - note, places=2)  # the table is the picture without the note's room
+        self.assertEqual(relief["words"], "Breadboard: channel mouth, hole mouth, hole inside, corners, hole depth and funnel not verified.")
+        self.assertEqual(sorted(relief["holes"]["at"]), sorted(hole["at"] for hole in self.every["holes"]))  # every hole, taken or not
+        taken = shown(self.project, svg=True)[0]
+        self.assertEqual(taken["surface"]["relief"], relief)
+        self.assertLess(len(taken["holes"]), len(relief["holes"]["at"]))
+        self.assertEqual(schema_errors(taken["surface"], surface_kind.SCENE_SCHEMA["properties"]["surface"]), [])
+
+    def test_a_projects_record_with_no_relief_facts_gives_no_relief_and_still_its_outline(self):
+        project = copied("button-light-xiao")
+        record = json.loads((ROOT / "parts" / "pololu-4000.json").read_text())
+        record["facts"] = {}
+        (project / "parts").mkdir(exist_ok=True)
+        (project / "parts" / "pololu-4000.json").write_text(json.dumps(record))
+        surface = shown(project, svg=True)[0]["surface"]
+        self.assertIsNone(surface["relief"])
+        self.assertIsNotNone(surface["outline"])
 
     def test_each_step_after_the_first_says_what_it_is_about_for_the_veil(self):
         """P1549: a place step holds the part's holes, a jumper step its two end holes; step 1 holds no key."""
@@ -211,6 +244,23 @@ class TheBodyTest(unittest.TestCase):
         self.assertNotIn("body_notes", self.plain)
         self.assertEqual(self.drawn["body_notes"], [])
 
+    def test_the_picture_s_note_comes_as_one_sentence_with_svg_only(self):
+        self.assertNotIn("picture_note", self.plain)
+        painted = re.findall(r'<text [^>]*class="note"[^>]*>([^<]*)</text>', self.drawn["svg"])
+        self.assertTrue(painted)
+        said = self.drawn["picture_note"]
+        self.assertTrue(said.startswith("The sheet's note: ") and said.endswith("."), said)
+        for line in painted:
+            self.assertIn(line.removesuffix("."), said)
+
+    def test_the_note_s_sentence_doubles_no_full_stop(self):
+        def said(*lines):
+            return BreadboardScene.note_words(types.SimpleNamespace(NOTE_LABEL=BreadboardScene.NOTE_LABEL, notes=lambda: list(lines)))
+
+        self.assertEqual(said("A: not verified.", "B: no top view", "wire 5 is not drawn."),
+                         "The sheet's note: A: not verified; B: no top view; wire 5 is not drawn.")
+        self.assertIsNone(said())
+
     def test_the_flat_note_is_the_core_s_words_with_the_parts_named_once_and_comes_with_svg_only(self):
         self.assertNotIn("flat_note", self.plain)
         self.assertEqual(self.drawn["flat_note"], "Flat on this screen, as its model is not shown: {parts}.")
@@ -240,7 +290,7 @@ class TheBodyTest(unittest.TestCase):
         with in_store():
             read = kind.read(copied("button-light"), BREADBOARD_REF)
         scene = kind.scene(read, planned_layout.PlannedLayout(None, drawing.NotDrawnError("no room", drawing.NO_HOLE_LEFT, "R1"), []), False, True)
-        self.assertEqual((scene["parts"], scene["body_notes"], scene["flat_note"]), (None, None, None))
+        self.assertEqual((scene["parts"], scene["body_notes"], scene["flat_note"], scene["picture_note"]), (None, None, None, None))
 
 
 class TheFindingsTest(unittest.TestCase):
