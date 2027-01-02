@@ -12,4 +12,4 @@ When I run Spark for a person, I want the same state and next step that the pers
 
 ---
 
-Guess of the AI: the wording is shortened from J6.
+Guess of the AI: the wording is shortened from J6, which the PO confirmed as written on 2026-11-17 (p867 D19). The AI wrote when and today.

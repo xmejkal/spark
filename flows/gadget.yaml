@@ -1,0 +1,145 @@
+# The journey of one gadget, from an idea to a program that runs on a wired breadboard. Written by an agent from docs/guide/journey.md and the stories in notes/,
+# and proposed: nobody has confirmed it. It says what the steps should be. Spark does not read it: the code still decides (scripts/spark/flow).
+# Read it with the factory's walk (`WALK_APP=<this folder> python3 apps/walk/app.py --web` in the factory's folder).
+name: gadget
+for: You have an idea for a small gadget and want to see it work on a breadboard.
+about: {goal: A lamp with a big button, needs: 3, missing: 1, wire: 4, wires: 9, board: XIAO ESP32C3, problems: 0, check: ok, sheet: made after the last change}
+values:
+  goal: {says: What you want to make, is: text, set: true, kept_by: needs}
+  needs: {says: Things it must do, is: count}
+  missing: {says: Parts to buy, is: count, comes_from: shopping-list}
+  wire: {says: The wire you are on, is: count}
+  wires: {says: Wires in all, is: count}
+  board: {says: The board on the cable, is: text, comes_from: look}
+  problems: {says: Problems found, is: count, comes_from: check-design}
+  check: {says: What the last check said, is: text, comes_from: check-firmware}
+  sheet: {says: How old the sheet is, is: text}
+states:
+  idea:
+    says: Say your idea
+    who: role-gadget-builder
+    serves: story-idea-to-needs
+    asks: "What do you want to make?"
+    sets: [goal]
+    moments:
+      waiting: Reading your idea.
+      empty: No idea yet. Say one in your own words.
+      broken: The idea was not kept. Say it again.
+    never: No part names before the needs are clear.
+    transitions:
+    - {event: say, press: Make a list of needs, target: needs, main: true, runs: needs}
+  needs:
+    says: Check the needs
+    who: role-gadget-builder
+    serves: story-idea-to-needs
+    asks: "Is this what the gadget must do?"
+    sees: [goal, needs]
+    must: [goal, needs]
+    transitions:
+    - {event: agree, press: "Yes, find the parts", target: parts, main: true, runs: needs}
+    - {event: change, press: Change my idea, target: idea}
+  parts:
+    says: Pick the parts
+    who: role-gadget-builder
+    serves: story-pick-a-part-per-need
+    asks: "Which part does each job?"
+    sees: [needs, missing]
+    must: [missing]
+    moments:
+      waiting: Looking in your drawer first.
+      empty: No part fits this need yet. Look one up.
+      broken: The drawer cannot be read. The parts that Spark knows are shown.
+    never: Never say that you own a part when the drawer does not say so.
+    transitions:
+    - {event: keep, press: Keep these parts, target: design, main: true, runs: requirements}
+    - {event: back, press: Change the needs, target: needs}
+    - {event: list, press: Shopping list, target: shopping, runs: shopping-list}
+  shopping:
+    says: Buy what is missing
+    who: role-gadget-builder
+    serves: story-shopping-list
+    sees: [missing]
+    never: No price, and no order from Spark.
+    transitions:
+    - {event: back, press: Back to the parts, target: parts, main: true}
+  design:
+    says: Make the design
+    who: role-helper
+    serves: story-build-the-design
+    asks: "Does it fit together?"
+    sees: [problems]
+    must: [problems]
+    moments:
+      waiting: Making the sheet, the pins and the board.
+      empty: No parts are kept yet. Pick them first.
+      broken: The build stopped and made no sheet. It says why.
+    never: No sheet when a problem can harm the board.
+    transitions:
+    - {event: wire, press: Wire it, target: wiring, main: true}
+    - {event: other, press: Pick other parts, target: parts}
+  wiring:
+    says: Wire step by step
+    who: role-gadget-builder
+    serves: story-wire-from-the-sheet
+    asks: "Which wire comes next?"
+    sees: [wire, wires, sheet]
+    must: [wire, sheet]
+    moments:
+      waiting: Opening the sheet.
+      empty: No sheet yet. Make the design first.
+      broken: The sheet is out of date. Make it again before you go on.
+    transitions:
+    - {event: next, press: Next wire, target: wiring}
+    - {event: wired, press: All is wired, target: firmware, main: true}
+    - {event: move, press: Move a part, target: design, runs: edit-layout}
+  firmware:
+    says: Write the program
+    who: role-helper
+    serves: story-firmware-uses-the-pin-map
+    asks: "Does the program use the same pins as the wires?"
+    sees: [check]
+    must: [check]
+    never: Never say that the gadget works. This check reads names only.
+    transitions:
+    - {event: try, press: Try it without a board, target: dry, main: true, runs: run-scenario}
+  dry:
+    says: Try it without a board
+    who: role-gadget-builder
+    serves: story-simulate-first
+    asks: "Does it do what you wanted?"
+    sees: [check]
+    moments:
+      waiting: Running it.
+      empty: No test story yet. Say what you press and what should happen.
+      broken: The simulator does not know one part. Try it on the real board.
+    never: Never spend paid minutes without your yes.
+    transitions:
+    - {event: good, press: Put it on my board, target: flash, main: true}
+    - {event: fix, press: Change the program, target: firmware}
+  flash:
+    says: Put it on the board
+    who: role-gadget-builder
+    serves: story-flash-after-my-yes
+    asks: "May Spark erase this board and write the new program?"
+    sees: [board]
+    must: [board]
+    moments:
+      waiting: Looking at the cable.
+      empty: No board on the cable. Plug it in.
+      broken: This is another board than the planned one. Nothing was written.
+    never: A yes in a chat is not enough.
+    transitions:
+    - {event: allow, press: "Yes, in my terminal", target: works, main: true, sure: true, runs: deploy}
+    - {event: fix, press: Change the program, target: firmware}
+  works:
+    says: See it work
+    who: role-gadget-builder
+    serves: story-see-what-comes-next
+    asks: "Does the gadget do what you wanted?"
+    sees: [goal, board]
+    transitions:
+    - {event: done, press: It works, target: done, main: true}
+    - {event: program, press: The program is wrong, target: firmware}
+    - {event: wires, press: Look at the wires again, target: wiring}
+    - {event: more, press: Add something, target: needs}
+  done: {says: Your gadget works, sees: [goal], ends: true}

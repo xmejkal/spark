@@ -1,0 +1,14 @@
+[
+  {"name": "parts-and-facts", "files": ["scripts/spark/records/**", "scripts/spark/sourcing/**", "data/importers/**"], "share": "own", "why": "The JSON records, the person's store, what the person owns and what Spark knows of each part. Every other module reads facts from here."},
+  {"name": "needs-and-design", "files": ["scripts/spark/idea/**", "scripts/spark/design/**"], "share": "own", "why": "What the gadget must do, the design that meets it, and the pin of each signal."},
+  {"name": "wiring-boards", "files": ["scripts/spark/layout/**", "scripts/spark/breadboard/**", "scripts/spark/perfboard/**"], "share": "own", "why": "Boards of holes: where each part sits, what is joined, and the sheet that a person wires from."},
+  {"name": "firmware-and-bench", "files": ["scripts/spark/firmware/**", "scripts/spark/bench/**"], "share": "own", "why": "The flash image, the import check, a scenario's run, and everything on a real board over USB."},
+  {"name": "build-and-checks", "files": ["scripts/spark/build/**", "scripts/spark/checks/**"], "share": "own", "why": "The run from a requirements file to a board that builds, and the checks of a built design against facts."},
+  {"name": "journey", "files": ["scripts/spark/flow/**"], "share": "own", "why": "Says where a project stands and which step is next."},
+  {"name": "feedback", "files": ["scripts/spark/feedback/**"], "share": "own", "why": "Binds the platform's notes to the team to Spark's store."},
+  {"name": "frontends", "files": ["scripts/spark/*.py", "scripts/*.py", "servers/mcp/**", "servers/desktop/**"], "share": "own", "why": "The command line, the MCP server, the web page's server and the desktop program. Each lists the same Operations and has no logic of its own."},
+  {"name": "screens", "files": ["screens/src/**", "screens/build_app.ts"], "share": "own", "why": "What a person sees on the page and in the card in Claude. It reads the answers of the Operations."},
+  {"name": "circuit-to-wokwi", "files": ["tools/circuit-to-wokwi/**"], "share": "own", "why": "Turns a tscircuit board into a Wokwi diagram. It knows nothing of Spark's records."},
+  {"name": "workshop", "files": ["tools/*.py", "tools/*.ts"], "share": "own", "why": "The gate, the made pages, the measurements and the board tools that the team uses to build Spark. A user never runs them."},
+  {"name": "studies", "files": ["docs/discovery/**", "docs/observations/**"], "share": "own", "why": "Small programs of finished studies. They stay beside their findings as evidence, and nothing imports them."}
+]

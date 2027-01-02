@@ -12,4 +12,4 @@ When my parts are on the table, I want to wire them right the first time and see
 
 ---
 
-Guess of the AI: the sentence joins two jobs of the discoveries. The AI wrote when and today; only the guide that is typed by hand comes from J5.
+Guess of the AI: the sentence joins two jobs of the discoveries. The AI wrote when and today; only the guide that is typed by hand comes from J5. The PO confirmed J5 on 2026-11-17 (p867 D19).

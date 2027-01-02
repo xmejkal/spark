@@ -5,6 +5,7 @@ status: proposed
 parent: "[[spark]]"
 serves: "[[spark]]"
 source: "scrum/VISION.md, 'A person and an AI together'"
+estimate: {"cost": "M", "value": "L", "self": "some", "why": "the page does most steps, and nobody has walked it from a goal to a board", "by": "ai", "when": "2027-01-02"}
 ---
 I can do everything by myself, and it goes much better together with an AI.
 

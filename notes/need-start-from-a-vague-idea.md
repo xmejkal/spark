@@ -5,6 +5,7 @@ status: proposed
 parent: "[[spark]]"
 serves: "[[spark]]"
 source: "scrum/VISION.md, 'What spark is'"
+estimate: {"cost": "S", "value": "L", "self": "all", "why": "it is built", "by": "ai", "when": "2027-01-02"}
 ---
 I start from a vague idea in words, and Spark helps me to say what the gadget must do.
 
