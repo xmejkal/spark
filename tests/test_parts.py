@@ -16,6 +16,7 @@ without anyone deciding to promote it.
 
     python3 -m unittest discover -s tests
 """
+# story: story-share-a-module
 
 import contextlib
 import hashlib

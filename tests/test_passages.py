@@ -5,6 +5,7 @@ Operations, `parts.py --index-passages` and `parts.py --find-passages`.
 
     python3 -m unittest tests.test_passages
 """
+# story: story-research-a-missing-part
 
 import contextlib
 import hashlib

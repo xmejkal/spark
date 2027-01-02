@@ -6,6 +6,7 @@ parent: "[[step-arrange]]"
 job: "[[job-wire-and-run]]"
 serves: "[[need-with-or-without-ai]]"
 release: "[[release-basic-journey]]"
+spec: docs/discovery/2026-11-26-p1199-layout-core/brief.md
 source: "README.md, the row Build"
 ---
 I move or turn a part on the picture, take it back, and the next build keeps it.

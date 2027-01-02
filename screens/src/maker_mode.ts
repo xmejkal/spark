@@ -1,5 +1,6 @@
 // spark's half beside the platform's tool_screen.ts (swap 58): where the journey starts, the maker's mode of the page (P1732),
 // and which view the page shows (P1688). tool_screen.ts is a copy of platform-base's and takes these through ToolScreenDeps.
+// story: story-whole-journey-in-the-browser
 import { paintScreen, type Mode, type ToolBar, type ToolView } from "./tool_screen";
 
 // Where the journey starts: where the project stands.

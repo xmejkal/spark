@@ -4,6 +4,8 @@
 // or a chip opens `drawer` again with `search` and `filter_by`; the rest of the pages load by Python's `truncated` (`loadPages`). A count change runs
 // `drawer-set` on a second screen from the same factory (`changeFlow`, as the needs page's `pickFlow`): its preview, then Keep. The labels are the
 // shell's `data-drawer-*` words; every text goes in by `textContent`.
+// story: story-find-a-part-in-the-drawer
+// story: story-say-what-i-own
 import type { Clock } from "./drag";
 import { realClock } from "./drag";
 import type { EnvelopeView } from "./envelope_view";

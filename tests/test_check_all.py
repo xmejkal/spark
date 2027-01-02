@@ -12,6 +12,7 @@ they render differently, and only one of them can sink the exit code.
 
     python3 -m unittest discover -s tests
 """
+# story: story-check-the-design
 
 import contextlib
 import io

@@ -5,6 +5,7 @@
 // Yes after the findings: its why, one button that runs the look again with the question's key (`ToolScreen.answer`), and the line to copy as the
 // other way; the form comes last. A step whose effects hold `deletes` (the deploy's erase) is warned first: its yes is the person's, in their own
 // terminal. Every label is the shell's `data-look-*`.
+// story: story-flash-after-my-yes
 import { HeldCall } from "./held_call";
 import { formOf, paintScreen, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
 import { yesButtons } from "./yes_card";

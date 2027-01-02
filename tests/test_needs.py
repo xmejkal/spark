@@ -1,4 +1,5 @@
 """P96: a goal's needs, and the store's candidates for each (docs/2026-10-04-store-design.md §5.3, §6.2, §8 S and M)."""
+# story: story-idea-to-needs
 
 import contextlib
 import io

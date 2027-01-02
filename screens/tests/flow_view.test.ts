@@ -1,3 +1,5 @@
+// story: story-one-next-step
+// story: story-see-what-comes-next
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

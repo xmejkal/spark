@@ -1,6 +1,7 @@
 // The Mover of a breadboard (P1637): what a person grabs is a part by one of its pins, or a jumper by one of its ends, and a drop is the one hole
 // that pin or end goes to. The grab points are the scene's own (a part's pins, a join's holes) placed by the hole snap; no geometry is made here.
 // A jumper's end may be dropped on any hole: spark decides the row (a move out of it is refused), the scene lists the holes it may take (`allowed`), and the keyboard steps to the next hole within 45 degrees of the arrow.
+// story: story-move-parts-on-the-board
 import type { BoardMover } from "./board_drag";
 import type { PlaceSnap, Pt } from "./drag";
 import type { Pad } from "./faces";

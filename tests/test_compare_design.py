@@ -4,6 +4,7 @@ P8: the floating-input rule against the connectivity spark's own generator emits
 Three projects in a row: a pin wired by a pin-to-pin trace — which names no net — was reported
 as connecting to nothing, and the finding named neither component nor pin (I10).
 """
+# story: story-check-my-own-design
 
 import json
 import re

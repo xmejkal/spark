@@ -2,6 +2,7 @@
 // person's, in their own terminal). The form is the tool's listed fields; its one button always sends `dry_run` true, and the page has no other control
 // that runs a deploy. The answer: the findings first (`paintScreen`), then one chip for each stage the run reached (Python's `data.stages`), the commands a
 // real run would run, and the look as the next step. Every label is the shell's `data-deploy-*`; every other word is Python's.
+// story: story-flash-after-my-yes
 import { HeldCall } from "./held_call";
 import { formOf, paintScreen, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
 import { elFor, lineCard, rowsOf, stageChips, valueOf } from "./view_parts";

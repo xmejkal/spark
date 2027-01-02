@@ -21,7 +21,7 @@ class CheckPhysics(Operation):
     """
 
     name = "check-physics"
-    serves = ("story-refuse-a-wrong-board",)
+    serves = ("story-check-the-design",)
     summary = "Check a built board against physics rather than against itself."
     arguments = (Argument(("circuit",), "circuit", str, "the built netlist, usually dist/board/circuit.json. " + built_circuit.REFUSED_HELP, path_token=0, required=True),
                  Argument(("--rules",), "rules", str, "JSON naming rails, currents and voltages. Run alone, physics "

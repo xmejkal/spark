@@ -5,6 +5,7 @@ The pin names a project's firmware uses, read against its pin map (P882, #1250):
 
 Each test makes a small project in the suite's temp folder from literal sources. The Value reads with `ast` and runs nothing.
 """
+# story: story-firmware-uses-the-pin-map
 
 import sys
 import tempfile

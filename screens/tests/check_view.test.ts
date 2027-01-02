@@ -1,3 +1,4 @@
+// story: story-firmware-uses-the-pin-map
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

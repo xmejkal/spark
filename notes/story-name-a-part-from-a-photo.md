@@ -6,6 +6,7 @@ parent: "[[step-know-parts]]"
 job: "[[job-idea-to-parts]]"
 serves: "[[need-use-what-i-own]]"
 release: "[[release-basic-journey]]"
+command: commands/identify.md
 source: "commands/identify.md; README.md, 'What works today'"
 ---
 I show a photo of a module, and Spark says which part it is.

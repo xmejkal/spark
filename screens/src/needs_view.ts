@@ -3,6 +3,9 @@
 // page (by Python's own `truncated`), then `tally`, then the picture of each picked part. It holds no sentence of its own: every fact and
 // every word is Python's (a note, a finding, a candidate's `why`), and the labels are the shell's `data-*`. "Pick this" runs the `pick`
 // tool on a second screen from the same factory, `pickFlow`: its preview, then Keep. This file's state has no DOM.
+// story: story-idea-to-needs
+// story: story-keep-my-picks-on-the-page
+// story: story-pick-a-part-per-need
 import { findingWords } from "./envelope";
 import { viewOf } from "./envelope_view";
 import type { EnvelopeView } from "./envelope_view";

@@ -1,4 +1,5 @@
 // P1980 #2816, point 5: the App in Claude shows an answer's notes over the board, and a button that asks Claude for the build that the answer offers.
+// story: story-sheet-says-out-of-date
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

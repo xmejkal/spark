@@ -1,5 +1,6 @@
 // The walk through a scene's steps: pure functions, no DOM. The steps are the scene's, from step 1 (the board),
 // never the SVG's data-step numbers.
+// story: story-wire-from-the-sheet
 import type { Scene, Spotlight } from "./scene";
 
 // The numbers to show at step n: those <= n. Steps need not start at 1.

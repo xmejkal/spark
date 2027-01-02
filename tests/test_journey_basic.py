@@ -10,6 +10,7 @@ build stage is could-not-run, and the skip names the stages that ran and the sta
 
     python3 -m unittest discover -s tests -p test_journey_basic.py
 """
+# story: story-build-the-design
 
 import contextlib
 import hashlib

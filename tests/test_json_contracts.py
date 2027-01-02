@@ -14,6 +14,7 @@ The shapes disagree today — five different envelopes, and `check_spine` and `e
 their first key `check` where the others say `tool`. That disagreement is P43's to fix; this file
 is what makes fixing it safe, and its expectations are what P43 will update.
 """
+# story: story-agent-reads-the-same-state
 
 import ast
 import contextlib

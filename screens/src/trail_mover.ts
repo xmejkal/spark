@@ -1,6 +1,7 @@
 // The Mover of a perfboard trail (P1636): what a person grabs on the back face is a trail, and a drop is its one through-pad. The trails are the
 // picture's own `g.trail[data-ends]` (a jumper is a `g.jumper` and never grabbed), each matched by its step to the scene's join, whose holes
 // are placed by the back face's pads. The words of a trail are its `data-ends`, as Python wrote them.
+// story: story-solder-on-a-perfboard
 import type { BoardMover } from "./board_drag";
 import type { Place, PlaceSnap, Pt } from "./drag";
 import { type Join } from "./scene";

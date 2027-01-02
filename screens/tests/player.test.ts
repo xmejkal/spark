@@ -1,3 +1,4 @@
+// story: story-wire-from-the-sheet
 import { expect, test } from "bun:test";
 import { shown, stepLine, veilAt } from "../src/player";
 import type { Scene } from "../src/scene";
