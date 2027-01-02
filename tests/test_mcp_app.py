@@ -125,7 +125,7 @@ class BothStartsTest(mcp.ScratchStore):
 
     def test_a_script_can_call_no_tool_that_writes_runs_or_touches_a_board(self):
         reads = {name for name in [*mcp.calls.ALLOW, "needs-set-preview", "app-status", "events", "read_script"] if self.script("read(%r, colour='red')" % name)["unchecked"][0]["sentence"].count("no tool that a script can read with") == 0}
-        self.assertEqual(reads, {"show-layout", "make-picture", "list-projects", "show-flow", "needs", "match", "offer", "tally", "shopping-list", "drawer"})
+        self.assertEqual(reads, {"show-layout", "make-picture", "list-projects", "show-flow", "needs", "match", "offer", "tally", "shopping-list", "drawer", "list-feedback"})
 
     def test_a_crash_is_kept_with_no_word_of_the_person_and_events_says_it(self):
         env = dict(os.environ, SPARK_HOME=self.store.name, PYTHONPATH=str(mcp.ROOT / "servers" / "mcp"))

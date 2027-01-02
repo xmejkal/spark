@@ -7,6 +7,7 @@ job: "[[job-keep-the-gadget]]"
 serves: "[[need-solid-gadget]]"
 release: "[[release-later]]"
 card: "#2949"
+left: "a tested project gets no order files"
 source: "docs/guide/journey/from-draft-to-order.md"
 ---
 When the gadget works, I get files that a board factory takes.

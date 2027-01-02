@@ -43,6 +43,10 @@ class TheInterfaceMatrixTest(unittest.TestCase):
         for op, row in self.rows.items():
             self.assertEqual(row["mcp_stdio"] != matrix.NOT_YET, op in calls.ALLOW, op)
 
+    def test_the_team_s_feedback_tools_are_on_stdio_alone_P2163(self):
+        for op in calls.STDIO_ONLY:
+            self.assertEqual([self.rows[op][column] for column in ("mcp_stdio", "mcp_http", "local_web")], ["works", matrix.NOT_YET, matrix.NOT_YET], op)
+
     def test_each_operation_has_a_cli_that_works_research_part_too(self):
         for op, row in self.rows.items():
             self.assertTrue(row["cli"].startswith("works"), op)

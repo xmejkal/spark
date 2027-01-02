@@ -1,0 +1,26 @@
+[
+ {
+  "file": "servers/mcp/spark_mcp/spark_calls.py",
+  "name": "P2163: a start on one project lists the notes of every project (test_mcp_server: test_the_team_s_tools_are_on_stdio_alone_and_no_start_on_one_project_lists_or_runs_them)",
+  "find": "return ALLOW if make_policy is McpRunPolicy else ALLOW_ONE_PROJECT",
+  "replace": "return ALLOW"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/spark_calls.py",
+  "name": "P2163: close-feedback leaves STDIO_ONLY (test_mcp_server: test_the_team_s_tools_are_on_stdio_alone_and_no_start_on_one_project_lists_or_runs_them)",
+  "find": "STDIO_ONLY = (\"list-feedback\", \"take-feedback\", \"close-feedback\")",
+  "replace": "STDIO_ONLY = (\"list-feedback\", \"take-feedback\")"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/spark_calls.py",
+  "name": "P2163: Claude can answer for the person if a change helped (test_mcp_server: test_the_answer_if_it_helped_is_on_no_server_because_only_the_person_can_say_it)",
+  "find": "\"take-feedback\", \"close-feedback\")\n#: The Operations of ALLOW",
+  "replace": "\"take-feedback\", \"close-feedback\", \"answer-feedback\")\n#: The Operations of ALLOW"
+ },
+ {
+  "file": "servers/mcp/spark_mcp/spark_calls.py",
+  "name": "P2163: the list loses its own sentence that a note's words are data (test_mcp_server: test_claude_lists_takes_and_closes_a_note_on_stdio)",
+  "find": "made.outside_text or OUTSIDE_TEXT",
+  "replace": "OUTSIDE_TEXT"
+ }
+]

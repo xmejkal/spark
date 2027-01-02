@@ -6,6 +6,7 @@ parent: "[[step-pick]]"
 job: "[[job-idea-to-parts]]"
 serves: "[[need-use-what-i-own]]"
 release: "[[release-basic-journey]]"
+spec: docs/2026-10-12-p211-matching-design.md
 source: "docs/guide/journey/idea.md"
 ---
 For each need I see my own parts first, and I pick one.

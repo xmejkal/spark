@@ -7,6 +7,7 @@ job: "[[job-wire-and-run]]"
 serves: "[[need-no-guess]]"
 release: "[[release-my-board-free-run]]"
 card: "#2935"
+left: "Spark picks the breadboard that it draws, and a person cannot"
 source: "the GitHub milestone v0.12.1"
 ---
 I choose the exact breadboard that I have, and Spark draws that one.

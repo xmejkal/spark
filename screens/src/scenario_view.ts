@@ -2,6 +2,7 @@
 // person's own, in their terminal). The scenario is chosen from the project's own (the server's `enum`); the answer's rows are Python's, and the
 // paid run is only a line to copy. The page has no control that starts a paid run: its one press sends the call the screen builds, whose `dry_run`
 // is the schema's const true. Every label is the shell's `data-scenario-*`.
+// story: story-simulate-first
 import { HeldCall } from "./held_call";
 import { paintScreen, type ListedTool, type ScreenState, type ToolScreen, type ToolView } from "./tool_screen";
 import { elFor, lineCard, valueOf } from "./view_parts";

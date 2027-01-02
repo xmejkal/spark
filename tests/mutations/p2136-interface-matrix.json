@@ -38,7 +38,7 @@
  {
   "file": "tools/interface_matrix.py",
   "name": "stdio serves every Operation of the catalogue",
-  "find": "if op not in calls.ALLOW:",
+  "find": "if op not in allow:",
   "replace": "if op not in CATALOGUE:"
  }
 ]

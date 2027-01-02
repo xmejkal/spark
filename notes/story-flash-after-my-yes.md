@@ -6,6 +6,8 @@ parent: "[[step-deploy]]"
 job: "[[job-wire-and-run]]"
 serves: "[[need-my-yes-at-the-bench]]"
 release: "[[release-basic-journey]]"
+left: "the page offers the dry run only, because a flash erases the board"
+spec: docs/discovery/2026-10-13-p218-deploy-and-board/brief.md
 source: "README.md, 'What works today'"
 ---
 Spark looks at the connected board, says what it will do, and flashes only after my yes.

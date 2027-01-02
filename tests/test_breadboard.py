@@ -7,6 +7,7 @@ traces and nets of its built circuit (tests/data/breadboard/button-light/README.
 
     python3 -m unittest tests.test_breadboard
 """
+# story: story-wire-from-the-sheet
 
 import contextlib
 import io

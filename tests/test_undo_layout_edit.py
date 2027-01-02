@@ -4,6 +4,7 @@ P1485 (undo and redo of kept layout edits): edit-layout keeps a history in `.spa
 
     python3 -m unittest tests.test_undo_layout_edit
 """
+# story: story-move-parts-on-the-board
 
 import hashlib
 import json

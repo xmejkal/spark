@@ -2,6 +2,8 @@
 // (check_view.ts). The view holds no sentence, no count and no verdict: the verdict, the counts and every row's name and second line are Python's
 // (`check_design.py`'s page words, which the server puts in place of the chat's), a row's mark comes from its `status` alone, and the labels ("Problem:", "Fix:",
 // the screen reader's marks) are the shell's `data-design-*`. A fix shows only where Python gave its page form (`fixes_on_page`).
+// story: story-check-my-own-design
+// story: story-check-the-design
 import type { CheckBody } from "./check_view";
 import { rowsOf, text, valueOf } from "./view_parts";
 

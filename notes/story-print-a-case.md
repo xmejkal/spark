@@ -7,6 +7,8 @@ job: "[[job-keep-the-gadget]]"
 serves: "[[need-solid-gadget]]"
 release: "[[release-later]]"
 card: "#1911"
+left: "a trial made one case from one project, with heights typed by hand"
+spec: docs/discovery/2026-12-11-p1890-cover/finding.md
 source: "docs/guide/3d-and-space.md"
 ---
 I get a simple case that fits my board, ready to print.

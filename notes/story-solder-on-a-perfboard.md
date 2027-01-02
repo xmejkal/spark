@@ -6,6 +6,7 @@ parent: "[[step-solder]]"
 job: "[[job-keep-the-gadget]]"
 serves: "[[need-solid-gadget]]"
 release: "[[release-basic-journey]]"
+spec: docs/discovery/2026-11-28-perfboard-step/design.md
 source: "README.md, the row Build"
 ---
 Spark plans the same gadget on a perfboard, with its trails on two sides.

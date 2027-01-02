@@ -2,6 +2,7 @@
 // step 1, and the pick of a part (picker.ts). Every step's words and every part's words are the scene's; a shell writes
 // none of its own. A shell holds the ids sheet (with its data-pick-label), words, step, readout (with its data-label),
 // back and next, and the faces control (the top row's #faces with its three buttons).
+// story: story-wire-from-the-sheet
 import type { Preview } from "./move_envelope";
 import { wireFaces } from "./faces";
 import { type DragHost, type DragShell, wireDrag } from "./drag_view";
@@ -43,6 +44,7 @@ export const modelsOf = (host: Host): ModelLoad | undefined => {
 };
 // The part under a point of the window in the 3D view, for a feedback note (P2135).
 export const partAt3d = (x: number, y: number): string | null => three?.partAt(x, y) ?? null;
+export const redraw3d = (): void => three?.redraw();
 const renderer3d = (doc: Document, host: Host = {}): Renderer3d => ({
   show: (scene, failed) => {
     const holder = byId(doc, "canvas3d");

@@ -1,6 +1,7 @@
 // The 2D / 3D switch over the board (P1889): which drawing of the one scene the page shows. The 3D view draws a breadboard with a kept layout
 // (a written preview's marks stay in the plate, as 2D shows them); for an unkept move and elsewhere the switch stays in sight with 3D greyed out and the shell's reason. No DOM is needed:
 // each part is anything with the few fields used here, and the renderer is a dependency (viewer_3d.ts's Renderer3d).
+// story: story-turn-the-board-in-3d
 import { type Board3d, board3dOf } from "./board_3d";
 import type { Preview } from "./move_envelope";
 import type { Scene } from "./scene";

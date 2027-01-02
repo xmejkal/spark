@@ -1,5 +1,6 @@
 // What the History line needs (P1629 #2313), as pure functions: the history block of an answer, its words, why a button cannot run and the
 // values of a press. The App writes no sentence: the words are Python's `last` and `redo_last`, and the reasons are the shell's `data-*`.
+// story: story-move-parts-on-the-board
 import type { History } from "./scene";
 
 type Obj = Record<string, unknown>;

@@ -4,6 +4,7 @@ FIT0193, and the same-pins check, `ConnectedGroups` over the trails and the cont
 
     SPARK_HOME=<scratch> python3 -m unittest tests.test_perfboard_trails
 """
+# story: story-solder-on-a-perfboard
 
 import contextlib
 import io

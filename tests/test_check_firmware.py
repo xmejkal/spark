@@ -6,6 +6,7 @@ and no board. `spark.firmware.firmware_check.CheckFirmware` is the Operation, an
 
 Each test builds a small project in the suite's temp folder and runs real children, because the counts are what is tested.
 """
+# story: story-firmware-uses-the-pin-map
 
 import contextlib
 import hashlib

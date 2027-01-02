@@ -61,8 +61,16 @@ not save that note again.
 Spark's page (`--web`) and the viewer in Claude Desktop have a Note button, or the key N. The person draws a circle, a line or an arrow, writes the
 words and presses Save note, which runs `add-feedback` through [the MCP server](../../../servers/mcp/README.md#a-note-to-the-team-p2135). The points are
 fractions of the whole page, and `under` holds the part's id on the board, or the words of the button or the line under the mark. The marks and
-`state` are of one screen: the one where the person drew the first mark. Such a note holds no
-picture yet. In a chat, Claude can call the tool `add-feedback` with the person's words. It is the only one of the five that the server serves.
+`state` are of one screen: the one where the person drew the first mark. The note also keeps a
+picture of the whole page, also of what is above or below the window, with the marks on it, in the note's own private folder. The page draws itself for it: the room of the note's own row is empty in the
+picture. A text field is drawn blank, and a menu shows its choice. Words that the page itself shows are in it, also when they repeat what the person typed. The note
+goes without a picture in these cases: the browser cannot draw the page, the picture is over 2 MB at every size, another screen shows at Save, the
+board changed after the marks, or the Save before it had a picture and got no answer. The words under the button say which. In a chat, Claude can call the tool `add-feedback` with the person's words.
+
+In Claude Desktop and Claude Code on the person's computer, Claude can also call `list-feedback`, `take-feedback` and `close-feedback`
+([P2163](https://github.com/xmejkal/spark/issues/3071)). They are for the team's work on the notes: take or close a note only when the person asked for that work.
+The page and claude.ai serve one project and do not have them, because the list holds the notes of every project. No chat has
+`answer-feedback`: ask the person, and give them the line `feedback.py answer`.
 
 ## The answers
 

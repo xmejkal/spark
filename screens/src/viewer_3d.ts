@@ -2,6 +2,7 @@
 // board whose record gives a thickness and an outline (P1892), a slab of them under the plate's crop; no size of a wire is in the scene yet (P1891). One unit is one mm; x runs along the sheet, z down it, y up. The only thing fetched
 // is a kept model, late (P2037 PR 2b-2, model_3d.ts): its part lies flat in the plate until the model arrives, and stays flat if it does not. The plate is the scene's SVG, drawn into a canvas. `buildBoard` needs no WebGL (a bun test runs it); the renderer and the plate are
 // checked in Chrome, as viewer.ts's mount is.
+// story: story-turn-the-board-in-3d
 import { BoxGeometry, CanvasTexture, Color, Group, type Intersection, Mesh, MeshStandardMaterial, type Object3D, PerspectiveCamera, PlaneGeometry, SRGBColorSpace, type Texture, Vector3 } from "three";
 import { type Board3d, board3dOf, flatPartAt, type Part3d, type Step3d } from "./board_3d";
 import { type Relief, reliefOf, tableOf } from "./board_relief_3d";
@@ -327,6 +328,11 @@ export class ThreeBoardRenderer implements Renderer3d {
 
   zoom(factor: number): void {
     this.stage.zoom(factor);
+  }
+
+  // The same look once more: the canvas can be read right after a draw only.
+  redraw(): void {
+    this.stage.controls.dispatchEvent({ type: "change" });
   }
 
   partAt(clientX: number, clientY: number): string | null {

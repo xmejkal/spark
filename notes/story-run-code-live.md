@@ -6,6 +6,7 @@ parent: "[[step-live]]"
 job: "[[job-wire-and-run]]"
 serves: "[[need-try-things-live]]"
 release: "[[release-basic-journey]]"
+spec: docs/discovery/2026-10-15-p235-live-on-board/shape-for-design.md
 source: "commands/deploy.md; scrum/STORY_MAP.md, the slice Live 0"
 ---
 After I allow it for some minutes in my terminal, Claude runs a line of code on my board over USB.

@@ -1,5 +1,6 @@
 """P253 (#265), P242 (#249), P657: grant.py gives and checks a grant through the core. The yes comes through the outside's
 `make_consent`, the clock is the outside's, and the board answers from P228's fixtures."""
+# story: story-run-code-live
 
 import contextlib
 import datetime

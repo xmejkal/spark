@@ -1,7 +1,7 @@
 // Note mode (P2135 #3033): the person draws a circle, a line or an arrow over any screen of spark, writes what is wrong or missing, and Save keeps it as a
 // feedback note through `add-feedback`, with what lies under each mark and what the screen showed. Save is the yes (the PO, 2026-12-14), so there is no preview.
 // It works beside the board and the journey and changes nothing on them: the layer lies over the page only while a drawing tool is on.
-// The words are the shell's (`#note`'s data-*) or a finding of Python's. The note holds no picture yet (PR 3b).
+// The words are the shell's (`#note`'s data-*) or a finding of Python's.
 import { findingWords } from "./envelope";
 import type { OperationRunner } from "./operation_runner";
 import { isObj, type Obj, text } from "./view_parts";
@@ -113,6 +113,7 @@ export interface NoteDeps {
   board: () => ShownBoard;
   tool: () => string | null; // the journey's tool on screen
   partAt3d: (x: number, y: number) => string | null; // the part under a point of the window in the 3D view, whose canvas holds no elements
+  picture: () => Promise<string | null>; // the page as a PNG in base64, or null when the browser cannot draw it
 }
 
 const isTyping = (target: EventTarget | null): boolean => !!(target as Element | null)?.closest?.("input, textarea, select, [contenteditable]");
@@ -124,6 +125,7 @@ export class NoteMode {
   private pointer = -1; // the finger or the mouse that draws the stroke
   private tool: Tool | null = null;
   private saving = false;
+  private plain = false; // the last Save with a picture got no answer: the next one goes without, in case the picture was too much
   private readonly root: HTMLElement;
   private readonly opener: HTMLButtonElement;
   private readonly panel: HTMLElement;
@@ -282,24 +284,33 @@ export class NoteMode {
   async save(): Promise<void> {
     if (this.saving) return;
     this.saving = true;
+    const capture = { marks: this.marks, state: (this.marks.length > 0 && this.drawnOn) || this.state() }; // marks: the screen that they were drawn on
+    // Before the words below, which may push the page down under its marks. None of another screen, or of a board that changed under the marks.
+    const drawing = this.plain || this.layer.dataset.away !== undefined || capture.state.scene_fingerprint !== this.state().scene_fingerprint ? null : this.d.picture().catch(() => null);
     this.words.readOnly = true;
     this.saver.setAttribute("aria-disabled", "true"); // not `disabled`: the focus stays on it
     this.said.textContent = this.root.dataset.saving ?? "";
     const board = this.d.board();
+    const picture = await drawing;
     const values = {
       text: this.words.value,
       ...(board.project ? { project: board.project } : {}), // a page's server fills in its own
-      capture: { marks: this.marks, state: (this.marks.length > 0 && this.drawnOn) || this.state() }, // marks: the screen that they were drawn on
+      capture: { ...capture, ...(picture && { picture_png_base64: picture }) },
     };
     let words = this.root.dataset.failed ?? "";
     let id = "";
+    let answered = false;
+    let pictured = false;
     try {
       const ran = await this.d.runner.run(ADD_OP, values);
+      answered = ran.ok || !ran.refused;
+      pictured = ran.ok && isObj(ran.structured.data) && ran.structured.data.picture === true;
       id = ran.ok && isObj(ran.structured.data) ? text(ran.structured.data.id) : "";
       words = (ran.ok ? findingWords(ran.structured) : ran.finding) ?? words;
     } catch {
       // the shell's words: nobody knows whether it was kept
     }
+    this.plain = !answered && picture !== null;
     this.saving = false;
     this.words.readOnly = false;
     this.saver.removeAttribute("aria-disabled");
@@ -309,7 +320,7 @@ export class NoteMode {
       this.draw();
       this.moved();
       if (!this.panel.hidden) this.close();
-      words = (this.root.dataset.kept ?? "").replace("{id}", id);
+      words = ((pictured ? this.root.dataset.kept : this.root.dataset.keptPlain) ?? "").replace("{id}", id);
     }
     this.said.textContent = words;
   }

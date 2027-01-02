@@ -1,5 +1,6 @@
 """P1839: the browser walk's driver (tools/browser_walk.py): what it reads of bun's lines, when a push walks, what stops it,
 and the record that P1838's reader (tools/board.py last_walks) reads back. No bun and no server runs here, but the one slow test."""
+# story: story-whole-journey-in-the-browser
 
 import json
 import shutil
